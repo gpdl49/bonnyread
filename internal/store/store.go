@@ -1,0 +1,175 @@
+// Package store owns the SQLite catalog, migration gate and River claims.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riversqlite"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+)
+
+var ErrStaleClaim = errors.New("stale River job claim")
+
+type Store struct {
+	State   *storage.SQLite
+	Catalog *ent.Client
+	Queue   *river.Client[*sql.Tx]
+}
+
+func Open(ctx context.Context, directory string) (*Store, error) {
+	state, err := storage.Open(ctx, directory)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrateState(ctx, state.DB); err != nil {
+		state.Close()
+		return nil, err
+	}
+	return &Store{
+		State:   state,
+		Catalog: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.SQLite, state.DB))),
+	}, nil
+}
+
+// ConfigureQueue uses one worker slot per instance. In combination with the
+// state-directory lock this excludes overlap between River's finalizers on
+// this SQLite deployment, even if the rescue service expires an attempt.
+func (store *Store) ConfigureQueue(workers *river.Workers) error {
+	var err error
+	store.Queue, err = river.NewClient(riversqlite.New(store.State.DB), &river.Config{
+		Workers:              workers,
+		Queues:               map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}},
+		JobTimeout:           30 * time.Second,
+		RescueStuckJobsAfter: 45 * time.Second,
+		FetchPollInterval:    500 * time.Millisecond,
+	})
+	return err
+}
+
+// Close releases the process writer lock after the caller stops the workers.
+func (store *Store) Close() error {
+	return store.State.Close()
+}
+
+type transactionDriver struct{ *entsql.Driver }
+
+func (driver transactionDriver) Tx(context.Context) (dialect.Tx, error) {
+	return dialect.NopTx(driver), nil
+}
+
+func (transactionDriver) Close() error { return nil }
+
+type Tx struct {
+	SQL     *sql.Tx
+	Catalog *ent.Client
+}
+
+func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
+	tx, err := store.State.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	driver := transactionDriver{entsql.NewDriver(dialect.SQLite, entsql.Conn{ExecQuerier: tx})}
+	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver))}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (store *Store) CheckAttempt(ctx context.Context, tx *Tx, attempt *rivertype.JobRow) error {
+	current, err := store.Queue.JobGetTx(ctx, tx.SQL, attempt.ID)
+	if errors.Is(err, rivertype.ErrNotFound) {
+		return ErrStaleClaim
+	}
+	if err != nil {
+		return err
+	}
+	if current.State != rivertype.JobStateRunning || current.Attempt != attempt.Attempt ||
+		current.AttemptedAt == nil || attempt.AttemptedAt == nil ||
+		!current.AttemptedAt.Equal(*attempt.AttemptedAt) || !slices.Equal(current.AttemptedBy, attempt.AttemptedBy) {
+		return ErrStaleClaim
+	}
+	return nil
+}
+
+type Fence struct {
+	Subject    string
+	Generation int64
+}
+
+func (store *Store) Claim(ctx context.Context, subject string, attempt *rivertype.JobRow) (Fence, error) {
+	claim := Fence{Subject: subject, Generation: 1}
+	err := store.Transact(ctx, func(tx *Tx) error {
+		if err := store.CheckAttempt(ctx, tx, attempt); err != nil {
+			return err
+		}
+		prior, err := tx.Catalog.Subject.Get(ctx, subject)
+		switch {
+		case ent.IsNotFound(err):
+			return tx.Catalog.Subject.Create().SetID(subject).SetGeneration(claim.Generation).SetJobID(attempt.ID).SetAttempt(attempt.Attempt).Exec(ctx)
+		case err != nil:
+			return err
+		default:
+			claim.Generation = prior.Generation + 1
+			return prior.Update().SetGeneration(claim.Generation).SetJobID(attempt.ID).SetAttempt(attempt.Attempt).Exec(ctx)
+		}
+	})
+	return claim, err
+}
+
+func (store *Store) CheckFence(ctx context.Context, tx *Tx, claim Fence, attempt *rivertype.JobRow) error {
+	if err := store.CheckAttempt(ctx, tx, attempt); err != nil {
+		return err
+	}
+	active, err := tx.Catalog.Subject.Get(ctx, claim.Subject)
+	if ent.IsNotFound(err) {
+		return ErrStaleClaim
+	}
+	if err != nil {
+		return err
+	}
+	if active.Generation != claim.Generation || active.JobID != attempt.ID || active.Attempt != attempt.Attempt {
+		return ErrStaleClaim
+	}
+	return nil
+}
+
+func Complete[T river.JobArgs](ctx context.Context, store *Store, claim Fence, job *river.Job[T], work func(*Tx) error) error {
+	return store.Transact(ctx, func(tx *Tx) error {
+		if err := store.CheckFence(ctx, tx, claim, job.JobRow); err != nil {
+			return err
+		}
+		if err := work(tx); err != nil {
+			return err
+		}
+		completed, err := river.JobCompleteTx[*riversqlite.Driver](ctx, tx.SQL, job)
+		if err != nil {
+			return err
+		}
+		if completed.State != rivertype.JobStateCompleted {
+			return fmt.Errorf("unexpected River completion state %q", completed.State)
+		}
+		return nil
+	})
+}
+
+func (tx *Tx) Publish(ctx context.Context, topic, kind string, payload any) error {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	return tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body).Exec(ctx)
+}

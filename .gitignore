@@ -1,1 +1,6 @@
 .DS_Store
+
+/state/
+/web/build/
+/web/.svelte-kit/
+/web/node_modules/

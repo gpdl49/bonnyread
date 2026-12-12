@@ -1,0 +1,94 @@
+{
+  "/api/v3/system/status": {
+    "appName": "Sonarr",
+    "version": "4.0.13.2931"
+  },
+  "/api/v3/rootfolder": [
+    {
+      "id": 1,
+      "path": "/fixture/library/series",
+      "accessible": true
+    }
+  ],
+  "/api/v3/config/naming": {
+    "id": 1,
+    "replaceIllegalCharacters": true,
+    "renameEpisodes": true,
+    "standardEpisodeFormat": "{Series Title} - S{season:00}E{episode:00}",
+    "seasonFolderFormat": "Season {season}"
+  },
+  "/api/v3/config/mediamanagement": {
+    "id": 1,
+    "createEmptySeriesFolders": false,
+    "copyUsingHardlinks": true,
+    "importExtraFiles": true,
+    "extraFileExtensions": "srt,nfo"
+  },
+  "/api/v3/qualityprofile": [
+    {
+      "id": 1,
+      "name": "HD",
+      "upgradeAllowed": false,
+      "cutoff": 4,
+      "items": [
+        {
+          "quality": {
+            "id": 4,
+            "name": "HDTV-720p"
+          },
+          "allowed": true
+        }
+      ]
+    }
+  ],
+  "/api/v3/delayprofile": [
+    {
+      "id": 1,
+      "order": 1,
+      "preferredProtocol": "usenet",
+      "enableUsenet": true,
+      "enableTorrent": false,
+      "usenetDelay": 0,
+      "torrentDelay": 60,
+      "tags": []
+    }
+  ],
+  "/api/v3/indexer": [
+    {
+      "id": 1,
+      "name": "Fixture Newznab",
+      "implementation": "Newznab",
+      "protocol": "usenet",
+      "enableRss": true,
+      "fields": [
+        {
+          "name": "baseUrl",
+          "value": "https://indexer.example.invalid"
+        },
+        {
+          "name": "apiKey",
+          "value": "REDACTED"
+        }
+      ]
+    }
+  ],
+  "/api/v3/downloadclient": [
+    {
+      "id": 1,
+      "name": "Fixture SABnzbd",
+      "implementation": "Sabnzbd",
+      "protocol": "usenet",
+      "enable": true,
+      "fields": [
+        {
+          "name": "host",
+          "value": "downloader.example.invalid"
+        },
+        {
+          "name": "apiKey",
+          "value": "REDACTED"
+        }
+      ]
+    }
+  ]
+}

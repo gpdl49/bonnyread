@@ -1,0 +1,482 @@
+{
+  "version": "1.11.0",
+  "provenance": "Synthetic native responses based on the v1.11.0 source at daa610051e67544cae6c32e5857382415ed3332d. These are not a runtime capture.",
+  "marker": "018f29b0-7a50-7afe-aada-7a1bee152001",
+  "responses": {
+    "addAccepted": {
+      "status": true,
+      "nzo_ids": [
+        "NZB-001"
+      ],
+      "held": []
+    },
+    "addHeld": {
+      "status": true,
+      "nzo_ids": [
+        "NZB-002"
+      ],
+      "held": [
+        "NZB-002"
+      ]
+    },
+    "addRejected": {
+      "status": false,
+      "error": "no nzb file in request"
+    },
+    "queueEmpty": {
+      "queue": {
+        "slots": [],
+        "noofslots": 0,
+        "noofslots_total": 0
+      }
+    },
+    "queueBusy": {
+      "queue": {
+        "slots": [
+          {
+            "nzo_id": "NZB-001",
+            "status": "Downloading",
+            "filename": "018f29b0-7a50-7afe-aada-7a1bee152001"
+          }
+        ],
+        "noofslots": 1,
+        "noofslots_total": 1
+      }
+    },
+    "queueSameDownloadHold": {
+      "queue": {
+        "slots": [
+          {
+            "nzo_id": "NZB-001",
+            "status": "Downloading",
+            "filename": "018f29b0-7a50-7afe-aada-7a1bee152001"
+          },
+          {
+            "nzo_id": "NZB-002",
+            "status": "Paused",
+            "held_for": "NZB-001",
+            "filename": "018f29b0-7a50-7afe-aada-7a1bee152001"
+          }
+        ],
+        "noofslots": 2,
+        "noofslots_total": 2
+      }
+    },
+    "queuePostCollision": {
+      "queue": {
+        "slots": [
+          {
+            "nzo_id": "NZB-001",
+            "status": "Downloading",
+            "filename": "external-original"
+          },
+          {
+            "nzo_id": "NZB-002",
+            "status": "Paused",
+            "held_for": "NZB-001",
+            "filename": "018f29b0-7a50-7afe-aada-7a1bee152001"
+          }
+        ],
+        "noofslots": 2,
+        "noofslots_total": 2
+      }
+    },
+    "historyEmpty": {
+      "history": {
+        "slots": [],
+        "noofslots": 0
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "response-lost-found",
+      "add": "response lost",
+      "queue": "queueBusy",
+      "phase": "downloading",
+      "retainedClientId": "NZB-001",
+      "additionalAdds": 0,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "response-lost-absent",
+      "add": "response lost",
+      "queue": "queueEmpty",
+      "history": "historyEmpty",
+      "phase": "submission_unknown",
+      "additionalAdds": 0,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "acknowledgement-vanished",
+      "add": "addAccepted",
+      "queue": "queueEmpty",
+      "history": "historyEmpty",
+      "phase": "submission_unknown",
+      "retainedClientId": "NZB-001",
+      "additionalAdds": 0,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "same-download-duplicate",
+      "add": "addHeld",
+      "queue": "queueSameDownloadHold",
+      "phase": "downloading",
+      "retainedClientId": "NZB-001",
+      "additionalAdds": 0,
+      "evidence": "synthetic_wire",
+      "heldClientId": "NZB-002"
+    },
+    {
+      "id": "external-duplicate",
+      "add": "addHeld",
+      "queue": "queuePostCollision",
+      "phase": "duplicate_held",
+      "additionalAdds": 0,
+      "evidence": "synthetic_wire",
+      "heldClientId": "NZB-002"
+    },
+    {
+      "id": "incomplete",
+      "queue": "queueBusy",
+      "history": "historyEmpty",
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "eligible",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": true,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "locked",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": true,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "unpack-blocked",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "unverified",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "move-pending",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": true,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "retry-pending",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Failed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": 1734004800,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "missing-flag",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "unknown-marker",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001-copy",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "untrusted-storage",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/library",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "missing-password_required",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "missing-unpack_blocked_by",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "missing-storage",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "missing-auto_retry_at",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "missing-move_failed",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "missing-move_split",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "failed-move-reports-completed",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null,
+        "move_failed": "fixture move refused",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "native_shape_reproduced"
+    },
+    {
+      "id": "completed-with-retry",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": 1734004800,
+        "move_failed": "",
+        "move_split": ""
+      },
+      "importAllowed": false,
+      "evidence": "synthetic_wire"
+    },
+    {
+      "id": "intent-before-send",
+      "queue": "queueEmpty",
+      "history": "historyEmpty",
+      "phase": "submission_unknown",
+      "additionalAdds": 0,
+      "evidence": "simulated_process_exit"
+    }
+  ],
+  "faults": [
+    {
+      "id": "explicit-rejection",
+      "evidence": "synthetic_wire",
+      "outcome": "record failed"
+    },
+    {
+      "id": "malformed-add-reply",
+      "evidence": "synthetic_wire",
+      "outcome": "observe only"
+    },
+    {
+      "id": "partial-queue",
+      "evidence": "synthetic_wire",
+      "outcome": "preserve prior state"
+    },
+    {
+      "id": "failed-history-query",
+      "evidence": "synthetic_wire",
+      "outcome": "preserve prior state"
+    },
+    {
+      "id": "conflicting-marker-matches",
+      "evidence": "synthetic_wire",
+      "outcome": "await operator attention"
+    },
+    {
+      "id": "changed-client-id",
+      "evidence": "synthetic_wire",
+      "outcome": "retain original ID"
+    },
+    {
+      "id": "unsafe-filesystem",
+      "evidence": "local_filesystem",
+      "outcome": "reject traversal, symlinks and nonregular files"
+    },
+    {
+      "id": "copy-interrupted",
+      "evidence": "local_filesystem",
+      "outcome": "reopen and publish once"
+    },
+    {
+      "id": "publication-before-result-commit",
+      "evidence": "simulated_process_exit",
+      "outcome": "verify existing destination before committing file record"
+    },
+    {
+      "id": "destination-conflict",
+      "evidence": "local_filesystem",
+      "outcome": "preserve existing content"
+    },
+    {
+      "id": "stale-worker",
+      "evidence": "file_backed_sqlite",
+      "outcome": "reject domain writes"
+    },
+    {
+      "id": "response-before-disconnect",
+      "evidence": "http_integration",
+      "outcome": "replay idempotent response"
+    }
+  ]
+}

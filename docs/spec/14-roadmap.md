@@ -24,6 +24,10 @@ This file specifies how bonnyread is delivered: the deliverables and exit criter
 
 **RDM-004** (MUST) Work that depends on a spike (§5) **MUST NOT** be committed to until the spike's open item is closed or its documented fallback is chosen. _Source: D8; open-issues §C._
 
+### First live milestone
+
+The [project plan](../project-plan.md) and [implementation handoff](../implementation-handoff.md) define the approved movie workflow on Centerpoint. The complete P1 deliverables and exit criteria follow.
+
 ### 2. Phase 1: TV, movies, indexers, profiles, download handling, requests
 
 **RDM-005** (MUST) P1 **MUST** deliver the following.
@@ -35,13 +39,13 @@ This file specifies how bonnyread is delivered: the deliverables and exit criter
 | Metadata | TVDB v4 (project key, optional user PIN) as canonical TV source, or the TMDb TV fallback per RDM-027; TMDb for movies, images, ratings and cross-ids; TheXEM; runtime-fetched scene-mapping and anime-id datasets (never embedded, MET-028); TMDb 180-day rule enforcement; attribution | 08 |
 | Acquisition | One Indexer with facets; fresh Go Cardigann engine with a purpose-built template interpreter; Prowlarr v11 definitions fetched by commit and stored in the DB [OPN-001]; Newznab/Torznab/RSS; RSS loop; IRC ingest with an embedded autobrr baseline [OPN-002]; P1 native indexers (BTN, PTP, HDBits, BeyondHD, AnimeBytes, FileList, the Avistaz family, IPT/TorrentDay where YAML is inadequate); budgets and the DB-backed rate limiter; FlareSolverr-compatible solvers and proxies | 03 |
 | Evaluation | Canonical quality model (per-kind axes); custom formats; per-slot profiles and scoring; upgrade, proper/repack and delay rules; coverage-aware selection; one download feeding several slots; explainable findings | 04 |
-| Downloads | qBittorrent, Transmission, Deluge, rTorrent, SABnzbd, NZBGet and blackhole adapters (aria2 and Flood after P1, DLD-028); phase/retention state machine; duration-based policies; extraction with staging root; seeding manager; blocklist; backlog scheduler; DDL-ready interfaces (link groups, resolve step) without DDL | 05 |
+| Downloads | qBittorrent, Transmission, Deluge, rTorrent, NZBFast and torrent blackhole adapters (aria2 and Flood after P1, DLD-028); phase/retention state machine; duration-based policies; extraction with staging root; seeding manager; blocklist; backlog scheduler; DDL-ready interfaces (link groups, resolve step) without DDL | 05 |
 | Import | Identification, decisions, transfer (rename, reflink, hardlink, copy), naming engine, extras, library scan and watch, external processing hold state, missing-file handling, TV and movie kinds | 06 |
 | Profiles | PCD engine: link, pull, pin, materialise, local/draft patches, override/align/ask conflicts (user value in effect under `ask`), authoring and direct-push publishing [OPN-057]; Dictionarry as default; bundled snapshot [OPN-062]; extension schema for announce conditions, autograb rules and slot/tag-scoped delay | 07 |
 | Requests | Request Intents with approval, per-slot requestability and auto-approval, quotas [OPN-021], issues, TMDb discovery with TMDb→TVDB resolution | 02, 08, 10 |
 | Identity | Built-in auth (argon2id, TOTP), OIDC, Plex/Jellyfin/Emby login, sessions, device credentials, API keys, RBAC default roles, scopes, audit log, forward-auth opt-in (off) | 10 |
-| API and clients | `/api/v1` OpenAPI (generator chosen by spike [OPN-027]), SSE with replay [OPN-026], SvelteKit web UI, Tauri desktop app with local-socket pairing, generated TypeScript client | 11 |
-| Platform | Durable job queue, schedules, leases for IRC and file watcher, events with outbox, notifications/webhooks/scripts/alert sinks, health checks (including filesystem co-location), `/metrics` and `/metrics/cluster`, WASM plug-in host [OPN-065], backup/restore with optional encryption and sanitised export, capability-routed jobs | 12 |
+| API and clients | `/api/v1` OpenAPI (generator chosen by spike [OPN-027]), SSE with replay [OPN-026], static SvelteKit web UI built with Vite 8 and Rolldown, Tauri desktop app with local-socket pairing, generated TypeScript client | 11 |
+| Platform | River durable job queue, Bonnyread schedules, leases for IRC and file watcher, events with outbox, notifications/webhooks/scripts/alert sinks, health checks (including filesystem co-location), `/metrics` and `/metrics/cluster`, WASM plug-in host [OPN-065], backup/restore with optional encryption and sanitised export, capability-routed jobs | 12 |
 | Deployment | Container image (`CGO_ENABLED=0`, pure-Go SQLite, bundled ffprobe and fpcalc), Helm chart for HA, OS service installers for Windows, macOS [OPN-023] and Linux, `db copy` SQLite→PostgreSQL [OPN-072] | 13 |
 
 _Source: D2; D4; D20; design/acquisition.md §3.13; open-issues A1–A20._

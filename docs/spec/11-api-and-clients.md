@@ -1,6 +1,6 @@
 # 11. API and Clients
 
-This file specifies the public REST API (`/api/v1`) and its conventions, the OpenAPI contract and code generation, the live event stream (SSE), and the clients that use them: the embedded SvelteKit web UI, the Tauri desktop app and, later, Tauri mobile apps. It also specifies server discovery and switching, version negotiation, first-owner setup, desktop pairing over a local socket or named pipe, pairing further devices by code or QR, and offline behaviour. Authentication methods, credentials and permissions are in `10-identity-and-access.md`; the job queue and event bus internals are in `12-platform.md`; installation is in `13-deployment.md`. Applies to **P1**, except Tauri mobile (**later**, after P1; not scheduled to a phase by D2).
+This file specifies the public REST API (`/api/v1`) and its conventions, the OpenAPI contract and code generation, the live event stream (SSE), and the clients that use them: the embedded static SvelteKit web UI built with Vite 8 and Rolldown, the Tauri desktop app and, later, Tauri mobile apps. It also specifies server discovery and switching, version negotiation, first-owner setup, desktop pairing over a local socket or named pipe, pairing further devices by code or QR, and offline behaviour. Authentication methods, credentials and permissions are in `10-identity-and-access.md`; the job queue and event bus internals are in `12-platform.md`; installation is in `13-deployment.md`. Applies to **P1**, except Tauri mobile (**later**, after P1; not scheduled to a phase by D2).
 
 ## Concepts
 

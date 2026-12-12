@@ -11,7 +11,7 @@ This file specifies the runtime kernel under `internal/platform/`: the database 
 | **Queue** | A named worker pool per node (`default`, `io`, `metadata`, `plugin`, `script`). |
 | **Dedupe key** | A string that collapses duplicate pending (or pending-or-running) jobs for the same subject. |
 | **Concurrency key** | A string that allows at most one *running* job per key, cluster-wide. |
-| **Attempt** | One claim of a job; `(job.id, attempt)` is the ownership token used for fencing. |
+| **Attempt** | One execution of a River job. The platform binds it to a fencing token that becomes invalid on release or recovery. |
 | **Snooze** | Rescheduling a job without consuming an attempt. |
 | **Schedule row** | A row in `schedule` that enqueues a job when due. |
 | **Lease** | A row in `lease` giving one node ownership of a long-lived connection, with a monotonic fencing token. |
@@ -33,7 +33,7 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 ### 1. Database layer
 
-**PLT-001** (MUST) The data layer **MUST** use ent with Atlas versioned migrations generated per dialect from one ent schema. Supported dialects are PostgreSQL ≥ 15 and SQLite only. _Source: D13 as amended by D20; open-issues B5._
+**PLT-001** (MUST) The Bonnyread-owned data layer **MUST** use ent with Atlas versioned migrations generated per dialect from one ent schema. River-owned tables use the migration mechanism in PLT-027. Supported dialects are PostgreSQL ≥ 15 and SQLite only. _Source: D13 as amended by D20; open-issues B5._
 
 **PLT-002** (MUST) The SQLite driver **MUST** be `modernc.org/sqlite` (pure Go), embedded in every build, so that builds stay `CGO_ENABLED=0`. The same library serves the PCD decoder (`07-profiles.md`). _Source: open-issues A18._
 
@@ -139,57 +139,50 @@ _Source: design/runtime.md §3.2, §4.3._
 **PLT-026** (MUST) On SIGTERM, SIGINT, a service-manager stop or `POST /api/v1/system/shutdown`, the node **MUST**:
 1. make `/readyz` return 503 and wait `READINESS_DRAIN`;
 2. stop the scheduler loop and release all leases (`expires_at = now()`, then `NOTIFY bonnyread_lease`);
-3. stop claiming; give running jobs the rest of `SHUTDOWN_GRACE`; then cancel their contexts and release each interrupted job with a fenced update to `state='available', run_at=now(), attempt=attempt-1`, followed by `NOTIFY bonnyread_jobs`;
+3. stop claiming through River; allow running jobs the remaining `SHUTDOWN_GRACE`, then cancel their contexts and let River release or recover interrupted work. Invalidate any Bonnyread ownership token before a stale result can commit;
 4. close SSE streams with a `retry` hint, then shut down HTTP (in-flight requests bounded by the grace period);
-5. delete its per-node schedules and its node-affine jobs that are still `available`; mark the `node` row stopped;
+5. delete its per-node schedules and cancel its pending node-affine jobs through River; mark the `node` row stopped;
 6. on SQLite: `PRAGMA optimize`, `wal_checkpoint(TRUNCATE)`, remove the unclean-shutdown marker, close, release the `flock`.
 
 _Source: design/runtime.md §3.13._
 
 ### 4. Durable job queue
 
-**PLT-027** (MUST) The job queue **MUST** be implemented in-repo on ent (tables in the ent schema and Atlas migrations), not by an external queue library with its own migrations. _Source: design/runtime.md §3.4._
+**PLT-027** (MUST) The durable job queue **MUST** use River on the same database as the application. River owns its queue schema and versioned migrations. The platform **MUST** coordinate both migration lines under the deployment migration lock and report readiness only for compatible versions. _Source: D22; DEP-091–094._
 
-**PLT-028** (MUST) `jobs.Enqueue(ctx, tx, args, opts)` **MUST** insert the job within the caller's ent transaction, so the job commits atomically with the business write. After commit the enqueuer **MUST** poke local workers in-process and, on PostgreSQL, send `NOTIFY bonnyread_jobs, '<queue>'`. Job args **MUST** be JSON with a schema version per kind. _Source: design/runtime.md §3.4._
+**PLT-028** (MUST) The platform **MUST** enqueue through River’s transactional API using the caller’s actual business transaction. A rollback **MUST** cancel job insertion and event writes together. Job args **MUST** be versioned JSON per kind. _Source: D22; ARC-043._
 
-**PLT-029** (MUST) Job states **MUST** be `available → running → completed | failed | cancelled`. A retry or snooze returns the job to `available` with a future `run_at`; there is no separate scheduled state. _Source: design/runtime.md §3.4._
+**PLT-029** (MUST) Platform consumers **MUST** use stable logical job outcomes for pending, running, completed, failed and cancelled work. River’s scheduled and retryable work is pending. Snooze or retry **MUST** keep its scheduled time and preserve the kind’s attempt policy. _Source: D22._
 
-**PLT-030** (MUST) Each kind **MUST** declare a dedupe policy; when `dedupe_key` is set, enqueue inserts `job_dedupe(key, job_id)` and a conflict means "already pending":
+**PLT-030** (MUST) Each kind **MUST** declare a dedupe policy. `WhilePending` admits a new pending job while another runs. `WhilePendingOrRunning` dedupes across both. Pending includes scheduled and retryable work. The platform **MAY** promote an existing pending job using River’s supported update paths. _Source: D22; design/runtime.md I2._
 
-| Policy | Dedupe row removed | Use |
-|---|---|---|
-| `WhilePending` (default) | when the job starts | refreshes (data may have changed since a run began) |
-| `WhilePendingOrRunning` | when the job finishes | RSS, polls, scheduled work (`overlap=skip`) |
-
-On conflict the caller **MAY** **promote** the existing job: raise its priority and pull `run_at` earlier. _Source: design/runtime.md §3.4; I2._
-
-**PLT-031** (MUST) Priorities **MUST** be `interactive` (100), `high` (75), `normal` (50) and `background` (10). Claims **MUST** order by `priority DESC, run_at, id`. _Source: design/runtime.md §3.4; I3._
+**PLT-031** (MUST) Jobs **MUST** use `interactive`, `high`, `normal` and `background` priority classes. Map them to River priorities with interactive first. _Source: D22; design/runtime.md I3._
 
 **PLT-032** (MUST) Each node **MUST** run one worker pool per queue, sized by settings. Defaults: `default` 8, `io` 2, `metadata` 4, `plugin` 4, `script` 2 on a server; on a single desktop node `default` and `io` **MUST** default from `runtime.NumCPU` (at least 4 and 1). _Source: design/runtime.md §3.4, §4.3._
 
-**PLT-033** (MUST) A job **MAY** carry a `concurrency_key`. The claim **MUST** insert `job_running_key(key, job_id, claimed_by)` in the claiming transaction; on conflict the job **MUST** stay `available` and the claim move on. This gives cluster-wide mutual exclusion per key. Domain specifications choose the keys (for example `lib:title:<id>` for file operations on a title, `dlclient:<id>`, `pcd:<db_id>`). There **MUST NOT** be a global exclusive-job mechanism. _Source: design/runtime.md §3.4; I4; open-issues A1._
+**PLT-033** (MUST) Where a job declares a `concurrency_key`, the platform **MUST** serialize work for that key across nodes, including across job kinds when they share a key. Use an attempt-bound guard for the protected work and validate it on completion. A contention retry **MUST NOT** count as a release or job failure. Domain specifications own key selection. _Source: D22; open-issues A1._
 
-**PLT-034** (MUST) The claim **MUST** select `available` jobs of the worker's queue with `run_at <= now()`, matching `node_affinity` (null or this node), and of a kind that this node has registered and whose required tools it advertises; lock them with `FOR UPDATE SKIP LOCKED` (PostgreSQL) or inside `BEGIN IMMEDIATE` (SQLite); and set `state='running', attempt=attempt+1, claimed_by, started_at, heartbeat_at`. _Source: design/runtime.md §3.4; open-issues A6, A7._
+**PLT-034** (MUST) River workers **MUST** claim only work their node can run. The platform **MUST** route node-affine or tool-dependent jobs to eligible queues. The worker **MUST** check the routing contract before side effects. _Source: D22; open-issues A6, A7._
 
-**PLT-035** (MUST) Idle workers **MUST** poll every 2 s with jitter as a fallback to the doorbell. _Source: design/runtime.md §3.4; open-issues A4._
+**PLT-035** (MUST) Workers **MUST** remain able to discover work if a wake-up notification is missed. PostgreSQL notification support may reduce latency. SQLite uses polling. _Source: D22; open-issues A4._
 
-**PLT-036** (MUST) Each node **MUST** heartbeat its running jobs every 10 s in one batched update guarded by `claimed_by`, reading back `cancel_requested`. Every node **MUST** run a reaper every 15 s that returns jobs with `state='running'` and `heartbeat_at < now() - 45 s` to `available` (attempt not decremented) and deletes their `job_running_key` rows. The reaper **MUST** be idempotent and need no leader. _Source: design/runtime.md §3.4._
+**PLT-036** (MUST) River owns interrupted-attempt recovery and queue maintenance. On recovery or replacement, the platform **MUST** invalidate stale job ownership and recover subject guards safely. _Source: D22; ARC-045._
 
-**PLT-037** (MUST) Ownership of a job attempt is `(job.id, attempt)`. Completion, failure and release updates **MUST** be guarded by `id`, `attempt` and `state='running'`; zero affected rows means ownership was lost, and the result **MUST** be discarded and logged. Handlers that write domain state **MUST** do so through `jobs.FencedTx(ctx, fn)`, which locks the job row with that guard (`SELECT … FOR UPDATE` on PostgreSQL) before running `fn`. _Source: design/runtime.md §3.4; N1._
+**PLT-037** (MUST) The platform **MUST** fence domain writes, progress updates and terminal results by active job attempt. A fenced transaction verifies current ownership and relevant subject guards before writing. Final domain state, follow-up jobs, events and River completion **MUST** commit atomically when they describe one success. An attempt that lost ownership **MUST** discard its result. _Source: D22; ARC-043–045._
 
 **PLT-038** (MUST) Handlers **MUST** return one of: success; `jobs.Permanent(err)` (fail, no retry); `jobs.Snooze(d)` (re-run after `d` without consuming an attempt); or a plain error (retry). A panic **MUST** be recovered and treated as a retryable error with its stack logged. _Source: design/runtime.md §3.4._
 
 **PLT-039** (MUST) The default retry policy **MUST** be exponential backoff with full jitter, `min(15 s · 2^attempt, 6 h)`, with `max_attempts` 5 for `background`/`normal`/`high` jobs and 1 for `interactive` jobs. Kinds **MAY** override. _Source: design/runtime.md §3.4._
 
-**PLT-040** (MUST) Each kind **MUST** declare a timeout, enforced with `context.WithTimeout`. If a handler has not returned `timeout + 30 s` after start, the worker **MUST** mark the job failed (fenced), free its slot, increment `bonnyread_job_abandoned_total` and raise a health issue. _Source: design/runtime.md §3.4._
+**PLT-040** (MUST) Each job kind **MUST** declare a timeout and workers **MUST** respect context cancellation. A job that exceeds its grace window **MUST** raise the abandoned-work metric and a health issue. Recovery **MUST** fence a late worker before another worker mutates the same subject. _Source: D22; design/runtime.md §3.4._
 
-**PLT-041** (MUST) Cancelling an `available` job **MUST** set it `cancelled` directly. Cancelling a `running` job **MUST** set `cancel_requested=true` and send `NOTIFY bonnyread_cancel`, so the owning node cancels the handler's context within about 100 ms (else at the next heartbeat); the job ends `cancelled` when the handler returns `ctx.Err()`. Cancelling a parent job **MUST** cascade to its children. _Source: design/runtime.md §3.4._
+**PLT-041** (MUST) The platform **MUST** request cancellation through River, propagate it to child jobs and distinguish cancellation requests from confirmed terminal outcomes. _Source: D22; design/runtime.md §3.4._
 
-**PLT-042** (MUST) `jobs.Progress(ctx, message, pct)` **MUST** be throttled to one write per second per job, stored in `job.progress`, and published as an ephemeral change (§7). Each job **MUST** keep a run log of its last 200 lines, stored with the job. _Source: design/runtime.md §3.4._
+**PLT-042** (MUST) Progress updates **MUST** be throttled to one write per second per job and published as ephemeral changes (§7). Keep a bounded 200-line job log. River metadata or a Bonnyread-owned job detail record may hold app-specific data. _Source: D22; design/runtime.md §3.4._
 
 **PLT-043** (MUST) Bulk actions **MUST** be expressible as a parent job with child jobs; the parent's progress aggregates its children's. _Source: design/runtime.md §3.4._
 
-**PLT-044** (MUST) Finished jobs **MUST** be retained, configurably: completed 7 days, cancelled 7 days, failed 14 days [OPN-069]; housekeeping deletes them in batches. _Source: design/runtime.md §3.4; open-issues Group C (runtime)._
+**PLT-044** (MUST) Job retention **MUST** be configurable with defaults of 7 days for completed and cancelled jobs and 14 days for failed jobs [OPN-069]. River owns retention of its jobs. Bonnyread owns retention of associated application records. _Source: D22; open-issues Group C (runtime)._
 
 **PLT-045** (MUST) Each job **MUST** record `trigger` (`manual|schedule|event|system`), `created_by_user` when manual, and the W3C `traceparent` of the enqueuing context. _Source: design/runtime.md §3.4, §3.11._
 
@@ -261,7 +254,7 @@ _Source: design/runtime.md §3.6._
 
 **PLT-072** (MUST) The SSE hub **MUST** filter every change against the connection principal's effective permissions through the single authoriser (`10-identity-and-access.md`) before sending, and **MUST** close a stream on a `principal` change for its user (`principal.changed`). _Source: design/identity-api-deployment.md §3.7; I7._
 
-**PLT-073** (MUST) NOTIFY channels **MUST** be `bonnyread_events`, `bonnyread_jobs`, `bonnyread_sched`, `bonnyread_lease` and `bonnyread_cancel`. When the LISTEN connection reconnects, the node **MUST** flush node-local caches that rely on doorbell invalidation. On SQLite doorbells are no-ops. _Source: design/runtime.md §3.6._
+**PLT-073** (MUST) Bonnyread’s NOTIFY channels **MUST** be `bonnyread_events`, `bonnyread_sched` and `bonnyread_lease`. River owns its queue notifications. When the LISTEN connection reconnects, the node **MUST** flush node-local caches that rely on doorbell invalidation. On SQLite doorbells are no-ops. _Source: design/runtime.md §3.6._
 
 ### 8. Notifications
 
@@ -507,7 +500,7 @@ Every call **MUST** be checked against the manifest and grants. _Source: design/
 
 ## Data model
 
-Platform-owned tables (`internal/platform/store/schema/platform_*.go`). Types are ent-style; `time` is DB time.
+Bonnyread-owned platform tables live under `internal/platform/store/schema/`. River tables are defined by River migrations. `time` is database time.
 
 ```
 schema_meta            id=1 PK, schema_version string, min_binary_version string, dialect enum(postgres|sqlite)
@@ -516,17 +509,9 @@ node                   id string PK, hostname, version, schema_version, roles []
                        started_at, heartbeat_at, stopped_at NULL
   index (heartbeat_at)
 
-job                    id bigint PK, kind, args JSON, args_version int, queue, priority int16, state enum,
-                       run_at, attempt int, max_attempts int, timeout_s int, dedupe_key NULL, concurrency_key NULL,
-                       node_affinity NULL → node.id (SET NULL), parent_id NULL → job.id (CASCADE),
-                       trigger enum(manual|schedule|event|system), created_by_user NULL, traceparent,
-                       claimed_by NULL, heartbeat_at NULL, cancel_requested bool, progress JSON, run_log text,
-                       error text, created_at, started_at, finished_at
-  index (queue, state, priority DESC, run_at)            -- claim path
-  index (state, heartbeat_at)                            -- reaper
-  index (state, finished_at)                             -- retention
-job_dedupe             key PK, job_id → job (CASCADE)
-job_running_key        key PK, job_id → job (CASCADE), claimed_by
+job details            app metadata associated with a River job id when it needs its own lifecycle,
+                       including parent link, progress, log, trigger and actor
+subject guard          app ownership record keyed by the domain concurrency key and active fencing token
 
 schedule               id PK, key UNIQUE, job_kind, args JSON, spec_kind enum(interval|cron|manual), spec, tz,
                        jitter_pct, enabled, next_run_at, last_enqueued_at, last_job_id NULL,
@@ -577,11 +562,10 @@ Runtime-fetched content tables (definitions, PCD data) are owned by `03-acquisit
 
 ### F1. Claim with a concurrency key
 
-1. Worker on node B (queue `io`) opens a transaction and selects up to `n` claimable jobs `FOR UPDATE SKIP LOCKED`, filtered to kinds B has registered and tools B advertises.
-2. For each selected job with a `concurrency_key`, B inserts `job_running_key`; on conflict (another import on the same title is running) that job is left `available` and skipped.
-3. B marks the remaining jobs `running`, `attempt+1`, `claimed_by=B`, commits, and starts handlers.
-4. The handler does its file I/O, then commits results in `FencedTx`; completion deletes the `job_running_key` row.
-5. **Failure path:** B crashes. After 45 s the reaper on any node returns the job to `available` and deletes the key row; the next claim gets attempt 2. If B was only paused, its late `FencedTx` finds `attempt` changed and aborts.
+1. River delivers an import job to an eligible worker on node B.
+2. B obtains the job attempt’s guard for the title, or snoozes when the title is already owned.
+3. The handler journals file I/O and commits the domain result, follow-up work and River completion in a fenced transaction.
+4. If B stops, River recovers the job. A subsequent attempt obtains ownership and reconciles the journal before resuming. A late result from B fails the guard.
 
 ### F2. Scheduled RSS poll
 
@@ -616,7 +600,7 @@ Runtime-fetched content tables (definitions, PCD data) are owned by `03-acquisit
 
 | Non-goal | Reason |
 |---|---|
-| River, goqite, asynq or another queue library | Own migration line outside ent/Atlas, missing per-entity concurrency keys; asynq needs Redis (design/runtime.md §3.4). |
+| Separate queue service | River uses the same database and transactions as the application (D22). |
 | MySQL/MariaDB claim dialect | MySQL dropped (D20, B5). |
 | Leader election for schedules | Every node runs the scheduler (A1). |
 | Kubernetes `Lease` objects | Leases are DB rows; the chart needs no RBAC. |
@@ -635,7 +619,7 @@ Runtime-fetched content tables (definitions, PCD data) are owned by `03-acquisit
 
 | Reference | Preserved | Deliberately changed (D19) |
 |---|---|---|
-| Sonarr `CommandQueueManager` / `Commands` table | Work survives restart; orphaned running work is recovered | One DB table, no in-memory mirror; reaper and fencing for multiple nodes |
+| Sonarr `CommandQueueManager` / `Commands` table | Work survives restart; orphaned running work is recovered | River-backed delivery and recovery with Bonnyread attempt fencing |
 | Sonarr `CommandEqualityComparer`; Profilarr `dedupe_key` | Duplicate work collapses | Explicit dedupe key per kind with pending or pending-or-running policy |
 | Sonarr `CommandPriority` | User work jumps the queue | Four numeric priorities, per-queue pools |
 | Sonarr `RequiresDiskAccess`, `IsExclusive` | No races on the same files | Per-entity concurrency keys; no global exclusivity |

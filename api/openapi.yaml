@@ -1,0 +1,1075 @@
+openapi: 3.1.0
+info:
+  title: Bonnyread
+  version: 0.2.0
+  description: Browser API for movie acquisition, library adoption, and settings preview.
+servers:
+  - url: /
+security:
+  - session: []
+paths:
+  /livez:
+    get:
+      operationId: live
+      summary: Check service liveness
+      x-permission: public
+      security: []
+      responses:
+        '204':
+          description: The process responds.
+        default:
+          $ref: '#/components/responses/Problem'
+  /readyz:
+    get:
+      operationId: ready
+      summary: Check migration and worker readiness
+      x-permission: public
+      security: []
+      responses:
+        '204':
+          description: The state migration gate and worker startup passed.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/meta:
+    get:
+      operationId: getMeta
+      summary: Get server metadata and available sign-in methods
+      x-permission: public
+      security: []
+      responses:
+        '200':
+          description: Server metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meta'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign in with the configured Owner account
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '204':
+          description: Signed in. Sets the HttpOnly session cookie.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/items:
+    get:
+      operationId: listItems
+      summary: List catalog movies
+      x-permission: library:read
+      x-scope:
+        kind: movie
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The monitored movie, when configured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Items'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: monitorMovie
+      summary: Monitor a fixture movie
+      x-permission: library:create
+      x-scope:
+        kind: movie
+        library: fixture
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorMovie'
+      responses:
+        '201':
+          description: Movie monitored in its one configured slot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/searches:
+    post:
+      operationId: createSearch
+      summary: Start a Newznab search
+      x-permission: library:execute:search
+      x-scope:
+        kind: movie
+        library: fixture
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemTarget'
+      responses:
+        '202':
+          description: Search enqueued.
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchAccepted'
+        '409':
+          description: The idempotent operation is in progress or the requested action conflicts with state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid action or an idempotency key reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/searches/{searchId}/results:
+    parameters:
+      - name: searchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listSearchResults
+      summary: List evaluated releases
+      x-permission: library:execute:search
+      x-scope:
+        kind: movie
+        library: fixture
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: indexerId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Stored release evaluations for the fixture indexer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/searches/{searchId}/results/{resultId}/grab:
+    parameters:
+      - name: searchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: resultId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: grabRelease
+      summary: Grab an accepted release
+      x-permission: library:execute:grab
+      x-scope:
+        kind: movie
+        library: fixture
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        '409':
+          description: The idempotent operation is in progress or the requested action conflicts with state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid action or an idempotency key reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/library/reindex:
+    post:
+      operationId: reindexLibrary
+      summary: Reindex the fixture movie library
+      x-permission: library:execute:import
+      x-scope:
+        kind: movie
+        library: fixture
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        '409':
+          description: The idempotent operation is in progress or the requested action conflicts with state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid action or an idempotency key reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getJob
+      summary: Get a job
+      x-permission: system:read:jobs
+      responses:
+        '200':
+          description: Durable work status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/activity:
+    get:
+      operationId: listDownloads
+      summary: List downloads
+      x-permission: activity:read
+      x-scope:
+        kind: movie
+        library: fixture
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Downloads and import outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Downloads'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/events:
+    get:
+      operationId: streamEvents
+      summary: Stream live and replayed changes
+      x-permission: library:read
+      x-scope:
+        kind: movie
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          schema:
+            type: string
+            pattern: ^[0-9]+$
+        - name: topics
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: SSE stream with durable sequence IDs. Data contains one Event per record.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-cache
+            X-Accel-Buffering:
+              schema:
+                type: string
+                const: 'no'
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/Event'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/library/adoption/scan:
+    post:
+      operationId: scanLibraryAdoption
+      summary: Review candidates from the configured read-only movie roots
+      x-permission: library:read
+      responses:
+        '200':
+          description: Current candidates and scan issues.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryAdoptionScan'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/library/adoption/confirm:
+    post:
+      operationId: confirmLibraryAdoption
+      summary: Confirm an item and slot and register its files in place
+      x-permission: library:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryAdoptionConfirmation'
+      responses:
+        '200':
+          description: The adopted item. Repeated confirmations of the same placement return the existing item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/preview/{source}:
+    get:
+      operationId: previewSettings
+      summary: Preview settings from a configured Radarr or Sonarr origin
+      x-permission: settings:read
+      parameters:
+        - name: source
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SettingsSource'
+      responses:
+        '200':
+          description: Sanitized field mappings and per-endpoint issues.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsPreview'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: bonnyread_session
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: ^[ -~]+$
+    RequiredIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: ^[ -~]+$
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
+  responses:
+    Problem:
+      description: Request could not be completed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    JobAccepted:
+      description: Durable work enqueued.
+      headers:
+        Idempotent-Replayed:
+          schema:
+            type: boolean
+        Location:
+          required: true
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Job'
+  schemas:
+    LibraryAdoptionScan:
+      type: object
+      required:
+        - candidates
+        - issues
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryAdoptionCandidate'
+        issues:
+          type: array
+          items:
+            type: object
+            required:
+              - rootId
+              - path
+              - code
+            properties:
+              rootId:
+                type: string
+              path:
+                type: string
+              code:
+                type: string
+    LibraryAdoptionCandidate:
+      type: object
+      required:
+        - id
+        - rootId
+        - path
+        - sizeBytes
+        - title
+        - year
+        - slot
+        - match
+        - extras
+      properties:
+        id:
+          type: string
+          description: Opaque candidate identifier bound to the reviewed file and its metadata.
+        rootId:
+          type: string
+        path:
+          type: string
+          description: Movie file path relative to its configured read-only root.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        title:
+          type: string
+        year:
+          type: integer
+          minimum: 0
+        slot:
+          type: string
+        metadataId:
+          type: string
+        metadataIds:
+          type: array
+          description: Conflicting external IDs the operator can choose from.
+          items:
+            type: string
+        match:
+          type: string
+          enum:
+            - external_id
+            - title_only
+            - ambiguous
+            - unmatched
+        extras:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryExtra'
+    LibraryExtra:
+      type: object
+      required:
+        - path
+        - kind
+        - managed
+      properties:
+        path:
+          type: string
+        kind:
+          type: string
+          enum:
+            - subtitle
+            - nfo
+            - image
+        managed:
+          type: boolean
+    LibraryAdoptionConfirmation:
+      type: object
+      additionalProperties: false
+      required:
+        - candidateId
+        - title
+        - year
+        - slot
+      properties:
+        candidateId:
+          type: string
+          minLength: 1
+          maxLength: 256
+        title:
+          type: string
+          minLength: 1
+          maxLength: 256
+        year:
+          type: integer
+          minimum: 1880
+          maximum: 2100
+        slot:
+          type: string
+          minLength: 1
+          maxLength: 64
+        metadataId:
+          type: string
+          minLength: 1
+          maxLength: 128
+    SettingsSource:
+      type: string
+      enum:
+        - radarr
+        - sonarr
+    SettingsPreview:
+      type: object
+      required:
+        - source
+        - version
+        - fields
+        - issues
+      properties:
+        source:
+          $ref: '#/components/schemas/SettingsSource'
+        version:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/SettingsPreviewField'
+        issues:
+          type: array
+          items:
+            type: object
+            required:
+              - endpoint
+              - code
+            properties:
+              endpoint:
+                type: string
+              code:
+                type: string
+    SettingsPreviewField:
+      type: object
+      required:
+        - endpoint
+        - field
+        - status
+      properties:
+        endpoint:
+          type: string
+          description: Allowlisted upstream API path.
+        field:
+          type: string
+          description: Upstream field path identifying the value within an endpoint.
+        target:
+          type: string
+        value:
+          type: string
+          description: Sanitized display value.
+        status:
+          type: string
+          enum:
+            - mapped
+            - manual
+            - unsupported
+        requiresCredential:
+          type: boolean
+    Meta:
+      type: object
+      required:
+        - serverId
+        - name
+        - version
+        - apiVersion
+        - minClientApiVersion
+        - signInMethods
+        - setupComplete
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: string
+        apiVersion:
+          type: string
+        minClientApiVersion:
+          type: string
+        setupComplete:
+          type: boolean
+        signInMethods:
+          type: array
+          items:
+            type: string
+            enum:
+              - password
+    Login:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+    MonitorMovie:
+      type: object
+      additionalProperties: false
+      required:
+        - metadataId
+      properties:
+        metadataId:
+          type: string
+          minLength: 1
+          maxLength: 128
+    ItemTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - itemId
+      properties:
+        itemId:
+          type: string
+          minLength: 1
+    Item:
+      type: object
+      required:
+        - id
+        - title
+        - year
+        - slot
+        - monitored
+        - files
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        year:
+          type: integer
+        slot:
+          type: string
+        monitored:
+          type: boolean
+        slotPath:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaFile'
+    MediaFile:
+      type: object
+      required:
+        - path
+        - sizeBytes
+        - source
+      properties:
+        path:
+          type: string
+          description: Relative to the configured library root.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        source:
+          type: string
+          enum:
+            - import
+            - reindex
+            - library_import
+        rootId:
+          type: string
+        transfer:
+          type: string
+          enum:
+            - in_place
+        extras:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryExtra'
+    Items:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    SearchAccepted:
+      type: object
+      required:
+        - searchId
+      properties:
+        searchId:
+          type: string
+          format: uuid
+    SearchResults:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleaseResult'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    ReleaseResult:
+      type: object
+      required:
+        - id
+        - title
+        - accepted
+        - reasons
+        - slot
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        accepted:
+          type: boolean
+        slot:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+    Downloads:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Download'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    Download:
+      type: object
+      required:
+        - id
+        - itemId
+        - releaseTitle
+        - phase
+        - detail
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+        releaseTitle:
+          type: string
+        phase:
+          type: string
+          enum:
+            - submitting
+            - submission_unknown
+            - downloading
+            - duplicate_held
+            - import_blocked
+            - importing
+            - imported
+            - failed
+        detail:
+          type: string
+          description: Stable workflow reason code.
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        clientId:
+          type: string
+        heldClientId:
+          type: string
+    Job:
+      type: object
+      required:
+        - id
+        - type
+        - state
+        - createdAt
+        - createdBy
+        - target
+        - progress
+        - startedAt
+        - finishedAt
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - succeeded
+            - failed
+            - cancelled
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        finishedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdBy:
+          type: string
+        target:
+          type: object
+          required:
+            - type
+            - id
+          properties:
+            type:
+              type: string
+            id:
+              type: string
+        progress:
+          type: object
+          properties:
+            current:
+              type: integer
+            total:
+              type: integer
+            message:
+              type: object
+              properties:
+                code:
+                  type: string
+                args:
+                  type: object
+        result:
+          type: object
+        error:
+          $ref: '#/components/schemas/Problem'
+    Event:
+      oneOf:
+        - $ref: '#/components/schemas/ResourceChangedEvent'
+        - $ref: '#/components/schemas/JobEvent'
+        - $ref: '#/components/schemas/IndexerCompletedEvent'
+        - $ref: '#/components/schemas/ResetEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          resource.changed: '#/components/schemas/ResourceChangedEvent'
+          job: '#/components/schemas/JobEvent'
+          search.indexer_completed: '#/components/schemas/IndexerCompletedEvent'
+          reset: '#/components/schemas/ResetEvent'
+    ResourceChangedEvent:
+      type: object
+      required:
+        - type
+        - resource
+        - id
+        - action
+        - version
+      properties:
+        type:
+          type: string
+          const: resource.changed
+        resource:
+          type: string
+          enum:
+            - item
+            - download
+        id:
+          type: string
+        action:
+          type: string
+          enum:
+            - created
+            - updated
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    JobEvent:
+      type: object
+      required:
+        - type
+        - id
+        - state
+      properties:
+        type:
+          type: string
+          const: job
+        id:
+          type: string
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - succeeded
+            - failed
+            - cancelled
+    IndexerCompletedEvent:
+      type: object
+      required:
+        - type
+        - searchId
+        - indexerId
+        - outcome
+        - count
+      properties:
+        type:
+          type: string
+          const: search.indexer_completed
+        searchId:
+          type: string
+          format: uuid
+        indexerId:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - success
+            - failed
+        count:
+          type: integer
+          minimum: 0
+    ResetEvent:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: reset
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum:
+            - unauthenticated
+            - invalid_credentials
+            - csrf_rejected
+            - forbidden
+            - not_found
+            - conflict
+            - title_exists
+            - idempotency_in_progress
+            - validation_failed
+            - idempotency_key_reused
+            - rate_limited
+            - login_throttled
+            - provider_unavailable
+            - cursor_mismatch
+            - query_credential_rejected
+            - release_rejected
+            - search_expired
+            - upstream_auth_failed
+            - unsupported_version
+            - source_unavailable
+            - stale_candidate
+            - internal_error
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - pointer
+              - code
+              - message
+            properties:
+              pointer:
+                type: string
+              code:
+                type: string
+              message:
+                type: string

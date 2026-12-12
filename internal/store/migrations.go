@@ -1,0 +1,151 @@
+package store
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"embed"
+	"encoding/gob"
+	"errors"
+	"fmt"
+	"io/fs"
+
+	"ariga.io/atlas/sql/migrate"
+	atlassqlite "ariga.io/atlas/sql/sqlite"
+	"github.com/riverqueue/river/riverdriver/riversqlite"
+	"github.com/riverqueue/river/rivermigrate"
+)
+
+//go:embed migrations/*.sql migrations/atlas.sum
+var migrationFiles embed.FS
+
+// migrateState runs while the process holds SQLite's state-directory writer
+// lock. A failed migration prevents either workers or HTTP from starting.
+func migrateState(ctx context.Context, db *sql.DB) error {
+	if err := migrateCatalog(ctx, db); err != nil {
+		return fmt.Errorf("migrate catalog: %w", err)
+	}
+	riverMigration, err := rivermigrate.New(riversqlite.New(db), nil)
+	if err != nil {
+		return err
+	}
+	if _, err := riverMigration.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
+		return fmt.Errorf("migrate River queue: %w", err)
+	}
+	return nil
+}
+
+func migrateCatalog(ctx context.Context, db *sql.DB) error {
+	dir := &migrate.MemDir{}
+	entries, err := fs.ReadDir(migrationFiles, "migrations")
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		data, err := migrationFiles.ReadFile("migrations/" + entry.Name())
+		if err != nil {
+			return err
+		}
+		if err := dir.WriteFile(entry.Name(), data); err != nil {
+			return err
+		}
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS bonnyread_atlas_revisions (version TEXT PRIMARY KEY NOT NULL, revision BLOB NOT NULL)"); err != nil {
+		return err
+	}
+	driver, err := atlassqlite.Open(tx)
+	if err != nil {
+		return err
+	}
+	ledger := revisionLedger{tx: tx}
+	executor, err := migrate.NewExecutor(driver, dir, ledger)
+	if err != nil {
+		return err
+	}
+	available, err := dir.Files()
+	if err != nil {
+		return err
+	}
+	revisions, err := ledger.ReadRevisions(ctx)
+	if err != nil {
+		return err
+	}
+	versions := make(map[string]bool, len(available))
+	for _, file := range available {
+		versions[file.Version()] = true
+	}
+	for _, revision := range revisions {
+		if !versions[revision.Version] {
+			return fmt.Errorf("database migration %s is unavailable in this build", revision.Version)
+		}
+	}
+	if err := executor.ExecuteN(ctx, 0); err != nil && !errors.Is(err, migrate.ErrNoPendingFiles) {
+		return err
+	}
+	return tx.Commit()
+}
+
+type revisionLedger struct {
+	tx *sql.Tx
+}
+
+func (ledger revisionLedger) Ident() *migrate.TableIdent {
+	return &migrate.TableIdent{Name: "bonnyread_atlas_revisions"}
+}
+
+func (ledger revisionLedger) ReadRevisions(ctx context.Context) ([]*migrate.Revision, error) {
+	rows, err := ledger.tx.QueryContext(ctx, "SELECT revision FROM bonnyread_atlas_revisions ORDER BY version")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var revisions []*migrate.Revision
+	for rows.Next() {
+		revision, err := readRevision(rows)
+		if err != nil {
+			return nil, err
+		}
+		revisions = append(revisions, revision)
+	}
+	return revisions, rows.Err()
+}
+
+func (ledger revisionLedger) ReadRevision(ctx context.Context, version string) (*migrate.Revision, error) {
+	row := ledger.tx.QueryRowContext(ctx, "SELECT revision FROM bonnyread_atlas_revisions WHERE version = ?", version)
+	revision, err := readRevision(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, migrate.ErrRevisionNotExist
+	}
+	return revision, err
+}
+
+func readRevision(row interface{ Scan(...any) error }) (*migrate.Revision, error) {
+	var data []byte
+	if err := row.Scan(&data); err != nil {
+		return nil, err
+	}
+	var revision migrate.Revision
+	if err := gob.NewDecoder(bytes.NewReader(data)).Decode(&revision); err != nil {
+		return nil, err
+	}
+	return &revision, nil
+}
+
+func (ledger revisionLedger) WriteRevision(ctx context.Context, revision *migrate.Revision) error {
+	var encoded bytes.Buffer
+	if err := gob.NewEncoder(&encoded).Encode(revision); err != nil {
+		return err
+	}
+	_, err := ledger.tx.ExecContext(ctx, "INSERT INTO bonnyread_atlas_revisions (version, revision) VALUES (?, ?) ON CONFLICT(version) DO UPDATE SET revision = excluded.revision", revision.Version, encoded.Bytes())
+	return err
+}
+
+func (ledger revisionLedger) DeleteRevision(ctx context.Context, version string) error {
+	_, err := ledger.tx.ExecContext(ctx, "DELETE FROM bonnyread_atlas_revisions WHERE version = ?", version)
+	return err
+}

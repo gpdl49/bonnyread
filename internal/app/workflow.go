@@ -1,0 +1,359 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/riverqueue/river"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+)
+
+const observationDelay = 2 * time.Second
+
+type worker struct {
+	river.WorkerDefaults[workArgs]
+	app *App
+}
+
+type attempt struct {
+	app   *App
+	job   *river.Job[workArgs]
+	fence store.Fence
+}
+
+func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error {
+	claim, err := worker.app.store.Claim(ctx, "movie:"+strconv.Itoa(job.Args.MovieID), job.JobRow)
+	if err != nil {
+		return err
+	}
+	work := attempt{app: worker.app, job: job, fence: claim}
+	switch job.Args.Action {
+	case "search":
+		return work.search(ctx)
+	case "submit", "observe":
+		return work.download(ctx)
+	case "import":
+		return work.importFile(ctx)
+	case "reindex":
+		return work.reindex(ctx)
+	default:
+		return river.JobCancel(errors.New("unknown Bonnyread job"))
+	}
+}
+
+func (work attempt) complete(ctx context.Context, fn func(*store.Tx) error) error {
+	return store.Complete(ctx, work.app.store, work.fence, work.job, func(tx *store.Tx) error {
+		if err := fn(tx); err != nil {
+			return err
+		}
+		return tx.Publish(ctx, "jobs", "job", map[string]any{
+			"type": "job", "id": strconv.FormatInt(work.job.ID, 10), "state": "succeeded",
+		})
+	})
+}
+
+func (work attempt) search(ctx context.Context) error {
+	movie, err := work.app.store.Catalog.Movie.Get(ctx, work.job.Args.MovieID)
+	if err != nil {
+		return err
+	}
+	if movie.SlotPath != "" {
+		return river.JobCancel(adoptedReadOnly())
+	}
+	releases, err := work.app.acquisition.Search(ctx, acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year})
+	if err != nil {
+		return err
+	}
+	return work.complete(ctx, func(tx *store.Tx) error {
+		if err := tx.Catalog.Search.UpdateOneID(work.job.Args.Target).SetState("succeeded").SetReleases(releases).Exec(ctx); err != nil {
+			return err
+		}
+		return tx.Publish(ctx, "searches", "search.indexer_completed", map[string]any{
+			"type": "search.indexer_completed", "searchId": work.job.Args.Target, "indexerId": IndexerID, "outcome": "success", "count": len(releases),
+		})
+	})
+}
+
+func (work attempt) download(ctx context.Context) error {
+	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
+	if err != nil {
+		return err
+	}
+	if row.Phase == "imported" || row.Phase == "failed" || row.Phase == "importing" {
+		return work.complete(ctx, func(*store.Tx) error { return nil })
+	}
+	if row.AddIntent {
+		return work.observe(ctx, row)
+	}
+	return work.submit(ctx, row)
+}
+
+func (work attempt) submit(ctx context.Context, row *ent.Download) error {
+	client := work.app.downloader
+	if err := client.Verify(ctx, work.app.downloadDir); err != nil {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "downloader_settings_unverified"}, nil, "submit", observationDelay)
+	}
+	found, err := client.Observe(ctx, row.ID, "")
+	if err != nil {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "client_observation_unavailable"}, nil, "submit", observationDelay)
+	}
+	if found.Phase != "submission_unknown" || found.Detail != "marker_absent" {
+		row, err = work.consumeIntent(ctx, row)
+		if err != nil {
+			return err
+		}
+		return work.recordObservation(ctx, row, found)
+	}
+	nzb, err := work.app.acquisition.Fetch(ctx, row.NzbURL)
+	if err != nil {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "nzb_fetch_unavailable"}, nil, "submit", observationDelay)
+	}
+	row, err = work.consumeIntent(ctx, row)
+	if err != nil {
+		return err
+	}
+	receipt, err := client.Add(ctx, row.ID, nzb)
+	switch {
+	case errors.Is(err, nzbfast.ErrRejected):
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "add_rejected"}, nil, "", 0)
+	case err != nil:
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submission_unknown", Detail: "add_response_unknown"}, nil, "observe", 0)
+	case receipt.Held:
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "duplicate_held", Detail: "duplicate_acknowledged", HeldID: receipt.ClientID}, nil, "observe", 0)
+	default:
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "downloading", Detail: "add_acknowledged", ClientID: receipt.ClientID}, nil, "observe", 0)
+	}
+}
+
+// consumeIntent is committed before the network request. Once it returns a
+// successful claim, no future attempt can send another add for this Download.
+func (work attempt) consumeIntent(ctx context.Context, row *ent.Download) (*ent.Download, error) {
+	var updated *ent.Download
+	err := work.app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+			return err
+		}
+		var err error
+		updated, err = tx.Catalog.Download.UpdateOneID(row.ID).
+			Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase), download.AddIntentEQ(false)).
+			SetAddIntent(true).SetDetail("add_intent_persisted").AddVersion(1).Save(ctx)
+		if err != nil {
+			return err
+		}
+		return publishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
+	})
+	return updated, err
+}
+
+func (work attempt) observe(ctx context.Context, row *ent.Download) error {
+	known := row.ClientID
+	if known == "" {
+		known = row.HeldClientID
+	}
+	observation, err := work.app.downloader.Observe(ctx, row.ID, known)
+	if err != nil {
+		phase := string(row.Phase)
+		if row.Phase == "submitting" {
+			phase = "submission_unknown"
+		}
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: "client_observation_unavailable"}, nil, "observe", observationDelay)
+	}
+	return work.recordObservation(ctx, row, observation)
+}
+
+func (work attempt) recordObservation(ctx context.Context, row *ent.Download, observation nzbfast.Observation) error {
+	switch observation.Phase {
+	case "failed":
+		return work.recordAndFollow(ctx, row, observation, nil, "", 0)
+	case "importing":
+		movie, err := work.app.store.Catalog.Movie.Get(ctx, row.MovieID)
+		if err != nil {
+			return err
+		}
+		effect, err := work.planImport(ctx, row.ID, movie, observation.Storage)
+		if err != nil {
+			observation.Phase, observation.Detail = "import_blocked", "unsafe_or_missing_payload"
+			return work.recordAndFollow(ctx, row, observation, nil, "observe", observationDelay)
+		}
+		return work.recordAndFollow(ctx, row, observation, &effect, "import", 0)
+	default:
+		return work.recordAndFollow(ctx, row, observation, nil, "observe", observationDelay)
+	}
+}
+
+func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
+	return work.complete(ctx, func(tx *store.Tx) error {
+		clientID, heldID := row.ClientID, row.HeldClientID
+		if observation.ClientID != "" && observation.ClientID != heldID {
+			clientID = observation.ClientID
+		}
+		if observation.HeldID != "" {
+			heldID = observation.HeldID
+		}
+		if string(row.Phase) != observation.Phase || row.Detail != observation.Detail || clientID != row.ClientID || heldID != row.HeldClientID {
+			update := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
+				SetPhase(download.Phase(observation.Phase)).SetDetail(observation.Detail).SetClientID(clientID).
+				SetHeldClientID(heldID).AddVersion(1)
+			if effect != nil {
+				update.SetSourcePath(effect.Source).SetLibraryPath(effect.Destination).
+					SetSizeBytes(effect.Fingerprint.Size).SetSha256(effect.Fingerprint.SHA256)
+			}
+			if err := update.Exec(ctx); err != nil {
+				return err
+			}
+			if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
+				return err
+			}
+		}
+		if next != "" {
+			args := work.job.Args
+			args.Action = next
+			_, err := work.app.enqueue(ctx, tx, args, delay)
+			return err
+		}
+		return nil
+	})
+}
+
+func (work attempt) planImport(ctx context.Context, id string, movie *ent.Movie, storage string) (placement.Effect, error) {
+	if movie.SlotPath != "" {
+		return placement.Effect{}, adoptedReadOnly()
+	}
+	dir, err := work.app.files.DownloadDir(storage, nzbfast.Category, id)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	payload, err := work.app.files.DownloadFile(dir)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	title := movieBaseName(movie)
+	if !filepath.IsLocal(title) || filepath.Base(title) != title {
+		return placement.Effect{}, errors.New("movie title is unsafe for the library")
+	}
+	fingerprint, err := work.app.files.Inspect(ctx, payload)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	return placement.Effect{ID: id, Source: payload, Destination: filepath.Join(title, title+strings.ToLower(filepath.Ext(payload))), Fingerprint: fingerprint}, nil
+}
+
+func (work attempt) importFile(ctx context.Context) error {
+	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
+	if err != nil {
+		return err
+	}
+	if row.Phase != "importing" {
+		return work.complete(ctx, func(*store.Tx) error { return nil })
+	}
+	item, err := work.app.store.Catalog.Movie.Get(ctx, row.MovieID)
+	if err != nil {
+		return err
+	}
+	if item.SlotPath != "" {
+		return river.JobCancel(adoptedReadOnly())
+	}
+	if row.SourcePath == "" || row.LibraryPath == "" || row.Sha256 == "" {
+		return errors.New("missing journaled import information")
+	}
+	effect := placement.Effect{
+		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
+		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
+	}
+	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(work.app.libraryDir, effect.Destination)); err != nil {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: "library_path_conflict"}, nil, "", 0)
+	}
+	err = work.app.files.Commit(ctx, effect)
+	if errors.Is(err, placement.ErrConflict) {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: "library_path_conflict"}, nil, "", 0)
+	}
+	if err != nil {
+		return err
+	}
+	return work.complete(ctx, func(tx *store.Tx) error {
+		if err := writeFile(ctx, tx, row.MovieID, row.LibraryPath, row.SizeBytes, mediafile.SourceImport); err != nil {
+			return err
+		}
+		if err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
+			SetPhase(download.PhaseImported).SetDetail("library_file_recorded").AddVersion(1).Exec(ctx); err != nil {
+			return err
+		}
+		if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
+			return err
+		}
+		return publishFiles(ctx, tx, row.MovieID)
+	})
+}
+
+func (work attempt) reindex(ctx context.Context) error {
+	movie, err := work.app.store.Catalog.Movie.Get(ctx, work.job.Args.MovieID)
+	if err != nil {
+		return err
+	}
+	if movie.SlotPath != "" {
+		return river.JobCancel(adoptedReadOnly())
+	}
+	title := movieBaseName(movie)
+	files, err := work.app.files.LibraryFiles(func(path string) bool {
+		base := filepath.Base(path)
+		ext := filepath.Ext(base)
+		return (strings.EqualFold(ext, ".mp4") || strings.EqualFold(ext, ".mkv")) && strings.EqualFold(strings.TrimSuffix(base, ext), title)
+	})
+	if err != nil {
+		return err
+	}
+	paths := make([]string, 0, len(files))
+	for path := range files {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	return work.complete(ctx, func(tx *store.Tx) error {
+		for _, path := range paths {
+			if err := writeFile(ctx, tx, movie.ID, path, files[path], mediafile.SourceReindex); err != nil {
+				return err
+			}
+		}
+		return publishFiles(ctx, tx, movie.ID)
+	})
+}
+
+func writeFile(ctx context.Context, tx *store.Tx, movieID int, path string, size int64, source mediafile.Source) error {
+	existing, err := tx.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(""), mediafile.PathEQ(path)).Only(ctx)
+	switch {
+	case ent.IsNotFound(err):
+		return tx.Catalog.MediaFile.Create().SetMovieID(movieID).SetPath(path).SetSizeBytes(size).SetSource(source).Exec(ctx)
+	case err != nil:
+		return err
+	case existing.MovieID != movieID:
+		return errors.New("catalog path belongs to another movie")
+	case existing.SizeBytes != size:
+		return existing.Update().SetSizeBytes(size).Exec(ctx)
+	default:
+		return nil
+	}
+}
+
+func publishFiles(ctx context.Context, tx *store.Tx, id int) error {
+	count, err := tx.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(id)).Count(ctx)
+	if err != nil {
+		return err
+	}
+	return publishChange(ctx, tx, "items", "item", strconv.Itoa(id), "updated", int64(count)+1)
+}
+
+func movieBaseName(movie *ent.Movie) string {
+	return fmt.Sprintf("%s (%d)", movie.Title, movie.Year)
+}

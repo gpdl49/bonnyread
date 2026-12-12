@@ -21,12 +21,14 @@ bonnyread is a planned single application that replaces the most-used *arr apps 
 
 The reference apps evolved over a decade into a set of separate services that sync with and poll each other. bonnyread keeps what they achieve but not how they achieve it: one data model, one pipeline and no inter-app sync layers. See [D19](docs/decisions.md).
 
+Bonnyread drives external download clients. [D21](docs/decisions.md#d21-usenet-download-client-nzbfast-only) records NZBFast as its sole Usenet client.
+
 ## Shape
 
 - A headless **Go core server** holds all business logic and exposes a REST API (`/api/v1`, OpenAPI), live events (SSE) and Prometheus metrics.
-- **Clients** share one SvelteKit UI: the web UI served by the core, Tauri desktop apps, and later Tauri mobile apps.
+- **Clients** share a static SvelteKit UI built with Vite 8 and Rolldown. The core serves the web UI. Desktop and mobile packaging follow the web milestone.
 - **Deployments** range from a single-user desktop install (the core runs as an OS service with SQLite) to a Kubernetes HA cluster (several replicas on PostgreSQL).
-- Data access uses **ent** with Atlas migrations. Profiles use the Profilarr/Dictionarry PCD format. Plug-ins are WebAssembly.
+- Bonnyread-owned data uses **ent** with Atlas migrations. **River** owns the durable job queue and its migrations. Profiles use the Profilarr/Dictionarry PCD format. Plug-ins are WebAssembly.
 
 ## Repository layout
 
@@ -54,3 +56,81 @@ git submodule update --init --depth 1
 ## License
 
 [AGPL-3.0](LICENSE). The reference apps keep their own licenses; see [`docs/analysis/comparison.md`](docs/analysis/comparison.md) §5.4 and [D5](docs/decisions.md).
+
+## First-live movie workflow
+
+The first-live slice uses one SQLite-backed Bonnyread process, one isolated
+NZBFast v1.11.0 instance, and controlled movie metadata, Newznab and NNTP
+fixtures. See the [first-live contract](docs/design/first-live.md) and the
+[handoff](docs/implementation-handoff.md) for scope and acceptance checks.
+
+Build the browser client with Node 24 LTS and the service with Go 1.27.
+
+```fish
+npm --prefix web ci
+npm --prefix web run build
+go build -tags webui -o /tmp/bonnyread ./cmd/bonnyread
+go build -o /tmp/bonnyread-fixture ./cmd/fixture
+```
+
+Use a checksum-verified [NZBFast v1.11.0 release](https://github.com/nzbfast/nzbfast/releases/tag/v1.11.0)
+to run the isolated workflow locally. The harness creates its own loopback
+listeners, credentials, SQLite file, downloader state and media directories.
+
+```fish
+./scripts/qualify-nzbfast.py --nzbfast /absolute/path/to/nzbfast --bonnyread /tmp/bonnyread --fixture /tmp/bonnyread-fixture
+```
+
+For a manually provisioned test instance, set the following configuration.
+
+| Variable | Role |
+| --- | --- |
+| `BONNYREAD_STATE_DIR` | Local state directory, default `./state` |
+| `BONNYREAD_DOWNLOAD_DIR` | Dedicated NZBFast output root, mounted at the same absolute path in both processes |
+| `BONNYREAD_LIBRARY_DIR` | Dedicated movie library root, separate from the download root |
+| `BONNYREAD_INDEXER_URL` | Fixture HTTP origin |
+| `BONNYREAD_INDEXER_KEY_FILE` | File containing the fixture Newznab credential |
+| `BONNYREAD_NZBFAST_URL` | Dedicated NZBFast HTTP origin |
+| `BONNYREAD_NZBFAST_KEY_FILE` | File containing the dedicated downloader API key |
+| `BOOTSTRAP_OWNER_USERNAME` | Initial Owner name, used on the first open |
+| `BOOTSTRAP_OWNER_PASSWORD_FILE` | File containing the initial Owner password, used on the first open |
+| `BONNYREAD_LISTEN` | Listen address, default `127.0.0.1:7979` |
+| `BONNYREAD_PUBLIC_ORIGIN` | Browser origin used for cookie and same-origin checks, default `http://127.0.0.1:7979` |
+| `BASE_URL` | Optional mount path under the browser origin |
+
+SQLite is locked to one writer process. To back up manually, stop the service
+and run `bonnyread backup /absolute/path/to/new-backup.sqlite3` with the same
+state directory configured. Test restore by opening the backup as
+`bonnyread.sqlite3` in a fresh state directory before replacing any active
+state. The backup includes both application and queue tables.
+
+Run `./scripts/check` for Go vet, race tests and compilation, and
+`./scripts/check-api` for OpenAPI lint and bundle verification.
+
+## Existing libraries and settings previews
+
+Sign in as the Owner and use **Library adoption** to scan the configured
+movie roots. Review the title, release year, slot, and extras before
+confirming a placement. Kodi NFO, Plex Match, and MP4-family `mdta` movie IDs
+take precedence over filename hints. The configured fixture catalog can resolve
+its seeded external ID; other movies can use their parsed metadata and operator
+confirmation. The catalog records the existing folder and registers subtitles,
+NFO files, and artwork. Use filesystem mounts with read-only
+permissions for media whose access timestamps must also be preserved.
+
+**Settings preview** fetches settings from the configured Radarr or Sonarr
+origin. It supports the exact versions in the
+[preview fixtures](testdata/settings-preview/README.md). Results show the
+upstream source field and mapping status. Connection credentials that would
+be needed for a later setup require re-entry.
+
+| Variable | Role |
+| --- | --- |
+| `BONNYREAD_ADOPTION_ROOTS` | Absolute movie roots separated by the OS path-list separator (`:` on macOS and Linux). Configure disjoint roots outside the writable download, library, and state trees. |
+| `BONNYREAD_RADARR_PREVIEW_ORIGIN` | Optional Radarr HTTP(S) origin with no base path, credentials, or query |
+| `BONNYREAD_RADARR_PREVIEW_KEY_FILE` | File containing the Radarr preview API key |
+| `BONNYREAD_SONARR_PREVIEW_ORIGIN` | Optional Sonarr HTTP(S) origin with no base path, credentials, or query |
+| `BONNYREAD_SONARR_PREVIEW_KEY_FILE` | File containing the Sonarr preview API key |
+
+The [existing library fixture](testdata/library-adoption/README.md) provides
+a disposable movie folder for local verification.

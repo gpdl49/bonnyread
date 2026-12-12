@@ -1,0 +1,116 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+)
+
+var _ gen.StrictServerInterface = (*server)(nil)
+
+func (s *server) Live(context.Context, gen.LiveRequestObject) (gen.LiveResponseObject, error) {
+	return gen.Live204Response{}, nil
+}
+
+func (s *server) Ready(ctx context.Context, _ gen.ReadyRequestObject) (gen.ReadyResponseObject, error) {
+	if err := s.backend.Ready(ctx); err != nil {
+		return nil, &Problem{Status: 503, Code: "internal_error", Detail: "The service is not ready."}
+	}
+	return gen.Ready204Response{}, nil
+}
+
+func (s *server) GetMeta(ctx context.Context, _ gen.GetMetaRequestObject) (gen.GetMetaResponseObject, error) {
+	return s.execute(ctx, Call{}, 200, false, false)
+}
+
+func (s *server) ListItems(ctx context.Context, req gen.ListItemsRequestObject) (gen.ListItemsResponseObject, error) {
+	return s.execute(ctx, Call{Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit)}, 200, false, false)
+}
+
+func (s *server) MonitorMovie(ctx context.Context, req gen.MonitorMovieRequestObject) (gen.MonitorMovieResponseObject, error) {
+	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId, IdempotencyKey: deref(req.Params.IdempotencyKey)}, 201, false, false)
+}
+
+func (s *server) CreateSearch(ctx context.Context, req gen.CreateSearchRequestObject) (gen.CreateSearchResponseObject, error) {
+	return s.execute(ctx, Call{ItemID: req.Body.ItemId, IdempotencyKey: req.Params.IdempotencyKey}, 202, true, false)
+}
+
+func (s *server) ListSearchResults(ctx context.Context, req gen.ListSearchResultsRequestObject) (gen.ListSearchResultsResponseObject, error) {
+	return s.execute(ctx, Call{
+		SearchID: req.SearchId.String(), IndexerID: deref(req.Params.IndexerId),
+		Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit),
+	}, 200, false, false)
+}
+
+func (s *server) GrabRelease(ctx context.Context, req gen.GrabReleaseRequestObject) (gen.GrabReleaseResponseObject, error) {
+	return s.execute(ctx, Call{SearchID: req.SearchId.String(), ResultID: req.ResultId, IdempotencyKey: req.Params.IdempotencyKey}, 202, true, true)
+}
+
+func (s *server) ReindexLibrary(ctx context.Context, req gen.ReindexLibraryRequestObject) (gen.ReindexLibraryResponseObject, error) {
+	return s.execute(ctx, Call{IdempotencyKey: req.Params.IdempotencyKey}, 202, true, true)
+}
+
+func (s *server) GetJob(ctx context.Context, req gen.GetJobRequestObject) (gen.GetJobResponseObject, error) {
+	return s.execute(ctx, Call{JobID: req.JobId}, 200, false, false)
+}
+
+func (s *server) ListDownloads(ctx context.Context, req gen.ListDownloadsRequestObject) (gen.ListDownloadsResponseObject, error) {
+	return s.execute(ctx, Call{Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit)}, 200, false, false)
+}
+
+func deref[T any](p *T) T {
+	if p != nil {
+		return *p
+	}
+	var zero T
+	return zero
+}
+
+type replyResponse struct {
+	reply      Reply
+	sendReplay bool
+}
+
+func (s *server) execute(ctx context.Context, call Call, status int, sendReplay, requireLocation bool) (replyResponse, error) {
+	info, _ := ctx.Value(requestInfoKey).(requestInfo)
+	call.Operation, call.RequestHash = info.operation, info.hash
+	reply, err := s.backend.Execute(ctx, call)
+	if err != nil {
+		return replyResponse{}, err
+	}
+	if reply.Status != status || !json.Valid(reply.Body) || (requireLocation && reply.Location == "") {
+		return replyResponse{}, errors.New("backend returned an invalid success reply")
+	}
+	if reply.Location != "" {
+		reply.Location = mountPath(ctx) + reply.Location
+	}
+	return replyResponse{reply: reply, sendReplay: sendReplay || reply.Replayed}, nil
+}
+
+// These strict visitors preserve the backend's serialized representation on replay.
+func (r replyResponse) write(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	if r.reply.Location != "" {
+		w.Header().Set("Location", r.reply.Location)
+	}
+	if r.sendReplay {
+		w.Header().Set("Idempotent-Replayed", strconv.FormatBool(r.reply.Replayed))
+	}
+	w.WriteHeader(r.reply.Status)
+	_, _ = w.Write(r.reply.Body)
+	return nil
+}
+
+func (r replyResponse) VisitGetMetaResponse(w http.ResponseWriter) error           { return r.write(w) }
+func (r replyResponse) VisitListItemsResponse(w http.ResponseWriter) error         { return r.write(w) }
+func (r replyResponse) VisitMonitorMovieResponse(w http.ResponseWriter) error      { return r.write(w) }
+func (r replyResponse) VisitCreateSearchResponse(w http.ResponseWriter) error      { return r.write(w) }
+func (r replyResponse) VisitListSearchResultsResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r replyResponse) VisitGrabReleaseResponse(w http.ResponseWriter) error       { return r.write(w) }
+func (r replyResponse) VisitReindexLibraryResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r replyResponse) VisitGetJobResponse(w http.ResponseWriter) error            { return r.write(w) }
+func (r replyResponse) VisitListDownloadsResponse(w http.ResponseWriter) error     { return r.write(w) }

@@ -86,7 +86,7 @@ _Source: D18; design/identity-api-deployment.md §3.10._
 
 ### Container image
 
-**DEP-040** (MUST) The image is built in stages: SvelteKit build (Node) → Go build with `CGO_ENABLED=0` embedding the SPA → final image.
+**DEP-040** (MUST) The image is built in stages: static SvelteKit build (Node LTS, Vite 8 with Rolldown) → Go build with `CGO_ENABLED=0` embedding the SPA → final image.
 
 **DEP-041** (MUST) The final base is `gcr.io/distroless/static-debian12:nonroot` or an equivalent static base. It contains the core binary, CA certificates, and statically linked **ffprobe** and **fpcalc** (A6). **alass** is included where its licence allows (A6); ffsubsync is not included. There is no shell and no package manager. Archive extraction (RAR, 7-Zip, zip) is pure Go, so no extraction binaries are added.
 
@@ -223,7 +223,7 @@ Fetched indexer definitions, PCD data and plug-ins are in the database, not in t
 
 **DEP-091** (MUST) Schema changes are expand/contract with N-1 compatibility (A7): release N may only add (tables, nullable or defaulted columns, indexes); removals and tightening happen in a later release once no supported binary uses the old shape. Each applied migration records `min_binary_version`. A binary **MUST** refuse to start (and report not ready) if the database's `min_binary_version` is above its own version; it **MUST** run against the schema of its own release and of the next release.
 
-**DEP-092** (MUST) Migrations take a migration lock (`pg_advisory_lock` on PostgreSQL; the SQLite `flock` suffices). With `MIGRATE=auto`, a node applies pending migrations at startup. With `MIGRATE=off` and pending migrations required by the binary, the node is not ready and logs the reason.
+**DEP-092** (MUST) Bonnyread and River migrations run under a shared deployment migration gate and take a migration lock (`pg_advisory_lock` on PostgreSQL; the SQLite `flock` suffices). With `MIGRATE=auto`, a node applies pending Bonnyread and River migrations at startup. With `MIGRATE=off` and pending migrations required by the binary, the node is not ready and logs the reason.
 
 **DEP-093** (MUST) On SQLite, before applying migrations the core runs `PRAGMA quick_check` and writes a pre-migration backup (`backups/pre-<version>-<timestamp>.db` via `VACUUM INTO`). On PostgreSQL it logs that the operator's backup is the safety net.
 

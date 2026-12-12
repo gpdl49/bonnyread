@@ -1,0 +1,12 @@
+package: gen
+output: api.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  embedded-spec: true
+output-options:
+  nullable-type: true
+  skip-prune: true
+compatibility:
+  preserve-original-operation-id-casing-in-embedded-spec: true

@@ -177,7 +177,7 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 | DownloadTarget | One (item, slot) a Download is meant to fill, with its outcome. One Download may have targets in several slots | D20 |
 | Phase | What a Download means for the library: `submitting`, `downloading`, `extracting`, `processing` (external processing hold), `importing`, `import_blocked`, `imported`, `failed`, `abandoned` | "state", "status" |
 | Retention | What is happening to the payload in the client, independent of phase: `none`, `active`, `seeding`, `stopped`, `removed`, `vanished` | — |
-| Download client | An external client (qBittorrent, Transmission, Deluge, rTorrent, SABnzbd, NZBGet, aria2, blackhole) or the built-in DDL downloader | — |
+| Download client | An external client (qBittorrent, Transmission, Deluge, rTorrent, NZBFast, aria2, torrent blackhole) or the built-in DDL downloader | — |
 | Observation | The latest polled client state for a Download; observed, never trusted as identity | — |
 | Download policy | Data plus a pure function over (download, observation, now) producing actions (fail, remove, blocklist, search) | Cleanuparr "queue rule", "strike" |
 | Seed obligation | Ratio and/or time a torrent must seed, from the indexer and seeding rules | — |
@@ -305,6 +305,8 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 | [D18](../decisions.md#d18-deployment-range) | Deployment range | Kubernetes HA to single-user desktop; Tauri for native apps |
 | [D19](../decisions.md#d19-porting-principle-redesign-dont-replicate) | Porting principle | Redesign, don't replicate: keep outcomes and invariants, drop accidental workflows |
 | [D20](../decisions.md#d20-design-review-outcomes) | Design-review outcomes | Multi-slot downloads, extension schema, attribute authority, MySQL dropped, external processing hold, coverage-aware selection, TVDB fallback, backup encryption, TMDb purge rule, legal scope, no push, peer-credential pairing, HA refinements |
+| [D21](../decisions.md#d21-usenet-download-client-nzbfast-only) | Usenet | External NZBFast is the sole Usenet client |
+| [D22](../decisions.md#d22-go-static-client-build-and-river) | Runtime and build | Go service, static SvelteKit with Vite 8/Rolldown, River jobs on SQLite and PostgreSQL |
 
 ### 8. Reading guide
 

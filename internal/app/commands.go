@@ -1,0 +1,412 @@
+package app
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+type workArgs struct {
+	Action  string `json:"action"`
+	MovieID int    `json:"movieId"`
+	Target  string `json:"target"`
+	Owner   string `json:"owner"`
+}
+
+func (workArgs) Kind() string { return "first_live" }
+
+func (app *App) Execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
+	ctx, cancel := callContext(ctx)
+	defer cancel()
+	switch call.Operation {
+	case "getMeta":
+		return response(200, map[string]any{
+			"serverId": app.server.InstanceID, "name": "Bonnyread", "version": BuildVersion,
+			"apiVersion": BuildVersion, "minClientApiVersion": MinClientAPIVersion,
+			"signInMethods": []string{"password"}, "setupComplete": true,
+		})
+	case "listItems":
+		return app.listItems(ctx, call)
+	case "getJob":
+		return app.getJob(ctx, call)
+	case "previewSettings":
+		return app.previewSettings(ctx, call.SettingsSource)
+	case "scanLibraryAdoption":
+		return app.scanLibraryAdoption(ctx)
+	case "confirmLibraryAdoption":
+		return app.confirmLibraryAdoption(ctx, call.Adoption)
+	case "listDownloads":
+		return app.listDownloads(ctx, call)
+	case "listSearchResults":
+		return app.searchResults(ctx, call)
+	case "monitorMovie", "createSearch", "grabRelease", "reindexLibrary":
+		return app.mutate(ctx, call)
+	default:
+		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
+	}
+}
+
+func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
+	var reply httpapi.Reply
+	var movie acquisition.Movie
+	var metadataErr error
+	if call.Operation == "monitorMovie" {
+		movie, metadataErr = app.acquisition.Metadata(ctx, call.MetadataID)
+	}
+	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		if call.IdempotencyKey != "" {
+			prior, err := tx.Catalog.Operation.Get(ctx, call.IdempotencyKey)
+			switch {
+			case err == nil && time.Since(prior.CreatedAt) < 24*time.Hour:
+				if call.RequestHash != prior.RequestHash {
+					return problem(422, "idempotency_key_reused", "This idempotency key was used for another request")
+				}
+				reply = httpapi.Reply{Status: prior.Status, Body: prior.Response, Location: prior.Location, Replayed: true}
+				return nil
+			case err == nil:
+				if err := tx.Catalog.Operation.DeleteOneID(prior.ID).Exec(ctx); err != nil {
+					return err
+				}
+			case !ent.IsNotFound(err):
+				return err
+			}
+		}
+		var err error
+		switch call.Operation {
+		case "monitorMovie":
+			reply, err = app.monitorMovie(ctx, tx, movie, metadataErr)
+		case "createSearch":
+			reply, err = app.createSearch(ctx, tx, call.ItemID)
+		case "grabRelease":
+			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID)
+		case "reindexLibrary":
+			reply, err = app.reindex(ctx, tx)
+		}
+		if err != nil {
+			return err
+		}
+		if call.IdempotencyKey != "" {
+			return tx.Catalog.Operation.Create().SetID(call.IdempotencyKey).SetRequestHash(call.RequestHash).
+				SetStatus(reply.Status).SetLocation(reply.Location).SetResponse(reply.Body).Exec(ctx)
+		}
+		return nil
+	})
+	return reply, err
+}
+
+func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisition.Movie, providerErr error) (httpapi.Reply, error) {
+	if providerErr != nil {
+		if errors.Is(providerErr, acquisition.ErrNotFound) {
+			return httpapi.Reply{}, problem(404, "not_found", "Fixture movie not found")
+		}
+		return httpapi.Reply{}, problem(503, "provider_unavailable", "The fixture metadata provider is unavailable")
+	}
+	prior, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
+	if err == nil {
+		if prior.MetadataID != input.ID {
+			return httpapi.Reply{}, problem(409, "title_exists", "The fixture movie slot is already in use")
+		}
+		return response(201, itemBody(prior, nil))
+	}
+	if !ent.IsNotFound(err) {
+		return httpapi.Reply{}, err
+	}
+	movie, err := tx.Catalog.Movie.Create().SetMetadataID(input.ID).SetTitle(input.Title).SetYear(input.Year).SetSlot(Slot).Save(ctx)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(movie.ID), "created", 1); err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(201, itemBody(movie, nil))
+}
+
+func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (httpapi.Reply, error) {
+	id, err := strconv.Atoi(itemID)
+	if err != nil {
+		return httpapi.Reply{}, problem(404, "not_found", "Movie not found")
+	}
+	item, err := tx.Catalog.Movie.Get(ctx, id)
+	if err != nil {
+		return httpapi.Reply{}, notFound(err, "Movie not found")
+	}
+	if item.SlotPath != "" {
+		return httpapi.Reply{}, adoptedReadOnly()
+	}
+	searchID, err := uuid.NewV7()
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetMovieID(id).Exec(ctx); err != nil {
+		return httpapi.Reply{}, err
+	}
+	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", MovieID: id, Target: searchID.String(), Owner: app.server.OwnerName}, 0); err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(202, map[string]string{"searchId": searchID.String()})
+}
+
+func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID string) (httpapi.Reply, error) {
+	search, err := tx.Catalog.Search.Get(ctx, searchID)
+	if err != nil {
+		return httpapi.Reply{}, notFound(err, "Search not found")
+	}
+	item, err := tx.Catalog.Movie.Get(ctx, search.MovieID)
+	if err != nil {
+		return httpapi.Reply{}, notFound(err, "Movie not found")
+	}
+	if item.SlotPath != "" {
+		return httpapi.Reply{}, adoptedReadOnly()
+	}
+	if time.Since(search.CreatedAt) > time.Hour {
+		return httpapi.Reply{}, problem(422, "search_expired", "Start a new search before grabbing a release")
+	}
+	if search.State != "succeeded" {
+		return httpapi.Reply{}, problem(409, "conflict", "Search results are unavailable")
+	}
+	index := slices.IndexFunc(search.Releases, func(release model.Release) bool { return release.ID == resultID })
+	if index < 0 {
+		return httpapi.Reply{}, problem(404, "not_found", "Release not found")
+	}
+	candidate := search.Releases[index]
+	if !candidate.Accepted {
+		return httpapi.Reply{}, problem(422, "release_rejected", "The configured profile rejected this release")
+	}
+	existing, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(search.MovieID), download.ReleaseIDEQ(resultID)).Exist(ctx)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if existing {
+		return httpapi.Reply{}, problem(409, "conflict", "A Download already tracks this release")
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	row, err := tx.Catalog.Download.Create().SetID(id.String()).SetMovieID(search.MovieID).SetReleaseID(resultID).
+		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL).Save(ctx)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
+		return httpapi.Reply{}, err
+	}
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: search.MovieID, Target: row.ID, Owner: app.server.OwnerName}, 0)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return acceptedJob(job)
+}
+
+func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error) {
+	movie, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
+	if err != nil {
+		return httpapi.Reply{}, notFound(err, "Monitor the movie before reindexing")
+	}
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "reindex", MovieID: movie.ID, Target: strconv.Itoa(movie.ID), Owner: app.server.OwnerName}, 0)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return acceptedJob(job)
+}
+
+func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
+	opts := &river.InsertOpts{MaxAttempts: 12}
+	if delay > 0 {
+		opts.ScheduledAt = time.Now().UTC().Add(delay)
+	}
+	result, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Publish(ctx, "jobs", "job", map[string]any{"type": "job", "id": strconv.FormatInt(result.Job.ID, 10), "state": "queued"}); err != nil {
+		return nil, err
+	}
+	return result.Job, nil
+}
+
+func acceptedJob(job *rivertype.JobRow) (httpapi.Reply, error) {
+	reply, err := response(202, jobBody(job))
+	reply.Location = "/api/v1/jobs/" + strconv.FormatInt(job.ID, 10)
+	return reply, err
+}
+
+func response(status int, body any) (httpapi.Reply, error) {
+	raw, err := json.Marshal(body)
+	return httpapi.Reply{Status: status, Body: raw}, err
+}
+
+func publishChange(ctx context.Context, tx *store.Tx, topic, kind, id, action string, version int64) error {
+	return tx.Publish(ctx, topic, "resource.changed", map[string]any{
+		"type": "resource.changed", "resource": kind, "id": id, "action": action, "version": version,
+	})
+}
+
+func appJobState(state rivertype.JobState) string {
+	switch state {
+	case rivertype.JobStateRunning:
+		return "running"
+	case rivertype.JobStateCompleted:
+		return "succeeded"
+	case rivertype.JobStateDiscarded:
+		return "failed"
+	case rivertype.JobStateCancelled:
+		return "cancelled"
+	default:
+		return "queued"
+	}
+}
+
+func jobBody(job *rivertype.JobRow) map[string]any {
+	var args workArgs
+	_ = json.Unmarshal(job.EncodedArgs, &args)
+	kind := "download"
+	switch args.Action {
+	case "search":
+		kind = "search"
+	case "reindex":
+		kind = "item"
+	}
+	return map[string]any{
+		"id": strconv.FormatInt(job.ID, 10), "type": args.Action, "state": appJobState(job.State),
+		"createdAt": job.CreatedAt.UTC(), "startedAt": job.AttemptedAt, "finishedAt": job.FinalizedAt, "createdBy": args.Owner,
+		"target": map[string]string{"type": kind, "id": args.Target}, "progress": map[string]any{},
+	}
+}
+
+func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
+	id, err := strconv.ParseInt(call.JobID, 10, 64)
+	if err != nil || id <= 0 {
+		return httpapi.Reply{}, problem(404, "not_found", "Job not found")
+	}
+	job, err := app.store.Queue.JobGet(ctx, id)
+	if errors.Is(err, rivertype.ErrNotFound) {
+		return httpapi.Reply{}, problem(404, "not_found", "Job not found")
+	}
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(200, jobBody(job))
+}
+
+func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
+	movies, err := app.store.Catalog.Movie.Query().Order(ent.Asc("id")).All(ctx)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	bodies := make([]map[string]any, 0, len(movies))
+	for _, movie := range movies {
+		files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(movie.ID)).Order(ent.Asc("path")).All(ctx)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		body, err := catalogItemBody(ctx, app.store.Catalog, movie, files)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		bodies = append(bodies, body)
+	}
+	return page(call, "items", bodies)
+}
+
+func itemBody(movie *ent.Movie, files []*ent.MediaFile) map[string]any {
+	paths := make([]map[string]any, 0, len(files))
+	for _, file := range files {
+		paths = append(paths, map[string]any{"path": file.Path, "source": file.Source, "sizeBytes": file.SizeBytes})
+	}
+	return map[string]any{"id": strconv.Itoa(movie.ID), "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.SlotPath == "", "files": paths}
+}
+
+func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
+	rows, err := app.store.Catalog.Download.Query().Order(ent.Asc("id")).All(ctx)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	bodies := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		body := map[string]any{"id": row.ID, "itemId": strconv.Itoa(row.MovieID), "phase": row.Phase, "detail": row.Detail, "releaseTitle": row.ReleaseTitle, "version": row.Version}
+		if row.ClientID != "" {
+			body["clientId"] = row.ClientID
+		}
+		if row.HeldClientID != "" {
+			body["heldClientId"] = row.HeldClientID
+		}
+		bodies = append(bodies, body)
+	}
+	return page(call, "downloads", bodies)
+}
+
+func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
+	if call.IndexerID != "" && call.IndexerID != IndexerID {
+		return httpapi.Reply{}, problem(404, "not_found", "Indexer not found")
+	}
+	search, err := app.store.Catalog.Search.Get(ctx, call.SearchID)
+	if err != nil {
+		return httpapi.Reply{}, notFound(err, "Search not found")
+	}
+	if time.Since(search.CreatedAt) > time.Hour {
+		return httpapi.Reply{}, problem(422, "search_expired", "Search results have expired")
+	}
+	bodies := make([]map[string]any, 0, len(search.Releases))
+	for _, release := range search.Releases {
+		bodies = append(bodies, map[string]any{
+			"id": release.ID, "title": release.Title, "accepted": release.Accepted, "reasons": release.Reasons, "slot": Slot,
+		})
+	}
+	return page(call, "search:"+call.SearchID+":"+call.IndexerID, bodies)
+}
+
+func page(call httpapi.Call, scope string, bodies []map[string]any) (httpapi.Reply, error) {
+	start, limit := 0, call.Limit
+	if limit < 1 || limit > 500 {
+		limit = 50
+	}
+	if call.Cursor != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(call.Cursor)
+		key, id, ok := strings.Cut(string(raw), "\x00")
+		if err != nil || !ok || key != scope {
+			return httpapi.Reply{}, problem(400, "cursor_mismatch", "Cursor does not match this list")
+		}
+		start = slices.IndexFunc(bodies, func(body map[string]any) bool { return body["id"] == id }) + 1
+		if start == 0 {
+			return httpapi.Reply{}, problem(400, "cursor_mismatch", "Cursor is no longer valid")
+		}
+	}
+	end := min(start+limit, len(bodies))
+	var next any
+	if end < len(bodies) {
+		next = base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%s\x00%s", scope, bodies[end-1]["id"]))
+	}
+	return response(http.StatusOK, map[string]any{"items": bodies[start:end], "nextCursor": next})
+}
+
+func notFound(err error, detail string) error {
+	if ent.IsNotFound(err) {
+		return problem(404, "not_found", detail)
+	}
+	return err
+}
+
+func adoptedReadOnly() error {
+	return problem(409, "conflict", "This movie is adopted from a read-only library")
+}

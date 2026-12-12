@@ -48,3 +48,6 @@
 	path = submodules/whisparr-eros
 	url = https://github.com/Whisparr/Whisparr-Eros
 	branch = eros-develop
+[submodule "submodules/nzbfast"]
+	path = submodules/nzbfast
+	url = https://github.com/nzbfast/nzbfast
