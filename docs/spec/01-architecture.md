@@ -48,7 +48,7 @@ Alias: design documents say "leader election" for D14 singleton work. After D20 
           ├─ definition/PCD/plug-in feeds (GitHub, by commit)
           └─ FlareSolverr/Byparr, proxies
                                                        │ IRC (long-lived, leased)
-          download clients (qBittorrent, SABnzbd, …) ◄─┘ media servers (Plex/Jellyfin/Emby)
+          download clients (qBittorrent, NZBFast, …) ◄─┘ media servers (Plex/Jellyfin/Emby)
 ```
 
 **ARC-001** (MUST) bonnyread **MUST** be a single Go binary (the core) that contains all business logic, the REST API, the SSE endpoint, the embedded web UI and every built-in provider. There **MUST NOT** be separate services for indexers, subtitles, requests or any other area. _Source: D2, D12; design/runtime.md §3.1._
@@ -195,7 +195,7 @@ D14 as amended by D20 and open-issues A1–A4:
  ┌──────────────┐          ┌──────────────┐          ┌──────────────┐
  │ scheduler    │──┐       │ scheduler    │──┐       │ scheduler    │──┐  claim due schedule
  │ workers      │  │       │ workers      │  │       │ workers      │  │  rows, claim jobs:
- │ lease mgr    │  │       │ lease mgr    │  │       │ lease mgr    │  │  FOR UPDATE SKIP LOCKED
+ │ lease mgr    │  │       │ lease mgr    │  │       │ lease mgr    │  │  River durable job delivery
  │ LISTEN conn  │  │       │ LISTEN conn  │  │       │ LISTEN conn  │  │
  └──────▲───────┘  │       └──────▲───────┘  │       └──────▲───────┘  │
         │ NOTIFY (doorbell only, best-effort)│              │          │
@@ -336,8 +336,8 @@ Architecture introduces no entities of its own. The platform tables it relies on
 ### F2. Request on node A, work on node B, live update on node C
 
 1. The browser holds its SSE stream to C. `POST /api/v1/items/{id}/search` lands on A.
-2. A commits the job (priority `interactive`, dedupe key per item and slot) and an `event_log` row; after commit it rings `bonnyread_jobs` and `bonnyread_events`, and returns `202` with the job.
-3. B claims the job (`SKIP LOCKED`), reports progress (throttled to 1/s), and finally commits decisions, a grab job and events in one fenced transaction.
+2. A commits the job (priority `interactive`, dedupe key per item and slot) and an `event_log` row; after commit River discovers the job and the change-log tailer observes the event, and returns `202` with the job.
+3. River assigns the job to B, reports progress (throttled to 1/s), and finally commits decisions, a grab job and events in one fenced transaction.
 4. C, woken by the doorbell (or by its poll), reads new `event_log` rows, filters by the principal's permissions and writes them to the stream. The browser refetches; A or B serves the read and sees B's commit.
 5. **Failure path:** if C's LISTEN connection drops, C still tails `event_log` by polling; if the browser reconnects to A with a `Last-Event-ID` older than the retained window, A sends `reset` and the browser refetches everything visible.
 

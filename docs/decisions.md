@@ -1,6 +1,6 @@
 # Architecture Decisions
 
-Decisions that must be settled before architecture planning. Each entry records the context, the options and a recommendation. All decisions were settled with the user on 2026-09-27/28; each entry records the decision first, then the analysis behind it.
+Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope. D22 records the framework and job-queue choices.
 
 Background: [analysis/comparison.md](analysis/comparison.md). Section references (§) point there unless noted.
 
@@ -28,6 +28,8 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D18 | Deployment range | **Decided** |
 | D19 | Porting principle: redesign, don't replicate | **Decided** |
 | D20 | Design-review outcomes (amends D3, D4, D9, D12, D13, D14, D16) | **Decided** |
+| D21 | Usenet download client: NZBFast only | **Scope decided** (integration details under review) |
+| D22 | Go, static client with Vite 8/Rolldown, and River | **Decided** |
 
 ---
 
@@ -547,3 +549,55 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - **D12 amended:** desktop pairing uses a **local socket / named pipe with OS peer credentials** (no token file), and issues a revocable **device credential**.
 - **D14 amended:** schedules and polling run on every node via schedule rows claimed with `SKIP LOCKED`; leases only for long-lived connections (IRC, file watcher). Fetched definitions, PCD data and plug-ins are stored in the database. A DB-backed rate limiter is shared across nodes. LISTEN/NOTIFY is a best-effort doorbell only.
 
+## D21. Usenet download client: NZBFast only
+
+**Status:** **Scope decided** (2026-12-12). See the [project plan](project-plan.md) and the [audit](audit/findings.md).
+
+**Decision:** Bonnyread supports external NZBFast as its sole Usenet download client. The first live milestone uses a dedicated NZBFast v1.11.0 instance on Centerpoint. Supported versions beyond that instance are a separate integration decision.
+
+**Integration proposal:** The [integration design](design/nzbfast-integration.md) was drafted from [analysis of v1.7.1](analysis/nzbfast.md) and its [review notes](analysis/nzbfast-reviews/). The v1.11.0 behavior and open integration decisions are recorded in the audit.
+
+- Use NZBFast's native `/api?mode=` JSON and qualify the modes and row fields used by Bonnyread on the deployed version.
+- bonnyread fetches NZB **bytes** itself and submits them with `addfile`, using its Download UUID as the job name (`nzbname`, the marker).
+- bonnyread treats NZBFast as an observed system:
+  - Polling the revisioned feed plus `history&nzo_ids=` is the truth. Webhooks are hints only.
+  - A strict completion rule on the history row decides when files are final. There is no incomplete folder, so file presence proves nothing.
+  - Locked and unpack-blocked completions become `import_blocked`.
+  - Failures are classified from NZBFast's stable tokens, never from message text. Only release faults blocklist.
+- bonnyread **verifies**, and on request **enforces**, the NZBFast settings that would otherwise rename, hold, move or hunt its jobs. Drift in the import-safety settings blocks new submissions to that client.
+- NZBFast's own acquisition features (hunt, spares, watchlist, RSS, indexer pull search, give-up breaker, FailureLink) stay off. bonnyread owns search, retry policy, blocklist, naming and import.
+- The internal `Client` interface is kept for the torrent clients and DDL. NZBFast adds optional capability interfaces and client-neutral observation fields. No NZBFast vocabulary leaks outside its adapter package.
+- **Accepted cost:** there is no fallback Usenet client. If NZBFast stalls as a project (pseudonymous maintainer, private upstream tree, weekly releases, no API versioning), a new Usenet adapter would be new work.
+
+**Amends:**
+- **D14 (as amended by D20):** an external download client is **outside bonnyread's HA**. Each NZBFast client row is one stateful process and a single point of failure for its Usenet. bonnyread HA guarantees only that polling, submission and webhook ingest survive the loss of a bonnyread node. No lease is taken for NZBFast polling.
+- **D5:** NZBFast is GPL-3.0-or-later and is integrated **over HTTP only**, as a separate program, so it places no obligation on AGPL-3.0 bonnyread. Linking NZBFast crates or `nzbfast-ffi` is ruled out. If an installer or managed mode ever ships the NZBFast binary, that binary carries GPL-3.0 licence and source-offer duties.
+
+**Items amended or removed when this is decided** (full inventory: [analysis/nzbfast-reviews/spec-impact.md](analysis/nzbfast-reviews/spec-impact.md) §1):
+- **Removed:**
+  - SABnzbd and NZBGet adapters, and the Usenet blackhole (design/downloads.md §3.3 supported clients and blackhole, O19's Usenet half).
+  - Marker kind `PPParam`, and `DownloadClient.kind` values `sabnzbd`, `nzbget`, `blackhole_usenet`.
+  - The Usenet text classifier (DLD-005's SAB/NZBGet messages).
+  - The DLD-027 SABnzbd, NZBGet and Usenet-blackhole rows, and `.nzb` in DLD-030.
+- **Amended in `docs/spec/05-downloads.md`:**
+  - Scope and concepts; DLD-013/014 (submit, marker lookup); DLD-017/018 (capability interfaces, Caps); DLD-020/021 (snapshot completeness, `FailReason`, `StateDetail`).
+  - DLD-022 (categories); DLD-025 (health, managed settings); DLD-026 (signed webhooks, only if adopted); DLD-027–030 (adapter table, MUST-NOT list).
+  - DLD-034 (marker-first matching); DLD-035/036 (dashboard polling, the completion rule); DLD-039 (history retention); DLD-042 (new `downloading → import_blocked` and `import_blocked → downloading` edges).
+  - DLD-051–059 (clocks, degraded, the Usenet `no_progress` and `unavailable` policies, the release-vs-client failure split); DLD-068/072/073 (residual extraction, client passwords).
+  - DLD-094 (supply password, retry in client); DLD-104 (history delete, `delete_to_trash=false`); DLD-106 (orphan claim); DLD-119/122/123.
+  - New requirements for managed config, client-side retry pending, duplicate hold, instance identity and origin.
+- **Amended elsewhere:**
+  - design/downloads.md O4, §3.2, §3.3, §3.5 and §4.3.
+  - 00-overview glossary; 01-architecture diagram and ARC-044; ACQ (X-DNZB-* capture); EVL-056/092; IMP-008/009.
+  - IAM-003 (only if signed webhooks are adopted); DEP-001/030/042/070 (topologies, Windows service gap, UID/umask, identical paths); the 14-roadmap P1 row.
+- **Open points:** Q1–Q13 in design/nzbfast-integration.md §16, which become OPN-139 onward if not decided with D21.
+
+## D22. Go, static client build and River
+
+**Status:** **Decided** (2026-12-12). Evidence: [2026 framework and runtime review](audit/framework-runtime-2026.md).
+
+- The headless core uses **Go** (D12). The D8 spike measures parser compatibility and performance within Go. .NET semantics remain relevant as fixture inputs and expected behavior.
+- The embedded client uses the **SvelteKit static SPA** from D6, built with **Vite 8 and Rolldown**. Node LTS is a build dependency. The Go service serves the finished assets and owns the public OpenAPI contract, authentication and SSE.
+- **River** owns durable background job delivery, execution and lifecycle on the same SQLite or PostgreSQL database as the application. River owns its queue schema and migrations. The app applies both migration lines under one deployment gate. D13's ent and Atlas choice remains the baseline for Bonnyread-owned tables.
+- Bonnyread owns durable domain schedules, per-subject concurrency, stale-attempt fencing, durable event replay and external-effect reconciliation. Use River's transaction and worker APIs for queue mechanics. Test atomic enqueue/completion against the application transaction and guard domain commits even if an old River attempt resumes. River's internal maintenance election is independent of Bonnyread schedules and long-lived leases.
+- The first slice uses River's SQLite driver with the pure-Go SQLite driver on local persistent storage. River documents SQLite support as experimental. Qualify the pinned driver and queue migrations with file-backed restart, rollback and upgrade tests. Keep PostgreSQL as the HA design target and test its transaction integration before GA. [River SQLite support](https://riverqueue.com/docs/sqlite), [database drivers](https://riverqueue.com/docs/database-drivers)

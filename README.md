@@ -21,12 +21,14 @@ bonnyread is a planned single application that replaces the most-used *arr apps 
 
 The reference apps evolved over a decade into a set of separate services that sync with and poll each other. bonnyread keeps what they achieve but not how they achieve it: one data model, one pipeline and no inter-app sync layers. See [D19](docs/decisions.md).
 
+Bonnyread drives external download clients. [D21](docs/decisions.md#d21-usenet-download-client-nzbfast-only) records NZBFast as its sole Usenet client.
+
 ## Shape
 
 - A headless **Go core server** holds all business logic and exposes a REST API (`/api/v1`, OpenAPI), live events (SSE) and Prometheus metrics.
-- **Clients** share one SvelteKit UI: the web UI served by the core, Tauri desktop apps, and later Tauri mobile apps.
+- **Clients** share a static SvelteKit UI built with Vite 8 and Rolldown. The core serves the web UI. Desktop and mobile packaging follow the web milestone.
 - **Deployments** range from a single-user desktop install (the core runs as an OS service with SQLite) to a Kubernetes HA cluster (several replicas on PostgreSQL).
-- Data access uses **ent** with Atlas migrations. Profiles use the Profilarr/Dictionarry PCD format. Plug-ins are WebAssembly.
+- Bonnyread-owned data uses **ent** with Atlas migrations. **River** owns the durable job queue and its migrations. Profiles use the Profilarr/Dictionarry PCD format. Plug-ins are WebAssembly.
 
 ## Repository layout
 

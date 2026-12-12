@@ -8,8 +8,8 @@ This file specifies the download lifecycle, from an accepted grab to the hand-of
 |---|---|
 | Download | The durable record of one payload bonnyread sent to one download client. Created before the client is called. Alias: Sonarr's "tracked download". |
 | DownloadTarget | One `(Item, SlotDefinition)` pair that a Download is expected to fill. A Download has one or more targets and, per D20, the targets may name **several slots**. Alias: evaluation's grab "target". |
-| Download client | A configured external client (qBittorrent, SABnzbd, …) or an in-process client (blackhole, DDL). Represented by an adapter implementing `Client` (DLD-017). |
-| Marker | The identifier bonnyread attaches to, or computes for, a client item so that it can match the item back: info hash, SABnzbd `nzbname`, NZBGet PP parameter, blackhole file name, DDL job id. |
+| Download client | A configured external client (qBittorrent, NZBFast, …) or an in-process client (blackhole, DDL). Represented by an adapter implementing `Client` (DLD-017). |
+| Marker | The identifier bonnyread attaches to, or computes for, a client item so that it can match the item back: info hash, NZBFast `nzbname`, blackhole file name, DDL job id. |
 | Observation | The normalised latest state of a client item, produced by an adapter from a client listing (a **snapshot**). |
 | Phase | What the download means for the library: `submitting`, `downloading`, `extracting`, `processing`, `importing`, `import_blocked`, `imported`, `failed`, `abandoned`. |
 | Retention | What is happening to the payload in the client: `none`, `active`, `seeding`, `stopped`, `removed`, `vanished`. Orthogonal to phase. |
@@ -38,7 +38,7 @@ Entity names for the library (`Title`, `Item`, `SlotDefinition`, `TitleSlot`, `I
 
 **DLD-004** (MUST) Every reason carried by a download (failure, block, attention, policy firing) **MUST** be a typed enum value with an optional free-text `detail` for display only. Components outside client adapters **MUST NOT** branch on text supplied by a client, tracker or indexer. _Source: design/downloads.md §3.1.4; D19; A10._
 
-**DLD-005** (MUST) Where a client or tracker reports state only as text (SABnzbd/NZBGet failure messages, tracker announce messages), the adapter **MUST** classify the text into an enum at the adapter boundary, and each such classifier **MUST** have per-client unit tests with recorded messages. The tracker-message classifier **MUST** be shared with the indexer layer (`03-acquisition.md`). _Source: A10; design/downloads.md §3.3._
+**DLD-005** (MUST) Where a client or tracker reports state only as text (tracker announce messages), the adapter **MUST** classify the text into an enum at the adapter boundary, and each such classifier **MUST** have per-client unit tests with recorded messages. The tracker-message classifier **MUST** be shared with the indexer layer (`03-acquisition.md`). _Source: A10; design/downloads.md §3.3._
 
 **DLD-006** (MUST) Policy evaluation **MUST** be a pure function `evaluate(download, observation, policies, now) → []Action` with no I/O, so that it is table-testable and simulate mode (DLD-060) needs no interception layer. _Source: design/downloads.md §3.1.5._
 
@@ -58,14 +58,14 @@ Entity names for the library (`Title`, `Item`, `SlotDefinition`, `TitleSlot`, `I
 
 **DLD-013** (MUST) The `download.submit` job **MUST**, in order:
 1. fetch the payload through acquisition's `Fetch` (which takes a grab budget ticket);
-2. for torrents, compute the info hash from the `.torrent` or magnet and persist it as `marker` and `info_hash` before calling the client;
+2. persist the marker before calling the client. For torrents, persist the info hash from the `.torrent` or magnet as `marker` and `info_hash`. For NZBFast, use the Download UUID;
 3. apply the grab-time file-content check (DLD-063);
 4. select a client (DLD-023);
 5. call `Client.Add` with the marker, category/labels and save path;
-6. on acknowledgement, set `client_ref`, CAS `submitting → downloading`, set `retention=active`, and request an immediate poll of that client.
+6. on unambiguous acknowledgement, record the client reference, advance to `downloading`, set `retention=active`, and request an immediate poll. Reconcile uncertain or duplicate results under DLD-014.
 _Source: design/downloads.md §3.5, §4.1 step 1._
 
-**DLD-014** (MUST) Submission **MUST** be idempotent on the marker. A submit that finds its marker already present in the client **MUST** record the client reference and continue, instead of adding a second item. The poll **MUST** reconcile a download stuck in `submitting` whose marker appears in a complete snapshot (a crash between `Add` and the CAS). _Source: design/downloads.md §3.5 transition rules._
+**DLD-014** (MUST) Persist submission intent and the exact marker before calling the client. A submit that finds an existing marker **MUST** reconcile it before any further add. For NZBFast, an uncertain response or disappearance after an acknowledged add **MUST** remain distinguishable from definitive rejection. The adapter **MUST NOT** re-add or fall back to another client based solely on an absent marker or a timeout. A held duplicate of the same Download **MUST NOT** overwrite the original job association. _Source: D21; ARC-044; audit findings._
 
 **DLD-015** (MUST) If the payload cannot be fetched because the release is no longer available, or the grab-time content check blocks every media file, the download **MUST** go to `failed` with reason `grab_unavailable` or `grab_content_blocked` respectively, the release **MUST** be blocklisted, and a typed error **MUST** be returned to acquisition so that it can try the next candidate from the same result set. _Source: design/downloads.md §3.5, §3.7._
 
@@ -90,7 +90,7 @@ type Client interface {
 
 Optional capabilities **MUST** be separate interfaces discovered by type assertion and gated by `Caps`: `FileSelector` (list files, skip file indexes), `Labeler` (add/remove labels), `Stopper` (stop/start), `Reannouncer`, `GlobPusher` (push excluded-file globs), `SeedLimitSetter`. _Source: design/downloads.md §3.3._
 
-**DLD-018** (MUST) `Caps` **MUST** declare at least: protocol (`torrent | usenet | ddl`); label kind (`none | category | tags | directory`); `FileSelection`; `FileListAtAdd`; `TrackerStatus`; `SwarmCounts`; `LastActivity`; `AltSpeedProbe`; `PerItemSeedLimits`; `ExcludedGlobs`; `ReportsPrivate`; marker kind (`info_hash | nzb_name | pp_param | file_name | job_id`); `Unpacks` (client repairs and unpacks itself); `Progress`; push kind (`none | completion_hook`). Policies and actions that need a capability the client lacks **MUST** be skipped for that client, and the UI **MUST** show which policies are inapplicable. _Source: design/downloads.md §3.3._
+**DLD-018** (MUST) `Caps` **MUST** declare at least: protocol (`torrent | usenet | ddl`); label kind (`none | category | tags | directory`); `FileSelection`; `FileListAtAdd`; `TrackerStatus`; `SwarmCounts`; `LastActivity`; `AltSpeedProbe`; `PerItemSeedLimits`; `ExcludedGlobs`; `ReportsPrivate`; marker kind (`info_hash | nzb_name | file_name | job_id`); `Unpacks` (client repairs and unpacks itself); `Progress`; push kind (`none | completion_hook`). Policies and actions that need a capability the client lacks **MUST** be skipped for that client, and the UI **MUST** show which policies are inapplicable. _Source: design/downloads.md §3.3._
 
 **DLD-019** (MUST) `AddRequest.Payload` **MUST** be one of `TorrentFile | Magnet | NZB | LinkGroups`, so that DDL (P3) uses the same interface. _Source: design/downloads.md §3.3; D11._
 
@@ -108,7 +108,7 @@ _Source: design/downloads.md §3.3._
 
 **DLD-022** (MUST) Each client **MUST** have one base category (default `bonnyread`) with an optional per-media-kind suffix (for example `bonnyread-tv`), used for client save paths and to scope `List`. Identity **MUST NOT** depend on labels. Lifecycle labels (`bonnyread:seeding`, `bonnyread:failed`, `bonnyread:unlinked`) **MAY** be mirrored as cosmetic tags where the client supports multiple labels, and **MUST NOT** be applied by moving categories. _Source: design/downloads.md §3.3 Labels._
 
-**DLD-023** (MUST) Client selection **MUST** filter by protocol, then by tags (a client with tags needs a matching tag; untagged clients are the fallback), then apply the per-indexer client override, then order by priority group, and round-robin within a group using a cursor stored in the database. The submit job **MUST** try the ordered list and fall back to the next client on `Unavailable` or `Rejected`. If every client fails, the Download **MUST** go to `abandoned(client_unavailable)` and the release **MUST** return to evaluation as a `ClientUnavailable` hold (`04-evaluation.md`). _Source: design/downloads.md §3.3 Client selection; O15._
+**DLD-023** (MUST) Client selection **MUST** filter by protocol, then by tags (a client with tags needs a matching tag; untagged clients are the fallback), then apply the per-indexer client override, then order by priority group, and round-robin within a group using a cursor stored in the database. The submit job **MUST** try the ordered list and fall back to the next client only on definitive pre-acceptance `Unavailable` or `Rejected`. DLD-014 governs ambiguous results. If every client fails, the Download **MUST** go to `abandoned(client_unavailable)` and the release **MUST** return to evaluation as a `ClientUnavailable` hold (`04-evaluation.md`). _Source: design/downloads.md §3.3 Client selection; O15._
 
 **DLD-024** (MUST) Remote path mappings **MUST** be per client, `(client_id, remote_prefix) → local_prefix`, longest prefix wins. They **MUST** be applied once when an observation is ingested, and inversely when a save path is sent. Import **MUST** receive only local paths. Mappings **MUST NOT** vary per node. _Source: design/downloads.md §3.3; D14._
 
@@ -126,18 +126,16 @@ _Source: design/downloads.md §3.3._
 | Transmission ≥ 4.0 | torrent | `hekmon/transmissionrpc/v3` | info hash | labels; `files-unwanted`; reannounce |
 | Deluge 2 | torrent | `autobrr/go-deluge` (GPL-2.0-or-later, used under AGPL-3.0) | info hash | label plug-in; file priorities |
 | rTorrent | torrent | `autobrr/go-rtorrent` | info hash | file priorities |
-| SABnzbd | usenet | native (small JSON API) | `nzbname` = Download UUID | `Unpacks`; history `fail_message` classified |
-| NZBGet (current versions only) | usenet | native (JSON-RPC) | PP parameter `*bonnyread=<uuid>` | `Unpacks`; status classified |
+| NZBFast | usenet | native HTTP JSON | `nzbname` = Download UUID | External downloader, with history observations and settled completion (D21, DLD-036) |
 | Torrent blackhole | torrent | in-process | file name carries UUID | no progress, no labels, no removal of seeding items |
-| Usenet blackhole | usenet | in-process | file name carries UUID | as above |
 
 _Source: design/downloads.md §3.3 Supported clients; analysis/autobrr.md §client table; D5._
 
 **DLD-028** (SHOULD) After phase 1, bonnyread **SHOULD** add Aria2 (JSON-RPC, as in autobrr `pkg/aria2`) and Flood adapters behind the same interface. Synology Download Station, RQBit, Tribler and Freebox **MAY** follow on demand. _Source: design/downloads.md §3.3; analysis/autobrr.md._
 
-**DLD-029** (MUST NOT) bonnyread **MUST NOT** implement qBittorrent API v1, NZBGet v12/v13 compatibility paths, Deluge 1.x, uTorrent, Vuze, Hadouken, NZBVortex or Pneumatic. _Source: design/downloads.md §3.3; analysis/autobrr.md._
+**DLD-029** (MUST NOT) bonnyread **MUST NOT** implement qBittorrent API v1, SABnzbd, NZBGet, Usenet blackhole, Deluge 1.x, uTorrent, Vuze, Hadouken, NZBVortex or Pneumatic. _Source: design/downloads.md §3.3; analysis/autobrr.md._
 
-**DLD-030** (MUST) A blackhole client **MUST** write the `.torrent`/`.nzb` into its watch folder, named with the Download UUID, and **MUST** detect completion from its completed folder only after the entry's total size has been stable for `settle_seconds` (default 60). Only `max_age` and import-related policies apply to blackhole downloads, and their retention axis stays `none`. _Source: design/downloads.md §3.3 Blackhole; O19._
+**DLD-030** (MUST) A blackhole client **MUST** write the `.torrent` into its watch folder, named with the Download UUID, and **MUST** detect completion from its completed folder only after the entry's total size has been stable for `settle_seconds` (default 60). Only `max_age` and import-related policies apply to blackhole downloads, and their retention axis stays `none`. _Source: design/downloads.md §3.3 Blackhole; O19._
 
 **DLD-031** (MUST) [P3] The DDL downloader **MUST** be an in-process `Client` whose `Add` takes `LinkGroups`. Host plug-ins (WASM, D15) and native host drivers **MUST** only **resolve** a link into a URL, request headers, cookies and quota information; the core **MUST** stream the bytes itself. _Source: A11; D11; design/downloads.md §3.9.4._
 
@@ -156,13 +154,13 @@ _Source: design/downloads.md §3.9.4; design/acquisition.md (host quotas use the
 
 **DLD-035** (MUST) Each client **MUST** be polled on an adaptive interval: **fast** (default 5 s) while it has downloads in `submitting`, `downloading` or `extracting`, or while a UI is subscribed to the queue; **slow** (default 60 s) otherwise; **seeding-only** (default 300 s) when it holds only seeding items. A grab, a user action or a push hint **MUST** trigger an immediate poll, debounced by 2 s. _Source: design/downloads.md §3.3._
 
-**DLD-036** (MUST) Completion **MUST** be settled before the download leaves `downloading`: a qBittorrent item in `checkingUP` (or any adapter's `Checking` state) is not complete; a Usenet item is complete only when the client's post-processing has finished (SABnzbd history `Completed`); a blackhole item needs a stable size (DLD-030). _Source: design/downloads.md §3.5 Completion settles._
+**DLD-036** (MUST) Completion **MUST** be settled before import. A torrent in `Checking` is incomplete, and torrent blackhole uses DLD-030. NZBFast import requires matching authoritative history, completed post-processing, no pending move, no password lock or unpack block, and a validated path within the configured download root. A missing required observation leaves completion unresolved. File presence alone is insufficient. _Source: D21; audit findings._
 
 **DLD-037** (MUST) Items in bonnyread's category without a bonnyread marker **MUST** be listed as `unmanaged` in the queue view and **MUST** be ignored by policies, the seeding manager and orphan housekeeping (they are claimed content). _Source: design/downloads.md §3.5 Foreign items._
 
 **DLD-038** (MAY) In phase 1 the user **MAY** "adopt" an unmanaged item, which creates a Download with targets chosen through the importer's manual matching (`06-import.md` IMP-043). If adoption is not built in phase 1, the replacement is manual import from the item's path. [OPN-015] _Source: design/downloads.md §6.2 Q9; open-issues C (Downloads)._
 
-**DLD-039** (MUST) A managed item that is missing from at least 3 consecutive **complete** snapshots spanning at least 3 minutes **MUST** become `abandoned(vanished)` if it was in `submitting` or `downloading`, or **MUST** set `retention=vanished` if it was past `downloading`. A blocklist entry or search **MUST NOT** follow. An unreachable client yields no complete snapshot, so nothing vanishes during a client outage. _Source: design/downloads.md §3.5 Vanished._
+**DLD-039** (MUST) A managed item that is missing from at least 3 consecutive **complete** snapshots spanning at least 3 minutes **MUST** become `abandoned(vanished)` if it was in `submitting` or `downloading`, or **MUST** set `retention=vanished` if it was past `downloading`. A blocklist entry or search **MUST NOT** follow. An unreachable client yields no complete snapshot, so nothing vanishes during a client outage. DLD-014 governs unresolved NZBFast submission outcomes. Pruned history and uncertain post-restart identity do not resolve uncertainty. _Source: design/downloads.md §3.5 Vanished._
 
 ### 6. Phase and retention state machines
 
@@ -534,8 +532,8 @@ Shared entities (`Item`, `SlotDefinition`, `TitleSlot`, `ItemSlot`, `MediaFile`,
 
 ```go
 DownloadClient {
-  name string unique; kind enum(qbittorrent, transmission, deluge, rtorrent, sabnzbd, nzbget,
-                                blackhole_torrent, blackhole_usenet, aria2, flood, ddl)
+  name string unique; kind enum(qbittorrent, transmission, deluge, rtorrent, nzbfast,
+                                blackhole_torrent, aria2, flood, ddl)
   protocol enum(torrent, usenet, ddl); enabled bool; priority int default 1
   settings json            // host, credentials (secret fields), base category, per-kind categories, remove_completed/remove_failed
   labels json              // which lifecycle labels to mirror
@@ -654,7 +652,7 @@ SearchLedger { item -> Item; slot -> SlotDefinition; cycle_id int; last_searched
 
 ### F3. External processing hold
 
-1. A ProcessingRule "remux movies" matches movie downloads. An SABnzbd download completes; no extraction is needed.
+1. A ProcessingRule "remux movies" matches movie downloads. An NZBFast download reaches settled completion; no extraction is needed.
 2. CAS `downloading → processing`. The media file is reflinked (or copied) into `<staging>/<uuid>/`; `download.processing_requested` is published with the working directory and a deadline of +6 h.
 3. The user's tool remuxes `movie.mkv` in place and calls `POST /api/v1/downloads/{id}/processing {result: ready}`.
 4. CAS `processing → importing`; the importer discovers the working directory afresh and moves the file (payload `owned`).
@@ -669,7 +667,7 @@ SearchLedger { item -> Item; slot -> SlotDefinition; cycle_id int; last_searched
 
 ### F5. Usenet import rejected for a typed reason
 
-1. SABnzbd unpacks; the observation is `Completed`; `payload=client_done`; import job.
+1. NZBFast unpacks; the adapter confirms settled completion; `payload=client_done`; import job.
 2. The importer returns request-scope `NoMediaFiles` (only a 2 MB sample) and file-scope `ExecutableFile`.
 3. Reason class `content_blocked` → fail + blocklist `(indexer, guid)` + `client.remove(deleteData)` + redownload intent. Nothing matches message text.
 
