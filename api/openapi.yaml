@@ -8,6 +8,43 @@ servers:
 security:
   - session: []
 paths:
+  /livez:
+    get:
+      operationId: live
+      summary: Check service liveness
+      x-permission: public
+      security: []
+      responses:
+        '204':
+          description: The process responds.
+        default:
+          $ref: '#/components/responses/Problem'
+  /readyz:
+    get:
+      operationId: ready
+      summary: Check migration and worker readiness
+      x-permission: public
+      security: []
+      responses:
+        '204':
+          description: The state migration gate and worker startup passed.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/meta:
+    get:
+      operationId: getMeta
+      summary: Get server metadata and available sign-in methods
+      x-permission: public
+      security: []
+      responses:
+        '200':
+          description: Server metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meta'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/auth/login:
     post:
       operationId: login
@@ -23,6 +60,10 @@ paths:
       responses:
         '204':
           description: Signed in. Sets the HttpOnly session cookie.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/items:
@@ -33,6 +74,9 @@ paths:
       x-scope:
         kind: movie
         library: fixture
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
           description: The monitored movie, when configured.
@@ -70,13 +114,13 @@ paths:
     post:
       operationId: createSearch
       summary: Start a Newznab search
-      x-permission: library:execute
+      x-permission: library:execute:search
       x-scope:
         kind: movie
         library: fixture
       x-idempotent-required: true
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -86,10 +130,26 @@ paths:
       responses:
         '202':
           description: Search enqueued.
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SearchAccepted'
+        '409':
+          description: The idempotent operation is in progress or the requested action conflicts with state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid action or an idempotency key reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/searches/{searchId}/results:
@@ -103,10 +163,17 @@ paths:
     get:
       operationId: listSearchResults
       summary: List evaluated releases
-      x-permission: library:read
+      x-permission: library:execute:search
       x-scope:
         kind: movie
         library: fixture
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: indexerId
+          in: query
+          schema:
+            type: string
       responses:
         '200':
           description: Stored release evaluations for the fixture indexer.
@@ -132,32 +199,56 @@ paths:
     post:
       operationId: grabRelease
       summary: Grab an accepted release
-      x-permission: library:execute
+      x-permission: library:execute:grab
       x-scope:
         kind: movie
         library: fixture
       x-idempotent-required: true
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
       responses:
         '202':
           $ref: '#/components/responses/JobAccepted'
+        '409':
+          description: The idempotent operation is in progress or the requested action conflicts with state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid action or an idempotency key reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/library/reindex:
     post:
       operationId: reindexLibrary
       summary: Reindex the fixture movie library
-      x-permission: library:execute
+      x-permission: library:execute:import
       x-scope:
         kind: movie
         library: fixture
       x-idempotent-required: true
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
       responses:
         '202':
           $ref: '#/components/responses/JobAccepted'
+        '409':
+          description: The idempotent operation is in progress or the requested action conflicts with state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid action or an idempotency key reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/jobs/{jobId}:
@@ -188,6 +279,9 @@ paths:
       x-scope:
         kind: movie
         library: fixture
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
           description: Downloads and import outcomes.
@@ -248,6 +342,29 @@ components:
         minLength: 1
         maxLength: 255
         pattern: ^[ -~]+$
+    RequiredIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: ^[ -~]+$
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
   responses:
     Problem:
       description: Request could not be completed.
@@ -258,6 +375,9 @@ components:
     JobAccepted:
       description: Durable work enqueued.
       headers:
+        Idempotent-Replayed:
+          schema:
+            type: boolean
         Location:
           required: true
           schema:
@@ -267,6 +387,36 @@ components:
           schema:
             $ref: '#/components/schemas/Job'
   schemas:
+    Meta:
+      type: object
+      required:
+        - serverId
+        - name
+        - version
+        - apiVersion
+        - minClientApiVersion
+        - signInMethods
+        - setupComplete
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: string
+        apiVersion:
+          type: string
+        minClientApiVersion:
+          type: string
+        setupComplete:
+          type: boolean
+        signInMethods:
+          type: array
+          items:
+            type: string
+            enum:
+              - password
     Login:
       type: object
       additionalProperties: false
@@ -388,6 +538,7 @@ components:
         - title
         - accepted
         - reasons
+        - slot
       properties:
         id:
           type: string
@@ -395,6 +546,8 @@ components:
           type: string
         accepted:
           type: boolean
+        slot:
+          type: string
         reasons:
           type: array
           items:
@@ -421,6 +574,7 @@ components:
         - releaseTitle
         - phase
         - detail
+        - version
       properties:
         id:
           type: string
@@ -442,6 +596,15 @@ components:
             - failed
         detail:
           type: string
+          description: Stable workflow reason code.
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        clientId:
+          type: string
+        heldClientId:
+          type: string
     Job:
       type: object
       required:
@@ -449,6 +612,11 @@ components:
         - type
         - state
         - createdAt
+        - createdBy
+        - target
+        - progress
+        - startedAt
+        - finishedAt
       properties:
         id:
           type: string
@@ -465,6 +633,44 @@ components:
         createdAt:
           type: string
           format: date-time
+        startedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        finishedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdBy:
+          type: string
+        target:
+          type: object
+          required:
+            - type
+            - id
+          properties:
+            type:
+              type: string
+            id:
+              type: string
+        progress:
+          type: object
+          properties:
+            current:
+              type: integer
+            total:
+              type: integer
+            message:
+              type: object
+              properties:
+                code:
+                  type: string
+                args:
+                  type: object
+        result:
+          type: object
         error:
           $ref: '#/components/schemas/Problem'
     Event:
@@ -584,6 +790,25 @@ components:
           type: string
         code:
           type: string
+          enum:
+            - unauthenticated
+            - invalid_credentials
+            - csrf_rejected
+            - forbidden
+            - not_found
+            - conflict
+            - title_exists
+            - idempotency_in_progress
+            - validation_failed
+            - idempotency_key_reused
+            - rate_limited
+            - login_throttled
+            - provider_unavailable
+            - cursor_mismatch
+            - query_credential_rejected
+            - release_rejected
+            - search_expired
+            - internal_error
         errors:
           type: array
           items:

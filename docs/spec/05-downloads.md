@@ -65,7 +65,7 @@ Entity names for the library (`Title`, `Item`, `SlotDefinition`, `TitleSlot`, `I
 6. on unambiguous acknowledgement, record the client reference, advance to `downloading`, set `retention=active`, and request an immediate poll. Reconcile uncertain or duplicate results under DLD-014.
 _Source: design/downloads.md §3.5, §4.1 step 1._
 
-**DLD-014** (MUST) Persist submission intent and the exact marker before calling the client. A submit that finds an existing marker **MUST** reconcile it before any further add. For NZBFast, an uncertain response or disappearance after an acknowledged add **MUST** remain distinguishable from definitive rejection. The adapter **MUST NOT** re-add or fall back to another client based solely on an absent marker or a timeout. A held duplicate of the same Download **MUST NOT** overwrite the original job association. _Source: D21; ARC-044; audit findings._
+**DLD-014** (MUST) Persist submission intent and the exact marker before calling the client. A submit that finds an existing marker **MUST** reconcile it before any further add. For NZBFast, an uncertain response or disappearance after an acknowledged add **MUST** remain distinguishable from definitive rejection. The adapter **MUST NOT** re-add or fall back to another client based solely on an absent marker or a timeout. A held duplicate of the same Download **MUST NOT** overwrite the original job association. The first-live NZBFast workflow **MUST** record `submission_unknown` after an indeterminate add response, or after the first complete observation in which an acknowledged job is absent. A recoverable client error during polling **MUST NOT** count as an absence. _Source: D21; ARC-044; audit findings._
 
 **DLD-015** (MUST) If the payload cannot be fetched because the release is no longer available, or the grab-time content check blocks every media file, the download **MUST** go to `failed` with reason `grab_unavailable` or `grab_content_blocked` respectively, the release **MUST** be blocklisted, and a typed error **MUST** be returned to acquisition so that it can try the next candidate from the same result set. _Source: design/downloads.md §3.5, §3.7._
 
@@ -160,11 +160,11 @@ _Source: design/downloads.md §3.9.4; design/acquisition.md (host quotas use the
 
 **DLD-038** (MAY) In phase 1 the user **MAY** "adopt" an unmanaged item, which creates a Download with targets chosen through the importer's manual matching (`06-import.md` IMP-043). If adoption is not built in phase 1, the replacement is manual import from the item's path. [OPN-015] _Source: design/downloads.md §6.2 Q9; open-issues C (Downloads)._
 
-**DLD-039** (MUST) A managed item that is missing from at least 3 consecutive **complete** snapshots spanning at least 3 minutes **MUST** become `abandoned(vanished)` if it was in `submitting` or `downloading`, or **MUST** set `retention=vanished` if it was past `downloading`. A blocklist entry or search **MUST NOT** follow. An unreachable client yields no complete snapshot, so nothing vanishes during a client outage. DLD-014 governs unresolved NZBFast submission outcomes. Pruned history and uncertain post-restart identity do not resolve uncertainty. _Source: design/downloads.md §3.5 Vanished._
+**DLD-039** (MUST) A managed item that is missing from at least 3 consecutive **complete** snapshots spanning at least 3 minutes **MUST** become `abandoned(vanished)` if it was in `submitting` or `downloading`, or **MUST** set `retention=vanished` if it was past `downloading`. A blocklist entry or search **MUST NOT** follow. An unreachable client yields no complete snapshot, so nothing vanishes during a client outage. DLD-014 governs unresolved NZBFast submission outcomes. The first-live NZBFast workflow **MUST** retain unresolved submissions as `submission_unknown` until an exact observation or operator resolution. Pruned history and uncertain post-restart identity do not resolve uncertainty. _Source: design/downloads.md §3.5 Vanished._
 
 ### 6. Phase and retention state machines
 
-**DLD-040** (MUST) `Download.phase` **MUST** take exactly the values `submitting`, `downloading`, `extracting`, `processing`, `importing`, `import_blocked`, `imported`, `failed`, `abandoned`. `imported`, `failed` and `abandoned` are terminal. `processing` is the external processing hold (§10). _Source: design/downloads.md §3.5; D20._
+**DLD-040** (MUST) `Download.phase` **MUST** take exactly the values `submitting`, `downloading`, `extracting`, `processing`, `importing`, `import_blocked`, `imported`, `failed`, `abandoned`. The first-live NZBFast workflow also uses `submission_unknown` and `duplicate_held` for observations that need reconciliation. `imported`, `failed` and `abandoned` are terminal. `processing` is the external processing hold (§10). _Source: design/downloads.md §3.5; D20._
 
 **DLD-041** (MUST) `Download.retention` **MUST** take exactly the values `none`, `active`, `seeding`, `stopped`, `removed`, `vanished`, and **MUST** change independently of phase. A failed private torrent **MAY** keep seeding; an imported torrent **MAY** be dead. _Source: design/downloads.md §3.1.2, §3.5._
 
@@ -172,6 +172,10 @@ _Source: design/downloads.md §3.9.4; design/acquisition.md (host quotas use the
 
 | From | To | Trigger |
 |---|---|---|
+| submitting / downloading / import_blocked | submission_unknown / duplicate_held | first-live NZBFast unresolved outcome or observed duplicate hold (DLD-014) |
+| submission_unknown / duplicate_held | downloading / importing / import_blocked / failed | first-live NZBFast complete observation of exact associated work (DLD-014, DLD-036) |
+| submitting / downloading | importing / import_blocked | first-live NZBFast reconciliation observes terminal or blocked history directly |
+| import_blocked | downloading | first-live NZBFast recovery observes active queue, retry, or move |
 | submitting | downloading | client acknowledgement or poll reconciliation (DLD-014) |
 | submitting | failed | `grab_unavailable`, `grab_content_blocked` |
 | submitting | abandoned | `client_unavailable`, `user_ignored`, `superseded` |
@@ -194,7 +198,7 @@ Any transition not in the table **MUST** be rejected. _Source: design/downloads.
 
 **DLD-043** (MUST) Every phase transition **MUST** be a compare-and-swap on `(id, version, phase)` that increments `version`, and the follow-up job (extract, import, client action, search intent) **MUST** be enqueued in the same transaction. A CAS that affects zero rows **MUST** be treated as "someone else moved it" and its side effects discarded. _Source: design/downloads.md §3.5 Transition rules; `12-platform.md` job queue as outbox._
 
-**DLD-044** (MUST) Writers per phase band: the client poll job writes all observation and clock fields and the transitions out of `submitting` (reconciliation) and `downloading`; extraction jobs write transitions out of `extracting`; the processing-hold handler writes transitions out of `processing`; import jobs write transitions out of `importing`; user actions **MAY** write any transition allowed in DLD-042. _Source: design/downloads.md §3.5._
+**DLD-044** (MUST) Writers per phase band: the client poll job writes all observation and clock fields and the transitions out of `submitting`, `submission_unknown`, `duplicate_held` and `downloading`; extraction jobs write transitions out of `extracting`; the processing-hold handler writes transitions out of `processing`; import jobs write transitions out of `importing`; user actions **MAY** write any transition allowed in DLD-042. _Source: design/downloads.md §3.5._
 
 **DLD-045** (MUST) Retention transitions: `none → active` on client acknowledgement; for torrents `active → seeding` when the item completes; `seeding → stopped | removed` only by the seeding manager or a user action; for Usenet and DDL `active → removed` (or `none`) after import or failure per the client's removal setting; any value `→ vanished` per DLD-039. `Download.data_deleted` **MUST** record whether a removal deleted payload data. _Source: design/downloads.md §3.5, §3.10._
 
