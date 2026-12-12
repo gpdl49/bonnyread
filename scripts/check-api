@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+temporary=$(mktemp -d)
+trap 'rm -rf "$temporary"' EXIT
+npx --yes --package @redocly/cli@2.91.0 redocly lint --config api/redocly.yaml api/openapi/first-live.yaml
+npx --yes --package @redocly/cli@2.91.0 redocly bundle --config api/redocly.yaml api/openapi/first-live.yaml --output "$temporary/openapi.yaml"
+if [ "${1:-}" = "--write" ]; then
+    cp "$temporary/openapi.yaml" api/openapi.yaml
+else
+    diff -u api/openapi.yaml "$temporary/openapi.yaml"
+fi

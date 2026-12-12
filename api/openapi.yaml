@@ -1,0 +1,601 @@
+openapi: 3.1.0
+info:
+  title: Bonnyread
+  version: 0.1.0
+  description: Browser API for the isolated first-live movie workflow.
+servers:
+  - url: /
+security:
+  - session: []
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign in with the configured Owner account
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '204':
+          description: Signed in. Sets the HttpOnly session cookie.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/items:
+    get:
+      operationId: listItems
+      summary: List monitored movies
+      x-permission: library:read
+      x-scope:
+        kind: movie
+        library: fixture
+      responses:
+        '200':
+          description: The monitored movie, when configured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Items'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: monitorMovie
+      summary: Monitor a fixture movie
+      x-permission: library:create
+      x-scope:
+        kind: movie
+        library: fixture
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorMovie'
+      responses:
+        '201':
+          description: Movie monitored in its one configured slot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/searches:
+    post:
+      operationId: createSearch
+      summary: Start a Newznab search
+      x-permission: library:execute
+      x-scope:
+        kind: movie
+        library: fixture
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemTarget'
+      responses:
+        '202':
+          description: Search enqueued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchAccepted'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/searches/{searchId}/results:
+    parameters:
+      - name: searchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listSearchResults
+      summary: List evaluated releases
+      x-permission: library:read
+      x-scope:
+        kind: movie
+        library: fixture
+      responses:
+        '200':
+          description: Stored release evaluations for the fixture indexer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/searches/{searchId}/results/{resultId}/grab:
+    parameters:
+      - name: searchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: resultId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: grabRelease
+      summary: Grab an accepted release
+      x-permission: library:execute
+      x-scope:
+        kind: movie
+        library: fixture
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/library/reindex:
+    post:
+      operationId: reindexLibrary
+      summary: Reindex the fixture movie library
+      x-permission: library:execute
+      x-scope:
+        kind: movie
+        library: fixture
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getJob
+      summary: Get a job
+      x-permission: system:read:jobs
+      responses:
+        '200':
+          description: Durable work status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/activity:
+    get:
+      operationId: listDownloads
+      summary: List downloads
+      x-permission: activity:read
+      x-scope:
+        kind: movie
+        library: fixture
+      responses:
+        '200':
+          description: Downloads and import outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Downloads'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/events:
+    get:
+      operationId: streamEvents
+      summary: Stream live and replayed changes
+      x-permission: library:read
+      x-scope:
+        kind: movie
+        library: fixture
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          schema:
+            type: string
+            pattern: ^[0-9]+$
+        - name: topics
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: SSE stream with durable sequence IDs. Data contains one Event per record.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-cache
+            X-Accel-Buffering:
+              schema:
+                type: string
+                const: 'no'
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/Event'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: bonnyread_session
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: ^[ -~]+$
+  responses:
+    Problem:
+      description: Request could not be completed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    JobAccepted:
+      description: Durable work enqueued.
+      headers:
+        Location:
+          required: true
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Job'
+  schemas:
+    Login:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+    MonitorMovie:
+      type: object
+      additionalProperties: false
+      required:
+        - metadataId
+      properties:
+        metadataId:
+          type: string
+          minLength: 1
+          maxLength: 128
+    ItemTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - itemId
+      properties:
+        itemId:
+          type: string
+          minLength: 1
+    Item:
+      type: object
+      required:
+        - id
+        - title
+        - year
+        - slot
+        - monitored
+        - files
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        year:
+          type: integer
+        slot:
+          type: string
+        monitored:
+          type: boolean
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaFile'
+    MediaFile:
+      type: object
+      required:
+        - path
+        - sizeBytes
+        - source
+      properties:
+        path:
+          type: string
+          description: Relative to the configured library root.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        source:
+          type: string
+          enum:
+            - import
+            - reindex
+    Items:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    SearchAccepted:
+      type: object
+      required:
+        - searchId
+      properties:
+        searchId:
+          type: string
+          format: uuid
+    SearchResults:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleaseResult'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    ReleaseResult:
+      type: object
+      required:
+        - id
+        - title
+        - accepted
+        - reasons
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        accepted:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            type: string
+    Downloads:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Download'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    Download:
+      type: object
+      required:
+        - id
+        - itemId
+        - releaseTitle
+        - phase
+        - detail
+      properties:
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+        releaseTitle:
+          type: string
+        phase:
+          type: string
+          enum:
+            - submitting
+            - submission_unknown
+            - downloading
+            - duplicate_held
+            - import_blocked
+            - importing
+            - imported
+            - failed
+        detail:
+          type: string
+    Job:
+      type: object
+      required:
+        - id
+        - type
+        - state
+        - createdAt
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - succeeded
+            - failed
+            - cancelled
+        createdAt:
+          type: string
+          format: date-time
+        error:
+          $ref: '#/components/schemas/Problem'
+    Event:
+      oneOf:
+        - $ref: '#/components/schemas/ResourceChangedEvent'
+        - $ref: '#/components/schemas/JobEvent'
+        - $ref: '#/components/schemas/IndexerCompletedEvent'
+        - $ref: '#/components/schemas/ResetEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          resource.changed: '#/components/schemas/ResourceChangedEvent'
+          job: '#/components/schemas/JobEvent'
+          search.indexer_completed: '#/components/schemas/IndexerCompletedEvent'
+          reset: '#/components/schemas/ResetEvent'
+    ResourceChangedEvent:
+      type: object
+      required:
+        - type
+        - resource
+        - id
+        - action
+        - version
+      properties:
+        type:
+          type: string
+          const: resource.changed
+        resource:
+          type: string
+          enum:
+            - item
+            - download
+        id:
+          type: string
+        action:
+          type: string
+          enum:
+            - created
+            - updated
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    JobEvent:
+      type: object
+      required:
+        - type
+        - id
+        - state
+      properties:
+        type:
+          type: string
+          const: job
+        id:
+          type: string
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - succeeded
+            - failed
+            - cancelled
+    IndexerCompletedEvent:
+      type: object
+      required:
+        - type
+        - searchId
+        - indexerId
+        - outcome
+        - count
+      properties:
+        type:
+          type: string
+          const: search.indexer_completed
+        searchId:
+          type: string
+          format: uuid
+        indexerId:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - success
+            - failed
+        count:
+          type: integer
+          minimum: 0
+    ResetEvent:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: reset
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - pointer
+              - code
+              - message
+            properties:
+              pointer:
+                type: string
+              code:
+                type: string
+              message:
+                type: string

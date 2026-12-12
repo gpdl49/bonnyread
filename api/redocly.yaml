@@ -1,0 +1,9 @@
+extends:
+  - minimal
+rules:
+  no-unused-components: error
+  rule/operation-permission:
+    subject:
+      type: Operation
+    assertions:
+      required: [x-permission]

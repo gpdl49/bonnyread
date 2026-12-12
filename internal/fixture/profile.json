@@ -1,0 +1,6 @@
+{
+  "name": "Bonnyread fixture 1080p",
+  "allowedResolutions": [1080],
+  "allowedSources": ["webdl"],
+  "preferredCodec": "h264"
+}

@@ -1,0 +1,246 @@
+{
+  "version": "1.11.0",
+  "provenance": "Synthetic native responses based on the v1.11.0 source at daa610051e67544cae6c32e5857382415ed3332d. These are not a runtime capture.",
+  "marker": "018f29b0-7a50-7afe-aada-7a1bee152001",
+  "responses": {
+    "addAccepted": {
+      "status": true,
+      "nzo_ids": [
+        "NZB-001"
+      ],
+      "held": []
+    },
+    "addHeld": {
+      "status": true,
+      "nzo_ids": [
+        "NZB-002"
+      ],
+      "held": [
+        "NZB-002"
+      ]
+    },
+    "addRejected": {
+      "status": false,
+      "error": "no nzb file in request"
+    },
+    "queueEmpty": {
+      "queue": {
+        "slots": [],
+        "noofslots": 0
+      }
+    },
+    "queueBusy": {
+      "queue": {
+        "slots": [
+          {
+            "nzo_id": "NZB-001",
+            "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+            "status": "Downloading"
+          }
+        ],
+        "noofslots": 1
+      }
+    },
+    "queueSameDownloadHold": {
+      "queue": {
+        "slots": [
+          {
+            "nzo_id": "NZB-001",
+            "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+            "status": "Downloading"
+          },
+          {
+            "nzo_id": "NZB-002",
+            "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+            "status": "Paused",
+            "held_for": "NZB-001"
+          }
+        ],
+        "noofslots": 2
+      }
+    },
+    "queuePostCollision": {
+      "queue": {
+        "slots": [
+          {
+            "nzo_id": "NZB-001",
+            "name": "external-original",
+            "status": "Downloading"
+          },
+          {
+            "nzo_id": "NZB-002",
+            "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+            "status": "Paused",
+            "held_for": "NZB-001"
+          }
+        ],
+        "noofslots": 2
+      }
+    },
+    "historyEmpty": {
+      "history": {
+        "slots": [],
+        "noofslots": 0
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "response-lost-found",
+      "add": "response lost",
+      "queue": "queueBusy",
+      "phase": "downloading",
+      "retainedClientId": "NZB-001",
+      "additionalAdds": 0
+    },
+    {
+      "id": "response-lost-absent",
+      "add": "response lost",
+      "queue": "queueEmpty",
+      "history": "historyEmpty",
+      "phase": "submission_unknown",
+      "additionalAdds": 0
+    },
+    {
+      "id": "acknowledgement-vanished",
+      "add": "addAccepted",
+      "queue": "queueEmpty",
+      "history": "historyEmpty",
+      "phase": "submission_unknown",
+      "retainedClientId": "NZB-001",
+      "additionalAdds": 0
+    },
+    {
+      "id": "same-download-duplicate",
+      "add": "addHeld",
+      "queue": "queueSameDownloadHold",
+      "phase": "downloading",
+      "retainedClientId": "NZB-001",
+      "additionalAdds": 0
+    },
+    {
+      "id": "external-duplicate",
+      "add": "addHeld",
+      "queue": "queuePostCollision",
+      "phase": "duplicate_held",
+      "additionalAdds": 0
+    },
+    {
+      "id": "incomplete",
+      "queue": "queueBusy",
+      "history": "historyEmpty",
+      "importAllowed": false
+    },
+    {
+      "id": "eligible",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null
+      },
+      "importAllowed": true
+    },
+    {
+      "id": "locked",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": true,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null
+      },
+      "importAllowed": false
+    },
+    {
+      "id": "unpack-blocked",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "unverified",
+        "auto_retry_at": null
+      },
+      "importAllowed": false
+    },
+    {
+      "id": "move-pending",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": true,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null
+      },
+      "importAllowed": false
+    },
+    {
+      "id": "retry-pending",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Failed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": 1734004800
+      },
+      "importAllowed": false
+    },
+    {
+      "id": "missing-flag",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null
+      },
+      "importAllowed": false
+    },
+    {
+      "id": "unknown-marker",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001-copy",
+        "status": "Completed",
+        "storage": "/fixture/downloads/bonnyread-movies/018f29b0-7a50-7afe-aada-7a1bee152001",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null
+      },
+      "importAllowed": false
+    },
+    {
+      "id": "untrusted-storage",
+      "historyRow": {
+        "nzo_id": "NZB-001",
+        "name": "018f29b0-7a50-7afe-aada-7a1bee152001",
+        "status": "Completed",
+        "storage": "/fixture/library",
+        "move_pending": false,
+        "password_required": false,
+        "unpack_blocked_by": "",
+        "auto_retry_at": null
+      },
+      "importAllowed": false
+    }
+  ]
+}
