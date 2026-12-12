@@ -12,6 +12,9 @@ type Download func(*sql.Selector)
 // Event is the predicate function for event builders.
 type Event func(*sql.Selector)
 
+// ExtraFile is the predicate function for extrafile builders.
+type ExtraFile func(*sql.Selector)
+
 // MediaFile is the predicate function for mediafile builders.
 type MediaFile func(*sql.Selector)
 

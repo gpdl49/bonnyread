@@ -22,6 +22,10 @@ export class Dashboard {
   actionError = $state('');
   loadErrors = $state<string[]>([]);
   refreshing = $state(false);
+  adoptionScan = $state<Schema['LibraryAdoptionScan']>();
+  adoptionDrafts = $state<Record<string, Schema['LibraryAdoptionConfirmation']>>({});
+  settingsPreview = $state<Schema['SettingsPreview']>();
+  settingsPreviewSource = $state<Schema['SettingsSource']>('radarr');
 
   private readonly api;
   private source?: EventSource;
@@ -85,7 +89,7 @@ export class Dashboard {
         params: { header },
         body: { metadataId: fixtureId }
       }));
-      this.items = [item];
+      this.items = [...this.items.filter((current) => current.id !== item.id), item];
       this.notice = `Monitoring ${item.title}.`;
     });
   }
@@ -132,6 +136,93 @@ export class Dashboard {
     await this.act('job-lookup', async () => {
       this.track(await this.getJob(jobId));
     });
+  }
+
+  async scanAdoption() {
+    if (this.busy || this.session !== 'ready') return;
+    this.busy = 'adoption-scan';
+    this.actionError = '';
+    this.notice = '';
+    try {
+      const scan = await read(this.api.POST('/api/v1/library/adoption/scan'));
+      this.adoptionScan = scan;
+      this.adoptionDrafts = Object.fromEntries(scan.candidates.map((candidate) => [
+        candidate.id,
+        {
+          candidateId: candidate.id,
+          title: candidate.title,
+          year: candidate.year,
+          slot: candidate.slot,
+          metadataId: candidate.metadataId
+        }
+      ]));
+      const issueNote = scan.issues.length ? ` ${scan.issues.length} scan issue(s) need review.` : '';
+      this.notice = `Found ${scan.candidates.length} adoption candidate(s).${issueNote}`;
+    } catch (error) {
+      if (error instanceof APIError && error.status === 401) {
+        this.signInRequired();
+      } else {
+        this.actionError = describe(error);
+      }
+    } finally {
+      this.busy = '';
+    }
+  }
+
+  adoptionReady(candidate: Schema['LibraryAdoptionCandidate']) {
+    const draft = this.adoptionDrafts[candidate.id];
+    if (!draft?.title.trim() || !draft.slot.trim()) return false;
+    if (draft.year < 1880 || draft.year > 2100) return false;
+    if (candidate.match === 'ambiguous') {
+      return Boolean(draft.metadataId?.trim());
+    }
+    return true;
+  }
+
+  async confirmAdoption(candidate: Schema['LibraryAdoptionCandidate']) {
+    const draft = this.adoptionDrafts[candidate.id];
+    if (!draft || !this.adoptionReady(candidate)) return;
+    const body: Schema['LibraryAdoptionConfirmation'] = {
+      candidateId: draft.candidateId,
+      title: draft.title.trim(),
+      year: draft.year,
+      slot: draft.slot.trim(),
+      ...(draft.metadataId?.trim() ? { metadataId: draft.metadataId.trim() } : {})
+    };
+    await this.act(`adoption-confirm:${candidate.id}`, async () => {
+      const item = await read(this.api.POST('/api/v1/library/adoption/confirm', { body }));
+      this.items = [...this.items.filter((entry) => entry.id !== item.id), item];
+      this.adoptionScan = {
+        candidates: this.adoptionScan?.candidates.filter((entry) => entry.id !== candidate.id) ?? [],
+        issues: this.adoptionScan?.issues ?? []
+      };
+      const { [candidate.id]: _, ...rest } = this.adoptionDrafts;
+      this.adoptionDrafts = rest;
+      this.notice = `Adopted ${item.title} in place.`;
+    });
+  }
+
+  async loadSettingsPreview(source: Schema['SettingsSource'] = this.settingsPreviewSource) {
+    if (this.busy || this.session !== 'ready') return;
+    this.busy = `settings:${source}`;
+    this.settingsPreviewSource = source;
+    this.actionError = '';
+    this.notice = '';
+    try {
+      this.settingsPreview = await read(this.api.GET('/api/v1/settings/preview/{source}', {
+        params: { path: { source } }
+      }));
+      this.notice = `${source === 'radarr' ? 'Radarr' : 'Sonarr'} settings preview loaded.`;
+    } catch (error) {
+      this.settingsPreview = undefined;
+      if (error instanceof APIError && error.status === 401) {
+        this.signInRequired();
+      } else {
+        this.actionError = describe(error);
+      }
+    } finally {
+      this.busy = '';
+    }
   }
 
   async refresh() {
@@ -314,6 +405,9 @@ export class Dashboard {
     this.searchEvents.clear();
     this.retryKeys.clear();
     this.loadErrors = [];
+    this.adoptionScan = undefined;
+    this.adoptionDrafts = {};
+    this.settingsPreview = undefined;
     this.notice = '';
     this.actionError = wasReady ? 'Your session ended. Sign in again.' : '';
   }

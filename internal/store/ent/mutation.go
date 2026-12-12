@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
@@ -36,6 +37,7 @@ const (
 	// Node types.
 	TypeDownload  = "Download"
 	TypeEvent     = "Event"
+	TypeExtraFile = "ExtraFile"
 	TypeMediaFile = "MediaFile"
 	TypeMovie     = "Movie"
 	TypeOperation = "Operation"
@@ -1803,6 +1805,530 @@ func (m *EventMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Event edge %s", name)
 }
 
+// ExtraFileMutation represents an operation that mutates the ExtraFile nodes in the graph.
+type ExtraFileMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int
+	media_file_id    *int
+	addmedia_file_id *int
+	_path            *string
+	kind             *extrafile.Kind
+	managed          *bool
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*ExtraFile, error)
+	predicates       []predicate.ExtraFile
+}
+
+var _ ent.Mutation = (*ExtraFileMutation)(nil)
+
+// extrafileOption allows management of the mutation configuration using functional options.
+type extrafileOption func(*ExtraFileMutation)
+
+// newExtraFileMutation creates new mutation for the ExtraFile entity.
+func newExtraFileMutation(c config, op Op, opts ...extrafileOption) *ExtraFileMutation {
+	m := &ExtraFileMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeExtraFile,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withExtraFileID sets the ID field of the mutation.
+func withExtraFileID(id int) extrafileOption {
+	return func(m *ExtraFileMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ExtraFile
+		)
+		m.oldValue = func(ctx context.Context) (*ExtraFile, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ExtraFile.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withExtraFile sets the old ExtraFile of the mutation.
+func withExtraFile(node *ExtraFile) extrafileOption {
+	return func(m *ExtraFileMutation) {
+		m.oldValue = func(context.Context) (*ExtraFile, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ExtraFileMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ExtraFileMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ExtraFileMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ExtraFileMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ExtraFile.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetMediaFileID sets the "media_file_id" field.
+func (m *ExtraFileMutation) SetMediaFileID(i int) {
+	m.media_file_id = &i
+	m.addmedia_file_id = nil
+}
+
+// MediaFileID returns the value of the "media_file_id" field in the mutation.
+func (m *ExtraFileMutation) MediaFileID() (r int, exists bool) {
+	v := m.media_file_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaFileID returns the old "media_file_id" field's value of the ExtraFile entity.
+// If the ExtraFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ExtraFileMutation) OldMediaFileID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaFileID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaFileID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaFileID: %w", err)
+	}
+	return oldValue.MediaFileID, nil
+}
+
+// AddMediaFileID adds i to the "media_file_id" field.
+func (m *ExtraFileMutation) AddMediaFileID(i int) {
+	if m.addmedia_file_id != nil {
+		*m.addmedia_file_id += i
+	} else {
+		m.addmedia_file_id = &i
+	}
+}
+
+// AddedMediaFileID returns the value that was added to the "media_file_id" field in this mutation.
+func (m *ExtraFileMutation) AddedMediaFileID() (r int, exists bool) {
+	v := m.addmedia_file_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMediaFileID resets all changes to the "media_file_id" field.
+func (m *ExtraFileMutation) ResetMediaFileID() {
+	m.media_file_id = nil
+	m.addmedia_file_id = nil
+}
+
+// SetPath sets the "path" field.
+func (m *ExtraFileMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *ExtraFileMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the ExtraFile entity.
+// If the ExtraFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ExtraFileMutation) OldPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *ExtraFileMutation) ResetPath() {
+	m._path = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *ExtraFileMutation) SetKind(e extrafile.Kind) {
+	m.kind = &e
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *ExtraFileMutation) Kind() (r extrafile.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the ExtraFile entity.
+// If the ExtraFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ExtraFileMutation) OldKind(ctx context.Context) (v extrafile.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *ExtraFileMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetManaged sets the "managed" field.
+func (m *ExtraFileMutation) SetManaged(b bool) {
+	m.managed = &b
+}
+
+// Managed returns the value of the "managed" field in the mutation.
+func (m *ExtraFileMutation) Managed() (r bool, exists bool) {
+	v := m.managed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldManaged returns the old "managed" field's value of the ExtraFile entity.
+// If the ExtraFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ExtraFileMutation) OldManaged(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldManaged is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldManaged requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldManaged: %w", err)
+	}
+	return oldValue.Managed, nil
+}
+
+// ResetManaged resets all changes to the "managed" field.
+func (m *ExtraFileMutation) ResetManaged() {
+	m.managed = nil
+}
+
+// Where appends a list predicates to the ExtraFileMutation builder.
+func (m *ExtraFileMutation) Where(ps ...predicate.ExtraFile) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ExtraFileMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ExtraFileMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ExtraFile, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ExtraFileMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ExtraFileMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ExtraFile).
+func (m *ExtraFileMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ExtraFileMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.media_file_id != nil {
+		fields = append(fields, extrafile.FieldMediaFileID)
+	}
+	if m._path != nil {
+		fields = append(fields, extrafile.FieldPath)
+	}
+	if m.kind != nil {
+		fields = append(fields, extrafile.FieldKind)
+	}
+	if m.managed != nil {
+		fields = append(fields, extrafile.FieldManaged)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ExtraFileMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case extrafile.FieldMediaFileID:
+		return m.MediaFileID()
+	case extrafile.FieldPath:
+		return m.Path()
+	case extrafile.FieldKind:
+		return m.Kind()
+	case extrafile.FieldManaged:
+		return m.Managed()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ExtraFileMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case extrafile.FieldMediaFileID:
+		return m.OldMediaFileID(ctx)
+	case extrafile.FieldPath:
+		return m.OldPath(ctx)
+	case extrafile.FieldKind:
+		return m.OldKind(ctx)
+	case extrafile.FieldManaged:
+		return m.OldManaged(ctx)
+	}
+	return nil, fmt.Errorf("unknown ExtraFile field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ExtraFileMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case extrafile.FieldMediaFileID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaFileID(v)
+		return nil
+	case extrafile.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
+		return nil
+	case extrafile.FieldKind:
+		v, ok := value.(extrafile.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case extrafile.FieldManaged:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetManaged(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ExtraFile field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ExtraFileMutation) AddedFields() []string {
+	var fields []string
+	if m.addmedia_file_id != nil {
+		fields = append(fields, extrafile.FieldMediaFileID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ExtraFileMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case extrafile.FieldMediaFileID:
+		return m.AddedMediaFileID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ExtraFileMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case extrafile.FieldMediaFileID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMediaFileID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ExtraFile numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ExtraFileMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ExtraFileMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ExtraFileMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ExtraFile nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ExtraFileMutation) ResetField(name string) error {
+	switch name {
+	case extrafile.FieldMediaFileID:
+		m.ResetMediaFileID()
+		return nil
+	case extrafile.FieldPath:
+		m.ResetPath()
+		return nil
+	case extrafile.FieldKind:
+		m.ResetKind()
+		return nil
+	case extrafile.FieldManaged:
+		m.ResetManaged()
+		return nil
+	}
+	return fmt.Errorf("unknown ExtraFile field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ExtraFileMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ExtraFileMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ExtraFileMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ExtraFileMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ExtraFileMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ExtraFileMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ExtraFileMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ExtraFile unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ExtraFileMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ExtraFile edge %s", name)
+}
+
 // MediaFileMutation represents an operation that mutates the MediaFile nodes in the graph.
 type MediaFileMutation struct {
 	config
@@ -1812,6 +2338,10 @@ type MediaFileMutation struct {
 	movie_id      *int
 	addmovie_id   *int
 	_path         *string
+	root_id       *string
+	candidate_id  *string
+	file_key      *string
+	transfer      *mediafile.Transfer
 	size_bytes    *int64
 	addsize_bytes *int64
 	source        *mediafile.Source
@@ -2011,6 +2541,189 @@ func (m *MediaFileMutation) ResetPath() {
 	m._path = nil
 }
 
+// SetRootID sets the "root_id" field.
+func (m *MediaFileMutation) SetRootID(s string) {
+	m.root_id = &s
+}
+
+// RootID returns the value of the "root_id" field in the mutation.
+func (m *MediaFileMutation) RootID() (r string, exists bool) {
+	v := m.root_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootID returns the old "root_id" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldRootID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootID: %w", err)
+	}
+	return oldValue.RootID, nil
+}
+
+// ResetRootID resets all changes to the "root_id" field.
+func (m *MediaFileMutation) ResetRootID() {
+	m.root_id = nil
+}
+
+// SetCandidateID sets the "candidate_id" field.
+func (m *MediaFileMutation) SetCandidateID(s string) {
+	m.candidate_id = &s
+}
+
+// CandidateID returns the value of the "candidate_id" field in the mutation.
+func (m *MediaFileMutation) CandidateID() (r string, exists bool) {
+	v := m.candidate_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCandidateID returns the old "candidate_id" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldCandidateID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCandidateID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCandidateID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCandidateID: %w", err)
+	}
+	return oldValue.CandidateID, nil
+}
+
+// ClearCandidateID clears the value of the "candidate_id" field.
+func (m *MediaFileMutation) ClearCandidateID() {
+	m.candidate_id = nil
+	m.clearedFields[mediafile.FieldCandidateID] = struct{}{}
+}
+
+// CandidateIDCleared returns if the "candidate_id" field was cleared in this mutation.
+func (m *MediaFileMutation) CandidateIDCleared() bool {
+	_, ok := m.clearedFields[mediafile.FieldCandidateID]
+	return ok
+}
+
+// ResetCandidateID resets all changes to the "candidate_id" field.
+func (m *MediaFileMutation) ResetCandidateID() {
+	m.candidate_id = nil
+	delete(m.clearedFields, mediafile.FieldCandidateID)
+}
+
+// SetFileKey sets the "file_key" field.
+func (m *MediaFileMutation) SetFileKey(s string) {
+	m.file_key = &s
+}
+
+// FileKey returns the value of the "file_key" field in the mutation.
+func (m *MediaFileMutation) FileKey() (r string, exists bool) {
+	v := m.file_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFileKey returns the old "file_key" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldFileKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFileKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFileKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFileKey: %w", err)
+	}
+	return oldValue.FileKey, nil
+}
+
+// ClearFileKey clears the value of the "file_key" field.
+func (m *MediaFileMutation) ClearFileKey() {
+	m.file_key = nil
+	m.clearedFields[mediafile.FieldFileKey] = struct{}{}
+}
+
+// FileKeyCleared returns if the "file_key" field was cleared in this mutation.
+func (m *MediaFileMutation) FileKeyCleared() bool {
+	_, ok := m.clearedFields[mediafile.FieldFileKey]
+	return ok
+}
+
+// ResetFileKey resets all changes to the "file_key" field.
+func (m *MediaFileMutation) ResetFileKey() {
+	m.file_key = nil
+	delete(m.clearedFields, mediafile.FieldFileKey)
+}
+
+// SetTransfer sets the "transfer" field.
+func (m *MediaFileMutation) SetTransfer(value mediafile.Transfer) {
+	m.transfer = &value
+}
+
+// Transfer returns the value of the "transfer" field in the mutation.
+func (m *MediaFileMutation) Transfer() (r mediafile.Transfer, exists bool) {
+	v := m.transfer
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTransfer returns the old "transfer" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldTransfer(ctx context.Context) (v mediafile.Transfer, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTransfer is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTransfer requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTransfer: %w", err)
+	}
+	return oldValue.Transfer, nil
+}
+
+// ClearTransfer clears the value of the "transfer" field.
+func (m *MediaFileMutation) ClearTransfer() {
+	m.transfer = nil
+	m.clearedFields[mediafile.FieldTransfer] = struct{}{}
+}
+
+// TransferCleared returns if the "transfer" field was cleared in this mutation.
+func (m *MediaFileMutation) TransferCleared() bool {
+	_, ok := m.clearedFields[mediafile.FieldTransfer]
+	return ok
+}
+
+// ResetTransfer resets all changes to the "transfer" field.
+func (m *MediaFileMutation) ResetTransfer() {
+	m.transfer = nil
+	delete(m.clearedFields, mediafile.FieldTransfer)
+}
+
 // SetSizeBytes sets the "size_bytes" field.
 func (m *MediaFileMutation) SetSizeBytes(i int64) {
 	m.size_bytes = &i
@@ -2137,12 +2850,24 @@ func (m *MediaFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaFileMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 8)
 	if m.movie_id != nil {
 		fields = append(fields, mediafile.FieldMovieID)
 	}
 	if m._path != nil {
 		fields = append(fields, mediafile.FieldPath)
+	}
+	if m.root_id != nil {
+		fields = append(fields, mediafile.FieldRootID)
+	}
+	if m.candidate_id != nil {
+		fields = append(fields, mediafile.FieldCandidateID)
+	}
+	if m.file_key != nil {
+		fields = append(fields, mediafile.FieldFileKey)
+	}
+	if m.transfer != nil {
+		fields = append(fields, mediafile.FieldTransfer)
 	}
 	if m.size_bytes != nil {
 		fields = append(fields, mediafile.FieldSizeBytes)
@@ -2162,6 +2887,14 @@ func (m *MediaFileMutation) Field(name string) (ent.Value, bool) {
 		return m.MovieID()
 	case mediafile.FieldPath:
 		return m.Path()
+	case mediafile.FieldRootID:
+		return m.RootID()
+	case mediafile.FieldCandidateID:
+		return m.CandidateID()
+	case mediafile.FieldFileKey:
+		return m.FileKey()
+	case mediafile.FieldTransfer:
+		return m.Transfer()
 	case mediafile.FieldSizeBytes:
 		return m.SizeBytes()
 	case mediafile.FieldSource:
@@ -2179,6 +2912,14 @@ func (m *MediaFileMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldMovieID(ctx)
 	case mediafile.FieldPath:
 		return m.OldPath(ctx)
+	case mediafile.FieldRootID:
+		return m.OldRootID(ctx)
+	case mediafile.FieldCandidateID:
+		return m.OldCandidateID(ctx)
+	case mediafile.FieldFileKey:
+		return m.OldFileKey(ctx)
+	case mediafile.FieldTransfer:
+		return m.OldTransfer(ctx)
 	case mediafile.FieldSizeBytes:
 		return m.OldSizeBytes(ctx)
 	case mediafile.FieldSource:
@@ -2205,6 +2946,34 @@ func (m *MediaFileMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPath(v)
+		return nil
+	case mediafile.FieldRootID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootID(v)
+		return nil
+	case mediafile.FieldCandidateID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCandidateID(v)
+		return nil
+	case mediafile.FieldFileKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFileKey(v)
+		return nil
+	case mediafile.FieldTransfer:
+		v, ok := value.(mediafile.Transfer)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTransfer(v)
 		return nil
 	case mediafile.FieldSizeBytes:
 		v, ok := value.(int64)
@@ -2276,7 +3045,17 @@ func (m *MediaFileMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *MediaFileMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(mediafile.FieldCandidateID) {
+		fields = append(fields, mediafile.FieldCandidateID)
+	}
+	if m.FieldCleared(mediafile.FieldFileKey) {
+		fields = append(fields, mediafile.FieldFileKey)
+	}
+	if m.FieldCleared(mediafile.FieldTransfer) {
+		fields = append(fields, mediafile.FieldTransfer)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -2289,6 +3068,17 @@ func (m *MediaFileMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *MediaFileMutation) ClearField(name string) error {
+	switch name {
+	case mediafile.FieldCandidateID:
+		m.ClearCandidateID()
+		return nil
+	case mediafile.FieldFileKey:
+		m.ClearFileKey()
+		return nil
+	case mediafile.FieldTransfer:
+		m.ClearTransfer()
+		return nil
+	}
 	return fmt.Errorf("unknown MediaFile nullable field %s", name)
 }
 
@@ -2301,6 +3091,18 @@ func (m *MediaFileMutation) ResetField(name string) error {
 		return nil
 	case mediafile.FieldPath:
 		m.ResetPath()
+		return nil
+	case mediafile.FieldRootID:
+		m.ResetRootID()
+		return nil
+	case mediafile.FieldCandidateID:
+		m.ResetCandidateID()
+		return nil
+	case mediafile.FieldFileKey:
+		m.ResetFileKey()
+		return nil
+	case mediafile.FieldTransfer:
+		m.ResetTransfer()
 		return nil
 	case mediafile.FieldSizeBytes:
 		m.ResetSizeBytes()
@@ -2363,19 +3165,22 @@ func (m *MediaFileMutation) ResetEdge(name string) error {
 // MovieMutation represents an operation that mutates the Movie nodes in the graph.
 type MovieMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *int
-	kind          *movie.Kind
-	metadata_id   *string
-	title         *string
-	year          *int
-	addyear       *int
-	slot          *string
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*Movie, error)
-	predicates    []predicate.Movie
+	op                 Op
+	typ                string
+	id                 *int
+	kind               *movie.Kind
+	metadata_id        *string
+	title              *string
+	year               *int
+	addyear            *int
+	slot               *string
+	slot_path          *string
+	external_ids       *[]string
+	appendexternal_ids []string
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*Movie, error)
+	predicates         []predicate.Movie
 }
 
 var _ ent.Mutation = (*MovieMutation)(nil)
@@ -2676,6 +3481,120 @@ func (m *MovieMutation) ResetSlot() {
 	m.slot = nil
 }
 
+// SetSlotPath sets the "slot_path" field.
+func (m *MovieMutation) SetSlotPath(s string) {
+	m.slot_path = &s
+}
+
+// SlotPath returns the value of the "slot_path" field in the mutation.
+func (m *MovieMutation) SlotPath() (r string, exists bool) {
+	v := m.slot_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlotPath returns the old "slot_path" field's value of the Movie entity.
+// If the Movie object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MovieMutation) OldSlotPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlotPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlotPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlotPath: %w", err)
+	}
+	return oldValue.SlotPath, nil
+}
+
+// ClearSlotPath clears the value of the "slot_path" field.
+func (m *MovieMutation) ClearSlotPath() {
+	m.slot_path = nil
+	m.clearedFields[movie.FieldSlotPath] = struct{}{}
+}
+
+// SlotPathCleared returns if the "slot_path" field was cleared in this mutation.
+func (m *MovieMutation) SlotPathCleared() bool {
+	_, ok := m.clearedFields[movie.FieldSlotPath]
+	return ok
+}
+
+// ResetSlotPath resets all changes to the "slot_path" field.
+func (m *MovieMutation) ResetSlotPath() {
+	m.slot_path = nil
+	delete(m.clearedFields, movie.FieldSlotPath)
+}
+
+// SetExternalIds sets the "external_ids" field.
+func (m *MovieMutation) SetExternalIds(s []string) {
+	m.external_ids = &s
+	m.appendexternal_ids = nil
+}
+
+// ExternalIds returns the value of the "external_ids" field in the mutation.
+func (m *MovieMutation) ExternalIds() (r []string, exists bool) {
+	v := m.external_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalIds returns the old "external_ids" field's value of the Movie entity.
+// If the Movie object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MovieMutation) OldExternalIds(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalIds: %w", err)
+	}
+	return oldValue.ExternalIds, nil
+}
+
+// AppendExternalIds adds s to the "external_ids" field.
+func (m *MovieMutation) AppendExternalIds(s []string) {
+	m.appendexternal_ids = append(m.appendexternal_ids, s...)
+}
+
+// AppendedExternalIds returns the list of values that were appended to the "external_ids" field in this mutation.
+func (m *MovieMutation) AppendedExternalIds() ([]string, bool) {
+	if len(m.appendexternal_ids) == 0 {
+		return nil, false
+	}
+	return m.appendexternal_ids, true
+}
+
+// ClearExternalIds clears the value of the "external_ids" field.
+func (m *MovieMutation) ClearExternalIds() {
+	m.external_ids = nil
+	m.appendexternal_ids = nil
+	m.clearedFields[movie.FieldExternalIds] = struct{}{}
+}
+
+// ExternalIdsCleared returns if the "external_ids" field was cleared in this mutation.
+func (m *MovieMutation) ExternalIdsCleared() bool {
+	_, ok := m.clearedFields[movie.FieldExternalIds]
+	return ok
+}
+
+// ResetExternalIds resets all changes to the "external_ids" field.
+func (m *MovieMutation) ResetExternalIds() {
+	m.external_ids = nil
+	m.appendexternal_ids = nil
+	delete(m.clearedFields, movie.FieldExternalIds)
+}
+
 // Where appends a list predicates to the MovieMutation builder.
 func (m *MovieMutation) Where(ps ...predicate.Movie) {
 	m.predicates = append(m.predicates, ps...)
@@ -2710,7 +3629,7 @@ func (m *MovieMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MovieMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 7)
 	if m.kind != nil {
 		fields = append(fields, movie.FieldKind)
 	}
@@ -2725,6 +3644,12 @@ func (m *MovieMutation) Fields() []string {
 	}
 	if m.slot != nil {
 		fields = append(fields, movie.FieldSlot)
+	}
+	if m.slot_path != nil {
+		fields = append(fields, movie.FieldSlotPath)
+	}
+	if m.external_ids != nil {
+		fields = append(fields, movie.FieldExternalIds)
 	}
 	return fields
 }
@@ -2744,6 +3669,10 @@ func (m *MovieMutation) Field(name string) (ent.Value, bool) {
 		return m.Year()
 	case movie.FieldSlot:
 		return m.Slot()
+	case movie.FieldSlotPath:
+		return m.SlotPath()
+	case movie.FieldExternalIds:
+		return m.ExternalIds()
 	}
 	return nil, false
 }
@@ -2763,6 +3692,10 @@ func (m *MovieMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldYear(ctx)
 	case movie.FieldSlot:
 		return m.OldSlot(ctx)
+	case movie.FieldSlotPath:
+		return m.OldSlotPath(ctx)
+	case movie.FieldExternalIds:
+		return m.OldExternalIds(ctx)
 	}
 	return nil, fmt.Errorf("unknown Movie field %s", name)
 }
@@ -2806,6 +3739,20 @@ func (m *MovieMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSlot(v)
+		return nil
+	case movie.FieldSlotPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlotPath(v)
+		return nil
+	case movie.FieldExternalIds:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalIds(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Movie field %s", name)
@@ -2851,7 +3798,14 @@ func (m *MovieMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *MovieMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(movie.FieldSlotPath) {
+		fields = append(fields, movie.FieldSlotPath)
+	}
+	if m.FieldCleared(movie.FieldExternalIds) {
+		fields = append(fields, movie.FieldExternalIds)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -2864,6 +3818,14 @@ func (m *MovieMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *MovieMutation) ClearField(name string) error {
+	switch name {
+	case movie.FieldSlotPath:
+		m.ClearSlotPath()
+		return nil
+	case movie.FieldExternalIds:
+		m.ClearExternalIds()
+		return nil
+	}
 	return fmt.Errorf("unknown Movie nullable field %s", name)
 }
 
@@ -2885,6 +3847,12 @@ func (m *MovieMutation) ResetField(name string) error {
 		return nil
 	case movie.FieldSlot:
 		m.ResetSlot()
+		return nil
+	case movie.FieldSlotPath:
+		m.ResetSlotPath()
+		return nil
+	case movie.FieldExternalIds:
+		m.ResetExternalIds()
 		return nil
 	}
 	return fmt.Errorf("unknown Movie field %s", name)

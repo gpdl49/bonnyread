@@ -7,6 +7,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
@@ -75,6 +76,16 @@ func init() {
 	eventDescCreatedAt := eventFields[3].Descriptor()
 	// event.DefaultCreatedAt holds the default value on creation for the created_at field.
 	event.DefaultCreatedAt = eventDescCreatedAt.Default.(func() time.Time)
+	extrafileFields := schema.ExtraFile{}.Fields()
+	_ = extrafileFields
+	// extrafileDescMediaFileID is the schema descriptor for media_file_id field.
+	extrafileDescMediaFileID := extrafileFields[0].Descriptor()
+	// extrafile.MediaFileIDValidator is a validator for the "media_file_id" field. It is called by the builders before save.
+	extrafile.MediaFileIDValidator = extrafileDescMediaFileID.Validators[0].(func(int) error)
+	// extrafileDescPath is the schema descriptor for path field.
+	extrafileDescPath := extrafileFields[1].Descriptor()
+	// extrafile.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	extrafile.PathValidator = extrafileDescPath.Validators[0].(func(string) error)
 	mediafileFields := schema.MediaFile{}.Fields()
 	_ = mediafileFields
 	// mediafileDescMovieID is the schema descriptor for movie_id field.
@@ -85,8 +96,12 @@ func init() {
 	mediafileDescPath := mediafileFields[1].Descriptor()
 	// mediafile.PathValidator is a validator for the "path" field. It is called by the builders before save.
 	mediafile.PathValidator = mediafileDescPath.Validators[0].(func(string) error)
+	// mediafileDescRootID is the schema descriptor for root_id field.
+	mediafileDescRootID := mediafileFields[2].Descriptor()
+	// mediafile.DefaultRootID holds the default value on creation for the root_id field.
+	mediafile.DefaultRootID = mediafileDescRootID.Default.(string)
 	// mediafileDescSizeBytes is the schema descriptor for size_bytes field.
-	mediafileDescSizeBytes := mediafileFields[2].Descriptor()
+	mediafileDescSizeBytes := mediafileFields[6].Descriptor()
 	// mediafile.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
 	mediafile.SizeBytesValidator = mediafileDescSizeBytes.Validators[0].(func(int64) error)
 	movieFields := schema.Movie{}.Fields()
@@ -121,6 +136,10 @@ func init() {
 	movieDescSlot := movieFields[4].Descriptor()
 	// movie.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
 	movie.SlotValidator = movieDescSlot.Validators[0].(func(string) error)
+	// movieDescSlotPath is the schema descriptor for slot_path field.
+	movieDescSlotPath := movieFields[5].Descriptor()
+	// movie.SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
+	movie.SlotPathValidator = movieDescSlotPath.Validators[0].(func(string) error)
 	operationFields := schema.Operation{}.Fields()
 	_ = operationFields
 	// operationDescRequestHash is the schema descriptor for request_hash field.

@@ -16,6 +16,13 @@ const title = 'Lantern Harbor';
 const releaseTitle = 'Lantern Harbor 2024 1080p';
 const contentTypes = { css: 'text/css', js: 'text/javascript', json: 'application/json' };
 
+function needsIdempotency(path, method) {
+  return method === 'POST' &&
+    path !== '/api/v1/auth/login' &&
+    path !== '/api/v1/library/adoption/scan' &&
+    path !== '/api/v1/library/adoption/confirm';
+}
+
 function fixture(base, live) {
   let sequence = 0;
   let stream;
@@ -28,6 +35,83 @@ function fixture(base, live) {
   let submissions = 0;
   const replayHeaders = [];
   const jobs = new Map();
+  const adoptedItems = [];
+  const adoptedCandidateIds = new Set();
+  const adoptionScan = {
+    candidates: [
+      {
+        id: 'adopt-external',
+        rootId: 'movies-readonly',
+        path: 'Harbor Light (2019)/Harbor Light.mkv',
+        sizeBytes: 2_097_152,
+        title: 'Harbor Light',
+        year: 2019,
+        slot: '1080p',
+        metadataId: 'tmdb:99101',
+        match: 'external_id',
+        extras: [
+          { path: 'Harbor Light (2019)/Harbor Light.en.srt', kind: 'subtitle', managed: true },
+          { path: 'Harbor Light (2019)/movie.nfo', kind: 'nfo', managed: false }
+        ]
+      },
+      {
+        id: 'adopt-ambiguous',
+        rootId: 'movies-readonly',
+        path: 'Twin Titles (2020)/Twin Titles.mkv',
+        sizeBytes: 1_572_864,
+        title: 'Twin Titles',
+        year: 2020,
+        slot: '1080p',
+        match: 'ambiguous',
+        metadataIds: ['tmdb:220044', 'tmdb:220045'],
+        extras: []
+      }
+    ],
+    issues: [{ rootId: 'movies-readonly', path: 'locked/read-only.mkv', code: 'unreadable' }]
+  };
+  const settingsPreview = {
+    radarr: {
+      source: 'radarr',
+      version: '6.4.4.10684',
+      issues: [{ endpoint: '/api/v3/qualityprofile', code: 'upstream_auth_failed' }],
+      fields: [
+        {
+          endpoint: '/api/v3/rootfolder',
+          field: 'path',
+          target: 'library.roots[0].path',
+          value: '/media/movies',
+          status: 'mapped'
+        },
+        {
+          endpoint: '/api/v3/notification',
+          field: 'name',
+          target: 'alerts.webhook.name',
+          value: '(redacted)',
+          status: 'manual',
+          requiresCredential: true
+        },
+        {
+          endpoint: '/api/v3/config/host',
+          field: 'analyticsEnabled',
+          status: 'unsupported'
+        }
+      ]
+    },
+    sonarr: {
+      source: 'sonarr',
+      version: '4.0.13.2931',
+      issues: [{ endpoint: '/api/v3/qualityprofile', code: 'unavailable' }],
+      fields: [
+        {
+          endpoint: '/api/v3/rootfolder',
+          field: 'path',
+          target: 'library.roots[0].path',
+          value: '/media/tv',
+          status: 'mapped'
+        }
+      ]
+    }
+  };
 
   function send(event) {
     if (stream) {
@@ -51,6 +135,10 @@ function fixture(base, live) {
 
   async function serve(request, response) {
     const url = new URL(request.url, origin);
+    if (url.pathname === '/favicon.ico' && request.method === 'GET') {
+      response.writeHead(204);
+      return response.end();
+    }
     const path = url.pathname.slice(base.length);
     assert(url.pathname.startsWith(`${base}/`), `Request escaped mounted path: ${url.pathname}`);
     function json(data, status = 200, headers = {}) {
@@ -88,7 +176,7 @@ function fixture(base, live) {
     if (!sessionActive || request.headers.cookie !== 'bonnyread_session=smoke') {
       return problem(response, 401, 'unauthenticated', 'Sign in required.');
     }
-    if (request.method === 'POST') assert(request.headers['idempotency-key']);
+    if (needsIdempotency(path, request.method)) assert(request.headers['idempotency-key']);
 
     if (path === '/api/v1/events') {
       if (!live) return response.writeHead(503).end();
@@ -101,13 +189,54 @@ function fixture(base, live) {
       return;
     }
     if (path === '/api/v1/items') {
-      const item = { id: itemId, title, year: 2024, slot: 'movie', monitored, files };
+      const item = { id: itemId, title, year: 2024, slot: '1080p', monitored, files };
       if (request.method === 'POST') {
         assert.deepEqual(await body(), { metadataId: 'fixture:lantern-harbor' });
         monitored = true;
         return json({ ...item, monitored }, 201);
       }
-      return json({ items: monitored ? [item] : [], nextCursor: null });
+      const items = [...adoptedItems];
+      if (monitored) items.unshift(item);
+      return json({ items, nextCursor: null });
+    }
+    if (path === '/api/v1/library/adoption/scan' && request.method === 'POST') {
+      return json({
+        candidates: adoptionScan.candidates.filter((candidate) => !adoptedCandidateIds.has(candidate.id)),
+        issues: adoptionScan.issues
+      });
+    }
+    if (path === '/api/v1/library/adoption/confirm' && request.method === 'POST') {
+      const confirmation = await body();
+      const candidate = adoptionScan.candidates.find((entry) => entry.id === confirmation.candidateId);
+      assert(candidate, `Unknown adoption candidate ${confirmation.candidateId}`);
+      if (candidate.match === 'ambiguous') {
+        assert(candidate.metadataIds.includes(confirmation.metadataId), 'Ambiguous adoption requires a reviewed metadataId');
+      }
+      const adopted = {
+        id: `adopted-${candidate.id}`,
+        title: confirmation.title,
+        year: confirmation.year,
+        slot: confirmation.slot,
+        monitored: false,
+        slotPath: candidate.path.slice(0, candidate.path.lastIndexOf('/')),
+        files: [{
+          path: candidate.path,
+          sizeBytes: candidate.sizeBytes,
+          source: 'library_import',
+          rootId: candidate.rootId,
+          transfer: 'in_place',
+          extras: candidate.extras
+        }]
+      };
+      adoptedItems.push(adopted);
+      adoptedCandidateIds.add(candidate.id);
+      return json(adopted);
+    }
+    if (path.startsWith('/api/v1/settings/preview/')) {
+      const source = path.split('/').at(-1);
+      const preview = settingsPreview[source];
+      if (!preview) return problem(response, 404, 'not_found', 'Unknown settings source.');
+      return json(preview);
     }
     if (path === '/api/v1/searches') {
       assert.deepEqual(await body(), { itemId });
@@ -205,6 +334,22 @@ try {
     await page.goto(await api.start());
     await signIn(page);
     await page.getByText('Live updates').waitFor();
+    await page.getByRole('button', { name: 'Scan read-only roots', exact: true }).click();
+    await page.getByText('unreadable', { exact: true }).waitFor();
+    await page.getByText('External ID match', { exact: true }).waitFor();
+    await page.getByText('Ambiguous match', { exact: true }).waitFor();
+    await page.getByText('Re-entry required', { exact: true }).waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Radarr', exact: true }).click();
+    await page.getByText('upstream_auth_failed', { exact: true }).waitFor();
+    await page.getByText('Re-entry required', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Sonarr', exact: true }).click();
+    await page.getByText('unavailable', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Confirm adoption', exact: true }).first().click();
+    await page.getByText('Adopted Harbor Light in place.', { exact: true }).waitFor();
+    await page.getByLabel('Metadata ID', { exact: false }).last().selectOption('tmdb:220044');
+    await page.getByRole('button', { name: 'Confirm adoption', exact: true }).click();
+    await page.getByText('Adopted Twin Titles in place.', { exact: true }).waitFor();
+    await page.locator('#files').getByText('Twin Titles (2020)/Twin Titles.mkv', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Monitor Lantern Harbor' }).click();
     const search = page.getByRole('button', { name: 'Search releases' });
     await search.click();

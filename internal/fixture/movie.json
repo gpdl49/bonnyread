@@ -1,5 +1,6 @@
 {
   "id": "fixture:lantern-harbor",
   "title": "Lantern Harbor",
-  "year": 2024
+  "year": 2024,
+  "externalIds": ["tmdb:987654321"]
 }

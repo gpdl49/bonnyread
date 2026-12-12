@@ -3,16 +3,28 @@
   import { onMount } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import type { Schema } from '$lib/api';
+  import {
+    adoptionMatchLabels,
+    adoptionMatchTone,
+    extraKindLabels,
+    settingsSourceLabels,
+    settingsStatusLabels
+  } from '$lib/workflow-labels';
   import './dashboard.css';
 
   const dashboard = new Dashboard(base);
   let username = $state('');
   let password = $state('');
   let jobId = $state('');
-  const movie = $derived(dashboard.items[0]);
+  const movie = $derived(dashboard.items.find((item) => item.monitored && !item.slotPath));
+  const libraryFiles = $derived(dashboard.items.flatMap((item) => item.files.map((file) => ({ item, file }))));
   const jobs = $derived(dashboard.jobIds.flatMap((id) => dashboard.jobs.filter((job) => job.id === id)));
   const busy = $derived(Boolean(dashboard.busy));
   const canSignIn = $derived(dashboard.meta?.setupComplete && dashboard.meta.signInMethods.includes('password'));
+  const adoptionCandidates = $derived(dashboard.adoptionScan?.candidates ?? []);
+  const adoptionIssues = $derived(dashboard.adoptionScan?.issues ?? []);
+  const settingsPreview = $derived(dashboard.settingsPreview);
+  const movieSlots = ['480p', '720p', '1080p', '2160p'];
 
   const phases: Record<Schema['Download']['phase'], string> = {
     submitting: 'Submitting',
@@ -68,6 +80,8 @@
         <a href="#movie">Movie</a>
         <a href="#releases">Releases</a>
         <a href="#activity">Activity</a>
+        <a href="#adoption">Adoption</a>
+        <a href="#settings-preview">Settings preview</a>
         <a href="#files">Library files</a>
         <a href="#jobs">Jobs</a>
       </nav>
@@ -81,7 +95,7 @@
       <header class="page-head">
         <div>
           <h1>Movie operations</h1>
-          <p>Lantern Harbor fixture library</p>
+          <p>Movie acquisition and library adoption</p>
         </div>
         <div class="header-actions">
           <span class="connection" data-state={dashboard.streamState} role="status">
@@ -210,22 +224,183 @@
         </div>
 
         <div class="column">
+          <section id="adoption" class="panel" aria-labelledby="adoption-title">
+            <header class="panel-head">
+              <h2 id="adoption-title">Library adoption</h2>
+              <button class="button secondary" disabled={busy} onclick={() => dashboard.scanAdoption()}>
+                {dashboard.busy === 'adoption-scan' ? 'Scanning…' : 'Scan read-only roots'}
+              </button>
+            </header>
+            {#if adoptionIssues.length}
+              <div class="scan-issues" role="status">
+                <strong>Scan issues</strong>
+                <ul>
+                  {#each adoptionIssues as issue (issue.rootId + issue.path + issue.code)}
+                    <li><code>{issue.code}</code> · {issue.rootId} · {issue.path}</li>
+                  {/each}
+                </ul>
+              </div>
+            {/if}
+            {#if adoptionCandidates.length}
+              <ul class="records adoption-list">
+                {#each adoptionCandidates as candidate (candidate.id)}
+                  {@const draft = dashboard.adoptionDrafts[candidate.id]}
+                  <li class="record adoption">
+                    <div class="record-top">
+                      <span class="pill" data-tone={adoptionMatchTone[candidate.match]}>
+                        {adoptionMatchLabels[candidate.match]}
+                      </span>
+                      <span class="subtle">{bytes(candidate.sizeBytes)}</span>
+                    </div>
+                    <strong class="file-path">{candidate.path}</strong>
+                    {#if draft}
+                      <div class="adoption-fields">
+                        <label for={`adoption-title-${candidate.id}`}>Title</label>
+                        <input id={`adoption-title-${candidate.id}`} bind:value={draft.title} />
+                        <label for={`adoption-year-${candidate.id}`}>Year</label>
+                        <input id={`adoption-year-${candidate.id}`} type="number" min="1880" max="2100"
+                          bind:value={draft.year} />
+                        <label for={`adoption-slot-${candidate.id}`}>Slot</label>
+                        <select id={`adoption-slot-${candidate.id}`} bind:value={draft.slot}>
+                          {#each movieSlots as slot (slot)}
+                            <option value={slot}>{slot}</option>
+                          {/each}
+                        </select>
+                        <label for={`adoption-metadata-${candidate.id}`}>Metadata ID
+                          {#if candidate.match === 'ambiguous'}
+                            <span class="subtle"> (required)</span>
+                          {/if}
+                        </label>
+                        {#if candidate.metadataIds?.length}
+                          <select id={`adoption-metadata-${candidate.id}`} bind:value={draft.metadataId}>
+                            <option value={undefined}>Choose the movie ID</option>
+                            {#each candidate.metadataIds as id (id)}
+                              <option value={id}>{id}</option>
+                            {/each}
+                          </select>
+                        {:else}
+                          <input id={`adoption-metadata-${candidate.id}`} bind:value={draft.metadataId}
+                            placeholder={candidate.metadataId ?? 'tmdb:…'} />
+                        {/if}
+                      </div>
+                    {/if}
+                    {#if candidate.extras.length}
+                      <ul class="extras">
+                        {#each candidate.extras as extra (extra.path)}
+                          <li>
+                            <span class="pill" data-tone={extra.managed ? 'good' : 'neutral'}>
+                              {extraKindLabels[extra.kind]}
+                            </span>
+                            <span class="subtle">{extra.managed ? 'Managed' : 'Unmanaged'}</span>
+                            <code>{extra.path}</code>
+                          </li>
+                        {/each}
+                      </ul>
+                    {/if}
+                    <button class="button primary adoption-confirm" disabled={busy || !dashboard.adoptionReady(candidate)}
+                      onclick={() => dashboard.confirmAdoption(candidate)}>
+                      Confirm adoption
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {:else if dashboard.adoptionScan}
+              <p class="empty">No movie candidates were found in the configured read-only roots.</p>
+            {:else}
+              <p class="empty">Scan read-only movie roots to review files before adopting them in place.</p>
+            {/if}
+          </section>
+
+          <section id="settings-preview" class="panel" aria-labelledby="settings-preview-title">
+            <header class="panel-head">
+              <h2 id="settings-preview-title">Settings preview</h2>
+              <div class="source-switch" role="group" aria-label="Settings source">
+                {#each (['radarr', 'sonarr'] as const) as source}
+                  <button class="button secondary" data-active={dashboard.settingsPreviewSource === source}
+                    disabled={busy} onclick={() => dashboard.loadSettingsPreview(source)}>
+                    {settingsSourceLabels[source]}
+                  </button>
+                {/each}
+              </div>
+            </header>
+            {#if settingsPreview}
+              <div class="preview-meta" role="status">
+                <strong>{settingsSourceLabels[settingsPreview.source]}</strong>
+                <span class="subtle">v{settingsPreview.version}</span>
+              </div>
+              {#if settingsPreview.issues.length}
+                <ul class="preview-issues">
+                  {#each settingsPreview.issues as issue (issue.endpoint + issue.code)}
+                    <li><code>{issue.code}</code> · {issue.endpoint}</li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if settingsPreview.fields.length}
+                <div class="preview-table" role="region" aria-label="Mapped settings fields">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Provenance</th>
+                        <th scope="col">Target</th>
+                        <th scope="col">Value</th>
+                        <th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {#each settingsPreview.fields as field (field.endpoint + field.field)}
+                        <tr>
+                          <td>
+                            <code>{field.endpoint}</code>
+                            <span class="subtle">{field.field}</span>
+                          </td>
+                          <td>{field.target ?? '—'}</td>
+                          <td>{field.value ?? '—'}</td>
+                          <td>
+                            <span class="pill" data-tone={field.status === 'mapped' ? 'good' :
+                              field.status === 'manual' ? 'warn' : 'neutral'}>
+                              {settingsStatusLabels[field.status]}
+                            </span>
+                            {#if field.requiresCredential}
+                              <span class="subtle reentry">Re-entry required</span>
+                            {/if}
+                          </td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
+              {:else}
+                <p class="empty">No preview fields returned for this source.</p>
+              {/if}
+            {:else}
+              <p class="empty">Load a Radarr or Sonarr preview to review mapped settings, provenance, and upstream issues.</p>
+            {/if}
+          </section>
+
           <section id="files" class="panel" aria-labelledby="files-title">
             <header class="panel-head">
               <h2 id="files-title">Library files</h2>
-              <button class="button secondary" disabled={busy} onclick={() => dashboard.reindex()}>Reindex</button>
+              <button class="button secondary" disabled={busy || !movie} onclick={() => dashboard.reindex()}>Reindex</button>
             </header>
-            {#if movie?.files.length}
+            {#if libraryFiles.length}
               <ul class="records">
-                {#each movie.files as file (file.path)}
+                {#each libraryFiles as { item, file } (`${item.id}:${file.rootId ?? ''}:${file.path}`)}
                   <li class="record">
                     <strong class="file-path">{file.path}</strong>
-                    <p class="detail">{bytes(file.sizeBytes)} · {file.source === 'import' ? 'Imported' : 'Reindexed'}</p>
+                    <p class="detail">{item.title} · {bytes(file.sizeBytes)} ·
+                      {file.source === 'library_import' ? 'Adopted in place' : file.source === 'import' ? 'Imported' : 'Reindexed'}</p>
+                    {#if file.extras?.length}
+                      <ul class="extras">
+                        {#each file.extras as extra (extra.path)}
+                          <li>{extra.path} · {extraKindLabels[extra.kind]}{extra.managed ? ' · Managed' : ''}</li>
+                        {/each}
+                      </ul>
+                    {/if}
                   </li>
                 {/each}
               </ul>
             {:else}
-              <p class="empty">No files indexed for Lantern Harbor.</p>
+              <p class="empty">No files in the catalog.</p>
             {/if}
           </section>
 

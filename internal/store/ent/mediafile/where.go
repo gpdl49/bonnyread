@@ -62,6 +62,21 @@ func Path(v string) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldEQ(FieldPath, v))
 }
 
+// RootID applies equality check predicate on the "root_id" field. It's identical to RootIDEQ.
+func RootID(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldRootID, v))
+}
+
+// CandidateID applies equality check predicate on the "candidate_id" field. It's identical to CandidateIDEQ.
+func CandidateID(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldCandidateID, v))
+}
+
+// FileKey applies equality check predicate on the "file_key" field. It's identical to FileKeyEQ.
+func FileKey(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldFileKey, v))
+}
+
 // SizeBytes applies equality check predicate on the "size_bytes" field. It's identical to SizeBytesEQ.
 func SizeBytes(v int64) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldEQ(FieldSizeBytes, v))
@@ -170,6 +185,251 @@ func PathEqualFold(v string) predicate.MediaFile {
 // PathContainsFold applies the ContainsFold predicate on the "path" field.
 func PathContainsFold(v string) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldContainsFold(FieldPath, v))
+}
+
+// RootIDEQ applies the EQ predicate on the "root_id" field.
+func RootIDEQ(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldRootID, v))
+}
+
+// RootIDNEQ applies the NEQ predicate on the "root_id" field.
+func RootIDNEQ(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldRootID, v))
+}
+
+// RootIDIn applies the In predicate on the "root_id" field.
+func RootIDIn(vs ...string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldRootID, vs...))
+}
+
+// RootIDNotIn applies the NotIn predicate on the "root_id" field.
+func RootIDNotIn(vs ...string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldRootID, vs...))
+}
+
+// RootIDGT applies the GT predicate on the "root_id" field.
+func RootIDGT(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGT(FieldRootID, v))
+}
+
+// RootIDGTE applies the GTE predicate on the "root_id" field.
+func RootIDGTE(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGTE(FieldRootID, v))
+}
+
+// RootIDLT applies the LT predicate on the "root_id" field.
+func RootIDLT(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLT(FieldRootID, v))
+}
+
+// RootIDLTE applies the LTE predicate on the "root_id" field.
+func RootIDLTE(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLTE(FieldRootID, v))
+}
+
+// RootIDContains applies the Contains predicate on the "root_id" field.
+func RootIDContains(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldContains(FieldRootID, v))
+}
+
+// RootIDHasPrefix applies the HasPrefix predicate on the "root_id" field.
+func RootIDHasPrefix(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldHasPrefix(FieldRootID, v))
+}
+
+// RootIDHasSuffix applies the HasSuffix predicate on the "root_id" field.
+func RootIDHasSuffix(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldHasSuffix(FieldRootID, v))
+}
+
+// RootIDEqualFold applies the EqualFold predicate on the "root_id" field.
+func RootIDEqualFold(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEqualFold(FieldRootID, v))
+}
+
+// RootIDContainsFold applies the ContainsFold predicate on the "root_id" field.
+func RootIDContainsFold(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldContainsFold(FieldRootID, v))
+}
+
+// CandidateIDEQ applies the EQ predicate on the "candidate_id" field.
+func CandidateIDEQ(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldCandidateID, v))
+}
+
+// CandidateIDNEQ applies the NEQ predicate on the "candidate_id" field.
+func CandidateIDNEQ(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldCandidateID, v))
+}
+
+// CandidateIDIn applies the In predicate on the "candidate_id" field.
+func CandidateIDIn(vs ...string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldCandidateID, vs...))
+}
+
+// CandidateIDNotIn applies the NotIn predicate on the "candidate_id" field.
+func CandidateIDNotIn(vs ...string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldCandidateID, vs...))
+}
+
+// CandidateIDGT applies the GT predicate on the "candidate_id" field.
+func CandidateIDGT(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGT(FieldCandidateID, v))
+}
+
+// CandidateIDGTE applies the GTE predicate on the "candidate_id" field.
+func CandidateIDGTE(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGTE(FieldCandidateID, v))
+}
+
+// CandidateIDLT applies the LT predicate on the "candidate_id" field.
+func CandidateIDLT(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLT(FieldCandidateID, v))
+}
+
+// CandidateIDLTE applies the LTE predicate on the "candidate_id" field.
+func CandidateIDLTE(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLTE(FieldCandidateID, v))
+}
+
+// CandidateIDContains applies the Contains predicate on the "candidate_id" field.
+func CandidateIDContains(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldContains(FieldCandidateID, v))
+}
+
+// CandidateIDHasPrefix applies the HasPrefix predicate on the "candidate_id" field.
+func CandidateIDHasPrefix(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldHasPrefix(FieldCandidateID, v))
+}
+
+// CandidateIDHasSuffix applies the HasSuffix predicate on the "candidate_id" field.
+func CandidateIDHasSuffix(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldHasSuffix(FieldCandidateID, v))
+}
+
+// CandidateIDIsNil applies the IsNil predicate on the "candidate_id" field.
+func CandidateIDIsNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIsNull(FieldCandidateID))
+}
+
+// CandidateIDNotNil applies the NotNil predicate on the "candidate_id" field.
+func CandidateIDNotNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotNull(FieldCandidateID))
+}
+
+// CandidateIDEqualFold applies the EqualFold predicate on the "candidate_id" field.
+func CandidateIDEqualFold(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEqualFold(FieldCandidateID, v))
+}
+
+// CandidateIDContainsFold applies the ContainsFold predicate on the "candidate_id" field.
+func CandidateIDContainsFold(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldContainsFold(FieldCandidateID, v))
+}
+
+// FileKeyEQ applies the EQ predicate on the "file_key" field.
+func FileKeyEQ(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldFileKey, v))
+}
+
+// FileKeyNEQ applies the NEQ predicate on the "file_key" field.
+func FileKeyNEQ(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldFileKey, v))
+}
+
+// FileKeyIn applies the In predicate on the "file_key" field.
+func FileKeyIn(vs ...string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldFileKey, vs...))
+}
+
+// FileKeyNotIn applies the NotIn predicate on the "file_key" field.
+func FileKeyNotIn(vs ...string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldFileKey, vs...))
+}
+
+// FileKeyGT applies the GT predicate on the "file_key" field.
+func FileKeyGT(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGT(FieldFileKey, v))
+}
+
+// FileKeyGTE applies the GTE predicate on the "file_key" field.
+func FileKeyGTE(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGTE(FieldFileKey, v))
+}
+
+// FileKeyLT applies the LT predicate on the "file_key" field.
+func FileKeyLT(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLT(FieldFileKey, v))
+}
+
+// FileKeyLTE applies the LTE predicate on the "file_key" field.
+func FileKeyLTE(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLTE(FieldFileKey, v))
+}
+
+// FileKeyContains applies the Contains predicate on the "file_key" field.
+func FileKeyContains(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldContains(FieldFileKey, v))
+}
+
+// FileKeyHasPrefix applies the HasPrefix predicate on the "file_key" field.
+func FileKeyHasPrefix(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldHasPrefix(FieldFileKey, v))
+}
+
+// FileKeyHasSuffix applies the HasSuffix predicate on the "file_key" field.
+func FileKeyHasSuffix(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldHasSuffix(FieldFileKey, v))
+}
+
+// FileKeyIsNil applies the IsNil predicate on the "file_key" field.
+func FileKeyIsNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIsNull(FieldFileKey))
+}
+
+// FileKeyNotNil applies the NotNil predicate on the "file_key" field.
+func FileKeyNotNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotNull(FieldFileKey))
+}
+
+// FileKeyEqualFold applies the EqualFold predicate on the "file_key" field.
+func FileKeyEqualFold(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEqualFold(FieldFileKey, v))
+}
+
+// FileKeyContainsFold applies the ContainsFold predicate on the "file_key" field.
+func FileKeyContainsFold(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldContainsFold(FieldFileKey, v))
+}
+
+// TransferEQ applies the EQ predicate on the "transfer" field.
+func TransferEQ(v Transfer) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldTransfer, v))
+}
+
+// TransferNEQ applies the NEQ predicate on the "transfer" field.
+func TransferNEQ(v Transfer) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldTransfer, v))
+}
+
+// TransferIn applies the In predicate on the "transfer" field.
+func TransferIn(vs ...Transfer) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldTransfer, vs...))
+}
+
+// TransferNotIn applies the NotIn predicate on the "transfer" field.
+func TransferNotIn(vs ...Transfer) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldTransfer, vs...))
+}
+
+// TransferIsNil applies the IsNil predicate on the "transfer" field.
+func TransferIsNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIsNull(FieldTransfer))
+}
+
+// TransferNotNil applies the NotNil predicate on the "transfer" field.
+func TransferNotNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotNull(FieldTransfer))
 }
 
 // SizeBytesEQ applies the EQ predicate on the "size_bytes" field.

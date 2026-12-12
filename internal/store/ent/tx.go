@@ -18,6 +18,8 @@ type Tx struct {
 	Download *DownloadClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
+	// ExtraFile is the client for interacting with the ExtraFile builders.
+	ExtraFile *ExtraFileClient
 	// MediaFile is the client for interacting with the MediaFile builders.
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
@@ -165,6 +167,7 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.Download = NewDownloadClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
+	tx.ExtraFile = NewExtraFileClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)
 	tx.Movie = NewMovieClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)

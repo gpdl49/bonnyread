@@ -11,12 +11,14 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/web"
 )
@@ -31,9 +33,17 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	adoptionRoots := filepath.SplitList(os.Getenv("BONNYREAD_ADOPTION_ROOTS"))
 	if len(args) > 0 {
 		if len(args) != 2 || args[0] != "backup" {
 			return errors.New("usage: bonnyread [backup DESTINATION]")
+		}
+		adoption, err := libraryadoption.Open(ctx, adoptionRoots, stateDirectory())
+		if err != nil {
+			return err
+		}
+		if err := adoption.CheckWrite(ctx, args[1]); err != nil {
+			return err
 		}
 		state, err := storage.Open(ctx, stateDirectory())
 		if err != nil {
@@ -56,8 +66,18 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	radarrPreview, err := readSettingsPreviewSource("RADARR")
+	if err != nil {
+		return err
+	}
+	sonarrPreview, err := readSettingsPreviewSource("SONARR")
+	if err != nil {
+		return err
+	}
 	config := app.Config{
+		RadarrPreview: radarrPreview, SonarrPreview: sonarrPreview,
 		StateDir: stateDirectory(), DownloadDir: os.Getenv("BONNYREAD_DOWNLOAD_DIR"), LibraryDir: os.Getenv("BONNYREAD_LIBRARY_DIR"),
+		AdoptionRoots: adoptionRoots,
 		IndexerOrigin: os.Getenv("BONNYREAD_INDEXER_URL"), IndexerKey: indexerKey,
 		NZBFastOrigin: os.Getenv("BONNYREAD_NZBFAST_URL"), NZBFastKey: nzbKey,
 		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),

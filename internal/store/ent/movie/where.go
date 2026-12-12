@@ -72,6 +72,11 @@ func Slot(v string) predicate.Movie {
 	return predicate.Movie(sql.FieldEQ(FieldSlot, v))
 }
 
+// SlotPath applies equality check predicate on the "slot_path" field. It's identical to SlotPathEQ.
+func SlotPath(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldSlotPath, v))
+}
+
 // KindEQ applies the EQ predicate on the "kind" field.
 func KindEQ(v Kind) predicate.Movie {
 	return predicate.Movie(sql.FieldEQ(FieldKind, v))
@@ -325,6 +330,91 @@ func SlotEqualFold(v string) predicate.Movie {
 // SlotContainsFold applies the ContainsFold predicate on the "slot" field.
 func SlotContainsFold(v string) predicate.Movie {
 	return predicate.Movie(sql.FieldContainsFold(FieldSlot, v))
+}
+
+// SlotPathEQ applies the EQ predicate on the "slot_path" field.
+func SlotPathEQ(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldSlotPath, v))
+}
+
+// SlotPathNEQ applies the NEQ predicate on the "slot_path" field.
+func SlotPathNEQ(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldNEQ(FieldSlotPath, v))
+}
+
+// SlotPathIn applies the In predicate on the "slot_path" field.
+func SlotPathIn(vs ...string) predicate.Movie {
+	return predicate.Movie(sql.FieldIn(FieldSlotPath, vs...))
+}
+
+// SlotPathNotIn applies the NotIn predicate on the "slot_path" field.
+func SlotPathNotIn(vs ...string) predicate.Movie {
+	return predicate.Movie(sql.FieldNotIn(FieldSlotPath, vs...))
+}
+
+// SlotPathGT applies the GT predicate on the "slot_path" field.
+func SlotPathGT(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldGT(FieldSlotPath, v))
+}
+
+// SlotPathGTE applies the GTE predicate on the "slot_path" field.
+func SlotPathGTE(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldGTE(FieldSlotPath, v))
+}
+
+// SlotPathLT applies the LT predicate on the "slot_path" field.
+func SlotPathLT(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldLT(FieldSlotPath, v))
+}
+
+// SlotPathLTE applies the LTE predicate on the "slot_path" field.
+func SlotPathLTE(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldLTE(FieldSlotPath, v))
+}
+
+// SlotPathContains applies the Contains predicate on the "slot_path" field.
+func SlotPathContains(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldContains(FieldSlotPath, v))
+}
+
+// SlotPathHasPrefix applies the HasPrefix predicate on the "slot_path" field.
+func SlotPathHasPrefix(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldHasPrefix(FieldSlotPath, v))
+}
+
+// SlotPathHasSuffix applies the HasSuffix predicate on the "slot_path" field.
+func SlotPathHasSuffix(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldHasSuffix(FieldSlotPath, v))
+}
+
+// SlotPathIsNil applies the IsNil predicate on the "slot_path" field.
+func SlotPathIsNil() predicate.Movie {
+	return predicate.Movie(sql.FieldIsNull(FieldSlotPath))
+}
+
+// SlotPathNotNil applies the NotNil predicate on the "slot_path" field.
+func SlotPathNotNil() predicate.Movie {
+	return predicate.Movie(sql.FieldNotNull(FieldSlotPath))
+}
+
+// SlotPathEqualFold applies the EqualFold predicate on the "slot_path" field.
+func SlotPathEqualFold(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEqualFold(FieldSlotPath, v))
+}
+
+// SlotPathContainsFold applies the ContainsFold predicate on the "slot_path" field.
+func SlotPathContainsFold(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldContainsFold(FieldSlotPath, v))
+}
+
+// ExternalIdsIsNil applies the IsNil predicate on the "external_ids" field.
+func ExternalIdsIsNil() predicate.Movie {
+	return predicate.Movie(sql.FieldIsNull(FieldExternalIds))
+}
+
+// ExternalIdsNotNil applies the NotNil predicate on the "external_ids" field.
+func ExternalIdsNotNil() predicate.Movie {
+	return predicate.Movie(sql.FieldNotNull(FieldExternalIds))
 }
 
 // And groups predicates with the AND operator between them.

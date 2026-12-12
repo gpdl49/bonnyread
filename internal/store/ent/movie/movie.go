@@ -23,6 +23,10 @@ const (
 	FieldYear = "year"
 	// FieldSlot holds the string denoting the slot field in the database.
 	FieldSlot = "slot"
+	// FieldSlotPath holds the string denoting the slot_path field in the database.
+	FieldSlotPath = "slot_path"
+	// FieldExternalIds holds the string denoting the external_ids field in the database.
+	FieldExternalIds = "external_ids"
 	// Table holds the table name of the movie in the database.
 	Table = "movies"
 )
@@ -35,6 +39,8 @@ var Columns = []string{
 	FieldTitle,
 	FieldYear,
 	FieldSlot,
+	FieldSlotPath,
+	FieldExternalIds,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -56,6 +62,8 @@ var (
 	YearValidator func(int) error
 	// SlotValidator is a validator for the "slot" field. It is called by the builders before save.
 	SlotValidator func(string) error
+	// SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
+	SlotPathValidator func(string) error
 )
 
 // Kind defines the type for the "kind" enum field.
@@ -114,4 +122,9 @@ func ByYear(opts ...sql.OrderTermOption) OrderOption {
 // BySlot orders the results by the slot field.
 func BySlot(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSlot, opts...).ToFunc()
+}
+
+// BySlotPath orders the results by the slot_path field.
+func BySlotPath(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSlotPath, opts...).ToFunc()
 }

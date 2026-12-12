@@ -102,6 +102,15 @@ func (_u *MediaFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if _u.mutation.CandidateIDCleared() {
+		_spec.ClearField(mediafile.FieldCandidateID, field.TypeString)
+	}
+	if _u.mutation.FileKeyCleared() {
+		_spec.ClearField(mediafile.FieldFileKey, field.TypeString)
+	}
+	if _u.mutation.TransferCleared() {
+		_spec.ClearField(mediafile.FieldTransfer, field.TypeEnum)
+	}
 	if value, ok := _u.mutation.SizeBytes(); ok {
 		_spec.SetField(mediafile.FieldSizeBytes, field.TypeInt64, value)
 	}
@@ -232,6 +241,15 @@ func (_u *MediaFileUpdateOne) sqlSave(ctx context.Context) (_node *MediaFile, er
 				ps[i](selector)
 			}
 		}
+	}
+	if _u.mutation.CandidateIDCleared() {
+		_spec.ClearField(mediafile.FieldCandidateID, field.TypeString)
+	}
+	if _u.mutation.FileKeyCleared() {
+		_spec.ClearField(mediafile.FieldFileKey, field.TypeString)
+	}
+	if _u.mutation.TransferCleared() {
+		_spec.ClearField(mediafile.FieldTransfer, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.SizeBytes(); ok {
 		_spec.SetField(mediafile.FieldSizeBytes, field.TypeInt64, value)

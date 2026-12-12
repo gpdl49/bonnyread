@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -41,13 +42,19 @@ func (app *App) Execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 	case "getMeta":
 		return response(200, map[string]any{
 			"serverId": app.server.InstanceID, "name": "Bonnyread", "version": BuildVersion,
-			"apiVersion": BuildVersion, "minClientApiVersion": BuildVersion,
+			"apiVersion": BuildVersion, "minClientApiVersion": MinClientAPIVersion,
 			"signInMethods": []string{"password"}, "setupComplete": true,
 		})
 	case "listItems":
 		return app.listItems(ctx, call)
 	case "getJob":
 		return app.getJob(ctx, call)
+	case "previewSettings":
+		return app.previewSettings(ctx, call.SettingsSource)
+	case "scanLibraryAdoption":
+		return app.scanLibraryAdoption(ctx)
+	case "confirmLibraryAdoption":
+		return app.confirmLibraryAdoption(ctx, call.Adoption)
 	case "listDownloads":
 		return app.listDownloads(ctx, call)
 	case "listSearchResults":
@@ -114,7 +121,7 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 		}
 		return httpapi.Reply{}, problem(503, "provider_unavailable", "The fixture metadata provider is unavailable")
 	}
-	prior, err := tx.Catalog.Movie.Query().Only(ctx)
+	prior, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
 	if err == nil {
 		if prior.MetadataID != input.ID {
 			return httpapi.Reply{}, problem(409, "title_exists", "The fixture movie slot is already in use")
@@ -139,8 +146,12 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err != nil {
 		return httpapi.Reply{}, problem(404, "not_found", "Movie not found")
 	}
-	if _, err := tx.Catalog.Movie.Get(ctx, id); err != nil {
+	item, err := tx.Catalog.Movie.Get(ctx, id)
+	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
+	}
+	if item.SlotPath != "" {
+		return httpapi.Reply{}, adoptedReadOnly()
 	}
 	searchID, err := uuid.NewV7()
 	if err != nil {
@@ -159,6 +170,13 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	search, err := tx.Catalog.Search.Get(ctx, searchID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
+	}
+	item, err := tx.Catalog.Movie.Get(ctx, search.MovieID)
+	if err != nil {
+		return httpapi.Reply{}, notFound(err, "Movie not found")
+	}
+	if item.SlotPath != "" {
+		return httpapi.Reply{}, adoptedReadOnly()
 	}
 	if time.Since(search.CreatedAt) > time.Hour {
 		return httpapi.Reply{}, problem(422, "search_expired", "Start a new search before grabbing a release")
@@ -201,7 +219,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 }
 
 func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error) {
-	movie, err := tx.Catalog.Movie.Query().Only(ctx)
+	movie, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Monitor the movie before reindexing")
 	}
@@ -302,7 +320,11 @@ func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
-		bodies = append(bodies, itemBody(movie, files))
+		body, err := catalogItemBody(ctx, app.store.Catalog, movie, files)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		bodies = append(bodies, body)
 	}
 	return page(call, "items", bodies)
 }
@@ -312,7 +334,7 @@ func itemBody(movie *ent.Movie, files []*ent.MediaFile) map[string]any {
 	for _, file := range files {
 		paths = append(paths, map[string]any{"path": file.Path, "source": file.Source, "sizeBytes": file.SizeBytes})
 	}
-	return map[string]any{"id": strconv.Itoa(movie.ID), "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": true, "files": paths}
+	return map[string]any{"id": strconv.Itoa(movie.ID), "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.SlotPath == "", "files": paths}
 }
 
 func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
@@ -383,4 +405,8 @@ func notFound(err error, detail string) error {
 		return problem(404, "not_found", detail)
 	}
 	return err
+}
+
+func adoptedReadOnly() error {
+	return problem(409, "conflict", "This movie is adopted from a read-only library")
 }

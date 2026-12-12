@@ -79,7 +79,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List monitored movies */
+        /** List catalog movies */
         get: operations["listItems"];
         put?: never;
         /** Monitor a fixture movie */
@@ -291,6 +291,8 @@ export interface components {
             year: number;
             slot: string;
             metadataId?: string;
+            /** @description Conflicting external IDs the operator can choose from. */
+            metadataIds?: string[];
             /** @enum {string} */
             match: "external_id" | "title_only" | "ambiguous" | "unmatched";
             extras: components["schemas"]["LibraryExtra"][];
@@ -489,7 +491,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;

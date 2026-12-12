@@ -68,9 +68,9 @@ paths:
   /api/v1/items:
     get:
       operationId: listItems
-      summary: List monitored movies
+      summary: List catalog movies
       x-permission: library:read
-      x-scope: {kind: movie, library: fixture}
+      x-scope: {kind: movie}
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -273,7 +273,7 @@ paths:
       operationId: streamEvents
       summary: Stream live and replayed changes
       x-permission: library:read
-      x-scope: {kind: movie, library: fixture}
+      x-scope: {kind: movie}
       parameters:
         - name: Last-Event-ID
           in: header
@@ -424,6 +424,10 @@ components:
         year: {type: integer, minimum: 0}
         slot: {type: string}
         metadataId: {type: string}
+        metadataIds:
+          type: array
+          description: Conflicting external IDs the operator can choose from.
+          items: {type: string}
         match: {type: string, enum: [external_id, title_only, ambiguous, unmatched]}
         extras:
           type: array
@@ -678,7 +682,7 @@ components:
         instance: {type: string}
         code:
           type: string
-          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, internal_error]
+          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, internal_error]
         errors:
           type: array
           items:

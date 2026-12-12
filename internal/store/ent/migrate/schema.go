@@ -3,6 +3,7 @@
 package migrate
 
 import (
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/dialect/sql/schema"
 	"entgo.io/ent/schema/field"
 )
@@ -53,19 +54,51 @@ var (
 		Columns:    EventsColumns,
 		PrimaryKey: []*schema.Column{EventsColumns[0]},
 	}
+	// ExtraFilesColumns holds the columns for the "extra_files" table.
+	ExtraFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "media_file_id", Type: field.TypeInt},
+		{Name: "path", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"subtitle", "nfo", "image"}},
+		{Name: "managed", Type: field.TypeBool},
+	}
+	// ExtraFilesTable holds the schema information for the "extra_files" table.
+	ExtraFilesTable = &schema.Table{
+		Name:       "extra_files",
+		Columns:    ExtraFilesColumns,
+		PrimaryKey: []*schema.Column{ExtraFilesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "extrafile_media_file_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{ExtraFilesColumns[1], ExtraFilesColumns[2]},
+			},
+		},
+	}
 	// MediaFilesColumns holds the columns for the "media_files" table.
 	MediaFilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "movie_id", Type: field.TypeInt},
-		{Name: "path", Type: field.TypeString, Unique: true},
+		{Name: "path", Type: field.TypeString},
+		{Name: "root_id", Type: field.TypeString, Default: ""},
+		{Name: "candidate_id", Type: field.TypeString, Nullable: true},
+		{Name: "file_key", Type: field.TypeString, Unique: true, Nullable: true},
+		{Name: "transfer", Type: field.TypeEnum, Nullable: true, Enums: []string{"in_place"}},
 		{Name: "size_bytes", Type: field.TypeInt64},
-		{Name: "source", Type: field.TypeEnum, Enums: []string{"import", "reindex"}},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"import", "reindex", "library_import"}},
 	}
 	// MediaFilesTable holds the schema information for the "media_files" table.
 	MediaFilesTable = &schema.Table{
 		Name:       "media_files",
 		Columns:    MediaFilesColumns,
 		PrimaryKey: []*schema.Column{MediaFilesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "mediafile_root_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{MediaFilesColumns[3], MediaFilesColumns[2]},
+			},
+		},
 	}
 	// MoviesColumns holds the columns for the "movies" table.
 	MoviesColumns = []*schema.Column{
@@ -75,6 +108,8 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "year", Type: field.TypeInt},
 		{Name: "slot", Type: field.TypeString},
+		{Name: "slot_path", Type: field.TypeString, Nullable: true},
+		{Name: "external_ids", Type: field.TypeJSON, Nullable: true},
 	}
 	// MoviesTable holds the schema information for the "movies" table.
 	MoviesTable = &schema.Table{
@@ -83,9 +118,12 @@ var (
 		PrimaryKey: []*schema.Column{MoviesColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "movie_kind",
+				Name:    "movie_fixture_kind",
 				Unique:  true,
 				Columns: []*schema.Column{MoviesColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "slot_path IS NULL",
+				},
 			},
 		},
 	}
@@ -160,6 +198,7 @@ var (
 	Tables = []*schema.Table{
 		DownloadsTable,
 		EventsTable,
+		ExtraFilesTable,
 		MediaFilesTable,
 		MoviesTable,
 		OperationsTable,

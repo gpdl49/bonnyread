@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -25,7 +26,11 @@ type Movie struct {
 	// Year holds the value of the "year" field.
 	Year int `json:"year,omitempty"`
 	// Slot holds the value of the "slot" field.
-	Slot         string `json:"slot,omitempty"`
+	Slot string `json:"slot,omitempty"`
+	// SlotPath holds the value of the "slot_path" field.
+	SlotPath string `json:"slot_path,omitempty"`
+	// ExternalIds holds the value of the "external_ids" field.
+	ExternalIds  []string `json:"external_ids,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -34,9 +39,11 @@ func (*Movie) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case movie.FieldExternalIds:
+			values[i] = new([]byte)
 		case movie.FieldID, movie.FieldYear:
 			values[i] = new(sql.NullInt64)
-		case movie.FieldKind, movie.FieldMetadataID, movie.FieldTitle, movie.FieldSlot:
+		case movie.FieldKind, movie.FieldMetadataID, movie.FieldTitle, movie.FieldSlot, movie.FieldSlotPath:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -89,6 +96,20 @@ func (_m *Movie) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Slot = value.String
 			}
+		case movie.FieldSlotPath:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field slot_path", values[i])
+			} else if value.Valid {
+				_m.SlotPath = value.String
+			}
+		case movie.FieldExternalIds:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field external_ids", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ExternalIds); err != nil {
+					return fmt.Errorf("unmarshal field external_ids: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -139,6 +160,12 @@ func (_m *Movie) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("slot=")
 	builder.WriteString(_m.Slot)
+	builder.WriteString(", ")
+	builder.WriteString("slot_path=")
+	builder.WriteString(_m.SlotPath)
+	builder.WriteString(", ")
+	builder.WriteString("external_ids=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ExternalIds))
 	builder.WriteByte(')')
 	return builder.String()
 }

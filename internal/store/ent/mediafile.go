@@ -20,6 +20,14 @@ type MediaFile struct {
 	MovieID int `json:"movie_id,omitempty"`
 	// Path holds the value of the "path" field.
 	Path string `json:"path,omitempty"`
+	// RootID holds the value of the "root_id" field.
+	RootID string `json:"root_id,omitempty"`
+	// CandidateID holds the value of the "candidate_id" field.
+	CandidateID string `json:"candidate_id,omitempty"`
+	// FileKey holds the value of the "file_key" field.
+	FileKey string `json:"file_key,omitempty"`
+	// Transfer holds the value of the "transfer" field.
+	Transfer mediafile.Transfer `json:"transfer,omitempty"`
 	// SizeBytes holds the value of the "size_bytes" field.
 	SizeBytes int64 `json:"size_bytes,omitempty"`
 	// Source holds the value of the "source" field.
@@ -34,7 +42,7 @@ func (*MediaFile) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case mediafile.FieldID, mediafile.FieldMovieID, mediafile.FieldSizeBytes:
 			values[i] = new(sql.NullInt64)
-		case mediafile.FieldPath, mediafile.FieldSource:
+		case mediafile.FieldPath, mediafile.FieldRootID, mediafile.FieldCandidateID, mediafile.FieldFileKey, mediafile.FieldTransfer, mediafile.FieldSource:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -68,6 +76,30 @@ func (_m *MediaFile) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field path", values[i])
 			} else if value.Valid {
 				_m.Path = value.String
+			}
+		case mediafile.FieldRootID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field root_id", values[i])
+			} else if value.Valid {
+				_m.RootID = value.String
+			}
+		case mediafile.FieldCandidateID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field candidate_id", values[i])
+			} else if value.Valid {
+				_m.CandidateID = value.String
+			}
+		case mediafile.FieldFileKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field file_key", values[i])
+			} else if value.Valid {
+				_m.FileKey = value.String
+			}
+		case mediafile.FieldTransfer:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field transfer", values[i])
+			} else if value.Valid {
+				_m.Transfer = mediafile.Transfer(value.String)
 			}
 		case mediafile.FieldSizeBytes:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -122,6 +154,18 @@ func (_m *MediaFile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("path=")
 	builder.WriteString(_m.Path)
+	builder.WriteString(", ")
+	builder.WriteString("root_id=")
+	builder.WriteString(_m.RootID)
+	builder.WriteString(", ")
+	builder.WriteString("candidate_id=")
+	builder.WriteString(_m.CandidateID)
+	builder.WriteString(", ")
+	builder.WriteString("file_key=")
+	builder.WriteString(_m.FileKey)
+	builder.WriteString(", ")
+	builder.WriteString("transfer=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Transfer))
 	builder.WriteString(", ")
 	builder.WriteString("size_bytes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SizeBytes))

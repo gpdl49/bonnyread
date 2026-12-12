@@ -106,3 +106,31 @@ state. The backup includes both application and queue tables.
 
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
+
+## Existing libraries and settings previews
+
+Sign in as the Owner and use **Library adoption** to scan the configured
+movie roots. Review the title, release year, slot, and extras before
+confirming a placement. Kodi NFO, Plex Match, and MP4-family `mdta` movie IDs
+take precedence over filename hints. The configured fixture catalog can resolve
+its seeded external ID; other movies can use their parsed metadata and operator
+confirmation. The catalog records the existing folder and registers subtitles,
+NFO files, and artwork. Use filesystem mounts with read-only
+permissions for media whose access timestamps must also be preserved.
+
+**Settings preview** fetches settings from the configured Radarr or Sonarr
+origin. It supports the exact versions in the
+[preview fixtures](testdata/settings-preview/README.md). Results show the
+upstream source field and mapping status. Connection credentials that would
+be needed for a later setup require re-entry.
+
+| Variable | Role |
+| --- | --- |
+| `BONNYREAD_ADOPTION_ROOTS` | Absolute movie roots separated by the OS path-list separator (`:` on macOS and Linux). Configure disjoint roots outside the writable download, library, and state trees. |
+| `BONNYREAD_RADARR_PREVIEW_ORIGIN` | Optional Radarr HTTP(S) origin with no base path, credentials, or query |
+| `BONNYREAD_RADARR_PREVIEW_KEY_FILE` | File containing the Radarr preview API key |
+| `BONNYREAD_SONARR_PREVIEW_ORIGIN` | Optional Sonarr HTTP(S) origin with no base path, credentials, or query |
+| `BONNYREAD_SONARR_PREVIEW_KEY_FILE` | File containing the Sonarr preview API key |
+
+The [existing library fixture](testdata/library-adoption/README.md) provides
+a disposable movie folder for local verification.

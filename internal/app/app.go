@@ -11,38 +11,48 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/settingspreview"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 )
 
 const (
-	Slot         = "1080p"
-	IndexerID    = "fixture-newznab"
-	BuildVersion = "0.1.0"
+	Slot                = "1080p"
+	IndexerID           = "fixture-newznab"
+	BuildVersion        = "0.2.0"
+	MinClientAPIVersion = "0.1.0"
 )
 
 type Config struct {
 	StateDir          string
 	DownloadDir       string
 	LibraryDir        string
+	AdoptionRoots     []string
 	IndexerOrigin     string
 	IndexerKey        string
 	NZBFastOrigin     string
 	NZBFastKey        string
 	OwnerName         string
 	OwnerPasswordFile string
+	RadarrPreview     SettingsPreviewSource
+	SonarrPreview     SettingsPreviewSource
 }
 
 type App struct {
-	store       *store.Store
-	acquisition *acquisition.Client
-	downloader  downloader
-	files       mediaRoots
-	downloadDir string
-	server      *ent.Server
+	store           *store.Store
+	acquisition     *acquisition.Client
+	adoption        *libraryadoption.Library
+	downloader      downloader
+	files           mediaRoots
+	downloadDir     string
+	libraryDir      string
+	server          *ent.Server
+	settingsPreview map[gen.SettingsSource]*settingspreview.Client
 }
 
 type downloader interface {
@@ -61,11 +71,15 @@ type mediaRoots interface {
 }
 
 func Open(ctx context.Context, config Config) (*App, error) {
+	adoption, err := libraryadoption.Open(ctx, config.AdoptionRoots, config.DownloadDir, config.LibraryDir, config.StateDir)
+	if err != nil {
+		return nil, err
+	}
 	db, err := store.Open(ctx, config.StateDir)
 	if err != nil {
 		return nil, err
 	}
-	app := &App{store: db}
+	app := &App{store: db, adoption: adoption}
 	if err := app.setup(ctx, config); err != nil {
 		_ = app.Close()
 		return nil, err
@@ -74,12 +88,19 @@ func Open(ctx context.Context, config Config) (*App, error) {
 }
 
 func (app *App) setup(ctx context.Context, config Config) error {
+	if err := app.setupSettingsPreview(config); err != nil {
+		return err
+	}
 	var err error
 	app.files, err = placement.Open(config.DownloadDir, config.LibraryDir)
 	if err != nil {
 		return err
 	}
 	app.downloadDir, err = filepath.EvalSymlinks(config.DownloadDir)
+	if err != nil {
+		return err
+	}
+	app.libraryDir, err = filepath.EvalSymlinks(config.LibraryDir)
 	if err != nil {
 		return err
 	}
@@ -114,6 +135,9 @@ func (app *App) Ready(ctx context.Context) error {
 }
 
 func (app *App) Backup(ctx context.Context, path string) error {
+	if err := app.adoption.CheckWrite(ctx, path); err != nil {
+		return err
+	}
 	return app.store.State.Backup(ctx, path)
 }
 

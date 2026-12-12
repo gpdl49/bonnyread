@@ -69,11 +69,10 @@ paths:
   /api/v1/items:
     get:
       operationId: listItems
-      summary: List monitored movies
+      summary: List catalog movies
       x-permission: library:read
       x-scope:
         kind: movie
-        library: fixture
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -298,7 +297,6 @@ paths:
       x-permission: library:read
       x-scope:
         kind: movie
-        library: fixture
       parameters:
         - name: Last-Event-ID
           in: header
@@ -500,6 +498,11 @@ components:
           type: string
         metadataId:
           type: string
+        metadataIds:
+          type: array
+          description: Conflicting external IDs the operator can choose from.
+          items:
+            type: string
         match:
           type: string
           enum:
@@ -1053,6 +1056,7 @@ components:
             - upstream_auth_failed
             - unsupported_version
             - source_unavailable
+            - stale_candidate
             - internal_error
         errors:
           type: array

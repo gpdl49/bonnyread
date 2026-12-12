@@ -23,9 +23,10 @@ import (
 const maxDocument = 8 << 20
 
 type Movie struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Year  int    `json:"year"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Year        int      `json:"year"`
+	ExternalIDs []string `json:"externalIds,omitempty"`
 }
 
 type Profile struct {
@@ -56,6 +57,18 @@ func New(origin, key string) (*Client, error) {
 }
 
 func (client *Client) Metadata(ctx context.Context, metadataID string) (Movie, error) {
+	movie, err := client.CatalogMovie(ctx)
+	if err != nil {
+		return Movie{}, err
+	}
+	if movie.ID != metadataID {
+		return Movie{}, ErrNotFound
+	}
+	return movie, nil
+}
+
+// CatalogMovie returns the single movie exposed by the configured fixture catalog.
+func (client *Client) CatalogMovie(ctx context.Context) (Movie, error) {
 	data, err := client.get(ctx, client.base.JoinPath("metadata", "movie"))
 	if err != nil {
 		return Movie{}, err
@@ -63,9 +76,6 @@ func (client *Client) Metadata(ctx context.Context, metadataID string) (Movie, e
 	var movie Movie
 	if err := json.Unmarshal(data, &movie); err != nil || movie.ID == "" || movie.Title == "" || movie.Year < 1880 || movie.Year > 2100 {
 		return Movie{}, errors.New("invalid fixture metadata")
-	}
-	if movie.ID != metadataID {
-		return Movie{}, ErrNotFound
 	}
 	return movie, nil
 }

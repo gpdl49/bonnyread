@@ -68,6 +68,12 @@ func (_u *MovieUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if _u.mutation.SlotPathCleared() {
+		_spec.ClearField(movie.FieldSlotPath, field.TypeString)
+	}
+	if _u.mutation.ExternalIdsCleared() {
+		_spec.ClearField(movie.FieldExternalIds, field.TypeJSON)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{movie.Label}
@@ -158,6 +164,12 @@ func (_u *MovieUpdateOne) sqlSave(ctx context.Context) (_node *Movie, err error)
 				ps[i](selector)
 			}
 		}
+	}
+	if _u.mutation.SlotPathCleared() {
+		_spec.ClearField(movie.FieldSlotPath, field.TypeString)
+	}
+	if _u.mutation.ExternalIdsCleared() {
+		_spec.ClearField(movie.FieldExternalIds, field.TypeJSON)
 	}
 	_node = &Movie{config: _u.config}
 	_spec.Assign = _node.assignValues

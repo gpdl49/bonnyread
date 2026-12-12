@@ -31,6 +31,62 @@ func (_c *MediaFileCreate) SetPath(v string) *MediaFileCreate {
 	return _c
 }
 
+// SetRootID sets the "root_id" field.
+func (_c *MediaFileCreate) SetRootID(v string) *MediaFileCreate {
+	_c.mutation.SetRootID(v)
+	return _c
+}
+
+// SetNillableRootID sets the "root_id" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableRootID(v *string) *MediaFileCreate {
+	if v != nil {
+		_c.SetRootID(*v)
+	}
+	return _c
+}
+
+// SetCandidateID sets the "candidate_id" field.
+func (_c *MediaFileCreate) SetCandidateID(v string) *MediaFileCreate {
+	_c.mutation.SetCandidateID(v)
+	return _c
+}
+
+// SetNillableCandidateID sets the "candidate_id" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableCandidateID(v *string) *MediaFileCreate {
+	if v != nil {
+		_c.SetCandidateID(*v)
+	}
+	return _c
+}
+
+// SetFileKey sets the "file_key" field.
+func (_c *MediaFileCreate) SetFileKey(v string) *MediaFileCreate {
+	_c.mutation.SetFileKey(v)
+	return _c
+}
+
+// SetNillableFileKey sets the "file_key" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableFileKey(v *string) *MediaFileCreate {
+	if v != nil {
+		_c.SetFileKey(*v)
+	}
+	return _c
+}
+
+// SetTransfer sets the "transfer" field.
+func (_c *MediaFileCreate) SetTransfer(v mediafile.Transfer) *MediaFileCreate {
+	_c.mutation.SetTransfer(v)
+	return _c
+}
+
+// SetNillableTransfer sets the "transfer" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableTransfer(v *mediafile.Transfer) *MediaFileCreate {
+	if v != nil {
+		_c.SetTransfer(*v)
+	}
+	return _c
+}
+
 // SetSizeBytes sets the "size_bytes" field.
 func (_c *MediaFileCreate) SetSizeBytes(v int64) *MediaFileCreate {
 	_c.mutation.SetSizeBytes(v)
@@ -50,6 +106,7 @@ func (_c *MediaFileCreate) Mutation() *MediaFileMutation {
 
 // Save creates the MediaFile in the database.
 func (_c *MediaFileCreate) Save(ctx context.Context) (*MediaFile, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -75,6 +132,14 @@ func (_c *MediaFileCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *MediaFileCreate) defaults() {
+	if _, ok := _c.mutation.RootID(); !ok {
+		v := mediafile.DefaultRootID
+		_c.mutation.SetRootID(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *MediaFileCreate) check() error {
 	if _, ok := _c.mutation.MovieID(); !ok {
@@ -91,6 +156,14 @@ func (_c *MediaFileCreate) check() error {
 	if v, ok := _c.mutation.Path(); ok {
 		if err := mediafile.PathValidator(v); err != nil {
 			return &ValidationError{Name: "path", err: fmt.Errorf(`ent: validator failed for field "MediaFile.path": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.RootID(); !ok {
+		return &ValidationError{Name: "root_id", err: errors.New(`ent: missing required field "MediaFile.root_id"`)}
+	}
+	if v, ok := _c.mutation.Transfer(); ok {
+		if err := mediafile.TransferValidator(v); err != nil {
+			return &ValidationError{Name: "transfer", err: fmt.Errorf(`ent: validator failed for field "MediaFile.transfer": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.SizeBytes(); !ok {
@@ -143,6 +216,22 @@ func (_c *MediaFileCreate) createSpec() (*MediaFile, *sqlgraph.CreateSpec) {
 		_spec.SetField(mediafile.FieldPath, field.TypeString, value)
 		_node.Path = value
 	}
+	if value, ok := _c.mutation.RootID(); ok {
+		_spec.SetField(mediafile.FieldRootID, field.TypeString, value)
+		_node.RootID = value
+	}
+	if value, ok := _c.mutation.CandidateID(); ok {
+		_spec.SetField(mediafile.FieldCandidateID, field.TypeString, value)
+		_node.CandidateID = value
+	}
+	if value, ok := _c.mutation.FileKey(); ok {
+		_spec.SetField(mediafile.FieldFileKey, field.TypeString, value)
+		_node.FileKey = value
+	}
+	if value, ok := _c.mutation.Transfer(); ok {
+		_spec.SetField(mediafile.FieldTransfer, field.TypeEnum, value)
+		_node.Transfer = value
+	}
 	if value, ok := _c.mutation.SizeBytes(); ok {
 		_spec.SetField(mediafile.FieldSizeBytes, field.TypeInt64, value)
 		_node.SizeBytes = value
@@ -172,6 +261,7 @@ func (_c *MediaFileCreateBulk) Save(ctx context.Context) ([]*MediaFile, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*MediaFileMutation)
 				if !ok {

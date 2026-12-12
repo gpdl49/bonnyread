@@ -2,11 +2,12 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
 
-// Movie represents the one monitored fixture movie and its one slot.
+// Movie has one fixture or read-only adopted placement.
 type Movie struct{ ent.Schema }
 
 func (Movie) Fields() []ent.Field {
@@ -16,9 +17,11 @@ func (Movie) Fields() []ent.Field {
 		field.String("title").NotEmpty().Immutable(),
 		field.Int("year").Positive().Immutable(),
 		field.String("slot").NotEmpty().Immutable(),
+		field.String("slot_path").Optional().NotEmpty().Immutable(),
+		field.Strings("external_ids").Optional().Immutable(),
 	}
 }
 
 func (Movie) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("kind").Unique()}
+	return []ent.Index{index.Fields("kind").Unique().StorageKey("movie_fixture_kind").Annotations(entsql.IndexWhere("slot_path IS NULL"))}
 }

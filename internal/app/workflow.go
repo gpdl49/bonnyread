@@ -70,6 +70,9 @@ func (work attempt) search(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if movie.SlotPath != "" {
+		return river.JobCancel(adoptedReadOnly())
+	}
 	releases, err := work.app.acquisition.Search(ctx, acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year})
 	if err != nil {
 		return err
@@ -226,6 +229,9 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 }
 
 func (work attempt) planImport(ctx context.Context, id string, movie *ent.Movie, storage string) (placement.Effect, error) {
+	if movie.SlotPath != "" {
+		return placement.Effect{}, adoptedReadOnly()
+	}
 	dir, err := work.app.files.DownloadDir(storage, nzbfast.Category, id)
 	if err != nil {
 		return placement.Effect{}, err
@@ -253,12 +259,22 @@ func (work attempt) importFile(ctx context.Context) error {
 	if row.Phase != "importing" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
+	item, err := work.app.store.Catalog.Movie.Get(ctx, row.MovieID)
+	if err != nil {
+		return err
+	}
+	if item.SlotPath != "" {
+		return river.JobCancel(adoptedReadOnly())
+	}
 	if row.SourcePath == "" || row.LibraryPath == "" || row.Sha256 == "" {
 		return errors.New("missing journaled import information")
 	}
 	effect := placement.Effect{
 		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
+	}
+	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(work.app.libraryDir, effect.Destination)); err != nil {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: "library_path_conflict"}, nil, "", 0)
 	}
 	err = work.app.files.Commit(ctx, effect)
 	if errors.Is(err, placement.ErrConflict) {
@@ -287,6 +303,9 @@ func (work attempt) reindex(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if movie.SlotPath != "" {
+		return river.JobCancel(adoptedReadOnly())
+	}
 	title := movieBaseName(movie)
 	files, err := work.app.files.LibraryFiles(func(path string) bool {
 		base := filepath.Base(path)
@@ -312,7 +331,7 @@ func (work attempt) reindex(ctx context.Context) error {
 }
 
 func writeFile(ctx context.Context, tx *store.Tx, movieID int, path string, size int64, source mediafile.Source) error {
-	existing, err := tx.Catalog.MediaFile.Query().Where(mediafile.PathEQ(path)).Only(ctx)
+	existing, err := tx.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(""), mediafile.PathEQ(path)).Only(ctx)
 	switch {
 	case ent.IsNotFound(err):
 		return tx.Catalog.MediaFile.Create().SetMovieID(movieID).SetPath(path).SetSizeBytes(size).SetSource(source).Exec(ctx)

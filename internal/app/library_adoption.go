@@ -1,0 +1,258 @@
+package app
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+)
+
+func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) {
+	scan, err := app.adoption.Scan(ctx)
+	if err != nil {
+		return httpapi.Reply{}, problem(503, "source_unavailable", "The adoption roots could not be inspected safely")
+	}
+	files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.SourceEQ(mediafile.SourceLibraryImport)).All(ctx)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	adoptedPaths := make(map[string]bool, len(files))
+	adoptedInodes := make(map[string]bool, len(files))
+	for _, file := range files {
+		adoptedPaths[file.RootID+"/"+file.Path] = true
+		adoptedInodes[file.FileKey] = true
+	}
+	result := gen.LibraryAdoptionScan{Candidates: []gen.LibraryAdoptionCandidate{}}
+	type issue = struct {
+		Code   string `json:"code"`
+		Path   string `json:"path"`
+		RootId string `json:"rootId"`
+	}
+	result.Issues = []issue{}
+	for _, item := range scan.Issues {
+		result.Issues = append(result.Issues, issue{Code: item.Code, Path: item.Path, RootId: item.RootID})
+	}
+	for _, item := range scan.Candidates {
+		if adoptedPaths[item.RootID+"/"+item.Path] {
+			continue
+		}
+		if adoptedInodes[item.FileKey] {
+			result.Issues = append(result.Issues, issue{Code: "duplicate_file", Path: item.Path, RootId: item.RootID})
+			continue
+		}
+		candidate := gen.LibraryAdoptionCandidate{
+			Id: item.ID, RootId: item.RootID, Path: item.Path, SizeBytes: item.Size,
+			Title: item.Title, Year: item.Year, Slot: item.Slot, Match: gen.LibraryAdoptionCandidateMatch(item.Match),
+			Extras: make([]gen.LibraryExtra, 0, len(item.Extras)),
+		}
+		if item.Match == "external_id" {
+			candidate.MetadataId = &item.ExternalIDs[0]
+		} else if item.Match == "ambiguous" {
+			candidate.MetadataIds = &item.ExternalIDs
+		}
+		for _, extra := range item.Extras {
+			candidate.Extras = append(candidate.Extras, gen.LibraryExtra{
+				Path: extra.Path, Kind: gen.LibraryExtraKind(extra.Kind), Managed: extra.Managed,
+			})
+		}
+		result.Candidates = append(result.Candidates, candidate)
+	}
+	if len(result.Candidates) > 0 {
+		app.resolveAdoptionProposals(ctx, result.Candidates)
+	}
+	return response(200, result)
+}
+
+func (app *App) resolveAdoptionProposals(ctx context.Context, candidates []gen.LibraryAdoptionCandidate) {
+	lookup, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	catalog, err := app.acquisition.CatalogMovie(lookup)
+	if err != nil {
+		return
+	}
+	for i := range candidates {
+		resolveAdoptionProposal(&candidates[i], catalog)
+	}
+}
+
+func resolveAdoptionProposal(candidate *gen.LibraryAdoptionCandidate, catalog acquisition.Movie) {
+	if candidate.Match == gen.Ambiguous || catalog.ID == "" {
+		return
+	}
+	if candidate.MetadataId != nil {
+		if !slices.Contains(catalog.ExternalIDs, *candidate.MetadataId) {
+			return
+		}
+	} else if candidate.Year != catalog.Year || !strings.EqualFold(candidate.Title, catalog.Title) {
+		return
+	}
+	candidate.Title, candidate.Year = catalog.Title, catalog.Year
+}
+
+func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAdoptionConfirmation) (httpapi.Reply, error) {
+	if input == nil || input.Year < 1880 || input.Year > 2100 || !libraryadoption.ValidSlot(input.Slot) {
+		return httpapi.Reply{}, problem(422, "validation_failed", "Choose a supported movie slot and release year")
+	}
+	title := strings.Join(strings.Fields(input.Title), " ")
+	if title == "" || utf8.RuneCountInString(title) > 256 || strings.ContainsFunc(input.Title, unicode.IsControl) {
+		return httpapi.Reply{}, problem(422, "validation_failed", "Enter a movie title")
+	}
+	scan, err := app.adoption.Scan(ctx)
+	if err != nil {
+		return httpapi.Reply{}, problem(503, "source_unavailable", "The adoption roots could not be inspected safely")
+	}
+	index := slices.IndexFunc(scan.Candidates, func(item libraryadoption.Candidate) bool { return item.ID == input.CandidateId })
+	if index < 0 {
+		return httpapi.Reply{}, staleAdoption()
+	}
+	candidate := scan.Candidates[index]
+	metadataID, aliases, err := adoptionIdentity(input, title, candidate)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	var reply httpapi.Reply
+	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		if !app.adoption.Current(ctx, candidate) {
+			return staleAdoption()
+		}
+		existing, err := tx.Catalog.MediaFile.Query().Where(mediafile.Or(
+			mediafile.And(mediafile.RootIDEQ(candidate.RootID), mediafile.PathEQ(candidate.Path)),
+			mediafile.FileKeyEQ(candidate.FileKey),
+		)).Only(ctx)
+		switch {
+		case err == nil:
+			reply, err = repeatedAdoption(ctx, tx, existing, candidate, input, title, metadataID)
+			return err
+		case !ent.IsNotFound(err):
+			return err
+		}
+		movies, err := tx.Catalog.Movie.Query().Where(movie.SlotPathNotNil()).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, item := range movies {
+			if item.MetadataID == metadataID || slices.ContainsFunc(aliases, func(id string) bool {
+				return slices.Contains(item.ExternalIds, id)
+			}) {
+				return problem(409, "title_exists", "This movie is already adopted at another placement")
+			}
+		}
+		item, err := tx.Catalog.Movie.Create().SetMetadataID(metadataID).SetTitle(title).SetYear(input.Year).
+			SetSlot(input.Slot).SetSlotPath(candidate.Folder).SetExternalIds(aliases).Save(ctx)
+		if err != nil {
+			return err
+		}
+		file, err := tx.Catalog.MediaFile.Create().SetMovieID(item.ID).SetPath(candidate.Path).SetRootID(candidate.RootID).
+			SetSizeBytes(candidate.Size).SetFileKey(candidate.FileKey).SetCandidateID(candidate.ID).SetSource(mediafile.SourceLibraryImport).
+			SetTransfer(mediafile.TransferInPlace).Save(ctx)
+		if err != nil {
+			return err
+		}
+		for _, extra := range candidate.Extras {
+			if err := tx.Catalog.ExtraFile.Create().SetMediaFileID(file.ID).SetPath(extra.Path).
+				SetKind(extrafile.Kind(extra.Kind)).SetManaged(extra.Managed).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(item.ID), "created", 1); err != nil {
+			return err
+		}
+		reply, err = itemResponse(ctx, tx.Catalog, item, []*ent.MediaFile{file})
+		return err
+	})
+	if ent.IsConstraintError(err) || ent.IsNotSingular(err) {
+		return httpapi.Reply{}, problem(409, "conflict", "This file or movie already belongs to another placement")
+	}
+	return reply, err
+}
+
+func staleAdoption() error {
+	return problem(409, "stale_candidate", "Scan the library again before confirming this candidate")
+}
+
+func adoptionIdentity(input *gen.LibraryAdoptionConfirmation, title string, candidate libraryadoption.Candidate) (string, []string, error) {
+	var selected string
+	aliases := candidate.ExternalIDs
+	switch {
+	case input.MetadataId != nil:
+		selected = libraryadoption.ExternalID(*input.MetadataId)
+		if selected == "" || (len(aliases) > 0 && !slices.Contains(aliases, selected)) {
+			return "", nil, problem(422, "validation_failed", "Choose a recognized movie ID that agrees with the reviewed metadata")
+		}
+	case candidate.Match == "ambiguous":
+		return "", nil, problem(422, "validation_failed", "Choose the correct external ID from the movie sidecars")
+	case len(aliases) > 0:
+		selected = aliases[0]
+	}
+	if selected == "" {
+		key := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d", strings.ToLower(title), input.Year))
+		return fmt.Sprintf("library:local:%x", key), nil, nil
+	}
+	switch {
+	case candidate.Match == "ambiguous" || len(aliases) == 0:
+		aliases = []string{selected}
+	}
+	return "library:" + selected, aliases, nil
+}
+
+func repeatedAdoption(ctx context.Context, tx *store.Tx, file *ent.MediaFile, candidate libraryadoption.Candidate, input *gen.LibraryAdoptionConfirmation, title, metadataID string) (httpapi.Reply, error) {
+	if file.RootID != candidate.RootID || file.Path != candidate.Path || file.FileKey != candidate.FileKey {
+		return httpapi.Reply{}, problem(409, "conflict", "This path or file already belongs to another placement")
+	}
+	item, err := tx.Catalog.Movie.Get(ctx, file.MovieID)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	matchesID := item.MetadataID == metadataID || slices.Contains(item.ExternalIds, strings.TrimPrefix(metadataID, "library:"))
+	if !matchesID || item.Title != title || item.Year != input.Year || item.Slot != input.Slot || file.CandidateID != candidate.ID {
+		return httpapi.Reply{}, problem(409, "conflict", "This file already has a different placement")
+	}
+	return itemResponse(ctx, tx.Catalog, item, []*ent.MediaFile{file})
+}
+
+func itemResponse(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []*ent.MediaFile) (httpapi.Reply, error) {
+	body, err := catalogItemBody(ctx, catalog, item, files)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(200, body)
+}
+
+func catalogItemBody(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []*ent.MediaFile) (map[string]any, error) {
+	body := itemBody(item, files)
+	if item.SlotPath == "" {
+		return body, nil
+	}
+	body["slotPath"] = item.SlotPath
+	paths := body["files"].([]map[string]any)
+	for index, file := range files {
+		extras, err := catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(file.ID)).Order(ent.Asc("path")).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		list := make([]gen.LibraryExtra, 0, len(extras))
+		for _, extra := range extras {
+			list = append(list, gen.LibraryExtra{Path: filepath.ToSlash(extra.Path), Kind: gen.LibraryExtraKind(extra.Kind), Managed: extra.Managed})
+		}
+		paths[index]["rootId"] = file.RootID
+		paths[index]["transfer"] = file.Transfer
+		paths[index]["extras"] = list
+	}
+	return body, nil
+}

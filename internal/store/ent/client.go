@@ -16,6 +16,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
@@ -36,6 +37,8 @@ type Client struct {
 	Download *DownloadClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
+	// ExtraFile is the client for interacting with the ExtraFile builders.
+	ExtraFile *ExtraFileClient
 	// MediaFile is the client for interacting with the MediaFile builders.
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
@@ -63,6 +66,7 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Download = NewDownloadClient(c.config)
 	c.Event = NewEventClient(c.config)
+	c.ExtraFile = NewExtraFileClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
 	c.Movie = NewMovieClient(c.config)
 	c.Operation = NewOperationClient(c.config)
@@ -164,6 +168,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:    cfg,
 		Download:  NewDownloadClient(cfg),
 		Event:     NewEventClient(cfg),
+		ExtraFile: NewExtraFileClient(cfg),
 		MediaFile: NewMediaFileClient(cfg),
 		Movie:     NewMovieClient(cfg),
 		Operation: NewOperationClient(cfg),
@@ -192,6 +197,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:    cfg,
 		Download:  NewDownloadClient(cfg),
 		Event:     NewEventClient(cfg),
+		ExtraFile: NewExtraFileClient(cfg),
 		MediaFile: NewMediaFileClient(cfg),
 		Movie:     NewMovieClient(cfg),
 		Operation: NewOperationClient(cfg),
@@ -228,8 +234,8 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Download, c.Event, c.MediaFile, c.Movie, c.Operation, c.Search, c.Server,
-		c.Session, c.Subject,
+		c.Download, c.Event, c.ExtraFile, c.MediaFile, c.Movie, c.Operation, c.Search,
+		c.Server, c.Session, c.Subject,
 	} {
 		n.Use(hooks...)
 	}
@@ -239,8 +245,8 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Download, c.Event, c.MediaFile, c.Movie, c.Operation, c.Search, c.Server,
-		c.Session, c.Subject,
+		c.Download, c.Event, c.ExtraFile, c.MediaFile, c.Movie, c.Operation, c.Search,
+		c.Server, c.Session, c.Subject,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -253,6 +259,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Download.mutate(ctx, m)
 	case *EventMutation:
 		return c.Event.mutate(ctx, m)
+	case *ExtraFileMutation:
+		return c.ExtraFile.mutate(ctx, m)
 	case *MediaFileMutation:
 		return c.MediaFile.mutate(ctx, m)
 	case *MovieMutation:
@@ -535,6 +543,139 @@ func (c *EventClient) mutate(ctx context.Context, m *EventMutation) (Value, erro
 		return (&EventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Event mutation op: %q", m.Op())
+	}
+}
+
+// ExtraFileClient is a client for the ExtraFile schema.
+type ExtraFileClient struct {
+	config
+}
+
+// NewExtraFileClient returns a client for the ExtraFile from the given config.
+func NewExtraFileClient(c config) *ExtraFileClient {
+	return &ExtraFileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `extrafile.Hooks(f(g(h())))`.
+func (c *ExtraFileClient) Use(hooks ...Hook) {
+	c.hooks.ExtraFile = append(c.hooks.ExtraFile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `extrafile.Intercept(f(g(h())))`.
+func (c *ExtraFileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ExtraFile = append(c.inters.ExtraFile, interceptors...)
+}
+
+// Create returns a builder for creating a ExtraFile entity.
+func (c *ExtraFileClient) Create() *ExtraFileCreate {
+	mutation := newExtraFileMutation(c.config, OpCreate)
+	return &ExtraFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ExtraFile entities.
+func (c *ExtraFileClient) CreateBulk(builders ...*ExtraFileCreate) *ExtraFileCreateBulk {
+	return &ExtraFileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ExtraFileClient) MapCreateBulk(slice any, setFunc func(*ExtraFileCreate, int)) *ExtraFileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ExtraFileCreateBulk{err: fmt.Errorf("calling to ExtraFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ExtraFileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ExtraFileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ExtraFile.
+func (c *ExtraFileClient) Update() *ExtraFileUpdate {
+	mutation := newExtraFileMutation(c.config, OpUpdate)
+	return &ExtraFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ExtraFileClient) UpdateOne(_m *ExtraFile) *ExtraFileUpdateOne {
+	mutation := newExtraFileMutation(c.config, OpUpdateOne, withExtraFile(_m))
+	return &ExtraFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ExtraFileClient) UpdateOneID(id int) *ExtraFileUpdateOne {
+	mutation := newExtraFileMutation(c.config, OpUpdateOne, withExtraFileID(id))
+	return &ExtraFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ExtraFile.
+func (c *ExtraFileClient) Delete() *ExtraFileDelete {
+	mutation := newExtraFileMutation(c.config, OpDelete)
+	return &ExtraFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ExtraFileClient) DeleteOne(_m *ExtraFile) *ExtraFileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ExtraFileClient) DeleteOneID(id int) *ExtraFileDeleteOne {
+	builder := c.Delete().Where(extrafile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ExtraFileDeleteOne{builder}
+}
+
+// Query returns a query builder for ExtraFile.
+func (c *ExtraFileClient) Query() *ExtraFileQuery {
+	return &ExtraFileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeExtraFile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ExtraFile entity by its id.
+func (c *ExtraFileClient) Get(ctx context.Context, id int) (*ExtraFile, error) {
+	return c.Query().Where(extrafile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ExtraFileClient) GetX(ctx context.Context, id int) *ExtraFile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ExtraFileClient) Hooks() []Hook {
+	return c.hooks.ExtraFile
+}
+
+// Interceptors returns the client interceptors.
+func (c *ExtraFileClient) Interceptors() []Interceptor {
+	return c.inters.ExtraFile
+}
+
+func (c *ExtraFileClient) mutate(ctx context.Context, m *ExtraFileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ExtraFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ExtraFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ExtraFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ExtraFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ExtraFile mutation op: %q", m.Op())
 	}
 }
 
@@ -1472,12 +1613,12 @@ func (c *SubjectClient) mutate(ctx context.Context, m *SubjectMutation) (Value, 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Download, Event, MediaFile, Movie, Operation, Search, Server, Session,
-		Subject []ent.Hook
+		Download, Event, ExtraFile, MediaFile, Movie, Operation, Search, Server,
+		Session, Subject []ent.Hook
 	}
 	inters struct {
-		Download, Event, MediaFile, Movie, Operation, Search, Server, Session,
-		Subject []ent.Interceptor
+		Download, Event, ExtraFile, MediaFile, Movie, Operation, Search, Server,
+		Session, Subject []ent.Interceptor
 	}
 )
 

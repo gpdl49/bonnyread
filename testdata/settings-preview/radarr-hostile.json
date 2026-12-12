@@ -1,0 +1,143 @@
+{
+  "/api/v3/system/status": {
+    "appName": "Radarr",
+    "version": "6.4.4.10684",
+    "authentication": "forms",
+    "startupPath": "/opt/LEAK-STATUS-PATH",
+    "osName": "LEAK-STATUS-OS"
+  },
+  "/api/v3/rootfolder": [
+    {
+      "id": 2,
+      "path": "/library/SOURCEKEY-7f3a9c2e",
+      "accessible": true,
+      "unmappedFolders": [{"name": "LEAK-UNMAPPED", "path": "/LEAK-UNMAPPED"}]
+    },
+    {
+      "id": 1,
+      "path": "https://user:LEAK-ROOT-PW@nas.example.invalid/share",
+      "accessible": true
+    },
+    {
+      "id": 3,
+      "path": "/library/movies\nLEAK-NEWLINE",
+      "accessible": true
+    }
+  ],
+  "/api/v3/config/naming": {
+    "id": 1,
+    "replaceIllegalCharacters": true,
+    "renameMovies": true,
+    "standardMovieFormat": "{Movie Title} <script>LEAK-SCRIPT</script>",
+    "movieFolderFormat": "{Movie Title} IDXSECRET-91b2c3d4",
+    "colonReplacementFormat": "LEAK-NAMING-EXTRA"
+  },
+  "/api/v3/config/mediamanagement": {
+    "id": 1,
+    "createEmptyMovieFolders": false,
+    "copyUsingHardlinks": true,
+    "importExtraFiles": true,
+    "extraFileExtensions": "srt,LEAK-EXT/../../",
+    "recycleBin": "/LEAK-RECYCLE"
+  },
+  "/api/v3/qualityprofile": [
+    {
+      "id": 1,
+      "name": "Profile LEAK-PROFILE-NAME\u0007",
+      "upgradeAllowed": true,
+      "cutoff": 99,
+      "items": [
+        {"name": "LEAK-GROUP-NAME", "allowed": true, "items": [
+          {"quality": {"id": 7, "name": "Bluray-1080p"}, "allowed": true}
+        ]},
+        {"quality": {"id": 4, "name": "HDTV-720p"}, "allowed": false}
+      ],
+      "formatItems": [{"name": "LEAK-CUSTOM-FORMAT", "score": 10}]
+    }
+  ],
+  "/api/v3/delayprofile": [
+    {
+      "id": 1,
+      "order": 1,
+      "preferredProtocol": "LEAK-PROTOCOL",
+      "enableUsenet": true,
+      "enableTorrent": true,
+      "usenetDelay": 30,
+      "torrentDelay": 60,
+      "tags": [5]
+    }
+  ],
+  "/api/v3/indexer": [
+    {
+      "id": 1,
+      "name": "LEAK-INDEXER-NAME IDXSECRET-91b2c3d4",
+      "implementation": "Newznab",
+      "implementationName": "LEAK-IMPL-NAME",
+      "configContract": "LEAK-CONTRACT",
+      "infoLink": "https://LEAK-INFO.example.invalid",
+      "protocol": "usenet",
+      "enableRss": true,
+      "tags": [1],
+      "fields": [
+        {"name": "baseUrl", "value": "https://feeder:LEAK-URL-PW@indexer.example.invalid/api?apikey=IDXSECRET-91b2c3d4"},
+        {"name": "apiPath", "value": "/LEAK-APIPATH"},
+        {"name": "apiKey", "value": "IDXSECRET-91b2c3d4", "privacy": "apiKey"},
+        {"name": "additionalParameters", "value": "&r=LEAK-ADDITIONAL"},
+        {"name": "vipExpiration", "value": "LEAK-VIP"}
+      ]
+    },
+    {
+      "id": 2,
+      "name": "LEAK-TORZNAB",
+      "implementation": "Torznab",
+      "protocol": "torrent",
+      "enableRss": true,
+      "fields": [
+        {"name": "baseUrl", "value": "https://LEAK-TORZNAB-HOST.example.invalid"},
+        {"name": "apiKey", "value": "TORSECRET-55aa66bb", "privacy": "apiKey"},
+        {"name": "seedCriteria.seedRatio", "value": "LEAK-SEED"}
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Second Newznab",
+      "implementation": "Newznab",
+      "protocol": "usenet",
+      "enableRss": false,
+      "fields": [
+        {"name": "baseUrl", "value": "https://second.example.invalid"},
+        {"name": "token", "value": "TOKSECRET-12ab34cd"}
+      ]
+    }
+  ],
+  "/api/v3/downloadclient": [
+    {
+      "id": 1,
+      "name": "LEAK-CLIENT-NAME",
+      "implementation": "Sabnzbd",
+      "protocol": "usenet",
+      "enable": true,
+      "fields": [
+        {"name": "host", "value": "downloader.example.invalid/LEAK-HOST-PATH"},
+        {"name": "port", "value": 8080},
+        {"name": "useSsl", "value": true},
+        {"name": "urlBase", "value": "/LEAK-URLBASE"},
+        {"name": "apiKey", "value": "DLSECRET-0a1b2c3d"},
+        {"name": "username", "value": "DLUSER-leaky"},
+        {"name": "password", "value": "DLPASS-9z8y7x6w", "privacy": "password"},
+        {"name": "movieCategory", "value": "LEAK-CATEGORY"}
+      ]
+    },
+    {
+      "id": 2,
+      "name": "LEAK-QBIT",
+      "implementation": "QBittorrent",
+      "protocol": "torrent",
+      "enable": true,
+      "fields": [
+        {"name": "host", "value": "LEAK-QBIT-HOST"},
+        {"name": "password", "value": "QBPASS-77665544"}
+      ]
+    }
+  ]
+}

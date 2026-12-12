@@ -57,6 +57,26 @@ func (_c *MovieCreate) SetSlot(v string) *MovieCreate {
 	return _c
 }
 
+// SetSlotPath sets the "slot_path" field.
+func (_c *MovieCreate) SetSlotPath(v string) *MovieCreate {
+	_c.mutation.SetSlotPath(v)
+	return _c
+}
+
+// SetNillableSlotPath sets the "slot_path" field if the given value is not nil.
+func (_c *MovieCreate) SetNillableSlotPath(v *string) *MovieCreate {
+	if v != nil {
+		_c.SetSlotPath(*v)
+	}
+	return _c
+}
+
+// SetExternalIds sets the "external_ids" field.
+func (_c *MovieCreate) SetExternalIds(v []string) *MovieCreate {
+	_c.mutation.SetExternalIds(v)
+	return _c
+}
+
 // Mutation returns the MovieMutation object of the builder.
 func (_c *MovieCreate) Mutation() *MovieMutation {
 	return _c.mutation
@@ -140,6 +160,11 @@ func (_c *MovieCreate) check() error {
 			return &ValidationError{Name: "slot", err: fmt.Errorf(`ent: validator failed for field "Movie.slot": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.SlotPath(); ok {
+		if err := movie.SlotPathValidator(v); err != nil {
+			return &ValidationError{Name: "slot_path", err: fmt.Errorf(`ent: validator failed for field "Movie.slot_path": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -185,6 +210,14 @@ func (_c *MovieCreate) createSpec() (*Movie, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Slot(); ok {
 		_spec.SetField(movie.FieldSlot, field.TypeString, value)
 		_node.Slot = value
+	}
+	if value, ok := _c.mutation.SlotPath(); ok {
+		_spec.SetField(movie.FieldSlotPath, field.TypeString, value)
+		_node.SlotPath = value
+	}
+	if value, ok := _c.mutation.ExternalIds(); ok {
+		_spec.SetField(movie.FieldExternalIds, field.TypeJSON, value)
+		_node.ExternalIds = value
 	}
 	return _node, _spec
 }
