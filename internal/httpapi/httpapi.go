@@ -1,0 +1,292 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+)
+
+const maxBody = 16 << 10
+
+type server struct {
+	backend   Backend
+	origin    string
+	secure    bool
+	logins    loginLimiter
+	streams   streamLimiter
+	poll      time.Duration
+	heartbeat time.Duration
+}
+
+type contextKey uint8
+
+const (
+	requestIDKey contextKey = iota
+	requestInfoKey
+	mountPathKey
+)
+
+// AtMount records the validated mount path before it is stripped by the root
+// router so response locations and session cookies retain the public scope.
+func AtMount(handler http.Handler, base string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), mountPathKey, base)
+		handler.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func mountPath(ctx context.Context) string {
+	base, _ := ctx.Value(mountPathKey).(string)
+	return base
+}
+
+type requestInfo struct {
+	operation string
+	hash      string
+	token     string
+	peer      string
+}
+
+// New serves the first-live API at the paths in the OpenAPI contract.
+func New(backend Backend, publicOrigin string) (http.Handler, error) {
+	return newHandler(backend, publicOrigin, 500*time.Millisecond, 15*time.Second)
+}
+
+func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Duration) (http.Handler, error) {
+	if backend == nil {
+		return nil, errors.New("httpapi: backend is required")
+	}
+	origin, err := canonicalOrigin(publicOrigin)
+	if err != nil {
+		return nil, fmt.Errorf("httpapi: public origin: %w", err)
+	}
+	spec, err := gen.GetSwagger()
+	if err != nil {
+		return nil, fmt.Errorf("httpapi: load OpenAPI: %w", err)
+	}
+	if err := spec.Validate(context.Background()); err != nil {
+		return nil, fmt.Errorf("httpapi: validate OpenAPI: %w", err)
+	}
+	document, err := json.Marshal(spec)
+	if err != nil {
+		return nil, fmt.Errorf("httpapi: encode OpenAPI: %w", err)
+	}
+	s := &server{backend: backend, origin: origin, secure: strings.HasPrefix(origin, "https://"), poll: poll, heartbeat: heartbeat}
+	mux := &contractMux{ServeMux: http.NewServeMux(), server: s, spec: spec}
+	strict := gen.NewStrictHandlerWithOptions(s, nil, gen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: bindingError,
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			writeError(w, r.Context(), err)
+		},
+	})
+	generated := gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: bindingError})
+	if mux.err != nil {
+		return nil, mux.err
+	}
+	mux.ServeMux.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := s.authenticate(r); err != nil {
+			writeError(w, r.Context(), err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(document)
+	})
+	return s.guard(generated, mux.ServeMux), nil
+}
+
+// The mux supplies the matched path values to kin before generated binding.
+type contractMux struct {
+	*http.ServeMux
+	*server
+	spec *openapi3.T
+	err  error
+}
+
+func (m *contractMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+	method, path, _ := strings.Cut(pattern, " ")
+	item := m.spec.Paths.Value(path)
+	if item == nil || item.GetOperation(method) == nil {
+		m.err = fmt.Errorf("httpapi: generated route %q missing from OpenAPI", pattern)
+		return
+	}
+	route := &routers.Route{Spec: m.spec, Path: path, PathItem: item, Method: method, Operation: item.GetOperation(method)}
+	m.ServeMux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		m.validate(w, r, route, handler)
+	})
+}
+
+func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers.Route, next http.HandlerFunc) {
+	if r.Method != route.Method {
+		w.Header().Set("Allow", route.Method)
+		writeError(w, r.Context(), &Problem{Status: 405, Code: "validation_failed", Detail: "Method is not allowed."})
+		return
+	}
+	ctx := r.Context()
+	info := requestInfo{operation: route.Operation.OperationID, peer: peerIP(r.RemoteAddr)}
+	var authErr error
+	input := &openapi3filter.RequestValidationInput{
+		Request:    r,
+		Route:      route,
+		PathParams: make(map[string]string),
+		Options: &openapi3filter.Options{
+			AuthenticationFunc: func(_ context.Context, check *openapi3filter.AuthenticationInput) error {
+				if check.SecuritySchemeName != "session" {
+					authErr = errors.New("unknown OpenAPI security scheme")
+				} else {
+					info.token, authErr = s.authenticate(r)
+				}
+				return authErr
+			},
+		},
+	}
+	for _, params := range []openapi3.Parameters{route.PathItem.Parameters, route.Operation.Parameters} {
+		for _, ref := range params {
+			if ref.Value.In == openapi3.ParameterInPath {
+				input.PathParams[ref.Value.Name] = r.PathValue(ref.Value.Name)
+			}
+		}
+	}
+	for _, header := range []string{"Idempotency-Key", "Last-Event-ID", "Content-Type"} {
+		if len(r.Header.Values(header)) > 1 {
+			writeValidation(w, ctx, "/headers/"+header, "Send a single header value.")
+			return
+		}
+	}
+	var body []byte
+	if r.Body != nil && r.Body != http.NoBody {
+		defer r.Body.Close()
+		var err error
+		body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+		if err != nil {
+			writeRequestValidation(w, ctx, err)
+			return
+		}
+		if len(body) > 0 && route.Operation.RequestBody == nil {
+			writeValidation(w, ctx, "", "This operation does not accept a request body.")
+			return
+		}
+		if len(body) > 0 && !json.Valid(body) {
+			writeValidation(w, ctx, "", "Expected a single JSON value.")
+			return
+		}
+		r.GetBody = func() (io.ReadCloser, error) {
+			return io.NopCloser(bytes.NewReader(body)), nil
+		}
+		r.Body, _ = r.GetBody()
+	}
+	if err := openapi3filter.ValidateRequest(ctx, input); err != nil {
+		if authErr != nil {
+			writeError(w, ctx, authErr)
+		} else {
+			writeRequestValidation(w, ctx, err)
+		}
+		return
+	}
+	if route.Operation.Parameters.GetByInAndName(openapi3.ParameterInHeader, "Idempotency-Key") != nil && r.Header.Get("Idempotency-Key") != "" {
+		var err error
+		info.hash, err = hashRequest(r, route, body)
+		if err != nil {
+			writeRequestValidation(w, ctx, err)
+			return
+		}
+	}
+	next(w, r.WithContext(context.WithValue(ctx, requestInfoKey, info)))
+}
+
+func hashRequest(r *http.Request, route *routers.Route, rawBody []byte) (string, error) {
+	segments := strings.Split(route.Path, "/")
+	for i, segment := range segments {
+		if name, ok := strings.CutPrefix(segment, "{"); ok {
+			segments[i] = url.PathEscape(r.PathValue(strings.TrimSuffix(name, "}")))
+		}
+	}
+	var body any
+	if len(rawBody) > 0 {
+		decoder := json.NewDecoder(bytes.NewReader(rawBody))
+		decoder.UseNumber()
+		if err := decoder.Decode(&body); err != nil {
+			return "", err
+		}
+	}
+	var input bytes.Buffer
+	if err := json.NewEncoder(&input).Encode([]any{route.Operation.OperationID, r.Method, strings.Join(segments, "/"), body}); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(input.Bytes())
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func bindingError(w http.ResponseWriter, r *http.Request, _ error) {
+	writeValidation(w, r.Context(), "", "Request parameters or body are invalid.")
+}
+
+func writeRequestValidation(w http.ResponseWriter, ctx context.Context, err error) {
+	var oversized *http.MaxBytesError
+	if errors.As(err, &oversized) {
+		writeProblem(w, ctx, Problem{Status: 413, Code: "validation_failed", Detail: "The request body is too large."}, nil)
+		return
+	}
+	var reqErr *openapi3filter.RequestError
+	var schemaErr *openapi3.SchemaError
+	pointer := ""
+	switch {
+	case errors.As(err, &reqErr) && reqErr.Parameter != nil:
+		pointer = "/" + reqErr.Parameter.In + "/" + escapePointer(reqErr.Parameter.Name)
+	case errors.As(err, &schemaErr):
+		for _, part := range schemaErr.JSONPointer() {
+			pointer += "/" + escapePointer(part)
+		}
+	}
+	writeValidation(w, ctx, pointer, "Request parameters or body do not match the API contract.")
+}
+
+func escapePointer(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
+}
+
+type fieldError = struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Pointer string `json:"pointer"`
+}
+
+func writeValidation(w http.ResponseWriter, ctx context.Context, pointer, detail string) {
+	fields := []fieldError{{Pointer: pointer, Code: "validation_failed", Message: detail}}
+	writeProblem(w, ctx, Problem{Status: 400, Code: "validation_failed", Detail: detail}, &fields)
+}
+
+func writeError(w http.ResponseWriter, ctx context.Context, err error) {
+	var problem *Problem
+	if errors.As(err, &problem) && problem != nil && problem.Status >= 400 && problem.Status <= 599 && gen.ProblemCode(problem.Code).Valid() {
+		writeProblem(w, ctx, *problem, nil)
+		return
+	}
+	writeProblem(w, ctx, Problem{Status: 500, Code: "internal_error", Detail: "The request could not be completed."}, nil)
+}
+
+func writeProblem(w http.ResponseWriter, ctx context.Context, problem Problem, fields *[]fieldError) {
+	id, _ := ctx.Value(requestIDKey).(string)
+	slog.DebugContext(ctx, "HTTP API problem", "request_id", id, "status", problem.Status, "code", problem.Code)
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(problem.Status)
+	_ = json.NewEncoder(w).Encode(gen.Problem{
+		Type:  "https://bonnyread.dev/problems/" + problem.Code,
+		Title: http.StatusText(problem.Status), Status: problem.Status, Detail: problem.Detail,
+		Instance: id, Code: gen.ProblemCode(problem.Code), Errors: fields,
+	})
+}

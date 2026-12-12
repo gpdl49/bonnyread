@@ -1,0 +1,390 @@
+// Package placement inspects isolated media roots and replays file placement
+// effects owned by Bonnyread's import journal.
+package placement
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"golang.org/x/sys/unix"
+)
+
+var ErrConflict = errors.New("existing library file differs from the journal")
+
+type Fingerprint struct {
+	Size   int64
+	SHA256 string
+}
+
+type Effect struct {
+	// ID is the alphanumeric identifier of the durable import effect.
+	ID          string
+	Source      string
+	Destination string
+	Fingerprint Fingerprint
+}
+
+type Roots struct {
+	downloads     *os.Root
+	library       *os.Root
+	downloadsPath string
+}
+
+func Open(downloads, library string) (*Roots, error) {
+	downloadPath, err := canonicalDirectory(downloads)
+	if err != nil {
+		return nil, fmt.Errorf("download root: %w", err)
+	}
+	libraryPath, err := canonicalDirectory(library)
+	if err != nil {
+		return nil, fmt.Errorf("library root: %w", err)
+	}
+	if within(downloadPath, libraryPath) || within(libraryPath, downloadPath) {
+		return nil, errors.New("the download and library roots overlap")
+	}
+	source, err := os.OpenRoot(downloadPath)
+	if err != nil {
+		return nil, err
+	}
+	target, err := os.OpenRoot(libraryPath)
+	if err != nil {
+		source.Close()
+		return nil, err
+	}
+	return &Roots{downloads: source, library: target, downloadsPath: downloadPath}, nil
+}
+
+func (roots *Roots) Close() error {
+	return errors.Join(roots.downloads.Close(), roots.library.Close())
+}
+
+func canonicalDirectory(name string) (string, error) {
+	if !filepath.IsAbs(name) {
+		return "", errors.New("media roots must be absolute paths")
+	}
+	return filepath.EvalSymlinks(name)
+}
+
+func within(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && filepath.IsLocal(rel)
+}
+
+func safeRelative(path string) bool {
+	return path != "." && filepath.IsLocal(path) && filepath.Clean(path) == path
+}
+
+// DownloadDir approves only the expected category and UUID folder from native
+// history. The root must already be mounted at the same path in both services.
+func (roots *Roots) DownloadDir(storage, category, marker string) (string, error) {
+	if !component(category) || !component(marker) {
+		return "", errors.New("invalid download category or marker")
+	}
+	directory := filepath.Join(category, marker)
+	if storage != filepath.Join(roots.downloadsPath, directory) {
+		return "", errors.New("history storage differs from the expected download directory")
+	}
+	dir, err := openDirectory(roots.downloads, directory, false)
+	if err != nil {
+		return "", err
+	}
+	return directory, dir.Close()
+}
+
+func component(name string) bool {
+	return safeRelative(name) && filepath.Base(name) == name
+}
+
+// Inspect records file content for a journal effect. It runs before Commit.
+func (roots *Roots) Inspect(ctx context.Context, source string) (Fingerprint, error) {
+	if !safeRelative(source) {
+		return Fingerprint{}, errors.New("invalid source path")
+	}
+	dir, err := openDirectory(roots.downloads, filepath.Dir(source), false)
+	if err != nil {
+		return Fingerprint{}, err
+	}
+	defer dir.Close()
+	return inspect(ctx, dir, filepath.Base(source))
+}
+
+// Commit publishes a journaled copy without overwriting an existing file.
+// Replaying a previously published effect verifies the existing file's digest.
+func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
+	if !effectID(effect.ID) || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
+		return errors.New("invalid import effect")
+	}
+	target, err := openDirectory(roots.library, filepath.Dir(effect.Destination), true)
+	if err != nil {
+		return err
+	}
+	defer target.Close()
+	destination := filepath.Base(effect.Destination)
+	stage := ".bonnyread-import-" + effect.ID + ".part"
+	if destination == stage {
+		return errors.New("destination is reserved for the import journal")
+	}
+
+	got, err := inspect(ctx, target, destination)
+	switch {
+	case err == nil && got != effect.Fingerprint:
+		return ErrConflict
+	case err == nil:
+		return finish(target, stage)
+	case !errors.Is(err, fs.ErrNotExist):
+		return err
+	}
+
+	source, err := openDirectory(roots.downloads, filepath.Dir(effect.Source), false)
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+	reader, err := openRegular(source, filepath.Base(effect.Source))
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+
+	// An interrupted worker may have left its own unpublished copy.
+	if err := removeStage(target, stage); err != nil {
+		return err
+	}
+	writer, err := target.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return err
+	}
+	actual, copyErr := copyFingerprint(ctx, writer, reader)
+	syncErr := writer.Sync()
+	if err := errors.Join(copyErr, syncErr, writer.Close()); err != nil {
+		return err
+	}
+	if actual != effect.Fingerprint {
+		return errors.New("source changed after import was planned")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	if err := target.Link(stage, destination); err != nil {
+		if !errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("publish journaled file: %w", err)
+		}
+		got, err := inspect(ctx, target, destination)
+		if err != nil {
+			return err
+		}
+		if got != effect.Fingerprint {
+			return ErrConflict
+		}
+	}
+	return finish(target, stage)
+}
+
+func effectID(id string) bool {
+	if len(id) == 0 || len(id) > 64 {
+		return false
+	}
+	for _, char := range id {
+		if !(char >= '0' && char <= '9' || char >= 'a' && char <= 'z' || char == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func finish(root *os.Root, stage string) error {
+	if err := removeStage(root, stage); err != nil {
+		return err
+	}
+	return syncDirectory(root)
+}
+
+func removeStage(root *os.Root, stage string) error {
+	info, err := root.Lstat(stage)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("import staging path is occupied by a nonregular file")
+	}
+	return root.Remove(stage)
+}
+
+func syncDirectory(root *os.Root) error {
+	dir, err := root.Open(".")
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.Sync()
+}
+
+func openDirectory(root *os.Root, relative string, create bool) (*os.Root, error) {
+	current, err := root.OpenRoot(".")
+	if err != nil || relative == "." {
+		return current, err
+	}
+	for _, part := range strings.Split(relative, string(os.PathSeparator)) {
+		next, err := childDirectory(current, part, create)
+		current.Close()
+		if err != nil {
+			return nil, err
+		}
+		current = next
+	}
+	return current, nil
+}
+
+func childDirectory(root *os.Root, part string, create bool) (*os.Root, error) {
+	before, err := root.Lstat(part)
+	if create && errors.Is(err, fs.ErrNotExist) {
+		if err := root.Mkdir(part, 0755); err != nil && !errors.Is(err, fs.ErrExist) {
+			return nil, err
+		}
+		if err := syncDirectory(root); err != nil {
+			return nil, err
+		}
+		before, err = root.Lstat(part)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !before.IsDir() {
+		return nil, errors.New("media path ancestor is not a real directory")
+	}
+	child, err := root.OpenRoot(part)
+	if err != nil {
+		return nil, err
+	}
+	during, err := child.Stat(".")
+	if err != nil || !os.SameFile(before, during) {
+		child.Close()
+		return nil, errors.New("media path ancestor changed during open")
+	}
+	return child, nil
+}
+
+func openRegular(root *os.Root, name string) (*os.File, error) {
+	before, err := root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, errors.New("media file is not a regular file")
+	}
+	file, err := root.OpenFile(name, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	after, err := file.Stat()
+	if err != nil || !os.SameFile(before, after) {
+		file.Close()
+		return nil, errors.New("media file changed during open")
+	}
+	return file, nil
+}
+
+func inspect(ctx context.Context, root *os.Root, name string) (Fingerprint, error) {
+	reader, err := openRegular(root, name)
+	if err != nil {
+		return Fingerprint{}, err
+	}
+	defer reader.Close()
+	return copyFingerprint(ctx, io.Discard, reader)
+}
+
+func copyFingerprint(ctx context.Context, target io.Writer, source io.Reader) (Fingerprint, error) {
+	digest := sha256.New()
+	destination := io.MultiWriter(target, digest)
+	buffer := make([]byte, 128<<10)
+	var size int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return Fingerprint{}, err
+		}
+		count, readErr := source.Read(buffer)
+		written, err := destination.Write(buffer[:count])
+		if err != nil {
+			return Fingerprint{}, err
+		}
+		size += int64(written)
+		if errors.Is(readErr, io.EOF) {
+			return Fingerprint{Size: size, SHA256: hex.EncodeToString(digest.Sum(nil))}, nil
+		}
+		if readErr != nil {
+			return Fingerprint{}, readErr
+		}
+	}
+}
+
+// LibraryFiles lists regular media entries under the library root. Acceptance
+// matches a path to the monitored movie. The scan never opens media or sidecars.
+func (roots *Roots) LibraryFiles(accept func(path string) bool) (map[string]int64, error) {
+	result := make(map[string]int64)
+	err := fs.WalkDir(roots.library.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.Type().IsRegular() || !accept(path) {
+			return nil
+		}
+		parent, err := openDirectory(roots.library, filepath.Dir(path), false)
+		if err != nil {
+			return err
+		}
+		defer parent.Close()
+		info, err := parent.Lstat(filepath.Base(path))
+		if err != nil {
+			return err
+		}
+		if info.Mode().IsRegular() {
+			result[path] = info.Size()
+		}
+		return nil
+	})
+	return result, err
+}
+
+// DownloadFile returns the one supported video in the verified download
+// directory. The first slice requires an unambiguous single-file payload.
+func (roots *Roots) DownloadFile(directory string) (string, error) {
+	if !safeRelative(directory) {
+		return "", errors.New("invalid download directory")
+	}
+	dir, err := openDirectory(roots.downloads, directory, false)
+	if err != nil {
+		return "", err
+	}
+	defer dir.Close()
+	entries, err := fs.ReadDir(dir.FS(), ".")
+	if err != nil {
+		return "", err
+	}
+	var file string
+	for _, entry := range entries {
+		extension := strings.ToLower(filepath.Ext(entry.Name()))
+		if extension != ".mp4" && extension != ".mkv" {
+			continue
+		}
+		if !entry.Type().IsRegular() || file != "" {
+			return "", errors.New("ambiguous or unsafe video payload")
+		}
+		file = filepath.Join(directory, entry.Name())
+	}
+	if file == "" {
+		return "", errors.New("video payload not found")
+	}
+	return file, nil
+}

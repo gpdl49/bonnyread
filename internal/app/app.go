@@ -1,0 +1,144 @@
+// Package app implements the first-live movie workflow and HTTP backend.
+package app
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"time"
+
+	"github.com/riverqueue/river"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+)
+
+const (
+	Slot         = "1080p"
+	IndexerID    = "fixture-newznab"
+	BuildVersion = "0.1.0"
+)
+
+type Config struct {
+	StateDir          string
+	DownloadDir       string
+	LibraryDir        string
+	IndexerOrigin     string
+	IndexerKey        string
+	NZBFastOrigin     string
+	NZBFastKey        string
+	OwnerName         string
+	OwnerPasswordFile string
+}
+
+type App struct {
+	store       *store.Store
+	acquisition *acquisition.Client
+	downloader  downloader
+	files       mediaRoots
+	downloadDir string
+	server      *ent.Server
+}
+
+type downloader interface {
+	Verify(context.Context, string) error
+	Add(context.Context, string, []byte) (nzbfast.AddReceipt, error)
+	Observe(context.Context, string, string) (nzbfast.Observation, error)
+}
+
+type mediaRoots interface {
+	Close() error
+	DownloadDir(storage, category, marker string) (string, error)
+	DownloadFile(string) (string, error)
+	Inspect(context.Context, string) (placement.Fingerprint, error)
+	Commit(context.Context, placement.Effect) error
+	LibraryFiles(func(string) bool) (map[string]int64, error)
+}
+
+func Open(ctx context.Context, config Config) (*App, error) {
+	db, err := store.Open(ctx, config.StateDir)
+	if err != nil {
+		return nil, err
+	}
+	app := &App{store: db}
+	if err := app.setup(ctx, config); err != nil {
+		_ = app.Close()
+		return nil, err
+	}
+	return app, nil
+}
+
+func (app *App) setup(ctx context.Context, config Config) error {
+	var err error
+	app.files, err = placement.Open(config.DownloadDir, config.LibraryDir)
+	if err != nil {
+		return err
+	}
+	app.downloadDir, err = filepath.EvalSymlinks(config.DownloadDir)
+	if err != nil {
+		return err
+	}
+	app.acquisition, err = acquisition.New(config.IndexerOrigin, config.IndexerKey)
+	if err != nil {
+		return err
+	}
+	app.downloader, err = nzbfast.New(config.NZBFastOrigin, config.NZBFastKey)
+	if err != nil {
+		return err
+	}
+	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
+		return err
+	}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, &worker{app: app})
+	return app.store.ConfigureQueue(workers)
+}
+
+func (app *App) Start(ctx context.Context) error { return app.store.Queue.Start(ctx) }
+func (app *App) Stop(ctx context.Context) error  { return app.store.Queue.StopAndCancel(ctx) }
+func (app *App) Close() error {
+	var err error
+	if app.files != nil {
+		err = app.files.Close()
+	}
+	return errors.Join(err, app.store.Close())
+}
+
+func (app *App) Ready(ctx context.Context) error {
+	return app.store.State.DB.PingContext(ctx)
+}
+
+func (app *App) Backup(ctx context.Context, path string) error {
+	return app.store.State.Backup(ctx, path)
+}
+
+func (app *App) EventsAfter(ctx context.Context, after int64, limit int) ([]httpapi.Event, error) {
+	values, err := app.store.Catalog.Event.Query().Where(event.IDGT(int(after))).Order(ent.Asc("id")).Limit(limit).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	events := make([]httpapi.Event, 0, len(values))
+	for _, value := range values {
+		events = append(events, httpapi.Event{ID: int64(value.ID), Type: value.Type, Topic: value.Topic, Data: value.Data})
+	}
+	return events, nil
+}
+
+func (app *App) EventBounds(ctx context.Context) (int64, int64, error) {
+	var oldest, newest int64
+	err := app.store.State.DB.QueryRowContext(ctx, "SELECT coalesce(MIN(id),0), coalesce(MAX(id),0) FROM events").Scan(&oldest, &newest)
+	return oldest, newest, err
+}
+
+func problem(status int, code, detail string) error {
+	return &httpapi.Problem{Status: status, Code: code, Detail: detail}
+}
+
+func callContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, 20*time.Second)
+}

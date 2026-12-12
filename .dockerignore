@@ -1,0 +1,10 @@
+.git
+.bb
+submodules
+docs
+testdata
+scripts
+**/node_modules
+web/.svelte-kit
+web/build
+state

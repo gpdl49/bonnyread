@@ -1,0 +1,384 @@
+import { APIError, createAPI, describe, read, readPages, request, type Schema } from './api';
+
+export const fixtureId = 'fixture:lantern-harbor';
+const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message'];
+const pageSize = 100;
+const jobLimit = 12;
+
+export class Dashboard {
+  session = $state<'loading' | 'sign-in' | 'ready' | 'unavailable'>('loading');
+  meta = $state<Schema['Meta']>();
+  streamState = $state<'connecting' | 'live' | 'polling'>('connecting');
+  items = $state<Schema['Item'][]>([]);
+  downloads = $state<Schema['Download'][]>([]);
+  releases = $state<Schema['ReleaseResult'][]>([]);
+  searchId = $state('');
+  searchOutcome = $state<Schema['IndexerCompletedEvent']>();
+  grabbed = $state<string[]>([]);
+  jobs = $state<Schema['Job'][]>([]);
+  jobIds = $state<string[]>([]);
+  busy = $state('');
+  notice = $state('');
+  actionError = $state('');
+  loadErrors = $state<string[]>([]);
+  refreshing = $state(false);
+
+  private readonly api;
+  private source?: EventSource;
+  private timer?: number;
+  private disposed = false;
+  private refreshAgain = false;
+  private lastRefresh = 0;
+  private streamRetryAt = 0;
+  private revision = 0;
+  private searchEvents = new Map<string, Schema['IndexerCompletedEvent']>();
+  private retryKeys = new Map<string, string>();
+
+  constructor(private readonly base: string) {
+    this.api = createAPI(base);
+  }
+
+  async connect() {
+    this.session = 'loading';
+    this.actionError = '';
+    try {
+      this.meta = await read(this.api.GET('/api/v1/meta'));
+      if (this.disposed) return;
+      if (!this.meta.setupComplete) {
+        this.session = 'sign-in';
+        return;
+      }
+      this.items = await this.getItems();
+      if (this.disposed) return;
+      this.restore();
+      this.session = 'ready';
+      this.startUpdates();
+      void this.refresh();
+    } catch (error) {
+      if (this.disposed) return;
+      if (error instanceof APIError && error.status === 401) {
+        this.signInRequired();
+      } else {
+        this.session = 'unavailable';
+        this.actionError = describe(error);
+      }
+    }
+  }
+
+  async login(username: string, password: string) {
+    if (this.busy) return;
+    this.busy = 'login';
+    this.actionError = '';
+    try {
+      await request(this.api.POST('/api/v1/auth/login', { body: { username, password } }));
+      await this.connect();
+    } catch (error) {
+      this.actionError = describe(error);
+    } finally {
+      this.busy = '';
+    }
+  }
+
+  async monitor() {
+    await this.act('monitor', async (header) => {
+      const item = await read(this.api.POST('/api/v1/items', {
+        params: { header },
+        body: { metadataId: fixtureId }
+      }));
+      this.items = [item];
+      this.notice = `Monitoring ${item.title}.`;
+    });
+  }
+
+  async search(itemId: string) {
+    await this.act(`search:${itemId}`, async (header) => {
+      const { searchId } = await read(this.api.POST('/api/v1/searches', {
+        params: { header },
+        body: { itemId }
+      }));
+      this.searchId = searchId;
+      this.releases = [];
+      this.grabbed = [];
+      this.searchOutcome = this.searchEvents.get(searchId);
+      this.remember();
+      this.notice = 'Search queued.';
+    });
+  }
+
+  async grab(release: Schema['ReleaseResult']) {
+    const searchId = this.searchId;
+    if (!searchId || !release.accepted || this.grabbed.includes(release.id)) return;
+
+    await this.act(`grab:${searchId}:${release.id}`, async (header) => {
+      const job = await read(this.api.POST('/api/v1/searches/{searchId}/results/{resultId}/grab', {
+        params: { header, path: { searchId, resultId: release.id } }
+      }));
+      this.grabbed = [...this.grabbed, release.id];
+      this.track(job);
+      this.notice = 'Grab queued.';
+    });
+  }
+
+  async reindex() {
+    await this.act('reindex', async (header) => {
+      const job = await read(this.api.POST('/api/v1/library/reindex', { params: { header } }));
+      this.track(job);
+      this.notice = 'Reindex queued.';
+    });
+  }
+
+  async findJob(jobId: string) {
+    if (!jobId) return;
+    await this.act('job-lookup', async () => {
+      this.track(await this.getJob(jobId));
+    });
+  }
+
+  async refresh() {
+    if (this.session !== 'ready' || this.disposed) return;
+    if (this.refreshing) {
+      this.refreshAgain = true;
+      return;
+    }
+    this.refreshing = true;
+    try {
+      do {
+        this.refreshAgain = false;
+        await this.loadDashboard();
+      } while (this.refreshAgain && this.session === 'ready' && !this.disposed);
+    } finally {
+      this.lastRefresh = Date.now();
+      this.refreshing = false;
+    }
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.stopUpdates();
+  }
+
+  private async act(
+    action: string,
+    run: (header: { 'Idempotency-Key': string }) => Promise<void>
+  ) {
+    if (this.busy || this.session !== 'ready') return;
+    this.busy = action;
+    this.actionError = '';
+    this.notice = '';
+    const key = this.retryKeys.get(action) ??
+      Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    try {
+      await run({ 'Idempotency-Key': key });
+      this.retryKeys.delete(action);
+    } catch (error) {
+      if (!(error instanceof APIError) || error.status >= 500 ||
+          error.problem?.code === 'idempotency_in_progress') {
+        this.retryKeys.set(action, key);
+      } else {
+        this.retryKeys.delete(action);
+      }
+      if (error instanceof APIError && error.status === 401) {
+        this.signInRequired();
+      } else {
+        this.actionError = describe(error);
+      }
+    } finally {
+      this.revision++;
+      this.busy = '';
+      void this.refresh();
+    }
+  }
+
+  private getItems() {
+    return readPages((cursor) =>
+      read(this.api.GET('/api/v1/items', { params: { query: { limit: pageSize, cursor } } }))
+    );
+  }
+
+  private getDownloads() {
+    return readPages((cursor) =>
+      read(this.api.GET('/api/v1/activity', { params: { query: { limit: pageSize, cursor } } }))
+    );
+  }
+
+  private getReleases(searchId: string) {
+    return readPages((cursor) =>
+      read(this.api.GET('/api/v1/searches/{searchId}/results', {
+        params: { path: { searchId }, query: { limit: pageSize, cursor } }
+      }))
+    );
+  }
+
+  private getJob(jobId: string) {
+    return read(this.api.GET('/api/v1/jobs/{jobId}', { params: { path: { jobId } } }));
+  }
+
+  private async loadDashboard() {
+    const searchId = this.searchId;
+    const jobIds = [...this.jobIds];
+    const revision = this.revision;
+    const [items, downloads, results, ...jobs] = await Promise.allSettled([
+      this.getItems(),
+      this.getDownloads(),
+      searchId ? this.getReleases(searchId) : Promise.resolve([]),
+      ...jobIds.map((id) => this.getJob(id))
+    ]);
+    if (this.disposed || this.session !== 'ready' || revision !== this.revision) return;
+
+    const failures = [items, downloads, results, ...jobs]
+      .filter((result) => result.status === 'rejected');
+    if (failures.some(({ reason }) => reason instanceof APIError && reason.status === 401)) {
+      this.signInRequired();
+      return;
+    }
+
+    const errors = [];
+    if (items.status === 'fulfilled') this.items = items.value;
+    else errors.push(`Library · ${describe(items.reason)}`);
+    if (downloads.status === 'fulfilled') this.downloads = downloads.value;
+    else errors.push(`Activity · ${describe(downloads.reason)}`);
+    if (searchId === this.searchId) {
+      if (results.status === 'fulfilled') {
+        this.releases = results.value;
+      } else if (results.reason instanceof APIError && results.reason.problem?.code === 'search_expired') {
+        this.searchId = '';
+        this.searchOutcome = undefined;
+        this.releases = [];
+        this.grabbed = [];
+        this.remember();
+        this.notice = 'Search results expired. Start a new search to see current releases.';
+      } else {
+        errors.push(`Releases · ${describe(results.reason)}`);
+      }
+    }
+    for (const [index, result] of jobs.entries()) {
+      const id = jobIds[index];
+      if (!id || !this.jobIds.includes(id)) continue;
+      if (result.status === 'fulfilled') {
+        this.jobs = [...this.jobs.filter((job) => job.id !== id), result.value];
+      } else if (result.reason instanceof APIError && result.reason.status === 404) {
+        this.jobIds = this.jobIds.filter((jobId) => jobId !== id);
+        this.jobs = this.jobs.filter((job) => job.id !== id);
+        this.remember();
+      } else {
+        errors.push(`Job ${id} · ${describe(result.reason)}`);
+      }
+    }
+    this.loadErrors = errors;
+  }
+
+  private track(job: Schema['Job']) {
+    this.jobIds = [job.id, ...this.jobIds.filter((id) => id !== job.id)].slice(0, jobLimit);
+    this.jobs = [job, ...this.jobs.filter((entry) => entry.id !== job.id && this.jobIds.includes(entry.id))];
+    this.remember();
+  }
+
+  private storageKey() {
+    return `bonnyread:${this.base}:${this.meta?.serverId}:dashboard`;
+  }
+
+  private restore() {
+    try {
+      const saved = sessionStorage.getItem(this.storageKey());
+      if (!saved) return;
+      const { searchId, jobIds, grabbed } = JSON.parse(saved);
+      if (typeof searchId === 'string') this.searchId = searchId;
+      if (Array.isArray(jobIds)) this.jobIds = jobIds.filter((id) => typeof id === 'string').slice(0, jobLimit);
+      if (Array.isArray(grabbed)) this.grabbed = grabbed.filter((id) => typeof id === 'string');
+    } catch {
+      // Reload continuity is optional when storage is unavailable.
+    }
+  }
+
+  private remember() {
+    try {
+      const { searchId, jobIds, grabbed } = this;
+      sessionStorage.setItem(this.storageKey(), JSON.stringify({ searchId, jobIds, grabbed }));
+    } catch {
+      // The active dashboard works without browser storage.
+    }
+  }
+
+  private signInRequired() {
+    const wasReady = this.session === 'ready';
+    this.stopUpdates();
+    this.session = 'sign-in';
+    this.items = [];
+    this.downloads = [];
+    this.jobs = [];
+    this.jobIds = [];
+    this.searchId = '';
+    this.searchOutcome = undefined;
+    this.releases = [];
+    this.grabbed = [];
+    this.searchEvents.clear();
+    this.retryKeys.clear();
+    this.loadErrors = [];
+    this.notice = '';
+    this.actionError = wasReady ? 'Your session ended. Sign in again.' : '';
+  }
+
+  private startUpdates() {
+    this.stopUpdates();
+    this.streamState = 'connecting';
+    this.openStream();
+    this.timer = window.setInterval(() => {
+      if (this.source && this.source.readyState === EventSource.CLOSED && Date.now() >= this.streamRetryAt) {
+        this.openStream();
+      }
+      const waiting = this.searchId && !this.searchOutcome && !this.releases.length;
+      const interval = this.streamState === 'live' && !waiting ? 30_000 : 5_000;
+      if (!document.hidden && !this.refreshing && Date.now() - this.lastRefresh >= interval) {
+        void this.refresh();
+      }
+    }, 1000);
+    document.addEventListener('visibilitychange', this.onVisibility);
+  }
+
+  private openStream() {
+    if (typeof EventSource === 'function') {
+      this.source?.close();
+      // Keep this instance across disconnects so the browser sends Last-Event-ID on reconnect.
+      const source = new EventSource(`${this.base}/api/v1/events`);
+      this.source = source;
+      source.onopen = () => {
+        this.streamState = 'live';
+        void this.refresh();
+      };
+      source.onerror = () => {
+        this.streamState = 'polling';
+        this.streamRetryAt = Date.now() + 15_000;
+        void this.refresh();
+      };
+      for (const name of eventTypes) source.addEventListener(name, this.onEvent);
+    } else {
+      this.streamState = 'polling';
+    }
+  }
+
+  private stopUpdates() {
+    this.source?.close();
+    this.source = undefined;
+    window.clearInterval(this.timer);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+  }
+
+  private onVisibility = () => {
+    if (!document.hidden) void this.refresh();
+  };
+
+  private onEvent = (message: MessageEvent<string>) => {
+    try {
+      const event: Schema['Event'] = JSON.parse(message.data);
+      if (event.type === 'search.indexer_completed') {
+        const oldest = this.searchEvents.keys().next().value;
+        if (this.searchEvents.size >= 32 && oldest !== undefined) this.searchEvents.delete(oldest);
+        this.searchEvents.set(event.searchId, event);
+        if (event.searchId === this.searchId) this.searchOutcome = event;
+      }
+    } catch {
+      // A malformed or empty reset frame still invalidates the visible data.
+    }
+    void this.refresh();
+  };
+}

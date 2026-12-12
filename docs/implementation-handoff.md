@@ -24,3 +24,16 @@ Use [project-plan.md](project-plan.md), [the audited findings](audit/findings.md
 5. Run the common checks and focused integration tests. Prove local SQLite lock, restart, remount and backup/restore behavior, and verify actual filesystem ownership and the supported placement method. Use CI for image and GitOps changes. Review and exercise the rollback path with the isolated workload. Report actual rollout evidence separately from local tests and manifest validation.
 
 Follow the plan's contract and review sequence. When independent work is needed, create subthreads on the authorized Worker Pool machines `centerpoint-dev`, `emancipator-dev`, and `indomitable-dev` with clear file ownership and tests. The user authorized Bonnyread merges, direct or through PRs, and the Homestacks PRs and rollout needed for this Bonnyread milestone, subject to CI. Confirm every exact change and deployment outcome in the handoff.
+
+## Local implementation result
+
+The local app includes the embedded browser client, generated OpenAPI handlers
+and types, Owner bootstrap and cookie sign-in, the River and ent/Atlas workflow,
+and the isolated providers. The [qualification record](audit/first-live-qualification.md)
+lists the runtime, proxy, filesystem, SQLite, browser and manifest checks and
+their evidence levels. The [README](../README.md) has build and reproduction
+commands.
+
+The milestone stays local at the user's direction. The Centerpoint package is a
+validated inactive patch. The initial contract PR contains the baseline,
+contracts and synthetic providers. Its checks ran on that revision.

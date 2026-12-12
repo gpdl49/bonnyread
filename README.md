@@ -56,3 +56,53 @@ git submodule update --init --depth 1
 ## License
 
 [AGPL-3.0](LICENSE). The reference apps keep their own licenses; see [`docs/analysis/comparison.md`](docs/analysis/comparison.md) §5.4 and [D5](docs/decisions.md).
+
+## First-live movie workflow
+
+The first-live slice uses one SQLite-backed Bonnyread process, one isolated
+NZBFast v1.11.0 instance, and controlled movie metadata, Newznab and NNTP
+fixtures. See the [first-live contract](docs/design/first-live.md) and the
+[handoff](docs/implementation-handoff.md) for scope and acceptance checks.
+
+Build the browser client with Node 24 LTS and the service with Go 1.27.
+
+```fish
+npm --prefix web ci
+npm --prefix web run build
+go build -tags webui -o /tmp/bonnyread ./cmd/bonnyread
+go build -o /tmp/bonnyread-fixture ./cmd/fixture
+```
+
+Use a checksum-verified [NZBFast v1.11.0 release](https://github.com/nzbfast/nzbfast/releases/tag/v1.11.0)
+to run the isolated workflow locally. The harness creates its own loopback
+listeners, credentials, SQLite file, downloader state and media directories.
+
+```fish
+./scripts/qualify-nzbfast.py --nzbfast /absolute/path/to/nzbfast --bonnyread /tmp/bonnyread --fixture /tmp/bonnyread-fixture
+```
+
+For a manually provisioned test instance, set the following configuration.
+
+| Variable | Role |
+| --- | --- |
+| `BONNYREAD_STATE_DIR` | Local state directory, default `./state` |
+| `BONNYREAD_DOWNLOAD_DIR` | Dedicated NZBFast output root, mounted at the same absolute path in both processes |
+| `BONNYREAD_LIBRARY_DIR` | Dedicated movie library root, separate from the download root |
+| `BONNYREAD_INDEXER_URL` | Fixture HTTP origin |
+| `BONNYREAD_INDEXER_KEY_FILE` | File containing the fixture Newznab credential |
+| `BONNYREAD_NZBFAST_URL` | Dedicated NZBFast HTTP origin |
+| `BONNYREAD_NZBFAST_KEY_FILE` | File containing the dedicated downloader API key |
+| `BOOTSTRAP_OWNER_USERNAME` | Initial Owner name, used on the first open |
+| `BOOTSTRAP_OWNER_PASSWORD_FILE` | File containing the initial Owner password, used on the first open |
+| `BONNYREAD_LISTEN` | Listen address, default `127.0.0.1:7979` |
+| `BONNYREAD_PUBLIC_ORIGIN` | Browser origin used for cookie and same-origin checks, default `http://127.0.0.1:7979` |
+| `BASE_URL` | Optional mount path under the browser origin |
+
+SQLite is locked to one writer process. To back up manually, stop the service
+and run `bonnyread backup /absolute/path/to/new-backup.sqlite3` with the same
+state directory configured. Test restore by opening the backup as
+`bonnyread.sqlite3` in a fresh state directory before replacing any active
+state. The backup includes both application and queue tables.
+
+Run `./scripts/check` for Go vet, race tests and compilation, and
+`./scripts/check-api` for OpenAPI lint and bundle verification.

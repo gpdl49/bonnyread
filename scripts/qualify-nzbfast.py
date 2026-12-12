@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Exercise the first-live workflow against a local NZBFast v1.11.0 binary."""
+
+import argparse
+import contextlib
+import http.client
+import http.cookiejar
+import http.server
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def eventually(check, timeout=80):
+    until = time.monotonic() + timeout
+    while time.monotonic() < until:
+        try:
+            result = check()
+            if result:
+                return result
+        except (OSError, urllib.error.URLError, http.client.HTTPException):
+            pass
+        time.sleep(0.15)
+    raise RuntimeError("timed out waiting for " + check.__name__)
+
+
+def request(url, *, opener=urllib.request, data=None, method=None, headers=None, status=200):
+    encoded = None if data is None else json.dumps(data).encode()
+    message = urllib.request.Request(url, encoded, headers or {}, method=method)
+    if encoded is not None:
+        message.add_header("Content-Type", "application/json")
+    with opener.open(message, timeout=3) if opener != urllib.request else opener.urlopen(message, timeout=3) as response:
+        if response.status != status:
+            raise RuntimeError(f"unexpected HTTP status {response.status} for {urllib.parse.urlsplit(url).path}")
+        body = response.read()
+        return None if not body else json.loads(body)
+
+
+def launch(stack, args, options, log_path):
+    log = stack.enter_context(log_path.open("wb"))
+    process = subprocess.Popen(args, env=options, stdout=log, stderr=log)
+    stack.callback(stop, process)
+    return process
+
+
+def stop(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+
+
+@contextlib.contextmanager
+def add_proxy(nzb_port):
+    class Proxy(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *_):
+            return
+
+        def do_GET(self):
+            self.forward()
+
+        def do_POST(self):
+            self.forward()
+
+        def forward(self):
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            forwarded = {
+                key: value for key, value in self.headers.items()
+                if key.lower() not in ("connection", "host")
+            }
+            connection = http.client.HTTPConnection("127.0.0.1", nzb_port, timeout=10)
+            try:
+                connection.request(self.command, self.path, body=body, headers=forwarded)
+                upstream = connection.getresponse()
+                result = upstream.read()
+                if query.get("mode") == ["addfile"]:
+                    with self.server.lock:
+                        self.server.add_count += 1
+                        if self.server.add_count == 1 and json.loads(result).get("status") is True:
+                            self.server.add_receipt = json.loads(result)
+                            self.server.received.set()
+                            self.close_connection = True
+                            return
+                self.send_response(upstream.status)
+                self.send_header("Content-Length", str(len(result)))
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(result)
+            finally:
+                connection.close()
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
+    server.received = threading.Event()
+    server.lock = threading.Lock()
+    server.add_count = 0
+    server.add_receipt = None
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def run(args, root):
+    root = root.resolve()
+    state, downloads, library, config, watch, spool = [
+        root / name for name in ("state", "downloads", "library", "config", "watch", "temporary")
+    ]
+    for directory in (state, downloads, library, config, watch, spool):
+        directory.mkdir()
+    owner_password, indexer_key, nntp_password, nzb_key = [secrets.token_hex(20) for _ in range(4)]
+    for name, value in (("owner-password", owner_password), ("indexer-key", indexer_key), ("nzb-key", nzb_key)):
+        secret = root / name
+        secret.touch(mode=0o600)
+        secret.write_text(value)
+    ports = set()
+    while len(ports) < 4:
+        ports.add(free_port())
+    br_port, nzb_port, fixture_port, nntp_port = sorted(ports)
+    origin = f"http://127.0.0.1:{br_port}"
+    fixture = f"http://127.0.0.1:{fixture_port}"
+    nzb = f"http://127.0.0.1:{nzb_port}"
+    version = subprocess.run([args.nzbfast, "--version"], capture_output=True, text=True, check=True)
+    if version.stdout.strip() != "nzbfast 1.11.0":
+        raise RuntimeError("qualifier requires the published NZBFast v1.11.0 binary")
+
+    (config / "config.json").write_text(json.dumps({"servers": [{
+        "host": "127.0.0.1", "port": nntp_port, "tls": False, "enabled": True,
+        "username": "fixture", "password": nntp_password, "connections": 1, "level": 0,
+    }]}))
+    settings = dict.fromkeys(("auto_rename", "rename_junk", "rename_media_only", "rename_from_nzb",
+        "early_file_publish", "write_through", "heal_auto", "refeed_nzb", "alt_auto_search",
+        "alt_auto_switch", "identity_lookup", "index_enabled", "spot_enabled",
+        "watchlist_external", "update_checks"), False)
+    settings.update(out_dir=str(downloads), watch=str(watch), categories="bonnyread-movies",
+        cat_meta={"bonnyread-movies": {"dir": "bonnyread-movies", "nzb_name": False}},
+        smart_folders=[], library_cats=[], move_completed="", move_completed_cats="",
+        write_through_cats="", pre_queue_script="", script="", dupe_action="pause", dupe_scope="exact",
+        history_keep_count=0, history_keep_secs=0, apikey=nzb_key)
+    (config / "settings.json").write_text(json.dumps(settings))
+    clean = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "XDG_CONFIG_HOME": str(config), "XDG_DATA_HOME": str(state),
+        "XDG_STATE_HOME": str(state), "XDG_CACHE_HOME": str(spool), "TMPDIR": str(spool),
+    }
+    nzenv = dict(clean, NZBFAST_CONFIG=str(config / "config.json"), NZBFAST_APIKEY=nzb_key)
+    command = [args.nzbfast, "serve", "--bind", "127.0.0.1", "--port", str(nzb_port),
+               "--out", str(downloads), "--watch", str(watch)]
+
+    with contextlib.ExitStack() as stack, add_proxy(nzb_port) as proxy:
+        fenv = dict(clean, BONNYREAD_FIXTURE_INDEXER_KEY=indexer_key, BONNYREAD_FIXTURE_NNTP_USER="fixture",
+                    BONNYREAD_FIXTURE_NNTP_PASSWORD=nntp_password)
+        launch(stack, [args.fixture, "-http", f"127.0.0.1:{fixture_port}",
+                       "-nntp", f"127.0.0.1:{nntp_port}", "-origin", fixture], fenv, root / "fixtures.log")
+        def fixture_up():
+            with urllib.request.urlopen(fixture + "/livez", timeout=2) as response:
+                return response.status == 204
+        eventually(fixture_up)
+        daemon = launch(stack, command, nzenv, root / "nzbfast.log")
+        def native(mode, **parameters):
+            query = urllib.parse.urlencode(dict(mode=mode, output="json", **parameters))
+            return request(nzb + "/api?" + query, headers={"X-Api-Key": nzb_key})
+        def nzb_up():
+            return native("version").get("nzbfast") == "1.11.0"
+        eventually(nzb_up)
+        live = native("get_config")["config"]["nzbfast"]
+        if live["out_dir"] != str(downloads) or live["servers"][0]["host"] != "127.0.0.1":
+            raise RuntimeError("NZBFast is outside the expected isolated fixture layout")
+        native("pause")
+
+        benv = dict(clean, BONNYREAD_STATE_DIR=str(state), BONNYREAD_DOWNLOAD_DIR=str(downloads),
+                BONNYREAD_LIBRARY_DIR=str(library), BONNYREAD_INDEXER_URL=fixture,
+                BONNYREAD_INDEXER_KEY_FILE=str(root / "indexer-key"),
+                BONNYREAD_NZBFAST_URL=f"http://127.0.0.1:{proxy.server_port}",
+                BONNYREAD_NZBFAST_KEY_FILE=str(root / "nzb-key"),
+                BOOTSTRAP_OWNER_USERNAME="owner", BOOTSTRAP_OWNER_PASSWORD_FILE=str(root / "owner-password"),
+                BONNYREAD_PUBLIC_ORIGIN=origin, BONNYREAD_LISTEN=f"127.0.0.1:{br_port}")
+        app = launch(stack, [args.bonnyread], benv, root / "bonnyread.log")
+        session = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        def endpoint(suffix, *, data=None, key=None, method=None, status=200):
+            headers = {"Origin": origin}
+            if key:
+                headers["Idempotency-Key"] = key
+            return request(origin + "/api/v1" + suffix, opener=session, data=data,
+                           method=method, headers=headers, status=status)
+        def app_up():
+            return endpoint("/meta")["setupComplete"]
+        eventually(app_up)
+        endpoint("/auth/login", data={"username": "owner", "password": owner_password}, status=204)
+        item = endpoint("/items", data={"metadataId": "fixture:lantern-harbor"}, status=201)
+        search = endpoint("/searches", data={"itemId": item["id"]}, key="qualification-search", status=202)
+        results_path = f"/searches/{search['searchId']}/results"
+        def search_results():
+            return endpoint(results_path)["items"]
+        results = eventually(search_results)
+        accepted = [entry for entry in results if entry["accepted"]]
+        if len(accepted) != 1 or len(results) != 2 or not all(entry["reasons"] for entry in results):
+            raise RuntimeError("release profile returned unexpected verdicts")
+        grab = results_path + "/" + accepted[0]["id"] + "/grab"
+        job = endpoint(grab, method="POST", key="qualification-grab", status=202)
+        if not proxy.received.wait(timeout=20):
+            raise RuntimeError("native NZBFast did not acknowledge the fixture NZB")
+        app.kill()
+        app.wait(timeout=5)
+        marker = job["target"]["id"]
+        if list(library.rglob("*.mp4")):
+            raise RuntimeError("a paused queue row authorized early import")
+        app = launch(stack, [args.bonnyread], benv, root / "bonnyread-restart.log")
+        eventually(app_up)
+        if endpoint(grab, method="POST", key="qualification-grab", status=202) != job:
+            raise RuntimeError("durable grab response changed after process restart")
+        native("resume")
+        def import_finished():
+            return next((row for row in endpoint("/activity")["items"] if row["id"] == marker and row["phase"] == "imported"), None)
+        imported = eventually(import_finished, 155)
+        if imported["clientId"] != proxy.add_receipt["nzo_ids"][0] or proxy.add_count != 1:
+            raise RuntimeError("reconciliation changed the observed client ID or repeated addfile")
+        placed = list(library.rglob("*.mp4"))
+        if len(placed) != 1 or placed[0].read_bytes() != Path(args.media).read_bytes():
+            raise RuntimeError("unexpected imported movie content or placement count")
+        before = placed[0].stat()
+        stop(daemon)
+        daemon = launch(stack, command, nzenv, root / "nzbfast-restart.log")
+        eventually(nzb_up)
+        history = native("history", nzo_ids=imported["clientId"])["history"]["slots"]
+        if len(history) != 1 or history[0]["status"] != "Completed" or history[0]["name"] != marker:
+            raise RuntimeError("native acknowledgement did not survive the graceful NZBFast restart")
+        existing = library / "pre-existing"
+        existing.mkdir()
+        video = existing / placed[0].name
+        shutil.copyfile(placed[0], video)
+        video_before = video.stat()
+        sidecar = existing / "fixture.nfo"
+        sidecar.write_text("unchanged test sidecar")
+        endpoint("/library/reindex", method="POST", key="qualification-reindex", status=202)
+        def reindexed():
+            files = endpoint("/items")["items"][0]["files"]
+            return len(files) == 2 and any(value["source"] == "reindex" for value in files)
+        eventually(reindexed)
+        if placed[0].stat().st_ino != before.st_ino or video.stat().st_mtime_ns != video_before.st_mtime_ns:
+            raise RuntimeError("reindex or reconciliation rewrote a media file")
+        if sidecar.read_text() != "unchanged test sidecar":
+            raise RuntimeError("reindex rewrote the synthetic sidecar")
+        print("Qualified authenticated workflow, native add and lost reply, Bonnyread SIGKILL/restart, exact association, one placement, NZBFast graceful restart, and in-place reindex.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--nzbfast", required=True)
+    parser.add_argument("--bonnyread", required=True)
+    parser.add_argument("--fixture", required=True)
+    parser.add_argument("--media", default="internal/fixture/lantern-harbor.mp4")
+    parser.add_argument("--evidence-dir", type=Path, help="Use an empty new directory to retain process logs and fixture files")
+    opts = parser.parse_args()
+    if opts.evidence_dir:
+        opts.evidence_dir.mkdir(mode=0o700)
+        run(opts, opts.evidence_dir)
+    else:
+        with tempfile.TemporaryDirectory(prefix="bonnyread-nzbfast-") as temporary:
+            run(opts, Path(temporary))

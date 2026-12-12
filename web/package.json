@@ -1,0 +1,29 @@
+{
+  "name": "bonnyread-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "dev": "vite dev",
+    "generate": "openapi-typescript ../api/openapi/first-live.yaml -o src/lib/schema.d.ts",
+    "check": "openapi-typescript ../api/openapi/first-live.yaml -o src/lib/schema.d.ts --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "build": "node scripts/build.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0",
+    "svelte": "5.60.2"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "3.0.11",
+    "@sveltejs/kit": "2.70.4",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/node": "24.19.5",
+    "openapi-typescript": "7.13.0",
+    "playwright-core": "1.66.0",
+    "svelte-check": "4.8.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}

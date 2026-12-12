@@ -1,0 +1,259 @@
+// Package nzbfast implements the native HTTP contract of NZBFast v1.11.0.
+package nzbfast
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+const (
+	Version     = "1.11.0"
+	Category    = "bonnyread-movies"
+	maxNZB      = 8 << 20
+	maxResponse = 8 << 20
+)
+
+var (
+	ErrRejected  = errors.New("NZBFast rejected the add")
+	ErrUncertain = errors.New("NZBFast add outcome is unknown")
+)
+
+type Client struct {
+	endpoint *url.URL
+	key      string
+	http     *http.Client
+}
+
+func New(origin, key string) (*Client, error) {
+	base, err := url.Parse(origin)
+	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" ||
+		base.User != nil || base.RawQuery != "" || base.Fragment != "" || key == "" {
+		return nil, errors.New("invalid NZBFast origin or credential")
+	}
+	return &Client{
+		endpoint: base.JoinPath("api"), key: key,
+		http: &http.Client{
+			Timeout: 10 * time.Second,
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+	}, nil
+}
+
+type AddReceipt struct {
+	ClientID string
+	Held     bool
+}
+
+func validMarker(marker string) bool {
+	id, err := uuid.Parse(marker)
+	return err == nil && id != uuid.Nil && id.String() == marker
+}
+
+// Add sends one addfile request. The workflow authorizes it only after it
+// persists a new submission intent. ErrUncertain requires observation only.
+func (client *Client) Add(ctx context.Context, marker string, nzb []byte) (AddReceipt, error) {
+	if !validMarker(marker) || len(nzb) == 0 || len(nzb) > maxNZB {
+		return AddReceipt{}, ErrRejected
+	}
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	file, err := form.CreateFormFile("nzbfile", marker+".nzb")
+	if err != nil {
+		return AddReceipt{}, err
+	}
+	if _, err := file.Write(nzb); err != nil {
+		return AddReceipt{}, err
+	}
+	if err := form.Close(); err != nil {
+		return AddReceipt{}, err
+	}
+	params := url.Values{
+		"mode": {"addfile"}, "nzbname": {marker}, "cat": {Category},
+		"priority": {"0"}, "pp": {"3"}, "script": {"None"},
+	}
+	var result struct {
+		Status *bool     `json:"status"`
+		IDs    []string  `json:"nzo_ids"`
+		Held   *[]string `json:"held"`
+	}
+	if err := client.request(ctx, http.MethodPost, params, form.FormDataContentType(), &body, &result); err != nil {
+		return AddReceipt{}, fmt.Errorf("%w: %v", ErrUncertain, err)
+	}
+	switch {
+	case result.Status == nil:
+		return AddReceipt{}, ErrUncertain
+	case !*result.Status:
+		return AddReceipt{}, ErrRejected
+	case len(result.IDs) != 1 || result.IDs[0] == "" || result.Held == nil:
+		return AddReceipt{}, ErrUncertain
+	case len(*result.Held) == 1 && (*result.Held)[0] == result.IDs[0]:
+		return AddReceipt{ClientID: result.IDs[0], Held: true}, nil
+	case len(*result.Held) == 0:
+		return AddReceipt{ClientID: result.IDs[0]}, nil
+	default:
+		return AddReceipt{}, ErrUncertain
+	}
+}
+
+func (client *Client) request(ctx context.Context, method string, query url.Values, contentType string, body io.Reader, dst any) error {
+	endpoint := *client.endpoint
+	query.Set("output", "json")
+	endpoint.RawQuery = query.Encode()
+	req, err := http.NewRequestWithContext(ctx, method, endpoint.String(), body)
+	if err != nil {
+		return errors.New("could not build NZBFast request")
+	}
+	req.Header.Set("X-Api-Key", client.key)
+	req.Header.Set("User-Agent", "bonnyread/0.1.0")
+	req.Header.Set("Accept", "application/json")
+	if query.Get("mode") == "addfile" {
+		req.GetBody = nil
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	response, err := client.http.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("NZBFast request failed")
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("NZBFast HTTP status %d", response.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponse+1))
+	if err != nil || len(data) > maxResponse {
+		return errors.New("could not read bounded NZBFast response")
+	}
+	if err := json.Unmarshal(data, dst); err != nil {
+		return errors.New("invalid NZBFast JSON response")
+	}
+	return nil
+}
+
+func (client *Client) CheckVersion(ctx context.Context) error {
+	var result struct {
+		Version string `json:"nzbfast"`
+	}
+	if err := client.request(ctx, http.MethodGet, url.Values{"mode": {"version"}}, "", nil, &result); err != nil {
+		return err
+	}
+	if result.Version != Version {
+		return errors.New("NZBFast version differs from the qualified version")
+	}
+	return nil
+}
+
+type Row struct {
+	ID               string          `json:"nzo_id"`
+	Name             string          `json:"name"`
+	Filename         string          `json:"filename"`
+	Status           string          `json:"status"`
+	HeldFor          string          `json:"held_for"`
+	Storage          *string         `json:"storage"`
+	MovePending      *bool           `json:"move_pending"`
+	MoveFailed       *string         `json:"move_failed"`
+	MoveSplit        *string         `json:"move_split"`
+	PasswordRequired *bool           `json:"password_required"`
+	UnpackBlockedBy  *string         `json:"unpack_blocked_by"`
+	RetryAt          json.RawMessage `json:"auto_retry_at"`
+}
+
+type snapshot struct {
+	Slots   *[]Row `json:"slots"`
+	Matched *int   `json:"noofslots"`
+	Total   *int   `json:"noofslots_total"`
+}
+
+func (snapshot *snapshot) rows(fullQueue bool) ([]Row, error) {
+	if snapshot == nil || snapshot.Slots == nil || snapshot.Matched == nil ||
+		len(*snapshot.Slots) != *snapshot.Matched {
+		return nil, errors.New("incomplete NZBFast observation")
+	}
+	if fullQueue && (snapshot.Total == nil || *snapshot.Matched != *snapshot.Total) {
+		return nil, errors.New("partial NZBFast queue")
+	}
+	ids := make(map[string]bool, len(*snapshot.Slots))
+	for i := range *snapshot.Slots {
+		row := &(*snapshot.Slots)[i]
+		if fullQueue && row.Filename != "" {
+			if row.Name != "" && row.Name != row.Filename {
+				return nil, errors.New("conflicting NZBFast queue names")
+			}
+			row.Name = row.Filename
+		}
+		if row.ID == "" || row.Name == "" || row.Status == "" || ids[row.ID] {
+			return nil, errors.New("ambiguous NZBFast row identity")
+		}
+		ids[row.ID] = true
+	}
+	return *snapshot.Slots, nil
+}
+
+func (client *Client) Observe(ctx context.Context, marker, knownID string) (Observation, error) {
+	if !validMarker(marker) {
+		return Observation{}, errors.New("invalid download marker")
+	}
+	var queued struct {
+		Queue *snapshot `json:"queue"`
+	}
+	queueParams := url.Values{"mode": {"queue"}, "limit": {"500"}}
+	if err := client.request(ctx, http.MethodGet, queueParams, "", nil, &queued); err != nil {
+		return Observation{}, err
+	}
+	queue, err := queued.Queue.rows(true)
+	if err != nil {
+		return Observation{}, err
+	}
+	params := url.Values{"mode": {"history"}, "search": {marker}, "limit": {"500"}}
+	history, err := client.history(ctx, http.MethodGet, params, nil)
+	if err != nil {
+		return Observation{}, err
+	}
+	if knownID != "" {
+		data, err := json.Marshal(map[string]string{"nzo_ids": knownID})
+		if err != nil {
+			return Observation{}, err
+		}
+		targeted, err := client.history(ctx, http.MethodPost, url.Values{"mode": {"history"}}, bytes.NewReader(data))
+		if err != nil {
+			return Observation{}, err
+		}
+		history = append(history, targeted...)
+	}
+	return Reconcile(marker, knownID, queue, history), nil
+}
+
+func (client *Client) history(ctx context.Context, method string, params url.Values, body io.Reader) ([]Row, error) {
+	var result struct {
+		History *snapshot `json:"history"`
+	}
+	content := ""
+	if body != nil {
+		content = "application/json"
+	}
+	if err := client.request(ctx, method, params, content, body, &result); err != nil {
+		return nil, err
+	}
+	return result.History.rows(false)
+}
+
+func retryPending(row Row) bool {
+	value := strings.TrimSpace(string(row.RetryAt))
+	return value != "" && value != "null"
+}

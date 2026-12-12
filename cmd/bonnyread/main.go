@@ -1,0 +1,150 @@
+// Command bonnyread runs the single-replica first-live movie workflow.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"path"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/app"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/web"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil {
+		slog.Error("Bonnyread stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string) error {
+	if len(args) > 0 {
+		if len(args) != 2 || args[0] != "backup" {
+			return errors.New("usage: bonnyread [backup DESTINATION]")
+		}
+		state, err := storage.Open(ctx, stateDirectory())
+		if err != nil {
+			return err
+		}
+		defer state.Close()
+		return state.Backup(ctx, args[1])
+	}
+
+	publicOrigin := environment("BONNYREAD_PUBLIC_ORIGIN", "http://127.0.0.1:7979")
+	base, err := basePath(os.Getenv("BASE_URL"))
+	if err != nil {
+		return err
+	}
+	indexerKey, err := readSecret("BONNYREAD_INDEXER_KEY_FILE")
+	if err != nil {
+		return err
+	}
+	nzbKey, err := readSecret("BONNYREAD_NZBFAST_KEY_FILE")
+	if err != nil {
+		return err
+	}
+	config := app.Config{
+		StateDir: stateDirectory(), DownloadDir: os.Getenv("BONNYREAD_DOWNLOAD_DIR"), LibraryDir: os.Getenv("BONNYREAD_LIBRARY_DIR"),
+		IndexerOrigin: os.Getenv("BONNYREAD_INDEXER_URL"), IndexerKey: indexerKey,
+		NZBFastOrigin: os.Getenv("BONNYREAD_NZBFAST_URL"), NZBFastKey: nzbKey,
+		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),
+	}
+	setup, cancelSetup := context.WithTimeout(ctx, 25*time.Second)
+	core, err := app.Open(setup, config)
+	cancelSetup()
+	if err != nil {
+		return err
+	}
+	defer core.Close()
+	api, err := httpapi.New(core, publicOrigin)
+	if err != nil {
+		return err
+	}
+	browser, err := web.Handler(base)
+	if err != nil {
+		return err
+	}
+	surface := http.NewServeMux()
+	surface.Handle("/api/v1/", api)
+	surface.Handle("/livez", api)
+	surface.Handle("/readyz", api)
+	surface.Handle("/", browser)
+	var handler http.Handler = surface
+	if base != "" {
+		mux := http.NewServeMux()
+		mux.Handle("/livez", api)
+		mux.Handle("/readyz", api)
+		mux.Handle(base+"/", http.StripPrefix(base, httpapi.AtMount(surface, base)))
+		handler = mux
+	}
+	if err := core.Start(ctx); err != nil {
+		return err
+	}
+	server := &http.Server{
+		Addr: environment("BONNYREAD_LISTEN", "127.0.0.1:7979"), Handler: handler,
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
+	}
+	done := make(chan error, 1)
+	go func() { done <- server.ListenAndServe() }()
+	slog.Info("Bonnyread ready", "address", server.Addr)
+	select {
+	case err := <-done:
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return errors.Join(err, core.Stop(shutdown))
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		// Closing client connections also releases live SSE handlers.
+		return errors.Join(server.Close(), core.Stop(shutdown))
+	}
+}
+
+func stateDirectory() string {
+	return environment("BONNYREAD_STATE_DIR", "./state")
+}
+
+func environment(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func readSecret(name string) (string, error) {
+	target := os.Getenv(name)
+	value, err := os.ReadFile(target)
+	if err != nil || len(value) == 0 || len(value) > 4096 {
+		return "", fmt.Errorf("cannot read %s", name)
+	}
+	return strings.TrimRight(string(value), "\r\n"), nil
+}
+
+func basePath(raw string) (string, error) {
+	if raw == "" || raw == "/" {
+		return "", nil
+	}
+	base := strings.TrimSuffix(raw, "/")
+	if !strings.HasPrefix(base, "/") || path.Clean(base) != base || strings.HasPrefix(base, "//") {
+		return "", errors.New("BASE_URL must be a normalized path")
+	}
+	for _, segment := range strings.Split(strings.TrimPrefix(base, "/"), "/") {
+		if url.PathEscape(segment) != segment || strings.ContainsAny(segment, "\"'<>;&:?#") {
+			return "", errors.New("BASE_URL contains an unsupported character")
+		}
+	}
+	return base, nil
+}

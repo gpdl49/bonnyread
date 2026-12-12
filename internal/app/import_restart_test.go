@@ -1,0 +1,173 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/fixture"
+	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+)
+
+type interruptedPlacement struct{ mediaRoots }
+
+func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.Effect) error {
+	if err := roots.mediaRoots.Commit(ctx, effect); err != nil {
+		return err
+	}
+	return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+}
+
+func TestHardRestartAfterImportPublication(t *testing.T) {
+	if childConfig := os.Getenv("BONNYREAD_IMPORT_TEST_CHILD_CONFIG"); childConfig != "" {
+		importCrashChild(t, childConfig)
+		return
+	}
+	if os.Getenv("BONNYREAD_TEST_PROCESS_REPLAY") == "" {
+		t.Skip("set BONNYREAD_TEST_PROCESS_REPLAY=1 to exercise River's real rescue interval")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := Config{
+		StateDir: filepath.Join(root, "state"), DownloadDir: filepath.Join(root, "download"), LibraryDir: filepath.Join(root, "library"),
+		IndexerOrigin: "http://127.0.0.1:1", IndexerKey: "fixture-indexer",
+		NZBFastOrigin: "http://127.0.0.1:1", NZBFastKey: "fixture-downloader",
+		OwnerName: "fixture-owner", OwnerPasswordFile: filepath.Join(root, "owner"),
+	}
+	if err := os.WriteFile(config.OwnerPasswordFile, []byte("fixture testing password"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const marker = "018f29b0-7a50-7afe-aada-7a1bee152001"
+	storage := filepath.Join(config.DownloadDir, nzbfast.Category, marker)
+	for _, dir := range []string{storage, config.LibraryDir} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	payload, err := os.ReadFile("../fixture/lantern-harbor.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(storage, fixture.MediaName), payload, 0644); err != nil {
+		t.Fatal(err)
+	}
+	app, err := Open(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var effect placement.Effect
+	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		movie, err := tx.Catalog.Movie.Create().SetMetadataID("fixture:lantern-harbor").SetTitle(fixture.MovieTitle).
+			SetYear(fixture.MovieYear).SetSlot(Slot).Save(ctx)
+		if err != nil {
+			return err
+		}
+		effect, err = (attempt{app: app}).planImport(ctx, marker, movie, storage)
+		if err != nil {
+			return err
+		}
+		err = tx.Catalog.Download.Create().SetID(marker).SetPhase(download.PhaseImporting).
+			SetMovieID(movie.ID).SetReleaseTitle(fixture.AcceptedTitle).SetReleaseID(fixture.AcceptedGUID).
+			SetClientID("NZB-test").SetAddIntent(true).SetNzbURL("http://127.0.0.1:1/example").
+			SetLibraryPath(effect.Destination).SetSourcePath(effect.Source).
+			SetSha256(effect.Fingerprint.SHA256).SetSizeBytes(effect.Fingerprint.Size).Exec(ctx)
+		if err != nil {
+			return err
+		}
+		_, err = app.enqueue(ctx, tx, workArgs{Action: "import", MovieID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Close(); err != nil {
+		t.Fatal(err)
+	}
+	configData, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(root, "config.json")
+	if err := os.WriteFile(configPath, configData, 0600); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestHardRestartAfterImportPublication$")
+	command.Env = append(os.Environ(), "BONNYREAD_IMPORT_TEST_CHILD_CONFIG="+configPath)
+	output, err := command.CombinedOutput()
+	var exited *exec.ExitError
+	if !errors.As(err, &exited) || exited.ProcessState.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+		t.Fatalf("import subprocess result: %v (%s)", err, output)
+	}
+	target := filepath.Join(config.LibraryDir, effect.Destination)
+	published, err := os.Stat(target)
+	if err != nil {
+		t.Fatalf("file not published before interruption: %v", err)
+	}
+	restored, err := Open(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	count, err := restored.store.Catalog.MediaFile.Query().Count(ctx)
+	if err != nil || count != 0 {
+		t.Fatalf("unexpected catalog commit before restart: %d %v", count, err)
+	}
+	if err := restored.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = restored.Stop(shutdown)
+	}()
+	waitUntil(t, ctx, func() bool {
+		row, err := restored.store.Catalog.Download.Get(ctx, marker)
+		return err == nil && row.Phase == download.PhaseImported
+	})
+	replayed, err := os.Stat(target)
+	if err != nil || !os.SameFile(published, replayed) {
+		t.Fatalf("recovery changed the published inode: %v", err)
+	}
+	files, err := restored.store.Catalog.MediaFile.Query().All(ctx)
+	if err != nil || len(files) != 1 || files[0].Path != effect.Destination {
+		t.Fatalf("recovery file catalog: %v %v", files, err)
+	}
+}
+
+func importCrashChild(t *testing.T, path string) {
+	t.Helper()
+	ctx := context.Background()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config Config
+	if err := json.Unmarshal(raw, &config); err != nil {
+		t.Fatal(err)
+	}
+	app, err := Open(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.files = interruptedPlacement{app.files}
+	if err := app.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// The queued import uses the real filesystem placement before the test
+	// wrapper kills this process, leaving the River claim in flight.
+	time.Sleep(20 * time.Second)
+	t.Fatal("import did not publish before the subprocess timeout")
+}
