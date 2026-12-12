@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 )
 
 type LoginSession struct {
@@ -14,6 +16,8 @@ type LoginSession struct {
 
 type Call struct {
 	Operation      string
+	Adoption       *gen.LibraryAdoptionConfirmation
+	SettingsSource gen.SettingsSource
 	MetadataID     string
 	ItemID         string
 	SearchID       string

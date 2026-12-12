@@ -164,10 +164,56 @@ func (e JobEventType) Valid() bool {
 	}
 }
 
+// Defines values for LibraryAdoptionCandidateMatch.
+const (
+	Ambiguous  LibraryAdoptionCandidateMatch = "ambiguous"
+	ExternalId LibraryAdoptionCandidateMatch = "external_id"
+	TitleOnly  LibraryAdoptionCandidateMatch = "title_only"
+	Unmatched  LibraryAdoptionCandidateMatch = "unmatched"
+)
+
+// Valid indicates whether the value is a known member of the LibraryAdoptionCandidateMatch enum.
+func (e LibraryAdoptionCandidateMatch) Valid() bool {
+	switch e {
+	case Ambiguous:
+		return true
+	case ExternalId:
+		return true
+	case TitleOnly:
+		return true
+	case Unmatched:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LibraryExtraKind.
+const (
+	Image    LibraryExtraKind = "image"
+	Nfo      LibraryExtraKind = "nfo"
+	Subtitle LibraryExtraKind = "subtitle"
+)
+
+// Valid indicates whether the value is a known member of the LibraryExtraKind enum.
+func (e LibraryExtraKind) Valid() bool {
+	switch e {
+	case Image:
+		return true
+	case Nfo:
+		return true
+	case Subtitle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MediaFileSource.
 const (
-	Import  MediaFileSource = "import"
-	Reindex MediaFileSource = "reindex"
+	Import        MediaFileSource = "import"
+	LibraryImport MediaFileSource = "library_import"
+	Reindex       MediaFileSource = "reindex"
 )
 
 // Valid indicates whether the value is a known member of the MediaFileSource enum.
@@ -175,7 +221,24 @@ func (e MediaFileSource) Valid() bool {
 	switch e {
 	case Import:
 		return true
+	case LibraryImport:
+		return true
 	case Reindex:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MediaFileTransfer.
+const (
+	InPlace MediaFileTransfer = "in_place"
+)
+
+// Valid indicates whether the value is a known member of the MediaFileTransfer enum.
+func (e MediaFileTransfer) Valid() bool {
+	switch e {
+	case InPlace:
 		return true
 	default:
 		return false
@@ -214,8 +277,11 @@ const (
 	RateLimited             ProblemCode = "rate_limited"
 	ReleaseRejected         ProblemCode = "release_rejected"
 	SearchExpired           ProblemCode = "search_expired"
+	SourceUnavailable       ProblemCode = "source_unavailable"
 	TitleExists             ProblemCode = "title_exists"
 	Unauthenticated         ProblemCode = "unauthenticated"
+	UnsupportedVersion      ProblemCode = "unsupported_version"
+	UpstreamAuthFailed      ProblemCode = "upstream_auth_failed"
 	ValidationFailed        ProblemCode = "validation_failed"
 )
 
@@ -252,9 +318,15 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case SearchExpired:
 		return true
+	case SourceUnavailable:
+		return true
 	case TitleExists:
 		return true
 	case Unauthenticated:
+		return true
+	case UnsupportedVersion:
+		return true
+	case UpstreamAuthFailed:
 		return true
 	case ValidationFailed:
 		return true
@@ -329,6 +401,45 @@ func (e ResourceChangedEventType) Valid() bool {
 	}
 }
 
+// Defines values for SettingsPreviewFieldStatus.
+const (
+	Manual      SettingsPreviewFieldStatus = "manual"
+	Mapped      SettingsPreviewFieldStatus = "mapped"
+	Unsupported SettingsPreviewFieldStatus = "unsupported"
+)
+
+// Valid indicates whether the value is a known member of the SettingsPreviewFieldStatus enum.
+func (e SettingsPreviewFieldStatus) Valid() bool {
+	switch e {
+	case Manual:
+		return true
+	case Mapped:
+		return true
+	case Unsupported:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettingsSource.
+const (
+	Radarr SettingsSource = "radarr"
+	Sonarr SettingsSource = "sonarr"
+)
+
+// Valid indicates whether the value is a known member of the SettingsSource enum.
+func (e SettingsSource) Valid() bool {
+	switch e {
+	case Radarr:
+		return true
+	case Sonarr:
+		return true
+	default:
+		return false
+	}
+}
+
 // Download defines model for Download.
 type Download struct {
 	ClientId *string `json:"clientId,omitempty"`
@@ -378,6 +489,7 @@ type Item struct {
 	Id        string      `json:"id"`
 	Monitored bool        `json:"monitored"`
 	Slot      string      `json:"slot"`
+	SlotPath  *string     `json:"slotPath,omitempty"`
 	Title     string      `json:"title"`
 	Year      int         `json:"year"`
 }
@@ -434,6 +546,56 @@ type JobEventState string
 // JobEventType defines model for JobEvent.Type.
 type JobEventType string
 
+// LibraryAdoptionCandidate defines model for LibraryAdoptionCandidate.
+type LibraryAdoptionCandidate struct {
+	Extras []LibraryExtra `json:"extras"`
+
+	// Id Opaque candidate identifier bound to the reviewed file and its metadata.
+	Id         string                        `json:"id"`
+	Match      LibraryAdoptionCandidateMatch `json:"match"`
+	MetadataId *string                       `json:"metadataId,omitempty"`
+
+	// Path Movie file path relative to its configured read-only root.
+	Path      string `json:"path"`
+	RootId    string `json:"rootId"`
+	SizeBytes int64  `json:"sizeBytes"`
+	Slot      string `json:"slot"`
+	Title     string `json:"title"`
+	Year      int    `json:"year"`
+}
+
+// LibraryAdoptionCandidateMatch defines model for LibraryAdoptionCandidate.Match.
+type LibraryAdoptionCandidateMatch string
+
+// LibraryAdoptionConfirmation defines model for LibraryAdoptionConfirmation.
+type LibraryAdoptionConfirmation struct {
+	CandidateId string  `json:"candidateId"`
+	MetadataId  *string `json:"metadataId,omitempty"`
+	Slot        string  `json:"slot"`
+	Title       string  `json:"title"`
+	Year        int     `json:"year"`
+}
+
+// LibraryAdoptionScan defines model for LibraryAdoptionScan.
+type LibraryAdoptionScan struct {
+	Candidates []LibraryAdoptionCandidate `json:"candidates"`
+	Issues     []struct {
+		Code   string `json:"code"`
+		Path   string `json:"path"`
+		RootId string `json:"rootId"`
+	} `json:"issues"`
+}
+
+// LibraryExtra defines model for LibraryExtra.
+type LibraryExtra struct {
+	Kind    LibraryExtraKind `json:"kind"`
+	Managed bool             `json:"managed"`
+	Path    string           `json:"path"`
+}
+
+// LibraryExtraKind defines model for LibraryExtra.Kind.
+type LibraryExtraKind string
+
 // Login defines model for Login.
 type Login struct {
 	Password *string `json:"password,omitempty"`
@@ -442,14 +604,21 @@ type Login struct {
 
 // MediaFile defines model for MediaFile.
 type MediaFile struct {
+	Extras *[]LibraryExtra `json:"extras,omitempty"`
+
 	// Path Relative to the configured library root.
-	Path      string          `json:"path"`
-	SizeBytes int64           `json:"sizeBytes"`
-	Source    MediaFileSource `json:"source"`
+	Path      string             `json:"path"`
+	RootId    *string            `json:"rootId,omitempty"`
+	SizeBytes int64              `json:"sizeBytes"`
+	Source    MediaFileSource    `json:"source"`
+	Transfer  *MediaFileTransfer `json:"transfer,omitempty"`
 }
 
 // MediaFileSource defines model for MediaFile.Source.
 type MediaFileSource string
+
+// MediaFileTransfer defines model for MediaFile.Transfer.
+type MediaFileTransfer string
 
 // Meta defines model for Meta.
 type Meta struct {
@@ -534,6 +703,38 @@ type SearchResults struct {
 	NextCursor nullable.Nullable[string] `json:"nextCursor"`
 }
 
+// SettingsPreview defines model for SettingsPreview.
+type SettingsPreview struct {
+	Fields []SettingsPreviewField `json:"fields"`
+	Issues []struct {
+		Code     string `json:"code"`
+		Endpoint string `json:"endpoint"`
+	} `json:"issues"`
+	Source  SettingsSource `json:"source"`
+	Version string         `json:"version"`
+}
+
+// SettingsPreviewField defines model for SettingsPreviewField.
+type SettingsPreviewField struct {
+	// Endpoint Allowlisted upstream API path.
+	Endpoint string `json:"endpoint"`
+
+	// Field Upstream field path identifying the value within an endpoint.
+	Field              string                     `json:"field"`
+	RequiresCredential *bool                      `json:"requiresCredential,omitempty"`
+	Status             SettingsPreviewFieldStatus `json:"status"`
+	Target             *string                    `json:"target,omitempty"`
+
+	// Value Sanitized display value.
+	Value *string `json:"value,omitempty"`
+}
+
+// SettingsPreviewFieldStatus defines model for SettingsPreviewField.Status.
+type SettingsPreviewFieldStatus string
+
+// SettingsSource defines model for SettingsSource.
+type SettingsSource string
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -599,6 +800,9 @@ type LoginJSONRequestBody = Login
 
 // MonitorMovieJSONRequestBody defines body for MonitorMovie for application/json ContentType.
 type MonitorMovieJSONRequestBody = MonitorMovie
+
+// ConfirmLibraryAdoptionJSONRequestBody defines body for ConfirmLibraryAdoption for application/json ContentType.
+type ConfirmLibraryAdoptionJSONRequestBody = LibraryAdoptionConfirmation
 
 // CreateSearchJSONRequestBody defines body for CreateSearch for application/json ContentType.
 type CreateSearchJSONRequestBody = ItemTarget
@@ -796,6 +1000,12 @@ type ServerInterface interface {
 	// GetJob Get a job
 	// (GET /api/v1/jobs/{jobId})
 	GetJob(w http.ResponseWriter, r *http.Request, jobId string)
+	// ConfirmLibraryAdoption Confirm an item and slot and register its files in place
+	// (POST /api/v1/library/adoption/confirm)
+	ConfirmLibraryAdoption(w http.ResponseWriter, r *http.Request)
+	// ScanLibraryAdoption Review candidates from the configured read-only movie roots
+	// (POST /api/v1/library/adoption/scan)
+	ScanLibraryAdoption(w http.ResponseWriter, r *http.Request)
 	// ReindexLibrary Reindex the fixture movie library
 	// (POST /api/v1/library/reindex)
 	ReindexLibrary(w http.ResponseWriter, r *http.Request, params ReindexLibraryParams)
@@ -811,6 +1021,9 @@ type ServerInterface interface {
 	// GrabRelease Grab an accepted release
 	// (POST /api/v1/searches/{searchId}/results/{resultId}/grab)
 	GrabRelease(w http.ResponseWriter, r *http.Request, searchId openapi_types.UUID, resultId string, params GrabReleaseParams)
+	// PreviewSettings Preview settings from a configured Radarr or Sonarr origin
+	// (GET /api/v1/settings/preview/{source})
+	PreviewSettings(w http.ResponseWriter, r *http.Request, source SettingsSource)
 	// Live Check service liveness
 	// (GET /livez)
 	Live(w http.ResponseWriter, r *http.Request)
@@ -1055,6 +1268,34 @@ func (siw *ServerInterfaceWrapper) GetJob(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// ConfirmLibraryAdoption operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmLibraryAdoption(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmLibraryAdoption(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScanLibraryAdoption operation middleware
+func (siw *ServerInterfaceWrapper) ScanLibraryAdoption(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanLibraryAdoption(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReindexLibrary operation middleware
 func (siw *ServerInterfaceWrapper) ReindexLibrary(w http.ResponseWriter, r *http.Request) {
 
@@ -1290,6 +1531,32 @@ func (siw *ServerInterfaceWrapper) GrabRelease(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewSettings operation middleware
+func (siw *ServerInterfaceWrapper) PreviewSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var source SettingsSource
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &source, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewSettings(w, r, source)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Live operation middleware
 func (siw *ServerInterfaceWrapper) Live(w http.ResponseWriter, r *http.Request) {
 
@@ -1451,6 +1718,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/jobs/{jobId}", wrapper.GetJob)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/activity", wrapper.ListDownloads)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/events", wrapper.StreamEvents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library/adoption/scan", wrapper.ScanLibraryAdoption)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library/adoption/confirm", wrapper.ConfirmLibraryAdoption)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/preview/{source}", wrapper.PreviewSettings)
 
 	return m
 }
@@ -1752,6 +2022,83 @@ type GetJobdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetJobdefaultApplicationProblemPlusJSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmLibraryAdoptionRequestObject struct {
+	Body *ConfirmLibraryAdoptionJSONRequestBody
+}
+
+type ConfirmLibraryAdoptionResponseObject interface {
+	VisitConfirmLibraryAdoptionResponse(w http.ResponseWriter) error
+}
+
+type ConfirmLibraryAdoption200JSONResponse Item
+
+func (response ConfirmLibraryAdoption200JSONResponse) VisitConfirmLibraryAdoptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmLibraryAdoptiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConfirmLibraryAdoptiondefaultApplicationProblemPlusJSONResponse) VisitConfirmLibraryAdoptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanLibraryAdoptionRequestObject struct {
+}
+
+type ScanLibraryAdoptionResponseObject interface {
+	VisitScanLibraryAdoptionResponse(w http.ResponseWriter) error
+}
+
+type ScanLibraryAdoption200JSONResponse LibraryAdoptionScan
+
+func (response ScanLibraryAdoption200JSONResponse) VisitScanLibraryAdoptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanLibraryAdoptiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ScanLibraryAdoptiondefaultApplicationProblemPlusJSONResponse) VisitScanLibraryAdoptionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2093,6 +2440,45 @@ func (response GrabReleasedefaultApplicationProblemPlusJSONResponse) VisitGrabRe
 	return err
 }
 
+type PreviewSettingsRequestObject struct {
+	Source SettingsSource `json:"source"`
+}
+
+type PreviewSettingsResponseObject interface {
+	VisitPreviewSettingsResponse(w http.ResponseWriter) error
+}
+
+type PreviewSettings200JSONResponse SettingsPreview
+
+func (response PreviewSettings200JSONResponse) VisitPreviewSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PreviewSettingsdefaultApplicationProblemPlusJSONResponse) VisitPreviewSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LiveRequestObject struct {
 }
 
@@ -2177,6 +2563,12 @@ type StrictServerInterface interface {
 	// GetJob Get a job
 	// (GET /api/v1/jobs/{jobId})
 	GetJob(ctx context.Context, request GetJobRequestObject) (GetJobResponseObject, error)
+	// ConfirmLibraryAdoption Confirm an item and slot and register its files in place
+	// (POST /api/v1/library/adoption/confirm)
+	ConfirmLibraryAdoption(ctx context.Context, request ConfirmLibraryAdoptionRequestObject) (ConfirmLibraryAdoptionResponseObject, error)
+	// ScanLibraryAdoption Review candidates from the configured read-only movie roots
+	// (POST /api/v1/library/adoption/scan)
+	ScanLibraryAdoption(ctx context.Context, request ScanLibraryAdoptionRequestObject) (ScanLibraryAdoptionResponseObject, error)
 	// ReindexLibrary Reindex the fixture movie library
 	// (POST /api/v1/library/reindex)
 	ReindexLibrary(ctx context.Context, request ReindexLibraryRequestObject) (ReindexLibraryResponseObject, error)
@@ -2192,6 +2584,9 @@ type StrictServerInterface interface {
 	// GrabRelease Grab an accepted release
 	// (POST /api/v1/searches/{searchId}/results/{resultId}/grab)
 	GrabRelease(ctx context.Context, request GrabReleaseRequestObject) (GrabReleaseResponseObject, error)
+	// PreviewSettings Preview settings from a configured Radarr or Sonarr origin
+	// (GET /api/v1/settings/preview/{source})
+	PreviewSettings(ctx context.Context, request PreviewSettingsRequestObject) (PreviewSettingsResponseObject, error)
 	// Live Check service liveness
 	// (GET /livez)
 	Live(ctx context.Context, request LiveRequestObject) (LiveResponseObject, error)
@@ -2410,6 +2805,61 @@ func (sh *strictHandler) GetJob(w http.ResponseWriter, r *http.Request, jobId st
 	}
 }
 
+// ConfirmLibraryAdoption operation middleware
+func (sh *strictHandler) ConfirmLibraryAdoption(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmLibraryAdoptionRequestObject
+
+	var body ConfirmLibraryAdoptionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmLibraryAdoption(ctx, request.(ConfirmLibraryAdoptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmLibraryAdoption")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmLibraryAdoptionResponseObject); ok {
+		if err := validResponse.VisitConfirmLibraryAdoptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ScanLibraryAdoption operation middleware
+func (sh *strictHandler) ScanLibraryAdoption(w http.ResponseWriter, r *http.Request) {
+	var request ScanLibraryAdoptionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ScanLibraryAdoption(ctx, request.(ScanLibraryAdoptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ScanLibraryAdoption")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ScanLibraryAdoptionResponseObject); ok {
+		if err := validResponse.VisitScanLibraryAdoptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReindexLibrary operation middleware
 func (sh *strictHandler) ReindexLibrary(w http.ResponseWriter, r *http.Request, params ReindexLibraryParams) {
 	var request ReindexLibraryRequestObject
@@ -2548,6 +2998,32 @@ func (sh *strictHandler) GrabRelease(w http.ResponseWriter, r *http.Request, sea
 	}
 }
 
+// PreviewSettings operation middleware
+func (sh *strictHandler) PreviewSettings(w http.ResponseWriter, r *http.Request, source SettingsSource) {
+	var request PreviewSettingsRequestObject
+
+	request.Source = source
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewSettings(ctx, request.(PreviewSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewSettingsResponseObject); ok {
+		if err := validResponse.VisitPreviewSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Live operation middleware
 func (sh *strictHandler) Live(w http.ResponseWriter, r *http.Request) {
 	var request LiveRequestObject
@@ -2601,55 +3077,69 @@ func (sh *strictHandler) Ready(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"blG1XHbslLlRJZ3RKf43jf8fAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

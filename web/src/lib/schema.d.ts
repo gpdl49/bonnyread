@@ -216,10 +216,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/adoption/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review candidates from the configured read-only movie roots */
+        post: operations["scanLibraryAdoption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/adoption/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm an item and slot and register its files in place */
+        post: operations["confirmLibraryAdoption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/preview/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview settings from a configured Radarr or Sonarr origin */
+        get: operations["previewSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        LibraryAdoptionScan: {
+            candidates: components["schemas"]["LibraryAdoptionCandidate"][];
+            issues: {
+                rootId: string;
+                path: string;
+                code: string;
+            }[];
+        };
+        LibraryAdoptionCandidate: {
+            /** @description Opaque candidate identifier bound to the reviewed file and its metadata. */
+            id: string;
+            rootId: string;
+            /** @description Movie file path relative to its configured read-only root. */
+            path: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            title: string;
+            year: number;
+            slot: string;
+            metadataId?: string;
+            /** @enum {string} */
+            match: "external_id" | "title_only" | "ambiguous" | "unmatched";
+            extras: components["schemas"]["LibraryExtra"][];
+        };
+        LibraryExtra: {
+            path: string;
+            /** @enum {string} */
+            kind: "subtitle" | "nfo" | "image";
+            managed: boolean;
+        };
+        LibraryAdoptionConfirmation: {
+            candidateId: string;
+            title: string;
+            year: number;
+            slot: string;
+            metadataId?: string;
+        };
+        /** @enum {string} */
+        SettingsSource: "radarr" | "sonarr";
+        SettingsPreview: {
+            source: components["schemas"]["SettingsSource"];
+            version: string;
+            fields: components["schemas"]["SettingsPreviewField"][];
+            issues: {
+                endpoint: string;
+                code: string;
+            }[];
+        };
+        SettingsPreviewField: {
+            /** @description Allowlisted upstream API path. */
+            endpoint: string;
+            /** @description Upstream field path identifying the value within an endpoint. */
+            field: string;
+            target?: string;
+            /** @description Sanitized display value. */
+            value?: string;
+            /** @enum {string} */
+            status: "mapped" | "manual" | "unsupported";
+            requiresCredential?: boolean;
+        };
         Meta: {
             /** Format: uuid */
             serverId: string;
@@ -246,6 +357,7 @@ export interface components {
             year: number;
             slot: string;
             monitored: boolean;
+            slotPath?: string;
             files: components["schemas"]["MediaFile"][];
         };
         MediaFile: {
@@ -254,7 +366,11 @@ export interface components {
             /** Format: int64 */
             sizeBytes: number;
             /** @enum {string} */
-            source: "import" | "reindex";
+            source: "import" | "reindex" | "library_import";
+            rootId?: string;
+            /** @enum {string} */
+            transfer?: "in_place";
+            extras?: components["schemas"]["LibraryExtra"][];
         };
         Items: {
             items: components["schemas"]["Item"][];
@@ -373,7 +489,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -760,6 +876,75 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["Event"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    scanLibraryAdoption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current candidates and scan issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryAdoptionScan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmLibraryAdoption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryAdoptionConfirmation"];
+            };
+        };
+        responses: {
+            /** @description The adopted item. Repeated confirmations of the same placement return the existing item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["SettingsSource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sanitized field mappings and per-endpoint issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPreview"];
                 };
             };
             default: components["responses"]["Problem"];
