@@ -1,0 +1,50 @@
+# Local qualification fixture for the proxy binary from kgateway v2.5.2.
+admin:
+  address:
+    socket_address: {address: 127.0.0.1, port_value: 0}
+static_resources:
+  listeners:
+    - name: spike
+      address:
+        socket_address: {address: 127.0.0.1, port_value: 0}
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                alpn_protocols: [h2, http/1.1]
+                tls_certificates:
+                  - certificate_chain: {filename: CERT_FILE}
+                    private_key: {filename: KEY_FILE}
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: spike
+                codec_type: AUTO
+                route_config:
+                  name: local
+                  virtual_hosts:
+                    - name: spike
+                      domains: ["*"]
+                      routes:
+                        - match: {path: /api/v1/events}
+                          route: {cluster: spike, timeout: 0s}
+                        - match: {prefix: /}
+                          route: {cluster: spike}
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: spike
+      type: STATIC
+      connect_timeout: 1s
+      load_assignment:
+        cluster_name: spike
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: {address: 127.0.0.1, port_value: BACKEND_PORT}

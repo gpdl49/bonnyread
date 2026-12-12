@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: Bonnyread API qualification spike
+  version: 0.1.0
+paths:
+  /api/v1/meta:
+    get:
+      operationId: getMeta
+      x-permission: public
+      responses:
+        '200':
+          description: Fixture server metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meta'
+  /api/v1/searches:
+    post:
+      operationId: startSearch
+      x-permission: library:execute:search
+      x-idempotent-required: true
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+            pattern: '^[ -~]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+      responses:
+        '202':
+          description: Accepted search
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchAccepted'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/events:
+    get:
+      operationId: streamEvents
+      x-permission: authenticated
+      parameters:
+        - in: query
+          name: topics
+          required: true
+          schema:
+            type: string
+            enum: [searches]
+        - in: header
+          name: Last-Event-ID
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        '200':
+          description: |
+            Live SSE frames with id, event and JSON data. Resume after
+            Last-Event-ID or receive a reset event if the cursor is unavailable.
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+components:
+  responses:
+    InvalidRequest:
+      description: The request failed validation
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Meta:
+      type: object
+      required: [name, apiVersion]
+      properties:
+        name:
+          type: string
+        apiVersion:
+          type: string
+    SearchRequest:
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query:
+          type: string
+          minLength: 2
+          maxLength: 80
+        indexerId:
+          type: [string, 'null']
+          minLength: 1
+    SearchAccepted:
+      type: object
+      required: [searchId]
+      properties:
+        searchId:
+          type: string
+    Event:
+      oneOf:
+        - $ref: '#/components/schemas/SearchIndexerCompleted'
+        - $ref: '#/components/schemas/Reset'
+      discriminator:
+        propertyName: type
+        mapping:
+          search.indexer_completed: '#/components/schemas/SearchIndexerCompleted'
+          reset: '#/components/schemas/Reset'
+    SearchIndexerCompleted:
+      type: object
+      required: [type, searchId, indexerId, outcome, count]
+      properties:
+        type:
+          type: string
+          const: search.indexer_completed
+        searchId:
+          type: string
+        indexerId:
+          type: string
+        outcome:
+          type: string
+          const: succeeded
+        count:
+          type: integer
+          minimum: 0
+    Reset:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          const: reset
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
