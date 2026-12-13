@@ -1,0 +1,708 @@
+{
+  "cases": [
+    {
+      "name": "valid-radarr-default-folder",
+      "template": "{Movie Title} ({Release Year})",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "valid-radarr-default-file",
+      "template": "{Movie Title} ({Release Year}) {Quality Full}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "valid-args",
+      "template": "{Movie Title:30} {TmdbId:000000}",
+      "slot": "file",
+      "want_issues": [],
+      "note": "':' inside a token is not a literal colon"
+    },
+    {
+      "name": "valid-case-and-separator-variants",
+      "template": "{movie.title} {RELEASE_YEAR}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "valid-escaped-braces",
+      "template": "{{{Movie Title}}}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "valid-multi-component",
+      "template": "{Movie Collection}/{Movie Title} ({Release Year})",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "valid-file-tokens-in-file-slot",
+      "template": "{Movie Title} {Edition Tags} {[Custom Formats]}{-Release Group} {Original Title} {Original Filename}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "empty-template",
+      "template": "",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "empty_template",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "AMBIGUOUS: assumed empty_template is reported alone, without missing_identity"
+    },
+    {
+      "name": "whitespace-only-template",
+      "template": "   ",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "empty_template",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "AMBIGUOUS: assumed empty_template is reported alone, without missing_identity"
+    },
+    {
+      "name": "unknown-slot",
+      "template": "{Movie Title}",
+      "slot": "season_folder",
+      "want_issues": [
+        {
+          "code": "unknown_slot",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "empty-template-and-unknown-slot",
+      "template": "",
+      "slot": "bogus",
+      "want_issues": [
+        {
+          "code": "empty_template",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        },
+        {
+          "code": "unknown_slot",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "AMBIGUOUS: assumed both are reported; same offset, so types.go declaration order"
+    },
+    {
+      "name": "trash-file-stray-braces",
+      "template": "{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} {edition-{Edition Tags}} {[Custom Formats]}{[Quality Full]}{-Release Group}",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 36,
+          "token": "{"
+        },
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 50,
+          "token": "}"
+        },
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 52,
+          "token": "{"
+        },
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 75,
+          "token": "}"
+        }
+      ]
+    },
+    {
+      "name": "trash-container-stray-braces-and-file-tokens",
+      "template": "{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} {edition-{Edition Tags}} {[Custom Formats]}{[Quality Full]}{-Release Group}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 36,
+          "token": "{"
+        },
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 50,
+          "token": "}"
+        },
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 52,
+          "token": "{"
+        },
+        {
+          "code": "file_token_in_container",
+          "severity": "error",
+          "offset": 61,
+          "token": "{Edition Tags}"
+        },
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 75,
+          "token": "}"
+        },
+        {
+          "code": "file_token_in_container",
+          "severity": "error",
+          "offset": 77,
+          "token": "{[Custom Formats]}"
+        },
+        {
+          "code": "file_token_in_container",
+          "severity": "error",
+          "offset": 95,
+          "token": "{[Quality Full]}"
+        },
+        {
+          "code": "file_token_in_container",
+          "severity": "error",
+          "offset": 111,
+          "token": "{-Release Group}"
+        }
+      ]
+    },
+    {
+      "name": "stray-open-brace",
+      "template": "{Movie Title} {",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 14,
+          "token": "{"
+        }
+      ]
+    },
+    {
+      "name": "stray-close-brace",
+      "template": "{Movie Title} }",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 14,
+          "token": "}"
+        }
+      ]
+    },
+    {
+      "name": "escaped-token-text-has-no-identity",
+      "template": "{{Movie Title}}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "'{{Movie Title}}' is literal text"
+    },
+    {
+      "name": "unknown-token",
+      "template": "{Movie Title} {Movie Nope}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "unknown_token",
+          "severity": "error",
+          "offset": 14,
+          "token": "{Movie Nope}"
+        }
+      ]
+    },
+    {
+      "name": "unknown-token-offset-is-bytes",
+      "template": "\u00e9{Movie Nope}{Movie Title}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "unknown_token",
+          "severity": "error",
+          "offset": 2,
+          "token": "{Movie Nope}"
+        }
+      ]
+    },
+    {
+      "name": "file-token-in-container",
+      "template": "{Movie Title} {Quality Full}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "file_token_in_container",
+          "severity": "error",
+          "offset": 14,
+          "token": "{Quality Full}"
+        }
+      ],
+      "note": "IMP-065"
+    },
+    {
+      "name": "invalid-args-alpha-on-title",
+      "template": "{Movie Title:DE}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "invalid_args",
+          "severity": "error",
+          "offset": 0,
+          "token": "{Movie Title:DE}"
+        }
+      ]
+    },
+    {
+      "name": "invalid-args-pad-on-text",
+      "template": "{Movie Title} {ImdbId:00}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "invalid_args",
+          "severity": "error",
+          "offset": 14,
+          "token": "{ImdbId:00}"
+        }
+      ]
+    },
+    {
+      "name": "invalid-args-negative",
+      "template": "{Movie Title:-5}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "invalid_args",
+          "severity": "error",
+          "offset": 0,
+          "token": "{Movie Title:-5}"
+        }
+      ]
+    },
+    {
+      "name": "invalid-args-zero-truncate",
+      "template": "{Movie Title:0}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "invalid_args",
+          "severity": "error",
+          "offset": 0,
+          "token": "{Movie Title:0}"
+        }
+      ]
+    },
+    {
+      "name": "invalid-args-digits-on-pad-token",
+      "template": "{Movie Title} {TmdbId:5}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "invalid_args",
+          "severity": "error",
+          "offset": 14,
+          "token": "{TmdbId:5}"
+        }
+      ]
+    },
+    {
+      "name": "file-token-in-container-with-invalid-args",
+      "template": "{Movie Title} {Quality Full:5}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "file_token_in_container",
+          "severity": "error",
+          "offset": 14,
+          "token": "{Quality Full:5}"
+        },
+        {
+          "code": "invalid_args",
+          "severity": "error",
+          "offset": 14,
+          "token": "{Quality Full:5}"
+        }
+      ],
+      "note": "AMBIGUOUS: assumed both issues are reported for one token, in types.go declaration order"
+    },
+    {
+      "name": "backslash-literal",
+      "template": "{Movie Collection}\\{Movie Title}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "backslash",
+          "severity": "error",
+          "offset": 18,
+          "token": "\\"
+        }
+      ],
+      "note": "AMBIGUOUS: assumed Token is the backslash character"
+    },
+    {
+      "name": "traversal-leading-dotdot",
+      "template": "../{Movie Title}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "AMBIGUOUS: assumed Token is empty for traversal issues"
+    },
+    {
+      "name": "traversal-leading-dot",
+      "template": "./{Movie Title}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "traversal-trailing-dotdot",
+      "template": "{Movie Title}/..",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 14,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "traversal-middle-dotdot",
+      "template": "{Movie Collection}/../{Movie Title}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 19,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "traversal-leading-slash",
+      "template": "/{Movie Title}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "empty first component starts at offset 0"
+    },
+    {
+      "name": "traversal-trailing-slash",
+      "template": "{Movie Title}/",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 14,
+          "token": ""
+        }
+      ],
+      "note": "empty last component starts at len(template)"
+    },
+    {
+      "name": "traversal-double-slash",
+      "template": "{Movie Collection}//{Movie Title}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 19,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "control-character-tab",
+      "template": "{Movie Title}\t({Release Year})",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "control_character",
+          "severity": "error",
+          "offset": 13,
+          "token": "\t"
+        }
+      ],
+      "note": "AMBIGUOUS: assumed Token is the control character itself"
+    },
+    {
+      "name": "control-character-nul",
+      "template": "{Movie Title}\u0000",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "control_character",
+          "severity": "error",
+          "offset": 13,
+          "token": "\u0000"
+        }
+      ],
+      "note": "AMBIGUOUS: assumed Token is the control character itself"
+    },
+    {
+      "name": "missing-identity-year-only",
+      "template": "{Release Year}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "missing-identity-literal-only",
+      "template": "Movies",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "missing-identity-file-quality-only",
+      "template": "{Quality Full} {Release Group}",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "identity-imdbid-only",
+      "template": "{ImdbId}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "identity-tmdbid-only",
+      "template": "{TmdbId}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "identity-cleantitlethe-only",
+      "template": "{Movie CleanTitleThe}",
+      "slot": "container_folder",
+      "want_issues": [],
+      "note": "AMBIGUOUS: assumed the title family (Title, TitleThe, CleanTitle, CleanTitleThe) all count as identity"
+    },
+    {
+      "name": "missing-identity-titlefirstcharacter-only",
+      "template": "{Movie TitleFirstCharacter}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "A first character does not tell one movie from another, so it is not an identity token"
+    },
+    {
+      "name": "missing-identity-originaltitle-only",
+      "template": "{Movie OriginalTitle}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "AMBIGUOUS: assumed Movie OriginalTitle is not a 'Movie Title*' token"
+    },
+    {
+      "name": "illegal-literal-colon",
+      "template": "{Movie Title}: {Release Year}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "illegal_literal_character",
+          "severity": "warning",
+          "offset": 13,
+          "token": ":"
+        }
+      ]
+    },
+    {
+      "name": "illegal-literal-question-mark",
+      "template": "{Movie Title}?",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "illegal_literal_character",
+          "severity": "warning",
+          "offset": 13,
+          "token": "?"
+        }
+      ]
+    },
+    {
+      "name": "illegal-literal-angle-brackets",
+      "template": "<{Movie Title}>",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "illegal_literal_character",
+          "severity": "warning",
+          "offset": 0,
+          "token": "<"
+        },
+        {
+          "code": "illegal_literal_character",
+          "severity": "warning",
+          "offset": 14,
+          "token": ">"
+        }
+      ]
+    },
+    {
+      "name": "illegal-literal-star-pipe-quote",
+      "template": "{Movie Title} * | \"",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "illegal_literal_character",
+          "severity": "warning",
+          "offset": 14,
+          "token": "*"
+        },
+        {
+          "code": "illegal_literal_character",
+          "severity": "warning",
+          "offset": 16,
+          "token": "|"
+        },
+        {
+          "code": "illegal_literal_character",
+          "severity": "warning",
+          "offset": 18,
+          "token": "\""
+        }
+      ]
+    },
+    {
+      "name": "order-by-offset-then-code",
+      "template": "{Movie Nope} {Quality Full}\\",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "unknown_token",
+          "severity": "error",
+          "offset": 0,
+          "token": "{Movie Nope}"
+        },
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        },
+        {
+          "code": "file_token_in_container",
+          "severity": "error",
+          "offset": 13,
+          "token": "{Quality Full}"
+        },
+        {
+          "code": "backslash",
+          "severity": "error",
+          "offset": 27,
+          "token": "\\"
+        }
+      ],
+      "note": "offset 0: unknown_token is declared before missing_identity"
+    },
+    {
+      "name": "order-error-and-warning-interleaved",
+      "template": "{Movie Title}:{Movie Nope}/..",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "illegal_literal_character",
+          "severity": "warning",
+          "offset": 13,
+          "token": ":"
+        },
+        {
+          "code": "unknown_token",
+          "severity": "error",
+          "offset": 14,
+          "token": "{Movie Nope}"
+        },
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 27,
+          "token": ""
+        }
+      ]
+    }
+  ]
+}
