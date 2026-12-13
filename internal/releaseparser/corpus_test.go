@@ -1,0 +1,104 @@
+package releaseparser
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
+	const valid = `{"schema_version":1,"id":"synthetic-movie","kind":"movie","cases":[
+	{"id":"sample","title":"Synthetic.2000","source":"synthetic","structure":{"year":2000},
+	"attributes":{"group":null,"revision":{"real":0,"version":1,"is_repack":false}}}]}`
+	provenance := Provenance{SchemaVersion: 1, Sources: []Source{{ID: "synthetic", Origin: "synthetic", License: "AGPL-3.0-only", Description: "Example"}}}
+	if _, err := LoadCorpus(strings.NewReader(valid), provenance); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		old  string
+		new  string
+	}{
+		{"wrong schema version", `"schema_version":1`, `"schema_version":2`},
+		{"unknown record field", `"id":"sample"`, `"case_id":"sample"`},
+		{"unknown source", `"source":"synthetic"`, `"source":"unknown"`},
+		{"wrong kind in hint", `"structure":`, `"hints":{"search_kind":"tv"},"structure":`},
+		{"no assertions", `"structure":{"year":2000},
+	"attributes":{"group":null,"revision":{"real":0,"version":1,"is_repack":false}}`, `"structure":{}`},
+		{"unsupported kind-specific field", `"year":2000`, `"seasons":[1]`},
+		{"out of range movie year", `"year":2000`, `"year":1799`},
+		{"negative resolution", `"group":null`, `"resolution":-1`},
+		{"misspelled modifier", `"group":null`, `"modifier":"reumx"`},
+		{"negative ID", `"year":2000`, `"tmdb_id":-1`},
+		{"repack needs later version", `"is_repack":false`, `"is_repack":true`},
+		{"wrong type", `"year":2000`, `"year":"2000"`},
+		{"null array member", `"year":2000`, `"alternate_titles":[null]`},
+		{"revision missing field", `,"is_repack":false`, ""},
+		{"expected difference unlinked", `"structure":`, `"expected_differences":{"structure.year":{"actual":2001,"reason":"pending"}},"structure":`},
+		{"expected difference masks an unasserted field", `"structure":`, `"expected_differences":{"structure.title":{"actual":"Other","reason":"pending","upstream_issue":"https://example.invalid/issues/1"}},"structure":`},
+		{"duplicate case id", `}]}`, `},{"id":"sample","title":"Another.2001","source":"synthetic","structure":{"year":2001}}]}`},
+		{"duplicate assertion key", `"year":2000`, `"year":1900,"year":2000`},
+		{"invalid UTF-8", "Synthetic.2000", "\xff"},
+		{"trailing JSON", `}]}`, `}]}{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			invalid := strings.Replace(valid, tc.old, tc.new, 1)
+			if invalid == valid {
+				t.Fatal("test did not produce a mutation")
+			}
+			if _, err := LoadCorpus(strings.NewReader(invalid), provenance); err == nil {
+				t.Fatal("accepted an invalid corpus")
+			}
+		})
+	}
+}
+
+func TestUpstreamProvenanceRequiresPinnedAttribution(t *testing.T) {
+	const valid = `{"schema_version":1,"sources":[{
+	"id":"test-upstream","origin":"upstream","license":"GPL-3.0-only","description":"Example fixture",
+	"repository":"https://example.invalid/repo","revision":"0123456789012345678901234567890123456789",
+	"path":"tests/Fixture.cs","license_url":"https://example.invalid/repo/license"}]}`
+	if _, err := LoadProvenance(strings.NewReader(valid)); err != nil {
+		t.Fatal(err)
+	}
+	invalid := strings.Replace(valid, "0123456789012345678901234567890123456789", "main", 1)
+	if _, err := LoadProvenance(strings.NewReader(invalid)); err == nil {
+		t.Fatal("accepted mutable upstream provenance")
+	}
+}
+
+func TestLoadCorpusValidatesProvenance(t *testing.T) {
+	const corpus = `{"schema_version":1,"id":"synthetic-tv","kind":"tv","cases":[
+	{"id":"sample","title":"Synthetic.S01E01","source":"synthetic","structure":{"episodes":[1]}}]}`
+	provenance := Provenance{SchemaVersion: 1, Sources: []Source{{ID: "synthetic", Origin: "unknown"}}}
+	if _, err := LoadCorpus(strings.NewReader(corpus), provenance); err == nil {
+		t.Fatal("accepted unvalidated provenance")
+	}
+}
+
+func TestFixtureCollections(t *testing.T) {
+	for _, tc := range []struct {
+		section string
+		axis    string
+		value   string
+	}{
+		{"structure", "seasons", `[-1]`},
+		{"structure", "episodes", `[2,1,2]`},
+		{"attributes", "hdr", `["hdr10","hdr10"]`},
+	} {
+		if _, err := axisValue("tv", tc.section, tc.axis, []byte(tc.value)); err == nil {
+			t.Errorf("accepted %s.%s = %s", tc.section, tc.axis, tc.value)
+		}
+	}
+	fixture := Case{
+		Title:  "Synthetic.S01E01",
+		Source: "synthetic",
+		Facts:  Facts{Attributes: Axes{"language": []byte(`["en","fr"]`)}},
+		ExpectedDifferences: map[string]ExpectedDifference{
+			"attributes.language": {Actual: []byte(`["fr","en"]`), Reason: "example", Issue: "https://example.invalid/issues/1"},
+		},
+	}
+	if err := validateCase("tv", fixture, map[string]Source{"synthetic": {Origin: "synthetic"}}); err == nil {
+		t.Fatal("accepted an expected difference that only reorders a set")
+	}
+}

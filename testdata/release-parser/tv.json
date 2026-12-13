@@ -1,0 +1,731 @@
+{
+  "schema_version": 1,
+  "id": "synthetic-tv",
+  "kind": "tv",
+  "cases": [
+    {
+      "id": "brass-lantern-district-s01e01",
+      "title": "Brass.Lantern.District.S01E01.1080p.WEB-DL.H.264-COGWHEEL",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Brass Lantern District",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          1
+        ],
+        "full_season": false
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "modifier": "none",
+        "codec": "h264",
+        "group": "COGWHEEL",
+        "revision": {
+          "real": 0,
+          "version": 1,
+          "is_repack": false
+        },
+        "obfuscated": false
+      }
+    },
+    {
+      "id": "kettle-point-double-episode",
+      "title": "Kettle.Point.S02E03E04.720p.HDTV.x264-STEAMBOX",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Kettle Point",
+        "seasons": [
+          2
+        ],
+        "episodes": [
+          3,
+          4
+        ]
+      },
+      "attributes": {
+        "source": "hdtv",
+        "resolution": 720,
+        "group": "STEAMBOX"
+      }
+    },
+    {
+      "id": "bramble-and-bell-triple-episode",
+      "title": "Bramble.and.Bell.S01E01E02E03.1080p.WEB-DL.x264-THICKET",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Bramble and Bell",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          1,
+          2,
+          3
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "group": "THICKET"
+      }
+    },
+    {
+      "id": "marigold-station-episode-range",
+      "title": "Marigold.Station.S03E07-E09.1080p.WEBRip.x264-PLATFORMNINE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Marigold Station",
+        "seasons": [
+          3
+        ],
+        "episodes": [
+          7,
+          8,
+          9
+        ]
+      },
+      "attributes": {
+        "source": "webrip",
+        "resolution": 1080,
+        "group": "PLATFORMNINE"
+      }
+    },
+    {
+      "id": "orchard-wardens-season-pack",
+      "title": "Orchard.Wardens.S02.1080p.BluRay.x264-PRUNEHOOK",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Orchard Wardens",
+        "seasons": [
+          2
+        ],
+        "episodes": [],
+        "full_season": true
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "group": "PRUNEHOOK"
+      }
+    },
+    {
+      "id": "low-tide-almanac-multi-season",
+      "title": "Low.Tide.Almanac.S01-S03.720p.WEB-DL.x264-SEAWALL",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Low Tide Almanac",
+        "seasons": [
+          1,
+          2,
+          3
+        ],
+        "multi_season": true
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 720,
+        "group": "SEAWALL"
+      }
+    },
+    {
+      "id": "ninefold-bakery-x-notation",
+      "title": "The.Ninefold.Bakery.1x05.HDTV.x264-CRUMB",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "The Ninefold Bakery",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          5
+        ]
+      },
+      "attributes": {
+        "source": "hdtv",
+        "group": "CRUMB"
+      }
+    },
+    {
+      "id": "riverglass-double-digit-season",
+      "title": "Riverglass.S10E21.720p.HDTV.x264-ESTUARY",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Riverglass",
+        "seasons": [
+          10
+        ],
+        "episodes": [
+          21
+        ]
+      },
+      "attributes": {
+        "source": "hdtv",
+        "resolution": 720,
+        "group": "ESTUARY"
+      }
+    },
+    {
+      "id": "lighthouse-keepers-union-lowercase",
+      "title": "lighthouse.keepers.union.s02e09.720p.web.h264-FOGHORN",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "seasons": [
+          2
+        ],
+        "episodes": [
+          9
+        ]
+      },
+      "attributes": {
+        "resolution": 720,
+        "codec": "h264",
+        "group": "FOGHORN"
+      }
+    },
+    {
+      "id": "quarry-lights-year-in-series-title",
+      "title": "Quarry.Lights.2021.S01E02.1080p.WEB-DL.x264-SHALE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "year": 2021,
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          2
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "group": "SHALE"
+      }
+    },
+    {
+      "id": "stonecutters-guild-season-zero",
+      "title": "Stonecutters.Guild.S00E05.Behind.the.Quarry.720p.WEB-DL.x264-GRANITE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Stonecutters Guild",
+        "seasons": [
+          0
+        ],
+        "episodes": [
+          5
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 720,
+        "group": "GRANITE"
+      }
+    },
+    {
+      "id": "evening-ledger-daily",
+      "title": "Evening.Ledger.2024.03.15.1080p.WEB.h264-NEWSPRINT",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Evening Ledger",
+        "air_date": "2024-03-15"
+      },
+      "attributes": {
+        "resolution": 1080,
+        "codec": "h264",
+        "group": "NEWSPRINT"
+      }
+    },
+    {
+      "id": "night-desk-report-daily-with-guest",
+      "title": "Night.Desk.Report.2023.11.02.Mara.Quill.720p.HDTV.x264-INKWELL",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Night Desk Report",
+        "air_date": "2023-11-02"
+      },
+      "attributes": {
+        "source": "hdtv",
+        "resolution": 720,
+        "group": "INKWELL"
+      }
+    },
+    {
+      "id": "kumo-no-toride-anime-absolute",
+      "title": "[Hoshizora] Kumo no Toride - 012 [1080p]",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Kumo no Toride",
+        "absolute_numbers": [
+          12
+        ]
+      },
+      "attributes": {
+        "resolution": 1080,
+        "group": "Hoshizora"
+      }
+    },
+    {
+      "id": "kumo-no-toride-anime-hash",
+      "title": "[Hoshizora] Kumo no Toride - 013 [1080p][1A2B3C4D].mkv",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Kumo no Toride",
+        "absolute_numbers": [
+          13
+        ]
+      },
+      "attributes": {
+        "resolution": 1080,
+        "group": "Hoshizora",
+        "hash": "1A2B3C4D"
+      }
+    },
+    {
+      "id": "ginga-teien-anime-v2",
+      "title": "[Tsukimi Subs] Ginga Teien - 07v2 [720p]",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Ginga Teien",
+        "absolute_numbers": [
+          7
+        ]
+      },
+      "attributes": {
+        "resolution": 720,
+        "group": "Tsukimi Subs",
+        "revision": {
+          "real": 0,
+          "version": 2,
+          "is_repack": false
+        }
+      }
+    },
+    {
+      "id": "aozora-tetsudou-anime-three-digit",
+      "title": "[Kazamidori] Aozora Tetsudou - 101 [480p]",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Aozora Tetsudou",
+        "absolute_numbers": [
+          101
+        ]
+      },
+      "attributes": {
+        "resolution": 480,
+        "group": "Kazamidori"
+      }
+    },
+    {
+      "id": "copperline-proper",
+      "title": "Copperline.S04E10.PROPER.1080p.WEB-DL.x264-WIREDRAW",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Copperline",
+        "seasons": [
+          4
+        ],
+        "episodes": [
+          10
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "revision": {
+          "real": 0,
+          "version": 2,
+          "is_repack": false
+        },
+        "group": "WIREDRAW"
+      }
+    },
+    {
+      "id": "copperline-repack",
+      "title": "Copperline.S04E11.REPACK.1080p.WEB-DL.x264-WIREDRAW",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Copperline",
+        "seasons": [
+          4
+        ],
+        "episodes": [
+          11
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "revision": {
+          "real": 0,
+          "version": 2,
+          "is_repack": true
+        },
+        "group": "WIREDRAW"
+      }
+    },
+    {
+      "id": "verdigris-real-proper",
+      "title": "Verdigris.S02E04.REAL.PROPER.720p.HDTV.x264-PATINA",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Verdigris",
+        "seasons": [
+          2
+        ],
+        "episodes": [
+          4
+        ]
+      },
+      "attributes": {
+        "source": "hdtv",
+        "resolution": 720,
+        "revision": {
+          "real": 1,
+          "version": 2,
+          "is_repack": false
+        },
+        "group": "PATINA"
+      }
+    },
+    {
+      "id": "harbourmaster-2160p-dolby-vision",
+      "title": "Harbourmaster.S01E02.2160p.WEB-DL.DV.H.265-BEACONRAY",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Harbourmaster",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          2
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 2160,
+        "codec": "h265",
+        "hdr": [
+          "dolby_vision"
+        ],
+        "group": "BEACONRAY"
+      }
+    },
+    {
+      "id": "silver-gate-junction-2160p-hdr10",
+      "title": "Silver.Gate.Junction.S01E08.2160p.WEB-DL.HDR10.H.265-RAILYARD",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Silver Gate Junction",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          8
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 2160,
+        "codec": "h265",
+        "hdr": [
+          "hdr10"
+        ],
+        "group": "RAILYARD"
+      }
+    },
+    {
+      "id": "thornfield-rangers-1080p-remux",
+      "title": "Thornfield.Rangers.S05E06.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-HEDGEROW",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Thornfield Rangers",
+        "seasons": [
+          5
+        ],
+        "episodes": [
+          6
+        ]
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "remux",
+        "codec": "h264",
+        "group": "HEDGEROW"
+      }
+    },
+    {
+      "id": "juniper-house-av1",
+      "title": "Juniper.House.S06E01.1080p.WEB-DL.AV1-EVERGREEN",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Juniper House",
+        "seasons": [
+          6
+        ],
+        "episodes": [
+          1
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "codec": "av1",
+        "group": "EVERGREEN"
+      }
+    },
+    {
+      "id": "paper-moons-amzn-webrip",
+      "title": "Paper.Moons.S03E05.1080p.AMZN.WEBRip.DDP5.1.x264-ORIGAMI",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Paper Moons",
+        "seasons": [
+          3
+        ],
+        "episodes": [
+          5
+        ]
+      },
+      "attributes": {
+        "source": "webrip",
+        "resolution": 1080,
+        "group": "ORIGAMI"
+      }
+    },
+    {
+      "id": "tin-soldiers-parade-480p",
+      "title": "Tin.Soldiers.Parade.S01E04.480p.WEB-DL.x264-PEWTER",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Tin Soldiers Parade",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          4
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 480,
+        "group": "PEWTER"
+      }
+    },
+    {
+      "id": "windmere-hollow-sd-hdtv",
+      "title": "Windmere.Hollow.S01E01.HDTV.x264-MILLRACE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Windmere Hollow",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          1
+        ]
+      },
+      "attributes": {
+        "source": "hdtv",
+        "group": "MILLRACE"
+      }
+    },
+    {
+      "id": "cartographers-of-ash-french",
+      "title": "Cartographers.of.Ash.S02E01.FRENCH.720p.HDTV.x264-CARTOGRAPHE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Cartographers of Ash",
+        "seasons": [
+          2
+        ],
+        "episodes": [
+          1
+        ]
+      },
+      "attributes": {
+        "source": "hdtv",
+        "resolution": 720,
+        "language": [
+          "fr"
+        ],
+        "group": "CARTOGRAPHE"
+      }
+    },
+    {
+      "id": "die-glasblaeser-german-umlaut",
+      "title": "Die.Glasbläser.S01E03.GERMAN.1080p.WEB-DL.x264-GLASHUETTE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Die Glasbläser",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          3
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "language": [
+          "de"
+        ],
+        "group": "GLASHUETTE"
+      }
+    },
+    {
+      "id": "mosshollow-italian",
+      "title": "Mosshollow.S02E05.ITALIAN.1080p.WEB-DL.x264-MUSCHIO",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Mosshollow",
+        "seasons": [
+          2
+        ],
+        "episodes": [
+          5
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "language": [
+          "it"
+        ],
+        "group": "MUSCHIO"
+      }
+    },
+    {
+      "id": "sable-coast-no-group",
+      "title": "Sable.Coast.S01E01.1080p.WEB-DL.x264",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Sable Coast",
+        "seasons": [
+          1
+        ],
+        "episodes": [
+          1
+        ]
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "group": null
+      }
+    },
+    {
+      "id": "foxglove-inn-spaced-episode-filename",
+      "title": "Foxglove Inn - S03E12 - The Long Table",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Foxglove Inn",
+        "seasons": [
+          3
+        ],
+        "episodes": [
+          12
+        ]
+      }
+    }
+  ]
+}
