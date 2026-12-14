@@ -75,6 +75,27 @@ func embeddedMigrationDir() (*migrate.MemDir, error) {
 	return dir, nil
 }
 
+// SchemaVersions returns the embedded Atlas catalog migration versions in
+// migration order, without opening or migrating a database.
+func SchemaVersions() ([]string, error) {
+	dir, err := embeddedMigrationDir()
+	if err != nil {
+		return nil, err
+	}
+	if err := migrate.Validate(dir); err != nil {
+		return nil, err
+	}
+	files, err := dir.Files()
+	if err != nil {
+		return nil, err
+	}
+	versions := make([]string, 0, len(files))
+	for _, file := range files {
+		versions = append(versions, file.Version())
+	}
+	return versions, nil
+}
+
 func migrateCatalog(ctx context.Context, db *sql.DB) error {
 	dir, err := embeddedMigrationDir()
 	if err != nil {
