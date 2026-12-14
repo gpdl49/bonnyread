@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "bonnyread-synthetic",
+      "origin": "synthetic",
+      "license": "AGPL-3.0-only",
+      "description": "Original release names and golden expectations authored for Bonnyread on 2026-12-13 against base e192be3aa118497ee88b3f70c961dae6e3c7a81f. Every title, series, release group and identifier is invented (Lantern Harbor and tmdb 987654321 reuse Bonnyread's own internal/fixture movie). No Sonarr, Radarr, rls, Dictionarry or other upstream test case, fixture or regex was copied, translated or consulted while writing them. Expectations follow the documented Arr attribute semantics (D20, EVL-010, EVL-011) for unambiguous tokens only; they have not been machine-checked against Sonarr or Radarr. The corpus is a supplementary regression set: it does not replace the pinned upstream corpora required by RDM-005 and E1.1 and does not close OPN-019. On 2026-12-14 codec assertions were expanded to every unambiguous H.264/H264/x264, H265/x265/HEVC, AV1 and XviD token already present in these original titles (32 movie, 27 TV assertions). No new upstream input was introduced."
+    }
+  ]
+}

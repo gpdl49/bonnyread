@@ -1,0 +1,666 @@
+{
+  "schema_version": 1,
+  "id": "synthetic-movie",
+  "kind": "movie",
+  "cases": [
+    {
+      "id": "lantern-harbor-1080p-webdl-h264",
+      "title": "Lantern.Harbor.2024.1080p.WEB-DL.H.264-BONNY",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Lantern Harbor",
+        "year": 2024
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "modifier": "none",
+        "codec": "h264",
+        "group": "BONNY",
+        "revision": {
+          "real": 0,
+          "version": 1,
+          "is_repack": false
+        },
+        "hdr": null,
+        "obfuscated": false
+      }
+    },
+    {
+      "id": "lantern-harbor-tmdb-id-filename",
+      "title": "Lantern Harbor (2024) {tmdb-987654321}",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Lantern Harbor",
+        "year": 2024,
+        "tmdb_id": 987654321
+      }
+    },
+    {
+      "id": "quiet-orchard-2160p-uhd-remux-hdr10",
+      "title": "Quiet.Orchard.2019.2160p.UHD.BluRay.REMUX.HDR10.HEVC.TrueHD.7.1-PALEMOTH",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Quiet Orchard",
+        "year": 2019
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 2160,
+        "modifier": "remux",
+        "codec": "h265",
+        "hdr": [
+          "hdr10"
+        ],
+        "group": "PALEMOTH"
+      }
+    },
+    {
+      "id": "copper-kettle-affair-720p-bluray",
+      "title": "The.Copper.Kettle.Affair.2016.720p.BluRay.x264-OAKLEAF",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "The Copper Kettle Affair",
+        "year": 2016
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 720,
+        "modifier": "none",
+        "codec": "h264",
+        "group": "OAKLEAF"
+      }
+    },
+    {
+      "id": "saltwind-1080p-amzn-webrip",
+      "title": "Saltwind.2022.1080p.AMZN.WEBRip.DDP5.1.x264-DRIFTGLASS",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Saltwind",
+        "year": 2022
+      },
+      "attributes": {
+        "source": "webrip",
+        "resolution": 1080,
+        "codec": "h264",
+        "group": "DRIFTGLASS"
+      }
+    },
+    {
+      "id": "nine-paper-cranes-2160p-dolby-vision",
+      "title": "Nine.Paper.Cranes.2021.2160p.WEB-DL.DV.H.265-LUMENFOLD",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Nine Paper Cranes",
+        "year": 2021
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 2160,
+        "codec": "h265",
+        "hdr": [
+          "dolby_vision"
+        ],
+        "group": "LUMENFOLD"
+      }
+    },
+    {
+      "id": "ironbark-valley-2160p-hdr10-av1",
+      "title": "Ironbark.Valley.2023.2160p.WEB-DL.HDR10.AV1-GUMLEAF",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Ironbark Valley",
+        "year": 2023
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 2160,
+        "codec": "av1",
+        "hdr": [
+          "hdr10"
+        ],
+        "group": "GUMLEAF"
+      }
+    },
+    {
+      "id": "glass-meridian-french-bluray",
+      "title": "Glass.Meridian.2018.FRENCH.1080p.BluRay.x264-VERRIERE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Glass Meridian",
+        "year": 2018
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "language": [
+          "fr"
+        ],
+        "group": "VERRIERE",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "linden-clock-german-720p-webdl",
+      "title": "Under.the.Linden.Clock.2015.GERMAN.720p.WEB-DL.x264-UHRWERK",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Under the Linden Clock",
+        "year": 2015
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 720,
+        "language": [
+          "de"
+        ],
+        "group": "UHRWERK",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "old-fort-juniper-italian-dvdrip-xvid",
+      "title": "Old.Fort.Juniper.1999.iTALiAN.DVDRip.XviD-GINEPRO",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Old Fort Juniper",
+        "year": 1999
+      },
+      "attributes": {
+        "source": "dvd",
+        "codec": "xvid",
+        "language": [
+          "it"
+        ],
+        "group": "GINEPRO"
+      }
+    },
+    {
+      "id": "wolfram-sky-spanish-webdl",
+      "title": "Wolfram.Sky.2024.SPANISH.1080p.WEB-DL.x264-TUNGSTENO",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Wolfram Sky",
+        "year": 2024
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "language": [
+          "es"
+        ],
+        "group": "TUNGSTENO",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "northlight-sonata-japanese-bluray",
+      "title": "Northlight.Sonata.2010.JAPANESE.1080p.BluRay.x264-HOKKO",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Northlight Sonata",
+        "year": 2010
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "language": [
+          "ja"
+        ],
+        "group": "HOKKO",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "marrow-and-moss-proper",
+      "title": "Marrow.and.Moss.2020.PROPER.1080p.WEB-DL.x264-FERNHOLLOW",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Marrow and Moss",
+        "year": 2020
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "revision": {
+          "real": 0,
+          "version": 2,
+          "is_repack": false
+        },
+        "group": "FERNHOLLOW",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "ember-tide-repack",
+      "title": "Ember.Tide.2023.REPACK.1080p.BluRay.x265-KINDLEWOOD",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Ember Tide",
+        "year": 2023
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "codec": "h265",
+        "revision": {
+          "real": 0,
+          "version": 2,
+          "is_repack": true
+        },
+        "group": "KINDLEWOOD"
+      }
+    },
+    {
+      "id": "ashfall-cartography-real-proper",
+      "title": "Ashfall.Cartography.2017.REAL.PROPER.720p.WEB-DL.x264-MAPWRIGHT",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Ashfall Cartography",
+        "year": 2017
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 720,
+        "revision": {
+          "real": 1,
+          "version": 2,
+          "is_repack": false
+        },
+        "group": "MAPWRIGHT",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "brightwater-cam",
+      "title": "Brightwater.2021.CAM.x264-HUSHREEL",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Brightwater",
+        "year": 2021
+      },
+      "attributes": {
+        "source": "cam",
+        "group": "HUSHREEL",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "velvet-signal-telesync",
+      "title": "The.Velvet.Signal.2022.TELESYNC.x264-STATICPINE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "The Velvet Signal",
+        "year": 2022
+      },
+      "attributes": {
+        "source": "telesync",
+        "group": "STATICPINE",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "kestrel-summer-dvdscr",
+      "title": "Kestrel.Summer.2019.DVDSCR.x264-PREVIEWHALL",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Kestrel Summer",
+        "year": 2019
+      },
+      "attributes": {
+        "modifier": "screener",
+        "group": "PREVIEWHALL",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "lowland-choir-720p-hdtv",
+      "title": "Lowland.Choir.2019.720p.HDTV.x264-AERIAL",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Lowland Choir",
+        "year": 2019
+      },
+      "attributes": {
+        "source": "hdtv",
+        "resolution": 720,
+        "group": "AERIAL",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "isle-small-hours-1080p-remux-avc",
+      "title": "Isle.of.Small.Hours.2021.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-TIDEGATE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Isle of Small Hours",
+        "year": 2021
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "remux",
+        "codec": "h264",
+        "group": "TIDEGATE"
+      }
+    },
+    {
+      "id": "halcyon-drift-576p-bluray",
+      "title": "Halcyon.Drift.1987.576p.BluRay.x264-PALSEA",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Halcyon Drift",
+        "year": 1987
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 576,
+        "group": "PALSEA",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "mirrorfen-480p-webdl",
+      "title": "Mirrorfen.2015.480p.WEB-DL.x264-SHALLOWS",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Mirrorfen",
+        "year": 2015
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 480,
+        "group": "SHALLOWS",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "room-2048-numeric-title",
+      "title": "Room.2048.2021.1080p.WEB-DL.H.264-ANTECHAMBER",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Room 2048",
+        "year": 2021
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "group": "ANTECHAMBER",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "tidelock-aka-alternate-title",
+      "title": "Tidelock.AKA.The.Lock.at.Low.Water.2018.1080p.BluRay.x264-SLUICE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Tidelock",
+        "alternate_titles": [
+          "The Lock at Low Water"
+        ],
+        "year": 2018
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "group": "SLUICE",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "paperlight-extended-edition",
+      "title": "Paperlight.2016.Extended.1080p.BluRay.x264-FOLDLINE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Paperlight",
+        "year": 2016,
+        "editions": [
+          "Extended"
+        ]
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "group": "FOLDLINE",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "gilded-larch-directors-cut",
+      "title": "The.Gilded.Larch.2013.Directors.Cut.720p.BluRay.x264-CONIFER",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "The Gilded Larch",
+        "year": 2013,
+        "editions": [
+          "Directors Cut"
+        ]
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 720,
+        "group": "CONIFER",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "static-bloom-no-group",
+      "title": "Static.Bloom.2020.1080p.WEB-DL.x264",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Static Bloom",
+        "year": 2020
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "codec": "h264",
+        "group": null
+      }
+    },
+    {
+      "id": "corvid-lane-imdb-id",
+      "title": "Corvid.Lane.2022.tt9182736.1080p.WEB-DL.x264-ROOKERY",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Corvid Lane",
+        "year": 2022,
+        "imdb_id": "tt9182736"
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "group": "ROOKERY",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "phare-de-melusine-accented-title",
+      "title": "Le.Phare.de.Mélusine.2018.FRENCH.1080p.WEB-DL.H.264-PHAREAU",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Le Phare de Mélusine",
+        "year": 2018
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "language": [
+          "fr"
+        ],
+        "group": "PHAREAU",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "seven-lamps-multi-no-language-assertion",
+      "title": "Seven.Lamps.of.Ostra.2017.MULTi.1080p.BluRay.x264-SEPTLUM",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Seven Lamps of Ostra",
+        "year": 2017
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "group": "SEPTLUM",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "driftwood-republic-spaces-parenthesized-year",
+      "title": "Driftwood Republic (2020) 1080p WEBRip x265-SANDBAR",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Driftwood Republic",
+        "year": 2020
+      },
+      "attributes": {
+        "source": "webrip",
+        "resolution": 1080,
+        "codec": "h265",
+        "group": "SANDBAR"
+      }
+    },
+    {
+      "id": "lamplighters-daughter-underscores",
+      "title": "The_Lamplighters_Daughter_2012_720p_BluRay_x264-WICKTRIM",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "The Lamplighters Daughter",
+        "year": 2012
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 720,
+        "group": "WICKTRIM",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "cinder-sparrow-hmax-atmos",
+      "title": "Cinder.Sparrow.2022.1080p.HMAX.WEB-DL.DDP5.1.Atmos.H.264-FLINTWING",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Cinder Sparrow",
+        "year": 2022
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "codec": "h264",
+        "group": "FLINTWING"
+      }
+    },
+    {
+      "id": "hex-hash-obfuscated",
+      "title": "b7e2c94f1a0d38e65c7f2a9e4d1b80c3",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "attributes": {
+        "obfuscated": true
+      }
+    }
+  ]
+}

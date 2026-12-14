@@ -1,0 +1,162 @@
+{
+  "measurement_schema_version": 1,
+  "measured_on": "2026-12-14",
+  "candidate": {
+    "name": "stock rls with Bonnyread v1 projection",
+    "module": "github.com/autobrr/rls",
+    "version": "v0.8.1",
+    "module_sum": "h1:OjoFFVGcTibGrwf6b4pfk7JHsSYrGOX7F5P/8WtS3aE=",
+    "go_download_origin": "9e5562401a74fbf6e2f22fc5fe2ffc2b791b8c0e",
+    "license_sha256": "4fd0093da480945ec7ead12424001aab0e3678f5dddbc2af1a580a2bfe4668cf"
+  },
+  "environment": {
+    "go": "1.27.1",
+    "os": "linux",
+    "arch": "amd64",
+    "cpu": "Intel Xeon E5-2686 v4",
+    "GOMAXPROCS": 1
+  },
+  "sampling": "One warm-up and one timed parse plus projection per case, in corpus order; nearest-rank p50/p99 in nanoseconds. Findings and upstream titles omitted from this summary.",
+  "extractor": {
+    "path": "internal/releaseparser/eval/arr_export.py",
+    "sha256": "576586e11b4ffb86726767d2d9073d6f2bd4020ccaa6d79fb2f6e6d09405fc09"
+  },
+  "engine_evidence": {
+    "baseline_regex_engine": "Go regexp (RE2-style)",
+    "regexp2_used": false,
+    "expanded_pattern_count": null,
+    "note": "Engine route is established by the stock dependency graph; expanded compiled pattern inventory and cross-candidate share remain unmeasured."
+  },
+  "reports": [
+    {
+      "CorpusID": "sonarr-parsertests",
+      "Kind": "tv",
+      "Cases": 996,
+      "ParseErrors": 0,
+      "Structure": {
+        "Total": 524,
+        "Matching": 0,
+        "ExpectedDifferences": 0
+      },
+      "Combined": {
+        "Total": 996,
+        "Matching": 167,
+        "ExpectedDifferences": 0
+      },
+      "Attributes": {
+        "group": {
+          "Total": 204,
+          "Matching": 66,
+          "ExpectedDifferences": 0
+        },
+        "hash": {
+          "Total": 36,
+          "Matching": 35,
+          "ExpectedDifferences": 0
+        },
+        "language": {
+          "Total": 9,
+          "Matching": 4,
+          "ExpectedDifferences": 0
+        },
+        "modifier": {
+          "Total": 256,
+          "Matching": 241,
+          "ExpectedDifferences": 0
+        },
+        "resolution": {
+          "Total": 260,
+          "Matching": 185,
+          "ExpectedDifferences": 0
+        },
+        "source": {
+          "Total": 260,
+          "Matching": 128,
+          "ExpectedDifferences": 0
+        }
+      },
+      "P50": 410213,
+      "P99": 1539935,
+      "corpus_sha256": "79422a2383626e65f05cca7b35f757f80efc86945adb958928a6855b954bbc94",
+      "finding_counts": {
+        "mismatch": 599,
+        "unsupported": 1506
+      },
+      "unsupported_by_axis": {
+        "attributes.resolution": 69,
+        "structure.absolute_numbers": 516,
+        "structure.air_date": 12,
+        "structure.air_date_part": 4,
+        "structure.episodes": 159,
+        "structure.full_season": 516,
+        "structure.multi_season": 13,
+        "structure.partial_season": 14,
+        "structure.possible_special": 5,
+        "structure.seasons": 191,
+        "structure.special": 7
+      }
+    },
+    {
+      "CorpusID": "radarr-parsertests",
+      "Kind": "movie",
+      "Cases": 545,
+      "ParseErrors": 0,
+      "Structure": {
+        "Total": 124,
+        "Matching": 32,
+        "ExpectedDifferences": 0
+      },
+      "Combined": {
+        "Total": 545,
+        "Matching": 201,
+        "ExpectedDifferences": 0
+      },
+      "Attributes": {
+        "group": {
+          "Total": 170,
+          "Matching": 77,
+          "ExpectedDifferences": 0
+        },
+        "hardcoded_subs": {
+          "Total": 4,
+          "Matching": 0,
+          "ExpectedDifferences": 0
+        },
+        "language": {
+          "Total": 4,
+          "Matching": 4,
+          "ExpectedDifferences": 0
+        },
+        "modifier": {
+          "Total": 55,
+          "Matching": 17,
+          "ExpectedDifferences": 0
+        },
+        "resolution": {
+          "Total": 237,
+          "Matching": 175,
+          "ExpectedDifferences": 0
+        },
+        "source": {
+          "Total": 245,
+          "Matching": 127,
+          "ExpectedDifferences": 0
+        }
+      },
+      "P50": 398475,
+      "P99": 987543,
+      "corpus_sha256": "c63c45603f0148862a0a8c53f25937f614eed10d4088876ac501d5fbad5404dd",
+      "finding_counts": {
+        "mismatch": 269,
+        "unsupported": 147
+      },
+      "unsupported_by_axis": {
+        "attributes.hardcoded_subs": 4,
+        "attributes.resolution": 54,
+        "structure.editions": 76,
+        "structure.tmdb_id": 4,
+        "structure.year": 9
+      }
+    }
+  ]
+}
