@@ -32,16 +32,9 @@ func Open(ctx context.Context, directory string) (*SQLite, error) {
 	if err := os.MkdirAll(directory, 0750); err != nil {
 		return nil, fmt.Errorf("create state directory: %w", err)
 	}
-	lock, err := os.OpenFile(filepath.Join(directory, ".writer.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	lock, err := LockStateDir(directory)
 	if err != nil {
-		return nil, fmt.Errorf("open state lock: %w", err)
-	}
-	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		_ = lock.Close()
-		if errors.Is(err, unix.EWOULDBLOCK) {
-			return nil, ErrWriterActive
-		}
-		return nil, fmt.Errorf("lock state directory: %w", err)
+		return nil, err
 	}
 	path := filepath.Join(directory, DatabaseName)
 	state := &SQLite{lock: lock}
@@ -56,6 +49,24 @@ func Open(ctx context.Context, directory string) (*SQLite, error) {
 		return nil, fmt.Errorf("start SQLite: %w", err)
 	}
 	return state, nil
+}
+
+// LockStateDir takes the exclusive writer lock on an existing state directory
+// without opening the database. Close the returned file to release the lock.
+// It returns ErrWriterActive immediately when the lock is already held.
+func LockStateDir(directory string) (*os.File, error) {
+	lock, err := os.OpenFile(filepath.Join(directory, ".writer.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, fmt.Errorf("open state lock: %w", err)
+	}
+	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		_ = lock.Close()
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, ErrWriterActive
+		}
+		return nil, fmt.Errorf("lock state directory: %w", err)
+	}
+	return lock, nil
 }
 
 func databaseURL(path string) string {

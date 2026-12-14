@@ -27,10 +27,11 @@ import (
 )
 
 type workArgs struct {
-	Action  string `json:"action"`
-	MovieID int    `json:"movieId"`
-	Target  string `json:"target"`
-	Owner   string `json:"owner"`
+	Action     string `json:"action"`
+	MovieID    int    `json:"movieId"`
+	Target     string `json:"target"`
+	Owner      string `json:"owner"`
+	AfterJobID int64  `json:"afterJobId,omitempty"`
 }
 
 func (workArgs) Kind() string { return "first_live" }
@@ -230,14 +231,74 @@ func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error
 	return acceptedJob(job)
 }
 
+type dedupePolicy int
+
+const (
+	whilePending dedupePolicy = iota + 1
+	whilePendingOrRunning
+)
+
+// The first-live River kind dispatches several logical job kinds by action.
+var workDedupePolicies = map[string]dedupePolicy{
+	"search":  whilePendingOrRunning,
+	"submit":  whilePending,
+	"observe": whilePending,
+	"import":  whilePendingOrRunning,
+	"reindex": whilePendingOrRunning,
+}
+
 func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
-	opts := &river.InsertOpts{MaxAttempts: 12}
+	policy, ok := workDedupePolicies[args.Action]
+	if !ok {
+		return nil, fmt.Errorf("no dedupe policy for job action %q", args.Action)
+	}
+	pending := []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
+	}
+	active := append(pending, rivertype.JobStateRunning)
+	states := active
+	if policy == whilePending {
+		states = pending
+	}
+	// The immediate write transaction serializes this lookup with both
+	// River claims and other enqueues. It also finds jobs inserted by older
+	// binaries that did not set a River uniqueness key.
+	match := river.NewJobListParams().Kinds(args.Kind()).First(1).Where(
+		`args ->> 'action' = @action AND args ->> 'movieId' = @movie AND args ->> 'target' = @target AND args ->> 'owner' = @owner`,
+		river.NamedArgs{"action": args.Action, "movie": args.MovieID, "target": args.Target, "owner": args.Owner},
+	)
+	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match.States(states...))
+	if err != nil {
+		return nil, err
+	}
+	if len(existing.Jobs) != 0 {
+		return existing.Jobs[0], nil
+	}
+	args.AfterJobID = 0
+	if policy == whilePending {
+		// River requires Running in UniqueOpts.ByState. Include a running
+		// predecessor's ID so its successor gets a different uniqueness key.
+		running, err := app.store.Queue.JobListTx(ctx, tx.SQL, match.States(rivertype.JobStateRunning))
+		if err != nil {
+			return nil, err
+		}
+		if len(running.Jobs) != 0 {
+			args.AfterJobID = running.Jobs[0].ID
+		}
+	}
+	opts := &river.InsertOpts{
+		MaxAttempts: 12,
+		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: active},
+	}
 	if delay > 0 {
 		opts.ScheduledAt = time.Now().UTC().Add(delay)
 	}
 	result, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, opts)
 	if err != nil {
 		return nil, err
+	}
+	if result.UniqueSkippedAsDuplicate {
+		return result.Job, nil
 	}
 	if err := tx.Publish(ctx, "jobs", "job", map[string]any{"type": "job", "id": strconv.FormatInt(result.Job.ID, 10), "state": "queued"}); err != nil {
 		return nil, err

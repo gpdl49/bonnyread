@@ -102,6 +102,17 @@ func (store *Store) CheckAttempt(ctx context.Context, tx *Tx, attempt *rivertype
 		!current.AttemptedAt.Equal(*attempt.AttemptedAt) || !slices.Equal(current.AttemptedBy, attempt.AttemptedBy) {
 		return ErrStaleClaim
 	}
+	// River marks the cancellation request on a running row before the
+	// worker receives it. Fence that interval in the same write transaction.
+	var metadata struct {
+		CancelAttemptedAt *time.Time `json:"cancel_attempted_at"`
+	}
+	if err := json.Unmarshal(current.Metadata, &metadata); err != nil {
+		return fmt.Errorf("read River job cancellation metadata: %w", err)
+	}
+	if metadata.CancelAttemptedAt != nil {
+		return ErrStaleClaim
+	}
 	return nil
 }
 

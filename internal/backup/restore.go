@@ -110,7 +110,7 @@ func StageRestore(ctx context.Context, options StageOptions) (Staged, error) {
 	if err := os.MkdirAll(stateDir, 0750); err != nil {
 		return Staged{}, fmt.Errorf("create state directory: %w", err)
 	}
-	lock, err := lockStateDir(stateDir)
+	lock, err := storage.LockStateDir(stateDir)
 	if err != nil {
 		return Staged{}, err
 	}
@@ -359,7 +359,7 @@ func ApplyPendingRestore(ctx context.Context, stateDir string, now time.Time) (*
 	if !RestorePending(stateDir) && len(leftovers) == 0 {
 		return nil, nil
 	}
-	lock, err := lockStateDir(stateDir)
+	lock, err := storage.LockStateDir(stateDir)
 	if err != nil {
 		return nil, err
 	}

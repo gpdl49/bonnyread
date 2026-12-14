@@ -75,33 +75,11 @@ func runRestore(ctx context.Context, args []string, out io.Writer) error {
 	return nil
 }
 
-// binarySchemaVersions lists the catalog migrations this binary ships by
-// migrating a disposable database. See the PR's proposed store.SchemaVersions.
 func binarySchemaVersions(ctx context.Context) ([]string, error) {
-	directory, err := os.MkdirTemp("", "bonnyread-schema-")
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(directory)
-	scratch, err := store.Open(ctx, directory)
-	if err != nil {
-		return nil, err
-	}
-	defer scratch.Close()
-	rows, err := scratch.State.DB.QueryContext(ctx, "SELECT version FROM bonnyread_atlas_revisions ORDER BY version")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var versions []string
-	for rows.Next() {
-		var version string
-		if err := rows.Scan(&version); err != nil {
-			return nil, err
-		}
-		versions = append(versions, version)
-	}
-	return versions, rows.Err()
+	return store.SchemaVersions()
 }
 
 func runBackup(ctx context.Context, destination string) error {
