@@ -29,12 +29,17 @@ func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
 		{"out of range movie year", `"year":2000`, `"year":1799`},
 		{"negative resolution", `"group":null`, `"resolution":-1`},
 		{"misspelled modifier", `"group":null`, `"modifier":"reumx"`},
+		{"invalid HDR", `"group":null`, `"hdr":["not valid!"]`},
+		{"unnormalized language", `"group":null`, `"language":["English"]`},
+		{"invalid subtitle language", `"group":null`, `"hardcoded_subs":["???"]`},
 		{"negative ID", `"year":2000`, `"tmdb_id":-1`},
 		{"repack needs later version", `"is_repack":false`, `"is_repack":true`},
 		{"wrong type", `"year":2000`, `"year":"2000"`},
 		{"null array member", `"year":2000`, `"alternate_titles":[null]`},
 		{"revision missing field", `,"is_repack":false`, ""},
 		{"expected difference unlinked", `"structure":`, `"expected_differences":{"structure.year":{"actual":2001,"reason":"pending"}},"structure":`},
+		{"expected difference arbitrary page", `"structure":`, `"expected_differences":{"structure.year":{"actual":2001,"reason":"pending","upstream_issue":"https://example.invalid/"}},"structure":`},
+		{"expected difference repository page", `"structure":`, `"expected_differences":{"structure.year":{"actual":2001,"reason":"pending","upstream_issue":"https://github.com/Sonarr/Sonarr"}},"structure":`},
 		{"expected difference masks an unasserted field", `"structure":`, `"expected_differences":{"structure.title":{"actual":"Other","reason":"pending","upstream_issue":"https://example.invalid/issues/1"}},"structure":`},
 		{"duplicate case id", `}]}`, `},{"id":"sample","title":"Another.2001","source":"synthetic","structure":{"year":2001}}]}`},
 		{"duplicate assertion key", `"year":2000`, `"year":1900,"year":2000`},
@@ -100,5 +105,30 @@ func TestFixtureCollections(t *testing.T) {
 	}
 	if err := validateCase("tv", fixture, map[string]Source{"synthetic": {Origin: "synthetic"}}); err == nil {
 		t.Fatal("accepted an expected difference that only reorders a set")
+	}
+}
+
+func TestUpstreamIssueReferences(t *testing.T) {
+	source := Source{Origin: "upstream", Repository: "https://github.com/Sonarr/Sonarr"}
+	for _, tc := range []struct {
+		url  string
+		want bool
+	}{
+		{"https://github.com/Sonarr/Sonarr/issues/123#issuecomment-456", true},
+		{"https://github.com/Radarr/Radarr/issues/123", false},
+		{"https://github.com/Sonarr/Sonarr/issues/0", false},
+		{"https://github.com/Sonarr/Sonarr/issues/new", false},
+		{"https://github.com/Sonarr/Sonarr/pull/123", false},
+		{"https://github.com/Sonarr/Sonarr/issues/123?redirect=other", false},
+		{"https://example.invalid/", false},
+	} {
+		if got := upstreamIssue(tc.url, source); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.url, got, tc.want)
+		}
+	}
+	for _, axis := range []string{"language", "hardcoded_subs"} {
+		if _, err := axisValue("movie", "attributes", axis, []byte(`["en","Unknown"]`)); err != nil {
+			t.Fatalf("valid language vocabulary: %v", err)
+		}
 	}
 }

@@ -1,0 +1,74 @@
+{
+  "audit_schema_version": 1,
+  "audited_at": "2026-12-14",
+  "bonnyread_base": "4a7771f03159a87d4a5adbd037ef8da26ecab4e3",
+  "purpose": "Provenance audit only; not a release-parser corpus manifest",
+  "redistributed_upstream_fixture_rows": 0,
+  "agreement": {
+    "status": "unmeasured_no_reference_cases",
+    "test_count": 0
+  },
+  "sources": [
+    {
+      "id": "dictionarry-database",
+      "repository": "https://github.com/Dictionarry-Hub/database",
+      "revision": "6266304cb5fef3303710026c812dce80c9380ac2",
+      "license_declaration": "MIT in pcd.json; no license text or copyright notice located",
+      "objects": {
+        "README.md": "e1917b3521fd803acee535e2fe97a34c9d7ea1fe",
+        "pcd.json": "11f9c76517378bf2612943ce621fbbd92e15e473",
+        "ops/": "cb88b6b6d38a3cc2d6573fa51d0dcf7da08e765a",
+        "ops/0.rosettarr.sql": "fa43b7e00dcf3b62682bb016f8411343d4e6ea53",
+        "ops/356.score-1080p-zorosenpai-prores.sql": "7dd234c3e6c1e06c7445ffc301d10701d4653ae1"
+      }
+    },
+    {
+      "id": "dictionarry-schema",
+      "repository": "https://github.com/Dictionarry-Hub/schema",
+      "revision": "e1c2bd73d7003f254ad135eeefbbed7b47f095b1",
+      "tag": "1.1.0",
+      "license": "MIT",
+      "objects": {
+        "LICENSE.txt": "154f917b200f45a936fad59d8c367dc3e33f0e6c",
+        "ops/0.schema.sql": "2a1a802a6577fec2b9874130a4ca3afe870b2bc6",
+        "ops/1.languages.sql": "f262d827af68adc4ef2c82fcb746657edad01cf9",
+        "ops/2.qualities.sql": "7e77bc1215742ffb19ea3fc4e1cf066c5cb6c4d0",
+        "ops/3.quality-group-member-position.sql": "5d7c0596868800137a0a3a24b43c7a88ce6f58e8"
+      }
+    },
+    {
+      "id": "profilarr-app",
+      "repository": "https://github.com/Dictionarry-Hub/profilarr",
+      "revision": "7fec444c1dc660b261b72c55a685b9e8f6957ea6",
+      "license": "AGPL-3.0",
+      "objects": {
+        "LICENSE": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+        "src/services/parser/Endpoints/MatchEndpoints.cs": "692ff417c2ab86dd729b8b9d44c6ac4cb86cab8f",
+        "src/lib/server/pcd/entities/customFormats/evaluator.ts": "ac896ee79cf083687ea357151fab6ef0219846cb",
+        "src/lib/server/pcd/entities/customFormats/tests/read.ts": "d50e0e9029fa7b6520acc25549dca7646ccf028c"
+      }
+    },
+    {
+      "id": "trash-pcd",
+      "repository": "https://github.com/Dictionarry-Hub/trash-pcd",
+      "revision": "e27df1e968ee881c3ef8e88c0b8155ec608f82c5",
+      "license": "MIT",
+      "objects": {
+        "LICENSE": "9584d7f696f9cd64614d7479ec6f3edccc50099e",
+        "README.md": "5c0f492ba9d40d2221a5294effc785062cc4c4db",
+        "pcd.json": "15493db6c4c5081635f3f3a98603c689c60d641a"
+      }
+    }
+  ],
+  "inventory": {
+    "schema_operations": 4,
+    "database_operations": 357,
+    "regular_expression_rows": 619,
+    "distinct_patterns": 618,
+    "custom_formats": 263,
+    "custom_format_conditions": 1899,
+    "custom_format_tests": 0,
+    "tested_custom_formats": 0,
+    "foreign_key_violations": 0
+  }
+}

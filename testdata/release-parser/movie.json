@@ -160,7 +160,8 @@
         "language": [
           "fr"
         ],
-        "group": "VERRIERE"
+        "group": "VERRIERE",
+        "codec": "h264"
       }
     },
     {
@@ -180,7 +181,8 @@
         "language": [
           "de"
         ],
-        "group": "UHRWERK"
+        "group": "UHRWERK",
+        "codec": "h264"
       }
     },
     {
@@ -220,7 +222,8 @@
         "language": [
           "es"
         ],
-        "group": "TUNGSTENO"
+        "group": "TUNGSTENO",
+        "codec": "h264"
       }
     },
     {
@@ -240,7 +243,8 @@
         "language": [
           "ja"
         ],
-        "group": "HOKKO"
+        "group": "HOKKO",
+        "codec": "h264"
       }
     },
     {
@@ -262,7 +266,8 @@
           "version": 2,
           "is_repack": false
         },
-        "group": "FERNHOLLOW"
+        "group": "FERNHOLLOW",
+        "codec": "h264"
       }
     },
     {
@@ -307,7 +312,8 @@
           "version": 2,
           "is_repack": false
         },
-        "group": "MAPWRIGHT"
+        "group": "MAPWRIGHT",
+        "codec": "h264"
       }
     },
     {
@@ -323,7 +329,8 @@
       },
       "attributes": {
         "source": "cam",
-        "group": "HUSHREEL"
+        "group": "HUSHREEL",
+        "codec": "h264"
       }
     },
     {
@@ -339,7 +346,8 @@
       },
       "attributes": {
         "source": "telesync",
-        "group": "STATICPINE"
+        "group": "STATICPINE",
+        "codec": "h264"
       }
     },
     {
@@ -355,7 +363,8 @@
       },
       "attributes": {
         "modifier": "screener",
-        "group": "PREVIEWHALL"
+        "group": "PREVIEWHALL",
+        "codec": "h264"
       }
     },
     {
@@ -372,7 +381,8 @@
       "attributes": {
         "source": "hdtv",
         "resolution": 720,
-        "group": "AERIAL"
+        "group": "AERIAL",
+        "codec": "h264"
       }
     },
     {
@@ -408,7 +418,8 @@
       "attributes": {
         "source": "bluray",
         "resolution": 576,
-        "group": "PALSEA"
+        "group": "PALSEA",
+        "codec": "h264"
       }
     },
     {
@@ -425,7 +436,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 480,
-        "group": "SHALLOWS"
+        "group": "SHALLOWS",
+        "codec": "h264"
       }
     },
     {
@@ -442,7 +454,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 1080,
-        "group": "ANTECHAMBER"
+        "group": "ANTECHAMBER",
+        "codec": "h264"
       }
     },
     {
@@ -462,7 +475,8 @@
       "attributes": {
         "source": "bluray",
         "resolution": 1080,
-        "group": "SLUICE"
+        "group": "SLUICE",
+        "codec": "h264"
       }
     },
     {
@@ -482,7 +496,8 @@
       "attributes": {
         "source": "bluray",
         "resolution": 1080,
-        "group": "FOLDLINE"
+        "group": "FOLDLINE",
+        "codec": "h264"
       }
     },
     {
@@ -502,7 +517,8 @@
       "attributes": {
         "source": "bluray",
         "resolution": 720,
-        "group": "CONIFER"
+        "group": "CONIFER",
+        "codec": "h264"
       }
     },
     {
@@ -538,7 +554,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 1080,
-        "group": "ROOKERY"
+        "group": "ROOKERY",
+        "codec": "h264"
       }
     },
     {
@@ -558,7 +575,8 @@
         "language": [
           "fr"
         ],
-        "group": "PHAREAU"
+        "group": "PHAREAU",
+        "codec": "h264"
       }
     },
     {
@@ -575,7 +593,8 @@
       "attributes": {
         "source": "bluray",
         "resolution": 1080,
-        "group": "SEPTLUM"
+        "group": "SEPTLUM",
+        "codec": "h264"
       }
     },
     {
@@ -610,7 +629,8 @@
       "attributes": {
         "source": "bluray",
         "resolution": 720,
-        "group": "WICKTRIM"
+        "group": "WICKTRIM",
+        "codec": "h264"
       }
     },
     {

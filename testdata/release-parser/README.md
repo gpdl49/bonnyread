@@ -52,7 +52,9 @@ Adapters normalize their outputs to the agreed vocabulary before scoring.
 The starter vocabularies include `webdl`, `webrip`, `bluray`, `hdtv`,
 `dvd`, `cam`, `telesync` for source, `none`, `remux`, `screener` for
 modifier, `h264`, `h265`, `av1`, `xvid` for codec, and `hdr10`,
-`dolby_vision` for HDR. The synthetic language assertions use ISO 639-1 tags.
+`dolby_vision` for HDR. HDR accepts `hdr10`, `hdr10plus`, `dolby_vision` and `hlg`. Language and
+hardcoded subtitle arrays accept ISO 639-1 tags and the explicit `Unknown`
+sentinel; `Original` and `Any` are profile policy values, not parsed languages.
 Movie years must be 1800–2099. Scalar numeric axes are positive and TV numbering
 collections allow zero. The modifier vocabulary is validated. Source
 and codec tokens validate their spelling shape, with the complete value sets
@@ -62,7 +64,10 @@ are draft contract choices.
 An `expected_differences` object can record a reviewed exception on an
 asserted axis such as `attributes.revision`. Each entry requires a distinct
 `actual` value of the same axis type, a `reason`, and an HTTPS
-`upstream_issue` link. An exception applies only if the observed value equals
+`upstream_issue` link. V1 accepts GitHub issue URLs with a positive issue
+number; an upstream-origin case must link to its own repository. Existence,
+relevance and maintainer review remain human checks before approving exceptions.
+An exception applies only if the observed value equals
 that exact override. If the candidate starts matching the golden value, the
 runner flags the entry for removal. The checked-in corpus has no exceptions.
 
@@ -90,7 +95,7 @@ expressions. The optional evaluation module uses the MIT-licensed stock
 | Sonarr | Pin `a8a82905e7cebad06a8414d84124cd13899abb89`. Root GPLv3 notice present. The parser and fixture directory are the TV structure and attribute reference. [License](https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md), [parser](https://github.com/Sonarr/Sonarr/tree/a8a82905e7cebad06a8414d84124cd13899abb89/src/NzbDrone.Core/Parser), [ParserTests](https://github.com/Sonarr/Sonarr/tree/a8a82905e7cebad06a8414d84124cd13899abb89/src/NzbDrone.Core.Test/ParserTests) |
 | Radarr | Pin `c90668a520664ad0c91812cfee57c41928ad2148`. Root GPLv3 notice present. The parser and fixture directory are the movie structure and attribute reference. [License](https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE), [parser](https://github.com/Radarr/Radarr/tree/c90668a520664ad0c91812cfee57c41928ad2148/src/NzbDrone.Core/Parser), [ParserTests](https://github.com/Radarr/Radarr/tree/c90668a520664ad0c91812cfee57c41928ad2148/src/NzbDrone.Core.Test/ParserTests) |
 | autobrr/rls | `v0.8.1`, the replacement recorded in the pinned autobrr module. The fork has an MIT notice. Its stock parser supplies one exploratory baseline. [License](https://github.com/autobrr/rls/blob/v0.8.1/LICENSE), [autobrr go.mod](https://github.com/autobrr/autobrr/blob/cd78a70bb21b027bd36bdf3c6212710bdc9dd125/go.mod) |
-| Dictionarry database | Inspected revision `6266304` has no root license file. The separate Profilarr application and schema licenses do not establish rights for this data. Dictionarry is the custom-format reference under D20. The database's `custom_format_tests` remain outside the corpus pending verified rights. [Data revision](https://github.com/Dictionarry-Hub/database/tree/6266304), [Bonnyread audit](../../docs/audit/findings.md) |
+| Dictionarry database | Pin `6266304cb5fef3303710026c812dce80c9380ac2` declares MIT in `pcd.json`, with no complete grant or copyright notice located. Replaying the exact database yields zero `custom_format_tests`. No expressions or data imported. [Pinned audit and reproducible inventory](dictionarry-audit.md) |
 
 The manifest's `schema_version` is also 1. Each source has a stable `id`,
 `origin` (`synthetic` or `upstream`), `license` and `description`. For
@@ -100,3 +105,8 @@ and a case-level `source_ref` such as an upstream test method and row. Loader
 validation checks attribution fields. Import approval still requires checking
 the grant, preserving notices and recording extraction coverage and any
 excluded rows.
+
+The [Arr extraction audit](arr-audit.md) records pinned fixture coverage, skip
+reasons and private local extraction commands. Extracted upstream rows remain
+outside the repository; the committed synthetic suite is the redistributable
+regression corpus for this review.

@@ -54,7 +54,8 @@
       "attributes": {
         "source": "hdtv",
         "resolution": 720,
-        "group": "STEAMBOX"
+        "group": "STEAMBOX",
+        "codec": "h264"
       }
     },
     {
@@ -78,7 +79,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 1080,
-        "group": "THICKET"
+        "group": "THICKET",
+        "codec": "h264"
       }
     },
     {
@@ -102,7 +104,8 @@
       "attributes": {
         "source": "webrip",
         "resolution": 1080,
-        "group": "PLATFORMNINE"
+        "group": "PLATFORMNINE",
+        "codec": "h264"
       }
     },
     {
@@ -123,7 +126,8 @@
       "attributes": {
         "source": "bluray",
         "resolution": 1080,
-        "group": "PRUNEHOOK"
+        "group": "PRUNEHOOK",
+        "codec": "h264"
       }
     },
     {
@@ -145,7 +149,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 720,
-        "group": "SEAWALL"
+        "group": "SEAWALL",
+        "codec": "h264"
       }
     },
     {
@@ -166,7 +171,8 @@
       },
       "attributes": {
         "source": "hdtv",
-        "group": "CRUMB"
+        "group": "CRUMB",
+        "codec": "h264"
       }
     },
     {
@@ -188,7 +194,8 @@
       "attributes": {
         "source": "hdtv",
         "resolution": 720,
-        "group": "ESTUARY"
+        "group": "ESTUARY",
+        "codec": "h264"
       }
     },
     {
@@ -231,7 +238,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 1080,
-        "group": "SHALE"
+        "group": "SHALE",
+        "codec": "h264"
       }
     },
     {
@@ -253,7 +261,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 720,
-        "group": "GRANITE"
+        "group": "GRANITE",
+        "codec": "h264"
       }
     },
     {
@@ -287,7 +296,8 @@
       "attributes": {
         "source": "hdtv",
         "resolution": 720,
-        "group": "INKWELL"
+        "group": "INKWELL",
+        "codec": "h264"
       }
     },
     {
@@ -392,7 +402,8 @@
           "version": 2,
           "is_repack": false
         },
-        "group": "WIREDRAW"
+        "group": "WIREDRAW",
+        "codec": "h264"
       }
     },
     {
@@ -419,7 +430,8 @@
           "version": 2,
           "is_repack": true
         },
-        "group": "WIREDRAW"
+        "group": "WIREDRAW",
+        "codec": "h264"
       }
     },
     {
@@ -446,7 +458,8 @@
           "version": 2,
           "is_repack": false
         },
-        "group": "PATINA"
+        "group": "PATINA",
+        "codec": "h264"
       }
     },
     {
@@ -567,7 +580,8 @@
       "attributes": {
         "source": "webrip",
         "resolution": 1080,
-        "group": "ORIGAMI"
+        "group": "ORIGAMI",
+        "codec": "h264"
       }
     },
     {
@@ -589,7 +603,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 480,
-        "group": "PEWTER"
+        "group": "PEWTER",
+        "codec": "h264"
       }
     },
     {
@@ -610,7 +625,8 @@
       },
       "attributes": {
         "source": "hdtv",
-        "group": "MILLRACE"
+        "group": "MILLRACE",
+        "codec": "h264"
       }
     },
     {
@@ -635,7 +651,8 @@
         "language": [
           "fr"
         ],
-        "group": "CARTOGRAPHE"
+        "group": "CARTOGRAPHE",
+        "codec": "h264"
       }
     },
     {
@@ -660,7 +677,8 @@
         "language": [
           "de"
         ],
-        "group": "GLASHUETTE"
+        "group": "GLASHUETTE",
+        "codec": "h264"
       }
     },
     {
@@ -685,7 +703,8 @@
         "language": [
           "it"
         ],
-        "group": "MUSCHIO"
+        "group": "MUSCHIO",
+        "codec": "h264"
       }
     },
     {
@@ -707,7 +726,8 @@
       "attributes": {
         "source": "webdl",
         "resolution": 1080,
-        "group": null
+        "group": null,
+        "codec": "h264"
       }
     },
     {

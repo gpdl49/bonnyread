@@ -81,6 +81,11 @@ var slug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 var attributeToken = regexp.MustCompile(`^[a-z0-9]+(_[a-z0-9]+)*$`)
 var imdbID = regexp.MustCompile(`^tt[0-9]+$`)
 var commitHash = regexp.MustCompile(`^[0-9a-f]{40}$`)
+var githubIssuePath = regexp.MustCompile(`^/[^/]+/[^/]+/issues/[1-9][0-9]*$`)
+
+// ISO 639-1 identifiers plus the explicit unknown sentinel. Original/Any are
+// profile policy values, not observations of release-name language.
+const languageCodes = " aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu "
 
 var sharedStructure = map[string]any{
 	"title": "", "year": 0, "alternate_titles": []string{},
@@ -208,7 +213,7 @@ func validateCase(kind string, fixture Case, sources map[string]Source) error {
 		case "attributes":
 			expected = fixture.Attributes[axis]
 		}
-		if expected == nil || strings.TrimSpace(difference.Reason) == "" || !httpsURL(difference.Issue) {
+		if expected == nil || strings.TrimSpace(difference.Reason) == "" || !upstreamIssue(difference.Issue, sources[fixture.Source]) {
 			return fmt.Errorf("expected difference %q requires an asserted axis, reason and upstream issue URL", key)
 		}
 		canonical, _ := axisValue(kind, section, axis, expected)
@@ -269,6 +274,16 @@ func axisValue(kind, section, axis string, raw json.RawMessage) ([]byte, error) 
 		for _, value := range values {
 			if strings.TrimSpace(value) == "" {
 				return nil, fmt.Errorf("empty array value")
+			}
+			switch axis {
+			case "hdr":
+				if !slices.Contains([]string{"hdr10", "hdr10plus", "dolby_vision", "hlg"}, value) {
+					return nil, fmt.Errorf("invalid HDR token %q", value)
+				}
+			case "language", "hardcoded_subs":
+				if value != "Unknown" && (len(value) != 2 || !strings.Contains(languageCodes, " "+value+" ")) {
+					return nil, fmt.Errorf("invalid language code %q", value)
+				}
 			}
 		}
 		if axis == "hdr" || axis == "language" || axis == "hardcoded_subs" {
@@ -362,6 +377,25 @@ func validKind(kind string) bool {
 func httpsURL(text string) bool {
 	value, err := url.Parse(text)
 	return err == nil && value.Scheme == "https" && value.Hostname() != "" && value.User == nil
+}
+
+// V1 supports GitHub issue references, the tracker used by the pinned parser
+// authorities. Existence, relevance and review remain a human import gate.
+func upstreamIssue(text string, source Source) bool {
+	if !httpsURL(text) {
+		return false
+	}
+	value, _ := url.Parse(text)
+	if value.Host != "github.com" || value.RawQuery != "" || !githubIssuePath.MatchString(value.Path) {
+		return false
+	}
+	if source.Origin == "upstream" {
+		repository, err := url.Parse(source.Repository)
+		if err != nil || repository.Host != value.Host || !strings.HasPrefix(value.Path, strings.TrimSuffix(repository.Path, "/")+"/issues/") {
+			return false
+		}
+	}
+	return true
 }
 
 func decode(reader io.Reader, value any) error {

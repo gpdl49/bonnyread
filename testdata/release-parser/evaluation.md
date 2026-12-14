@@ -21,7 +21,7 @@ stock rls. Stock rls takes a title string, so the adapter does not apply
 search-kind hints. Pack semantics, episode ranges, anime absolute numbering,
 movie IDs and obfuscation have no dedicated projection in this baseline.
 
-## Measured run
+## Measured synthetic run (2026-12-14)
 
 Linux amd64, Intel Xeon E5-2686 v4, Go 1.27.1, `GOMAXPROCS=1`, one warm-up
 call and one timed call per case. Timing covers the parser and Go field
@@ -34,7 +34,7 @@ for each corpus.
 | Source | 31 / 31 | 25 / 25 |
 | Resolution | 28 / 28 | 29 / 29 |
 | Modifier | 5 / 5 | 2 / 2 |
-| Codec | 12 / 12 | 7 / 7 |
+| Codec | 32 / 32 | 27 / 27 |
 | HDR | 4 / 4 | 2 / 2 |
 | Language | 6 / 6 | 3 / 3 |
 | Group | 32 / 32 | 27 / 31 |
@@ -43,10 +43,11 @@ for each corpus.
 | Obfuscated | unsupported (2 assertions) | unsupported (1 assertion) |
 | Combined | 27 / 34 | 21 / 32 |
 | Parse errors | 0 | 0 |
-| Latency p50 / p99 | 424.121 / 675.884 µs | 400.836 / 563.110 µs |
+| Latency p50 / p99 | 427.026 / 673.147 µs | 419.245 / 589.709 µs |
 
 The stock fork uses Go's RE2-style regexp engine. This run did not enumerate
-expanded patterns. Dictionarry custom-format agreement is unmeasured. The
+expanded patterns. Dictionarry custom-format agreement is unmeasured: the exact database pin has
+zero reference tests after full SQL replay. See the [pinned audit](dictionarry-audit.md). The
 synthetic expectations establish agreement with the draft fixtures only.
 
 ## Pending evidence and decisions

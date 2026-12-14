@@ -19,21 +19,41 @@ import (
 
 func main() {
 	directory := flag.String("corpus", "../../../testdata/release-parser", "directory containing provenance.json, movie.json and tv.json")
+	provenancePath := flag.String("provenance", "", "explicit provenance file (requires -files)")
+	files := flag.String("files", "", "comma-separated corpus paths (requires -provenance)")
 	flag.Parse()
 
-	if err := run(*directory, os.Stdout); err != nil {
+	var err error
+	if *provenancePath != "" || *files != "" {
+		if *provenancePath == "" || *files == "" {
+			log.Fatal("-provenance and -files must be supplied together")
+		}
+		err = runFiles(*provenancePath, strings.Split(*files, ","), os.Stdout)
+	} else {
+		err = run(*directory, os.Stdout)
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
 }
 
 func run(directory string, output io.Writer) error {
-	provenance, err := load(filepath.Join(directory, "provenance.json"), releaseparser.LoadProvenance)
+	return runFiles(filepath.Join(directory, "provenance.json"), []string{
+		filepath.Join(directory, "movie.json"), filepath.Join(directory, "tv.json"),
+	}, output)
+}
+
+func runFiles(provenancePath string, paths []string, output io.Writer) error {
+	if len(paths) == 0 {
+		return fmt.Errorf("at least one corpus path is required")
+	}
+	provenance, err := load(provenancePath, releaseparser.LoadProvenance)
 	if err != nil {
 		return err
 	}
 	encoder := json.NewEncoder(output)
-	for _, kind := range []string{"movie", "tv"} {
-		corpus, err := load(filepath.Join(directory, kind+".json"), func(reader io.Reader) (releaseparser.Corpus, error) {
+	for _, path := range paths {
+		corpus, err := load(path, func(reader io.Reader) (releaseparser.Corpus, error) {
 			return releaseparser.LoadCorpus(reader, provenance)
 		})
 		if err != nil {
@@ -141,7 +161,17 @@ func sourceAndModifier(raw string, other []string) (string, string) {
 }
 
 var isoCodes = map[string]string{
-	"french": "fr", "german": "de", "italian": "it", "spanish": "es", "japanese": "ja",
+	"arabic": "ar", "bulgarian": "bg", "catalan": "ca", "chinese": "zh",
+	"croatian": "hr", "czech": "cs", "danish": "da", "dutch": "nl",
+	"english": "en", "estonian": "et", "finnish": "fi", "french": "fr",
+	"german": "de", "greek": "el", "hebrew": "he", "hindi": "hi",
+	"hungarian": "hu", "icelandic": "is", "indonesian": "id", "italian": "it",
+	"japanese": "ja", "korean": "ko", "latvian": "lv", "lithuanian": "lt",
+	"norwegian": "no", "persian": "fa", "polish": "pl", "portuguese": "pt",
+	"romanian": "ro", "russian": "ru", "serbian": "sr", "slovak": "sk",
+	"slovenian": "sl", "spanish": "es", "swedish": "sv", "tamil": "ta",
+	"telugu": "te", "thai": "th", "turkish": "tr", "ukrainian": "uk",
+	"vietnamese": "vi", "unknown": "Unknown",
 }
 
 func languageCodes(names []string) []string {
