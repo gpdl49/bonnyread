@@ -67,6 +67,21 @@ func Managed(v bool) predicate.ExtraFile {
 	return predicate.ExtraFile(sql.FieldEQ(FieldManaged, v))
 }
 
+// Language applies equality check predicate on the "language" field. It's identical to LanguageEQ.
+func Language(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldEQ(FieldLanguage, v))
+}
+
+// Forced applies equality check predicate on the "forced" field. It's identical to ForcedEQ.
+func Forced(v bool) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldEQ(FieldForced, v))
+}
+
+// HearingImpaired applies equality check predicate on the "hearing_impaired" field. It's identical to HearingImpairedEQ.
+func HearingImpaired(v bool) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldEQ(FieldHearingImpaired, v))
+}
+
 // MediaFileIDEQ applies the EQ predicate on the "media_file_id" field.
 func MediaFileIDEQ(v int) predicate.ExtraFile {
 	return predicate.ExtraFile(sql.FieldEQ(FieldMediaFileID, v))
@@ -200,6 +215,91 @@ func ManagedEQ(v bool) predicate.ExtraFile {
 // ManagedNEQ applies the NEQ predicate on the "managed" field.
 func ManagedNEQ(v bool) predicate.ExtraFile {
 	return predicate.ExtraFile(sql.FieldNEQ(FieldManaged, v))
+}
+
+// LanguageEQ applies the EQ predicate on the "language" field.
+func LanguageEQ(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldEQ(FieldLanguage, v))
+}
+
+// LanguageNEQ applies the NEQ predicate on the "language" field.
+func LanguageNEQ(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldNEQ(FieldLanguage, v))
+}
+
+// LanguageIn applies the In predicate on the "language" field.
+func LanguageIn(vs ...string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldIn(FieldLanguage, vs...))
+}
+
+// LanguageNotIn applies the NotIn predicate on the "language" field.
+func LanguageNotIn(vs ...string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldNotIn(FieldLanguage, vs...))
+}
+
+// LanguageGT applies the GT predicate on the "language" field.
+func LanguageGT(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldGT(FieldLanguage, v))
+}
+
+// LanguageGTE applies the GTE predicate on the "language" field.
+func LanguageGTE(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldGTE(FieldLanguage, v))
+}
+
+// LanguageLT applies the LT predicate on the "language" field.
+func LanguageLT(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldLT(FieldLanguage, v))
+}
+
+// LanguageLTE applies the LTE predicate on the "language" field.
+func LanguageLTE(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldLTE(FieldLanguage, v))
+}
+
+// LanguageContains applies the Contains predicate on the "language" field.
+func LanguageContains(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldContains(FieldLanguage, v))
+}
+
+// LanguageHasPrefix applies the HasPrefix predicate on the "language" field.
+func LanguageHasPrefix(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldHasPrefix(FieldLanguage, v))
+}
+
+// LanguageHasSuffix applies the HasSuffix predicate on the "language" field.
+func LanguageHasSuffix(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldHasSuffix(FieldLanguage, v))
+}
+
+// LanguageEqualFold applies the EqualFold predicate on the "language" field.
+func LanguageEqualFold(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldEqualFold(FieldLanguage, v))
+}
+
+// LanguageContainsFold applies the ContainsFold predicate on the "language" field.
+func LanguageContainsFold(v string) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldContainsFold(FieldLanguage, v))
+}
+
+// ForcedEQ applies the EQ predicate on the "forced" field.
+func ForcedEQ(v bool) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldEQ(FieldForced, v))
+}
+
+// ForcedNEQ applies the NEQ predicate on the "forced" field.
+func ForcedNEQ(v bool) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldNEQ(FieldForced, v))
+}
+
+// HearingImpairedEQ applies the EQ predicate on the "hearing_impaired" field.
+func HearingImpairedEQ(v bool) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldEQ(FieldHearingImpaired, v))
+}
+
+// HearingImpairedNEQ applies the NEQ predicate on the "hearing_impaired" field.
+func HearingImpairedNEQ(v bool) predicate.ExtraFile {
+	return predicate.ExtraFile(sql.FieldNEQ(FieldHearingImpaired, v))
 }
 
 // And groups predicates with the AND operator between them.

@@ -394,6 +394,201 @@ paths:
                 $ref: '#/components/schemas/SettingsPreview'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/naming/schemes:
+    get:
+      operationId: listNamingSchemes
+      summary: List the built-in and stored movie naming schemes
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: The built-in scheme first, then stored schemes by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingSchemes'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createNamingScheme
+      summary: Create a movie naming scheme
+      description: Validates the templates and options in the write transaction. Any error-level issue rejects the request with 422 `invalid_naming_scheme` and lists the issues. A duplicate name returns 409.
+      x-permission: media_management:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamingSchemeInput'
+      responses:
+        '201':
+          description: Created scheme.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingScheme'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/naming/schemes/from-settings-preview:
+    post:
+      operationId: createNamingSchemeFromSettingsPreview
+      summary: Create a scheme from the configured Radarr naming settings
+      description: Reads a fresh Radarr settings preview through the configured origin and maps its naming fields. A field that cannot be mapped is returned as `manual` with 422 `naming_fields_manual` unless `acceptDefaults` is true, in which case the default value is used and reported. Provenance is stored without credentials.
+      x-permission: media_management:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamingSchemeFromPreview'
+      responses:
+        '201':
+          description: Created scheme and the per-field mapping outcome.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingSchemeImport'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/naming/schemes/{schemeId}:
+    parameters:
+      - name: schemeId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    get:
+      operationId: getNamingScheme
+      summary: Read a naming scheme
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: The scheme. `builtin:movie` is the built-in scheme.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingScheme'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceNamingScheme
+      summary: Replace a stored naming scheme
+      description: Requires `If-Match` with the current ETag; a mismatch returns 412. The built-in scheme returns 405. Replacing a scheme affects only imports planned afterwards; journaled destinations are kept.
+      x-permission: media_management:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamingSchemeInput'
+      responses:
+        '200':
+          description: Replaced scheme.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingScheme'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteNamingScheme
+      summary: Delete a stored naming scheme
+      description: An assigned scheme returns 409 `naming_scheme_assigned`. The built-in scheme returns 405.
+      x-permission: media_management:delete
+      responses:
+        '204':
+          description: Deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/naming/preview:
+    post:
+      operationId: previewNaming
+      summary: Render templates without saving them
+      description: Validates the templates and options and renders them for built-in sample movies and for up to 20 catalog movies. Never writes.
+      x-permission: media_management:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamingPreviewRequest'
+      responses:
+        '200':
+          description: Rendered sample paths and validation issues.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingPreview'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/naming/assignment:
+    get:
+      operationId: getNamingAssignment
+      summary: Read the library root's naming scheme selection
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: The selection and the effective scheme (DOM-044).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingAssignment'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: setNamingAssignment
+      summary: Select the library root's naming scheme
+      description: '`schemeId: null` resets to the built-in scheme. An unknown scheme returns 422.'
+      x-permission: media_management:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamingAssignmentInput'
+      responses:
+        '200':
+          description: The new selection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingAssignment'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/naming/rename-plan:
+    get:
+      operationId: getRenamePlan
+      summary: Compute a read-only rename plan for imported library files
+      description: Renders the effective scheme for every imported library file and diffs it against the current path (IMP-068). Nothing is moved. Adopted files are always reported as blocked.
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: Plan entries ordered by current path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenamePlan'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     session:
@@ -401,6 +596,14 @@ components:
       in: cookie
       name: bonnyread_session
   parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -546,6 +749,15 @@ components:
             - image
         managed:
           type: boolean
+        language:
+          type: string
+          description: Subtitle language tag parsed from the file name; empty when absent or not a subtitle.
+        forced:
+          type: boolean
+          description: Subtitle marked forced in its file name.
+        hearingImpaired:
+          type: boolean
+          description: Subtitle marked HI or SDH in its file name.
     LibraryAdoptionConfirmation:
       type: object
       additionalProperties: false
@@ -1088,3 +1300,310 @@ components:
                 type: string
               message:
                 type: string
+    NamingTemplates:
+      type: object
+      additionalProperties: false
+      required:
+        - containerFolder
+        - file
+      properties:
+        containerFolder:
+          type: string
+          maxLength: 1024
+          description: Movie folder template. File-scoped tokens are rejected (IMP-065).
+        file:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: File template; a slash separates path components.
+    NamingOptions:
+      type: object
+      additionalProperties: false
+      required:
+        - rename
+        - colonMode
+        - illegalMode
+      properties:
+        rename:
+          type: boolean
+          description: When false the original file name is kept under the rendered folder.
+        colonMode:
+          type: string
+          enum:
+            - delete
+            - dash
+            - space_dash
+            - space_dash_space
+            - smart
+            - custom
+        colonCustom:
+          type: string
+          maxLength: 8
+          description: Replacement for ":" when colonMode is custom.
+        illegalMode:
+          type: string
+          enum:
+            - replace
+            - delete
+    NamingIssue:
+      type: object
+      required:
+        - code
+        - severity
+      properties:
+        code:
+          type: string
+        severity:
+          type: string
+          enum:
+            - error
+            - warning
+        field:
+          type: string
+          enum:
+            - containerFolder
+            - file
+            - options
+        detail:
+          type: string
+    NamingSchemeInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - templates
+        - options
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        templates:
+          $ref: '#/components/schemas/NamingTemplates'
+        options:
+          $ref: '#/components/schemas/NamingOptions'
+    NamingPresetSource:
+      type: object
+      required:
+        - source
+      properties:
+        source:
+          type: string
+          enum:
+            - radarr_settings_preview
+        originHost:
+          type: string
+        appVersion:
+          type: string
+        capturedAt:
+          type: string
+          format: date-time
+    NamingScheme:
+      type: object
+      required:
+        - id
+        - kind
+        - name
+        - builtin
+        - templates
+        - options
+        - version
+      properties:
+        id:
+          type: string
+          description: '`builtin:movie` for the built-in scheme.'
+        kind:
+          type: string
+          enum:
+            - movie
+        name:
+          type: string
+        builtin:
+          type: boolean
+        templates:
+          $ref: '#/components/schemas/NamingTemplates'
+        options:
+          $ref: '#/components/schemas/NamingOptions'
+        sourcePreset:
+          $ref: '#/components/schemas/NamingPresetSource'
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    NamingSchemes:
+      type: object
+      required:
+        - schemes
+      properties:
+        schemes:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamingScheme'
+    NamingSchemeFromPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        acceptDefaults:
+          type: boolean
+          default: false
+    NamingSchemeImport:
+      type: object
+      required:
+        - scheme
+        - fields
+      properties:
+        scheme:
+          $ref: '#/components/schemas/NamingScheme'
+        fields:
+          type: array
+          items:
+            type: object
+            required:
+              - target
+              - status
+            properties:
+              target:
+                type: string
+                description: Settings preview target such as naming.movieFile.
+              status:
+                type: string
+                enum:
+                  - mapped
+                  - manual
+                  - defaulted
+                x-enum-varnames:
+                  - NamingFieldMapped
+                  - NamingFieldManual
+                  - NamingFieldDefaulted
+              detail:
+                type: string
+    NamingPreviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - templates
+        - options
+      properties:
+        templates:
+          $ref: '#/components/schemas/NamingTemplates'
+        options:
+          $ref: '#/components/schemas/NamingOptions'
+    NamingPreview:
+      type: object
+      required:
+        - issues
+        - samples
+      properties:
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamingIssue'
+        samples:
+          type: array
+          items:
+            type: object
+            required:
+              - title
+              - year
+              - source
+              - path
+              - warnings
+            properties:
+              title:
+                type: string
+              year:
+                type: integer
+              source:
+                type: string
+                enum:
+                  - sample
+                  - catalog
+              path:
+                type: string
+                description: Root-relative path; empty when the template produced no usable path.
+              warnings:
+                type: array
+                items:
+                  type: string
+    NamingAssignmentInput:
+      type: object
+      additionalProperties: false
+      required:
+        - schemeId
+      properties:
+        schemeId:
+          type:
+            - string
+            - 'null'
+          maxLength: 64
+    NamingAssignment:
+      type: object
+      required:
+        - scope
+        - schemeId
+        - effectiveSchemeId
+      properties:
+        scope:
+          type: string
+          enum:
+            - root_folder
+        schemeId:
+          type:
+            - string
+            - 'null'
+          description: Selected stored scheme, or null for the built-in.
+        effectiveSchemeId:
+          type: string
+          description: Scheme that import uses after DOM-044 resolution.
+    RenamePlan:
+      type: object
+      required:
+        - schemeId
+        - entries
+      properties:
+        schemeId:
+          type: string
+        entries:
+          type: array
+          items:
+            type: object
+            required:
+              - mediaFileId
+              - movieId
+              - currentPath
+              - proposedPath
+              - status
+            properties:
+              mediaFileId:
+                type: integer
+              movieId:
+                type: integer
+              currentPath:
+                type: string
+              proposedPath:
+                type: string
+                description: Empty when status is blocked by empty_path or invalid_scheme.
+              status:
+                type: string
+                enum:
+                  - unchanged
+                  - rename
+                  - blocked
+              reason:
+                type: string
+                enum:
+                  - adopted_read_only
+                  - collision
+                  - empty_path
+                  - invalid_scheme

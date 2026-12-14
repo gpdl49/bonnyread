@@ -260,6 +260,177 @@ func (e MetaSignInMethods) Valid() bool {
 	}
 }
 
+// Defines values for NamingAssignmentScope.
+const (
+	RootFolder NamingAssignmentScope = "root_folder"
+)
+
+// Valid indicates whether the value is a known member of the NamingAssignmentScope enum.
+func (e NamingAssignmentScope) Valid() bool {
+	switch e {
+	case RootFolder:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NamingIssueField.
+const (
+	ContainerFolder NamingIssueField = "containerFolder"
+	File            NamingIssueField = "file"
+	Options         NamingIssueField = "options"
+)
+
+// Valid indicates whether the value is a known member of the NamingIssueField enum.
+func (e NamingIssueField) Valid() bool {
+	switch e {
+	case ContainerFolder:
+		return true
+	case File:
+		return true
+	case Options:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NamingIssueSeverity.
+const (
+	Error   NamingIssueSeverity = "error"
+	Warning NamingIssueSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the NamingIssueSeverity enum.
+func (e NamingIssueSeverity) Valid() bool {
+	switch e {
+	case Error:
+		return true
+	case Warning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NamingOptionsColonMode.
+const (
+	NamingOptionsColonModeCustom         NamingOptionsColonMode = "custom"
+	NamingOptionsColonModeDash           NamingOptionsColonMode = "dash"
+	NamingOptionsColonModeDelete         NamingOptionsColonMode = "delete"
+	NamingOptionsColonModeSmart          NamingOptionsColonMode = "smart"
+	NamingOptionsColonModeSpaceDash      NamingOptionsColonMode = "space_dash"
+	NamingOptionsColonModeSpaceDashSpace NamingOptionsColonMode = "space_dash_space"
+)
+
+// Valid indicates whether the value is a known member of the NamingOptionsColonMode enum.
+func (e NamingOptionsColonMode) Valid() bool {
+	switch e {
+	case NamingOptionsColonModeCustom:
+		return true
+	case NamingOptionsColonModeDash:
+		return true
+	case NamingOptionsColonModeDelete:
+		return true
+	case NamingOptionsColonModeSmart:
+		return true
+	case NamingOptionsColonModeSpaceDash:
+		return true
+	case NamingOptionsColonModeSpaceDashSpace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NamingOptionsIllegalMode.
+const (
+	NamingOptionsIllegalModeDelete  NamingOptionsIllegalMode = "delete"
+	NamingOptionsIllegalModeReplace NamingOptionsIllegalMode = "replace"
+)
+
+// Valid indicates whether the value is a known member of the NamingOptionsIllegalMode enum.
+func (e NamingOptionsIllegalMode) Valid() bool {
+	switch e {
+	case NamingOptionsIllegalModeDelete:
+		return true
+	case NamingOptionsIllegalModeReplace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NamingPresetSourceSource.
+const (
+	RadarrSettingsPreview NamingPresetSourceSource = "radarr_settings_preview"
+)
+
+// Valid indicates whether the value is a known member of the NamingPresetSourceSource enum.
+func (e NamingPresetSourceSource) Valid() bool {
+	switch e {
+	case RadarrSettingsPreview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NamingPreviewSamplesSource.
+const (
+	Catalog NamingPreviewSamplesSource = "catalog"
+	Sample  NamingPreviewSamplesSource = "sample"
+)
+
+// Valid indicates whether the value is a known member of the NamingPreviewSamplesSource enum.
+func (e NamingPreviewSamplesSource) Valid() bool {
+	switch e {
+	case Catalog:
+		return true
+	case Sample:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NamingSchemeKind.
+const (
+	Movie NamingSchemeKind = "movie"
+)
+
+// Valid indicates whether the value is a known member of the NamingSchemeKind enum.
+func (e NamingSchemeKind) Valid() bool {
+	switch e {
+	case Movie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NamingSchemeImportFieldsStatus.
+const (
+	NamingFieldDefaulted NamingSchemeImportFieldsStatus = "defaulted"
+	NamingFieldManual    NamingSchemeImportFieldsStatus = "manual"
+	NamingFieldMapped    NamingSchemeImportFieldsStatus = "mapped"
+)
+
+// Valid indicates whether the value is a known member of the NamingSchemeImportFieldsStatus enum.
+func (e NamingSchemeImportFieldsStatus) Valid() bool {
+	switch e {
+	case NamingFieldDefaulted:
+		return true
+	case NamingFieldManual:
+		return true
+	case NamingFieldMapped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProblemCode.
 const (
 	Conflict                ProblemCode = "conflict"
@@ -332,6 +503,51 @@ func (e ProblemCode) Valid() bool {
 	case UpstreamAuthFailed:
 		return true
 	case ValidationFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RenamePlanEntriesReason.
+const (
+	AdoptedReadOnly RenamePlanEntriesReason = "adopted_read_only"
+	Collision       RenamePlanEntriesReason = "collision"
+	EmptyPath       RenamePlanEntriesReason = "empty_path"
+	InvalidScheme   RenamePlanEntriesReason = "invalid_scheme"
+)
+
+// Valid indicates whether the value is a known member of the RenamePlanEntriesReason enum.
+func (e RenamePlanEntriesReason) Valid() bool {
+	switch e {
+	case AdoptedReadOnly:
+		return true
+	case Collision:
+		return true
+	case EmptyPath:
+		return true
+	case InvalidScheme:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RenamePlanEntriesStatus.
+const (
+	Blocked   RenamePlanEntriesStatus = "blocked"
+	Rename    RenamePlanEntriesStatus = "rename"
+	Unchanged RenamePlanEntriesStatus = "unchanged"
+)
+
+// Valid indicates whether the value is a known member of the RenamePlanEntriesStatus enum.
+func (e RenamePlanEntriesStatus) Valid() bool {
+	switch e {
+	case Blocked:
+		return true
+	case Rename:
+		return true
+	case Unchanged:
 		return true
 	default:
 		return false
@@ -594,9 +810,17 @@ type LibraryAdoptionScan struct {
 
 // LibraryExtra defines model for LibraryExtra.
 type LibraryExtra struct {
-	Kind    LibraryExtraKind `json:"kind"`
-	Managed bool             `json:"managed"`
-	Path    string           `json:"path"`
+	// Forced Subtitle marked forced in its file name.
+	Forced *bool `json:"forced,omitempty"`
+
+	// HearingImpaired Subtitle marked HI or SDH in its file name.
+	HearingImpaired *bool            `json:"hearingImpaired,omitempty"`
+	Kind            LibraryExtraKind `json:"kind"`
+
+	// Language Subtitle language tag parsed from the file name; empty when absent or not a subtitle.
+	Language *string `json:"language,omitempty"`
+	Managed  bool    `json:"managed"`
+	Path     string  `json:"path"`
 }
 
 // LibraryExtraKind defines model for LibraryExtra.Kind.
@@ -645,6 +869,149 @@ type MonitorMovie struct {
 	MetadataId string `json:"metadataId"`
 }
 
+// NamingAssignment defines model for NamingAssignment.
+type NamingAssignment struct {
+	// EffectiveSchemeId Scheme that import uses after DOM-044 resolution.
+	EffectiveSchemeId string `json:"effectiveSchemeId"`
+
+	// SchemeId Selected stored scheme, or null for the built-in.
+	SchemeId nullable.Nullable[string] `json:"schemeId"`
+	Scope    NamingAssignmentScope     `json:"scope"`
+}
+
+// NamingAssignmentScope defines model for NamingAssignment.Scope.
+type NamingAssignmentScope string
+
+// NamingAssignmentInput defines model for NamingAssignmentInput.
+type NamingAssignmentInput struct {
+	SchemeId nullable.Nullable[string] `json:"schemeId"`
+}
+
+// NamingIssue defines model for NamingIssue.
+type NamingIssue struct {
+	Code     string              `json:"code"`
+	Detail   *string             `json:"detail,omitempty"`
+	Field    *NamingIssueField   `json:"field,omitempty"`
+	Severity NamingIssueSeverity `json:"severity"`
+}
+
+// NamingIssueField defines model for NamingIssue.Field.
+type NamingIssueField string
+
+// NamingIssueSeverity defines model for NamingIssue.Severity.
+type NamingIssueSeverity string
+
+// NamingOptions defines model for NamingOptions.
+type NamingOptions struct {
+	// ColonCustom Replacement for ":" when colonMode is custom.
+	ColonCustom *string                  `json:"colonCustom,omitempty"`
+	ColonMode   NamingOptionsColonMode   `json:"colonMode"`
+	IllegalMode NamingOptionsIllegalMode `json:"illegalMode"`
+
+	// Rename When false the original file name is kept under the rendered folder.
+	Rename bool `json:"rename"`
+}
+
+// NamingOptionsColonMode defines model for NamingOptions.ColonMode.
+type NamingOptionsColonMode string
+
+// NamingOptionsIllegalMode defines model for NamingOptions.IllegalMode.
+type NamingOptionsIllegalMode string
+
+// NamingPresetSource defines model for NamingPresetSource.
+type NamingPresetSource struct {
+	AppVersion *string                  `json:"appVersion,omitempty"`
+	CapturedAt *time.Time               `json:"capturedAt,omitempty"`
+	OriginHost *string                  `json:"originHost,omitempty"`
+	Source     NamingPresetSourceSource `json:"source"`
+}
+
+// NamingPresetSourceSource defines model for NamingPresetSource.Source.
+type NamingPresetSourceSource string
+
+// NamingPreview defines model for NamingPreview.
+type NamingPreview struct {
+	Issues  []NamingIssue `json:"issues"`
+	Samples []struct {
+		// Path Root-relative path; empty when the template produced no usable path.
+		Path     string                     `json:"path"`
+		Source   NamingPreviewSamplesSource `json:"source"`
+		Title    string                     `json:"title"`
+		Warnings []string                   `json:"warnings"`
+		Year     int                        `json:"year"`
+	} `json:"samples"`
+}
+
+// NamingPreviewSamplesSource defines model for NamingPreview.Samples.Source.
+type NamingPreviewSamplesSource string
+
+// NamingPreviewRequest defines model for NamingPreviewRequest.
+type NamingPreviewRequest struct {
+	Options   NamingOptions   `json:"options"`
+	Templates NamingTemplates `json:"templates"`
+}
+
+// NamingScheme defines model for NamingScheme.
+type NamingScheme struct {
+	Builtin   bool       `json:"builtin"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+	// Id `builtin:movie` for the built-in scheme.
+	Id           string              `json:"id"`
+	Kind         NamingSchemeKind    `json:"kind"`
+	Name         string              `json:"name"`
+	Options      NamingOptions       `json:"options"`
+	SourcePreset *NamingPresetSource `json:"sourcePreset,omitempty"`
+	Templates    NamingTemplates     `json:"templates"`
+	UpdatedAt    *time.Time          `json:"updatedAt,omitempty"`
+	Version      int                 `json:"version"`
+}
+
+// NamingSchemeKind defines model for NamingScheme.Kind.
+type NamingSchemeKind string
+
+// NamingSchemeFromPreview defines model for NamingSchemeFromPreview.
+type NamingSchemeFromPreview struct {
+	AcceptDefaults *bool  `json:"acceptDefaults,omitempty"`
+	Name           string `json:"name"`
+}
+
+// NamingSchemeImport defines model for NamingSchemeImport.
+type NamingSchemeImport struct {
+	Fields []struct {
+		Detail *string                        `json:"detail,omitempty"`
+		Status NamingSchemeImportFieldsStatus `json:"status"`
+
+		// Target Settings preview target such as naming.movieFile.
+		Target string `json:"target"`
+	} `json:"fields"`
+	Scheme NamingScheme `json:"scheme"`
+}
+
+// NamingSchemeImportFieldsStatus defines model for NamingSchemeImport.Fields.Status.
+type NamingSchemeImportFieldsStatus string
+
+// NamingSchemeInput defines model for NamingSchemeInput.
+type NamingSchemeInput struct {
+	Name      string          `json:"name"`
+	Options   NamingOptions   `json:"options"`
+	Templates NamingTemplates `json:"templates"`
+}
+
+// NamingSchemes defines model for NamingSchemes.
+type NamingSchemes struct {
+	Schemes []NamingScheme `json:"schemes"`
+}
+
+// NamingTemplates defines model for NamingTemplates.
+type NamingTemplates struct {
+	// ContainerFolder Movie folder template. File-scoped tokens are rejected (IMP-065).
+	ContainerFolder string `json:"containerFolder"`
+
+	// File File template; a slash separates path components.
+	File string `json:"file"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	Code   ProblemCode `json:"code"`
@@ -671,6 +1038,27 @@ type ReleaseResult struct {
 	Slot     string   `json:"slot"`
 	Title    string   `json:"title"`
 }
+
+// RenamePlan defines model for RenamePlan.
+type RenamePlan struct {
+	Entries []struct {
+		CurrentPath string `json:"currentPath"`
+		MediaFileId int    `json:"mediaFileId"`
+		MovieId     int    `json:"movieId"`
+
+		// ProposedPath Empty when status is blocked by empty_path or invalid_scheme.
+		ProposedPath string                   `json:"proposedPath"`
+		Reason       *RenamePlanEntriesReason `json:"reason,omitempty"`
+		Status       RenamePlanEntriesStatus  `json:"status"`
+	} `json:"entries"`
+	SchemeId string `json:"schemeId"`
+}
+
+// RenamePlanEntriesReason defines model for RenamePlan.Entries.Reason.
+type RenamePlanEntriesReason string
+
+// RenamePlanEntriesStatus defines model for RenamePlan.Entries.Status.
+type RenamePlanEntriesStatus string
 
 // ResetEvent defines model for ResetEvent.
 type ResetEvent struct {
@@ -747,6 +1135,9 @@ type Cursor = string
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
+// IfMatch defines model for IfMatch.
+type IfMatch = string
+
 // Limit defines model for Limit.
 type Limit = int
 
@@ -784,6 +1175,11 @@ type ReindexLibraryParams struct {
 	IdempotencyKey RequiredIdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ReplaceNamingSchemeParams defines parameters for ReplaceNamingScheme.
+type ReplaceNamingSchemeParams struct {
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // CreateSearchParams defines parameters for CreateSearch.
 type CreateSearchParams struct {
 	IdempotencyKey RequiredIdempotencyKey `json:"Idempotency-Key"`
@@ -809,6 +1205,21 @@ type MonitorMovieJSONRequestBody = MonitorMovie
 
 // ConfirmLibraryAdoptionJSONRequestBody defines body for ConfirmLibraryAdoption for application/json ContentType.
 type ConfirmLibraryAdoptionJSONRequestBody = LibraryAdoptionConfirmation
+
+// SetNamingAssignmentJSONRequestBody defines body for SetNamingAssignment for application/json ContentType.
+type SetNamingAssignmentJSONRequestBody = NamingAssignmentInput
+
+// PreviewNamingJSONRequestBody defines body for PreviewNaming for application/json ContentType.
+type PreviewNamingJSONRequestBody = NamingPreviewRequest
+
+// CreateNamingSchemeJSONRequestBody defines body for CreateNamingScheme for application/json ContentType.
+type CreateNamingSchemeJSONRequestBody = NamingSchemeInput
+
+// CreateNamingSchemeFromSettingsPreviewJSONRequestBody defines body for CreateNamingSchemeFromSettingsPreview for application/json ContentType.
+type CreateNamingSchemeFromSettingsPreviewJSONRequestBody = NamingSchemeFromPreview
+
+// ReplaceNamingSchemeJSONRequestBody defines body for ReplaceNamingScheme for application/json ContentType.
+type ReplaceNamingSchemeJSONRequestBody = NamingSchemeInput
 
 // CreateSearchJSONRequestBody defines body for CreateSearch for application/json ContentType.
 type CreateSearchJSONRequestBody = ItemTarget
@@ -1021,6 +1432,36 @@ type ServerInterface interface {
 	// GetMeta Get server metadata and available sign-in methods
 	// (GET /api/v1/meta)
 	GetMeta(w http.ResponseWriter, r *http.Request)
+	// GetNamingAssignment Read the library root's naming scheme selection
+	// (GET /api/v1/naming/assignment)
+	GetNamingAssignment(w http.ResponseWriter, r *http.Request)
+	// SetNamingAssignment Select the library root's naming scheme
+	// (PUT /api/v1/naming/assignment)
+	SetNamingAssignment(w http.ResponseWriter, r *http.Request)
+	// PreviewNaming Render templates without saving them
+	// (POST /api/v1/naming/preview)
+	PreviewNaming(w http.ResponseWriter, r *http.Request)
+	// GetRenamePlan Compute a read-only rename plan for imported library files
+	// (GET /api/v1/naming/rename-plan)
+	GetRenamePlan(w http.ResponseWriter, r *http.Request)
+	// ListNamingSchemes List the built-in and stored movie naming schemes
+	// (GET /api/v1/naming/schemes)
+	ListNamingSchemes(w http.ResponseWriter, r *http.Request)
+	// CreateNamingScheme Create a movie naming scheme
+	// (POST /api/v1/naming/schemes)
+	CreateNamingScheme(w http.ResponseWriter, r *http.Request)
+	// CreateNamingSchemeFromSettingsPreview Create a scheme from the configured Radarr naming settings
+	// (POST /api/v1/naming/schemes/from-settings-preview)
+	CreateNamingSchemeFromSettingsPreview(w http.ResponseWriter, r *http.Request)
+	// DeleteNamingScheme Delete a stored naming scheme
+	// (DELETE /api/v1/naming/schemes/{schemeId})
+	DeleteNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string)
+	// GetNamingScheme Read a naming scheme
+	// (GET /api/v1/naming/schemes/{schemeId})
+	GetNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string)
+	// ReplaceNamingScheme Replace a stored naming scheme
+	// (PUT /api/v1/naming/schemes/{schemeId})
+	ReplaceNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string, params ReplaceNamingSchemeParams)
 	// CreateSearch Start a Newznab search
 	// (POST /api/v1/searches)
 	CreateSearch(w http.ResponseWriter, r *http.Request, params CreateSearchParams)
@@ -1369,6 +1810,210 @@ func (siw *ServerInterfaceWrapper) GetMeta(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMeta(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNamingAssignment operation middleware
+func (siw *ServerInterfaceWrapper) GetNamingAssignment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNamingAssignment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetNamingAssignment operation middleware
+func (siw *ServerInterfaceWrapper) SetNamingAssignment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetNamingAssignment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewNaming operation middleware
+func (siw *ServerInterfaceWrapper) PreviewNaming(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewNaming(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRenamePlan operation middleware
+func (siw *ServerInterfaceWrapper) GetRenamePlan(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRenamePlan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNamingSchemes operation middleware
+func (siw *ServerInterfaceWrapper) ListNamingSchemes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNamingSchemes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNamingScheme operation middleware
+func (siw *ServerInterfaceWrapper) CreateNamingScheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNamingScheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNamingSchemeFromSettingsPreview operation middleware
+func (siw *ServerInterfaceWrapper) CreateNamingSchemeFromSettingsPreview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNamingSchemeFromSettingsPreview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNamingScheme operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNamingScheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "schemeId" -------------
+	var schemeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "schemeId", r.PathValue("schemeId"), &schemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "schemeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNamingScheme(w, r, schemeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNamingScheme operation middleware
+func (siw *ServerInterfaceWrapper) GetNamingScheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "schemeId" -------------
+	var schemeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "schemeId", r.PathValue("schemeId"), &schemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "schemeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNamingScheme(w, r, schemeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceNamingScheme operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceNamingScheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "schemeId" -------------
+	var schemeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "schemeId", r.PathValue("schemeId"), &schemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "schemeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceNamingSchemeParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceNamingScheme(w, r, schemeId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1745,6 +2390,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library/adoption/scan", wrapper.ScanLibraryAdoption)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library/adoption/confirm", wrapper.ConfirmLibraryAdoption)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/preview/{source}", wrapper.PreviewSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.ListNamingSchemes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.CreateNamingScheme)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes/from-settings-preview", wrapper.CreateNamingSchemeFromSettingsPreview)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/naming/schemes/{schemeId}", wrapper.DeleteNamingScheme)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/schemes/{schemeId}", wrapper.GetNamingScheme)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/naming/schemes/{schemeId}", wrapper.ReplaceNamingScheme)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/preview", wrapper.PreviewNaming)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/assignment", wrapper.GetNamingAssignment)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/naming/assignment", wrapper.SetNamingAssignment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/rename-plan", wrapper.GetRenamePlan)
 
 	return m
 }
@@ -2301,6 +2956,453 @@ func (response GetMetadefaultApplicationProblemPlusJSONResponse) VisitGetMetaRes
 	return err
 }
 
+type GetNamingAssignmentRequestObject struct {
+}
+
+type GetNamingAssignmentResponseObject interface {
+	VisitGetNamingAssignmentResponse(w http.ResponseWriter) error
+}
+
+type GetNamingAssignment200JSONResponse NamingAssignment
+
+func (response GetNamingAssignment200JSONResponse) VisitGetNamingAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNamingAssignmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetNamingAssignmentdefaultApplicationProblemPlusJSONResponse) VisitGetNamingAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetNamingAssignmentRequestObject struct {
+	Body *SetNamingAssignmentJSONRequestBody
+}
+
+type SetNamingAssignmentResponseObject interface {
+	VisitSetNamingAssignmentResponse(w http.ResponseWriter) error
+}
+
+type SetNamingAssignment200JSONResponse NamingAssignment
+
+func (response SetNamingAssignment200JSONResponse) VisitSetNamingAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetNamingAssignmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetNamingAssignmentdefaultApplicationProblemPlusJSONResponse) VisitSetNamingAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewNamingRequestObject struct {
+	Body *PreviewNamingJSONRequestBody
+}
+
+type PreviewNamingResponseObject interface {
+	VisitPreviewNamingResponse(w http.ResponseWriter) error
+}
+
+type PreviewNaming200JSONResponse NamingPreview
+
+func (response PreviewNaming200JSONResponse) VisitPreviewNamingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewNamingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PreviewNamingdefaultApplicationProblemPlusJSONResponse) VisitPreviewNamingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRenamePlanRequestObject struct {
+}
+
+type GetRenamePlanResponseObject interface {
+	VisitGetRenamePlanResponse(w http.ResponseWriter) error
+}
+
+type GetRenamePlan200JSONResponse RenamePlan
+
+func (response GetRenamePlan200JSONResponse) VisitGetRenamePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRenamePlandefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetRenamePlandefaultApplicationProblemPlusJSONResponse) VisitGetRenamePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNamingSchemesRequestObject struct {
+}
+
+type ListNamingSchemesResponseObject interface {
+	VisitListNamingSchemesResponse(w http.ResponseWriter) error
+}
+
+type ListNamingSchemes200JSONResponse NamingSchemes
+
+func (response ListNamingSchemes200JSONResponse) VisitListNamingSchemesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNamingSchemesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListNamingSchemesdefaultApplicationProblemPlusJSONResponse) VisitListNamingSchemesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNamingSchemeRequestObject struct {
+	Body *CreateNamingSchemeJSONRequestBody
+}
+
+type CreateNamingSchemeResponseObject interface {
+	VisitCreateNamingSchemeResponse(w http.ResponseWriter) error
+}
+
+type CreateNamingScheme201ResponseHeaders struct {
+	ETag *string
+}
+
+type CreateNamingScheme201JSONResponse struct {
+	Body    NamingScheme
+	Headers CreateNamingScheme201ResponseHeaders
+}
+
+func (response CreateNamingScheme201JSONResponse) VisitCreateNamingSchemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNamingSchemedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateNamingSchemedefaultApplicationProblemPlusJSONResponse) VisitCreateNamingSchemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNamingSchemeFromSettingsPreviewRequestObject struct {
+	Body *CreateNamingSchemeFromSettingsPreviewJSONRequestBody
+}
+
+type CreateNamingSchemeFromSettingsPreviewResponseObject interface {
+	VisitCreateNamingSchemeFromSettingsPreviewResponse(w http.ResponseWriter) error
+}
+
+type CreateNamingSchemeFromSettingsPreview201ResponseHeaders struct {
+	ETag *string
+}
+
+type CreateNamingSchemeFromSettingsPreview201JSONResponse struct {
+	Body    NamingSchemeImport
+	Headers CreateNamingSchemeFromSettingsPreview201ResponseHeaders
+}
+
+func (response CreateNamingSchemeFromSettingsPreview201JSONResponse) VisitCreateNamingSchemeFromSettingsPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNamingSchemeFromSettingsPreviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateNamingSchemeFromSettingsPreviewdefaultApplicationProblemPlusJSONResponse) VisitCreateNamingSchemeFromSettingsPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNamingSchemeRequestObject struct {
+	SchemeId string `json:"schemeId"`
+}
+
+type DeleteNamingSchemeResponseObject interface {
+	VisitDeleteNamingSchemeResponse(w http.ResponseWriter) error
+}
+
+type DeleteNamingScheme204Response struct {
+}
+
+func (response DeleteNamingScheme204Response) VisitDeleteNamingSchemeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteNamingSchemedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteNamingSchemedefaultApplicationProblemPlusJSONResponse) VisitDeleteNamingSchemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNamingSchemeRequestObject struct {
+	SchemeId string `json:"schemeId"`
+}
+
+type GetNamingSchemeResponseObject interface {
+	VisitGetNamingSchemeResponse(w http.ResponseWriter) error
+}
+
+type GetNamingScheme200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetNamingScheme200JSONResponse struct {
+	Body    NamingScheme
+	Headers GetNamingScheme200ResponseHeaders
+}
+
+func (response GetNamingScheme200JSONResponse) VisitGetNamingSchemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNamingSchemedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetNamingSchemedefaultApplicationProblemPlusJSONResponse) VisitGetNamingSchemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceNamingSchemeRequestObject struct {
+	SchemeId string `json:"schemeId"`
+	Params   ReplaceNamingSchemeParams
+	Body     *ReplaceNamingSchemeJSONRequestBody
+}
+
+type ReplaceNamingSchemeResponseObject interface {
+	VisitReplaceNamingSchemeResponse(w http.ResponseWriter) error
+}
+
+type ReplaceNamingScheme200ResponseHeaders struct {
+	ETag *string
+}
+
+type ReplaceNamingScheme200JSONResponse struct {
+	Body    NamingScheme
+	Headers ReplaceNamingScheme200ResponseHeaders
+}
+
+func (response ReplaceNamingScheme200JSONResponse) VisitReplaceNamingSchemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceNamingSchemedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReplaceNamingSchemedefaultApplicationProblemPlusJSONResponse) VisitReplaceNamingSchemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateSearchRequestObject struct {
 	Params CreateSearchParams
 	Body   *CreateSearchJSONRequestBody
@@ -2648,6 +3750,36 @@ type StrictServerInterface interface {
 	// GetMeta Get server metadata and available sign-in methods
 	// (GET /api/v1/meta)
 	GetMeta(ctx context.Context, request GetMetaRequestObject) (GetMetaResponseObject, error)
+	// GetNamingAssignment Read the library root's naming scheme selection
+	// (GET /api/v1/naming/assignment)
+	GetNamingAssignment(ctx context.Context, request GetNamingAssignmentRequestObject) (GetNamingAssignmentResponseObject, error)
+	// SetNamingAssignment Select the library root's naming scheme
+	// (PUT /api/v1/naming/assignment)
+	SetNamingAssignment(ctx context.Context, request SetNamingAssignmentRequestObject) (SetNamingAssignmentResponseObject, error)
+	// PreviewNaming Render templates without saving them
+	// (POST /api/v1/naming/preview)
+	PreviewNaming(ctx context.Context, request PreviewNamingRequestObject) (PreviewNamingResponseObject, error)
+	// GetRenamePlan Compute a read-only rename plan for imported library files
+	// (GET /api/v1/naming/rename-plan)
+	GetRenamePlan(ctx context.Context, request GetRenamePlanRequestObject) (GetRenamePlanResponseObject, error)
+	// ListNamingSchemes List the built-in and stored movie naming schemes
+	// (GET /api/v1/naming/schemes)
+	ListNamingSchemes(ctx context.Context, request ListNamingSchemesRequestObject) (ListNamingSchemesResponseObject, error)
+	// CreateNamingScheme Create a movie naming scheme
+	// (POST /api/v1/naming/schemes)
+	CreateNamingScheme(ctx context.Context, request CreateNamingSchemeRequestObject) (CreateNamingSchemeResponseObject, error)
+	// CreateNamingSchemeFromSettingsPreview Create a scheme from the configured Radarr naming settings
+	// (POST /api/v1/naming/schemes/from-settings-preview)
+	CreateNamingSchemeFromSettingsPreview(ctx context.Context, request CreateNamingSchemeFromSettingsPreviewRequestObject) (CreateNamingSchemeFromSettingsPreviewResponseObject, error)
+	// DeleteNamingScheme Delete a stored naming scheme
+	// (DELETE /api/v1/naming/schemes/{schemeId})
+	DeleteNamingScheme(ctx context.Context, request DeleteNamingSchemeRequestObject) (DeleteNamingSchemeResponseObject, error)
+	// GetNamingScheme Read a naming scheme
+	// (GET /api/v1/naming/schemes/{schemeId})
+	GetNamingScheme(ctx context.Context, request GetNamingSchemeRequestObject) (GetNamingSchemeResponseObject, error)
+	// ReplaceNamingScheme Replace a stored naming scheme
+	// (PUT /api/v1/naming/schemes/{schemeId})
+	ReplaceNamingScheme(ctx context.Context, request ReplaceNamingSchemeRequestObject) (ReplaceNamingSchemeResponseObject, error)
 	// CreateSearch Start a Newznab search
 	// (POST /api/v1/searches)
 	CreateSearch(ctx context.Context, request CreateSearchRequestObject) (CreateSearchResponseObject, error)
@@ -3007,6 +4139,288 @@ func (sh *strictHandler) GetMeta(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetNamingAssignment operation middleware
+func (sh *strictHandler) GetNamingAssignment(w http.ResponseWriter, r *http.Request) {
+	var request GetNamingAssignmentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNamingAssignment(ctx, request.(GetNamingAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNamingAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNamingAssignmentResponseObject); ok {
+		if err := validResponse.VisitGetNamingAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetNamingAssignment operation middleware
+func (sh *strictHandler) SetNamingAssignment(w http.ResponseWriter, r *http.Request) {
+	var request SetNamingAssignmentRequestObject
+
+	var body SetNamingAssignmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetNamingAssignment(ctx, request.(SetNamingAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetNamingAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetNamingAssignmentResponseObject); ok {
+		if err := validResponse.VisitSetNamingAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewNaming operation middleware
+func (sh *strictHandler) PreviewNaming(w http.ResponseWriter, r *http.Request) {
+	var request PreviewNamingRequestObject
+
+	var body PreviewNamingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewNaming(ctx, request.(PreviewNamingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewNaming")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewNamingResponseObject); ok {
+		if err := validResponse.VisitPreviewNamingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRenamePlan operation middleware
+func (sh *strictHandler) GetRenamePlan(w http.ResponseWriter, r *http.Request) {
+	var request GetRenamePlanRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRenamePlan(ctx, request.(GetRenamePlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRenamePlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRenamePlanResponseObject); ok {
+		if err := validResponse.VisitGetRenamePlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNamingSchemes operation middleware
+func (sh *strictHandler) ListNamingSchemes(w http.ResponseWriter, r *http.Request) {
+	var request ListNamingSchemesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNamingSchemes(ctx, request.(ListNamingSchemesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNamingSchemes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNamingSchemesResponseObject); ok {
+		if err := validResponse.VisitListNamingSchemesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateNamingScheme operation middleware
+func (sh *strictHandler) CreateNamingScheme(w http.ResponseWriter, r *http.Request) {
+	var request CreateNamingSchemeRequestObject
+
+	var body CreateNamingSchemeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateNamingScheme(ctx, request.(CreateNamingSchemeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateNamingScheme")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateNamingSchemeResponseObject); ok {
+		if err := validResponse.VisitCreateNamingSchemeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateNamingSchemeFromSettingsPreview operation middleware
+func (sh *strictHandler) CreateNamingSchemeFromSettingsPreview(w http.ResponseWriter, r *http.Request) {
+	var request CreateNamingSchemeFromSettingsPreviewRequestObject
+
+	var body CreateNamingSchemeFromSettingsPreviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateNamingSchemeFromSettingsPreview(ctx, request.(CreateNamingSchemeFromSettingsPreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateNamingSchemeFromSettingsPreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateNamingSchemeFromSettingsPreviewResponseObject); ok {
+		if err := validResponse.VisitCreateNamingSchemeFromSettingsPreviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteNamingScheme operation middleware
+func (sh *strictHandler) DeleteNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string) {
+	var request DeleteNamingSchemeRequestObject
+
+	request.SchemeId = schemeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteNamingScheme(ctx, request.(DeleteNamingSchemeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteNamingScheme")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteNamingSchemeResponseObject); ok {
+		if err := validResponse.VisitDeleteNamingSchemeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNamingScheme operation middleware
+func (sh *strictHandler) GetNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string) {
+	var request GetNamingSchemeRequestObject
+
+	request.SchemeId = schemeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNamingScheme(ctx, request.(GetNamingSchemeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNamingScheme")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNamingSchemeResponseObject); ok {
+		if err := validResponse.VisitGetNamingSchemeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceNamingScheme operation middleware
+func (sh *strictHandler) ReplaceNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string, params ReplaceNamingSchemeParams) {
+	var request ReplaceNamingSchemeRequestObject
+
+	request.SchemeId = schemeId
+	request.Params = params
+
+	var body ReplaceNamingSchemeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceNamingScheme(ctx, request.(ReplaceNamingSchemeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceNamingScheme")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceNamingSchemeResponseObject); ok {
+		if err := validResponse.VisitReplaceNamingSchemeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateSearch operation middleware
 func (sh *strictHandler) CreateSearch(w http.ResponseWriter, r *http.Request, params CreateSearchParams) {
 	var request CreateSearchRequestObject
@@ -3174,73 +4588,108 @@ func (sh *strictHandler) Ready(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"f8b8cwA=",
+	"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",
+	"AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

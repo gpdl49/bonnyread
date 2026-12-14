@@ -21,6 +21,12 @@ type MediaFile func(*sql.Selector)
 // Movie is the predicate function for movie builders.
 type Movie func(*sql.Selector)
 
+// NamingAssignment is the predicate function for namingassignment builders.
+type NamingAssignment func(*sql.Selector)
+
+// NamingScheme is the predicate function for namingscheme builders.
+type NamingScheme func(*sql.Selector)
+
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)
 

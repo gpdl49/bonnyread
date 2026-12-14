@@ -10,6 +10,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
@@ -86,6 +88,18 @@ func init() {
 	extrafileDescPath := extrafileFields[1].Descriptor()
 	// extrafile.PathValidator is a validator for the "path" field. It is called by the builders before save.
 	extrafile.PathValidator = extrafileDescPath.Validators[0].(func(string) error)
+	// extrafileDescLanguage is the schema descriptor for language field.
+	extrafileDescLanguage := extrafileFields[4].Descriptor()
+	// extrafile.DefaultLanguage holds the default value on creation for the language field.
+	extrafile.DefaultLanguage = extrafileDescLanguage.Default.(string)
+	// extrafileDescForced is the schema descriptor for forced field.
+	extrafileDescForced := extrafileFields[5].Descriptor()
+	// extrafile.DefaultForced holds the default value on creation for the forced field.
+	extrafile.DefaultForced = extrafileDescForced.Default.(bool)
+	// extrafileDescHearingImpaired is the schema descriptor for hearing_impaired field.
+	extrafileDescHearingImpaired := extrafileFields[6].Descriptor()
+	// extrafile.DefaultHearingImpaired holds the default value on creation for the hearing_impaired field.
+	extrafile.DefaultHearingImpaired = extrafileDescHearingImpaired.Default.(bool)
 	mediafileFields := schema.MediaFile{}.Fields()
 	_ = mediafileFields
 	// mediafileDescMovieID is the schema descriptor for movie_id field.
@@ -140,6 +154,58 @@ func init() {
 	movieDescSlotPath := movieFields[5].Descriptor()
 	// movie.SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
 	movie.SlotPathValidator = movieDescSlotPath.Validators[0].(func(string) error)
+	namingassignmentFields := schema.NamingAssignment{}.Fields()
+	_ = namingassignmentFields
+	// namingassignmentDescScopeRef is the schema descriptor for scope_ref field.
+	namingassignmentDescScopeRef := namingassignmentFields[1].Descriptor()
+	// namingassignment.ScopeRefValidator is a validator for the "scope_ref" field. It is called by the builders before save.
+	namingassignment.ScopeRefValidator = namingassignmentDescScopeRef.Validators[0].(func(string) error)
+	// namingassignmentDescSchemeID is the schema descriptor for scheme_id field.
+	namingassignmentDescSchemeID := namingassignmentFields[2].Descriptor()
+	// namingassignment.SchemeIDValidator is a validator for the "scheme_id" field. It is called by the builders before save.
+	namingassignment.SchemeIDValidator = namingassignmentDescSchemeID.Validators[0].(func(string) error)
+	// namingassignmentDescUpdatedAt is the schema descriptor for updated_at field.
+	namingassignmentDescUpdatedAt := namingassignmentFields[3].Descriptor()
+	// namingassignment.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	namingassignment.DefaultUpdatedAt = namingassignmentDescUpdatedAt.Default.(func() time.Time)
+	namingschemeFields := schema.NamingScheme{}.Fields()
+	_ = namingschemeFields
+	// namingschemeDescName is the schema descriptor for name field.
+	namingschemeDescName := namingschemeFields[2].Descriptor()
+	// namingscheme.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	namingscheme.NameValidator = func() func(string) error {
+		validators := namingschemeDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// namingschemeDescVersion is the schema descriptor for version field.
+	namingschemeDescVersion := namingschemeFields[6].Descriptor()
+	// namingscheme.DefaultVersion holds the default value on creation for the version field.
+	namingscheme.DefaultVersion = namingschemeDescVersion.Default.(int)
+	// namingscheme.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	namingscheme.VersionValidator = namingschemeDescVersion.Validators[0].(func(int) error)
+	// namingschemeDescCreatedAt is the schema descriptor for created_at field.
+	namingschemeDescCreatedAt := namingschemeFields[7].Descriptor()
+	// namingscheme.DefaultCreatedAt holds the default value on creation for the created_at field.
+	namingscheme.DefaultCreatedAt = namingschemeDescCreatedAt.Default.(func() time.Time)
+	// namingschemeDescUpdatedAt is the schema descriptor for updated_at field.
+	namingschemeDescUpdatedAt := namingschemeFields[8].Descriptor()
+	// namingscheme.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	namingscheme.DefaultUpdatedAt = namingschemeDescUpdatedAt.Default.(func() time.Time)
+	// namingschemeDescID is the schema descriptor for id field.
+	namingschemeDescID := namingschemeFields[0].Descriptor()
+	// namingscheme.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	namingscheme.IDValidator = namingschemeDescID.Validators[0].(func(string) error)
 	operationFields := schema.Operation{}.Fields()
 	_ = operationFields
 	// operationDescRequestHash is the schema descriptor for request_hash field.

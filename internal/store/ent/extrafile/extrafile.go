@@ -21,6 +21,12 @@ const (
 	FieldKind = "kind"
 	// FieldManaged holds the string denoting the managed field in the database.
 	FieldManaged = "managed"
+	// FieldLanguage holds the string denoting the language field in the database.
+	FieldLanguage = "language"
+	// FieldForced holds the string denoting the forced field in the database.
+	FieldForced = "forced"
+	// FieldHearingImpaired holds the string denoting the hearing_impaired field in the database.
+	FieldHearingImpaired = "hearing_impaired"
 	// Table holds the table name of the extrafile in the database.
 	Table = "extra_files"
 )
@@ -32,6 +38,9 @@ var Columns = []string{
 	FieldPath,
 	FieldKind,
 	FieldManaged,
+	FieldLanguage,
+	FieldForced,
+	FieldHearingImpaired,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -49,6 +58,12 @@ var (
 	MediaFileIDValidator func(int) error
 	// PathValidator is a validator for the "path" field. It is called by the builders before save.
 	PathValidator func(string) error
+	// DefaultLanguage holds the default value on creation for the "language" field.
+	DefaultLanguage string
+	// DefaultForced holds the default value on creation for the "forced" field.
+	DefaultForced bool
+	// DefaultHearingImpaired holds the default value on creation for the "hearing_impaired" field.
+	DefaultHearingImpaired bool
 )
 
 // Kind defines the type for the "kind" enum field.
@@ -101,4 +116,19 @@ func ByKind(opts ...sql.OrderTermOption) OrderOption {
 // ByManaged orders the results by the managed field.
 func ByManaged(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldManaged, opts...).ToFunc()
+}
+
+// ByLanguage orders the results by the language field.
+func ByLanguage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLanguage, opts...).ToFunc()
+}
+
+// ByForced orders the results by the forced field.
+func ByForced(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldForced, opts...).ToFunc()
+}
+
+// ByHearingImpaired orders the results by the hearing_impaired field.
+func ByHearingImpaired(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHearingImpaired, opts...).ToFunc()
 }

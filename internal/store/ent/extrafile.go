@@ -23,8 +23,14 @@ type ExtraFile struct {
 	// Kind holds the value of the "kind" field.
 	Kind extrafile.Kind `json:"kind,omitempty"`
 	// Managed holds the value of the "managed" field.
-	Managed      bool `json:"managed,omitempty"`
-	selectValues sql.SelectValues
+	Managed bool `json:"managed,omitempty"`
+	// Language holds the value of the "language" field.
+	Language string `json:"language,omitempty"`
+	// Forced holds the value of the "forced" field.
+	Forced bool `json:"forced,omitempty"`
+	// HearingImpaired holds the value of the "hearing_impaired" field.
+	HearingImpaired bool `json:"hearing_impaired,omitempty"`
+	selectValues    sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -32,11 +38,11 @@ func (*ExtraFile) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case extrafile.FieldManaged:
+		case extrafile.FieldManaged, extrafile.FieldForced, extrafile.FieldHearingImpaired:
 			values[i] = new(sql.NullBool)
 		case extrafile.FieldID, extrafile.FieldMediaFileID:
 			values[i] = new(sql.NullInt64)
-		case extrafile.FieldPath, extrafile.FieldKind:
+		case extrafile.FieldPath, extrafile.FieldKind, extrafile.FieldLanguage:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -82,6 +88,24 @@ func (_m *ExtraFile) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field managed", values[i])
 			} else if value.Valid {
 				_m.Managed = value.Bool
+			}
+		case extrafile.FieldLanguage:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field language", values[i])
+			} else if value.Valid {
+				_m.Language = value.String
+			}
+		case extrafile.FieldForced:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field forced", values[i])
+			} else if value.Valid {
+				_m.Forced = value.Bool
+			}
+		case extrafile.FieldHearingImpaired:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field hearing_impaired", values[i])
+			} else if value.Valid {
+				_m.HearingImpaired = value.Bool
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -130,6 +154,15 @@ func (_m *ExtraFile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("managed=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Managed))
+	builder.WriteString(", ")
+	builder.WriteString("language=")
+	builder.WriteString(_m.Language)
+	builder.WriteString(", ")
+	builder.WriteString("forced=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Forced))
+	builder.WriteString(", ")
+	builder.WriteString("hearing_impaired=")
+	builder.WriteString(fmt.Sprintf("%v", _m.HearingImpaired))
 	builder.WriteByte(')')
 	return builder.String()
 }

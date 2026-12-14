@@ -61,6 +61,9 @@ var (
 		{Name: "path", Type: field.TypeString},
 		{Name: "kind", Type: field.TypeEnum, Enums: []string{"subtitle", "nfo", "image"}},
 		{Name: "managed", Type: field.TypeBool},
+		{Name: "language", Type: field.TypeString, Default: ""},
+		{Name: "forced", Type: field.TypeBool, Default: false},
+		{Name: "hearing_impaired", Type: field.TypeBool, Default: false},
 	}
 	// ExtraFilesTable holds the schema information for the "extra_files" table.
 	ExtraFilesTable = &schema.Table{
@@ -124,6 +127,57 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "slot_path IS NULL",
 				},
+			},
+		},
+	}
+	// NamingAssignmentsColumns holds the columns for the "naming_assignments" table.
+	NamingAssignmentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "scope", Type: field.TypeEnum, Enums: []string{"root_folder"}},
+		{Name: "scope_ref", Type: field.TypeString},
+		{Name: "scheme_id", Type: field.TypeString},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// NamingAssignmentsTable holds the schema information for the "naming_assignments" table.
+	NamingAssignmentsTable = &schema.Table{
+		Name:       "naming_assignments",
+		Columns:    NamingAssignmentsColumns,
+		PrimaryKey: []*schema.Column{NamingAssignmentsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "namingassignment_scope_scope_ref",
+				Unique:  true,
+				Columns: []*schema.Column{NamingAssignmentsColumns[1], NamingAssignmentsColumns[2]},
+			},
+			{
+				Name:    "namingassignment_scheme_id",
+				Unique:  false,
+				Columns: []*schema.Column{NamingAssignmentsColumns[3]},
+			},
+		},
+	}
+	// NamingSchemesColumns holds the columns for the "naming_schemes" table.
+	NamingSchemesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"movie"}},
+		{Name: "name", Type: field.TypeString, Size: 64},
+		{Name: "templates", Type: field.TypeJSON},
+		{Name: "options", Type: field.TypeJSON},
+		{Name: "source_preset", Type: field.TypeJSON, Nullable: true},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// NamingSchemesTable holds the schema information for the "naming_schemes" table.
+	NamingSchemesTable = &schema.Table{
+		Name:       "naming_schemes",
+		Columns:    NamingSchemesColumns,
+		PrimaryKey: []*schema.Column{NamingSchemesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "namingscheme_kind_name",
+				Unique:  true,
+				Columns: []*schema.Column{NamingSchemesColumns[1], NamingSchemesColumns[2]},
 			},
 		},
 	}
@@ -201,6 +255,8 @@ var (
 		ExtraFilesTable,
 		MediaFilesTable,
 		MoviesTable,
+		NamingAssignmentsTable,
+		NamingSchemesTable,
 		OperationsTable,
 		SearchesTable,
 		ServersTable,

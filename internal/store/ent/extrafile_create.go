@@ -43,6 +43,48 @@ func (_c *ExtraFileCreate) SetManaged(v bool) *ExtraFileCreate {
 	return _c
 }
 
+// SetLanguage sets the "language" field.
+func (_c *ExtraFileCreate) SetLanguage(v string) *ExtraFileCreate {
+	_c.mutation.SetLanguage(v)
+	return _c
+}
+
+// SetNillableLanguage sets the "language" field if the given value is not nil.
+func (_c *ExtraFileCreate) SetNillableLanguage(v *string) *ExtraFileCreate {
+	if v != nil {
+		_c.SetLanguage(*v)
+	}
+	return _c
+}
+
+// SetForced sets the "forced" field.
+func (_c *ExtraFileCreate) SetForced(v bool) *ExtraFileCreate {
+	_c.mutation.SetForced(v)
+	return _c
+}
+
+// SetNillableForced sets the "forced" field if the given value is not nil.
+func (_c *ExtraFileCreate) SetNillableForced(v *bool) *ExtraFileCreate {
+	if v != nil {
+		_c.SetForced(*v)
+	}
+	return _c
+}
+
+// SetHearingImpaired sets the "hearing_impaired" field.
+func (_c *ExtraFileCreate) SetHearingImpaired(v bool) *ExtraFileCreate {
+	_c.mutation.SetHearingImpaired(v)
+	return _c
+}
+
+// SetNillableHearingImpaired sets the "hearing_impaired" field if the given value is not nil.
+func (_c *ExtraFileCreate) SetNillableHearingImpaired(v *bool) *ExtraFileCreate {
+	if v != nil {
+		_c.SetHearingImpaired(*v)
+	}
+	return _c
+}
+
 // Mutation returns the ExtraFileMutation object of the builder.
 func (_c *ExtraFileCreate) Mutation() *ExtraFileMutation {
 	return _c.mutation
@@ -50,6 +92,7 @@ func (_c *ExtraFileCreate) Mutation() *ExtraFileMutation {
 
 // Save creates the ExtraFile in the database.
 func (_c *ExtraFileCreate) Save(ctx context.Context) (*ExtraFile, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -72,6 +115,22 @@ func (_c *ExtraFileCreate) Exec(ctx context.Context) error {
 func (_c *ExtraFileCreate) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
 		panic(err)
+	}
+}
+
+// defaults sets the default values of the builder before save.
+func (_c *ExtraFileCreate) defaults() {
+	if _, ok := _c.mutation.Language(); !ok {
+		v := extrafile.DefaultLanguage
+		_c.mutation.SetLanguage(v)
+	}
+	if _, ok := _c.mutation.Forced(); !ok {
+		v := extrafile.DefaultForced
+		_c.mutation.SetForced(v)
+	}
+	if _, ok := _c.mutation.HearingImpaired(); !ok {
+		v := extrafile.DefaultHearingImpaired
+		_c.mutation.SetHearingImpaired(v)
 	}
 }
 
@@ -103,6 +162,15 @@ func (_c *ExtraFileCreate) check() error {
 	}
 	if _, ok := _c.mutation.Managed(); !ok {
 		return &ValidationError{Name: "managed", err: errors.New(`ent: missing required field "ExtraFile.managed"`)}
+	}
+	if _, ok := _c.mutation.Language(); !ok {
+		return &ValidationError{Name: "language", err: errors.New(`ent: missing required field "ExtraFile.language"`)}
+	}
+	if _, ok := _c.mutation.Forced(); !ok {
+		return &ValidationError{Name: "forced", err: errors.New(`ent: missing required field "ExtraFile.forced"`)}
+	}
+	if _, ok := _c.mutation.HearingImpaired(); !ok {
+		return &ValidationError{Name: "hearing_impaired", err: errors.New(`ent: missing required field "ExtraFile.hearing_impaired"`)}
 	}
 	return nil
 }
@@ -146,6 +214,18 @@ func (_c *ExtraFileCreate) createSpec() (*ExtraFile, *sqlgraph.CreateSpec) {
 		_spec.SetField(extrafile.FieldManaged, field.TypeBool, value)
 		_node.Managed = value
 	}
+	if value, ok := _c.mutation.Language(); ok {
+		_spec.SetField(extrafile.FieldLanguage, field.TypeString, value)
+		_node.Language = value
+	}
+	if value, ok := _c.mutation.Forced(); ok {
+		_spec.SetField(extrafile.FieldForced, field.TypeBool, value)
+		_node.Forced = value
+	}
+	if value, ok := _c.mutation.HearingImpaired(); ok {
+		_spec.SetField(extrafile.FieldHearingImpaired, field.TypeBool, value)
+		_node.HearingImpaired = value
+	}
 	return _node, _spec
 }
 
@@ -167,6 +247,7 @@ func (_c *ExtraFileCreateBulk) Save(ctx context.Context) ([]*ExtraFile, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*ExtraFileMutation)
 				if !ok {
