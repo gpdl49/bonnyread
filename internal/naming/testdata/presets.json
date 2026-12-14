@@ -1,0 +1,1402 @@
+{
+  "sources": [
+    {
+      "id": "trash",
+      "repo": "TRaSH-Guides/Guides",
+      "path": "docs/json/radarr/naming/radarr-naming.json",
+      "commit": "f5fd613347f6666fa55912f5863b6205161dd442",
+      "license": "MIT"
+    },
+    {
+      "id": "trash-guide",
+      "repo": "TRaSH-Guides/Guides",
+      "path": "docs/Radarr/Radarr-recommended-naming-scheme.md",
+      "commit": "f5fd613347f6666fa55912f5863b6205161dd442",
+      "license": "MIT"
+    },
+    {
+      "id": "radarr",
+      "repo": "Radarr/Radarr",
+      "path": "src/NzbDrone.Core/Organizer/NamingConfig.cs",
+      "commit": "29ac74d49b54eade79e16171ff59b3caaeaf68fc",
+      "license": "GPL-3.0"
+    }
+  ],
+  "presets": [
+    {
+      "name": "trash-folder-default",
+      "source": "trash",
+      "key": "folder.default",
+      "slot": "container_folder",
+      "template": "{Movie CleanTitle} ({Release Year})",
+      "examples": [
+        {
+          "name": "full",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt1520211",
+            "tmdb_id": 1520211
+          },
+          "upstream_result": "The Movie Title (2010)",
+          "want_path": "The Movie Title (2010)",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011)",
+          "want_warnings": [],
+          "note": "quality_title is file-scoped and unused by this template"
+        },
+        {
+          "name": "clean-title",
+          "movie": {
+            "title": "Tide & Ember: Part 2?",
+            "year": 2011
+          },
+          "want_path": "Tide and Ember Part 2 (2011)",
+          "want_warnings": [],
+          "note": "Radarr CleanTitle: '&' -> 'and', ':' and '?' before a space or at the end are removed (FileNameBuilder.CleanTitle), so no colon or illegal-character replacement is left to do"
+        }
+      ]
+    },
+    {
+      "name": "trash-folder-plex-imdb",
+      "source": "trash",
+      "key": "folder.plex-imdb",
+      "slot": "container_folder",
+      "template": "{Movie CleanTitle} ({Release Year}) {imdb-{ImdbId}}",
+      "examples": [
+        {
+          "name": "full",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt1520211",
+            "tmdb_id": 1520211
+          },
+          "upstream_result": "The Movie Title (2010) {imdb-tt1520211}",
+          "want_path": "The Movie Title (2010) {imdb-tt1520211}",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011)",
+          "want_warnings": []
+        }
+      ]
+    },
+    {
+      "name": "trash-folder-plex-tmdb",
+      "source": "trash",
+      "key": "folder.plex-tmdb",
+      "slot": "container_folder",
+      "template": "{Movie CleanTitle} ({Release Year}) {tmdb-{TmdbId}}",
+      "examples": [
+        {
+          "name": "full",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt1520211",
+            "tmdb_id": 1520211
+          },
+          "upstream_result": "The Movie Title (2010) {tmdb-1520211}",
+          "want_path": "The Movie Title (2010) {tmdb-1520211}",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011)",
+          "want_warnings": [],
+          "note": "Upstream Radarr has no missing TMDb id (TmdbId is an int and would print 0, e.g. '{tmdb-0}'); a zero tmdb_id means unknown here, so the wrapper renders nothing."
+        }
+      ]
+    },
+    {
+      "name": "trash-folder-emby-imdb",
+      "source": "trash",
+      "key": "folder.emby-imdb",
+      "slot": "container_folder",
+      "template": "{Movie CleanTitle} ({Release Year}) [imdb-{ImdbId}]",
+      "examples": [
+        {
+          "name": "full",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt1520211",
+            "tmdb_id": 1520211
+          },
+          "upstream_result": "The Movie Title (2010) [imdb-tt1520211]",
+          "want_path": "The Movie Title (2010) [imdb-tt1520211]",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [imdb-]",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[imdb-' and ']' are literal text around a bare id token, not a Radarr tag wrapper, so upstream keeps them when the id is empty. want_path is the literal-preserving result '[imdb-]' (exactly what upstream Radarr produces for a missing IMDb id). The alternative is to drop the whole bracket group (giving 'Quiet Harbour (2011)')."
+        }
+      ]
+    },
+    {
+      "name": "trash-folder-emby-tmdb",
+      "source": "trash",
+      "key": "folder.emby-tmdb",
+      "slot": "container_folder",
+      "template": "{Movie CleanTitle} ({Release Year}) [tmdb-{TmdbId}]",
+      "examples": [
+        {
+          "name": "full",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt1520211",
+            "tmdb_id": 1520211
+          },
+          "upstream_result": "The Movie Title (2010) [tmdb-1520211]",
+          "want_path": "The Movie Title (2010) [tmdb-1520211]",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [tmdb-]",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[tmdb-' and ']' are literal text around a bare id token, not a Radarr tag wrapper, so upstream keeps them when the id is empty. want_path is the literal-preserving result '[tmdb-]'; real Radarr can never have a missing TMDb id and would print '[tmdb-0]' for TmdbId 0. The alternative is to drop the whole bracket group (giving 'Quiet Harbour (2011)')."
+        }
+      ]
+    },
+    {
+      "name": "trash-folder-jellyfin-imdb",
+      "source": "trash",
+      "key": "folder.jellyfin-imdb",
+      "slot": "container_folder",
+      "template": "{Movie CleanTitle} ({Release Year}) [imdbid-{ImdbId}]",
+      "examples": [
+        {
+          "name": "full",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt1520211",
+            "tmdb_id": 1520211
+          },
+          "upstream_result": "The Movie Title (2010) [imdbid-tt1520211]",
+          "want_path": "The Movie Title (2010) [imdbid-tt1520211]",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [imdbid-]",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[imdbid-' and ']' are literal text around a bare id token, not a Radarr tag wrapper, so upstream keeps them when the id is empty. want_path is the literal-preserving result '[imdbid-]' (exactly what upstream Radarr produces for a missing IMDb id). The alternative is to drop the whole bracket group (giving 'Quiet Harbour (2011)')."
+        }
+      ]
+    },
+    {
+      "name": "trash-folder-jellyfin-tmdb",
+      "source": "trash",
+      "key": "folder.jellyfin-tmdb",
+      "slot": "container_folder",
+      "template": "{Movie CleanTitle} ({Release Year}) [tmdbid-{TmdbId}]",
+      "examples": [
+        {
+          "name": "full",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt1520211",
+            "tmdb_id": 1520211
+          },
+          "upstream_result": "The Movie Title (2010) [tmdbid-1520211]",
+          "want_path": "The Movie Title (2010) [tmdbid-1520211]",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [tmdbid-]",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[tmdbid-' and ']' are literal text around a bare id token, not a Radarr tag wrapper, so upstream keeps them when the id is empty. want_path is the literal-preserving result '[tmdbid-]'; real Radarr can never have a missing TMDb id and would print '[tmdbid-0]' for TmdbId 0. The alternative is to drop the whole bracket group (giving 'Quiet Harbour (2011)')."
+        }
+      ]
+    },
+    {
+      "name": "trash-file-standard",
+      "source": "trash",
+      "key": "file.standard",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "'{{Edition Tags}}' is ONE Radarr token whose prefix is '{' and suffix is '}' (Radarr's prefix class is [-{ ._[(], suffix class [-} ._)\\]]); it is not a '{{' / '}}' brace escape."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        },
+        {
+          "name": "partial-no-cf-no-hdr-no-3d",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Tide & Ember: Part 2?",
+            "year": 2011,
+            "edition_tags": "Director's Cut",
+            "quality_title": "WEBDL-1080p",
+            "release_group": "GRP",
+            "media_info": {
+              "video_codec": "h264",
+              "audio_codec": "AAC",
+              "audio_channels": "2.0",
+              "audio_languages": [
+                "EN"
+              ]
+            }
+          },
+          "want_path": "Tide and Ember Part 2 (2011) - {Director's Cut} [WEBDL-1080p][AAC 2.0][h264]-GRP.mkv",
+          "want_warnings": [],
+          "note": "SDR 2D file without custom formats: those bracket groups vanish with no '[]' left. CleanTitle removes '&', ':' and '?' from the title. '{{Edition Tags}}' is ONE Radarr token whose prefix is '{' and suffix is '}' (Radarr's prefix class is [-{ ._[(], suffix class [-} ._)\\]]); it is not a '{{' / '}}' brace escape."
+        }
+      ]
+    },
+    {
+      "name": "trash-file-plex-imdb",
+      "source": "trash",
+      "key": "file.plex-imdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} {imdb-{ImdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) {imdb-tt0066921} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) {imdb-tt0066921} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-plex-tmdb",
+      "source": "trash",
+      "key": "file.plex-tmdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) {tmdb-345691} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) {tmdb-345691} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "Upstream Radarr has no missing TMDb id (TmdbId is an int and would print 0, e.g. '{tmdb-0}'); a zero tmdb_id means unknown here, so the wrapper renders nothing. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-plex-anime-imdb",
+      "source": "trash",
+      "key": "file.plex-anime-imdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} {imdb-{ImdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 10,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "DE"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) {imdb-tt0066921} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp",
+          "want_path": "The Movie Title (2010) {imdb-tt0066921} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp.mkv",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) - [Bluray-1080p][bit].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: 'bit' is literal text between two tokens inside literal brackets, so '[bit]' survives when there is no media info (upstream Radarr gives exactly this when the file has no MediaInfo). The alternative is to drop a bracket group whose tokens are all empty. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        },
+        {
+          "name": "audio-languages-multi",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 10,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "JA",
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "want_path": "The Movie Title (2010) {imdb-tt0066921} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][JA+EN][x264 10bit]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "{MediaInfo AudioLanguages} supplies its own square brackets and joins distinct codes with '+' in stream order"
+        },
+        {
+          "name": "audio-languages-english-only",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 10,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "want_path": "The Movie Title (2010) {imdb-tt0066921} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][x264 10bit]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "{MediaInfo AudioLanguages} is empty when the only audio language is EN (Radarr skipEnglishOnly); {MediaInfo AudioLanguagesAll} would print [EN]"
+        },
+        {
+          "name": "bit-depth-unknown-with-hdr",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 0,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "DE"
+              ],
+              "three_d": "3D",
+              "video_dynamic_range_type": "HDR10"
+            }
+          },
+          "want_path": "The Movie Title (2010) {imdb-tt0066921} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][HDR10][x264 8bit]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: upstream Radarr prints 8 for {MediaInfo VideoBitDepth} whenever media info exists but the bit depth is 0/unknown; the alternative is an empty value giving '[x264 bit]'. Also shows the anime order: languages, then dynamic range, then '[codec Nbit]'."
+        }
+      ]
+    },
+    {
+      "name": "trash-file-plex-anime-tmdb",
+      "source": "trash",
+      "key": "file.plex-anime-tmdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 10,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "DE"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) {tmdb-345691} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp",
+          "want_path": "The Movie Title (2010) {tmdb-345691} - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp.mkv",
+          "want_warnings": []
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) - [Bluray-1080p][bit].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: 'bit' is literal text between two tokens inside literal brackets, so '[bit]' survives when there is no media info (upstream Radarr gives exactly this when the file has no MediaInfo). The alternative is to drop a bracket group whose tokens are all empty. Upstream Radarr has no missing TMDb id (TmdbId is an int and would print 0, e.g. '{tmdb-0}'); a zero tmdb_id means unknown here, so the wrapper renders nothing. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-plex-edition-alt-imdb",
+      "source": "trash",
+      "key": "file.plex-edition-alt-imdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} {imdb-{ImdbId}} - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) {imdb-tt0066921} - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) {imdb-tt0066921} - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "'{{Edition Tags}}' is ONE Radarr token whose prefix is '{' and suffix is '}' (Radarr's prefix class is [-{ ._[(], suffix class [-} ._)\\]]); it is not a '{{' / '}}' brace escape."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-plex-edition-alt-tmdb",
+      "source": "trash",
+      "key": "file.plex-edition-alt-tmdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) {tmdb-345691} - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) {tmdb-345691} - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "'{{Edition Tags}}' is ONE Radarr token whose prefix is '{' and suffix is '}' (Radarr's prefix class is [-{ ._[(], suffix class [-} ._)\\]]); it is not a '{{' / '}}' brace escape."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "Upstream Radarr has no missing TMDb id (TmdbId is an int and would print 0, e.g. '{tmdb-0}'); a zero tmdb_id means unknown here, so the wrapper renders nothing. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-emby-imdb",
+      "source": "trash",
+      "key": "file.emby-imdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} [imdb-{ImdbId}] - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) [imdbid-tt0066921] - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) [imdb-tt0066921] - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "GAP: the guide's example line shows '[imdbid-' but the published template (radarr-naming.json, this key) says '[imdb-'; the example cannot be produced from the template. want_path follows the template."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [imdb-] - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[imdb-' and ']' are literal text around a bare id token, so upstream keeps them when the id is empty; want_path is the literal-preserving result '[imdb-]' (exactly what upstream Radarr produces for a missing IMDb id). The alternative is to drop the whole bracket group. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-emby-tmdb",
+      "source": "trash",
+      "key": "file.emby-tmdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} [tmdb-{TmdbId}] - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 65567,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) [tmdbid-65567] - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) [tmdb-65567] - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "GAP: the guide's example line shows '[tmdbid-' but the published template (radarr-naming.json, this key) says '[tmdb-'; the example cannot be produced from the template. want_path follows the template."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [tmdb-] - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[tmdb-' and ']' are literal text around a bare id token, so upstream keeps them when the id is empty; want_path is the literal-preserving result '[tmdb-]' (real Radarr can never have a missing TMDb id and would print '[tmdb-0]'). The alternative is to drop the whole bracket group. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-emby-anime-imdb",
+      "source": "trash",
+      "key": "file.emby-anime-imdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} [imdb-{ImdbId}] - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 10,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "DE"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) [imdbid-tt0066921] - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp",
+          "want_path": "The Movie Title (2010) [imdb-tt0066921] - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "GAP: the guide's example line shows '[imdbid-' but the published template (radarr-naming.json, this key) says '[imdb-'; the example cannot be produced from the template. want_path follows the template."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [imdb-] - [Bluray-1080p][bit].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[imdb-' and ']' are literal text around a bare id token, so upstream keeps them when the id is empty; want_path is the literal-preserving result '[imdb-]' (exactly what upstream Radarr produces for a missing IMDb id). The alternative is to drop the whole bracket group. AMBIGUOUS: 'bit' is literal text between two tokens inside literal brackets, so '[bit]' survives when there is no media info (upstream Radarr gives exactly this when the file has no MediaInfo). The alternative is to drop a bracket group whose tokens are all empty. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-emby-anime-tmdb",
+      "source": "trash",
+      "key": "file.emby-anime-tmdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} [tmdb-{TmdbId}] - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 65567,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 10,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "DE"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) [tmdbid-65567] - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp",
+          "want_path": "The Movie Title (2010) [tmdb-65567] - {edition-Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "GAP: the guide's example line shows '[tmdbid-' but the published template (radarr-naming.json, this key) says '[tmdb-'; the example cannot be produced from the template. want_path follows the template."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [tmdb-] - [Bluray-1080p][bit].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[tmdb-' and ']' are literal text around a bare id token, so upstream keeps them when the id is empty; want_path is the literal-preserving result '[tmdb-]' (real Radarr can never have a missing TMDb id and would print '[tmdb-0]'). The alternative is to drop the whole bracket group. AMBIGUOUS: 'bit' is literal text between two tokens inside literal brackets, so '[bit]' survives when there is no media info (upstream Radarr gives exactly this when the file has no MediaInfo). The alternative is to drop a bracket group whose tokens are all empty. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-jellyfin-imdb",
+      "source": "trash",
+      "key": "file.jellyfin-imdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} [imdbid-{ImdbId}] - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0106145",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) [imdbid-tt0106145] - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) [imdbid-tt0106145] - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "'{{Edition Tags}}' is ONE Radarr token whose prefix is '{' and suffix is '}' (Radarr's prefix class is [-{ ._[(], suffix class [-} ._)\\]]); it is not a '{{' / '}}' brace escape."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [imdbid-] - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[imdbid-' and ']' are literal text around a bare id token, so upstream keeps them when the id is empty; want_path is the literal-preserving result '[imdbid-]' (exactly what upstream Radarr produces for a missing IMDb id). The alternative is to drop the whole bracket group. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-jellyfin-tmdb",
+      "source": "trash",
+      "key": "file.jellyfin-tmdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} [tmdbid-{TmdbId}] - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 65567,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-2160p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10",
+              "audio_codec": "EAC3 Atmos",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) [tmdbid-65567] - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+          "want_path": "The Movie Title (2010) [tmdbid-65567] - {Ultimate Extended Edition} [3D][CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "'{{Edition Tags}}' is ONE Radarr token whose prefix is '{' and suffix is '}' (Radarr's prefix class is [-{ ._[(], suffix class [-} ._)\\]]); it is not a '{{' / '}}' brace escape."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [tmdbid-] - [Bluray-1080p].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[tmdbid-' and ']' are literal text around a bare id token, so upstream keeps them when the id is empty; want_path is the literal-preserving result '[tmdbid-]' (real Radarr can never have a missing TMDb id and would print '[tmdbid-0]'). The alternative is to drop the whole bracket group. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-jellyfin-anime-imdb",
+      "source": "trash",
+      "key": "file.jellyfin-anime-imdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} [imdbid-{ImdbId}] - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0106145",
+            "tmdb_id": 345691,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 10,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "DE"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) [imdbid-tt0106145] - {Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp",
+          "want_path": "The Movie Title (2010) [imdbid-tt0106145] - {Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "'{{Edition Tags}}' is ONE Radarr token whose prefix is '{' and suffix is '}' (Radarr's prefix class is [-{ ._[(], suffix class [-} ._)\\]]); it is not a '{{' / '}}' brace escape."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [imdbid-] - [Bluray-1080p][bit].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[imdbid-' and ']' are literal text around a bare id token, so upstream keeps them when the id is empty; want_path is the literal-preserving result '[imdbid-]' (exactly what upstream Radarr produces for a missing IMDb id). The alternative is to drop the whole bracket group. AMBIGUOUS: 'bit' is literal text between two tokens inside literal brackets, so '[bit]' survives when there is no media info (upstream Radarr gives exactly this when the file has no MediaInfo). The alternative is to drop a bracket group whose tokens are all empty. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-jellyfin-anime-tmdb",
+      "source": "trash",
+      "key": "file.jellyfin-anime-tmdb",
+      "slot": "file",
+      "template": "{Movie CleanTitle} {(Release Year)} [tmdbid-{TmdbId}] - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "imdb_id": "tt0066921",
+            "tmdb_id": 65567,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "CF Name"
+            ],
+            "media_info": {
+              "video_codec": "x264",
+              "video_bit_depth": 10,
+              "audio_codec": "DTS",
+              "audio_channels": "5.1",
+              "audio_languages": [
+                "DE"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The Movie Title (2010) [tmdbid-65567] - {Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp",
+          "want_path": "The Movie Title (2010) [tmdbid-65567] - {Ultimate Extended Edition} [3D][CF Name][Bluray-1080p Proper][DTS 5.1][DE][x264 10bit]-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "'{{Edition Tags}}' is ONE Radarr token whose prefix is '{' and suffix is '}' (Radarr's prefix class is [-{ ._[(], suffix class [-} ._)\\]]); it is not a '{{' / '}}' brace escape."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) [tmdbid-] - [Bluray-1080p][bit].mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: '[tmdbid-' and ']' are literal text around a bare id token, so upstream keeps them when the id is empty; want_path is the literal-preserving result '[tmdbid-]' (real Radarr can never have a missing TMDb id and would print '[tmdbid-0]'). The alternative is to drop the whole bracket group. AMBIGUOUS: 'bit' is literal text between two tokens inside literal brackets, so '[bit]' survives when there is no media info (upstream Radarr gives exactly this when the file has no MediaInfo). The alternative is to drop a bracket group whose tokens are all empty. the literal ' - ' between the year/id and the bracket block stays, as in upstream Radarr; only the doubled spaces around it collapse"
+        }
+      ]
+    },
+    {
+      "name": "trash-file-original",
+      "source": "trash",
+      "key": "file.original",
+      "slot": "file",
+      "template": "{Original Title}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "quality_title": "Bluray-1080p",
+            "release_group": "RlsGrp",
+            "original_release_title": "The.Movie.Title.2010.REMASTERED.1080p.BluRay.x264-RlsGrp",
+            "original_filename": "rlsgrp-karatekid-1080p"
+          },
+          "upstream_result": "The.Movie.Title.2010.REMASTERED.1080p.BluRay.x264-RlsGrp",
+          "want_path": "The.Movie.Title.2010.REMASTERED.1080p.BluRay.x264-RlsGrp.mkv",
+          "want_warnings": []
+        },
+        {
+          "name": "fallback-to-original-filename",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "quality_title": "Bluray-1080p",
+            "original_filename": "rlsgrp-karatekid-1080p"
+          },
+          "want_path": "rlsgrp-karatekid-1080p.mkv",
+          "want_warnings": [],
+          "note": "AMBIGUOUS: upstream Radarr falls back to the original file name when the release (scene) name is unknown and {Original Title} is the only token in the template; the alternative is an empty path. The file name sample is the guide's own '{Original Filename}' example."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "",
+          "want_warnings": [
+            {
+              "code": "empty_component",
+              "component": 0,
+              "token": ""
+            },
+            {
+              "code": "empty_path",
+              "component": -1,
+              "token": ""
+            }
+          ],
+          "note": "AMBIGUOUS: with neither a release title nor an original file name the only component is empty, so the path is empty (doc.go: empty last file component => empty_path). The warning list assumes {Original Title} is optional (no missing_value); upstream Radarr would produce an empty file name here."
+        }
+      ]
+    },
+    {
+      "name": "trash-file-p2p-scene",
+      "source": "trash",
+      "key": "file.p2p-scene",
+      "slot": "file",
+      "template": "{Movie.CleanTitle}{.Release.Year}{.Edition.Tags}{.MediaInfo.3D}{.Custom.Formats}{.Quality.Full}{.Mediainfo.AudioCodec}{.Mediainfo.AudioChannels}{.MediaInfo.VideoDynamicRangeType}{.Mediainfo.VideoCodec}{-Release Group}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "edition_tags": "Ultimate Extended Edition",
+            "quality_title": "Remux-2160p",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "Hybrid"
+            ],
+            "media_info": {
+              "video_codec": "HEVC",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10Plus",
+              "audio_codec": "TrueHD Atmos",
+              "audio_channels": "7.1",
+              "audio_languages": [
+                "EN"
+              ],
+              "three_d": "3D"
+            }
+          },
+          "upstream_result": "The.Movie.Title.2010.Ultimate.Extended.Edition.3D.Hybrid.Remux-2160p.TrueHD.Atmos.7.1.DV.HDR10Plus.HEVC-RlsGrp",
+          "want_path": "The.Movie.Title.2010.Ultimate.Extended.Edition.3D.Hybrid.Remux-2160p.TrueHD.Atmos.7.1.DV.HDR10Plus.HEVC-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "every '.'-separated token replaces the spaces in its value with '.'; the dots inside '7.1' and the dash in 'Remux-2160p' are value text"
+        },
+        {
+          "name": "full-web",
+          "extension": ".mkv",
+          "movie": {
+            "title": "The Movie Title",
+            "year": 2010,
+            "quality_title": "WEBDL-2160p",
+            "release_group": "RlsGrp",
+            "custom_formats": [
+              "MA"
+            ],
+            "media_info": {
+              "video_codec": "h265",
+              "video_bit_depth": 10,
+              "video_dynamic_range": "HDR",
+              "video_dynamic_range_type": "DV HDR10Plus",
+              "audio_codec": "TrueHD Atmos",
+              "audio_channels": "7.1",
+              "audio_languages": [
+                "EN"
+              ]
+            }
+          },
+          "upstream_result": "The.Movie.Title.2010.MA.WEBDL-2160p.TrueHD.Atmos.7.1.DV.HDR10Plus.h265-RlsGrp",
+          "want_path": "The.Movie.Title.2010.MA.WEBDL-2160p.TrueHD.Atmos.7.1.DV.HDR10Plus.h265-RlsGrp.mkv",
+          "want_warnings": [],
+          "note": "second published example: no edition, no 3D"
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet.Harbour.2011.Bluray-1080p.mkv",
+          "want_warnings": []
+        },
+        {
+          "name": "multi-word-values",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "custom_formats": [
+              "IMAX Enhanced",
+              "Hybrid"
+            ],
+            "release_group": "GRP"
+          },
+          "want_path": "Quiet.Harbour.2011.IMAX.Enhanced.Hybrid.Bluray-1080p.Proper-GRP.mkv",
+          "want_warnings": [],
+          "note": "custom formats join with a space, then the token separator turns every space into '.'; same for 'Quality Full' = title + revision"
+        }
+      ]
+    },
+    {
+      "name": "radarr-default-file",
+      "source": "radarr",
+      "key": "NamingConfig.Default.StandardMovieFormat",
+      "slot": "file",
+      "template": "{Movie Title} ({Release Year}) {Quality Full}",
+      "examples": [
+        {
+          "name": "full",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour: Reckoning",
+            "year": 2011,
+            "imdb_id": "tt0000001",
+            "tmdb_id": 1001,
+            "edition_tags": "Extended",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "GRP",
+            "custom_formats": [
+              "Hybrid"
+            ]
+          },
+          "want_path": "Quiet Harbour - Reckoning (2011) Bluray-1080p Proper.mkv",
+          "want_warnings": [],
+          "note": "no example is published in NamingConfig.cs; synthetic data. {Movie Title} keeps the colon, which the default smart colon mode turns into ' - '."
+        },
+        {
+          "name": "minimal",
+          "extension": ".mkv",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011) Bluray-1080p.mkv",
+          "want_warnings": []
+        }
+      ]
+    },
+    {
+      "name": "radarr-default-folder",
+      "source": "radarr",
+      "key": "NamingConfig.Default.MovieFolderFormat",
+      "slot": "container_folder",
+      "template": "{Movie Title} ({Release Year})",
+      "examples": [
+        {
+          "name": "full",
+          "movie": {
+            "title": "Quiet Harbour: Reckoning",
+            "year": 2011,
+            "imdb_id": "tt0000001",
+            "tmdb_id": 1001,
+            "edition_tags": "Extended",
+            "quality_title": "Bluray-1080p",
+            "quality_revision": "Proper",
+            "release_group": "GRP",
+            "custom_formats": [
+              "Hybrid"
+            ]
+          },
+          "want_path": "Quiet Harbour - Reckoning (2011)",
+          "want_warnings": [],
+          "note": "no example is published in NamingConfig.cs; synthetic data. {Movie Title} keeps the colon, which the default smart colon mode turns into ' - '."
+        },
+        {
+          "name": "minimal",
+          "movie": {
+            "title": "Quiet Harbour",
+            "year": 2011,
+            "quality_title": "Bluray-1080p"
+          },
+          "want_path": "Quiet Harbour (2011)",
+          "want_warnings": []
+        }
+      ]
+    }
+  ]
+}
