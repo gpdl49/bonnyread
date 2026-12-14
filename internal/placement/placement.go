@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/google/uuid"
 	"golang.org/x/sys/unix"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
@@ -37,6 +38,8 @@ type Effect struct {
 	ID          string
 	Source      string
 	Destination string
+	RootPath    string
+	RootMarker  uuid.UUID
 	Fingerprint Fingerprint
 }
 
@@ -46,31 +49,41 @@ type Roots struct {
 	downloadsPath string
 }
 
-func Open(downloads, library string) (*Roots, error) {
-	downloadPath, err := canonicalDirectory(downloads)
+func OpenDownloads(downloads string) (*Roots, error) {
+	path, err := canonicalDirectory(downloads)
 	if err != nil {
 		return nil, fmt.Errorf("download root: %w", err)
 	}
-	libraryPath, err := canonicalDirectory(library)
+	root, err := os.OpenRoot(path)
 	if err != nil {
+		return nil, err
+	}
+	return &Roots{downloads: root, downloadsPath: path}, nil
+}
+
+func Open(downloads, library string) (*Roots, error) {
+	roots, err := OpenDownloads(downloads)
+	if err != nil {
+		return nil, err
+	}
+	path, err := canonicalDirectory(library)
+	if err == nil && OverlappingRoots(roots.downloadsPath, path) {
+		err = errors.New("the download and library roots overlap")
+	}
+	if err == nil {
+		roots.library, err = OpenLibrary(path)
+	}
+	if err != nil {
+		roots.Close()
 		return nil, fmt.Errorf("library root: %w", err)
 	}
-	if within(downloadPath, libraryPath) || within(libraryPath, downloadPath) {
-		return nil, errors.New("the download and library roots overlap")
-	}
-	source, err := os.OpenRoot(downloadPath)
-	if err != nil {
-		return nil, err
-	}
-	target, err := os.OpenRoot(libraryPath)
-	if err != nil {
-		source.Close()
-		return nil, err
-	}
-	return &Roots{downloads: source, library: target, downloadsPath: downloadPath}, nil
+	return roots, nil
 }
 
 func (roots *Roots) Close() error {
+	if roots.library == nil {
+		return roots.downloads.Close()
+	}
 	return errors.Join(roots.downloads.Close(), roots.library.Close())
 }
 
@@ -130,7 +143,25 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	if !effectID(effect.ID) || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
 		return errors.New("invalid import effect")
 	}
-	target, err := openDirectory(roots.library, filepath.Dir(effect.Destination), true)
+	library := roots.library
+	if effect.RootPath != "" {
+		if OverlappingRoots(roots.downloadsPath, effect.RootPath) {
+			return ErrConflict
+		}
+		opened, err := OpenLibrary(effect.RootPath)
+		if err != nil {
+			return err
+		}
+		defer opened.Close()
+		if err := VerifyMarker(opened, effect.RootMarker); err != nil {
+			return err
+		}
+		library = opened
+	}
+	if library == nil {
+		return errors.New("no library root was selected")
+	}
+	target, err := openDirectory(library, filepath.Dir(effect.Destination), true)
 	if err != nil {
 		return err
 	}
@@ -374,15 +405,19 @@ func copyFingerprint(ctx context.Context, target io.Writer, source io.Reader) (F
 // LibraryFiles lists regular media entries under the library root. Acceptance
 // matches a path to the monitored movie. The scan never opens media or sidecars.
 func (roots *Roots) LibraryFiles(accept func(path string) bool) (map[string]int64, error) {
+	return LibraryFiles(roots.library, accept)
+}
+
+func LibraryFiles(root *os.Root, accept func(path string) bool) (map[string]int64, error) {
 	result := make(map[string]int64)
-	err := fs.WalkDir(roots.library.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
+	err := fs.WalkDir(root.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if !entry.Type().IsRegular() || !accept(path) {
 			return nil
 		}
-		parent, err := openDirectory(roots.library, filepath.Dir(path), false)
+		parent, err := openDirectory(root, filepath.Dir(path), false)
 		if err != nil {
 			return err
 		}

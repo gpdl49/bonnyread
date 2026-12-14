@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -53,7 +54,8 @@ type App struct {
 	downloader      downloader
 	files           mediaRoots
 	downloadDir     string
-	libraryDir      string
+	stateDir        string
+	rootMu          sync.RWMutex
 	server          *ent.Server
 	settingsPreview map[gen.SettingsSource]*settingspreview.Client
 }
@@ -70,12 +72,10 @@ type mediaRoots interface {
 	DownloadFile(string) (string, error)
 	Inspect(context.Context, string) (placement.Fingerprint, error)
 	Commit(context.Context, placement.Effect) error
-	LibraryFiles(func(string) bool) (map[string]int64, error)
 }
 
 func Open(ctx context.Context, config Config) (*App, error) {
-	adoption, err := libraryadoption.Open(ctx, config.AdoptionRoots, config.DownloadDir, config.LibraryDir, config.StateDir)
-	if err != nil {
+	if err := validateConfiguredAdoption(ctx, config); err != nil {
 		return nil, err
 	}
 	// PLT-112: swap a staged restore in before the database is opened; the
@@ -92,7 +92,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	app := &App{store: db, adoption: adoption}
+	app := &App{store: db}
 	if err := app.setup(ctx, config); err != nil {
 		_ = app.Close()
 		return nil, err
@@ -105,7 +105,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	var err error
-	app.files, err = placement.Open(config.DownloadDir, config.LibraryDir)
+	app.files, err = placement.OpenDownloads(config.DownloadDir)
 	if err != nil {
 		return err
 	}
@@ -113,8 +113,15 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	app.libraryDir, err = filepath.EvalSymlinks(config.LibraryDir)
+	app.stateDir, err = filepath.EvalSymlinks(config.StateDir)
 	if err != nil {
+		return err
+	}
+	app.stateDir, err = filepath.Abs(app.stateDir)
+	if err != nil {
+		return err
+	}
+	if err := app.setupRootFolders(ctx, config); err != nil {
 		return err
 	}
 	app.acquisition, err = acquisition.New(config.IndexerOrigin, config.IndexerKey)
@@ -148,6 +155,8 @@ func (app *App) Ready(ctx context.Context) error {
 }
 
 func (app *App) Backup(ctx context.Context, path string) error {
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
 	if err := app.adoption.CheckWrite(ctx, path); err != nil {
 		return err
 	}

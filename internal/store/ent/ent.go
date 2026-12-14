@@ -20,6 +20,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -84,18 +86,20 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			download.Table:         download.ValidColumn,
-			event.Table:            event.ValidColumn,
-			extrafile.Table:        extrafile.ValidColumn,
-			mediafile.Table:        mediafile.ValidColumn,
-			movie.Table:            movie.ValidColumn,
-			namingassignment.Table: namingassignment.ValidColumn,
-			namingscheme.Table:     namingscheme.ValidColumn,
-			operation.Table:        operation.ValidColumn,
-			search.Table:           search.ValidColumn,
-			server.Table:           server.ValidColumn,
-			session.Table:          session.ValidColumn,
-			subject.Table:          subject.ValidColumn,
+			download.Table:            download.ValidColumn,
+			event.Table:               event.ValidColumn,
+			extrafile.Table:           extrafile.ValidColumn,
+			mediafile.Table:           mediafile.ValidColumn,
+			movie.Table:               movie.ValidColumn,
+			namingassignment.Table:    namingassignment.ValidColumn,
+			namingscheme.Table:        namingscheme.ValidColumn,
+			operation.Table:           operation.ValidColumn,
+			rootfolder.Table:          rootfolder.ValidColumn,
+			rootfolderbootstrap.Table: rootfolderbootstrap.ValidColumn,
+			search.Table:              search.ValidColumn,
+			server.Table:              server.ValidColumn,
+			session.Table:             session.ValidColumn,
+			subject.Table:             subject.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)
