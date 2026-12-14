@@ -26,6 +26,8 @@ type Store struct {
 	State   *storage.SQLite
 	Catalog *ent.Client
 	Queue   *river.Client[*sql.Tx]
+
+	afterCommit []func(context.Context, string)
 }
 
 func Open(ctx context.Context, directory string) (*Store, error) {
@@ -46,16 +48,22 @@ func Open(ctx context.Context, directory string) (*Store, error) {
 // ConfigureQueue uses one worker slot per instance. In combination with the
 // state-directory lock this excludes overlap between River's finalizers on
 // this SQLite deployment, even if the rescue service expires an attempt.
-func (store *Store) ConfigureQueue(workers *river.Workers) error {
+func (store *Store) ConfigureQueue(workers *river.Workers, periodic []*river.PeriodicJob) error {
 	var err error
 	store.Queue, err = river.NewClient(riversqlite.New(store.State.DB), &river.Config{
 		Workers:              workers,
+		PeriodicJobs:         periodic,
 		Queues:               map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}},
 		JobTimeout:           30 * time.Second,
 		RescueStuckJobsAfter: 45 * time.Second,
 		FetchPollInterval:    500 * time.Millisecond,
 	})
 	return err
+}
+
+// AfterCommit registers hooks that run once a transaction commits successfully.
+func (store *Store) AfterCommit(fn func(context.Context, string)) {
+	store.afterCommit = append(store.afterCommit, fn)
 }
 
 // Close releases the process writer lock after the caller stops the workers.
@@ -72,8 +80,9 @@ func (driver transactionDriver) Tx(context.Context) (dialect.Tx, error) {
 func (transactionDriver) Close() error { return nil }
 
 type Tx struct {
-	SQL     *sql.Tx
-	Catalog *ent.Client
+	SQL       *sql.Tx
+	Catalog   *ent.Client
+	published []string
 }
 
 func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
@@ -83,10 +92,19 @@ func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
 	}
 	defer tx.Rollback()
 	driver := transactionDriver{entsql.NewDriver(dialect.SQLite, entsql.Conn{ExecQuerier: tx})}
-	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver))}); err != nil {
+	catalogTx := &Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver))}
+	if err := work(catalogTx); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for _, kind := range catalogTx.published {
+		for _, hook := range store.afterCommit {
+			hook(ctx, kind)
+		}
+	}
+	return nil
 }
 
 func (store *Store) CheckAttempt(ctx context.Context, tx *Tx, attempt *rivertype.JobRow) error {
@@ -182,5 +200,9 @@ func (tx *Tx) Publish(ctx context.Context, topic, kind string, payload any) erro
 	if err != nil {
 		return err
 	}
-	return tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body).Exec(ctx)
+	if err := tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body).Exec(ctx); err != nil {
+		return err
+	}
+	tx.published = append(tx.published, kind)
+	return nil
 }

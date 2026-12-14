@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
+  import HealthPanel from '$lib/health/HealthPanel.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import type { Schema } from '$lib/api';
   import {
@@ -106,6 +107,7 @@
     <aside class="sidebar">
       <div class="brand">{@render brand()}</div>
       <nav aria-label="Dashboard sections">
+        <a href="#health">Health</a>
         <a href="#movie">Movie</a>
         <a href="#releases">Releases</a>
         <a href="#activity">Activity</a>
@@ -165,6 +167,7 @@
       {#if view === 'naming'}
         <NamingPage naming={dashboard.naming} />
       {:else}
+      <HealthPanel panel={dashboard.health} />
       <div class="dashboard-grid">
         <div class="column">
           <section id="movie" class="movie-card" aria-labelledby="movie-title">

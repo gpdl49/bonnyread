@@ -19,6 +19,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/metrics"
 )
 
 const maxBody = 16 << 10
@@ -98,6 +99,7 @@ func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Durat
 	if mux.err != nil {
 		return nil, mux.err
 	}
+	mux.ServeMux.HandleFunc("GET /api/v1/health", s.listHealth)
 	mux.ServeMux.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := s.authenticate(r); err != nil {
 			writeError(w, r.Context(), err)
@@ -205,7 +207,20 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 			return
 		}
 	}
-	next(w, r.WithContext(context.WithValue(ctx, requestInfoKey, info)))
+	started := time.Now()
+	recorder := &statusRecorder{ResponseWriter: w}
+	next(recorder, r.WithContext(context.WithValue(ctx, requestInfoKey, info)))
+	metrics.Instrument(info.operation, r.Method, recorder.status, time.Since(started))
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (recorder *statusRecorder) WriteHeader(status int) {
+	recorder.status = status
+	recorder.ResponseWriter.WriteHeader(status)
 }
 
 func hashRequest(r *http.Request, route *routers.Route, rawBody []byte) (string, error) {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/web"
 )
 
@@ -80,8 +81,14 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	collector := &metrics.ClusterCollector{ttl: 30 * time.Second}
+	collector.Snapshot = core.ClusterMetrics
+	cluster := collector.Handler()
+	metricHandler := metrics.NewHandler(core, cluster, nil)
 	surface := http.NewServeMux()
 	surface.Handle("/api/v1/", api)
+	surface.Handle("/metrics", metricHandler)
+	surface.Handle("/metrics/cluster", metricHandler)
 	surface.Handle("/livez", api)
 	surface.Handle("/readyz", api)
 	surface.Handle("/", browser)

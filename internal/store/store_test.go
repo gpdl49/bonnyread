@@ -45,7 +45,7 @@ func TestMigrationsAndAtomicWorker(t *testing.T) {
 	workers := river.NewWorkers()
 	worker := &exampleWorker{store: store, out: make(chan error, 1)}
 	river.AddWorker(workers, worker)
-	if err := store.ConfigureQueue(workers); err != nil {
+	if err := store.ConfigureQueue(workers, nil); err != nil {
 		t.Fatal(err)
 	}
 

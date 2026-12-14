@@ -169,7 +169,7 @@ func assertMigratedAndQueueUsable(t *testing.T, opened *store.Store, versions []
 	worker := &probeWorker{done: make(chan struct{})}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, worker)
-	if err := opened.ConfigureQueue(workers); err != nil {
+	if err := opened.ConfigureQueue(workers, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := opened.Queue.Insert(ctx, probeArgs{}, nil); err != nil {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
@@ -47,15 +48,17 @@ type Config struct {
 }
 
 type App struct {
-	store           *store.Store
-	acquisition     *acquisition.Client
-	adoption        *libraryadoption.Library
-	downloader      downloader
-	files           mediaRoots
-	downloadDir     string
-	libraryDir      string
-	server          *ent.Server
-	settingsPreview map[gen.SettingsSource]*settingspreview.Client
+	store            *store.Store
+	acquisition      *acquisition.Client
+	adoption         *libraryadoption.Library
+	downloader       downloader
+	files            mediaRoots
+	downloadDir      string
+	libraryDir       string
+	server           *ent.Server
+	settingsPreview  map[gen.SettingsSource]*settingspreview.Client
+	health           *health.Service
+	ownerPermissions map[string]bool
 }
 
 type downloader interface {
@@ -128,9 +131,28 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
+	app.ownerPermissions = ownerPermissionSet()
+	if err := app.setupHealth(ctx, config); err != nil {
+		return err
+	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
-	return app.store.ConfigureQueue(workers)
+	health.RegisterWorkers(workers, app.health.Runner, app.store.Catalog)
+	return app.store.ConfigureQueue(workers, app.healthPeriodic())
+}
+
+func ownerPermissionSet() map[string]bool {
+	permissions := []string{
+		"authenticated", "metrics:read", "system:read:health", "library:read", "library:create",
+		"library:execute:search", "library:execute:grab", "library:execute:import",
+		"system:read:jobs", "activity:read", "settings:read",
+		"media_management:read", "media_management:create", "media_management:update", "media_management:delete",
+	}
+	set := make(map[string]bool, len(permissions))
+	for _, permission := range permissions {
+		set[permission] = true
+	}
+	return set
 }
 
 func (app *App) Start(ctx context.Context) error { return app.store.Queue.Start(ctx) }

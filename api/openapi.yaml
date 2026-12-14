@@ -30,6 +30,34 @@ paths:
           description: The state migration gate and worker startup passed.
         default:
           $ref: '#/components/responses/Problem'
+  /metrics:
+    get:
+      operationId: getMetrics
+      summary: Expose process Prometheus metrics
+      x-permission: metrics:read
+      responses:
+        '200':
+          description: Prometheus text exposition.
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
+  /metrics/cluster:
+    get:
+      operationId: getClusterMetrics
+      summary: Expose cluster gauges derived from the database
+      x-permission: metrics:read
+      responses:
+        '200':
+          description: Prometheus text exposition for cluster-wide gauges.
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/meta:
     get:
       operationId: getMeta
@@ -283,6 +311,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Job'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/health:
+    get:
+      operationId: listHealth
+      summary: List active domain health issues
+      x-permission: system:read:health
+      responses:
+        '200':
+          description: Active health issues on this cluster.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthIssueList'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/activity:
@@ -1264,6 +1306,56 @@ components:
         type:
           type: string
           const: reset
+    HealthIssueList:
+      type: object
+      required:
+        - issues
+      properties:
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthIssue'
+    HealthIssue:
+      type: object
+      required:
+        - id
+        - checkId
+        - subject
+        - severity
+        - code
+        - firstSeen
+        - lastSeen
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        checkId:
+          type: string
+        subject:
+          type: string
+        nodeId:
+          type:
+            - string
+            - 'null'
+        severity:
+          type: string
+          enum:
+            - info
+            - warning
+            - error
+        code:
+          type: string
+        args:
+          type: object
+          additionalProperties: true
+        docsUrl:
+          type: string
+        firstSeen:
+          type: string
+          format: date-time
+        lastSeen:
+          type: string
+          format: date-time
     Problem:
       type: object
       required:

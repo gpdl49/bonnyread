@@ -40,7 +40,7 @@ func TestSQLiteConformanceWorkflowFollowUpDedupe(t *testing.T) {
 			app := &App{store: db}
 			workers := river.NewWorkers()
 			river.AddWorker(workers, &worker{app: app})
-			if err := db.ConfigureQueue(workers); err != nil {
+			if err := db.ConfigureQueue(workers, nil); err != nil {
 				t.Fatal(err)
 			}
 			args := workArgs{Action: tc.action, MovieID: 1, Target: "same-target", Owner: "owner"}
@@ -139,7 +139,7 @@ func TestSQLiteConformanceSelfRescheduling(t *testing.T) {
 			worker := &followUpConformanceWorker{app: app, completed: make(chan error, 3)}
 			workers := river.NewWorkers()
 			river.AddWorker(workers, worker)
-			if err := db.ConfigureQueue(workers); err != nil {
+			if err := db.ConfigureQueue(workers, nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := db.Transact(ctx, func(tx *store.Tx) error {

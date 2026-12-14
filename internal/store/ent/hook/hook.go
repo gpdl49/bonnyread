@@ -45,6 +45,18 @@ func (f ExtraFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ExtraFileMutation", m)
 }
 
+// The HealthIssueFunc type is an adapter to allow the use of ordinary
+// function as HealthIssue mutator.
+type HealthIssueFunc func(context.Context, *ent.HealthIssueMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f HealthIssueFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.HealthIssueMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.HealthIssueMutation", m)
+}
+
 // The MediaFileFunc type is an adapter to allow the use of ordinary
 // function as MediaFile mutator.
 type MediaFileFunc func(context.Context, *ent.MediaFileMutation) (ent.Value, error)

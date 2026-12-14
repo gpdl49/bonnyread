@@ -15,6 +15,9 @@ type Event func(*sql.Selector)
 // ExtraFile is the predicate function for extrafile builders.
 type ExtraFile func(*sql.Selector)
 
+// HealthIssue is the predicate function for healthissue builders.
+type HealthIssue func(*sql.Selector)
+
 // MediaFile is the predicate function for mediafile builders.
 type MediaFile func(*sql.Selector)
 

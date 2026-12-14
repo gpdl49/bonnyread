@@ -60,7 +60,7 @@ func openConformanceStore(t *testing.T, ctx context.Context, dir string, worker 
 		worker = &conformanceWorker{}
 	}
 	river.AddWorker(workers, worker)
-	if err := db.ConfigureQueue(workers); err != nil {
+	if err := db.ConfigureQueue(workers, nil); err != nil {
 		t.Fatal(err)
 	}
 	return db
