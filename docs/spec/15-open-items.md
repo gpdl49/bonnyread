@@ -26,7 +26,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-016 | Blocklist entry expiry | Permanent; 30-day expiry for `no_progress` on public torrents |
 | OPN-017 | Library slot vs racing rule on one announce | The racing rule skips the announce |
 | OPN-018 | Release enrichment contract | Agreed contract between acquisition and evaluation, fixed in the spec |
-| OPN-019 | D8 spike attribute-agreement metric | Spike reports per-kind attribute agreement as well as structure pass rates |
+| OPN-019 | D8 spike attribute-agreement metric | Spike reports per-kind attribute agreement as well as structure pass rates; partial result 2026-12-14 keeps the cascade fallback |
 | OPN-020 | Passkey (WebAuthn) login | Later, not v1 |
 | OPN-021 | Requester quota default | 10 movies and 10 seasons per 7 days |
 | OPN-022 | Mandatory TOTP for Owner/Admin | Mandatory unless the server is loopback-only |
@@ -102,7 +102,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-120 | Local OS identity binding for pairing | `local_os` link; `allowLocalPairing` on by default |
 | OPN-121 | Audio tag library binding | TagLib; binding chosen by spike |
 | OPN-122 | Identification ambiguity margins | Distance difference ≤ 0.05; same level for graded matching |
-| OPN-123 | Naming negative truncation | `:-N` excluded until settled against Sonarr tests |
+| OPN-123 | Naming negative truncation | Closed 2026-12-14: `:-N` keeps the end and prepends the ellipsis (D23) |
 | OPN-124 | Slot name naming token | `{Slot Name}` in the common token set |
 | OPN-125 | Recycle bin retention default | 7 days |
 | OPN-126 | Merge fold collision rule | Older row survives; union of monitoring; coverage recomputed |
@@ -255,6 +255,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 
 **OPN-019** (MUST) D8 spike attribute-agreement metric. The D8 parser spike reports per-media-kind attribute agreement (source, resolution, modifier, codec, HDR, language) between `rls` and the ported `QualityParser`/`LanguageParser` tests, in addition to structure pass rates.
 - Question: what must the spike measure?
+- Status (2026-12-14): open, partial result. On the pinned Arr projection (1,541 of 2,642 inline rows) the regexp2 Arr cascade matched 948 cases, the rls hybrid 542; the hybrid trailed on source, resolution, modifier and group for both kinds, so EVL-017 keeps the documented cascade fallback. The pinned Arr tests carry no codec, HDR or complete revision assertions and the pinned Dictionarry dataset has no custom-format assertions, so those axes stay unmeasured against an upstream reference. Result: `testdata/release-parser/evaluation.md`.
 - Phase: P1 (pre-implementation).
 - Source: design/evaluation.md §6 I1, Q8; D8; D20 (attribute authority).
 - Used by: 04-evaluation.md, 14-roadmap.md.
@@ -735,8 +736,9 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: IMP-026 (design/import.md §3.2 stage 4, §6.1 item 3; D10; A13).
 - Used by: 06-import.md.
 
-**OPN-123** (MUST) Naming negative truncation. The `:-N` token argument (truncate from the start) is not part of the naming grammar until its behaviour is settled against Sonarr's tests.
+**OPN-123** (MUST) Naming negative truncation. **Closed 2026-12-14 (D23):** `:-N` is part of the grammar; it keeps the end of the token value and prepends an ellipsis, with the three ellipsis characters counted within N.
 - Question: does `:-N` truncate from the start, and is it kept?
+- Evidence: Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89`, `TruncatedSeriesTitleFixture` and `TruncatedReleaseGroupFixture` (`src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/`).
 - Phase: P1.
 - Source: IMP-061 (design/import.md §3.4 rendering rules).
 - Used by: 06-import.md.
