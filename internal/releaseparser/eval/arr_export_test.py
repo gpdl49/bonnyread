@@ -1,7 +1,7 @@
 """Synthetic tests for arr_export.py.
 
 Run from the repository root:
-  PYTHONDONTWRITEBYTECODE=1 python3 -I -m unittest discover -s internal/releaseparser/eval -p 'arr_export_test.py'
+  python3 -I -B -m unittest discover -s internal/releaseparser/eval -p 'arr_export_test.py'
 
 Every C# snippet here is original and written for these tests. None is copied from
 Sonarr or Radarr. Each test builds a throwaway git repository shaped like a pinned
