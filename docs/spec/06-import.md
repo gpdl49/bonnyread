@@ -289,19 +289,21 @@ _Source: D20; design/import.md §3.5._
 **IMP-060** (MUST) Templates **MUST** follow this grammar (Sonarr's `TitleRegex` contract, I13):
 
 ```ebnf
-template   = { literal | escape | token } ;
 escape     = "{{" | "}}" ;                         (* literal braces *)
+template   = { literal | escape | token | wrapper } ;
 token      = "{" prefix name [ ":" args ] suffix "}" ;
-prefix     = { " " | "." | "-" | "_" | "[" | "(" } ;
-suffix     = { " " | "." | "-" | "_" | "]" | ")" } ;
+wrapper    = "{" prefix label "-" token "}" ;      (* "{tmdb-{TmdbId}}" renders "{tmdb-VALUE}", nothing when empty *)
+label      = word ;
+prefix     = { " " | "." | "-" | "_" | "[" | "(" | "{" } ;
+suffix     = { " " | "." | "-" | "_" | "]" | ")" | "}" } ;
 name       = word { sep word } ;                   (* "Series Title", "series.title", "Release-Date" *)
 sep        = " " | "." | "-" | "_" ;
 word       = alnum { alnum } ;
-args       = argchar { argchar } ;                 (* [ ,a-z0-9+-], case-insensitive; no trailing space or dash *)
+args       = argchar { argchar } ;                 (* [ ,a-z0-9+|-], case-insensitive; no trailing space or dash; "|" separates translation fallbacks *)
 literal    = any character except "{" and "}" ;
 ```
 
-The grammar **MUST** be covered by a fuzz test and by the ported Sonarr and Radarr `FileNameBuilder` test suites, which are the acceptance tests. _Source: design/import.md I13, §3.4 Grammar._
+Braces in a prefix or suffix are affixes (`{{Edition Tags}}` renders the edition in braces and disappears with it); `{{` and `}}` remain escapes wherever no token or wrapper matches. A wrapper renders nothing when its token is empty, whatever its label. The grammar **MUST** be covered by a fuzz test and by the ported Sonarr and Radarr `FileNameBuilder` test suites, which are the acceptance tests. _Source: design/import.md I13, §3.4 Grammar.; published Radarr and TRaSH movie presets (`internal/naming/SPEC.md`)._
 
 **IMP-061** (MUST) Rendering **MUST** apply, in order:
 1. **Lookup:** normalise `name` (case-folded, separators removed) and look it up in the kind's TokenSet, then the common set. Unknown tokens **MUST** be a validation error at save time and render literally with a warning at run time. Aliases **MUST** exist only for names used by published presets (Sonarr and Radarr names).
@@ -331,7 +333,7 @@ _Source: design/import.md §3.4 Rendering rules; Sonarr `a8a82905e7cebad06a8414d
 
 _Source: design/import.md §3.4 Template slots._
 
-**IMP-065** (MUST) Each `TokenDef` **MUST** declare its canonical name, aliases, scope (`container | file`), arg spec, whether it is truncatable, and a typed value function. Container templates **MUST** reject file-scoped tokens (quality, media info, release group, custom formats) at save time, so that an upgrade never moves a folder. _Source: design/import.md I15, §3.4._
+**IMP-065** (MUST) Each `TokenDef` **MUST** declare its canonical name, aliases, scope (`container | file`), arg spec, whether it is truncatable, and a typed value function. Container templates **MUST** reject file-scoped tokens (quality, media info, release group, custom formats) at save time, so that an upgrade never moves a folder. Saving a movie scheme **MUST** also reject a folder template without a movie title token, and a file template without a title token plus the year, or the original title or original file name, so that a rendered path identifies its movie. _Source: design/import.md I15, §3.4; Radarr `FileNameValidation`._
 
 **IMP-066** (MUST) The common token set **MUST** cover ids, quality (full, title, proper, real), `MediaInfo *`, release group, custom formats, original title and original filename. Per-kind sets **MUST** be the union of the tokens of Sonarr, Radarr, Lidarr, Bookshelf, Whisparr v3 and Kapowarr, without Whisparr's v2/v3 dual set. A `{Slot Name}` token **SHOULD** be available in the common set so that slots sharing a root can be distinguished. [OPN-124] _Source: design/import.md §3.4 Token sets; D10; D20._
 

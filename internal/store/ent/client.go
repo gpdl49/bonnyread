@@ -19,6 +19,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
@@ -43,6 +45,10 @@ type Client struct {
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
 	Movie *MovieClient
+	// NamingAssignment is the client for interacting with the NamingAssignment builders.
+	NamingAssignment *NamingAssignmentClient
+	// NamingScheme is the client for interacting with the NamingScheme builders.
+	NamingScheme *NamingSchemeClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
 	// Search is the client for interacting with the Search builders.
@@ -69,6 +75,8 @@ func (c *Client) init() {
 	c.ExtraFile = NewExtraFileClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
 	c.Movie = NewMovieClient(c.config)
+	c.NamingAssignment = NewNamingAssignmentClient(c.config)
+	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.Operation = NewOperationClient(c.config)
 	c.Search = NewSearchClient(c.config)
 	c.Server = NewServerClient(c.config)
@@ -164,18 +172,20 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:       ctx,
-		config:    cfg,
-		Download:  NewDownloadClient(cfg),
-		Event:     NewEventClient(cfg),
-		ExtraFile: NewExtraFileClient(cfg),
-		MediaFile: NewMediaFileClient(cfg),
-		Movie:     NewMovieClient(cfg),
-		Operation: NewOperationClient(cfg),
-		Search:    NewSearchClient(cfg),
-		Server:    NewServerClient(cfg),
-		Session:   NewSessionClient(cfg),
-		Subject:   NewSubjectClient(cfg),
+		ctx:              ctx,
+		config:           cfg,
+		Download:         NewDownloadClient(cfg),
+		Event:            NewEventClient(cfg),
+		ExtraFile:        NewExtraFileClient(cfg),
+		MediaFile:        NewMediaFileClient(cfg),
+		Movie:            NewMovieClient(cfg),
+		NamingAssignment: NewNamingAssignmentClient(cfg),
+		NamingScheme:     NewNamingSchemeClient(cfg),
+		Operation:        NewOperationClient(cfg),
+		Search:           NewSearchClient(cfg),
+		Server:           NewServerClient(cfg),
+		Session:          NewSessionClient(cfg),
+		Subject:          NewSubjectClient(cfg),
 	}, nil
 }
 
@@ -193,18 +203,20 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:       ctx,
-		config:    cfg,
-		Download:  NewDownloadClient(cfg),
-		Event:     NewEventClient(cfg),
-		ExtraFile: NewExtraFileClient(cfg),
-		MediaFile: NewMediaFileClient(cfg),
-		Movie:     NewMovieClient(cfg),
-		Operation: NewOperationClient(cfg),
-		Search:    NewSearchClient(cfg),
-		Server:    NewServerClient(cfg),
-		Session:   NewSessionClient(cfg),
-		Subject:   NewSubjectClient(cfg),
+		ctx:              ctx,
+		config:           cfg,
+		Download:         NewDownloadClient(cfg),
+		Event:            NewEventClient(cfg),
+		ExtraFile:        NewExtraFileClient(cfg),
+		MediaFile:        NewMediaFileClient(cfg),
+		Movie:            NewMovieClient(cfg),
+		NamingAssignment: NewNamingAssignmentClient(cfg),
+		NamingScheme:     NewNamingSchemeClient(cfg),
+		Operation:        NewOperationClient(cfg),
+		Search:           NewSearchClient(cfg),
+		Server:           NewServerClient(cfg),
+		Session:          NewSessionClient(cfg),
+		Subject:          NewSubjectClient(cfg),
 	}, nil
 }
 
@@ -234,8 +246,8 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Download, c.Event, c.ExtraFile, c.MediaFile, c.Movie, c.Operation, c.Search,
-		c.Server, c.Session, c.Subject,
+		c.Download, c.Event, c.ExtraFile, c.MediaFile, c.Movie, c.NamingAssignment,
+		c.NamingScheme, c.Operation, c.Search, c.Server, c.Session, c.Subject,
 	} {
 		n.Use(hooks...)
 	}
@@ -245,8 +257,8 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Download, c.Event, c.ExtraFile, c.MediaFile, c.Movie, c.Operation, c.Search,
-		c.Server, c.Session, c.Subject,
+		c.Download, c.Event, c.ExtraFile, c.MediaFile, c.Movie, c.NamingAssignment,
+		c.NamingScheme, c.Operation, c.Search, c.Server, c.Session, c.Subject,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -265,6 +277,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MediaFile.mutate(ctx, m)
 	case *MovieMutation:
 		return c.Movie.mutate(ctx, m)
+	case *NamingAssignmentMutation:
+		return c.NamingAssignment.mutate(ctx, m)
+	case *NamingSchemeMutation:
+		return c.NamingScheme.mutate(ctx, m)
 	case *OperationMutation:
 		return c.Operation.mutate(ctx, m)
 	case *SearchMutation:
@@ -945,6 +961,272 @@ func (c *MovieClient) mutate(ctx context.Context, m *MovieMutation) (Value, erro
 	}
 }
 
+// NamingAssignmentClient is a client for the NamingAssignment schema.
+type NamingAssignmentClient struct {
+	config
+}
+
+// NewNamingAssignmentClient returns a client for the NamingAssignment from the given config.
+func NewNamingAssignmentClient(c config) *NamingAssignmentClient {
+	return &NamingAssignmentClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `namingassignment.Hooks(f(g(h())))`.
+func (c *NamingAssignmentClient) Use(hooks ...Hook) {
+	c.hooks.NamingAssignment = append(c.hooks.NamingAssignment, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `namingassignment.Intercept(f(g(h())))`.
+func (c *NamingAssignmentClient) Intercept(interceptors ...Interceptor) {
+	c.inters.NamingAssignment = append(c.inters.NamingAssignment, interceptors...)
+}
+
+// Create returns a builder for creating a NamingAssignment entity.
+func (c *NamingAssignmentClient) Create() *NamingAssignmentCreate {
+	mutation := newNamingAssignmentMutation(c.config, OpCreate)
+	return &NamingAssignmentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of NamingAssignment entities.
+func (c *NamingAssignmentClient) CreateBulk(builders ...*NamingAssignmentCreate) *NamingAssignmentCreateBulk {
+	return &NamingAssignmentCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NamingAssignmentClient) MapCreateBulk(slice any, setFunc func(*NamingAssignmentCreate, int)) *NamingAssignmentCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NamingAssignmentCreateBulk{err: fmt.Errorf("calling to NamingAssignmentClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NamingAssignmentCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NamingAssignmentCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for NamingAssignment.
+func (c *NamingAssignmentClient) Update() *NamingAssignmentUpdate {
+	mutation := newNamingAssignmentMutation(c.config, OpUpdate)
+	return &NamingAssignmentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NamingAssignmentClient) UpdateOne(_m *NamingAssignment) *NamingAssignmentUpdateOne {
+	mutation := newNamingAssignmentMutation(c.config, OpUpdateOne, withNamingAssignment(_m))
+	return &NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NamingAssignmentClient) UpdateOneID(id int) *NamingAssignmentUpdateOne {
+	mutation := newNamingAssignmentMutation(c.config, OpUpdateOne, withNamingAssignmentID(id))
+	return &NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for NamingAssignment.
+func (c *NamingAssignmentClient) Delete() *NamingAssignmentDelete {
+	mutation := newNamingAssignmentMutation(c.config, OpDelete)
+	return &NamingAssignmentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NamingAssignmentClient) DeleteOne(_m *NamingAssignment) *NamingAssignmentDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NamingAssignmentClient) DeleteOneID(id int) *NamingAssignmentDeleteOne {
+	builder := c.Delete().Where(namingassignment.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NamingAssignmentDeleteOne{builder}
+}
+
+// Query returns a query builder for NamingAssignment.
+func (c *NamingAssignmentClient) Query() *NamingAssignmentQuery {
+	return &NamingAssignmentQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNamingAssignment},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a NamingAssignment entity by its id.
+func (c *NamingAssignmentClient) Get(ctx context.Context, id int) (*NamingAssignment, error) {
+	return c.Query().Where(namingassignment.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NamingAssignmentClient) GetX(ctx context.Context, id int) *NamingAssignment {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *NamingAssignmentClient) Hooks() []Hook {
+	return c.hooks.NamingAssignment
+}
+
+// Interceptors returns the client interceptors.
+func (c *NamingAssignmentClient) Interceptors() []Interceptor {
+	return c.inters.NamingAssignment
+}
+
+func (c *NamingAssignmentClient) mutate(ctx context.Context, m *NamingAssignmentMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NamingAssignmentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NamingAssignmentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NamingAssignmentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown NamingAssignment mutation op: %q", m.Op())
+	}
+}
+
+// NamingSchemeClient is a client for the NamingScheme schema.
+type NamingSchemeClient struct {
+	config
+}
+
+// NewNamingSchemeClient returns a client for the NamingScheme from the given config.
+func NewNamingSchemeClient(c config) *NamingSchemeClient {
+	return &NamingSchemeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `namingscheme.Hooks(f(g(h())))`.
+func (c *NamingSchemeClient) Use(hooks ...Hook) {
+	c.hooks.NamingScheme = append(c.hooks.NamingScheme, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `namingscheme.Intercept(f(g(h())))`.
+func (c *NamingSchemeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.NamingScheme = append(c.inters.NamingScheme, interceptors...)
+}
+
+// Create returns a builder for creating a NamingScheme entity.
+func (c *NamingSchemeClient) Create() *NamingSchemeCreate {
+	mutation := newNamingSchemeMutation(c.config, OpCreate)
+	return &NamingSchemeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of NamingScheme entities.
+func (c *NamingSchemeClient) CreateBulk(builders ...*NamingSchemeCreate) *NamingSchemeCreateBulk {
+	return &NamingSchemeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NamingSchemeClient) MapCreateBulk(slice any, setFunc func(*NamingSchemeCreate, int)) *NamingSchemeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NamingSchemeCreateBulk{err: fmt.Errorf("calling to NamingSchemeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NamingSchemeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NamingSchemeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for NamingScheme.
+func (c *NamingSchemeClient) Update() *NamingSchemeUpdate {
+	mutation := newNamingSchemeMutation(c.config, OpUpdate)
+	return &NamingSchemeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NamingSchemeClient) UpdateOne(_m *NamingScheme) *NamingSchemeUpdateOne {
+	mutation := newNamingSchemeMutation(c.config, OpUpdateOne, withNamingScheme(_m))
+	return &NamingSchemeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NamingSchemeClient) UpdateOneID(id string) *NamingSchemeUpdateOne {
+	mutation := newNamingSchemeMutation(c.config, OpUpdateOne, withNamingSchemeID(id))
+	return &NamingSchemeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for NamingScheme.
+func (c *NamingSchemeClient) Delete() *NamingSchemeDelete {
+	mutation := newNamingSchemeMutation(c.config, OpDelete)
+	return &NamingSchemeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NamingSchemeClient) DeleteOne(_m *NamingScheme) *NamingSchemeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NamingSchemeClient) DeleteOneID(id string) *NamingSchemeDeleteOne {
+	builder := c.Delete().Where(namingscheme.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NamingSchemeDeleteOne{builder}
+}
+
+// Query returns a query builder for NamingScheme.
+func (c *NamingSchemeClient) Query() *NamingSchemeQuery {
+	return &NamingSchemeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNamingScheme},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a NamingScheme entity by its id.
+func (c *NamingSchemeClient) Get(ctx context.Context, id string) (*NamingScheme, error) {
+	return c.Query().Where(namingscheme.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NamingSchemeClient) GetX(ctx context.Context, id string) *NamingScheme {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *NamingSchemeClient) Hooks() []Hook {
+	return c.hooks.NamingScheme
+}
+
+// Interceptors returns the client interceptors.
+func (c *NamingSchemeClient) Interceptors() []Interceptor {
+	return c.inters.NamingScheme
+}
+
+func (c *NamingSchemeClient) mutate(ctx context.Context, m *NamingSchemeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NamingSchemeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NamingSchemeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NamingSchemeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NamingSchemeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown NamingScheme mutation op: %q", m.Op())
+	}
+}
+
 // OperationClient is a client for the Operation schema.
 type OperationClient struct {
 	config
@@ -1613,12 +1895,12 @@ func (c *SubjectClient) mutate(ctx context.Context, m *SubjectMutation) (Value, 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Download, Event, ExtraFile, MediaFile, Movie, Operation, Search, Server,
-		Session, Subject []ent.Hook
+		Download, Event, ExtraFile, MediaFile, Movie, NamingAssignment, NamingScheme,
+		Operation, Search, Server, Session, Subject []ent.Hook
 	}
 	inters struct {
-		Download, Event, ExtraFile, MediaFile, Movie, Operation, Search, Server,
-		Session, Subject []ent.Interceptor
+		Download, Event, ExtraFile, MediaFile, Movie, NamingAssignment, NamingScheme,
+		Operation, Search, Server, Session, Subject []ent.Interceptor
 	}
 )
 

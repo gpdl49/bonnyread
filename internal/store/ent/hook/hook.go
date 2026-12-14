@@ -69,6 +69,30 @@ func (f MovieFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MovieMutation", m)
 }
 
+// The NamingAssignmentFunc type is an adapter to allow the use of ordinary
+// function as NamingAssignment mutator.
+type NamingAssignmentFunc func(context.Context, *ent.NamingAssignmentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f NamingAssignmentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.NamingAssignmentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NamingAssignmentMutation", m)
+}
+
+// The NamingSchemeFunc type is an adapter to allow the use of ordinary
+// function as NamingScheme mutator.
+type NamingSchemeFunc func(context.Context, *ent.NamingSchemeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f NamingSchemeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.NamingSchemeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NamingSchemeMutation", m)
+}
+
 // The OperationFunc type is an adapter to allow the use of ordinary
 // function as Operation mutator.
 type OperationFunc func(context.Context, *ent.OperationMutation) (ent.Value, error)

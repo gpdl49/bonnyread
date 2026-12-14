@@ -108,8 +108,12 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 		SetFileKey("1:2").SetSizeBytes(10).SetSource(mediafile.SourceLibraryImport).SetTransfer(mediafile.TransferInPlace).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
+	versions, err := SchemaVersions()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var revisions, riverTables int
-	if err := upgraded.State.DB.QueryRowContext(ctx, "SELECT count(*) FROM bonnyread_atlas_revisions").Scan(&revisions); err != nil || revisions != 2 {
+	if err := upgraded.State.DB.QueryRowContext(ctx, "SELECT count(*) FROM bonnyread_atlas_revisions").Scan(&revisions); err != nil || revisions != len(versions) {
 		t.Fatalf("unexpected Atlas revision count: %d (%v)", revisions, err)
 	}
 	if err := upgraded.State.DB.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE name = 'river_job'").Scan(&riverTables); err != nil || riverTables != 1 {

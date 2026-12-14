@@ -287,6 +287,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/naming/schemes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the built-in and stored movie naming schemes */
+        get: operations["listNamingSchemes"];
+        put?: never;
+        /**
+         * Create a movie naming scheme
+         * @description Validates the templates and options in the write transaction. Any error-level issue rejects the request with 422 `invalid_naming_scheme` and lists the issues. A duplicate name returns 409.
+         */
+        post: operations["createNamingScheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/naming/schemes/from-settings-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a scheme from the configured Radarr naming settings
+         * @description Reads a fresh Radarr settings preview through the configured origin and maps its naming fields. A field that cannot be mapped is returned as `manual` with 422 `naming_fields_manual` unless `acceptDefaults` is true, in which case the default value is used and reported. Provenance is stored without credentials.
+         */
+        post: operations["createNamingSchemeFromSettingsPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/naming/schemes/{schemeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schemeId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a naming scheme */
+        get: operations["getNamingScheme"];
+        /**
+         * Replace a stored naming scheme
+         * @description Requires `If-Match` with the current ETag; a mismatch returns 412. The built-in scheme returns 405. Replacing a scheme affects only imports planned afterwards; journaled destinations are kept.
+         */
+        put: operations["replaceNamingScheme"];
+        post?: never;
+        /**
+         * Delete a stored naming scheme
+         * @description An assigned scheme returns 409 `naming_scheme_assigned`. The built-in scheme returns 405.
+         */
+        delete: operations["deleteNamingScheme"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/naming/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render templates without saving them
+         * @description Validates the templates and options and renders them for built-in sample movies and for up to 20 catalog movies. Never writes.
+         */
+        post: operations["previewNaming"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/naming/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the library root's naming scheme selection */
+        get: operations["getNamingAssignment"];
+        /**
+         * Select the library root's naming scheme
+         * @description `schemeId: null` resets to the built-in scheme. An unknown scheme returns 422.
+         */
+        put: operations["setNamingAssignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/naming/rename-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compute a read-only rename plan for imported library files
+         * @description Renders the effective scheme for every imported library file and diffs it against the current path (IMP-068). Nothing is moved. Adopted files are always reported as blocked.
+         */
+        get: operations["getRenamePlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -322,6 +451,12 @@ export interface components {
             /** @enum {string} */
             kind: "subtitle" | "nfo" | "image";
             managed: boolean;
+            /** @description Subtitle language tag parsed from the file name; empty when absent or not a subtitle. */
+            language?: string;
+            /** @description Subtitle marked forced in its file name. */
+            forced?: boolean;
+            /** @description Subtitle marked HI or SDH in its file name. */
+            hearingImpaired?: boolean;
         };
         LibraryAdoptionConfirmation: {
             candidateId: string;
@@ -518,6 +653,118 @@ export interface components {
                 message: string;
             }[];
         };
+        NamingTemplates: {
+            /** @description Movie folder template. File-scoped tokens are rejected (IMP-065). */
+            containerFolder: string;
+            /** @description File template; a slash separates path components. */
+            file: string;
+        };
+        NamingOptions: {
+            /** @description When false the original file name is kept under the rendered folder. */
+            rename: boolean;
+            /** @enum {string} */
+            colonMode: "delete" | "dash" | "space_dash" | "space_dash_space" | "smart" | "custom";
+            /** @description Replacement for ":" when colonMode is custom. */
+            colonCustom?: string;
+            /** @enum {string} */
+            illegalMode: "replace" | "delete";
+        };
+        NamingIssue: {
+            code: string;
+            /** @enum {string} */
+            severity: "error" | "warning";
+            /** @enum {string} */
+            field?: "containerFolder" | "file" | "options";
+            detail?: string;
+        };
+        NamingSchemeInput: {
+            name: string;
+            templates: components["schemas"]["NamingTemplates"];
+            options: components["schemas"]["NamingOptions"];
+        };
+        NamingPresetSource: {
+            /** @enum {string} */
+            source: "radarr_settings_preview";
+            originHost?: string;
+            appVersion?: string;
+            /** Format: date-time */
+            capturedAt?: string;
+        };
+        NamingScheme: {
+            /** @description `builtin:movie` for the built-in scheme. */
+            id: string;
+            /** @enum {string} */
+            kind: "movie";
+            name: string;
+            builtin: boolean;
+            templates: components["schemas"]["NamingTemplates"];
+            options: components["schemas"]["NamingOptions"];
+            sourcePreset?: components["schemas"]["NamingPresetSource"];
+            version: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        NamingSchemes: {
+            schemes: components["schemas"]["NamingScheme"][];
+        };
+        NamingSchemeFromPreview: {
+            name: string;
+            /** @default false */
+            acceptDefaults: boolean;
+        };
+        NamingSchemeImport: {
+            scheme: components["schemas"]["NamingScheme"];
+            fields: {
+                /** @description Settings preview target such as naming.movieFile. */
+                target: string;
+                /** @enum {string} */
+                status: "mapped" | "manual" | "defaulted";
+                detail?: string;
+            }[];
+        };
+        NamingPreviewRequest: {
+            templates: components["schemas"]["NamingTemplates"];
+            options: components["schemas"]["NamingOptions"];
+        };
+        NamingPreview: {
+            issues: components["schemas"]["NamingIssue"][];
+            samples: {
+                title: string;
+                year: number;
+                /** @enum {string} */
+                source: "sample" | "catalog";
+                /** @description Root-relative path; empty when the template produced no usable path. */
+                path: string;
+                warnings: string[];
+            }[];
+        };
+        NamingAssignmentInput: {
+            schemeId: string | null;
+        };
+        NamingAssignment: {
+            /** @enum {string} */
+            scope: "root_folder";
+            /** @description Selected stored scheme, or null for the built-in. */
+            schemeId: string | null;
+            /** @description Scheme that import uses after DOM-044 resolution. */
+            effectiveSchemeId: string;
+        };
+        RenamePlan: {
+            schemeId: string;
+            entries: {
+                mediaFileId: number;
+                movieId: number;
+                currentPath: string;
+                /** @description Empty when status is blocked by empty_path or invalid_scheme. */
+                proposedPath: string;
+                /** @enum {string} */
+                status: "unchanged" | "rename" | "blocked";
+                /** @enum {string} */
+                reason?: "adopted_read_only" | "collision" | "empty_path" | "invalid_scheme";
+            }[];
+        };
     };
     responses: {
         /** @description Request could not be completed. */
@@ -542,6 +789,7 @@ export interface components {
         };
     };
     parameters: {
+        IfMatch: string;
         IdempotencyKey: string;
         RequiredIdempotencyKey: string;
         Limit: number;
@@ -987,6 +1235,246 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsPreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNamingSchemes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The built-in scheme first, then stored schemes by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingSchemes"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createNamingScheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamingSchemeInput"];
+            };
+        };
+        responses: {
+            /** @description Created scheme. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingScheme"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createNamingSchemeFromSettingsPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamingSchemeFromPreview"];
+            };
+        };
+        responses: {
+            /** @description Created scheme and the per-field mapping outcome. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingSchemeImport"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNamingScheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schemeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scheme. `builtin:movie` is the built-in scheme. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingScheme"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceNamingScheme: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                schemeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamingSchemeInput"];
+            };
+        };
+        responses: {
+            /** @description Replaced scheme. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingScheme"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteNamingScheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schemeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewNaming: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamingPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Rendered sample paths and validation issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingPreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNamingAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The selection and the effective scheme (DOM-044). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setNamingAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamingAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description The new selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRenamePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plan entries ordered by current path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenamePlan"];
                 };
             };
             default: components["responses"]["Problem"];

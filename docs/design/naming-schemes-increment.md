@@ -1,6 +1,6 @@
 # Naming schemes increment: storage, selection, preview and rename plans
 
-Status: **proposed** (2026-12-14). Root-owned contract draft for the next movie
+Status: **accepted** (2026-12-14): stand-in assignment table, read-only rename plan first, and the `internal/naming/SPEC.md` grammar and validation text adopted into IMP-060 and IMP-065. The migration and OpenAPI operations below are in the contract PR. Root-owned contract draft for the next movie
 increment. It follows #3 (pure renderer), #5 (built-in scheme on import) and #8
 (D23, IMP-067 built-in scheme text). Requirements: IMP-059–068
 (`spec/06-import.md`), DOM-043/044/046/098 (`spec/02-domain-model.md`), and
@@ -39,19 +39,23 @@ naming_scheme {
   name          text  1..64, unique(kind, name)
   templates     json  {container_folder: string, file: string}
   options       json  {rename: bool, colon_mode, colon_custom?, illegal_mode}
-  source_preset json? {source: "radarr_preview", preview_id, origin_host,
-                       app_version, captured_at}   -- provenance only, no secrets
+  source_preset json? {source: "radarr_settings_preview", originHost,
+                       appVersion, capturedAt}   -- provenance only, no secrets
   version       int   >= 1, optimistic concurrency
   created_at, updated_at
 }
 
 naming_assignment {
+  id         integer pk
   scope      text enum(root_folder)   -- later: slot_definition, title_slot
   scope_ref  text                      -- "library" for the configured root
-  scheme_id  text fk -> naming_scheme (RESTRICT)
+  scheme_id  text -> naming_scheme.id  -- checked by the app (no FK, like the other tables)
   updated_at
-  pk(scope, scope_ref)
+  unique(scope, scope_ref), index(scheme_id)
 }
+
+extra_file += language text default '', forced bool default false,
+              hearing_impaired bool default false   -- subtitle tags from #13
 ```
 
 - The built-in scheme is code, not a row. The API exposes it as
@@ -62,7 +66,8 @@ naming_assignment {
 - Writes validate with `naming.Validate` and `naming.ValidateOptions` in the
   same transaction and reject any error-level issue. Container templates
   reject file-scoped tokens (IMP-065).
-- Deleting an assigned scheme returns 409.
+- Deleting an assigned scheme returns 409. The catalog uses no foreign keys,
+  so the reference is checked in the write transaction.
 
 ## Resolution and import
 
@@ -76,7 +81,10 @@ naming_assignment {
 - Placement keeps #5's containment, case and Unicode collision checks and
   no-overwrite publication.
 
-## API (`/api/v1`, Owner, cookie auth with the existing origin checks)
+## API (`/api/v1`, cookie auth with the existing origin checks)
+
+Permissions follow `10-identity-and-access.md`: `media_management:read`,
+`:create`, `:update` and `:delete`. First-live has only the Owner.
 
 | Operation | Purpose |
 |---|---|
@@ -85,9 +93,9 @@ naming_assignment {
 | `GET /naming/schemes/{id}` | Read, with `ETag: "<version>"` |
 | `PUT /naming/schemes/{id}` | Replace; requires `If-Match`, 412 on mismatch; built-in is 405 |
 | `DELETE /naming/schemes/{id}` | 204, 409 if assigned |
-| `POST /naming/preview` | Render templates and options against sample movies and the catalog's movies; returns paths, warnings and validation issues; never persists |
+| `POST /naming/preview` | Render templates and options against sample movies and up to 20 catalog movies; returns paths, warnings and validation issues; never persists |
 | `GET /naming/assignment` / `PUT /naming/assignment` | Read or set the library root's scheme (`null` resets to built-in) |
-| `POST /naming/schemes/from-settings-preview` | Create a scheme from a stored Radarr preview; maps `colonReplacementFormat` to `ColonMode`; fields that cannot map are returned as `manual` and block creation unless the request accepts the defaults |
+| `POST /naming/schemes/from-settings-preview` | Create a scheme from a fresh Radarr preview read through the configured origin; maps `colonReplacementFormat` to `ColonMode`; fields that cannot map are `manual` and block creation (422) unless `acceptDefaults` is set, then they are reported as `defaulted` |
 | `GET /naming/rename-plan` | Read-only IMP-068 diff for imported files |
 
 Rename-plan entries: `{media_file_id, movie_id, current_path, proposed_path,
@@ -127,7 +135,7 @@ transaction. Payloads carry ids and versions only.
 3. **UI and browser tests (Claude Code):** naming page using the generated
    client, rename-plan view, e2e and axe coverage.
 
-## Decisions needed
+## Decisions (settled 2026-12-14)
 
 1. Use the `naming_assignment` stand-in now, or build a minimal DOM-098
    `RootFolder` first and hang `default_naming_scheme` on it. Recommendation:

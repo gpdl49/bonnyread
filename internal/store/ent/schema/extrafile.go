@@ -14,6 +14,10 @@ func (ExtraFile) Fields() []ent.Field {
 		field.String("path").NotEmpty().Immutable(),
 		field.Enum("kind").Values("subtitle", "nfo", "image").Immutable(),
 		field.Bool("managed").Immutable(),
+		// Subtitle tags parsed from the file name; empty or false otherwise.
+		field.String("language").Default("").Immutable(),
+		field.Bool("forced").Default(false).Immutable(),
+		field.Bool("hearing_impaired").Default(false).Immutable(),
 	}
 }
 
