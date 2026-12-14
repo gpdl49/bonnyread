@@ -24,9 +24,19 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 	}
 	input = input[:end]
 	for _, rule := range []*regexp2.Regexp{exceptionGroup, knownBracketGroup, codecDashGroup, bracketGroup, dashGroup} {
-		match := m.find(rule, input)
-		if match == nil {
-			continue
+		var match *regexp2.Match
+		switch rule {
+		case exceptionGroup, knownBracketGroup:
+			matches := m.all(rule, input)
+			if len(matches) == 0 {
+				continue
+			}
+			match = matches[len(matches)-1]
+		default:
+			match = m.find(rule, input)
+			if match == nil {
+				continue
+			}
 		}
 		group := match.GroupByName("group")
 		if rule != codecDashGroup && (m.find(invalidGroup, group.Runes()) != nil || m.find(qualityBoundary, group.Runes()) != nil) {
@@ -130,6 +140,9 @@ func (m *matcher) source(input []rune) (string, string) {
 }
 
 func (m *matcher) resolution(input []rune) int {
+	if match := m.find(compactResolution, input); match != nil {
+		return number(capture(match, "resolution"))
+	}
 	if match := m.find(resolutionRule, input); match != nil {
 		for _, resolution := range []string{"360", "480", "540", "576", "720", "1080", "2160", "4320"} {
 			if capture(match, "r"+resolution) != "" {
