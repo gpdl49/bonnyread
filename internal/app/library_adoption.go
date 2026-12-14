@@ -67,9 +67,8 @@ func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) 
 			candidate.MetadataIds = &item.ExternalIDs
 		}
 		for _, extra := range item.Extras {
-			candidate.Extras = append(candidate.Extras, gen.LibraryExtra{
-				Path: extra.Path, Kind: gen.LibraryExtraKind(extra.Kind), Managed: extra.Managed,
-			})
+			candidate.Extras = append(candidate.Extras, libraryExtra(extra.Path, gen.LibraryExtraKind(extra.Kind),
+				extra.Managed, extra.Language, extra.Forced, extra.HearingImpaired))
 		}
 		result.Candidates = append(result.Candidates, candidate)
 	}
@@ -166,7 +165,8 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 		}
 		for _, extra := range candidate.Extras {
 			if err := tx.Catalog.ExtraFile.Create().SetMediaFileID(file.ID).SetPath(extra.Path).
-				SetKind(extrafile.Kind(extra.Kind)).SetManaged(extra.Managed).Exec(ctx); err != nil {
+				SetKind(extrafile.Kind(extra.Kind)).SetManaged(extra.Managed).
+				SetLanguage(extra.Language).SetForced(extra.Forced).SetHearingImpaired(extra.HearingImpaired).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -248,11 +248,20 @@ func catalogItemBody(ctx context.Context, catalog *ent.Client, item *ent.Movie, 
 		}
 		list := make([]gen.LibraryExtra, 0, len(extras))
 		for _, extra := range extras {
-			list = append(list, gen.LibraryExtra{Path: filepath.ToSlash(extra.Path), Kind: gen.LibraryExtraKind(extra.Kind), Managed: extra.Managed})
+			list = append(list, libraryExtra(filepath.ToSlash(extra.Path), gen.LibraryExtraKind(extra.Kind),
+				extra.Managed, extra.Language, extra.Forced, extra.HearingImpaired))
 		}
 		paths[index]["rootId"] = file.RootID
 		paths[index]["transfer"] = file.Transfer
 		paths[index]["extras"] = list
 	}
 	return body, nil
+}
+
+func libraryExtra(path string, kind gen.LibraryExtraKind, managed bool, language string, forced, hearingImpaired bool) gen.LibraryExtra {
+	extra := gen.LibraryExtra{Path: path, Kind: kind, Managed: managed}
+	if kind == gen.Subtitle {
+		extra.Language, extra.Forced, extra.HearingImpaired = &language, &forced, &hearingImpaired
+	}
+	return extra
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/naming"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -24,6 +22,8 @@ import (
 )
 
 const observationDelay = 2 * time.Second
+
+var errUnsafeImportName = errors.New("movie naming produced no usable library path")
 
 type worker struct {
 	river.WorkerDefaults[workArgs]
@@ -184,11 +184,7 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 		if row.LibraryPath != "" {
 			return work.recordAndFollow(ctx, row, observation, nil, "import", 0)
 		}
-		movie, err := work.app.store.Catalog.Movie.Get(ctx, row.MovieID)
-		if err != nil {
-			return err
-		}
-		effect, err := work.planImport(ctx, row.ID, movie, observation.Storage)
+		effect, err := work.inspectImportPayload(ctx, row.ID, observation.Storage)
 		if err != nil {
 			observation.Phase, observation.Detail = "import_blocked", "unsafe_or_missing_payload"
 			return work.recordAndFollow(ctx, row, observation, nil, "observe", observationDelay)
@@ -201,6 +197,22 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 
 func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
+		if effect != nil {
+			movie, err := tx.Catalog.Movie.Get(ctx, row.MovieID)
+			if err != nil {
+				return err
+			}
+			planned, err := work.planImport(ctx, tx, movie, row.ReleaseTitle, *effect)
+			switch {
+			case errors.Is(err, errUnsafeImportName):
+				observation.Phase, observation.Detail = "import_blocked", "unsafe_or_missing_payload"
+				effect, next, delay = nil, "observe", observationDelay
+			case err != nil:
+				return err
+			default:
+				effect = &planned
+			}
+		}
 		clientID, heldID := row.ClientID, row.HeldClientID
 		if observation.ClientID != "" && observation.ClientID != heldID {
 			clientID = observation.ClientID
@@ -233,10 +245,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 	})
 }
 
-func (work attempt) planImport(ctx context.Context, id string, movie *ent.Movie, storage string) (placement.Effect, error) {
-	if movie.SlotPath != "" {
-		return placement.Effect{}, adoptedReadOnly()
-	}
+func (work attempt) inspectImportPayload(ctx context.Context, id, storage string) (placement.Effect, error) {
 	dir, err := work.app.files.DownloadDir(storage, nzbfast.Category, id)
 	if err != nil {
 		return placement.Effect{}, err
@@ -245,17 +254,27 @@ func (work attempt) planImport(ctx context.Context, id string, movie *ent.Movie,
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	destination, warnings := naming.RenderBuiltInMovie(naming.Movie{Title: movie.Title, Year: movie.Year}, strings.ToLower(filepath.Ext(payload)))
-	if destination == "" || slices.ContainsFunc(warnings, func(warning naming.Warning) bool {
-		return warning.Code == naming.CodeEmptyPath
-	}) {
-		return placement.Effect{}, errors.New("movie naming produced no usable library path")
-	}
 	fingerprint, err := work.app.files.Inspect(ctx, payload)
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	return placement.Effect{ID: id, Source: payload, Destination: filepath.FromSlash(destination), Fingerprint: fingerprint}, nil
+	return placement.Effect{ID: id, Source: payload, Fingerprint: fingerprint}, nil
+}
+
+func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *ent.Movie, releaseTitle string, effect placement.Effect) (placement.Effect, error) {
+	if movie.SlotPath != "" {
+		return placement.Effect{}, errUnsafeImportName
+	}
+	scheme, err := ResolveMovieScheme(ctx, tx)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	destination, _ := renderMovieScheme(scheme, namingMovie(movie, releaseTitle), filepath.Base(effect.Source))
+	if destination == "" {
+		return placement.Effect{}, errUnsafeImportName
+	}
+	effect.Destination = filepath.FromSlash(destination)
+	return effect, nil
 }
 
 func (work attempt) importFile(ctx context.Context) error {
