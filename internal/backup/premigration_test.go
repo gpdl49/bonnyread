@@ -41,6 +41,28 @@ func TestPreMigrationSnapshot(t *testing.T) {
 	}
 }
 
+func TestPreMigrationSnapshotIdempotentSameSecond(t *testing.T) {
+	ctx := context.Background()
+	directory := t.TempDir()
+	state, err := storage.Open(ctx, directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	when := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	first, err := PreMigrationSnapshot(ctx, state, directory, "retry-label", when)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := PreMigrationSnapshot(ctx, state, directory, "retry-label", when)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != second {
+		t.Fatalf("paths %q vs %q", first, second)
+	}
+}
+
 func TestQuickCheckRejectsCorruption(t *testing.T) {
 	ctx := context.Background()
 	state, err := storage.Open(ctx, t.TempDir())
