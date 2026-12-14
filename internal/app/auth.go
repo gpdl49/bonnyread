@@ -8,23 +8,44 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
+	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/argon2"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
+	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+)
+
+const (
+	sessionLifetime   = 12 * time.Hour
+	challengeLifetime = 5 * time.Minute
+	challengeAttempts = 5
+)
+
+// argon2id defaults of IAM-020.
+const (
+	argonMemory  = 64 * 1024
+	argonTime    = 3
+	argonThreads = 2
+	argonKeyLen  = 32
 )
 
 func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
 	server, err := app.store.Catalog.Server.Query().Only(ctx)
 	if err == nil {
 		app.server = server
-		return nil
+		return app.ensureOwnerUser(ctx)
 	}
 	if !ent.IsNotFound(err) {
 		return err
@@ -50,41 +71,340 @@ func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error
 	}
 	app.server, err = app.store.Catalog.Server.Create().SetInstanceID(id.String()).SetOwnerName(name).
 		SetOwnerSalt(salt).SetOwnerHash(hashPassword(password, salt)).Save(ctx)
-	return err
+	if err != nil {
+		return err
+	}
+	return app.ensureOwnerUser(ctx)
+}
+
+// ensureOwnerUser creates the Owner's user row from the bootstrap Owner on
+// the server row when no user exists yet. This also upgrades a catalog that
+// predates the users table; the server row's Owner columns stay for
+// expand/contract (RDM-001) and are no longer read for sign-in.
+func (app *App) ensureOwnerUser(ctx context.Context) error {
+	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+		exists, err := tx.Catalog.User.Query().Exist(ctx)
+		if err != nil || exists {
+			return err
+		}
+		id, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		owner, err := tx.Catalog.User.Create().SetID(id.String()).SetKind(user.KindHuman).
+			SetUsername(app.server.OwnerName).SetUsernameFolded(foldUsername(app.server.OwnerName)).
+			SetRole(user.RoleOwner).SetPasswordHash(encodePHC(app.server.OwnerSalt, app.server.OwnerHash, argonMemory, argonTime, argonThreads)).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+		record := userTarget(owner)
+		record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, "bootstrap"
+		record.diff = map[string]any{"after": map[string]any{"kind": "human", "role": "owner"}}
+		return log.record(record)
+	})
 }
 
 func hashPassword(password string, salt []byte) []byte {
-	return argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, 32)
+	return argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 }
+
+func encodePHC(salt, key []byte, memory uint32, iterations uint32, threads uint8) string {
+	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, memory, iterations, threads,
+		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key))
+}
+
+// hashSlots bounds concurrent argon2id work to GOMAXPROCS (IAM-021).
+var hashSlots = make(chan struct{}, runtime.GOMAXPROCS(0))
+
+func newPasswordHash(password string) (string, error) {
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	return encodePHC(salt, hashPassword(password, salt), argonMemory, argonTime, argonThreads), nil
+}
+
+// verifyPassword checks password against an argon2id PHC string. rehash
+// reports stored parameters weaker than the defaults (IAM-020).
+func verifyPassword(ctx context.Context, phc, password string) (ok, rehash bool, err error) {
+	var version int
+	var memory, iterations uint32
+	var threads uint8
+	parts := strings.Split(phc, "$")
+	if len(parts) != 6 || parts[1] != "argon2id" {
+		return false, false, errors.New("unsupported password hash")
+	}
+	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil || version != argon2.Version {
+		return false, false, errors.New("unsupported argon2 version")
+	}
+	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil || threads == 0 || iterations == 0 {
+		return false, false, errors.New("invalid argon2 parameters")
+	}
+	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
+	if err != nil {
+		return false, false, err
+	}
+	key, err := base64.RawStdEncoding.DecodeString(parts[5])
+	if err != nil || len(key) == 0 {
+		return false, false, errors.New("invalid argon2 key")
+	}
+	select {
+	case hashSlots <- struct{}{}:
+		defer func() { <-hashSlots }()
+	case <-ctx.Done():
+		return false, false, ctx.Err()
+	}
+	actual := argon2.IDKey([]byte(password), salt, iterations, memory, threads, uint32(len(key)))
+	ok = subtle.ConstantTimeCompare(actual, key) == 1
+	return ok, memory < argonMemory || iterations < argonTime || threads < argonThreads, nil
+}
+
+// dummyHash is verified for unknown users so their timing matches a wrong
+// password (IAM-059).
+var dummyHash = sync.OnceValue(func() string {
+	phc, err := newPasswordHash(rand.Text())
+	if err != nil {
+		panic(err)
+	}
+	return phc
+})
 
 func tokenHash(token string) string {
 	hash := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(hash[:])
 }
 
-func (app *App) Login(ctx context.Context, name, password string) (httpapi.LoginSession, error) {
-	samePassword := subtle.ConstantTimeCompare(hashPassword(password, app.server.OwnerSalt), app.server.OwnerHash)
-	sameName := subtle.ConstantTimeCompare([]byte(name), []byte(app.server.OwnerName))
-	if samePassword&sameName != 1 {
-		return httpapi.LoginSession{}, problem(401, "invalid_credentials", "Invalid username or password")
-	}
+func randomToken() (string, error) {
 	random := make([]byte, 32)
 	if _, err := rand.Read(random); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(random), nil
+}
+
+// Login verifies a password (F1). A user with TOTP gets a challenge; a user
+// who must enrol TOTP (IAM-024) gets a session limited to enrolment.
+func (app *App) Login(ctx context.Context, name, password string) (httpapi.LoginSession, error) {
+	candidate, err := app.store.Catalog.User.Query().
+		Where(user.UsernameFoldedEQ(foldUsername(name)), user.KindEQ(user.KindHuman)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
 		return httpapi.LoginSession{}, err
 	}
-	token := base64.RawURLEncoding.EncodeToString(random)
-	expires := time.Now().UTC().Add(12 * time.Hour)
-	if err := app.store.Catalog.Session.Create().SetID(tokenHash(token)).SetExpiresAt(expires).Exec(ctx); err != nil {
+	phc := dummyHash()
+	if candidate != nil && candidate.PasswordHash != "" {
+		phc = candidate.PasswordHash
+	}
+	ok, rehash, err := verifyPassword(ctx, phc, password)
+	if err != nil {
+		return httpapi.LoginSession{}, err
+	}
+	if candidate == nil || candidate.PasswordHash == "" || candidate.Disabled || !ok {
+		return httpapi.LoginSession{}, app.loginDenied(ctx, candidate, "password")
+	}
+	var result httpapi.LoginSession
+	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+		u, err := tx.Catalog.User.Get(ctx, candidate.ID)
+		if err != nil {
+			return err
+		}
+		if rehash {
+			replacement, err := newPasswordHash(password)
+			if err != nil {
+				return err
+			}
+			if u, err = tx.Catalog.User.UpdateOne(u).SetPasswordHash(replacement).Save(ctx); err != nil {
+				return err
+			}
+		}
+		enrolled, err := totpEnrolled(ctx, tx.Catalog, u.ID)
+		if err != nil {
+			return err
+		}
+		if enrolled {
+			challenge, err := randomToken()
+			if err != nil {
+				return err
+			}
+			result = httpapi.LoginSession{Step: httpapi.LoginStepTOTP, Challenge: challenge}
+			return tx.Catalog.LoginChallenge.Create().SetID(tokenHash(challenge)).SetUserID(u.ID).
+				SetPrincipalVersion(u.PrincipalVersion).SetExpiresAt(app.now().UTC().Add(challengeLifetime)).Exec(ctx)
+		}
+		if result, err = startSession(ctx, tx.Catalog, log, u, "password"); err != nil {
+			return err
+		}
+		if app.totpRequired(u) {
+			result.Step = httpapi.LoginStepEnrolTOTP
+		}
+		return nil
+	})
+	return result, err
+}
+
+// startSession creates a session for u and records `auth.login`.
+func startSession(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, method string) (httpapi.LoginSession, error) {
+	token, err := randomToken()
+	if err != nil {
+		return httpapi.LoginSession{}, err
+	}
+	now := time.Now().UTC()
+	expires := now.Add(sessionLifetime)
+	id := tokenHash(token)
+	if err := client.Session.Create().SetID(id).SetUserID(u.ID).SetPrincipalVersion(u.PrincipalVersion).
+		SetCreatedAt(now).SetExpiresAt(expires).Exec(ctx); err != nil {
+		return httpapi.LoginSession{}, err
+	}
+	if err := client.User.UpdateOne(u).SetLastLoginAt(now).Exec(ctx); err != nil {
+		return httpapi.LoginSession{}, err
+	}
+	record := userTarget(u)
+	record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeOk, map[string]any{"method": method}
+	record.actorUser, record.actorCredential, record.actorCredentialKind = u, id, auditevent.ActorCredentialKindSession
+	if err := log.record(record); err != nil {
 		return httpapi.LoginSession{}, err
 	}
 	return httpapi.LoginSession{Token: token, ExpiresAt: expires}, nil
 }
 
-func (app *App) Authenticate(ctx context.Context, token string) (bool, error) {
-	if len(token) != 43 {
-		return false, nil
+// loginDenied records a failed sign-in and returns the generic 401 (F1 step
+// 6). An unknown username is not recorded, so a password typed into the
+// username field does not reach the audit log.
+func (app *App) loginDenied(ctx context.Context, u *ent.User, method string) error {
+	err := app.transact(ctx, func(_ *store.Tx, log *auditLog) error {
+		record := auditRecord{targetType: "user"}
+		if u != nil {
+			record = userTarget(u)
+		}
+		record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeDenied, map[string]any{"method": method}
+		return log.record(record)
+	})
+	if err != nil {
+		return err
 	}
-	return app.store.Catalog.Session.Query().Where(session.IDEQ(tokenHash(token)), session.ExpiresAtGT(time.Now().UTC())).Exist(ctx)
+	return problem(401, "invalid_credentials", "Invalid username or password")
+}
+
+// LoginTOTP completes a challenge with a TOTP code or a recovery code (F1
+// step 3). Failed attempts are counted and recorded; the fifth failure ends
+// the challenge.
+func (app *App) LoginTOTP(ctx context.Context, challenge, code, recoveryCode string) (httpapi.LoginSession, error) {
+	var result httpapi.LoginSession
+	failed := false
+	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+		now := app.now().UTC()
+		pending, err := tx.Catalog.LoginChallenge.Query().
+			Where(loginchallenge.IDEQ(tokenHash(challenge)), loginchallenge.ExpiresAtGT(now)).Only(ctx)
+		if ent.IsNotFound(err) {
+			failed = true
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		u, err := tx.Catalog.User.Get(ctx, pending.UserID)
+		if err != nil {
+			return err
+		}
+		if u.Disabled || u.PrincipalVersion != pending.PrincipalVersion {
+			failed = true
+			return tx.Catalog.LoginChallenge.DeleteOne(pending).Exec(ctx)
+		}
+		method := "password+totp"
+		var ok bool
+		if code != "" {
+			ok, err = useTOTP(ctx, tx.Catalog, u.ID, code, now)
+		} else {
+			method = "password+recovery_code"
+			ok, err = useRecoveryCode(ctx, tx.Catalog, u.ID, recoveryCode, now)
+		}
+		if err != nil {
+			return err
+		}
+		if !ok {
+			failed = true
+			if pending.Attempts+1 >= challengeAttempts {
+				err = tx.Catalog.LoginChallenge.DeleteOne(pending).Exec(ctx)
+			} else {
+				err = tx.Catalog.LoginChallenge.UpdateOne(pending).AddAttempts(1).Exec(ctx)
+			}
+			if err != nil {
+				return err
+			}
+			record := userTarget(u)
+			record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeDenied, map[string]any{"method": method}
+			return log.record(record)
+		}
+		if err := tx.Catalog.LoginChallenge.DeleteOne(pending).Exec(ctx); err != nil {
+			return err
+		}
+		if recoveryCode != "" {
+			used := userTarget(u)
+			used.action, used.outcome, used.diff = "auth.recovery_code.used", auditevent.OutcomeOk, map[string]any{"purpose": "sign_in"}
+			used.actorUser = u
+			if err := log.record(used); err != nil {
+				return err
+			}
+		}
+		result, err = startSession(ctx, tx.Catalog, log, u, method)
+		return err
+	})
+	if err == nil && failed {
+		err = problem(401, "invalid_credentials", "Invalid code")
+	}
+	return result, err
+}
+
+// Authenticate resolves a session cookie or an API key to its principal
+// (F4 steps 1–3). The credential must carry the user's current
+// principal_version (IAM-016).
+func (app *App) Authenticate(ctx context.Context, kind httpapi.CredentialKind, secret string) (httpapi.Principal, error) {
+	switch kind {
+	case httpapi.CredentialSession:
+		return app.authenticateSession(ctx, secret)
+	case httpapi.CredentialAPIKey:
+		return app.authenticateAPIKey(ctx, secret)
+	}
+	return httpapi.Principal{}, nil
+}
+
+func (app *App) authenticateSession(ctx context.Context, token string) (httpapi.Principal, error) {
+	if len(token) != 43 {
+		return httpapi.Principal{}, nil
+	}
+	id := tokenHash(token)
+	row, err := app.store.Catalog.Session.Query().Where(session.IDEQ(id), session.ExpiresAtGT(time.Now().UTC())).Only(ctx)
+	if ent.IsNotFound(err) || (err == nil && row.UserID == "") {
+		return httpapi.Principal{}, nil
+	}
+	if err != nil {
+		return httpapi.Principal{}, err
+	}
+	u, err := app.store.Catalog.User.Get(ctx, row.UserID)
+	if ent.IsNotFound(err) || (err == nil && u.Disabled) {
+		return httpapi.Principal{}, nil
+	}
+	if err != nil {
+		return httpapi.Principal{}, err
+	}
+	if row.PrincipalVersion != u.PrincipalVersion {
+		return httpapi.Principal{}, problem(401, "credential_revoked", "The account changed; sign in again.")
+	}
+	principal := principalFor(u, httpapi.CredentialSession, id)
+	if app.totpRequired(u) {
+		enrolled, err := totpEnrolled(ctx, app.store.Catalog, u.ID)
+		if err != nil {
+			return httpapi.Principal{}, err
+		}
+		principal.TOTPEnrolmentRequired = !enrolled
+	}
+	return principal, nil
+}
+
+func principalFor(u *ent.User, kind httpapi.CredentialKind, credentialID string) httpapi.Principal {
+	return httpapi.Principal{
+		UserID: u.ID, Username: u.Username, Kind: string(u.Kind), Role: string(u.Role), Grants: grantsFor(u),
+		CredentialKind: kind, CredentialID: credentialID,
+	}
 }
 
 // Logout deletes the session row for one cookie, so a replayed cookie no
@@ -93,6 +413,28 @@ func (app *App) Logout(ctx context.Context, token string) error {
 	if len(token) != 43 {
 		return nil
 	}
-	_, err := app.store.Catalog.Session.Delete().Where(session.IDEQ(tokenHash(token))).Exec(ctx)
-	return err
+	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+		id := tokenHash(token)
+		row, err := tx.Catalog.Session.Get(ctx, id)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := tx.Catalog.Session.DeleteOne(row).Exec(ctx); err != nil {
+			return err
+		}
+		if row.UserID == "" {
+			return nil
+		}
+		u, err := tx.Catalog.User.Get(ctx, row.UserID)
+		if err != nil {
+			return err
+		}
+		record := userTarget(u)
+		record.action, record.outcome = "auth.logout", auditevent.OutcomeOk
+		record.actorUser, record.actorCredential, record.actorCredentialKind = u, id, auditevent.ActorCredentialKindSession
+		return log.record(record)
+	})
 }

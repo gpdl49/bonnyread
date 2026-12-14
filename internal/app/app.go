@@ -44,18 +44,28 @@ type Config struct {
 	OwnerPasswordFile string
 	RadarrPreview     SettingsPreviewSource
 	SonarrPreview     SettingsPreviewSource
+	// ListenAddress and PublicOrigin decide whether the server is
+	// loopback-only (IAM-024). Empty values mean the 127.0.0.1 defaults.
+	ListenAddress string
+	PublicOrigin  string
+	// AuditRetentionDays defaults to 180 and may not be below 7 (IAM-092).
+	AuditRetentionDays int
 }
 
 type App struct {
-	store           *store.Store
-	acquisition     *acquisition.Client
-	adoption        *libraryadoption.Library
-	downloader      downloader
-	files           mediaRoots
-	downloadDir     string
-	libraryDir      string
-	server          *ent.Server
-	settingsPreview map[gen.SettingsSource]*settingspreview.Client
+	store       *store.Store
+	acquisition *acquisition.Client
+	adoption    *libraryadoption.Library
+	downloader  downloader
+	files       mediaRoots
+	downloadDir string
+	libraryDir  string
+	server      *ent.Server
+	// Identity settings (auth*.go, audit.go).
+	loopbackOnly       bool
+	auditRetentionDays int
+	now                func() time.Time // TOTP clock; tests replace it
+	settingsPreview    map[gen.SettingsSource]*settingspreview.Client
 }
 
 type downloader interface {
@@ -125,12 +135,19 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
+	if err := app.setupIdentity(config); err != nil {
+		return err
+	}
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
-	return app.store.ConfigureQueue(workers)
+	app.addIdentityWorkers(workers)
+	if err := app.store.ConfigureQueue(workers); err != nil {
+		return err
+	}
+	return app.scheduleIdentityJobs()
 }
 
 func (app *App) Start(ctx context.Context) error { return app.store.Queue.Start(ctx) }

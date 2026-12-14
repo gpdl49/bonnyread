@@ -143,8 +143,8 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := app.Authenticate(ctx, login.Token); err != nil || !ok {
-		t.Fatalf("session=%t, %v", ok, err)
+	if principal, err := app.Authenticate(ctx, httpapi.CredentialSession, login.Token); err != nil || !principal.Authenticated() {
+		t.Fatalf("session=%+v, %v", principal, err)
 	}
 	grabbed := exec(httpapi.Call{Operation: "monitorMovie", MetadataID: "fixture:lantern-harbor"}, 201)
 	var movie struct{ ID string }
