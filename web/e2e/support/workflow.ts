@@ -53,6 +53,19 @@ export async function libraryFiles(stack: Stack) {
     .map((entry) => join(entry.parentPath, entry.name).slice(stack.dirs.library.length + 1));
 }
 
+/**
+ * Poll library media on disk with tight intervals so the test ends as soon as
+ * the import lands. A job killed mid-run is only retried after River's 45 s
+ * stuck-job rescue (which must exceed the 30 s job timeout), so the cap keeps
+ * that window plus slack.
+ */
+export async function waitForLibraryImport(stack: Stack, timeout = 80_000) {
+  await expect.poll(async () => (await libraryFiles(stack)).length, {
+    timeout,
+    intervals: [200, 400, 800, 1500]
+  }).toBe(1);
+}
+
 export async function expectImportedOnDisk(stack: Stack) {
   const files = await libraryFiles(stack);
   expect(files).toEqual(['Lantern Harbor (2024)/Lantern Harbor (2024).mp4']);

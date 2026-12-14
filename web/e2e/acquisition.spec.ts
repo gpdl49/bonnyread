@@ -1,5 +1,5 @@
 import { expect, expectAccessible, expectNoSecrets, markDocument, signIn, test } from './support/fixtures';
-import { acceptedTitle, expectImportedOnDisk, libraryFiles, monitorSearchAndGrab, region } from './support/workflow';
+import { acceptedTitle, expectImportedOnDisk, libraryFiles, monitorSearchAndGrab, region, waitForLibraryImport } from './support/workflow';
 
 test('monitor, search, grab and import update the dashboard live over SSE without a reload', async ({ page, stack, network }) => {
   await signIn(page, stack);
@@ -43,9 +43,10 @@ test('a Bonnyread crash mid-download recovers in the open dashboard after restar
   await stack.start();
   // The same tab reconnects with its existing cookie session; the restarted
   // workflow observes the finished download and imports it exactly once. A job
-  // killed mid-run waits for River's 45-second stuck-job rescue.
-  await expect(page.getByRole('status').filter({ hasText: 'Live updates' })).toBeVisible({ timeout: 45_000 });
-  await expect(activity.getByText('Imported', { exact: true })).toBeVisible({ timeout: 110_000 });
+  // killed mid-run is retried after River's 45-second stuck-job rescue.
+  await expect(page.getByRole('status').filter({ hasText: 'Live updates' })).toBeVisible({ timeout: 15_000 });
+  await waitForLibraryImport(stack);
+  await expect(activity.getByText('Imported', { exact: true })).toBeVisible({ timeout: 5_000 });
   await expect(activity.getByText(clientId)).toBeVisible();
   await expect(page.getByText('Some data could not be refreshed.')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Movie operations' })).toBeVisible();

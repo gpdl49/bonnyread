@@ -661,6 +661,39 @@
       "attributes": {
         "obfuscated": true
       }
+    },
+    {
+      "id": "amber-vault-bd2160p-compact",
+      "title": "Amber.Vault.2019.BD2160p.HEVC-CEDAR",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Amber Vault",
+        "year": 2019
+      },
+      "attributes": {
+        "resolution": 2160,
+        "group": "CEDAR"
+      }
+    },
+    {
+      "id": "quiet-orchard-last-exception-group",
+      "title": "Quiet.Orchard.2021.1080p.BluRay.x264.YTS-YIFY",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Quiet Orchard",
+        "year": 2021
+      },
+      "attributes": {
+        "resolution": 1080,
+        "source": "bluray",
+        "group": "YIFY"
+      }
     }
   ]
 }
