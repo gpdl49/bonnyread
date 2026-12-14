@@ -12,7 +12,7 @@
       "note": "IMP-064 ContainerFolder"
     },
     {
-      "name": "radarr-default-file-with-revision",
+      "name": "radarr-default-file-with-proper",
       "template": "{Movie Title} ({Release Year}) {Quality Full}",
       "slot": "file",
       "extension": ".mkv",
@@ -20,12 +20,12 @@
         "title": "Quiet Harbour",
         "year": 2011,
         "quality_title": "Bluray-1080p",
-        "quality_revision": "Proper"
+        "quality_proper": true
       },
       "want_path": "Quiet Harbour (2011) Bluray-1080p Proper.mkv"
     },
     {
-      "name": "radarr-default-file-no-revision",
+      "name": "radarr-default-file-no-proper",
       "template": "{Movie Title} ({Release Year}) {Quality Full}",
       "slot": "file",
       "extension": ".mkv",
@@ -59,37 +59,15 @@
         "tmdb_id": 1001,
         "edition_tags": "Extended",
         "quality_title": "Bluray-1080p",
-        "quality_revision": "Proper",
         "release_group": "GRP",
         "custom_formats": [
           "HDR",
           "Atmos"
-        ]
+        ],
+        "quality_proper": true
       },
       "want_path": "Salt and Pepper (2011) {tmdb-1001} {edition-Extended} [HDR Atmos][Bluray-1080p Proper]-GRP.mkv",
-      "want_warnings": [
-        {
-          "code": "stray_brace",
-          "component": 0,
-          "token": "{"
-        },
-        {
-          "code": "stray_brace",
-          "component": 0,
-          "token": "}"
-        },
-        {
-          "code": "stray_brace",
-          "component": 0,
-          "token": "{"
-        },
-        {
-          "code": "stray_brace",
-          "component": 0,
-          "token": "}"
-        }
-      ],
-      "note": "'{tmdb-' and '{edition-' are not tokens: outer braces are stray and emitted literally (doc.go Grammar)"
+      "note": "'{tmdb-{TmdbId}}' and '{edition-{Edition Tags}}' are wrappers: no stray braces"
     },
     {
       "name": "trash-file-minimal-values",
@@ -101,33 +79,11 @@
         "year": 2011,
         "tmdb_id": 1001
       },
-      "want_path": "Quiet Harbour (2011) {tmdb-1001} {edition-}.mkv",
-      "want_warnings": [
-        {
-          "code": "stray_brace",
-          "component": 0,
-          "token": "{"
-        },
-        {
-          "code": "stray_brace",
-          "component": 0,
-          "token": "}"
-        },
-        {
-          "code": "stray_brace",
-          "component": 0,
-          "token": "{"
-        },
-        {
-          "code": "stray_brace",
-          "component": 0,
-          "token": "}"
-        }
-      ],
-      "note": "literal 'edition-' survives because the stray braces are literal text, not affixes"
+      "want_path": "Quiet Harbour (2011) {tmdb-1001}.mkv",
+      "note": "the edition wrapper vanishes with its empty value; no '{edition-}' is left"
     },
     {
-      "name": "trash-folder-with-escaped-braces",
+      "name": "wrapper-with-brace-prefix",
       "template": "{Movie CleanTitle} ({Release Year}) {{tmdb-{TmdbId}}}",
       "slot": "container_folder",
       "movie": {
@@ -135,8 +91,8 @@
         "year": 2011,
         "tmdb_id": 1001
       },
-      "want_path": "Salt and Pepper (2011) {tmdb-1001}",
-      "note": "the escaped spelling of the TRaSH id block renders without warnings"
+      "want_path": "Salt and Pepper (2011) {{tmdb-1001}}",
+      "note": "'{' before the label is a prefix character and the token's suffix is '}}': not an escape"
     },
     {
       "name": "token-movie-title",
@@ -202,7 +158,7 @@
         "title": "the quiet harbour"
       },
       "want_path": "quiet harbour, the",
-      "note": "AMBIGUOUS: assumed the moved article keeps its original casing"
+      "note": "the moved article keeps its casing"
     },
     {
       "name": "token-cleantitle-ampersand-and-punctuation",
@@ -211,16 +167,18 @@
       "movie": {
         "title": "Salt & Pepper: The Reckoning (Part 2)!"
       },
-      "want_path": "Salt and Pepper The Reckoning Part 2"
+      "want_path": "Salt and Pepper The Reckoning Part 2!",
+      "note": "'&' -> 'and', ':' before a space and the brackets are deleted; '!' at the end is not standing alone between two spaces, so it stays"
     },
     {
-      "name": "token-cleantitle-slashes-become-spaces",
+      "name": "token-cleantitle-slash-becomes-space-backslash-sanitised",
       "template": "{Movie CleanTitle}",
       "slot": "container_folder",
       "movie": {
         "title": "Fact/Fiction\\Fable"
       },
-      "want_path": "Fact Fiction Fable"
+      "want_path": "Fact Fiction+Fable",
+      "note": "only '/' becomes a space; a backslash inside a word stays and is sanitised to '+'"
     },
     {
       "name": "token-cleantitle-apostrophe-comma-question",
@@ -239,7 +197,7 @@
         "title": "The Salt & Pepper"
       },
       "want_path": "Salt and Pepper, The",
-      "note": "TitleThe applied after cleaning, so its comma survives"
+      "note": "clean(title part) + ', ' + article"
     },
     {
       "name": "token-firstchar-letter-uppercased",
@@ -266,33 +224,28 @@
       "movie": {
         "title": "7 Lanterns"
       },
-      "want_path": "#/7 Lanterns"
+      "want_path": "7/7 Lanterns",
+      "note": "digits stay digits"
     },
     {
-      "name": "token-firstchar-symbol-inside-brackets",
+      "name": "token-firstchar-second-character-inside-brackets",
       "template": "{Movie Title} [{Movie TitleFirstCharacter}]",
       "slot": "container_folder",
       "movie": {
         "title": "(500) Nights"
       },
-      "want_path": "(500) Nights [_]"
+      "want_path": "(500) Nights [5]",
+      "note": "first character '(' is not a letter or digit, the second one is"
     },
     {
-      "name": "token-firstchar-symbol-alone-is-trimmed-away",
+      "name": "token-firstchar-second-character",
       "template": "{Movie TitleFirstCharacter}/{Movie Title}",
       "slot": "container_folder",
       "movie": {
         "title": "(500) Nights"
       },
-      "want_path": "(500) Nights",
-      "want_warnings": [
-        {
-          "code": "empty_component",
-          "component": 0,
-          "token": ""
-        }
-      ],
-      "note": "CONTRACT GAP / AMBIGUOUS: '_' is a separator, so a component that is only the first-character fallback trims to nothing; TitleFirstCharacter is not required, so the component is just dropped. Assumes step 2 still trims '_' although the invariant now only names space and dot"
+      "want_path": "5/(500) Nights",
+      "note": "first character '(' is not a letter or digit, the second one is"
     },
     {
       "name": "token-firstchar-non-ascii-letter",
@@ -301,8 +254,8 @@
       "movie": {
         "title": "\u00e9lan"
       },
-      "want_path": "\u00c9/\u00e9lan",
-      "note": "AMBIGUOUS: assumed 'letter' means any Unicode letter, upper-cased with Unicode rules"
+      "want_path": "E/\u00e9lan",
+      "note": "TitleFirstCharacter removes diacritics; Movie Title keeps them"
     },
     {
       "name": "token-firstchar-empty-title-no-warning",
@@ -312,7 +265,7 @@
         "imdb_id": "tt0000001"
       },
       "want_path": "tt0000001",
-      "note": "not a required token"
+      "note": "not a required token. AMBIGUOUS: assumed an empty title gives an empty value, not the '_' fallback"
     },
     {
       "name": "token-movie-originaltitle",
@@ -390,22 +343,23 @@
         "title": "Quiet Harbour",
         "year": 2011,
         "quality_title": "WEBDL-2160p",
-        "quality_revision": "Repack"
+        "quality_proper": true
       },
       "want_path": "Quiet Harbour WEBDL-2160p.mkv",
-      "note": "Quality Title ignores the revision"
+      "note": "Quality Title ignores Proper and REAL"
     },
     {
-      "name": "token-quality-full-revision-without-title-is-empty",
+      "name": "token-quality-full-proper-without-title-is-empty",
       "template": "{Movie Title} {Quality Full}",
       "slot": "file",
       "extension": ".mkv",
       "movie": {
         "title": "Quiet Harbour",
         "year": 2011,
-        "quality_revision": "Proper"
+        "quality_proper": true
       },
-      "want_path": "Quiet Harbour.mkv"
+      "want_path": "Quiet Harbour.mkv",
+      "note": "AMBIGUOUS: the contract only says Quality Full is title, Proper, REAL space-joined; assumed that, as in Radarr, an unknown quality makes the whole token empty rather than rendering a bare 'Proper'"
     },
     {
       "name": "token-release-group",
@@ -498,14 +452,14 @@
       "note": "name normalises to moviecleantitle; first separator '.' is used"
     },
     {
-      "name": "separator-applies-after-colon-replacement",
+      "name": "separator-applies-before-colon-replacement",
       "template": "{Movie.Title}",
       "slot": "container_folder",
       "movie": {
         "title": "Harbour: Dawn"
       },
-      "want_path": "Harbour.-.Dawn",
-      "note": "sanitising (step 4) precedes separator (step 5)"
+      "want_path": "Harbour-.Dawn",
+      "note": "separator (step 6) precedes sanitising (step 7): 'Harbour:.Dawn' has no ': ' left, so smart gives '-'"
     },
     {
       "name": "separator-dot-on-list",
@@ -603,14 +557,14 @@
       "note": "AMBIGUOUS: assumed an unknown (0) number stays empty when padded, so affixes vanish"
     },
     {
-      "name": "truncate-short-n-still-ends-with-ellipsis",
+      "name": "truncate-n-three-is-ellipsis-only",
       "template": "{Movie Title:3}",
       "slot": "container_folder",
       "movie": {
         "title": "The Quiet Harbour"
       },
-      "want_path": "Th\u2026",
-      "note": "first N-1 runes + U+2026"
+      "want_path": "\u2026",
+      "note": "N <= 3 leaves no characters, just U+2026"
     },
     {
       "name": "truncate-longer-than-value-unchanged",
@@ -632,24 +586,24 @@
       "note": "only a value longer than N is truncated"
     },
     {
-      "name": "truncate-ellipsis-counted-in-n",
+      "name": "truncate-three-set-aside-for-mark",
       "template": "{Movie Title:9}",
       "slot": "container_folder",
       "movie": {
         "title": "Dusk Tide Returning"
       },
-      "want_path": "Dusk Tid\u2026",
-      "note": "8 runes + U+2026; the ellipsis is not a separator and stays at the component end"
+      "want_path": "Dusk T\u2026",
+      "note": "doc.go example: first N-3 = 6 characters, then U+2026; the ellipsis is not a separator and stays at the component end"
     },
     {
       "name": "truncate-trims-trailing-space-before-ellipsis",
-      "template": "{Movie Title:6}",
+      "template": "{Movie Title:8}",
       "slot": "container_folder",
       "movie": {
         "title": "Dusk Tide Returning"
       },
       "want_path": "Dusk\u2026",
-      "note": "first 5 runes are 'Dusk ', the space is trimmed"
+      "note": "first N-3 = 5 characters are 'Dusk ', the space is trimmed"
     },
     {
       "name": "truncate-n-one-is-ellipsis-only",
@@ -659,7 +613,7 @@
         "title": "Dusk Tide Returning"
       },
       "want_path": "\u2026",
-      "note": "AMBIGUOUS: assumed N=1 yields just U+2026 (zero runes kept) and that this non-empty value is not missing_value"
+      "note": "N <= 3 gives just U+2026; this non-empty value is not missing_value"
     },
     {
       "name": "truncate-ellipsis-mid-component",
@@ -669,19 +623,20 @@
         "title": "Dusk Tide Returning",
         "year": 2011
       },
-      "want_path": "Dusk Tid\u2026 (2011)"
+      "want_path": "Dusk T\u2026 (2011)"
     },
     {
       "name": "truncate-counts-characters-not-bytes",
-      "template": "{Movie Title:2}",
+      "template": "{Movie Title:6}",
       "slot": "container_folder",
       "movie": {
         "title": "\u00c9t\u00e9 Indien"
       },
-      "want_path": "\u00c9\u2026"
+      "want_path": "\u00c9t\u00e9\u2026",
+      "note": "10 characters > 6: first 3 characters, not 3 bytes"
     },
     {
-      "name": "invalid-args-alpha-on-title",
+      "name": "title-translation-missing-uses-title",
       "template": "{Movie Title:DE}",
       "slot": "container_folder",
       "movie": {
@@ -689,13 +644,7 @@
         "year": 2011
       },
       "want_path": "Quiet Harbour",
-      "want_warnings": [
-        {
-          "code": "invalid_args",
-          "component": 0,
-          "token": "{Movie Title:DE}"
-        }
-      ]
+      "note": "':DE' asks for a translation; without one the title itself is used, with no warning"
     },
     {
       "name": "invalid-args-pad-on-text",
@@ -735,22 +684,15 @@
       ]
     },
     {
-      "name": "invalid-args-negative-truncate",
+      "name": "truncate-negative-keeps-end",
       "template": "{Movie Title:-5}",
       "slot": "container_folder",
       "movie": {
         "title": "Quiet Harbour",
         "year": 2011
       },
-      "want_path": "Quiet Harbour",
-      "want_warnings": [
-        {
-          "code": "invalid_args",
-          "component": 0,
-          "token": "{Movie Title:-5}"
-        }
-      ],
-      "note": "OPN-123: ':-N' is not part of the grammar yet"
+      "want_path": "\u2026ur",
+      "note": "':-5' is U+2026 and the last N-3 = 2 characters"
     },
     {
       "name": "invalid-args-zero-truncate",
@@ -994,25 +936,26 @@
       ]
     },
     {
-      "name": "escape-braces-around-token",
+      "name": "brace-affixes-doubled",
       "template": "{{{Movie Title}}}",
       "slot": "container_folder",
       "movie": {
         "title": "Quiet Harbour",
         "year": 2011
       },
-      "want_path": "{Quiet Harbour}",
-      "note": "'{{' escape, token, '}}' escape"
+      "want_path": "{{Quiet Harbour}}",
+      "note": "prefix '{{' and suffix '}}': a token matches, so there is no escape"
     },
     {
-      "name": "escape-makes-token-text-literal",
+      "name": "brace-affixes-around-token",
       "template": "{{Movie Title}}",
       "slot": "container_folder",
       "movie": {
         "title": "Quiet Harbour",
         "year": 2011
       },
-      "want_path": "{Movie Title}"
+      "want_path": "{Quiet Harbour}",
+      "note": "'{{Movie Title}}' is the title in braces (prefix '{', suffix '}'), not an escape"
     },
     {
       "name": "stray-open-brace-unterminated-token",
@@ -1338,7 +1281,7 @@
       "want_path": "Quiet Harbour! (2011)"
     },
     {
-      "name": "literal-backslash-in-template",
+      "name": "literal-backslash-splits-components",
       "template": "{Movie Collection}\\{Movie Title}",
       "slot": "container_folder",
       "movie": {
@@ -1346,8 +1289,8 @@
         "year": 2011,
         "collection": "Harbour Saga"
       },
-      "want_path": "Harbour Saga+Quiet Harbour",
-      "note": "a backslash never separates components"
+      "want_path": "Harbour Saga/Quiet Harbour",
+      "note": "in template text '\\' separates components like '/'; the result is joined with '/'"
     },
     {
       "name": "value-dotdot-renders-empty",
@@ -1459,7 +1402,7 @@
         "title": "Quiet\u2028Harbour\u2029"
       },
       "want_path": "QuietHarbour",
-      "note": "deleted, not turned into spaces"
+      "note": "line separators are deleted, not turned into spaces"
     },
     {
       "name": "value-unicode-spaces-become-space",
@@ -1487,7 +1430,7 @@
         "title": "Quiet\u00a0Harbour\u3000Dawn"
       },
       "want_path": "Quiet.Harbour.Dawn",
-      "note": "sanitising (step 4) precedes separator (step 5)"
+      "note": "Unicode spaces become ' ' in the value step (3), before the separator (step 6)"
     },
     {
       "name": "literal-unicode-space-in-template",
@@ -1787,14 +1730,15 @@
       "movie": {
         "title": "con.backup"
       },
-      "want_path": "con_.backup",
+      "want_path": "con_backup",
       "want_warnings": [
         {
           "code": "reserved_name_escaped",
           "component": 0,
           "token": ""
         }
-      ]
+      ],
+      "note": "'_' takes the place of the dot that follows the reserved name"
     },
     {
       "name": "reserved-after-trailing-dot-trim",
@@ -1913,17 +1857,17 @@
         "year": 2011
       },
       "want_path": "Quiet Harbour",
-      "note": "AMBIGUOUS: assumed step 2 still trims '-' at component edges, although the invariant now only names space and dot"
+      "note": "'-' from template text is trimmed at a component end"
     },
     {
-      "name": "leading-mixed-separators-trimmed",
+      "name": "leading-value-underscore-kept",
       "template": "{Movie Title}",
       "slot": "container_folder",
       "movie": {
         "title": "_. -Quiet Harbour"
       },
-      "want_path": "Quiet Harbour",
-      "note": "AMBIGUOUS: assumed step 2 still trims '_' and '-' at component edges, although the invariant now only names space and dot"
+      "want_path": "_. -Quiet Harbour",
+      "note": "a value keeps its own leading '_', which also shields what follows it from trimming"
     },
     {
       "name": "collapse-double-space",
@@ -1966,26 +1910,26 @@
       "template": "{Movie Title}",
       "slot": "container_folder",
       "movie": {},
-      "want_path_len": 255,
-      "want_path_prefix": "aaaa",
-      "want_path_suffix": "aaaa",
       "title_repeat": {
         "unit": "a",
         "count": 255
-      }
+      },
+      "want_path_len": 255,
+      "want_path_prefix": "aaaa",
+      "want_path_suffix": "aaaa"
     },
     {
       "name": "length-ascii-256-shortened",
       "template": "{Movie Title}",
       "slot": "container_folder",
       "movie": {},
-      "want_path_len": 255,
-      "want_path_prefix": "aaaa",
-      "want_path_suffix": "aaaa",
       "title_repeat": {
         "unit": "a",
         "count": 256
       },
+      "want_path_len": 255,
+      "want_path_prefix": "aaaa",
+      "want_path_suffix": "aaaa",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2000,13 +1944,13 @@
       "slot": "file",
       "extension": ".mkv",
       "movie": {},
-      "want_path_len": 255,
-      "want_path_prefix": "aaaa",
-      "want_path_suffix": "aaaa.mkv",
       "title_repeat": {
         "unit": "a",
         "count": 251
-      }
+      },
+      "want_path_len": 255,
+      "want_path_prefix": "aaaa",
+      "want_path_suffix": "aaaa.mkv"
     },
     {
       "name": "length-ascii-252-plus-extension-shortened",
@@ -2014,13 +1958,13 @@
       "slot": "file",
       "extension": ".mkv",
       "movie": {},
-      "want_path_len": 255,
-      "want_path_prefix": "aaaa",
-      "want_path_suffix": "aaaa.mkv",
       "title_repeat": {
         "unit": "a",
         "count": 252
       },
+      "want_path_len": 255,
+      "want_path_prefix": "aaaa",
+      "want_path_suffix": "aaaa.mkv",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2035,13 +1979,13 @@
       "template": "{Movie Title}",
       "slot": "container_folder",
       "movie": {},
-      "want_path_len": 254,
-      "want_path_prefix": "\u00e9\u00e9",
-      "want_path_suffix": "\u00e9\u00e9",
       "title_repeat": {
         "unit": "\u00e9",
         "count": 128
       },
+      "want_path_len": 254,
+      "want_path_prefix": "\u00e9\u00e9",
+      "want_path_suffix": "\u00e9\u00e9",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2056,26 +2000,26 @@
       "template": "{Movie Title}x",
       "slot": "container_folder",
       "movie": {},
-      "want_path_len": 255,
-      "want_path_prefix": "\u00e9\u00e9",
-      "want_path_suffix": "\u00e9x",
       "title_repeat": {
         "unit": "\u00e9",
         "count": 127
-      }
+      },
+      "want_path_len": 255,
+      "want_path_prefix": "\u00e9\u00e9",
+      "want_path_suffix": "\u00e9x"
     },
     {
       "name": "length-three-byte-258-shortened-to-255",
       "template": "{Movie Title}",
       "slot": "container_folder",
       "movie": {},
-      "want_path_len": 255,
-      "want_path_prefix": "\u8a9e",
-      "want_path_suffix": "\u8a9e",
       "title_repeat": {
         "unit": "\u8a9e",
         "count": 86
       },
+      "want_path_len": 255,
+      "want_path_prefix": "\u8a9e",
+      "want_path_suffix": "\u8a9e",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2090,13 +2034,13 @@
       "slot": "file",
       "extension": ".mkv",
       "movie": {},
-      "want_path_len": 253,
-      "want_path_prefix": "\u8a9e",
-      "want_path_suffix": "\u8a9e.mkv",
       "title_repeat": {
         "unit": "\u8a9e",
         "count": 85
       },
+      "want_path_len": 253,
+      "want_path_prefix": "\u8a9e",
+      "want_path_suffix": "\u8a9e.mkv",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2111,13 +2055,13 @@
       "template": "{Movie Title}",
       "slot": "container_folder",
       "movie": {},
-      "want_path_len": 252,
-      "want_path_prefix": "\ud83d\ude00",
-      "want_path_suffix": "\ud83d\ude00",
       "title_repeat": {
         "unit": "\ud83d\ude00",
         "count": 64
       },
+      "want_path_len": 252,
+      "want_path_prefix": "\ud83d\ude00",
+      "want_path_suffix": "\ud83d\ude00",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2134,13 +2078,13 @@
       "movie": {
         "year": 2011
       },
-      "want_path_len": 255,
-      "want_path_prefix": "abab",
-      "want_path_suffix": "ab (2011).mkv",
       "title_repeat": {
         "unit": "ab",
         "count": 150
       },
+      "want_path_len": 255,
+      "want_path_prefix": "abab",
+      "want_path_suffix": "ab (2011).mkv",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2157,13 +2101,13 @@
       "movie": {
         "collection": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
       },
-      "want_path_len": 255,
-      "want_path_prefix": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbb",
-      "want_path_suffix": "bbbb",
       "title_repeat": {
         "unit": "a",
         "count": 100
       },
+      "want_path_len": 255,
+      "want_path_prefix": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbb",
+      "want_path_suffix": "bbbb",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2251,13 +2195,13 @@
       "movie": {
         "collection": "PRN"
       },
-      "want_path_len": 260,
-      "want_path_prefix": "aaaa",
-      "want_path_suffix": "a/PRN_",
       "title_repeat": {
         "unit": "a",
         "count": 300
       },
+      "want_path_len": 260,
+      "want_path_prefix": "aaaa",
+      "want_path_suffix": "a/PRN_",
       "want_warnings": [
         {
           "code": "token_shortened",
@@ -2279,7 +2223,7 @@
         "title": "Quiet Harbour",
         "year": 2011,
         "quality_title": "Bluray-1080p",
-        "quality_revision": "Proper"
+        "quality_proper": true
       },
       "want_path": "Quiet Harbour (2011)",
       "want_warnings": [
@@ -2789,7 +2733,7 @@
     },
     {
       "name": "warning-order-token-then-component",
-      "template": "{Movie Title:DE} {Release Group}/con/{Movie OriginalTitle}",
+      "template": "{Movie Title} {TmdbId:5} {Release Group}/con/{Movie OriginalTitle}",
       "slot": "container_folder",
       "movie": {
         "title": "Quiet Harbour",
@@ -2801,7 +2745,7 @@
         {
           "code": "invalid_args",
           "component": 0,
-          "token": "{Movie Title:DE}"
+          "token": "{TmdbId:5}"
         },
         {
           "code": "file_token_in_container",
@@ -2821,7 +2765,7 @@
       ]
     },
     {
-      "name": "warning-order-token-brace-extension",
+      "name": "warning-order-token-component-extension",
       "template": "{Movie Title} }",
       "slot": "file",
       "extension": "bad!",
@@ -2831,12 +2775,12 @@
         {
           "code": "missing_value",
           "component": 0,
-          "token": "{Movie Title}"
+          "token": "{Movie Title} }"
         },
         {
-          "code": "stray_brace",
+          "code": "empty_component",
           "component": 0,
-          "token": "}"
+          "token": ""
         },
         {
           "code": "invalid_extension",
@@ -2848,7 +2792,8 @@
           "component": -1,
           "token": ""
         }
-      ]
+      ],
+      "note": "the token ends at the last '}' of its suffix run, so the whole template is one token with suffix '} ' and there is no stray brace"
     },
     {
       "name": "warning-order-all-components-empty",
@@ -2883,6 +2828,897 @@
           "token": ""
         }
       ]
+    },
+    {
+      "name": "invalid-args-alpha-on-number",
+      "template": "{Movie Title} {Release Year:DE}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour 2011",
+      "want_warnings": [
+        {
+          "code": "invalid_args",
+          "component": 0,
+          "token": "{Release Year:DE}"
+        }
+      ],
+      "note": "a number token only takes a ':00' pad"
+    },
+    {
+      "name": "brace-suffix-only",
+      "template": "{Movie Title}}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour}",
+      "note": "suffix '}'; a brace is not a separator and is not trimmed"
+    },
+    {
+      "name": "brace-affixes-vanish-with-empty-value",
+      "template": "{Movie Title} {{Edition Tags}}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour.mkv",
+      "note": "TRaSH's '{{Edition Tags}}': no '{}' left when there is no edition"
+    },
+    {
+      "name": "brace-affixes-edition",
+      "template": "{Movie Title} {{Edition Tags}}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "edition_tags": "Extended"
+      },
+      "want_path": "Quiet Harbour {Extended}.mkv"
+    },
+    {
+      "name": "escape-where-no-token-matches",
+      "template": "{Movie Title} {{a+b}}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour {a+b}",
+      "note": "'+' cannot be part of a name, so no token or wrapper matches and '{{' / '}}' are escapes: no warnings"
+    },
+    {
+      "name": "warning-order-token-brace-extension",
+      "template": "{Movie Title} x}",
+      "slot": "file",
+      "extension": "bad!",
+      "movie": {},
+      "want_path": "",
+      "want_warnings": [
+        {
+          "code": "missing_value",
+          "component": 0,
+          "token": "{Movie Title}"
+        },
+        {
+          "code": "stray_brace",
+          "component": 0,
+          "token": "}"
+        },
+        {
+          "code": "invalid_extension",
+          "component": -1,
+          "token": ""
+        },
+        {
+          "code": "empty_path",
+          "component": -1,
+          "token": ""
+        }
+      ],
+      "note": "the component 'x}' is not empty; the invalid extension alone empties the path"
+    },
+    {
+      "name": "empty-braces-are-stray-and-kept",
+      "template": "{Movie Title} {}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour {}",
+      "want_warnings": [
+        {
+          "code": "stray_brace",
+          "component": 0,
+          "token": "{"
+        },
+        {
+          "code": "stray_brace",
+          "component": 0,
+          "token": "}"
+        }
+      ],
+      "note": "only empty '()' and '[]' pairs are removed"
+    },
+    {
+      "name": "wrapper-imdb",
+      "template": "{Movie Title} {imdb-{ImdbId}}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "imdb_id": "tt0000001"
+      },
+      "want_path": "Quiet Harbour {imdb-tt0000001}"
+    },
+    {
+      "name": "wrapper-imdb-empty-vanishes",
+      "template": "{Movie Title} {imdb-{ImdbId}}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour",
+      "note": "no '{imdb-}' and no warning"
+    },
+    {
+      "name": "wrapper-tmdb-zero-vanishes",
+      "template": "{Movie Title} {tmdb-{TmdbId}}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour",
+      "note": "a zero TMDb id is unknown"
+    },
+    {
+      "name": "wrapper-with-brace-prefix-empty-vanishes",
+      "template": "{Movie Title} {{tmdb-{TmdbId}}}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour"
+    },
+    {
+      "name": "wrapper-any-label",
+      "template": "{Movie Title} {cert-{Movie Certification}}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "certification": "PG-13"
+      },
+      "want_path": "Quiet Harbour {cert-PG-13}",
+      "note": "the label is any word, not only imdb, tmdb or edition"
+    },
+    {
+      "name": "wrapper-file-token-in-container",
+      "template": "{Movie Title} {edition-{Edition Tags}}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "edition_tags": "Extended"
+      },
+      "want_path": "Quiet Harbour",
+      "want_warnings": [
+        {
+          "code": "file_token_in_container",
+          "component": 0,
+          "token": "{Edition Tags}}"
+        }
+      ],
+      "note": "the wrapper vanishes with the empty value; Token is the inner token's template text, whose suffix '}' closes the wrapper"
+    },
+    {
+      "name": "truncate-negative-longer-than-value-unchanged",
+      "template": "{Movie Title:-30}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour"
+    },
+    {
+      "name": "truncate-trims-trailing-dot-before-ellipsis",
+      "template": "{Movie Title:6}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Dr. No Returns"
+      },
+      "want_path": "Dr\u2026",
+      "note": "first N-3 = 3 characters are 'Dr.', the dot is trimmed"
+    },
+    {
+      "name": "truncate-edition-tags",
+      "template": "{Movie Title} {[Edition Tags:5]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "edition_tags": "Extended"
+      },
+      "want_path": "Quiet Harbour [Ex\u2026].mkv"
+    },
+    {
+      "name": "truncate-release-group",
+      "template": "{Movie Title}{-Release Group:4}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "release_group": "GROUPNAME"
+      },
+      "want_path": "Quiet Harbour-G\u2026.mkv"
+    },
+    {
+      "name": "token-firstchar-underscore-fallback",
+      "template": "{Movie TitleFirstCharacter}/{Movie Title}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "((500) Nights"
+      },
+      "want_path": "_/((500) Nights",
+      "note": "neither of the first two characters is a letter or digit; the value keeps its own '_' at the component edge"
+    },
+    {
+      "name": "token-firstchar-digit-after-moved-article",
+      "template": "{Movie TitleFirstCharacter}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "The 7 Lanterns"
+      },
+      "want_path": "7",
+      "note": "first character of TitleThe ('7 Lanterns, The')"
+    },
+    {
+      "name": "token-titlethe-before-parenthesised-group",
+      "template": "{Movie TitleThe}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "The Flash (2010)"
+      },
+      "want_path": "Flash, The (2010)"
+    },
+    {
+      "name": "token-cleantitlethe-with-parenthesised-group",
+      "template": "{Movie CleanTitleThe}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "The Salt & Pepper (Part 2)"
+      },
+      "want_path": "Salt and Pepper, The Part 2",
+      "note": "clean(title part) + ', ' + article + clean(' (Part 2)'), where cleaning deletes the brackets"
+    },
+    {
+      "name": "token-cleantitle-star-inside-word-sanitised",
+      "template": "{Movie CleanTitle}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Star*Crossed"
+      },
+      "want_path": "Star-Crossed",
+      "note": "'*' inside a word is not removed by CleanTitle; the illegal-character mode then replaces it"
+    },
+    {
+      "name": "token-cleantitle-lone-dash-deleted",
+      "template": "{Movie CleanTitle}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet - Harbour"
+      },
+      "want_path": "Quiet Harbour",
+      "note": "a '-' standing alone between two spaces is deleted; the component clean-up collapses the two spaces"
+    },
+    {
+      "name": "token-cleantitle-contraction",
+      "template": "{Movie CleanTitle}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "We're Here, They've Gone"
+      },
+      "want_path": "Were Here Theyve Gone",
+      "note": "an apostrophe before re/ve + space is deleted"
+    },
+    {
+      "name": "edge-literal-dash-underscore-trimmed",
+      "template": "_-{Movie Title}-_",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour",
+      "note": "'-' and '_' from template text are trimmed at both ends"
+    },
+    {
+      "name": "edge-value-dash-kept-literal-dash-trimmed",
+      "template": "- {Movie Title} -",
+      "slot": "container_folder",
+      "movie": {
+        "title": "-Quiet-"
+      },
+      "want_path": "-Quiet-",
+      "note": "the literal '- ' and ' -' are trimmed, the value's own dashes stay"
+    },
+    {
+      "name": "edge-value-underscore-kept-at-end",
+      "template": "{Movie Title}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour_"
+      },
+      "want_path": "Quiet Harbour_.mkv"
+    },
+    {
+      "name": "value-format-characters-deleted",
+      "template": "{Movie Title}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Qui\u200bet\u00ad Har\ufeffbour\u2060"
+      },
+      "want_path": "Quiet Harbour",
+      "note": "U+200B, U+00AD, U+FEFF, U+2060 are format characters (Cf)"
+    },
+    {
+      "name": "value-joiners-kept-inside-trimmed-at-ends",
+      "template": "{Movie Title}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "\u200dQuiet\u200c Har\u200dbour\u200c"
+      },
+      "want_path": "Quiet\u200c Har\u200dbour",
+      "note": "U+200C and U+200D survive inside a name but are trimmed at its ends"
+    },
+    {
+      "name": "literal-format-character-deleted",
+      "template": "{Movie Title}\u200b ({Release Year})",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour (2011)",
+      "note": "literal text gets the same deletion"
+    },
+    {
+      "name": "token-quality-full-proper-and-real",
+      "template": "{Movie Title} {Quality Full}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "quality_title": "Bluray-1080p",
+        "quality_proper": true,
+        "quality_real": true
+      },
+      "want_path": "Quiet Harbour Bluray-1080p Proper REAL.mkv"
+    },
+    {
+      "name": "token-quality-full-real-only",
+      "template": "{Movie Title} {Quality Full}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "quality_title": "Bluray-1080p",
+        "quality_real": true
+      },
+      "want_path": "Quiet Harbour Bluray-1080p REAL.mkv"
+    },
+    {
+      "name": "token-quality-proper-and-real",
+      "template": "{Movie Title} {Quality Title} {[Quality Proper]}{[Quality Real]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "quality_title": "Bluray-1080p",
+        "quality_proper": true,
+        "quality_real": true
+      },
+      "want_path": "Quiet Harbour Bluray-1080p [Proper][REAL].mkv"
+    },
+    {
+      "name": "token-quality-proper-and-real-unset",
+      "template": "{Movie Title} {Quality Title} {[Quality Proper]}{[Quality Real]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "quality_title": "Bluray-1080p"
+      },
+      "want_path": "Quiet Harbour Bluray-1080p.mkv"
+    },
+    {
+      "name": "token-movie-cleanoriginaltitle",
+      "template": "{Movie CleanOriginalTitle}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "original_title": "Salz & Pfeffer: Der Anfang"
+      },
+      "want_path": "Salz and Pfeffer Der Anfang"
+    },
+    {
+      "name": "token-movie-collectionthe",
+      "template": "{Movie CollectionThe}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "collection": "The Harbour Saga"
+      },
+      "want_path": "Harbour Saga, The"
+    },
+    {
+      "name": "token-movie-cleancollectionthe",
+      "template": "{Movie CleanCollectionThe}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "collection": "The Salt & Pepper Collection"
+      },
+      "want_path": "Salt and Pepper Collection, The"
+    },
+    {
+      "name": "token-custom-formats-keep-filter",
+      "template": "{Movie Title} {[Custom Formats:HDR,IMAX]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "custom_formats": [
+          "HDR",
+          "Atmos",
+          "IMAX"
+        ]
+      },
+      "want_path": "Quiet Harbour [HDR IMAX].mkv"
+    },
+    {
+      "name": "token-custom-formats-drop-filter",
+      "template": "{Movie Title} {[Custom Formats:-HDR,IMAX]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "custom_formats": [
+          "HDR",
+          "Atmos",
+          "IMAX"
+        ]
+      },
+      "want_path": "Quiet Harbour [Atmos].mkv"
+    },
+    {
+      "name": "token-custom-formats-filter-matches-nothing",
+      "template": "{Movie Title} {[Custom Formats:Remaster]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "custom_formats": [
+          "HDR",
+          "Atmos",
+          "IMAX"
+        ]
+      },
+      "want_path": "Quiet Harbour.mkv"
+    },
+    {
+      "name": "token-custom-format-present",
+      "template": "{Movie Title} {[Custom Format:Atmos]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "custom_formats": [
+          "HDR",
+          "Atmos",
+          "IMAX"
+        ]
+      },
+      "want_path": "Quiet Harbour [Atmos].mkv"
+    },
+    {
+      "name": "token-custom-format-absent",
+      "template": "{Movie Title} {[Custom Format:Remaster]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "custom_formats": [
+          "HDR",
+          "Atmos",
+          "IMAX"
+        ]
+      },
+      "want_path": "Quiet Harbour.mkv"
+    },
+    {
+      "name": "token-custom-format-without-name",
+      "template": "{Movie Title} {[Custom Format]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "custom_formats": [
+          "HDR",
+          "Atmos",
+          "IMAX"
+        ]
+      },
+      "want_path": "Quiet Harbour.mkv",
+      "want_warnings": [
+        {
+          "code": "invalid_args",
+          "component": 0,
+          "token": "{[Custom Format]}"
+        }
+      ],
+      "note": "the ':Name' argument is mandatory. AMBIGUOUS: assumed the token then renders empty with invalid_args"
+    },
+    {
+      "name": "token-original-title-falls-back-to-filename",
+      "template": "{Original Title}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "original_filename": "quiet.harbour.2011.1080p-grp"
+      },
+      "want_path": "quiet.harbour.2011.1080p-grp.mkv"
+    },
+    {
+      "name": "mediainfo-all-values",
+      "template": "{Movie Title} {[MediaInfo 3D]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "media_info": {
+          "video_codec": "x264",
+          "video_bit_depth": 10,
+          "video_dynamic_range": "HDR",
+          "video_dynamic_range_type": "DV HDR10",
+          "audio_codec": "DTS",
+          "audio_channels": "5.1",
+          "audio_languages": [
+            "DE",
+            "EN",
+            "JA"
+          ],
+          "subtitle_languages": [
+            "EN"
+          ],
+          "three_d": "3D"
+        }
+      },
+      "want_path": "Quiet Harbour [3D][DTS 5.1][DE+EN+JA][DV HDR10][x264 10bit].mkv",
+      "note": "the published anime layout; a bracket opened by one token and closed by the next"
+    },
+    {
+      "name": "mediainfo-nil-renders-empty",
+      "template": "{Movie Title} {[MediaInfo 3D]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Harbour.mkv",
+      "note": "unprobed file: every MediaInfo token is empty, no warnings"
+    },
+    {
+      "name": "mediainfo-audio-languages-english-only-empty",
+      "template": "{Movie Title} {MediaInfo AudioLanguages}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "media_info": {
+          "video_codec": "x264",
+          "video_bit_depth": 10,
+          "video_dynamic_range": "HDR",
+          "video_dynamic_range_type": "DV HDR10",
+          "audio_codec": "DTS",
+          "audio_channels": "5.1",
+          "audio_languages": [
+            "EN"
+          ],
+          "subtitle_languages": [
+            "EN"
+          ],
+          "three_d": "3D"
+        }
+      },
+      "want_path": "Quiet Harbour.mkv"
+    },
+    {
+      "name": "mediainfo-audio-languages-normalised",
+      "template": "{Movie Title} {MediaInfo AudioLanguages}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "media_info": {
+          "video_codec": "x264",
+          "video_bit_depth": 10,
+          "video_dynamic_range": "HDR",
+          "video_dynamic_range_type": "DV HDR10",
+          "audio_codec": "DTS",
+          "audio_channels": "5.1",
+          "audio_languages": [
+            "de",
+            "",
+            "und",
+            "DE",
+            "ja"
+          ],
+          "subtitle_languages": [
+            "EN"
+          ],
+          "three_d": "3D"
+        }
+      },
+      "want_path": "Quiet Harbour [DE+JA].mkv",
+      "note": "upper-cased, de-duplicated, blank and 'und' dropped"
+    },
+    {
+      "name": "mediainfo-audio-languages-keep-filter-order",
+      "template": "{Movie Title} {MediaInfo AudioLanguages:EN+DE}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "media_info": {
+          "video_codec": "x264",
+          "video_bit_depth": 10,
+          "video_dynamic_range": "HDR",
+          "video_dynamic_range_type": "DV HDR10",
+          "audio_codec": "DTS",
+          "audio_channels": "5.1",
+          "audio_languages": [
+            "DE",
+            "EN",
+            "JA"
+          ],
+          "subtitle_languages": [
+            "EN"
+          ],
+          "three_d": "3D"
+        }
+      },
+      "want_path": "Quiet Harbour [EN+DE].mkv",
+      "note": "':EN+DE' keeps those codes in the argument's order"
+    },
+    {
+      "name": "mediainfo-audio-languages-drop-filter",
+      "template": "{Movie Title} {MediaInfo AudioLanguages:-EN-DE}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "media_info": {
+          "video_codec": "x264",
+          "video_bit_depth": 10,
+          "video_dynamic_range": "HDR",
+          "video_dynamic_range_type": "DV HDR10",
+          "audio_codec": "DTS",
+          "audio_channels": "5.1",
+          "audio_languages": [
+            "DE",
+            "EN",
+            "JA"
+          ],
+          "subtitle_languages": [
+            "EN"
+          ],
+          "three_d": "3D"
+        }
+      },
+      "want_path": "Quiet Harbour [JA].mkv"
+    },
+    {
+      "name": "mediainfo-subtitle-languages-english-kept",
+      "template": "{Movie Title} {MediaInfo SubtitleLanguages}",
+      "slot": "file",
+      "extension": ".mkv",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "media_info": {
+          "video_codec": "x264",
+          "video_bit_depth": 10,
+          "video_dynamic_range": "HDR",
+          "video_dynamic_range_type": "DV HDR10",
+          "audio_codec": "DTS",
+          "audio_channels": "5.1",
+          "audio_languages": [
+            "DE",
+            "EN",
+            "JA"
+          ],
+          "subtitle_languages": [
+            "EN"
+          ],
+          "three_d": "3D"
+        }
+      },
+      "want_path": "Quiet Harbour [EN].mkv",
+      "note": "only AudioLanguages is empty for English alone"
+    },
+    {
+      "name": "mediainfo-token-in-container",
+      "template": "{Movie Title} {[MediaInfo VideoCodec]}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "media_info": {
+          "video_codec": "x264",
+          "video_bit_depth": 10,
+          "video_dynamic_range": "HDR",
+          "video_dynamic_range_type": "DV HDR10",
+          "audio_codec": "DTS",
+          "audio_channels": "5.1",
+          "audio_languages": [
+            "DE",
+            "EN",
+            "JA"
+          ],
+          "subtitle_languages": [
+            "EN"
+          ],
+          "three_d": "3D"
+        }
+      },
+      "want_path": "Quiet Harbour",
+      "want_warnings": [
+        {
+          "code": "file_token_in_container",
+          "component": 0,
+          "token": "{[MediaInfo VideoCodec]}"
+        }
+      ],
+      "note": "media info is a file property"
+    },
+    {
+      "name": "truncate-negative-doc-example",
+      "template": "{Movie Title:-12}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Dusk Tide Returning"
+      },
+      "want_path": "\u2026Returning",
+      "note": "doc.go example: U+2026 and the last 9 characters"
+    },
+    {
+      "name": "truncate-exactly-n-plus-one",
+      "template": "{Movie Title:12}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011
+      },
+      "want_path": "Quiet Har\u2026",
+      "note": "13 characters > 12: first 9 characters and the mark"
+    },
+    {
+      "name": "literal-backslash-empty-component-dropped",
+      "template": "{Movie Collection}\\\\{Movie Title}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "collection": "Harbour Saga"
+      },
+      "want_path": "Harbour Saga/Quiet Harbour",
+      "want_warnings": [
+        {
+          "code": "empty_component",
+          "component": 1,
+          "token": ""
+        }
+      ],
+      "note": "two backslashes leave an empty component between them"
+    },
+    {
+      "name": "token-cleantitle-removes-diacritics",
+      "template": "{Movie CleanTitle} - {Movie Title}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "\u00c9t\u00e9 Indien"
+      },
+      "want_path": "Ete Indien - \u00c9t\u00e9 Indien",
+      "note": "only the Clean forms remove diacritics"
+    },
+    {
+      "name": "value-normalised-to-nfc",
+      "template": "{Movie Title}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "e\u0301lan"
+      },
+      "want_path": "\u00e9lan",
+      "note": "'e' + U+0301 becomes U+00E9"
+    },
+    {
+      "name": "title-translation",
+      "template": "{Movie Title:DE} ({Release Year})",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "title_translations": {
+          "DE": "Stiller Hafen",
+          "FR": "Port Tranquille"
+        }
+      },
+      "want_path": "Stiller Hafen (2011)"
+    },
+    {
+      "name": "title-translation-first-available",
+      "template": "{Movie Title:JA|FR|DE}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "title_translations": {
+          "DE": "Stiller Hafen",
+          "FR": "Port Tranquille"
+        }
+      },
+      "want_path": "Port Tranquille",
+      "note": "the first of the listed languages the movie has"
+    },
+    {
+      "name": "title-translation-none-of-list-uses-title",
+      "template": "{Movie CleanTitle:JA|ES}",
+      "slot": "container_folder",
+      "movie": {
+        "title": "Quiet Harbour",
+        "year": 2011,
+        "title_translations": {
+          "DE": "Stiller Hafen",
+          "FR": "Port Tranquille"
+        }
+      },
+      "want_path": "Quiet Harbour"
     }
   ]
 }

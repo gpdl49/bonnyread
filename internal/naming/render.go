@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 const separators = " .-_"
@@ -15,6 +17,9 @@ type piece struct {
 	token string
 	// required is set for a Required token.
 	required bool
+	// literal is set for template text. Its "-" and "_" are trimmed from the
+	// ends of a component; those of a token value are kept.
+	literal bool
 }
 
 func (p piece) String() string {
@@ -36,13 +41,26 @@ func Render(template string, ctx Context) (string, []Warning) {
 	// The custom colon replacement is cleaned once; sanitize handles the rest.
 	ctx.Options.CustomColon = strings.ReplaceAll(stripControl(ctx.Options.CustomColon), ":", "")
 
+	segments := parse(template)
+	// As in Radarr, the original file name only stands in for a whole
+	// template: next to other tokens it would repeat them.
+	tokens := 0
+	for _, seg := range segments {
+		if seg.kind == segToken {
+			tokens++
+		}
+	}
+	if tokens > 1 {
+		ctx.Movie.OriginalFilename = ""
+	}
+
 	components := [][]piece{nil}
 	// required[i] is set when component i has a Required token. Dropping such
 	// a component would file one movie's path under another's.
 	required := []bool{false}
-	for _, seg := range parse(template) {
+	for _, seg := range segments {
 		index := len(components) - 1
-		var p piece
+		p := piece{literal: true}
 		switch seg.kind {
 		case segSeparator:
 			components = append(components, nil)
@@ -74,7 +92,7 @@ func Render(template string, ctx Context) (string, []Warning) {
 		}
 	}
 	last := len(components) - 1
-	for last >= 0 && cleanComponent(join(components[last])) == "" {
+	for last >= 0 && cleanPieces(components[last]) == "" {
 		last--
 	}
 
@@ -85,26 +103,43 @@ func Render(template string, ctx Context) (string, []Warning) {
 		if index == last {
 			limit -= len(extension)
 		}
-		name := cleanComponent(join(pieces))
-		if escaped, ok := escapeReserved(name); ok {
-			name = escaped
-			warn(CodeReservedName, index, "")
+		name := cleanPieces(pieces)
+		reserved := false
+		escape := func() {
+			if escaped, ok := escapeReserved(name); ok {
+				name = escaped
+				if !reserved {
+					warn(CodeReservedName, index, "")
+				}
+				reserved = true
+			}
 		}
+		escape()
 		if len(name) > limit {
 			if longest := longestTruncatable(pieces); longest >= 0 {
 				pieces[longest].value = cutBytes(pieces[longest].value, len(pieces[longest].value)-(len(name)-limit))
 				warn(CodeTokenShortened, index, pieces[longest].token)
 				// A required value cut to nothing no longer names the movie.
 				failed = failed || pieces[longest].required && strings.Trim(pieces[longest].value, separators) == ""
-				name = cleanComponent(join(pieces))
-				if escaped, ok := escapeReserved(name); ok {
-					name = escaped
-				}
+				name = cleanPieces(pieces)
+				escape()
 			}
 		}
 		if len(name) > limit {
 			warn(CodeComponentTruncated, index, "")
-			name = cleanComponent(cutBytes(name, limit))
+			// The cut text is trimmed as template text, which can uncover a
+			// reserved name ("_CON." loses its "_"), and escaping one adds
+			// a byte, so cut and escape until both hold.
+			for range 4 {
+				name = cleanComponent(cutBytes(name, limit))
+				escape()
+				if len(name) <= limit {
+					break
+				}
+			}
+			if _, still := escapeReserved(name); still || len(name) > limit {
+				name, failed = "", true
+			}
 		}
 		if name == "" {
 			warn(CodeEmptyComponent, index, "")
@@ -133,20 +168,32 @@ func renderToken(seg segment, ctx Context, warn func(Code)) piece {
 	def := lookup(seg.name)
 	if def == nil {
 		warn(CodeUnknownToken)
-		return piece{value: sanitize(seg.text, ctx.Options)}
+		return piece{value: sanitize(seg.wrapper+seg.text, ctx.Options), literal: true}
 	}
 	if def.Scope == ScopeFile && ctx.Slot == SlotContainerFolder {
 		warn(CodeFileTokenInContainer)
 		return piece{}
 	}
-	value := stripControl(def.value(ctx.Movie))
-	if seg.hasArgs {
-		if args, ok := parseArgs(def, seg.args); ok {
-			value = applyArgs(value, args)
-		} else {
-			warn(CodeInvalidArgs)
-		}
+	args, ok := parseArgs(def, seg.args, seg.hasArgs)
+	if !ok {
+		// The argument is ignored; a token that cannot do without one
+		// ("{Custom Format}") then has no value.
+		warn(CodeInvalidArgs)
+		args = tokenArgs{}
 	}
+	value := strings.TrimSpace(stripControl(def.value(ctx.Movie, args.filter)))
+	value = applyArgs(value, args)
+	switch nameCase(seg.name) {
+	case caseLower:
+		value = strings.ToLower(value)
+	case caseUpper:
+		value = strings.ToUpper(value)
+	}
+	if sep := nameSeparator(seg.name); sep != 0 && sep != ' ' {
+		value = strings.ReplaceAll(value, " ", string(sep))
+	}
+	// Sanitising comes after the separator, as in Radarr: "{Movie.Title}" on
+	// "CSI: Vegas" is "CSI-.Vegas".
 	value = sanitize(value, ctx.Options)
 	if strings.TrimSpace(value) == "" {
 		if def.Required {
@@ -154,28 +201,34 @@ func renderToken(seg segment, ctx Context, warn func(Code)) piece {
 		}
 		return piece{}
 	}
-	if sep := nameSeparator(seg.name); sep != 0 && sep != ' ' {
-		value = strings.ReplaceAll(value, " ", string(sep))
-	}
-	switch nameCase(seg.name) {
-	case caseLower:
-		value = strings.ToLower(value)
-	case caseUpper:
-		value = strings.ToUpper(value)
-	}
 	p := piece{prefix: seg.prefix, value: value, suffix: seg.suffix, required: def.Required}
+	// A wrapper is an affix: it disappears with an empty value.
+	p.prefix = seg.wrapper + p.prefix
 	if def.Truncatable {
 		p.token = seg.text
 	}
 	return p
 }
 
-func join(pieces []piece) string {
-	var b strings.Builder
-	for _, p := range pieces {
-		b.WriteString(p.String())
+// cleanPieces joins and cleans the pieces of one component.
+func cleanPieces(pieces []piece) string {
+	var text []byte
+	var soft []bool
+	add := func(part string, isSoft bool) {
+		text = append(text, part...)
+		for range len(part) {
+			soft = append(soft, isSoft)
+		}
 	}
-	return b.String()
+	for _, p := range pieces {
+		if p.value == "" {
+			continue
+		}
+		add(p.prefix, true)
+		add(p.value, p.literal)
+		add(p.suffix, true)
+	}
+	return clean(text, soft)
 }
 
 // longestTruncatable returns the index of the truncatable token with the
@@ -252,51 +305,81 @@ func sanitize(text string, options Options) string {
 func stripControl(text string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
-		case unicode.IsControl(r), unicode.Is(unicode.Bidi_Control, r), unicode.In(r, unicode.Zl, unicode.Zp):
+		case r == '\u200c' || r == '\u200d':
+			// Joiners shape Persian, Indic and emoji text.
+		case unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Bidi_Control):
 			return -1
 		case unicode.Is(unicode.Zs, r):
 			return ' '
 		}
 		return r
-	}, strings.ToValidUTF8(text, ""))
+	}, norm.NFC.String(strings.ToValidUTF8(text, "")))
 }
 
-// cleanComponent removes empty bracket pairs, collapses repeated separators
-// and trims separators from both ends. It is linear in the length of name.
+// cleanComponent cleans a component made of template text only.
 func cleanComponent(name string) string {
-	return strings.Trim(collapseSeparators(removeEmptyBrackets(name)), separators)
-}
-
-func collapseSeparators(name string) string {
-	var b strings.Builder
-	for i := 0; i < len(name); i++ {
-		if i > 0 && name[i] == name[i-1] && isSeparator(name[i]) {
-			continue
-		}
-		b.WriteByte(name[i])
+	soft := make([]bool, len(name))
+	for i := range soft {
+		soft[i] = true
 	}
-	return b.String()
+	return clean([]byte(name), soft)
 }
 
-// removeEmptyBrackets removes "()" and "[]" pairs holding nothing but
-// spaces, including pairs that become empty when an inner pair is removed.
-func removeEmptyBrackets(name string) string {
-	out := make([]byte, 0, len(name))
-	for i := 0; i < len(name); i++ {
-		c := name[i]
+// clean removes empty "()" and "[]" pairs (also those that become empty when
+// an inner pair goes), collapses runs of one separator character, and trims
+// the ends: spaces and dots always, "-" and "_" only where soft, which marks
+// template text as opposed to a token value. It is linear in len(text) and
+// reuses both slices.
+func clean(text []byte, soft []bool) string {
+	n := 0
+	for i, c := range text {
 		if open := openingBracket(c); open != 0 {
-			end := len(out)
-			for end > 0 && out[end-1] == ' ' {
+			end := n
+			for end > 0 && text[end-1] == ' ' {
 				end--
 			}
-			if end > 0 && out[end-1] == open {
-				out = out[:end-1]
+			if end > 0 && text[end-1] == open {
+				n = end - 1
 				continue
 			}
 		}
-		out = append(out, c)
+		text[n], soft[n] = c, soft[i]
+		n++
 	}
-	return string(out)
+	text, soft = text[:n], soft[:n]
+
+	n = 0
+	for i, c := range text {
+		if n > 0 && c == text[n-1] && isSeparator(c) {
+			// Keep the run hard if any of it came from a value.
+			soft[n-1] = soft[n-1] && soft[i]
+			continue
+		}
+		text[n], soft[n] = c, soft[i]
+		n++
+	}
+	text, soft = text[:n], soft[:n]
+
+	trimmable := func(i int) bool {
+		c := text[i]
+		return c == ' ' || c == '.' || soft[i] && (c == '-' || c == '_')
+	}
+	start, end := 0, len(text)
+	for start < end && trimmable(start) {
+		start++
+	}
+	for end > start && trimmable(end-1) {
+		end--
+	}
+	// A joiner at an edge joins nothing and would make an invisible name.
+	name := string(text[start:end])
+	for {
+		trimmed := strings.Trim(strings.Trim(name, "\u200c\u200d"), " .")
+		if trimmed == name {
+			return name
+		}
+		name = trimmed
+	}
 }
 
 func openingBracket(closing byte) byte {
@@ -320,7 +403,8 @@ func escapeReserved(name string) (string, bool) {
 	if !reservedName(stem) {
 		return name, false
 	}
-	return stem + "_" + name[len(stem):], true
+	// Radarr turns the dot after the name into "_": "Con.Game" is "Con_Game".
+	return stem + "_" + strings.TrimPrefix(name[len(stem):], "."), true
 }
 
 func reservedName(stem string) bool {

@@ -14,7 +14,7 @@
     },
     {
       "name": "valid-args",
-      "template": "{Movie Title:30} {TmdbId:000000}",
+      "template": "{Movie Title:30} ({Release Year}) {TmdbId:000000}",
       "slot": "file",
       "want_issues": [],
       "note": "':' inside a token is not a literal colon"
@@ -26,10 +26,11 @@
       "want_issues": []
     },
     {
-      "name": "valid-escaped-braces",
+      "name": "valid-brace-affixes",
       "template": "{{{Movie Title}}}",
       "slot": "container_folder",
-      "want_issues": []
+      "want_issues": [],
+      "note": "prefix '{{' and suffix '}}'"
     },
     {
       "name": "valid-multi-component",
@@ -55,7 +56,7 @@
           "token": ""
         }
       ],
-      "note": "AMBIGUOUS: assumed empty_template is reported alone, without missing_identity"
+      "note": "AMBIGUOUS: assumed empty_template is reported alone, without missing_identity or missing_year"
     },
     {
       "name": "whitespace-only-template",
@@ -105,70 +106,22 @@
       "note": "AMBIGUOUS: assumed both are reported; same offset, so types.go declaration order"
     },
     {
-      "name": "trash-file-stray-braces",
+      "name": "trash-file-wrappers-valid",
       "template": "{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} {edition-{Edition Tags}} {[Custom Formats]}{[Quality Full]}{-Release Group}",
       "slot": "file",
-      "want_issues": [
-        {
-          "code": "stray_brace",
-          "severity": "error",
-          "offset": 36,
-          "token": "{"
-        },
-        {
-          "code": "stray_brace",
-          "severity": "error",
-          "offset": 50,
-          "token": "}"
-        },
-        {
-          "code": "stray_brace",
-          "severity": "error",
-          "offset": 52,
-          "token": "{"
-        },
-        {
-          "code": "stray_brace",
-          "severity": "error",
-          "offset": 75,
-          "token": "}"
-        }
-      ]
+      "want_issues": [],
+      "note": "wrappers are not stray braces"
     },
     {
-      "name": "trash-container-stray-braces-and-file-tokens",
+      "name": "trash-container-file-tokens",
       "template": "{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} {edition-{Edition Tags}} {[Custom Formats]}{[Quality Full]}{-Release Group}",
       "slot": "container_folder",
       "want_issues": [
         {
-          "code": "stray_brace",
-          "severity": "error",
-          "offset": 36,
-          "token": "{"
-        },
-        {
-          "code": "stray_brace",
-          "severity": "error",
-          "offset": 50,
-          "token": "}"
-        },
-        {
-          "code": "stray_brace",
-          "severity": "error",
-          "offset": 52,
-          "token": "{"
-        },
-        {
           "code": "file_token_in_container",
           "severity": "error",
           "offset": 61,
-          "token": "{Edition Tags}"
-        },
-        {
-          "code": "stray_brace",
-          "severity": "error",
-          "offset": 75,
-          "token": "}"
+          "token": "{Edition Tags}}"
         },
         {
           "code": "file_token_in_container",
@@ -188,7 +141,8 @@
           "offset": 111,
           "token": "{-Release Group}"
         }
-      ]
+      ],
+      "note": "no stray braces; inside the edition wrapper the issue is on the inner token, whose suffix '}' closes the wrapper"
     },
     {
       "name": "stray-open-brace",
@@ -205,30 +159,24 @@
     },
     {
       "name": "stray-close-brace",
-      "template": "{Movie Title} }",
+      "template": "{Movie Title} x}",
       "slot": "container_folder",
       "want_issues": [
         {
           "code": "stray_brace",
           "severity": "error",
-          "offset": 14,
+          "offset": 15,
           "token": "}"
         }
-      ]
+      ],
+      "note": "'{Movie Title} }' would be one token with suffix '} '"
     },
     {
-      "name": "escaped-token-text-has-no-identity",
+      "name": "brace-affix-token-is-identity",
       "template": "{{Movie Title}}",
       "slot": "container_folder",
-      "want_issues": [
-        {
-          "code": "missing_identity",
-          "severity": "error",
-          "offset": 0,
-          "token": ""
-        }
-      ],
-      "note": "'{{Movie Title}}' is literal text"
+      "want_issues": [],
+      "note": "'{{Movie Title}}' is the title token in braces, not literal text"
     },
     {
       "name": "unknown-token",
@@ -271,17 +219,11 @@
       "note": "IMP-065"
     },
     {
-      "name": "invalid-args-alpha-on-title",
+      "name": "valid-title-translation-arg",
       "template": "{Movie Title:DE}",
       "slot": "container_folder",
-      "want_issues": [
-        {
-          "code": "invalid_args",
-          "severity": "error",
-          "offset": 0,
-          "token": "{Movie Title:DE}"
-        }
-      ]
+      "want_issues": [],
+      "note": "types.go ArgTitle: ':DE' asks for a translation"
     },
     {
       "name": "invalid-args-pad-on-text",
@@ -297,17 +239,11 @@
       ]
     },
     {
-      "name": "invalid-args-negative",
+      "name": "valid-args-negative-truncate",
       "template": "{Movie Title:-5}",
       "slot": "container_folder",
-      "want_issues": [
-        {
-          "code": "invalid_args",
-          "severity": "error",
-          "offset": 0,
-          "token": "{Movie Title:-5}"
-        }
-      ]
+      "want_issues": [],
+      "note": "':-N' keeps the end"
     },
     {
       "name": "invalid-args-zero-truncate",
@@ -356,18 +292,18 @@
       "note": "AMBIGUOUS: assumed both issues are reported for one token, in types.go declaration order"
     },
     {
-      "name": "backslash-literal",
+      "name": "backslash-separator-warning",
       "template": "{Movie Collection}\\{Movie Title}",
       "slot": "container_folder",
       "want_issues": [
         {
           "code": "backslash",
-          "severity": "error",
+          "severity": "warning",
           "offset": 18,
           "token": "\\"
         }
       ],
-      "note": "AMBIGUOUS: assumed Token is the backslash character"
+      "note": "'\\' used as a separator is a warning; both sides are valid components"
     },
     {
       "name": "traversal-leading-dotdot",
@@ -531,23 +467,37 @@
       ]
     },
     {
-      "name": "identity-imdbid-only",
+      "name": "missing-identity-imdbid-only",
       "template": "{ImdbId}",
       "slot": "container_folder",
-      "want_issues": []
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "ids alone no longer satisfy the title rule"
     },
     {
-      "name": "identity-tmdbid-only",
+      "name": "missing-identity-tmdbid-only",
       "template": "{TmdbId}",
       "slot": "container_folder",
-      "want_issues": []
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
     },
     {
       "name": "identity-cleantitlethe-only",
       "template": "{Movie CleanTitleThe}",
       "slot": "container_folder",
-      "want_issues": [],
-      "note": "AMBIGUOUS: assumed the title family (Title, TitleThe, CleanTitle, CleanTitleThe) all count as identity"
+      "want_issues": []
     },
     {
       "name": "missing-identity-titlefirstcharacter-only",
@@ -561,21 +511,13 @@
           "token": ""
         }
       ],
-      "note": "A first character does not tell one movie from another, so it is not an identity token"
+      "note": "TitleFirstCharacter is not one of the six title tokens"
     },
     {
-      "name": "missing-identity-originaltitle-only",
+      "name": "identity-originaltitle-only",
       "template": "{Movie OriginalTitle}",
       "slot": "container_folder",
-      "want_issues": [
-        {
-          "code": "missing_identity",
-          "severity": "error",
-          "offset": 0,
-          "token": ""
-        }
-      ],
-      "note": "AMBIGUOUS: assumed Movie OriginalTitle is not a 'Movie Title*' token"
+      "want_issues": []
     },
     {
       "name": "illegal-literal-colon",
@@ -672,12 +614,18 @@
         },
         {
           "code": "backslash",
-          "severity": "error",
+          "severity": "warning",
           "offset": 27,
           "token": "\\"
+        },
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 28,
+          "token": ""
         }
       ],
-      "note": "offset 0: unknown_token is declared before missing_identity"
+      "note": "offset 0: unknown_token is declared before missing_identity; the trailing backslash leaves an empty last component at len(template)"
     },
     {
       "name": "order-error-and-warning-interleaved",
@@ -703,6 +651,345 @@
           "token": ""
         }
       ]
+    },
+    {
+      "name": "invalid-args-alpha-on-number",
+      "template": "{Movie Title} {Release Year:DE}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "invalid_args",
+          "severity": "error",
+          "offset": 14,
+          "token": "{Release Year:DE}"
+        }
+      ]
+    },
+    {
+      "name": "valid-token-suffix-swallows-brace",
+      "template": "{Movie Title} }",
+      "slot": "container_folder",
+      "want_issues": [],
+      "note": "the token ends at the last '}' of its suffix run: one token with suffix '} '"
+    },
+    {
+      "name": "valid-brace-suffix-only",
+      "template": "{Movie Title}}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "valid-escape-where-no-token-matches",
+      "template": "{Movie Title} {{a+b}}",
+      "slot": "container_folder",
+      "want_issues": [],
+      "note": "'{{' and '}}' are escapes here, and '+' is not an illegal character"
+    },
+    {
+      "name": "escape-text-has-no-identity",
+      "template": "{{a+b}}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "escaped braces are literal text"
+    },
+    {
+      "name": "empty-braces-are-stray",
+      "template": "{Movie Title} {}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 14,
+          "token": "{"
+        },
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 15,
+          "token": "}"
+        }
+      ]
+    },
+    {
+      "name": "valid-wrapper-imdb",
+      "template": "{Movie Title} ({Release Year}) {imdb-{ImdbId}}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "valid-wrapper-with-brace-prefix",
+      "template": "{Movie CleanTitle} ({Release Year}) {{tmdb-{TmdbId}}}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "valid-wrapper-any-label",
+      "template": "{Movie Title} {cert-{Movie Certification}}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "wrapper-unknown-token",
+      "template": "{Movie Title} {foo-{Movie Nope}}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "unknown_token",
+          "severity": "error",
+          "offset": 19,
+          "token": "{Movie Nope}}"
+        }
+      ],
+      "note": "the issue is on the inner token, whose suffix '}' closes the wrapper"
+    },
+    {
+      "name": "wrapper-without-closing-brace",
+      "template": "{Movie Title} {imdb-{ImdbId}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "stray_brace",
+          "severity": "error",
+          "offset": 14,
+          "token": "{"
+        }
+      ],
+      "note": "the inner token has no '}' in its suffix, so there is no wrapper: '{' is stray, 'imdb-' is literal and '{ImdbId}' a plain token"
+    },
+    {
+      "name": "wrapper-title-counts-as-identity",
+      "template": "{t-{Movie Title}}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "missing-year-file-title-only",
+      "template": "{Movie Title} {Quality Full}",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "missing_year",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "missing-year-file-title-and-ids",
+      "template": "{Movie CleanTitle} {tmdb-{TmdbId}} {imdb-{ImdbId}}",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "missing_year",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "missing-identity-file-year-only",
+      "template": "({Release Year}) {Quality Full}",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "no title and no original: missing_identity only, not missing_year as well"
+    },
+    {
+      "name": "missing-identity-file-imdbid-and-year",
+      "template": "{ImdbId} ({Release Year})",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "identity-file-original-title-only",
+      "template": "{Original Title}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "identity-file-original-filename-only",
+      "template": "{Original Filename}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "identity-file-title-without-year-but-original",
+      "template": "{Movie Title} {Original Title}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "identity-file-cleanoriginaltitle-and-year",
+      "template": "{Movie CleanOriginalTitle} {(Release Year)}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "identity-cleanoriginaltitle-only",
+      "template": "{Movie CleanOriginalTitle}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "identity-titlethe-only",
+      "template": "{Movie TitleThe}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "container-needs-no-year",
+      "template": "{Movie CleanTitle}",
+      "slot": "container_folder",
+      "want_issues": []
+    },
+    {
+      "name": "missing-identity-collection-only",
+      "template": "{Movie Collection}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "missing_identity",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ]
+    },
+    {
+      "name": "unknown-slot-skips-identity-rule",
+      "template": "{Release Year}",
+      "slot": "bogus",
+      "want_issues": [
+        {
+          "code": "unknown_slot",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "with an unknown slot only unknown_slot is reported for the identity rule"
+    },
+    {
+      "name": "order-unknown-token-before-missing-year",
+      "template": "{Movie Nope} {Movie Title}",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "unknown_token",
+          "severity": "error",
+          "offset": 0,
+          "token": "{Movie Nope}"
+        },
+        {
+          "code": "missing_year",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "same offset: types.go declaration order"
+    },
+    {
+      "name": "custom-format-without-name",
+      "template": "{Movie Title} ({Release Year}) {[Custom Format]}",
+      "slot": "file",
+      "want_issues": [
+        {
+          "code": "invalid_args",
+          "severity": "error",
+          "offset": 31,
+          "token": "{[Custom Format]}"
+        }
+      ],
+      "note": "the ':Name' argument is mandatory"
+    },
+    {
+      "name": "valid-custom-format-and-filters",
+      "template": "{Movie Title} ({Release Year}) {[Custom Format:HDR]}{[Custom Formats:-HDR,IMAX]}{MediaInfo AudioLanguages:EN+DE}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "valid-truncate-edition-and-group",
+      "template": "{Movie Title} ({Release Year}) {[Edition Tags:20]}{-Release Group:-12}",
+      "slot": "file",
+      "want_issues": []
+    },
+    {
+      "name": "mediainfo-token-in-container",
+      "template": "{Movie Title} {[MediaInfo VideoCodec]}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "file_token_in_container",
+          "severity": "error",
+          "offset": 14,
+          "token": "{[MediaInfo VideoCodec]}"
+        }
+      ]
+    },
+    {
+      "name": "format-character-in-literal",
+      "template": "{Movie Title}\u200b({Release Year})",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "control_character",
+          "severity": "error",
+          "offset": 13,
+          "token": "\u200b"
+        }
+      ],
+      "note": "format characters are reported like control characters"
+    },
+    {
+      "name": "backslash-leading-empty-component",
+      "template": "\\{Movie Title}",
+      "slot": "container_folder",
+      "want_issues": [
+        {
+          "code": "backslash",
+          "severity": "warning",
+          "offset": 0,
+          "token": "\\"
+        },
+        {
+          "code": "traversal",
+          "severity": "error",
+          "offset": 0,
+          "token": ""
+        }
+      ],
+      "note": "same offset: types.go declares backslash before traversal"
+    },
+    {
+      "name": "valid-title-translation-list",
+      "template": "{Movie Title:FR|DE} ({Release Year})",
+      "slot": "file",
+      "want_issues": []
     }
   ]
 }

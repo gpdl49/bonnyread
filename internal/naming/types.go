@@ -45,22 +45,44 @@ type Options struct {
 
 // Movie holds the values movie tokens read. Zero values mean "unknown".
 type Movie struct {
-	Title         string
-	OriginalTitle string
-	Collection    string
-	Certification string
-	Year          int
-	IMDbID        string
-	TMDbID        int
+	Title string
+	// TitleTranslations maps upper-case language codes ("DE") to translated
+	// titles, for "{Movie Title:DE}".
+	TitleTranslations map[string]string
+	OriginalTitle     string
+	Collection        string
+	Certification     string
+	Year              int
+	IMDbID            string
+	TMDbID            int
 
 	// File properties. Tokens reading these are file-scoped.
 	EditionTags          string
 	QualityTitle         string // "Bluray-1080p"
-	QualityRevision      string // "Proper", "Repack" or ""
+	QualityProper        bool   // renders "Proper"
+	QualityReal          bool   // renders "REAL"
 	ReleaseGroup         string
 	CustomFormats        []string
 	OriginalReleaseTitle string
 	OriginalFilename     string
+	// MediaInfo is nil when the file has not been probed.
+	MediaInfo *MediaInfo
+}
+
+// MediaInfo holds what a probe found, already formatted for display. The
+// engine does no codec or language mapping of its own.
+type MediaInfo struct {
+	VideoCodec            string // "x264"
+	VideoBitDepth         int    // 10
+	VideoDynamicRange     string // "HDR" or ""
+	VideoDynamicRangeType string // "DV HDR10", "HDR10", "HLG", ...
+	AudioCodec            string // "DTS"
+	AudioChannels         string // "5.1"
+	// Languages are two-letter codes; they are upper-cased and de-duplicated,
+	// and blank and "und" entries are dropped.
+	AudioLanguages    []string
+	SubtitleLanguages []string
+	ThreeD            bool
 }
 
 // Context is everything Render reads besides the template.
@@ -100,14 +122,20 @@ const (
 	CodeIllegalLiteral   Code = "illegal_literal_character"
 	CodeTraversal        Code = "traversal"
 	CodeMissingIdentity  Code = "missing_identity"
+	CodeMissingYear      Code = "missing_year"
 	CodeControlCharacter Code = "control_character"
+
+	// Reported by ValidateOptions only.
+	CodeUnknownColonMode   Code = "unknown_colon_mode"
+	CodeUnknownIllegalMode Code = "unknown_illegal_mode"
+	CodeInvalidCustomColon Code = "invalid_custom_colon"
 )
 
 // Warning is one thing Render changed or could not do.
 type Warning struct {
 	Code Code
 	// Component is the zero-based index of the template component the warning
-	// is about, counted by the "/" separators in the template. It is -1 for
+	// is about, counted by the "/" and "\" separators in the template. It is -1 for
 	// warnings about the whole path (invalid_extension, empty_path).
 	Component int
 	// Token is the token's template text, braces included, for token
@@ -157,7 +185,20 @@ type ArgSpec string
 const (
 	ArgNone     ArgSpec = "none"
 	ArgPad      ArgSpec = "pad"      // ":00"
-	ArgTruncate ArgSpec = "truncate" // ":30"
+	ArgTruncate ArgSpec = "truncate" // ":30" keeps the start, ":-30" the end
+	// ArgTitle is ArgTruncate or a translation: ":DE", or ":JP|FR" for the
+	// first of those the movie has. Without one the title itself is used.
+	ArgTitle ArgSpec = "title"
+	// ArgLanguage is the translation part of ArgTitle alone.
+	ArgLanguage ArgSpec = "language"
+	// ArgFormats filters a custom format list: ":A,B" keeps those names and
+	// ":-A,B" drops them.
+	ArgFormats ArgSpec = "formats"
+	// ArgFormat names one custom format and is mandatory: ":HDR".
+	ArgFormat ArgSpec = "format"
+	// ArgLanguages filters a language list: ":EN+DE" keeps those codes in
+	// that order and ":-EN-DE" drops them.
+	ArgLanguages ArgSpec = "languages"
 )
 
 // TokenDef describes one token (IMP-065).
@@ -172,9 +213,10 @@ type TokenDef struct {
 	Truncatable bool
 	// Required tokens warn (missing_value) when their value is empty.
 	Required bool
-	// Identity tokens tell one movie from another. Validate wants at least
-	// one in every template.
+	// Identity tokens are the movie title tokens Validate wants in a template.
 	Identity bool
 
-	value func(Movie) string
+	// value returns the value for a valid argument, or for "" when the token
+	// has none.
+	value func(m Movie, arg string) string
 }

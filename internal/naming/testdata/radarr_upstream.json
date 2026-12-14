@@ -1,0 +1,5775 @@
+{
+ "source": {
+  "repo": "Radarr/Radarr",
+  "commit": "29ac74d49b54eade79e16171ff59b3caaeaf68fc",
+  "license": "GPL-3.0",
+  "path": "src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests"
+ },
+ "cases": [
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/1",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Florence + the Machine",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Florence + the Machine"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/2",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Beyoncé X10",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Beyonce X10"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/3",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Girlfriends' Guide to Divorce",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Girlfriends Guide to Divorce"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/4",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Rule #23: Never Lie to the Kids",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Rule #23 Never Lie to the Kids"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/5",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Anne Hathaway/Florence + The Machine",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Anne Hathaway Florence + The Machine"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/6",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Chris Rock/Prince",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Chris Rock Prince"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/7",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Karma's a B*tch!",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Karmas a B-tch!"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/8",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Ke$ha: My Crazy Beautiful Life",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Ke$ha My Crazy Beautiful Life"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/9",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "$#*! My Dad Says",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "$#-! My Dad Says"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/10",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Free! - Iwatobi Swim Club",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Free! Iwatobi Swim Club"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/11",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Tamara Ecclestone: Billion $$ Girl",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Tamara Ecclestone Billion $$ Girl"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/12",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Marvel's Agents of S.H.I.E.L.D.",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Marvels Agents of S.H.I.E.L.D"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/13",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Castle (2009)",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Castle 2009"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/14",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Law & Order (UK)",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Law and Order UK"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/15",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Is this okay?",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Is this okay"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/16",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "[a] title",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "a title"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/17",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "backslash \\ backlash",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "backslash backlash"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/18",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "I'm the Boss",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Im the Boss"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/19",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "I've Been Caught",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Ive Been Caught"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/20",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "I'm Lost",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Im Lost"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/21",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "That'll Be The Day",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Thatll Be The Day"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/22",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "I'd Rather Be Alone",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Id Rather Be Alone"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/23",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "I Can't Die",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "I Cant Die"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/24",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Won`t Get Fooled Again",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Wont Get Fooled Again"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/25",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Don’t Blink",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Dont Blink"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/26",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "The ` Legend of Kings",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "The Legend of Kings"
+  },
+  {
+   "name": "CleanTitleFixture/should_get_expected_title_back/27",
+   "slot": "file",
+   "template": "{Movie CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Joker: Folie à deux",
+    "release_group": "SonarrTest"
+   },
+   "upstream_result": "Joker Folie a deux"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/1",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Mist"
+   },
+   "upstream_result": "Mist, The"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/2",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "A Place to Call Home"
+   },
+   "upstream_result": "Place to Call Home, A"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/3",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "An Adventure in Space and Time"
+   },
+   "upstream_result": "Adventure in Space and Time, An"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/4",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Flash (2010)"
+   },
+   "upstream_result": "Flash, The 2010"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/5",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "A League Of Their Own (AU)"
+   },
+   "upstream_result": "League Of Their Own, A AU"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/6",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Fixer (ZH) (2015)"
+   },
+   "upstream_result": "Fixer, The ZH 2015"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/7",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Sixth Sense 2 (Thai)"
+   },
+   "upstream_result": "Sixth Sense 2, The Thai"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/8",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Amazing Race (Latin America)"
+   },
+   "upstream_result": "Amazing Race, The Latin America"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/9",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Rat Pack (A&E)"
+   },
+   "upstream_result": "Rat Pack, The AandE"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/10",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Climax: I (Almost) Got Away With It (2016)"
+   },
+   "upstream_result": "Climax I Almost Got Away With It, The 2016"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_get_expected_title_back/11",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest"
+   },
+   "upstream_result": "",
+   "note": "upstream title is null"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_not_change_title/1",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "A"
+   },
+   "upstream_result": "A",
+   "note": "expected value is the input title (Should().Be(title))"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_not_change_title/2",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Anne"
+   },
+   "upstream_result": "Anne",
+   "note": "expected value is the input title (Should().Be(title))"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_not_change_title/3",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Theodore"
+   },
+   "upstream_result": "Theodore",
+   "note": "expected value is the input title (Should().Be(title))"
+  },
+  {
+   "name": "CleanTitleTheFixture/should_not_change_title/4",
+   "slot": "file",
+   "template": "{Movie CleanTitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "3%"
+   },
+   "upstream_result": "3%",
+   "note": "expected value is the input title (Should().Be(title))"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/1",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Mist"
+   },
+   "upstream_result": "Mist, The"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/2",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "A Place to Call Home"
+   },
+   "upstream_result": "Place to Call Home, A"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/3",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "An Adventure in Space and Time"
+   },
+   "upstream_result": "Adventure in Space and Time, An"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/4",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Flash (2010)"
+   },
+   "upstream_result": "Flash, The (2010)"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/5",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "A League Of Their Own (AU)"
+   },
+   "upstream_result": "League Of Their Own, A (AU)"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/6",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Fixer (ZH) (2015)"
+   },
+   "upstream_result": "Fixer, The (ZH) (2015)"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/7",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Sixth Sense 2 (Thai)"
+   },
+   "upstream_result": "Sixth Sense 2, The (Thai)"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/8",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Amazing Race (Latin America)"
+   },
+   "upstream_result": "Amazing Race, The (Latin America)"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/9",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Rat Pack (A&E)"
+   },
+   "upstream_result": "Rat Pack, The (A&E)"
+  },
+  {
+   "name": "TitleTheFixture/should_get_expected_title_back/10",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "The Climax: I (Almost) Got Away With It (2016)"
+   },
+   "upstream_result": "Climax - I (Almost) Got Away With It, The (2016)"
+  },
+  {
+   "name": "TitleTheFixture/should_not_change_title/1",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "A"
+   },
+   "upstream_result": "A",
+   "note": "expected value is the input title (Should().Be(title))"
+  },
+  {
+   "name": "TitleTheFixture/should_not_change_title/2",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Anne"
+   },
+   "upstream_result": "Anne",
+   "note": "expected value is the input title (Should().Be(title))"
+  },
+  {
+   "name": "TitleTheFixture/should_not_change_title/3",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Theodore"
+   },
+   "upstream_result": "Theodore",
+   "note": "expected value is the input title (Should().Be(title))"
+  },
+  {
+   "name": "TitleTheFixture/should_not_change_title/4",
+   "slot": "file",
+   "template": "{Movie TitleThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "3%"
+   },
+   "upstream_result": "3%",
+   "note": "expected value is the input title (Should().Be(title))"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/1",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Badger Collection"
+   },
+   "upstream_result": "Badger Collection, The"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/2",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Mover Collection"
+   },
+   "upstream_result": "Mover Collection, The"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/3",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "A Stupid Collection"
+   },
+   "upstream_result": "Stupid Collection, A"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/4",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "An Astounding Collection"
+   },
+   "upstream_result": "Astounding Collection, An"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/5",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Amazing Animal-Hero Collection (2001)"
+   },
+   "upstream_result": "Amazing Animal-Hero Collection, The (2001)"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/6",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "A Different Movie (AU)"
+   },
+   "upstream_result": "Different Movie, A (AU)"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/7",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Repairer (ZH) (2015)"
+   },
+   "upstream_result": "Repairer, The (ZH) (2015)"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/8",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Eighth Sense 2 (Thai)"
+   },
+   "upstream_result": "Eighth Sense 2, The (Thai)"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/9",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Astonishing Jog (Latin America)"
+   },
+   "upstream_result": "Astonishing Jog, The (Latin America)"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/10",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Hampster Pack (B&F)"
+   },
+   "upstream_result": "Hampster Pack, The (B&F)"
+  },
+  {
+   "name": "CollectionTheFixture/should_get_expected_title_back/11",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Gasm: I (Almost) Got Away With It (1900)"
+   },
+   "upstream_result": "Gasm - I (Almost) Got Away With It, The (1900)"
+  },
+  {
+   "name": "CollectionTheFixture/should_not_change_title/1",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "A"
+   },
+   "upstream_result": "A",
+   "note": "expected value is the input collection (Should().Be(collection))"
+  },
+  {
+   "name": "CollectionTheFixture/should_not_change_title/2",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "Anne"
+   },
+   "upstream_result": "Anne",
+   "note": "expected value is the input collection (Should().Be(collection))"
+  },
+  {
+   "name": "CollectionTheFixture/should_not_change_title/3",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "Theodore"
+   },
+   "upstream_result": "Theodore",
+   "note": "expected value is the input collection (Should().Be(collection))"
+  },
+  {
+   "name": "CollectionTheFixture/should_not_change_title/4",
+   "slot": "file",
+   "template": "{Movie CollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "3%"
+   },
+   "upstream_result": "3%",
+   "note": "expected value is the input collection (Should().Be(collection))"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/1",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Badger's Collection"
+   },
+   "upstream_result": "Badgers Collection, The"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/2",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "@ The Movies Collection"
+   },
+   "upstream_result": "@ The Movies Collection"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/3",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "A Stupid/Idiotic Collection"
+   },
+   "upstream_result": "Stupid Idiotic Collection, A"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/4",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "An Astounding & Amazing Collection"
+   },
+   "upstream_result": "Astounding and Amazing Collection, An"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/5",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Amazing Animal-Hero's Collection (2001)"
+   },
+   "upstream_result": "Amazing Animal-Heros Collection, The 2001"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/6",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "A Different Movië (AU)"
+   },
+   "upstream_result": "Different Movie, A AU"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/7",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Repairër (ZH) (2015)"
+   },
+   "upstream_result": "Repairer, The ZH 2015"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/8",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Eighth Sensë 2 (Thai)"
+   },
+   "upstream_result": "Eighth Sense 2, The Thai"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/9",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Astonishing Jæg (Latin America)"
+   },
+   "upstream_result": "Astonishing Jaeg, The Latin America"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/10",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Hampster Pack (B&F)"
+   },
+   "upstream_result": "Hampster Pack, The BandF"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/11",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "The Gásm: I (Almost) Got Away With It (1900)"
+   },
+   "upstream_result": "Gasm I Almost Got Away With It, The 1900"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_get_expected_title_back/12",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title"
+   },
+   "upstream_result": "",
+   "note": "upstream collection is null"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_not_change_title/1",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "A"
+   },
+   "upstream_result": "A",
+   "note": "expected value is the input collection (Should().Be(collection))"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_not_change_title/2",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "Anne"
+   },
+   "upstream_result": "Anne",
+   "note": "expected value is the input collection (Should().Be(collection))"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_not_change_title/3",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "Theodore"
+   },
+   "upstream_result": "Theodore",
+   "note": "expected value is the input collection (Should().Be(collection))"
+  },
+  {
+   "name": "CleanCollectionTheFixture/should_not_change_title/4",
+   "slot": "file",
+   "template": "{Movie CleanCollectionThe}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie Title",
+    "collection": "3%"
+   },
+   "upstream_result": "3%",
+   "note": "expected value is the input collection (Should().Be(collection))"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/1",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "The Mist"
+   },
+   "upstream_result": "M/The Mist",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/2",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "A"
+   },
+   "upstream_result": "A/A",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/3",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "30 Rock"
+   },
+   "upstream_result": "3/30 Rock",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/4",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "The '80s Greatest"
+   },
+   "upstream_result": "8/The '80s Greatest",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/5",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "좀비버스"
+   },
+   "upstream_result": "좀/좀비버스",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/6",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "¡Mucha Lucha!"
+   },
+   "upstream_result": "M/¡Mucha Lucha!",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/7",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": ".hack"
+   },
+   "upstream_result": "H/hack",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/8",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Ütopya"
+   },
+   "upstream_result": "U/Ütopya",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_get_expected_folder_name_back/9",
+   "slot": "container_folder",
+   "template": "{Movie TitleFirstCharacter}\\{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Æon Flux"
+   },
+   "upstream_result": "A/Æon Flux",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "MovieTitleFirstCharacterFixture/should_be_able_to_use_lower_case_first_character/1",
+   "slot": "container_folder",
+   "template": "{movie titlefirstcharacter}\\{movie title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Westworld"
+   },
+   "upstream_result": "w/westworld",
+   "note": "expected is Path.Combine(parent, child), evaluated by hand with '/' as separator; upstream template separates components with a backslash (upstream splits the pattern on both \\ and /)"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_followed_by_space_with_space_dash_space_by_default/1",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "CSI: Vegas"
+   },
+   "upstream_result": "CSI - Vegas"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_followed_by_space_with_expected_result/smart",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "CSI: Vegas"
+   },
+   "upstream_result": "CSI - Vegas"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_followed_by_space_with_expected_result/dash",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "dash",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "CSI: Vegas"
+   },
+   "upstream_result": "CSI- Vegas"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_followed_by_space_with_expected_result/delete",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "delete",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "CSI: Vegas"
+   },
+   "upstream_result": "CSI Vegas"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_followed_by_space_with_expected_result/space_dash",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "space_dash",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "CSI: Vegas"
+   },
+   "upstream_result": "CSI - Vegas"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_followed_by_space_with_expected_result/space_dash_space",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "space_dash_space",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "CSI: Vegas"
+   },
+   "upstream_result": "CSI - Vegas"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_with_expected_result/smart",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie:Title"
+   },
+   "upstream_result": "Movie-Title"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_with_expected_result/dash",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "dash",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie:Title"
+   },
+   "upstream_result": "Movie-Title"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_with_expected_result/delete",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "delete",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie:Title"
+   },
+   "upstream_result": "MovieTitle"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_with_expected_result/space_dash",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "space_dash",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie:Title"
+   },
+   "upstream_result": "Movie -Title"
+  },
+  {
+   "name": "ColonReplacementFixture/should_replace_colon_with_expected_result/space_dash_space",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "space_dash_space",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Movie:Title"
+   },
+   "upstream_result": "Movie - Title"
+  },
+  {
+   "name": "IdFixture/should_add_imdb_id/1",
+   "slot": "container_folder",
+   "template": "{Movie Title} ({ImdbId})",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "imdb_id": "tt12345",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title (tt12345)",
+   "note": "expected is a C# interpolated string, evaluated by hand"
+  },
+  {
+   "name": "IdFixture/should_add_tmdb_id/1",
+   "slot": "container_folder",
+   "template": "{Movie Title} ({TmdbId})",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "imdb_id": "tt12345",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title (123456)",
+   "note": "expected is a C# interpolated string, evaluated by hand"
+  },
+  {
+   "name": "IdFixture/should_add_imdb_tag/1",
+   "slot": "container_folder",
+   "template": "{Movie Title} {imdb-{ImdbId}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "imdb_id": "tt12345",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title {imdb-tt12345}",
+   "note": "expected is a C# interpolated string, evaluated by hand"
+  },
+  {
+   "name": "IdFixture/should_skip_imdb_tag_if_null/1",
+   "slot": "container_folder",
+   "template": "{Movie Title} {imdb-{ImdbId}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title",
+   "note": "upstream ImdbId is null"
+  },
+  {
+   "name": "IdFixture/should_skip_imdb_tag_if_null/2",
+   "slot": "container_folder",
+   "template": "{Movie Title} {imdbid-{ImdbId}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title",
+   "note": "upstream ImdbId is null"
+  },
+  {
+   "name": "IdFixture/should_skip_imdb_tag_if_null/3",
+   "slot": "container_folder",
+   "template": "{Movie Title} {{imdb-{ImdbId}}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title",
+   "note": "upstream ImdbId is null"
+  },
+  {
+   "name": "IdFixture/should_skip_imdb_tag_if_null/4",
+   "slot": "container_folder",
+   "template": "{Movie Title} {{imdbid-{ImdbId}}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title",
+   "note": "upstream ImdbId is null"
+  },
+  {
+   "name": "IdFixture/should_handle_imdb_tag_curly_brackets/1",
+   "slot": "container_folder",
+   "template": "{Movie Title} {{imdb-{ImdbId}}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "imdb_id": "tt12345",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title {{imdb-tt12345}}",
+   "note": "expected is a C# interpolated string, evaluated by hand"
+  },
+  {
+   "name": "IdFixture/should_handle_tmdb_tag_curly_brackets/1",
+   "slot": "container_folder",
+   "template": "{Movie Title} {{tmdb-{TmdbId}}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "imdb_id": "tt12345",
+    "tmdb_id": 123456
+   },
+   "upstream_result": "Movie Title {{tmdb-123456}}",
+   "note": "expected is a C# interpolated string, evaluated by hand"
+  },
+  {
+   "name": "EditionTagsFixture/should_add_edition_tag/1",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Uncut"
+   },
+   "upstream_result": "Movie Title [Uncut]"
+  },
+  {
+   "name": "EditionTagsFixture/should_conditional_hide_edition_tags/1",
+   "slot": "file",
+   "template": "{Movie Title} {Edition Tags}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest"
+   },
+   "upstream_result": "Movie Title",
+   "note": "upstream Edition is \"\""
+  },
+  {
+   "name": "EditionTagsFixture/should_conditional_hide_edition_tags/2",
+   "slot": "file",
+   "template": "{Movie Title} {{Edition Tags}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest"
+   },
+   "upstream_result": "Movie Title",
+   "note": "upstream Edition is \"\""
+  },
+  {
+   "name": "EditionTagsFixture/should_conditional_hide_edition_tags/3",
+   "slot": "file",
+   "template": "{Movie Title} {edition-{Edition Tags}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest"
+   },
+   "upstream_result": "Movie Title",
+   "note": "upstream Edition is \"\""
+  },
+  {
+   "name": "EditionTagsFixture/should_conditional_hide_edition_tags/4",
+   "slot": "file",
+   "template": "{Movie Title} {{edition-{Edition Tags}}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest"
+   },
+   "upstream_result": "Movie Title",
+   "note": "upstream Edition is \"\""
+  },
+  {
+   "name": "EditionTagsFixture/should_handle_edition_curly_brackets/1",
+   "slot": "file",
+   "template": "{Movie Title} {{Edition Tags}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Uncut"
+   },
+   "upstream_result": "Movie Title {Uncut}"
+  },
+  {
+   "name": "EditionTagsFixture/should_handle_edition_tag_curly_brackets/1",
+   "slot": "file",
+   "template": "{Movie Title} {{edition-{Edition Tags}}}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Uncut"
+   },
+   "upstream_result": "Movie Title {{edition-Uncut}}"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/1",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "1st anniversary edition"
+   },
+   "upstream_result": "Movie Title [1st Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/2",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "2nd Anniversary edition"
+   },
+   "upstream_result": "Movie Title [2nd Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/3",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "3rd anniversary Edition"
+   },
+   "upstream_result": "Movie Title [3rd Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/4",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "4th anNiverSary eDitIOn"
+   },
+   "upstream_result": "Movie Title [4th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/5",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "5th anniversary edition"
+   },
+   "upstream_result": "Movie Title [5th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/6",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "6th anNiverSary EDITION"
+   },
+   "upstream_result": "Movie Title [6th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/7",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "7TH anniversary edition"
+   },
+   "upstream_result": "Movie Title [7th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/8",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "8Th anniversary edition"
+   },
+   "upstream_result": "Movie Title [8th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/9",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "9tH anniversary edition"
+   },
+   "upstream_result": "Movie Title [9th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/10",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10th anniversary edition"
+   },
+   "upstream_result": "Movie Title [10th anniversary edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/11",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10TH anniversary edition"
+   },
+   "upstream_result": "Movie Title [10th anniversary edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/12",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10Th anniversary edition"
+   },
+   "upstream_result": "Movie Title [10th anniversary edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/13",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10th anniversary edition"
+   },
+   "upstream_result": "Movie Title [10th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/14",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10TH anniversary edition"
+   },
+   "upstream_result": "Movie Title [10th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/15",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10Th anniversary edition"
+   },
+   "upstream_result": "Movie Title [10th Anniversary Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/16",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10th anniversary edition"
+   },
+   "upstream_result": "Movie Title [10TH ANNIVERSARY EDITION]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/17",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10TH anniversary edition"
+   },
+   "upstream_result": "Movie Title [10TH ANNIVERSARY EDITION]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/18",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "10Th anniversary edition"
+   },
+   "upstream_result": "Movie Title [10TH ANNIVERSARY EDITION]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/19",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "35mm edition"
+   },
+   "upstream_result": "Movie Title [35mm edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/20",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "35MM EDITION"
+   },
+   "upstream_result": "Movie Title [35mm edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/21",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "35mm edition"
+   },
+   "upstream_result": "Movie Title [35mm Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/22",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "35MM EDITION"
+   },
+   "upstream_result": "Movie Title [35mm Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/23",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "35mm edition"
+   },
+   "upstream_result": "Movie Title [35MM EDITION]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_lowercase_ordinals/24",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "35MM EDITION"
+   },
+   "upstream_result": "Movie Title [35MM EDITION]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/1",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "imax"
+   },
+   "upstream_result": "Movie Title [imax]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/2",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "IMAX"
+   },
+   "upstream_result": "Movie Title [imax]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/3",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Imax"
+   },
+   "upstream_result": "Movie Title [imax]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/4",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "imax"
+   },
+   "upstream_result": "Movie Title [IMAX]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/5",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "IMAX"
+   },
+   "upstream_result": "Movie Title [IMAX]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/6",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Imax"
+   },
+   "upstream_result": "Movie Title [IMAX]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/7",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "imax"
+   },
+   "upstream_result": "Movie Title [IMAX]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/8",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "IMAX"
+   },
+   "upstream_result": "Movie Title [IMAX]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/9",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Imax"
+   },
+   "upstream_result": "Movie Title [IMAX]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/10",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "imax edition"
+   },
+   "upstream_result": "Movie Title [imax edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/11",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "imax edition"
+   },
+   "upstream_result": "Movie Title [IMAX Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/12",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Imax edition"
+   },
+   "upstream_result": "Movie Title [IMAX EDITION]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/13",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "imax version"
+   },
+   "upstream_result": "Movie Title [IMAX Version]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/14",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "IMAX-edition"
+   },
+   "upstream_result": "Movie Title [IMAX-Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/15",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "IMAX_edition"
+   },
+   "upstream_result": "Movie Title [IMAX_Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/16",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "IMAX.eDiTioN"
+   },
+   "upstream_result": "Movie Title [IMAX.Edition]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/17",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "IMAX ed."
+   },
+   "upstream_result": "Movie Title [imax ed.]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/18",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "IMAX ed."
+   },
+   "upstream_result": "Movie Title [IMAX Ed.]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/19",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Imax-ed."
+   },
+   "upstream_result": "Movie Title [IMAX-Ed.]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/20",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "imax.Ed"
+   },
+   "upstream_result": "Movie Title [IMAX.Ed]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/21",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Imax_ed"
+   },
+   "upstream_result": "Movie Title [IMAX_Ed]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/22",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "3d"
+   },
+   "upstream_result": "Movie Title [3d]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/23",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "3D"
+   },
+   "upstream_result": "Movie Title [3d]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/24",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "3d"
+   },
+   "upstream_result": "Movie Title [3D]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/25",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "3D"
+   },
+   "upstream_result": "Movie Title [3D]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/26",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "3d"
+   },
+   "upstream_result": "Movie Title [3D]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/27",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "3D"
+   },
+   "upstream_result": "Movie Title [3D]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/28",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "hdr"
+   },
+   "upstream_result": "Movie Title [hdr]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/29",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "HDR"
+   },
+   "upstream_result": "Movie Title [hdr]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/30",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Hdr"
+   },
+   "upstream_result": "Movie Title [hdr]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/31",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "hdr"
+   },
+   "upstream_result": "Movie Title [HDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/32",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "HDR"
+   },
+   "upstream_result": "Movie Title [HDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/33",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Hdr"
+   },
+   "upstream_result": "Movie Title [HDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/34",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "hdr"
+   },
+   "upstream_result": "Movie Title [HDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/35",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "HDR"
+   },
+   "upstream_result": "Movie Title [HDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/36",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Hdr"
+   },
+   "upstream_result": "Movie Title [HDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/37",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "dv"
+   },
+   "upstream_result": "Movie Title [dv]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/38",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "DV"
+   },
+   "upstream_result": "Movie Title [dv]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/39",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Dv"
+   },
+   "upstream_result": "Movie Title [dv]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/40",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "dv"
+   },
+   "upstream_result": "Movie Title [DV]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/41",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "DV"
+   },
+   "upstream_result": "Movie Title [DV]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/42",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Dv"
+   },
+   "upstream_result": "Movie Title [DV]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/43",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "dv"
+   },
+   "upstream_result": "Movie Title [DV]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/44",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "DV"
+   },
+   "upstream_result": "Movie Title [DV]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/45",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Dv"
+   },
+   "upstream_result": "Movie Title [DV]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/46",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "sdr"
+   },
+   "upstream_result": "Movie Title [sdr]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/47",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "SDR"
+   },
+   "upstream_result": "Movie Title [sdr]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/48",
+   "slot": "file",
+   "template": "{Movie Title} [{edition tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Sdr"
+   },
+   "upstream_result": "Movie Title [sdr]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/49",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "sdr"
+   },
+   "upstream_result": "Movie Title [SDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/50",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "SDR"
+   },
+   "upstream_result": "Movie Title [SDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/51",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Sdr"
+   },
+   "upstream_result": "Movie Title [SDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/52",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "sdr"
+   },
+   "upstream_result": "Movie Title [SDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/53",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "SDR"
+   },
+   "upstream_result": "Movie Title [SDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/54",
+   "slot": "file",
+   "template": "{Movie Title} [{EDITION TAGS}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "Sdr"
+   },
+   "upstream_result": "Movie Title [SDR]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/55",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "THEATRICAL"
+   },
+   "upstream_result": "Movie Title [Theatrical]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "EditionTagsFixture/should_always_uppercase_special_strings/56",
+   "slot": "file",
+   "template": "{Movie Title} [{Edition Tags}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Movie Title",
+    "release_group": "RadarrTest",
+    "edition_tags": "director's CUt"
+   },
+   "upstream_result": "Movie Title [Director's Cut]",
+   "note": "upstream title-cases the edition (edition_tags is the raw upstream input; ordinals/mm lower-cased, IMAX/3D/SDR/HDR/DV upper-cased, then token-case applied)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_formats/1",
+   "slot": "file",
+   "template": "{Custom Formats}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "INTERNAL AMZN NAME WITH SPACES",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_formats_with_no_custom_formats/1",
+   "slot": "file",
+   "template": "{Custom Formats}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park"
+   },
+   "upstream_result": "",
+   "note": "upstream passes an empty custom format list"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_formats_with_filtered_names/1",
+   "slot": "file",
+   "template": "{Custom Formats:-INTERNAL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "AMZN NAME WITH SPACES",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_formats_with_filtered_names/2",
+   "slot": "file",
+   "template": "{Custom Formats:-NAME WITH SPACES}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "INTERNAL AMZN",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_formats_with_filtered_names/3",
+   "slot": "file",
+   "template": "{Custom Formats:-INTERNAL,NAME WITH SPACES}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "AMZN",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_formats_with_filtered_names/4",
+   "slot": "file",
+   "template": "{Custom Formats:INTERNAL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "INTERNAL",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_formats_with_filtered_names/5",
+   "slot": "file",
+   "template": "{Custom Formats:NAME WITH SPACES}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "NAME WITH SPACES",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_formats_with_filtered_names/6",
+   "slot": "file",
+   "template": "{Custom Formats:INTERNAL,NAME WITH SPACES}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "INTERNAL NAME WITH SPACES",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_not_replace_custom_formats_due_to_invalid_token/1",
+   "slot": "file",
+   "template": "{Custom Formats:-}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "{Custom Formats:-}",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted); token does not match upstream token regex and is left verbatim"
+  },
+  {
+   "name": "CustomFormatsFixture/should_not_replace_custom_formats_due_to_invalid_token/2",
+   "slot": "file",
+   "template": "{Custom Formats:}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "{Custom Formats:}",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted); token does not match upstream token regex and is left verbatim"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format/1",
+   "slot": "file",
+   "template": "{Custom Format}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format/2",
+   "slot": "file",
+   "template": "{Custom Format:INTERNAL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "INTERNAL",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format/3",
+   "slot": "file",
+   "template": "{Custom Format:AMZN}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "AMZN",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format/4",
+   "slot": "file",
+   "template": "{Custom Format:NAME WITH SPACES}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "NAME WITH SPACES",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format/5",
+   "slot": "file",
+   "template": "{Custom Format:DOESNOTEXIST}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format/6",
+   "slot": "file",
+   "template": "{Custom Format:INTERNAL} - {Custom Format:AMZN}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "INTERNAL - AMZN",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format/7",
+   "slot": "file",
+   "template": "{Custom Format:AMZN} - {Custom Format:INTERNAL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "custom_formats": [
+     "INTERNAL",
+     "AMZN",
+     "NAME WITH SPACES"
+    ]
+   },
+   "upstream_result": "AMZN - INTERNAL",
+   "note": "upstream list also holds NotIncludedFormat with IncludeCustomFormatWhenRenaming=false (omitted)"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format_with_no_custom_formats/1",
+   "slot": "file",
+   "template": "{Custom Format}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park"
+   },
+   "upstream_result": "",
+   "note": "upstream passes an empty custom format list"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format_with_no_custom_formats/2",
+   "slot": "file",
+   "template": "{Custom Format:INTERNAL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park"
+   },
+   "upstream_result": "",
+   "note": "upstream passes an empty custom format list"
+  },
+  {
+   "name": "CustomFormatsFixture/should_replace_custom_format_with_no_custom_formats/3",
+   "slot": "file",
+   "template": "{Custom Format:AMZN}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park"
+   },
+   "upstream_result": "",
+   "note": "upstream passes an empty custom format list"
+  },
+  {
+   "name": "ReservedDeviceNameFixture/should_replace_reserved_device_name_in_movies_folder/1",
+   "slot": "container_folder",
+   "template": "{Movie.Title} ({Release Year})",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Con Game",
+    "year": 2021
+   },
+   "upstream_result": "Con_Game (2021)"
+  },
+  {
+   "name": "ReservedDeviceNameFixture/should_replace_reserved_device_name_in_movies_folder/2",
+   "slot": "container_folder",
+   "template": "{Movie.Title} ({Release Year})",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "Com1 Sat",
+    "year": 2021
+   },
+   "upstream_result": "Com1_Sat (2021)"
+  },
+  {
+   "name": "ReservedDeviceNameFixture/should_replace_reserved_device_name_in_file_name/1",
+   "slot": "file",
+   "template": "{Movie.Title} ({Release Year})",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Con Game",
+    "year": 2021
+   },
+   "upstream_result": "Con_Game (2021)"
+  },
+  {
+   "name": "ReservedDeviceNameFixture/should_replace_reserved_device_name_in_file_name/2",
+   "slot": "file",
+   "template": "{Movie.Title} ({Release Year})",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Com1 Sat",
+    "year": 2021
+   },
+   "upstream_result": "Com1_Sat (2021)"
+  },
+  {
+   "name": "TruncatedMovieTitleFixture/should_truncate_series_title/1",
+   "slot": "container_folder",
+   "template": "{Movie Title:16}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "The Fantastic Life of Mr. Sisko"
+   },
+   "upstream_result": "The Fantastic..."
+  },
+  {
+   "name": "TruncatedMovieTitleFixture/should_truncate_series_title/2",
+   "slot": "container_folder",
+   "template": "{Movie TitleThe:17}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "The Fantastic Life of Mr. Sisko"
+   },
+   "upstream_result": "Fantastic Life..."
+  },
+  {
+   "name": "TruncatedMovieTitleFixture/should_truncate_series_title/3",
+   "slot": "container_folder",
+   "template": "{Movie CleanTitle:-13}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "The Fantastic Life of Mr. Sisko"
+   },
+   "upstream_result": "...Mr. Sisko"
+  },
+  {
+   "name": "TruncatedReleaseGroupFixture/should_truncate_from_beginning/1",
+   "slot": "file",
+   "template": "{Movie Title} ({Release Year}) {Quality Full}-{ReleaseGroup:12}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "The Fantastic Life of Mr. Sisko",
+    "year": 2024,
+    "quality_title": "Bluray-1080p",
+    "release_group": "IWishIWasALittleBitTallerIWishIWasABallerIWishIHadAGirlWhoLookedGoodIWouldCallHerIWishIHadARabbitInAHatWithABatAndASixFourImpala"
+   },
+   "upstream_result": "The Fantastic Life of Mr. Sisko (2024) Bluray-1080p-IWishIWas...",
+   "note": "upstream also asserts result.Length <= 255"
+  },
+  {
+   "name": "TruncatedReleaseGroupFixture/should_truncate_from_from_end/1",
+   "slot": "file",
+   "template": "{Movie Title} ({Release Year}) {Quality Full}-{ReleaseGroup:-17}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "title": "The Fantastic Life of Mr. Sisko",
+    "year": 2024,
+    "quality_title": "Bluray-1080p",
+    "release_group": "IWishIWasALittleBitTallerIWishIWasABallerIWishIHadAGirlWhoLookedGoodIWouldCallHerIWishIHadARabbitInAHatWithABatAndASixFourImpala"
+   },
+   "upstream_result": "The Fantastic Life of Mr. Sisko (2024) Bluray-1080p-...ASixFourImpala",
+   "note": "upstream also asserts result.Length <= 255"
+  },
+  {
+   "name": "OriginalTitleFixture/should_not_recursively_include_current_filename/1",
+   "slot": "file",
+   "template": "{Movie Title} {[Original Title]}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "My Movie",
+    "original_filename": "My Movie"
+   },
+   "upstream_result": "My Movie",
+   "note": "no SceneName; with more than one token upstream yields an empty original filename"
+  },
+  {
+   "name": "OriginalTitleFixture/should_include_original_title_if_not_current_file_name/1",
+   "slot": "file",
+   "template": "{Movie Title} {[Original Title]}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "My Movie",
+    "original_release_title": "my.movie.2008",
+    "original_filename": "My Movie"
+   },
+   "upstream_result": "My Movie [my.movie.2008]"
+  },
+  {
+   "name": "OriginalTitleFixture/should_include_current_filename_if_not_including_multiple_naming_tokens/1",
+   "slot": "file",
+   "template": "{Original Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "My Movie",
+    "original_filename": "My Movie"
+   },
+   "upstream_result": "My Movie",
+   "note": "no SceneName; single-token pattern falls back to the current filename"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_Movie_space_Title/1",
+   "slot": "file",
+   "template": "{Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_Movie_underscore_Title/1",
+   "slot": "file",
+   "template": "{Movie_Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South_Park"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_Movie_dot_Title/1",
+   "slot": "file",
+   "template": "{Movie.Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South.Park"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_Movie_dash_Title/1",
+   "slot": "file",
+   "template": "{Movie-Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South-Park"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_MOVIE_TITLE_with_all_caps/1",
+   "slot": "file",
+   "template": "{MOVIE TITLE}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "SOUTH PARK"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_MOVIE_TITLE_with_random_casing_should_keep_original_casing/1",
+   "slot": "file",
+   "template": "{mOvIe-tItLE}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South-Park",
+   "note": "expected is _movie.Title.Replace(' ', '-'), evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_movie_title_with_all_lower_case/1",
+   "slot": "file",
+   "template": "{movie title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "south park"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_translated_movie_title_with_base_title_if_invalid_code/1",
+   "slot": "file",
+   "template": "{Movie Title:JP}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park",
+   "note": "upstream language-code argument ({Movie Title:<lang>}); Setup mocks only German and French translations, so this case yields the base title; a consumer without translation support may treat the argument differently"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_translated_movie_title_with_base_title_if_no_translation_exists/1",
+   "slot": "file",
+   "template": "{Movie Title:JA}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park",
+   "note": "upstream language-code argument ({Movie Title:<lang>}); Setup mocks only German and French translations, so this case yields the base title; a consumer without translation support may treat the argument differently"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_translated_movie_title_with_original_if_no_translation_or_fallback_exists/1",
+   "slot": "file",
+   "template": "{Movie Title:JP|CN}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park",
+   "note": "upstream language-code argument ({Movie Title:<lang>}); Setup mocks only German and French translations, so this case yields the base title; a consumer without translation support may treat the argument differently"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_cleanup_Movie_Title/1",
+   "slot": "file",
+   "template": "{Movie.CleanTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park (1997)",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South.Park.1997"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_movie_original_title/1",
+   "slot": "file",
+   "template": "{Movie OriginalTitle}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South of the Park"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_movie_certification/1",
+   "slot": "file",
+   "template": "{Movie Certification}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "certification": "R"
+   },
+   "upstream_result": "R"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_movie_collection/1",
+   "slot": "file",
+   "template": "{Movie Collection}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "collection": "South Part Collection"
+   },
+   "upstream_result": "South Part Collection"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_be_empty_for_null_collection/1",
+   "slot": "file",
+   "template": "{Movie Collection}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "",
+   "note": "upstream asserts Should().BeEmpty()"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_quality_title/1",
+   "slot": "file",
+   "template": "{Quality Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_quality_proper_with_proper/1",
+   "slot": "file",
+   "template": "{Quality Proper}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "quality_proper": true
+   },
+   "upstream_result": "Proper"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_quality_real_with_real/1",
+   "slot": "file",
+   "template": "{Quality Real}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "quality_real": true
+   },
+   "upstream_result": "REAL"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_all_contents_in_pattern/1",
+   "slot": "file",
+   "template": "{Movie Title} [{Quality Title}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park [HDTV-720p]"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_should_replace_release_group/1",
+   "slot": "file",
+   "template": "{Release Group}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "RadarrTest",
+   "note": "expected is _movieFile.ReleaseGroup, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_be_able_to_use_original_title/1",
+   "slot": "file",
+   "template": "{Movie Title} - {Original Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "30 Rock",
+    "original_title": "South of the Park",
+    "original_release_title": "30.Rock.S01E01.xvid-LOL",
+    "original_filename": "30 Rock - S01E01 - Test"
+   },
+   "upstream_result": "30 Rock - 30.Rock.S01E01.xvid-LOL"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_include_affixes_if_value_not_empty/1",
+   "slot": "file",
+   "template": "{Movie.Title}.{_Quality.Title_}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South.Park._HDTV-720p"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_mediainfo_properly/1",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_languages": [
+      "EN",
+      "ES"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS[EN+ES].[EN+ES+IT]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); no audio channel count set upstream"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/1-nob",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "NB"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[NB]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"nob\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/2-swe",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "SV"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[SV]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"swe\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/3-zho",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "ZH"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[ZH]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"zho\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/4-chi",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "ZH"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[ZH]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"chi\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/5-fre",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "FR"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[FR]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"fre\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/6-rum",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "RO"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[RO]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"rum\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/7-per",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "FA"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[FA]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"per\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/8-ger",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[DE]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"ger\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/9-gsw",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[DE]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"gsw\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/10-cze",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "CS"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[CS]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"cze\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/11-ice",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "IS"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[IS]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"ice\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/12-dut",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "NL"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[NL]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"dut\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/13-nor",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "NO"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[NO]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"nor\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/14-khk",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "MN"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[MN]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"khk\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/15-mvf",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "MN"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[MN]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"mvf\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/16-geo",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "KA"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[KA]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"geo\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_languagecodes_properly/17-kat",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "KA"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[KA]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); expected is an interpolated string, evaluated by hand; upstream raw subtitle language is \"kat\" (the language conversion itself is not exercised by this case); Channels=6 formats as \"6.0\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_exclude_english_in_mediainfo_audio_language/1",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.FULL}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "South.Park.H264.DTS.[EN+ES+IT]",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); no audio channel count set upstream"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_mediainfo_3d_properly/1",
+   "slot": "file",
+   "template": "{Movie.Title}.{MEDIAINFO.3D}.{MediaInfo.Simple}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "audio_codec": "DTS",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ],
+     "three_d": "3D"
+    }
+   },
+   "upstream_result": "South.Park.3D.h264.DTS",
+   "note": "media_info is the hand-formatted form of upstream raw mediainfo (VideoFormat h264 -> h264, audio Format dts -> DTS, ISO 639-2 languages -> upper-case two-letter codes); VideoMultiViewCount=2 -> 3D"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_remove_duplicate_non_word_characters/1",
+   "slot": "file",
+   "template": "{Movie.Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "Venture Bros.",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "Venture.Bros"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_use_existing_filename_when_scene_name_is_not_available/1",
+   "slot": "file",
+   "template": "{Original Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "original_filename": "existing.file"
+   },
+   "upstream_result": "existing.file",
+   "note": "upstream RelativePath is \"existing.file.mkv\"; expected is Path.GetFileNameWithoutExtension(RelativePath), evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_be_able_to_use_only_original_title/1",
+   "slot": "file",
+   "template": "{Original Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "30 Rock",
+    "original_title": "South of the Park",
+    "original_release_title": "30.Rock.S01E01.xvid-LOL",
+    "original_filename": "30 Rock - S01E01 - Test"
+   },
+   "upstream_result": "30.Rock.S01E01.xvid-LOL"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_not_include_quality_proper_when_release_is_not_a_proper/1",
+   "slot": "file",
+   "template": "{Quality Title} {Quality Proper}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_wrap_proper_in_square_brackets/1",
+   "slot": "file",
+   "template": "{Movie Title} [{Quality Title}] {[Quality Proper]}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "quality_proper": true
+   },
+   "upstream_result": "South Park [HDTV-720p] [Proper]"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_not_wrap_proper_in_square_brackets_when_not_a_proper/1",
+   "slot": "file",
+   "template": "{Movie Title} [{Quality Title}] {[Quality Proper]}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park [HDTV-720p]"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_quality_full_with_quality_title_only_when_not_a_proper/1",
+   "slot": "file",
+   "template": "{Movie Title} [{Quality Full}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park [HDTV-720p]"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_quality_full_with_quality_title_and_proper_only_when_a_proper/1",
+   "slot": "file",
+   "template": "{Movie Title} [{Quality Full}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "quality_proper": true
+   },
+   "upstream_result": "South Park [HDTV-720p Proper]"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_quality_full_with_quality_title_and_real_when_a_real/1",
+   "slot": "file",
+   "template": "{Movie Title} [{Quality Full}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "quality_real": true
+   },
+   "upstream_result": "South Park [HDTV-720p REAL]"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_trim_extra_separators_from_end_when_quality_proper_is_not_included/space",
+   "slot": "file",
+   "template": "{Quality Title} {Quality Proper}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p",
+   "note": "template built with string.Format, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_trim_extra_separators_from_end_when_quality_proper_is_not_included/dash",
+   "slot": "file",
+   "template": "{Quality-Title}-{Quality-Proper}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p",
+   "note": "template built with string.Format, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_trim_extra_separators_from_end_when_quality_proper_is_not_included/dot",
+   "slot": "file",
+   "template": "{Quality.Title}.{Quality.Proper}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p",
+   "note": "template built with string.Format, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_trim_extra_separators_from_end_when_quality_proper_is_not_included/underscore",
+   "slot": "file",
+   "template": "{Quality_Title}_{Quality_Proper}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p",
+   "note": "template built with string.Format, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_trim_extra_separators_from_middle_when_quality_proper_is_not_included/space",
+   "slot": "file",
+   "template": "{Quality Title} {Quality Proper} {Movie Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p South Park",
+   "note": "template and expected built with string.Format, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_trim_extra_separators_from_middle_when_quality_proper_is_not_included/dash",
+   "slot": "file",
+   "template": "{Quality-Title}-{Quality-Proper}-{Movie-Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p-South-Park",
+   "note": "template and expected built with string.Format, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_trim_extra_separators_from_middle_when_quality_proper_is_not_included/dot",
+   "slot": "file",
+   "template": "{Quality.Title}.{Quality.Proper}.{Movie.Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p.South.Park",
+   "note": "template and expected built with string.Format, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_trim_extra_separators_from_middle_when_quality_proper_is_not_included/underscore",
+   "slot": "file",
+   "template": "{Quality_Title}_{Quality_Proper}_{Movie_Title}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "HDTV-720p_South_Park",
+   "note": "template and expected built with string.Format, evaluated by hand"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_all_tokens_for_different_cultures/en-US",
+   "slot": "file",
+   "template": "{Movie CleanTitle} ({Release Year}) [{Quality Title}] [tmdb-{TmdbId}] [{MediaInfo AudioCodec}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "tmdb_id": 124578,
+    "year": 2020,
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "South Park (2020) [HDTV-720p] [tmdb-124578] [DTS]",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream runs this row with thread culture en-US (culture is not expressible; result is culture-independent)"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_all_tokens_for_different_cultures/fr-FR",
+   "slot": "file",
+   "template": "{Movie CleanTitle} ({Release Year}) [{Quality Title}] [tmdb-{TmdbId}] [{MediaInfo AudioCodec}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "tmdb_id": 124578,
+    "year": 2020,
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "South Park (2020) [HDTV-720p] [tmdb-124578] [DTS]",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream runs this row with thread culture fr-FR (culture is not expressible; result is culture-independent)"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_all_tokens_for_different_cultures/az",
+   "slot": "file",
+   "template": "{Movie CleanTitle} ({Release Year}) [{Quality Title}] [tmdb-{TmdbId}] [{MediaInfo AudioCodec}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "tmdb_id": 124578,
+    "year": 2020,
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "South Park (2020) [HDTV-720p] [tmdb-124578] [DTS]",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream runs this row with thread culture az (culture is not expressible; result is culture-independent)"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_replace_all_tokens_for_different_cultures/tr-TR",
+   "slot": "file",
+   "template": "{Movie CleanTitle} ({Release Year}) [{Quality Title}] [tmdb-{TmdbId}] [{MediaInfo AudioCodec}]",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "tmdb_id": 124578,
+    "year": 2020,
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "South Park (2020) [HDTV-720p] [tmdb-124578] [DTS]",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream runs this row with thread culture tr-TR (culture is not expressible; result is culture-independent)"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_be_able_to_use_original_filename_only/1",
+   "slot": "file",
+   "template": "{Original Filename}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "30 Rock",
+    "original_title": "South of the Park",
+    "original_release_title": "30.Rock.S01E01.xvid-LOL",
+    "original_filename": "30 Rock - S01E01 - Test"
+   },
+   "upstream_result": "30 Rock - S01E01 - Test"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_use_Radarr_as_release_group_when_not_available/1",
+   "slot": "file",
+   "template": "{Release Group}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "Radarr",
+   "note": "upstream ReleaseGroup is null; upstream substitutes the literal default \"Radarr\""
+  },
+  {
+   "name": "FileNameBuilderFixture/should_not_use_Radarr_as_release_group_if_pattern_has_separator/1",
+   "slot": "file",
+   "template": "{Movie Title}{-Release Group}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park",
+   "note": "upstream ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_not_use_Radarr_as_release_group_if_pattern_has_separator/2",
+   "slot": "file",
+   "template": "{Movie Title}{ Release Group}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park",
+   "note": "upstream ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_not_use_Radarr_as_release_group_if_pattern_has_separator/3",
+   "slot": "file",
+   "template": "{Movie Title}{ [Release Group]}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "South Park",
+   "note": "upstream ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_use_existing_casing_for_release_group/0SEC",
+   "slot": "file",
+   "template": "{Release Group}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "0SEC",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "0SEC",
+   "note": "expected is the input release group"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_use_existing_casing_for_release_group/2HD",
+   "slot": "file",
+   "template": "{Release Group}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "2HD",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "2HD",
+   "note": "expected is the input release group"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_use_existing_casing_for_release_group/IMMERSE",
+   "slot": "file",
+   "template": "{Release Group}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "IMMERSE",
+    "title": "South Park",
+    "original_title": "South of the Park"
+   },
+   "upstream_result": "IMMERSE",
+   "note": "expected is the input release group"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_audio_languages/1-eng",
+   "slot": "file",
+   "template": "{MediaInfo AudioLanguages}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream audio languages \"eng\"; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_audio_languages/2-eng+deu",
+   "slot": "file",
+   "template": "{MediaInfo AudioLanguages}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN",
+      "DE"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "[EN+DE]",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream audio languages \"eng/deu\"; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_audio_languages_all/1-eng",
+   "slot": "file",
+   "template": "{MediaInfo AudioLanguagesAll}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "[EN]",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream audio languages \"eng\"; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_audio_languages_all/2-eng+deu",
+   "slot": "file",
+   "template": "{MediaInfo AudioLanguagesAll}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN",
+      "DE"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "[EN+DE]",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream audio languages \"eng/deu\"; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/1",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[EN+DE]End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/2",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "NL",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[EN+NL+DE]End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/nld/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/3",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages:DE}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[DE]End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/4",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages:EN+NL}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "NL",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[EN+NL]End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/nld/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/5",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages:NL+EN}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "NL",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[NL+EN]End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/nld/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/6",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages:-NL}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "NL",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[EN+DE]End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/nld/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/7",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages:DE+}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "NL",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[DE+-]End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/nld/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/8",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages:DE+NO.}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "NL",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[DE].End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/nld/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_format_subtitle_languages_all/9",
+   "slot": "file",
+   "template": "{MediaInfo SubtitleLanguages:-EN-}End",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "NL",
+      "DE"
+     ]
+    }
+   },
+   "upstream_result": "[NL+DE]-End",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream subtitles \"eng/nld/deu\"; template and expected are string concatenations, evaluated by hand; ReleaseGroup is null"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_include_hdr_for_mediainfo_videodynamicrange_with_valid_properties/None",
+   "slot": "file",
+   "template": "{Movie.Title}.{MediaInfo VideoDynamicRange}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ]
+    }
+   },
+   "upstream_result": "South.Park",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream HdrFormat.None; video_dynamic_range_type derived by hand from MediaInfoFormatter.FormatVideoDynamicRangeType (not asserted by this test)"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_include_hdr_for_mediainfo_videodynamicrange_with_valid_properties/Hlg10",
+   "slot": "file",
+   "template": "{Movie.Title}.{MediaInfo VideoDynamicRange}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ],
+     "video_dynamic_range": "HDR",
+     "video_dynamic_range_type": "HLG"
+    }
+   },
+   "upstream_result": "South.Park.HDR",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream HdrFormat.Hlg10; video_dynamic_range_type derived by hand from MediaInfoFormatter.FormatVideoDynamicRangeType (not asserted by this test)"
+  },
+  {
+   "name": "FileNameBuilderFixture/should_include_hdr_for_mediainfo_videodynamicrange_with_valid_properties/Hdr10",
+   "slot": "file",
+   "template": "{Movie.Title}.{MediaInfo VideoDynamicRange}",
+   "options": {
+    "colon": "smart",
+    "illegal": "replace"
+   },
+   "movie": {
+    "quality_title": "HDTV-720p",
+    "release_group": "RadarrTest",
+    "title": "South Park",
+    "original_title": "South of the Park",
+    "media_info": {
+     "video_codec": "h264",
+     "video_bit_depth": 8,
+     "audio_codec": "DTS",
+     "audio_channels": "6.0",
+     "audio_languages": [
+      "EN"
+     ],
+     "subtitle_languages": [
+      "EN",
+      "ES",
+      "IT"
+     ],
+     "video_dynamic_range": "HDR",
+     "video_dynamic_range_type": "HDR10"
+    }
+   },
+   "upstream_result": "South.Park.HDR",
+   "note": "media_info is the hand-formatted form of GivenMediaInfoModel defaults (h264, dts, Channels=6 -> \"6.0\", bit depth 8, HdrFormat.None, audio eng, subtitles eng/spa/ita) with the stated overrides; upstream HdrFormat.Hdr10; video_dynamic_range_type derived by hand from MediaInfoFormatter.FormatVideoDynamicRangeType (not asserted by this test)"
+  }
+ ],
+ "skipped": [
+  {
+   "test": "OriginalTitleFixture/should_include_current_filename_if_not_renaming_files",
+   "reason": "RenameMovies=false behaviour (returns SceneName without applying a template)"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_replace_translated_movie_title",
+   "reason": "movie translations ({Movie Title:<lang>}): expected value is a translated title (German/French translations mocked in Setup), not expressible with the fixture fields"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_replace_translated_movie_title_with_fallback_if_no_translation_exists",
+   "reason": "movie translations ({Movie Title:<lang>}): expected value is a translated title (German/French translations mocked in Setup), not expressible with the fixture fields"
+  },
+  {
+   "test": "FileNameBuilderFixture/use_file_name_when_sceneName_is_null",
+   "reason": "RenameMovies=false behaviour (returns scene name / current file name without applying a template)"
+  },
+  {
+   "test": "FileNameBuilderFixture/use_path_when_sceneName_and_relative_path_are_null",
+   "reason": "RenameMovies=false behaviour (returns scene name / current file name without applying a template)"
+  },
+  {
+   "test": "FileNameBuilderFixture/use_file_name_when_sceneName_is_not_null",
+   "reason": "RenameMovies=false behaviour (returns scene name / current file name without applying a template)"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_replace_illegal_characters_when_renaming_is_disabled",
+   "reason": "RenameMovies=false behaviour (returns scene name / current file name without applying a template)"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_update_media_info_if_token_configured_and_revision_is_old",
+   "reason": "asserts only whether IUpdateMediaInfo.Update is called (media info schema revision refresh); no output string is asserted"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_not_update_media_info_if_no_movie_path_available",
+   "reason": "asserts only whether IUpdateMediaInfo.Update is called (media info schema revision refresh); no output string is asserted"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_not_update_media_info_if_token_not_configured_and_revision_is_old",
+   "reason": "asserts only whether IUpdateMediaInfo.Update is called (media info schema revision refresh); no output string is asserted"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_not_update_media_info_if_token_configured_and_revision_is_current",
+   "reason": "asserts only whether IUpdateMediaInfo.Update is called (media info schema revision refresh); no output string is asserted"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_not_update_media_info_if_token_configured_and_revision_is_newer",
+   "reason": "asserts only whether IUpdateMediaInfo.Update is called (media info schema revision refresh); no output string is asserted"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_replace_double_period_with_single_period",
+   "reason": "commented out upstream (inside a /* */ block marked TODO); not an active test"
+  },
+  {
+   "test": "FileNameBuilderFixture/should_replace_triple_period_with_single_period",
+   "reason": "commented out upstream (inside a /* */ block marked TODO); not an active test"
+  }
+ ]
+}

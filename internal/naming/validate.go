@@ -12,7 +12,7 @@ import (
 var issueOrder = []Code{
 	CodeUnknownToken, CodeStrayBrace, CodeFileTokenInContainer, CodeInvalidArgs,
 	CodeEmptyTemplate, CodeUnknownSlot, CodeBackslash, CodeIllegalLiteral,
-	CodeTraversal, CodeMissingIdentity, CodeControlCharacter,
+	CodeTraversal, CodeMissingIdentity, CodeMissingYear, CodeControlCharacter,
 }
 
 // Validate checks a template before it is saved (IMP-061 rule 1, IMP-065). A
@@ -34,7 +34,7 @@ func Validate(template string, slot Slot) []Issue {
 		return issues
 	}
 
-	identity := false
+	identity, year, original := false, false, false
 	// A component made only of literal text that cleans to nothing is "",
 	// ".", "..", ":" or the like: Render would drop it.
 	componentStart, literalOnly := 0, true
@@ -49,6 +49,9 @@ func Validate(template string, slot Slot) []Issue {
 	for _, seg := range parse(template) {
 		switch seg.kind {
 		case segSeparator:
+			if seg.text != "/" {
+				report(CodeBackslash, SeverityWarning, seg.offset, seg.text)
+			}
 			endComponent()
 			componentStart = seg.offset + 1
 		case segEscape:
@@ -61,8 +64,6 @@ func Validate(template string, slot Slot) []Issue {
 			for i, r := range seg.text {
 				offset, char := seg.offset+i, string(r)
 				switch {
-				case r == '\\':
-					report(CodeBackslash, SeverityError, offset, char)
 				case r == utf8.RuneError && !strings.HasPrefix(seg.text[i:], string(utf8.RuneError)),
 					stripControl(char) == "":
 					report(CodeControlCharacter, SeverityError, offset, char)
@@ -81,16 +82,27 @@ func Validate(template string, slot Slot) []Issue {
 			if def.Scope == ScopeFile && slot == SlotContainerFolder {
 				report(CodeFileTokenInContainer, SeverityError, seg.offset, seg.text)
 			}
-			if seg.hasArgs {
-				if _, ok := parseArgs(def, seg.args); !ok {
-					report(CodeInvalidArgs, SeverityError, seg.offset, seg.text)
-				}
+			if _, ok := parseArgs(def, seg.args, seg.hasArgs); !ok {
+				report(CodeInvalidArgs, SeverityError, seg.offset, seg.text)
+			}
+			switch def.Name {
+			case "Release Year":
+				year = true
+			case "Original Title", "Original Filename":
+				original = true
 			}
 		}
 	}
 	endComponent()
-	if !identity {
+	// Radarr's rule: a folder needs a movie title; a file needs a title and
+	// the year, or the original release name.
+	switch file := slot == SlotFile; {
+	case slot != SlotContainerFolder && !file:
+		// An unknown slot has no rule to check.
+	case !identity && !(file && original):
 		report(CodeMissingIdentity, SeverityError, 0, "")
+	case file && !year && !original:
+		report(CodeMissingYear, SeverityError, 0, "")
 	}
 
 	sort.SliceStable(issues, func(i, j int) bool {
@@ -99,6 +111,33 @@ func Validate(template string, slot Slot) []Issue {
 		}
 		return slices.Index(issueOrder, issues[i].Code) < slices.Index(issueOrder, issues[j].Code)
 	})
+	return issues
+}
+
+// maxCustomColonBytes bounds Options.CustomColon.
+const maxCustomColonBytes = 16
+
+// ValidateOptions checks scheme options before they are saved. Render never
+// fails on options: it treats an unknown mode as the default and sanitises
+// the custom colon replacement.
+func ValidateOptions(options Options) []Issue {
+	var issues []Issue
+	switch options.Colon {
+	case "", ColonDelete, ColonDash, ColonSpaceDash, ColonSpaceDashSpace, ColonSmart:
+	case ColonCustom:
+		custom := options.CustomColon
+		if len(custom) > maxCustomColonBytes || strings.ContainsAny(custom, `/\:<>"|?*`) ||
+			!utf8.ValidString(custom) || stripControl(custom) != custom {
+			issues = append(issues, Issue{Code: CodeInvalidCustomColon, Severity: SeverityError})
+		}
+	default:
+		issues = append(issues, Issue{Code: CodeUnknownColonMode, Severity: SeverityError})
+	}
+	switch options.Illegal {
+	case "", IllegalReplace, IllegalDelete:
+	default:
+		issues = append(issues, Issue{Code: CodeUnknownIllegalMode, Severity: SeverityError})
+	}
 	return issues
 }
 
