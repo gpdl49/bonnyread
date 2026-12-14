@@ -1,7 +1,8 @@
 import { APIError, createAPI, describe, read, readPages, request, type Schema } from './api';
+import { Naming, namingEventTypes } from './naming.svelte';
 
 export const fixtureId = 'fixture:lantern-harbor';
-const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message'];
+const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', ...namingEventTypes];
 const pageSize = 100;
 const jobLimit = 12;
 
@@ -27,6 +28,7 @@ export class Dashboard {
   settingsPreview = $state<Schema['SettingsPreview']>();
   settingsPreviewSource = $state<Schema['SettingsSource']>('radarr');
 
+  readonly naming: Naming;
   private readonly api;
   private source?: EventSource;
   private timer?: number;
@@ -40,6 +42,7 @@ export class Dashboard {
 
   constructor(private readonly base: string) {
     this.api = createAPI(base);
+    this.naming = new Naming(base, () => this.signInRequired());
   }
 
   async connect() {
@@ -446,6 +449,7 @@ export class Dashboard {
     this.adoptionScan = undefined;
     this.adoptionDrafts = {};
     this.settingsPreview = undefined;
+    this.naming.clear();
     this.notice = '';
     this.actionError = '';
   }
@@ -496,10 +500,18 @@ export class Dashboard {
   }
 
   private onVisibility = () => {
-    if (!document.hidden) void this.refresh();
+    if (document.hidden) return;
+    void this.refresh();
+    this.naming.handleEvent();
   };
 
   private onEvent = (message: MessageEvent<string>) => {
+    // Naming changes refresh only the naming page; a reset invalidates both.
+    if (namingEventTypes.includes(message.type)) {
+      this.naming.handleEvent();
+      return;
+    }
+    if (message.type === 'reset') this.naming.handleEvent();
     try {
       const event: Schema['Event'] = JSON.parse(message.data);
       if (event.type === 'search.indexer_completed') {

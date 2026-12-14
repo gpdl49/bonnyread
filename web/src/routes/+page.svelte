@@ -1,7 +1,8 @@
 <script lang="ts">
   import { base } from '$app/paths';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
+  import NamingPage from '$lib/naming/NamingPage.svelte';
   import type { Schema } from '$lib/api';
   import {
     adoptionMatchLabels,
@@ -13,6 +14,9 @@
   import './dashboard.css';
 
   const dashboard = new Dashboard(base);
+  let hash = $state('');
+  const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' : 'dashboard');
+  let heading = $state<HTMLHeadingElement>();
   let username = $state('');
   let password = $state('');
   let jobId = $state('');
@@ -58,14 +62,36 @@
     return `${amount.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units[unit]}`;
   }
 
+  function subtitleTags(extra: Schema['LibraryExtra']) {
+    return [extra.language, extra.forced && 'Forced', extra.hearingImpaired && 'HI'].filter(Boolean) as string[];
+  }
+
+  // The naming page is a hash view, so it loads nothing until it is opened and
+  // the dashboard anchors keep working. Moving between views focuses the heading
+  // or scrolls to the anchor once the target view has rendered.
+  async function syncView() {
+    const before = view;
+    hash = location.hash;
+    if (before === view) return;
+    await tick();
+    const target = hash && !hash.startsWith('#naming') ? document.getElementById(hash.slice(1)) : undefined;
+    if (target) target.scrollIntoView();
+    else heading?.focus();
+  }
+
   onMount(() => {
+    hash = location.hash;
     void dashboard.connect();
-    return () => dashboard.dispose();
+    window.addEventListener('hashchange', syncView);
+    return () => {
+      window.removeEventListener('hashchange', syncView);
+      dashboard.dispose();
+    };
   });
 </script>
 
 <svelte:head>
-  <title>Bonnyread · Movie operations</title>
+  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : 'Movie operations'}</title>
   <meta name="description" content="Bonnyread movie workflow dashboard" />
 </svelte:head>
 
@@ -87,6 +113,7 @@
         <a href="#settings-preview">Settings preview</a>
         <a href="#files">Library files</a>
         <a href="#jobs">Jobs</a>
+        <a href="#naming" aria-current={view === 'naming' ? 'page' : undefined}>Naming</a>
       </nav>
       <div class="server">
         <strong>{dashboard.meta?.name}</strong>
@@ -97,8 +124,13 @@
     <main id="main" class="workspace">
       <header class="page-head">
         <div>
-          <h1>Movie operations</h1>
-          <p>Movie acquisition and library adoption</p>
+          {#if view === 'naming'}
+            <h1 bind:this={heading} tabindex="-1">Naming schemes</h1>
+            <p>How imported movies are named in the library</p>
+          {:else}
+            <h1 bind:this={heading} tabindex="-1">Movie operations</h1>
+            <p>Movie acquisition and library adoption</p>
+          {/if}
         </div>
         <div class="header-actions">
           <span class="connection" data-state={dashboard.streamState} role="status">
@@ -106,7 +138,10 @@
             {dashboard.streamState === 'live' ? 'Live updates' :
               dashboard.streamState === 'polling' ? 'Polling' : 'Connecting'}
           </span>
-          <button class="button secondary" disabled={dashboard.refreshing} onclick={() => dashboard.refresh()}>
+          <button class="button secondary" disabled={dashboard.refreshing} onclick={() => {
+            void dashboard.refresh();
+            if (view === 'naming') void dashboard.naming.refresh();
+          }}>
             {dashboard.refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
           <button class="button secondary" disabled={busy} onclick={() => dashboard.logout()}>
@@ -127,6 +162,9 @@
         </div>
       {/if}
 
+      {#if view === 'naming'}
+        <NamingPage naming={dashboard.naming} />
+      {:else}
       <div class="dashboard-grid">
         <div class="column">
           <section id="movie" class="movie-card" aria-labelledby="movie-title">
@@ -298,6 +336,9 @@
                               {extraKindLabels[extra.kind]}
                             </span>
                             <span class="subtle">{extra.managed ? 'Managed' : 'Unmanaged'}</span>
+                            {#each subtitleTags(extra) as tag (tag)}
+                              <span class="pill subtitle-tag">{tag}</span>
+                            {/each}
                             <code>{extra.path}</code>
                           </li>
                         {/each}
@@ -400,7 +441,7 @@
                     {#if file.extras?.length}
                       <ul class="extras">
                         {#each file.extras as extra (extra.path)}
-                          <li>{extra.path} · {extraKindLabels[extra.kind]}{extra.managed ? ' · Managed' : ''}</li>
+                          <li>{extra.path} · {extraKindLabels[extra.kind]}{extra.managed ? ' · Managed' : ''}{subtitleTags(extra).map((tag) => ` · ${tag}`).join('')}</li>
                         {/each}
                       </ul>
                     {/if}
@@ -462,6 +503,7 @@
           </section>
         </div>
       </div>
+      {/if}
     </main>
   </div>
 {:else}
