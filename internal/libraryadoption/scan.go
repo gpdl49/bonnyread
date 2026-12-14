@@ -20,9 +20,12 @@ import (
 const maxSidecar = 1 << 20
 
 type Extra struct {
-	Path    string
-	Kind    string
-	Managed bool
+	Path            string
+	Kind            string
+	Managed         bool
+	Language        string
+	Forced          bool
+	HearingImpaired bool
 }
 
 type Candidate struct {
@@ -102,11 +105,8 @@ func (result *Result) scanDirectory(ctx context.Context, config directory, root 
 		result.issue(config.id, relative, "unreadable_directory")
 		return nil
 	}
-	videoCount := 0
-	for _, entry := range entries {
-		if video(entry.Name()) && !entry.IsDir() {
-			videoCount++
-		}
+	if err := result.scanMovies(ctx, config, root, relative, entries, "", blocked); err != nil {
+		return err
 	}
 	for _, entry := range entries {
 		if ctx.Err() != nil {
@@ -120,7 +120,7 @@ func (result *Result) scanDirectory(ctx context.Context, config directory, root 
 		case entry.Type()&os.ModeSymlink != 0:
 			result.issue(config.id, path, "symlink")
 		case entry.IsDir():
-			if strings.HasPrefix(name, ".") || strings.EqualFold(name, "extras") {
+			if strings.HasPrefix(name, ".") || auxiliary(name) || subtitleDirectory(name) {
 				continue
 			}
 			child, err := openDirectory(root, name)
@@ -133,26 +133,27 @@ func (result *Result) scanDirectory(ctx context.Context, config directory, root 
 			if err != nil {
 				return err
 			}
-		case video(name):
-			result.inspect(config, root, relative, name, entries, videoCount == 1, blocked)
 		}
 	}
 	return nil
 }
 
-func video(name string) bool {
-	if strings.HasPrefix(name, ".") {
+func movieVideo(name string) bool {
+	if strings.HasPrefix(name, ".") || !utf8.ValidString(name) {
 		return false
 	}
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".mkv", ".mp4", ".m4v", ".avi", ".mov", ".mpg", ".mpeg", ".ts", ".webm":
-		return true
+		stem := strings.TrimSuffix(name, filepath.Ext(name))
+		stem = strings.TrimRight(stem, " ])")
+		last := strings.LastIndexAny(stem, " ._-([")
+		return !auxiliary(stem[last+1:])
 	default:
 		return false
 	}
 }
 
-func (result *Result) inspect(config directory, root *os.Root, relative, name string, entries []fs.DirEntry, single bool, blocked map[inode]bool) {
+func (result *Result) inspect(config directory, root *os.Root, relative, name string, sidecars []sidecar, single bool, blocked map[inode]bool) {
 	path := filepath.Join(relative, name)
 	file, stat, err := openRegular(root, name, blocked)
 	if err != nil {
@@ -191,42 +192,42 @@ func (result *Result) inspect(config directory, root *os.Root, relative, name st
 	}
 	fmt.Fprintf(hash, "%q\n%q\n%q\n%v\n", config.id, candidate.Path, stamp(stat), identity(folderInfo))
 	var meta, plex metadata
-	for _, entry := range entries {
-		kind, metadataFile := associated(stem, entry.Name(), single)
-		if entry.IsDir() || (kind == "" && !metadataFile) {
-			continue
-		}
-		sidecar, sideStat, err := openRegular(root, entry.Name(), blocked)
-		sidePath := filepath.Join(relative, entry.Name())
+	for _, side := range sidecars {
+		sideName := filepath.Base(side.path)
+		file, sideStat, err := openRegular(side.root, sideName, blocked)
+		sidePath := filepath.Join(relative, side.path)
 		if err != nil {
 			result.issue(config.id, sidePath, "unreadable_sidecar")
 			// Do not silently downgrade a candidate by dropping a sidecar.
 			return
 		}
 		var data []byte
-		if metadataFile {
-			data, err = io.ReadAll(io.LimitReader(sidecar, maxSidecar+1))
+		if side.kind == "nfo" || side.kind == "" {
+			data, err = io.ReadAll(io.LimitReader(file, maxSidecar+1))
 		}
-		stable := unchanged(root, entry.Name(), sidecar, sideStat)
-		sidecar.Close()
+		stable := unchanged(side.root, sideName, file, sideStat) && side.stillInFolder(root)
+		file.Close()
 		if err != nil || len(data) > maxSidecar || !stable {
 			result.issue(config.id, sidePath, "unreadable_sidecar")
 			return
 		}
-		fmt.Fprintf(hash, "%q\n%q\n%x\n", entry.Name(), stamp(sideStat), sha256.Sum256(data))
-		if kind != "" {
-			candidate.Extras = append(candidate.Extras, Extra{
-				Path: filepath.ToSlash(sidePath), Kind: kind, Managed: kind == "subtitle",
-			})
+		fmt.Fprintf(hash, "%q\n%q\n%x\n", filepath.ToSlash(side.path), stamp(sideStat), sha256.Sum256(data))
+		if side.kind != "" {
+			extra := Extra{Path: filepath.ToSlash(sidePath), Kind: side.kind, Managed: side.kind == "subtitle"}
+			if extra.Managed {
+				extra.Language, extra.Forced, extra.HearingImpaired = subtitleTags(stem, sideName)
+			}
+			candidate.Extras = append(candidate.Extras, extra)
 		}
-		if kind == "nfo" {
+		switch side.kind {
+		case "nfo":
 			hints, err := readNFO(data)
 			if err != nil {
 				result.issue(config.id, sidePath, "invalid_metadata")
 			} else {
 				meta.merge(hints)
 			}
-		} else if metadataFile {
+		case "":
 			plex = readPlexMatch(data)
 		}
 	}
@@ -261,30 +262,6 @@ func (result *Result) inspect(config directory, root *os.Root, relative, name st
 	candidate.ID = hex.EncodeToString(hash.Sum(nil))
 	result.Candidates = append(result.Candidates, candidate)
 	blocked[inode{uint64(stat.Dev), uint64(stat.Ino)}] = true
-}
-
-func associated(stem, name string, single bool) (kind string, metadataFile bool) {
-	name, stem = strings.ToLower(name), strings.ToLower(stem)
-	if name == ".plexmatch" {
-		return "", single
-	}
-	ext := filepath.Ext(name)
-	base := strings.TrimSuffix(name, ext)
-	switch ext {
-	case ".nfo":
-		if base == stem || (single && base == "movie") {
-			return "nfo", true
-		}
-	case ".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".sup":
-		if base == stem || strings.HasPrefix(base, stem+".") {
-			return "subtitle", false
-		}
-	case ".jpg", ".jpeg", ".png", ".webp", ".tbn":
-		if single || base == stem || strings.HasPrefix(base, stem+"-") || strings.HasPrefix(base, stem+".") {
-			return "image", false
-		}
-	}
-	return "", false
 }
 
 func stamp(stat unix.Stat_t) string {
@@ -341,20 +318,18 @@ func (lib *Library) Current(ctx context.Context, candidate Candidate) bool {
 			root = child
 		}
 	}
-	if info, err := root.Stat("."); err != nil || blocked[identity(info)] || ctx.Err() != nil {
+	info, err := root.Stat(".")
+	if err != nil || blocked[identity(info)] || ctx.Err() != nil {
 		return false
 	}
+	blocked[identity(info)] = true
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return false
 	}
-	nVideos := 0
-	for _, entry := range entries {
-		if video(entry.Name()) && !entry.IsDir() {
-			nVideos++
-		}
-	}
 	var snapshot Result
-	snapshot.inspect(config, root, parent, name, entries, nVideos == 1, blocked)
+	if err := snapshot.scanMovies(ctx, config, root, parent, entries, name, blocked); err != nil {
+		return false
+	}
 	return len(snapshot.Candidates) == 1 && snapshot.Candidates[0].ID == candidate.ID
 }
