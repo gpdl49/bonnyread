@@ -58,15 +58,61 @@ test('a lost session returns to sign-in and the dashboard keeps working after si
   await expect(page.getByRole('heading', { name: 'Movie operations' })).toBeVisible();
 });
 
-// The first-live contract (api/openapi/first-live.yaml) has no sign-out
-// operation, and the dashboard has no sign-out control. Adding one needs a
-// shared-contract and Go change, which this suite does not own; see the PR's
-// "Proposed shared-contract changes".
-test.fixme('signing out clears the session cookie and returns to sign-in', async ({ page, stack, context }) => {
+test('signing out revokes the session, closes the live stream and returns to sign-in', async ({ page, stack, context, network, request }) => {
+  // Track every EventSource the dashboard opens, so the test can prove sign-out closes them.
+  await page.addInitScript(() => {
+    const Recorded = window.EventSource;
+    const streams: EventSource[] = [];
+    (window as unknown as { __streams: EventSource[] }).__streams = streams;
+    window.EventSource = class extends Recorded {
+      constructor(url: string | URL, init?: EventSourceInit) {
+        super(url, init);
+        streams.push(this);
+      }
+    };
+  });
   await signIn(page, stack);
+  const [old, ...others] = await context.cookies();
+  expect(others).toEqual([]);
+  if (!old) throw new Error('signing in set no session cookie');
+  expect(old).toMatchObject({ name: 'bonnyread_session', httpOnly: true, sameSite: 'Lax', path: '/' });
+  const openStreams = () => page.evaluate(() =>
+    (window as unknown as { __streams: EventSource[] }).__streams.filter((s) => s.readyState !== EventSource.CLOSED).length);
+  expect(await openStreams()).toBeGreaterThan(0);
+
+  const loggedOut = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/logout'));
   await page.getByRole('button', { name: 'Sign out' }).click();
+  const response = await loggedOut;
+  expect(response.status()).toBe(204);
+  expect(await response.headerValue('set-cookie')).toMatch(/^bonnyread_session=; Path=\/; Expires=[^;]+; Max-Age=0; HttpOnly; SameSite=Lax$/);
   await expect(page.getByRole('heading', { name: 'Owner sign-in' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('You signed out.');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   expect(await context.cookies()).toEqual([]);
+  expect(await openStreams()).toBe(0);
+  await expectAccessible(page, 'signed out');
+
+  // The old cookie no longer works against the API, including a repeated sign-out.
+  const cookie = { Cookie: `${old.name}=${old.value}` };
+  for (const reply of [
+    await request.get('/api/v1/items', { headers: cookie }),
+    await request.get('/api/v1/events', { headers: cookie }),
+    await request.post('/api/v1/auth/logout', { headers: { ...cookie, Origin: stack.origin } })
+  ]) {
+    expect(reply.status()).toBe(401);
+    expect((await reply.json()).code).toBe('unauthenticated');
+  }
+
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Owner sign-in' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.getByLabel('Username').fill(stack.username);
+  await page.getByLabel('Password').fill(stack.secrets.owner);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Movie operations' })).toBeVisible();
+  await expect(page.getByText('You signed out.')).toHaveCount(0);
+  const [renewed] = await context.cookies();
+  expect(renewed?.value).not.toBe(old.value);
+  await expectNoSecrets(page, network, stack.forbidden);
 });

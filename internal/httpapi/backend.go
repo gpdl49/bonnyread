@@ -55,6 +55,9 @@ type Event struct {
 type Backend interface {
 	Login(context.Context, string, string) (LoginSession, error)
 	Authenticate(context.Context, string) (bool, error)
+	// Logout revokes only the session with this cookie value. Revoking an
+	// unknown or already revoked session succeeds without changes.
+	Logout(context.Context, string) error
 	Execute(context.Context, Call) (Reply, error)
 	EventsAfter(context.Context, int64, int) ([]Event, error)
 	EventBounds(context.Context) (oldest int64, newest int64, err error)

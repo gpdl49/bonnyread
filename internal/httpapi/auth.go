@@ -184,6 +184,25 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 	return gen.Login204Response{Headers: gen.Login204ResponseHeaders{SetCookie: &value}}, nil
 }
 
+// Logout revokes the session that authenticated the request, closes its event
+// streams on this process and expires the cookie with the attributes Login set.
+func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.LogoutResponseObject, error) {
+	info, _ := ctx.Value(requestInfoKey).(requestInfo)
+	if info.token == "" {
+		return nil, &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session is required."}
+	}
+	if err := s.backend.Logout(ctx, info.token); err != nil {
+		return nil, err
+	}
+	s.streams.revoke(info.token)
+	cookie := &http.Cookie{
+		Name: sessionCookie, Path: mountPath(ctx) + "/", MaxAge: -1, Expires: time.Unix(0, 0).UTC(),
+		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
+	}
+	value := cookie.String()
+	return gen.Logout204Response{Headers: gen.Logout204ResponseHeaders{SetCookie: &value}}, nil
+}
+
 func peerIP(remoteAddr string) string {
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {

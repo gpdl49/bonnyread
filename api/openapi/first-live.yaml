@@ -65,6 +65,24 @@ paths:
               schema: {type: string}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Sign out of the current browser session
+      description: >-
+        Revokes the session that authenticated the request and clears its
+        cookie. Other sessions stay valid. Repeating the request with the
+        revoked cookie returns 401 `unauthenticated`; the server state does
+        not change. The same-origin check for unsafe cookie requests applies.
+      x-permission: authenticated
+      responses:
+        '204':
+          description: Signed out. Expires the session cookie with its original attributes.
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/items:
     get:
       operationId: listItems

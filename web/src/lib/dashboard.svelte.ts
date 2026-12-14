@@ -73,6 +73,7 @@ export class Dashboard {
     if (this.busy) return;
     this.busy = 'login';
     this.actionError = '';
+    this.notice = '';
     try {
       await request(this.api.POST('/api/v1/auth/login', { body: { username, password } }));
       await this.connect();
@@ -81,6 +82,30 @@ export class Dashboard {
     } finally {
       this.busy = '';
     }
+  }
+
+  async logout() {
+    if (this.busy || this.session !== 'ready') return;
+    this.busy = 'logout';
+    this.actionError = '';
+    this.notice = '';
+    // Close the live stream first so no event arrives for a session being ended.
+    this.stopUpdates();
+    try {
+      await request(this.api.POST('/api/v1/auth/logout'));
+    } catch (error) {
+      // 401: the session had already ended, so the outcome is the same.
+      if (!(error instanceof APIError && error.status === 401)) {
+        this.actionError = describe(error);
+        if (!this.disposed) this.startUpdates();
+        return;
+      }
+    } finally {
+      this.busy = '';
+    }
+    this.forget();
+    this.clearSession();
+    this.notice = 'You signed out.';
   }
 
   async monitor() {
@@ -390,8 +415,21 @@ export class Dashboard {
     }
   }
 
+  private forget() {
+    try {
+      sessionStorage.removeItem(this.storageKey());
+    } catch {
+      // Nothing was stored when storage is unavailable.
+    }
+  }
+
   private signInRequired() {
     const wasReady = this.session === 'ready';
+    this.clearSession();
+    this.actionError = wasReady ? 'Your session ended. Sign in again.' : '';
+  }
+
+  private clearSession() {
     this.stopUpdates();
     this.session = 'sign-in';
     this.items = [];
@@ -409,7 +447,7 @@ export class Dashboard {
     this.adoptionDrafts = {};
     this.settingsPreview = undefined;
     this.notice = '';
-    this.actionError = wasReady ? 'Your session ended. Sign in again.' : '';
+    this.actionError = '';
   }
 
   private startUpdates() {
