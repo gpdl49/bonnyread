@@ -51,6 +51,9 @@ func (s *server) guard(next http.Handler, mux *http.ServeMux) http.Handler {
 			fallback.ServeHTTP(&routingProblemWriter{ResponseWriter: w, ctx: ctx}, r)
 			return
 		}
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/auth/logout" {
+			w = logoutCookieWriter{ResponseWriter: w, value: s.expiredSessionCookie(ctx)}
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -195,12 +198,28 @@ func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.Log
 		return nil, err
 	}
 	s.streams.revoke(info.token)
-	cookie := &http.Cookie{
+	value := s.expiredSessionCookie(ctx)
+	return gen.Logout204Response{Headers: gen.Logout204ResponseHeaders{SetCookie: &value}}, nil
+}
+
+func (s *server) expiredSessionCookie(ctx context.Context) string {
+	return (&http.Cookie{
 		Name: sessionCookie, Path: mountPath(ctx) + "/", MaxAge: -1, Expires: time.Unix(0, 0).UTC(),
 		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
+	}).String()
+}
+
+// The contract middleware can reject an expired session before Logout runs.
+type logoutCookieWriter struct {
+	http.ResponseWriter
+	value string
+}
+
+func (w logoutCookieWriter) WriteHeader(status int) {
+	if status == http.StatusUnauthorized {
+		w.Header().Add("Set-Cookie", w.value)
 	}
-	value := cookie.String()
-	return gen.Logout204Response{Headers: gen.Logout204ResponseHeaders{SetCookie: &value}}, nil
+	w.ResponseWriter.WriteHeader(status)
 }
 
 func peerIP(remoteAddr string) string {

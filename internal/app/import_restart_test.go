@@ -12,10 +12,13 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/fixture"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/oapi-codegen/nullable"
 )
 
 type interruptedPlacement struct {
@@ -83,14 +86,28 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var effect placement.Effect
+	schemeInput := gen.NamingSchemeInput{Name: "Import restart", Templates: builtinMovieScheme().Templates, Options: builtinMovieScheme().Options}
+	schemeInput.Templates.ContainerFolder = "Assigned {Movie Title}"
+	schemeInput.Options.Rename = false
+	scheme, err := app.CreateNamingScheme(ctx, schemeInput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.SetNamingAssignment(ctx, gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err != nil {
+		t.Fatal(err)
+	}
+	work := attempt{app: app}
+	effect, err := work.inspectImportPayload(ctx, marker, storage)
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
 		movie, err := tx.Catalog.Movie.Create().SetMetadataID("fixture:lantern-harbor").SetTitle(fixture.MovieTitle).
 			SetYear(fixture.MovieYear).SetSlot(Slot).Save(ctx)
 		if err != nil {
 			return err
 		}
-		effect, err = (attempt{app: app}).planImport(ctx, marker, movie, storage)
+		effect, err = work.planImport(ctx, tx, movie, fixture.AcceptedTitle, effect)
 		if err != nil {
 			return err
 		}
@@ -107,6 +124,10 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	want := filepath.Join("Assigned "+fixture.MovieTitle, fixture.MediaName)
+	if effect.Destination != want {
+		t.Fatalf("assigned scheme destination = %q, want %q", effect.Destination, want)
 	}
 	if err := app.Close(); err != nil {
 		t.Fatal(err)
@@ -146,6 +167,11 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	// The fixture schema keeps metadata immutable through the app. Change it
 	// directly to simulate a catalog refresh before the rescued attempt.
 	if _, err := restored.store.State.DB.ExecContext(ctx, `UPDATE movies SET title = 'Renamed Movie', year = 1999`); err != nil {
+		t.Fatal(err)
+	}
+	schemeInput.Templates.ContainerFolder = "Changed {Movie Title}"
+	schemeInput.Options.Rename = true
+	if _, err := restored.ReplaceNamingScheme(ctx, scheme.Id, httpapi.NamingETag(scheme.Version), schemeInput); err != nil {
 		t.Fatal(err)
 	}
 	if err := restored.Start(ctx); err != nil {

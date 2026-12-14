@@ -33,7 +33,7 @@ func TestLogout(t *testing.T) {
 	}
 
 	// Missing, empty, unknown and duplicated cookies never reach the backend.
-	for name, mutate := range map[string]func(*http.Request){
+	for _, mutate := range map[string]func(*http.Request){
 		"missing": func(r *http.Request) { r.Header.Del("Cookie") },
 		"empty":   func(r *http.Request) { r.Header.Set("Cookie", sessionCookie+"=") },
 		"unknown": func(r *http.Request) { r.Header.Set("Cookie", sessionCookie+"=other") },
@@ -47,9 +47,7 @@ func TestLogout(t *testing.T) {
 	} {
 		w := logout(mutate)
 		checkProblem(t, w, 401, "unauthenticated")
-		if w.Header().Get("Set-Cookie") != "" {
-			t.Fatalf("%s: unauthenticated logout set a cookie", name)
-		}
+		checkExpiredCookie(t, w, "/", true)
 	}
 	// Cross-origin and header-less unsafe requests are rejected before authentication.
 	for _, headers := range []struct{ origin, fetch string }{

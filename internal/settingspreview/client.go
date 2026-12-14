@@ -196,6 +196,10 @@ func specFor(source gen.SettingsSource) (sourceSpec, bool) {
 // version failures fail closed; any later endpoint failure, including
 // 401/403, is reported as a per-endpoint issue.
 func (client *Client) Preview(ctx context.Context, source gen.SettingsSource) (gen.SettingsPreview, error) {
+	return client.preview(ctx, source, nil)
+}
+
+func (client *Client) preview(ctx context.Context, source gen.SettingsSource, naming *RadarrNaming) (gen.SettingsPreview, error) {
 	spec, ok := specFor(source)
 	if !ok {
 		return gen.SettingsPreview{}, errInvalidSource
@@ -252,11 +256,17 @@ func (client *Client) Preview(ctx context.Context, source gen.SettingsSource) (g
 			b.issue(step.endpoint, IssueInvalidResponse)
 			continue
 		}
+		if naming != nil && step.endpoint == epNaming {
+			naming.read(b, raw)
+		}
 		mark := len(b.fields)
 		if !step.read(b, spec, raw) {
 			b.fields = b.fields[:mark]
 			b.issue(step.endpoint, IssueInvalidResponse)
 		}
+	}
+	if naming != nil {
+		naming.finish(b, client.origin.Hostname(), spec.version)
 	}
 	return b.finish(source, spec.version), nil
 }

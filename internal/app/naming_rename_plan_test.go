@@ -1,0 +1,151 @@
+package app
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/oapi-codegen/nullable"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+func TestNamingRenamePlan(t *testing.T) {
+	core, config := openNamingTestApp(t, SettingsPreviewSource{}, false)
+	ctx := t.Context()
+	const title = "Café Harbor"
+	item, err := core.store.Catalog.Movie.Create().SetMetadataID("fixture:rename-plan").SetTitle(title).SetYear(2024).SetSlot(Slot).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adopted, err := core.store.Catalog.Movie.Create().SetMetadataID("fixture:adopted").SetTitle(title).
+		SetYear(2024).SetSlot(Slot).SetSlotPath("Archive").Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := core.store.Catalog.MediaFile.Create().SetMovieID(adopted.ID).SetPath("Archive/External.mkv").
+		SetRootID("read-only-root").SetSource(mediafile.SourceLibraryImport).SetSizeBytes(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	type expected struct {
+		status gen.RenamePlanEntriesStatus
+		reason gen.RenamePlanEntriesReason
+		path   string
+	}
+	want := map[string]expected{
+		title + "/Ready.mkv":   {gen.Unchanged, "", title + "/Ready.mkv"},
+		title + "/Catalog.mkv": {gen.Unchanged, "", title + "/Catalog.mkv"},
+		"old/Loose.mkv":        {gen.Rename, "", title + "/Loose.mkv"},
+		"old/Occupied.mkv":     {gen.Blocked, gen.Collision, title + "/Occupied.mkv"},
+		"old/Écho.mkv":         {gen.Blocked, gen.Collision, title + "/Écho.mkv"},
+		"old/Catalog.mkv":      {gen.Blocked, gen.Collision, title + "/Catalog.mkv"},
+		"old/.mkv":             {gen.Blocked, gen.EmptyPath, ""},
+		"duplicate-a/Duo.mkv":  {gen.Blocked, gen.Collision, title + "/Duo.mkv"},
+		"duplicate-b/Duo.mkv":  {gen.Blocked, gen.Collision, title + "/Duo.mkv"},
+		"Archive/External.mkv": {gen.Blocked, gen.AdoptedReadOnly, ""},
+	}
+	for name := range want {
+		if name == "Archive/External.mkv" {
+			continue
+		}
+		if err := core.store.Catalog.MediaFile.Create().SetMovieID(item.ID).SetPath(name).
+			SetSource(mediafile.SourceImport).SetSizeBytes(1).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	dir := filepath.Join(config.LibraryDir, title)
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"Ready.mkv", "oCCUPIED.mkv", "E\u0301cho.MKV"} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(file), 0444); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{dir, config.LibraryDir} {
+		if err := os.Chmod(dir, 0555); err != nil {
+			t.Fatal(err)
+		}
+		defer os.Chmod(dir, 0755)
+	}
+	snapshot := func() map[string]string {
+		t.Helper()
+		files := make(map[string]string)
+		err := filepath.WalkDir(config.LibraryDir, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				files[path] = "directory"
+				return nil
+			}
+			content, err := os.ReadFile(path)
+			files[path] = string(content)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return files
+	}
+	before := snapshot()
+	input := namingInput("Rename plan")
+	input.Templates = gen.NamingTemplates{ContainerFolder: "{Movie Title}", File: "{Original Filename}"}
+	scheme, err := core.CreateNamingScheme(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := core.SetNamingAssignment(ctx, gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err != nil {
+		t.Fatal(err)
+	}
+	send := namingRequest(t, core, config)
+	plan := namingBody[gen.RenamePlan](t, send("GET", "naming/rename-plan", nil, "", 200))
+	if plan.SchemeId != scheme.Id || len(plan.Entries) != len(want) {
+		t.Fatalf("plan = %+v", plan)
+	}
+	var paths []string
+	for _, entry := range plan.Entries {
+		var reason gen.RenamePlanEntriesReason
+		if entry.Reason != nil {
+			reason = *entry.Reason
+		}
+		if got := (expected{entry.Status, reason, entry.ProposedPath}); got != want[entry.CurrentPath] {
+			t.Errorf("%s: got %+v, want %+v", entry.CurrentPath, got, want[entry.CurrentPath])
+		}
+		paths = append(paths, entry.CurrentPath)
+	}
+	if !slices.IsSorted(paths) {
+		t.Fatalf("plan order = %v", paths)
+	}
+	if !reflect.DeepEqual(before, snapshot()) {
+		t.Fatal("rename plan changed the read-only fixture root")
+	}
+	if n, err := core.store.Catalog.Event.Query().Count(ctx); err != nil || n != 2 {
+		t.Fatalf("rename plan wrote events: %d, %v", n, err)
+	}
+
+	if err := core.store.Catalog.NamingScheme.UpdateOneID(scheme.Id).SetTemplates(model.NamingTemplates{
+		ContainerFolder: "{Unknown}", File: "{Original Filename}",
+	}).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	bad, err := core.GetRenamePlan(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range bad.Entries {
+		wantReason := gen.InvalidScheme
+		if entry.MovieId == adopted.ID {
+			wantReason = gen.AdoptedReadOnly
+		}
+		if entry.Status != gen.Blocked || entry.Reason == nil || *entry.Reason != wantReason || entry.ProposedPath != "" {
+			t.Errorf("invalid scheme entry = %+v, want blocked/%s", entry, wantReason)
+		}
+	}
+}
