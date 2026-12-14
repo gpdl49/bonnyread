@@ -21,30 +21,54 @@ const eventBatch = 100
 type streamLimiter struct {
 	mu        sync.Mutex
 	total     int
-	bySession map[[sha256.Size]byte]int
+	bySession map[[sha256.Size]byte]*sessionStreams
 }
 
-func (l *streamLimiter) acquire(token string) (func(), bool) {
+type sessionStreams struct {
+	count   int
+	revoked chan struct{}
+}
+
+// acquire admits a stream for the session. The returned channel closes when
+// the session is revoked on this process.
+func (l *streamLimiter) acquire(token string) (func(), <-chan struct{}, bool) {
 	key := sha256.Sum256([]byte(token))
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.total >= 64 || l.bySession[key] >= 4 {
-		return nil, false
+	entry := l.bySession[key]
+	if l.total >= 64 || (entry != nil && entry.count >= 4) {
+		return nil, nil, false
 	}
 	if l.bySession == nil {
-		l.bySession = make(map[[sha256.Size]byte]int)
+		l.bySession = make(map[[sha256.Size]byte]*sessionStreams)
 	}
-	l.bySession[key]++
+	if entry == nil {
+		entry = &sessionStreams{revoked: make(chan struct{})}
+		l.bySession[key] = entry
+	}
+	entry.count++
 	l.total++
 	return func() {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		l.total--
-		l.bySession[key]--
-		if l.bySession[key] == 0 {
+		entry.count--
+		if entry.count == 0 && l.bySession[key] == entry {
 			delete(l.bySession, key)
 		}
-	}, true
+	}, entry.revoked, true
+}
+
+// revoke closes the session's open streams on this process. Streams on other
+// processes end at their next heartbeat session check.
+func (l *streamLimiter) revoke(token string) {
+	key := sha256.Sum256([]byte(token))
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if entry := l.bySession[key]; entry != nil {
+		close(entry.revoked)
+		delete(l.bySession, key)
+	}
 }
 
 func (s *server) StreamEvents(ctx context.Context, req gen.StreamEventsRequestObject) (gen.StreamEventsResponseObject, error) {
@@ -76,7 +100,7 @@ type eventStream struct {
 
 func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 	info, _ := s.ctx.Value(requestInfoKey).(requestInfo)
-	release, ok := s.streams.acquire(info.token)
+	release, revoked, ok := s.streams.acquire(info.token)
 	if !ok {
 		w.Header().Set("Retry-After", "3")
 		return &Problem{Status: 429, Code: "rate_limited", Detail: "Too many open event streams."}
@@ -169,6 +193,8 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			select {
 			case <-s.ctx.Done():
 				return nil
+			case <-revoked:
+				return nil
 			case <-heartbeat.C:
 				if !s.heartbeatFrame(info.token, send) {
 					return nil
@@ -180,6 +206,8 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 		for waiting := true; waiting; {
 			select {
 			case <-s.ctx.Done():
+				return nil
+			case <-revoked:
 				return nil
 			case <-poll.C:
 				waiting = false

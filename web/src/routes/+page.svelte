@@ -109,6 +109,9 @@
           <button class="button secondary" disabled={dashboard.refreshing} onclick={() => dashboard.refresh()}>
             {dashboard.refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
+          <button class="button secondary" disabled={busy} onclick={() => dashboard.logout()}>
+            {dashboard.busy === 'logout' ? 'Signing out…' : 'Sign out'}
+          </button>
         </div>
       </header>
 
@@ -476,7 +479,11 @@
         <h1>Owner sign-in</h1>
         {#if canSignIn}
           <p>Sign in to manage the Lantern Harbor fixture library.</p>
-          {#if dashboard.actionError}<p class="banner error" role="alert">{dashboard.actionError}</p>{/if}
+          {#if dashboard.actionError}
+            <p class="banner error" role="alert">{dashboard.actionError}</p>
+          {:else if dashboard.notice}
+            <p class="banner" role="status">{dashboard.notice}</p>
+          {/if}
           <form onsubmit={(event) => {
             event.preventDefault();
             const credentials = password;

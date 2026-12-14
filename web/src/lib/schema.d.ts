@@ -72,6 +72,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out of the current browser session
+         * @description Revokes the session that authenticated the request and clears its cookie. Other sessions stay valid. Repeating the request with the revoked cookie returns 401 `unauthenticated`; the server state does not change. The same-origin check for unsafe cookie requests applies.
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items": {
         parameters: {
             query?: never;
@@ -606,6 +626,26 @@ export interface operations {
         };
         responses: {
             /** @description Signed in. Sets the HttpOnly session cookie. */
+            204: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out. Expires the session cookie with its original attributes. */
             204: {
                 headers: {
                     "Set-Cookie"?: string;

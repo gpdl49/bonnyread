@@ -86,3 +86,13 @@ func (app *App) Authenticate(ctx context.Context, token string) (bool, error) {
 	}
 	return app.store.Catalog.Session.Query().Where(session.IDEQ(tokenHash(token)), session.ExpiresAtGT(time.Now().UTC())).Exist(ctx)
 }
+
+// Logout deletes the session row for one cookie, so a replayed cookie no
+// longer authenticates. Other sessions are untouched.
+func (app *App) Logout(ctx context.Context, token string) error {
+	if len(token) != 43 {
+		return nil
+	}
+	_, err := app.store.Catalog.Session.Delete().Where(session.IDEQ(tokenHash(token))).Exec(ctx)
+	return err
+}

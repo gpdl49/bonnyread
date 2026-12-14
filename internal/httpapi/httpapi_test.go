@@ -21,6 +21,7 @@ const searchID = "123e4567-e89b-12d3-a456-426614174000"
 type fakeBackend struct {
 	execute  func(context.Context, Call) (Reply, error)
 	login    func(context.Context, string, string) (LoginSession, error)
+	logout   func(context.Context, string) error
 	readyErr error
 	mu       sync.Mutex
 	events   []Event
@@ -33,6 +34,14 @@ func (b *fakeBackend) Authenticate(_ context.Context, token string) (bool, error
 
 func (b *fakeBackend) Login(ctx context.Context, user, password string) (LoginSession, error) {
 	return b.login(ctx, user, password)
+}
+
+func (b *fakeBackend) Logout(ctx context.Context, token string) error {
+	if b.logout != nil {
+		return b.logout(ctx, token)
+	}
+	b.revoked.Store(true)
+	return nil
 }
 
 func (b *fakeBackend) Execute(ctx context.Context, call Call) (Reply, error) {
@@ -169,7 +178,7 @@ func TestAuthenticationAndOrigin(t *testing.T) {
 		{"", ""}, {"https://other.example", ""}, {"null", "same-origin"},
 		{"https://other.example", "same-origin"}, {testOrigin, "same-site"},
 	} {
-		for _, path := range []string{"/api/v1/items", "/api/v1/auth/login"} {
+		for _, path := range []string{"/api/v1/items", "/api/v1/auth/login", "/api/v1/auth/logout"} {
 			r := request("POST", path, `{}`)
 			r.Host = "other.example"
 			r.Header.Del("Origin")
