@@ -1,0 +1,895 @@
+#!/usr/bin/env python3
+"""Project pinned Sonarr and Radarr NUnit parser tests into the Bonnyread corpus format.
+
+This is a bounded, fail-closed recogniser, not a C# interpreter. It reads test
+sources from git objects at an exact revision. For each direct inline
+[TestCase(...)] row it matches every statement of the test method against a small
+allowlist of assertion shapes. Each shape names a result property, and the
+property maps to a corpus axis. A method with any statement outside the
+allowlist has all its rows skipped, so input rewrites or unknown helpers can never
+leak through. Assertions that are recognised but cannot be expressed exactly are
+dropped, and those drops are counted. Rows are emitted only when at least one
+axis survives. Generator rows (TestCaseSource) are counted but not expanded.
+
+The extractor never reads or ports upstream parser code or expressions. It reads
+test inputs and expected values, plus the enum and constant declarations needed to
+name them (Sonarr Quality.cs and Episode.AIR_DATE_FORMAT, Radarr Resolution).
+
+Outputs: <out>/sonarr-tv.json and <out>/radarr-movie.json are private corpora;
+never commit them. <out>/arr-manifest.json holds counts, reasons and hashes, and
+<out>/arr-summary.md holds the same counts as Markdown. --provenance writes the
+committable Provenance v1 manifest, which contains no fixture rows.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+SCHEMA_VERSION = 1
+TEST_DIR = "src/NzbDrone.Core.Test/ParserTests"
+EXTRACTOR_PATH = "internal/releaseparser/eval/arr_export.py"
+
+# License evidence was audited on 2026-12-14 (testdata/release-parser/arr-audit.md).
+APPS = {
+    "sonarr": dict(
+        repository="https://github.com/Sonarr/Sonarr", kind="tv",
+        revision="a8a82905e7cebad06a8414d84124cd13899abb89",
+        corpus_id="sonarr-parsertests", corpus_file="sonarr-tv.json",
+        license="GPL-3.0-or-later", license_path="LICENSE.md",
+        evidence=("LICENSE.md", "COPYRIGHT.md", "README.md"),
+        basis="COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; "
+              "LICENSE.md is the GPLv3 text; the test directory has no file-level notice",
+        entries={"Parser.Parser.ParseTitle": "episode"},
+    ),
+    "radarr": dict(
+        repository="https://github.com/Radarr/Radarr", kind="movie",
+        revision="c90668a520664ad0c91812cfee57c41928ad2148",
+        corpus_id="radarr-parsertests", corpus_file="radarr-movie.json",
+        license="GPL-3.0-only", license_path="LICENSE",
+        evidence=("LICENSE", "README.md"),
+        basis="LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later "
+              "version' grant was found, so only version 3 is claimed; the test directory has no "
+              "file-level notice",
+        entries={"Parser.Parser.ParseMovieTitle": "movie"},
+    ),
+}
+SHARED_ENTRIES = {
+    "QualityParser.ParseQuality": "quality",
+    "Parser.ReleaseGroupParser.ParseReleaseGroup": "group",
+    "ReleaseGroupParser.ParseReleaseGroup": "group",
+    "LanguageParser.ParseLanguages": "languages",
+}
+CONTEXT_ENTRIES = {"episode", "movie"}
+
+# (entry kind, property path) -> (section, axis, shape). Other paths are dropped.
+PROPERTIES = {
+    ("episode", "SeriesTitle"): ("structure", "title", "string"),
+    ("episode", "SeasonNumber"): ("structure", "seasons", "list"),  # Be(n) is the set {n}
+    ("episode", "SeasonNumbers"): ("structure", "seasons", "list"),
+    ("episode", "EpisodeNumbers"): ("structure", "episodes", "list"),
+    ("episode", "AbsoluteEpisodeNumbers"): ("structure", "absolute_numbers", "list"),
+    ("episode", "AirDate"): ("structure", "air_date", "string"),
+    ("episode", "DailyPart"): ("structure", "air_date_part", "int"),
+    ("episode", "FullSeason"): ("structure", "full_season", "bool"),
+    ("episode", "IsMultiSeason"): ("structure", "multi_season", "bool"),
+    ("episode", "IsPartialSeason"): ("structure", "partial_season", "bool"),
+    ("episode", "IsPossibleSpecialEpisode"): ("structure", "possible_special", "bool"),
+    ("episode", "Special"): ("structure", "special", "bool"),
+    ("episode", "ReleaseGroup"): ("attributes", "group", "string"),
+    ("episode", "ReleaseHash"): ("attributes", "hash", "string"),
+    ("episode", "Languages"): ("attributes", "language", "languages"),
+    ("movie", "PrimaryMovieTitle"): ("structure", "title", "string"),
+    ("movie", "Year"): ("structure", "year", "year"),
+    ("movie", "Edition"): ("structure", "editions", "wrap"),
+    ("movie", "TmdbId"): ("structure", "tmdb_id", "id"),
+    ("movie", "ImdbId"): ("structure", "imdb_id", "string"),
+    ("movie", "HardcodedSubs"): ("attributes", "hardcoded_subs", "subs"),
+    ("movie", "ReleaseGroup"): ("attributes", "group", "string"),
+    ("movie", "Languages"): ("attributes", "language", "languages"),
+    ("quality", "Quality.Source"): ("attributes", "source", "source"),
+    ("quality", "Quality.Resolution"): ("attributes", "resolution", "resolution"),
+    ("quality", "Quality.Modifier"): ("attributes", "modifier", "modifier"),
+    ("quality", "Revision.Real"): ("attributes", "revision", "partial"),
+    ("quality", "Revision.Version"): ("attributes", "revision", "partial"),
+    ("quality", "Revision.IsRepack"): ("attributes", "revision", "partial"),
+    ("group", ""): ("attributes", "group", "string"),
+    ("languages", ""): ("attributes", "language", "languages"),
+}
+SONARR_SOURCES = {  # QualitySource member -> (source, modifier); our projection
+    "Unknown": (None, None), "Television": ("hdtv", "none"), "TelevisionRaw": ("hdtv", "rawhd"),
+    "Web": ("webdl", "none"), "WebRip": ("webrip", "none"), "DVD": ("dvd", "none"),
+    "Bluray": ("bluray", "none"), "BlurayRaw": ("bluray", "remux"),
+}
+RADARR_SOURCES = {"UNKNOWN": None, "CAM": "cam", "TELESYNC": "telesync", "TELECINE": "telecine",
+                  "WORKPRINT": "workprint", "DVD": "dvd", "TV": "hdtv", "WEBDL": "webdl",
+                  "WEBRIP": "webrip", "BLURAY": "bluray"}
+MODIFIERS = {"NONE": "none", "REGIONAL": "regional", "SCREENER": "screener",
+             "RAWHD": "rawhd", "BRDISK": "brdisk", "REMUX": "remux"}
+LANGUAGES = {  # Arr language name -> ISO 639-1; "Unknown" is the agreed sentinel
+    "Unknown": "Unknown", "English": "en", "French": "fr", "Spanish": "es", "German": "de",
+    "Italian": "it", "Danish": "da", "Dutch": "nl", "Japanese": "ja", "Icelandic": "is",
+    "Chinese": "zh", "Russian": "ru", "Polish": "pl", "Vietnamese": "vi", "Swedish": "sv",
+    "Norwegian": "no", "Finnish": "fi", "Turkish": "tr", "Portuguese": "pt", "Greek": "el",
+    "Korean": "ko", "Hungarian": "hu", "Hebrew": "he", "Lithuanian": "lt", "Czech": "cs",
+    "Hindi": "hi", "Romanian": "ro", "Thai": "th", "Bulgarian": "bg", "Arabic": "ar",
+    "Ukrainian": "uk", "Persian": "fa", "Bengali": "bn", "Slovak": "sk", "Latvian": "lv",
+    "Catalan": "ca", "Croatian": "hr", "Serbian": "sr", "Bosnian": "bs", "Estonian": "et",
+    "Tamil": "ta", "Indonesian": "id", "Telugu": "te", "Macedonian": "mk", "Slovenian": "sl",
+    "Malayalam": "ml", "Kannada": "kn", "Albanian": "sq", "Afrikaans": "af", "Marathi": "mr",
+    "Tagalog": "tl", "Urdu": "ur", "Romansh": "rm", "Mongolian": "mn", "Georgian": "ka",
+}
+# The one helper accepted, pinned by sha256 over its rendered declaration (see helper_fingerprint).
+# Any other body, overload or revision is "helper-call-not-expanded". Audited semantics:
+#   sonarr: asserts QualityModel.Quality equals the Quality argument (plus a partial revision).
+#   radarr: asserts Source always, Resolution only when not Unknown, Modifier only when not
+#           NONE (plus a partial revision).
+HELPER = "ParseAndVerifyQuality"
+HELPER_FINGERPRINTS = {
+    "sonarr": "ba5b2c581cf1a8899432744bbdd3cc202e8eadcd897e896dfbb3ed13aed4e630",
+    "radarr": "7cba186a4b3bb3f401e2971a59efa55989d8a8abc066fa1b6d78cb3ceeb69a80",
+}
+SKIP_ROW_ARGS = {"Ignore", "IgnoreReason", "Explicit", "ExpectedResult"}
+
+
+class Unsupported(Exception):
+    pass
+
+
+# ------------------------------------------------------------------ lexing
+
+TOKEN = re.compile(r"""
+    (?P<ws>\s+) | (?P<comment>//[^\n]*|/\*.*?\*/)
+  | (?P<verbatim>@"(?:[^"]|"")*") | (?P<string>"(?:[^"\\\n]|\\.)*") | (?P<char>'(?:[^'\\\n]|\\.)+')
+  | (?P<num>\d+(?:\.\d+)?[mMdDfFL]?) | (?P<ident>@?[A-Za-z_]\w*)
+  | (?P<punct>=>|==|!=|&&|\|\||[^\s\w])
+""", re.X | re.S)
+
+
+def lex(text):
+    """Tokens as (kind, value, line). Comments are dropped. Unknown escapes fail closed."""
+    try:
+        return _lex(text)
+    except ValueError as e:
+        raise Unsupported("unparsed-literal") from e
+
+
+def _lex(text):
+    tokens, line = [], 1
+    for m in TOKEN.finditer(text):
+        kind, raw = m.lastgroup, m[0]
+        if kind == "verbatim":
+            tokens.append(("str", raw[2:-1].replace('""', '"'), line))
+        elif kind == "string":
+            if raw.startswith('"') and tokens and tokens[-1][1] == "$":
+                raise Unsupported("interpolated-string")
+            tokens.append(("str", json.loads(re.sub(r"\\(?=')", "", raw)), line))
+        elif kind == "char":
+            tokens.append(("char", json.loads('"' + raw[1:-1].replace('"', '\\"') + '"'), line))
+        elif kind == "num":
+            text_num = raw.rstrip("mMdDfFL")
+            tokens.append(("num", float(text_num) if "." in text_num else int(text_num), line))
+        elif kind in ("ident", "punct"):
+            tokens.append((kind, raw.lstrip("@") if kind == "ident" else raw, line))
+        line += raw.count("\n")
+    return tokens
+
+
+def close_of(tokens, start):
+    pairs, depth = {"(": ")", "[": "]", "{": "}"}, []
+    for k in range(start, len(tokens)):
+        v = tokens[k][1] if tokens[k][0] == "punct" else None
+        if v in pairs:
+            depth.append(pairs[v])
+        elif v in (")", "]", "}"):
+            if not depth or depth.pop() != v:
+                raise Unsupported("unbalanced")
+            if not depth:
+                return k
+    raise Unsupported("unbalanced")
+
+
+def split(tokens, sep=","):
+    parts, cur, depth = [], [], 0
+    for t in tokens:
+        if t[0] == "punct" and t[1] in "([{":
+            depth += 1
+        elif t[0] == "punct" and t[1] in ")]}":
+            depth -= 1
+        if depth == 0 and t[0] == "punct" and t[1] == sep:
+            parts.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    return parts + [cur] if cur or parts else []
+
+
+def render(tokens):
+    """Normalise tokens to compact text. Literals become #n placeholders."""
+    out, literals = [], []
+    for kind, value, _ in tokens:
+        if kind in ("str", "char", "num"):
+            literals.append(value)
+            piece = f"#{len(literals) - 1}"
+        else:
+            piece = value
+        if out and kind == "ident" and re.match(r"[\w#]", out[-1][-1]):
+            out.append(" ")
+        out.append(piece)
+    return "".join(out), literals
+
+
+# ------------------------------------------------------------- values
+
+def literal(tokens):
+    """A TestCase argument: literal, null/bool, Enum.Member, or a literal array."""
+    text, lits = render(tokens)
+    if m := re.fullmatch(r"(-?)#(\d+)", text):
+        v = lits[int(m[2])]
+        if m[1] and not isinstance(v, (int, float)):
+            raise Unsupported("unparsed-argument")
+        return -v if m[1] else v
+    if text in ("null", "true", "false"):
+        return {"null": None, "true": True, "false": False}[text]
+    if m := re.fullmatch(r"(Quality|QualitySource|Resolution|Modifier|Language)\.(\w+)", text):
+        return (m[1], m[2])
+    if m := re.fullmatch(r"new(?: ?(?:int|string))?\[\]\{(.*)\}", text):
+        items = [i for i in m[1].split(",") if i]
+        if all(re.fullmatch(r"-?#\d+", i) for i in items):
+            return [(-1 if i[0] == "-" else 1) * lits[int(i.lstrip("-#"))] for i in items]
+    raise Unsupported("unparsed-argument")
+
+
+# ------------------------------------------------------- methods and rows
+
+def methods_of(tokens):
+    """Yield (name, params, body_tokens, attribute_groups) for public void methods."""
+    for k in range(len(tokens) - 3):
+        if tokens[k][1] == "public" and tokens[k + 1][1] == "void" and tokens[k + 2][0] == "ident" \
+                and tokens[k + 3][1] == "(":
+            close = close_of(tokens, k + 3)
+            if close + 1 >= len(tokens) or tokens[close + 1][1] != "{":
+                continue
+            end = close_of(tokens, close + 1)
+            params = []
+            for part in split(tokens[k + 4:close]):
+                head = split(part, "=")
+                name = [t[1] for t in head[0] if t[0] == "ident"][-1]
+                params.append((name, literal(head[1]) if len(head) > 1 else Unsupported, part[0][1] == "params"))
+            groups, j = [], k - 1
+            while j >= 0 and tokens[j][1] == "]":
+                depth, start = 0, j
+                while start >= 0:
+                    if tokens[start][1] in (")", "]", "}") and tokens[start][0] == "punct":
+                        depth += 1
+                    elif tokens[start][1] in ("(", "[", "{") and tokens[start][0] == "punct":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    start -= 1
+                groups.insert(0, tokens[start + 1:j])
+                j = start - 1
+            attrs = [a for g in groups for a in split(g) if a]
+            yield tokens[k + 2][1], params, tokens[close + 2:end], attrs
+
+
+def bind(params, args):
+    env = {}
+    for k, (name, default, is_params) in enumerate(params):
+        if is_params:
+            env[name] = list(args[k:])
+            return env
+        if k < len(args):
+            env[name] = args[k]
+        elif default is not Unsupported:
+            env[name] = default
+        else:
+            raise Unsupported("arity-mismatch")
+    if len(args) > len(params):
+        raise Unsupported("arity-mismatch")
+    return env
+
+
+def helper_fingerprint(tokens):
+    """sha256 of the single private ParseAndVerifyQuality declaration, or None if absent/ambiguous."""
+    found = []
+    for k in range(len(tokens) - 3):
+        if tokens[k][1] == "private" and tokens[k + 1][1] == "void" and tokens[k + 2][1] == HELPER:
+            end = close_of(tokens, close_of(tokens, k + 3) + 1)
+            found.append(hashlib.sha256(json.dumps(render(tokens[k:end + 1])).encode()).hexdigest())
+    return found[0] if len(found) == 1 else None
+
+
+def helper_facts(app, title, args):
+    """Facts for the fingerprinted helper call; args are evaluated values after the title."""
+    revision = (title, "quality", "Revision.Version", None, "Be", None)  # always partial
+    if app == "sonarr" and len(args) == 2 and isinstance(args[0], tuple) and args[0][0] == "Quality":
+        return [(title, "quality", "@sonarr-quality", None, "Be", args[0]), revision]
+    if app == "radarr" and len(args) in (3, 4):
+        source, resolution = args[0], args[2]
+        modifier = args[3] if len(args) == 4 else ("Modifier", "NONE")
+        facts = [(title, "quality", "Quality.Source", None, "Be", source), revision]
+        if resolution != ("Resolution", "Unknown"):
+            facts.append((title, "quality", "Quality.Resolution", None, "Be", resolution))
+        if modifier != ("Modifier", "NONE"):
+            facts.append((title, "quality", "Quality.Modifier", None, "Be", modifier))
+        return facts
+    raise Unsupported("helper-call-not-expanded")
+
+
+# ---------------------------------------------------------- statements
+
+ASSERT = re.compile(r"(?P<subject>.+?)\.Should\(\)\.(?P<verb>\w+)\((?P<arg>[^;]*)\)")
+ACCESSOR = re.compile(r"(?P<path>.*?)(?:\.(?P<acc>First|Single|SingleOrDefault)\(\)|\.(?P<count>Count))?")
+NEUTRAL = re.compile(r"(result|\w+)\.Should\(\)\.NotBeNull\(\)|ExceptionVerification\.\w+\(\)")
+
+
+def statements(body):
+    """Body statements as rendered text, with an AssertionScope using-block unwrapped."""
+    text, lits = render(body)
+    scope = "using(new AssertionScope()){"
+    if text.count(scope) == 1 and text.endswith("}"):  # one trailing AssertionScope block only
+        text = text.replace(scope, ";")[:-1]
+    if "{" in text or "}" in text:
+        raise Unsupported("block-statement")
+    return [s for s in text.split(";") if s], lits
+
+
+def run_method(app, body, env, helper_ok=False):
+    """Return a list of (input, kind, property, accessor, verb, value) facts, or raise."""
+    entries = {**APPS[app]["entries"], **SHARED_ENTRIES}
+    stmts, lits = statements(body)
+    bound, facts = {}, []
+
+    def value(arg):
+        if arg in env:
+            return env[arg]
+        if m := re.fullmatch(r"#(\d+)", arg):
+            return lits[int(m[1])]
+        if arg in ("null", "true", "false"):
+            return {"null": None, "true": True, "false": False}[arg]
+        if m := re.fullmatch(r"(Language|Modifier|QualitySource|Quality|Resolution)\.(\w+)", arg):
+            return (m[1], m[2])
+        if m := re.fullmatch(r"\(int\)Resolution\.(\w+)", arg):
+            return ("Resolution", m[1])
+        if m := re.fullmatch(r"\(Language\)(\w+)", arg):
+            if isinstance(env.get(m[1]), str):
+                return ("Language", env[m[1]])
+        if m := re.fullmatch(r"(\w+)\.ToString\(Episode\.AIR_DATE_FORMAT\)", arg):
+            if isinstance(bound.get(m[1]), tuple) and bound[m[1]][0] == "date":
+                return bound[m[1]][1]
+        raise Unsupported("unsupported-argument")
+
+    def entry(text):
+        if re.match(r"Parser\.Parser\.ParseMovieTitle\(\w+,true\)", text):
+            raise Unsupported("folder-mode-entry")
+        m = re.fullmatch(r"([\w.]+)\((\w+)\)(.*)", text)
+        if not m or m[1] not in entries or not isinstance(env.get(m[2]), str):
+            raise Unsupported("unsupported-subject")
+        return (entries[m[1]], env[m[2]]), m[3]
+
+    for s in stmts:
+        if NEUTRAL.fullmatch(s):
+            continue
+        if m := re.fullmatch(r"var (\w+)=(.+)", s):
+            if d := re.fullmatch(r"new DateTime\((\w+),(\w+),(\w+)\)", m[2]):
+                y, mo, da = (env.get(g) for g in d.groups())
+                if not all(isinstance(v, int) for v in (y, mo, da)):
+                    raise Unsupported("unsupported-local")
+                bound[m[1]] = ("date", f"{y:04d}-{mo:02d}-{da:02d}")
+            else:
+                bound_entry, tail = entry(m[2])
+                if tail:  # a local bound to a property of the result is not modelled
+                    raise Unsupported("unsupported-local")
+                bound[m[1]] = bound_entry
+            continue
+        if (m := re.fullmatch(HELPER + r"\((\w+),(.+)\)", s)) and helper_ok and isinstance(env.get(m[1]), str):
+            facts.extend(helper_facts(app, env[m[1]], [value(a) for a in m[2].split(",")]))
+            continue
+        m = ASSERT.fullmatch(s)
+        if not m:
+            if re.fullmatch(r"\w+\(.*\)", s):
+                raise Unsupported("helper-call-not-expanded")
+            raise Unsupported("unsupported-statement")
+        subject = m["subject"]
+        head, _, rest = subject.partition(".")
+        if head in bound and isinstance(bound[head][0], str):
+            (kind, text), tail = bound[head], ("." + rest if rest else "")
+        else:
+            (kind, text), tail = entry(subject)
+        a = ACCESSOR.fullmatch(tail)
+        prop = a["path"].lstrip(".")
+        if "(" in prop:
+            raise Unsupported("unsupported-accessor")
+        acc = a["acc"] or a["count"]
+        arg = m["arg"]
+        facts.append((text, kind, prop, acc, m["verb"], value(arg) if arg else None))
+    return facts
+
+
+# ------------------------------------------------------------ projection
+
+def project(app, kind, facts, ref):
+    """Fold one input's facts into (structure, attributes, unprojected, normalized) counters.
+
+    Every recognised assertion that does not become a corpus value is counted in
+    `unprojected`, by reason. A failure on an axis poisons that whole axis.
+    Absence spellings that were converted to null or [] are counted in `normalized`.
+    """
+    unprojected, normalized, groups, poisoned = Counter(), Counter(), {}, set()
+    for _, entry_kind, prop, acc, verb, val in facts:
+        if verb in ("NotBeNull", "NotBeEmpty") and not acc:
+            unprojected["implied-not-null-check"] += 1
+            continue
+        if prop == "" and entry_kind in CONTEXT_ENTRIES:
+            unprojected["rejection-or-whole-result"] += 1
+            continue
+        target = (("attributes", "quality", "sonarr-quality") if prop == "@sonarr-quality"
+                  else PROPERTIES.get((entry_kind, prop)))
+        if target is None:
+            unprojected[f"no-corpus-axis:{entry_kind}.{prop}"] += 1
+            continue
+        try:
+            shape, v, note = convert(app, target[2], val, ref)
+            if note:
+                normalized[note] += 1
+            if shape == "sonarr-quality":  # expand into three scalar axes; Unknown asserts no modifier
+                for axis, part in zip(("source", "resolution", "modifier"), v):
+                    if axis != "modifier" or v[0] is not None:
+                        groups.setdefault(("attributes", axis), []).append(("scalar", verb, part))
+                continue
+            groups.setdefault(target[:2], []).append((shape, f"{acc}.{verb}" if acc else verb, v))
+        except Unsupported as e:
+            unprojected[str(e)] += 1
+            if target[2] == "sonarr-quality":  # poison every axis the quality would have expanded into
+                poisoned.update(("attributes", axis) for axis in ("source", "resolution", "modifier"))
+            else:
+                poisoned.add(target[:2])
+    out = {"structure": {}, "attributes": {}}
+    for key in sorted(poisoned):
+        unprojected[f"axis-poisoned:{key[1]}"] += len(groups.pop(key, []))
+    for (section, axis), items in sorted(groups.items()):
+        try:
+            out[section][axis] = validate(kind, axis, fold(axis, items))
+        except Unsupported as e:
+            unprojected[f"{e}:{axis}"] += len(items)
+    return out["structure"], out["attributes"], unprojected, normalized
+
+
+def convert(app, shape, val, ref):
+    """Convert one expected value to the corpus vocabulary: (shape, value, normalization note)."""
+    if shape == "partial":
+        raise Unsupported("partial-revision")
+    if shape == "sonarr-quality":  # Quality.cs declaration -> (source, resolution, modifier)
+        if not (isinstance(val, tuple) and val[0] == "Quality" and val[1] in ref["qualities"]):
+            raise Unsupported("unknown-enum:quality")
+        source, modifier = SONARR_SOURCES[ref["qualities"][val[1]][0]]
+        return shape, (source, ref["qualities"][val[1]][1] or None, modifier), \
+            None if source else "sonarr-quality-unknown-to-null"
+    if shape == "resolution":
+        if isinstance(val, tuple):
+            if val[0] != "Resolution" or val[1] not in ref.get("resolutions", {}):
+                raise Unsupported("unknown-enum:resolution")
+            val = ref["resolutions"][val[1]]
+        if type(val) is not int:
+            raise Unsupported("type-mismatch:resolution")
+        return "scalar", val or None, None if val else "resolution-unknown-or-0-to-null"
+    if shape in ("source", "modifier"):  # explicit enum conversion
+        table = {"source": RADARR_SOURCES if app == "radarr" else {k: v[0] for k, v in SONARR_SOURCES.items()},
+                 "modifier": MODIFIERS}[shape]
+        enum = "QualitySource" if shape == "source" else "Modifier"
+        if not (isinstance(val, tuple) and val[0] == enum and val[1] in table):
+            raise Unsupported(f"unknown-enum:{shape}")
+        out = table[val[1]]
+        return "scalar", out, None if out else "source-unknown-to-null"
+    if shape == "languages" and isinstance(val, tuple):
+        name = next((n for n in LANGUAGES if val[0] == "Language" and n.lower() == val[1].lower()), None)
+        if name is None:
+            raise Unsupported(f"language-without-iso639-1:{val[1]}")
+        return shape, LANGUAGES[name], None
+    if isinstance(val, tuple):
+        raise Unsupported(f"type-mismatch:{shape}")
+    if shape in ("year", "id") and val == 0:
+        return shape, None, f"{shape}-0-to-null"  # Radarr uses 0 for no year / no id
+    if shape == "string" and val == "":
+        return shape, None, "empty-string-to-null"
+    if shape == "subs":  # Radarr returns a raw token (for example a *SUB tag), not a language code
+        if val not in ("", None):
+            raise Unsupported("hardcoded-subs-raw-token")
+        return "wrap", None, "absent-hardcoded-subs-to-null"
+    if shape == "wrap" and val in ("", None):
+        return shape, val, "absent-edition-to-empty-list"
+    return shape, val, None
+
+
+def fold(axis, items):
+    shape = items[0][0]
+    if shape in ("scalar", "string", "int", "year", "id", "bool"):
+        values = set()
+        for _, op, v in items:
+            if op in ("BeTrue", "BeFalse"):
+                v = op == "BeTrue"
+            elif op == "BeNull":
+                v = None
+            elif op != "Be":
+                raise Unsupported(f"unsupported-verb:{op}")
+            if shape == "bool" and not isinstance(v, bool):
+                raise Unsupported("type-mismatch")
+            values.add(json.dumps(v))
+        if len(values) != 1:
+            raise Unsupported("conflicting-assertions")
+        return json.loads(values.pop())
+    if len({item[0] for item in items}) != 1:
+        raise Unsupported("mixed-shapes")
+    seen, wrapped = {}, []
+    for _, op, v in items:
+        if shape == "wrap":
+            if op not in ("Be", "BeNull"):
+                raise Unsupported(f"unsupported-verb:{op}")
+            absent = op == "BeNull" or v in (None, "")
+            value = (None if axis == "hardcoded_subs" else []) if absent else [v]
+            if wrapped and wrapped[0] != value:
+                raise Unsupported("conflicting-assertions")  # whole axis is dropped, never resurrected
+            wrapped = [value]
+            continue
+        key = {"Be": "exact", "BeEmpty": "exact", "BeEquivalentTo": "exact", "Equal": "exact", "First.Be": "first",
+               "Single.Be": "single", "SingleOrDefault.Be": "sod", "HaveCount": "count", "Count.Be": "count",
+               "Contain": "members"}.get(op)
+        if key is None:
+            raise Unsupported(f"unsupported-verb:{op}")
+        if op == "BeEmpty":
+            v = []
+        elif key == "exact" and not isinstance(v, list):
+            v = [v]
+        seen.setdefault(key, []).append(v)
+    if shape == "wrap":
+        return wrapped[0]
+    return list_candidate(seen)
+
+
+def list_candidate(seen):
+    """Derive one exact set from list constraints, then check every constraint against it.
+
+    Anything contradictory or not decidable raises, which poisons the axis.
+    """
+    def one(key):  # repeated scalar constraints must agree
+        values = {json.dumps(v) for v in seen.get(key, [])}
+        if len(values) > 1:
+            raise Unsupported("conflicting-assertions")
+        return json.loads(values.pop()) if values else None
+
+    exacts = {json.dumps(sorted(v)) for v in seen.get("exact", [])}
+    if len(exacts) > 1:
+        raise Unsupported("conflicting-assertions")
+    first, single, sod, count = one("first"), one("single"), one("sod"), one("count")
+    members = list(dict.fromkeys(seen.get("members", [])))
+    if exacts:
+        candidate = json.loads(exacts.pop())
+    elif single is not None:
+        candidate = [single]
+    elif first is not None and count == 1:
+        candidate = [first]
+    elif members and count == len(members):
+        candidate = members
+    elif members:
+        raise Unsupported("contains-only")
+    elif sod not in (None, 0):
+        candidate = [sod]
+    elif sod == 0:
+        raise Unsupported("ambiguous-single-or-default-zero")
+    else:
+        raise Unsupported("partial-list-assertion")
+    checks = [count is None or count == len(candidate),
+              single is None or candidate == [single],
+              first is None or (len(candidate) == 1 and candidate[0] == first),  # order unknown otherwise
+              sod is None or (candidate == [] and sod == 0) or candidate == [sod],
+              all(m in candidate for m in members)]
+    if not all(checks):
+        raise Unsupported("conflicting-assertions")
+    return candidate
+
+
+TV_ONLY = {"seasons", "episodes", "absolute_numbers", "air_date", "air_date_part", "full_season",
+           "multi_season", "partial_season", "possible_special", "special"}
+MOVIE_ONLY = {"editions", "imdb_id", "tmdb_id", "secondary_year"}
+
+
+def validate(kind, axis, v):
+    """Mirror corpus.go axisValue so every emitted case loads unchanged."""
+    if (axis in TV_ONLY and kind != "tv") or (axis in MOVIE_ONLY and kind != "movie"):
+        raise Unsupported("axis-not-in-kind")
+    if v is None:
+        return None
+    if axis in ("title", "air_date", "imdb_id", "source", "modifier", "group", "hash"):
+        ok = isinstance(v, str) and v.strip() and {
+            "air_date": lambda: re.fullmatch(r"\d{4}-\d{2}-\d{2}", v),
+            "imdb_id": lambda: re.fullmatch(r"tt\d+", v),
+            "modifier": lambda: v in MODIFIERS.values(),
+            "source": lambda: re.fullmatch(r"[a-z0-9]+(_[a-z0-9]+)*", v),
+        }.get(axis, lambda: True)()
+    elif axis in ("year", "tmdb_id", "air_date_part", "resolution"):
+        ok = type(v) is int and v >= 1 and (axis != "year" or kind != "movie" or 1800 <= v <= 2099)
+    elif axis in ("full_season", "multi_season", "partial_season", "possible_special", "special"):
+        ok = isinstance(v, bool)
+    elif axis in ("seasons", "episodes", "absolute_numbers"):
+        ok = isinstance(v, list) and all(type(i) is int and i >= 0 for i in v) and len(set(v)) == len(v)
+        v = sorted(v) if ok else v
+    elif axis in ("language", "hardcoded_subs", "editions"):
+        ok = isinstance(v, list) and all(isinstance(i, str) and i.strip() for i in v) and len(set(v)) == len(v)
+        v = sorted(v) if ok and axis != "editions" else v
+    else:
+        ok = False
+    if not ok:
+        raise Unsupported("invalid-for-schema")
+    return v
+
+
+# ------------------------------------------------------------ extraction
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def decode(raw):
+    """Parse text from raw blob bytes. Hashes are always taken over the raw bytes."""
+    return raw.decode("utf-8").removeprefix("\ufeff").replace("\r\n", "\n")
+
+
+def extract_file(app, path, raw, blob, ref):
+    """Project one test file. Invariant: discovered_rows == emitted_rows + skipped rows."""
+    kind, text = APPS[app]["kind"], decode(raw)
+    report = dict(path=path, blob=blob, raw_sha256=hashlib.sha256(raw).hexdigest(),
+                  discovered_rows=0, emitted_rows=0, generator_declarations=0,
+                  commented_rows=len(re.findall(r"^\s*//\s*\[TestCase\(", text, re.M)),
+                  skipped=Counter(), unprojected=Counter(), normalized=Counter(), axes=Counter())
+    source_id, cases = f"{app}-{slug(Path(path).stem)}", []
+    try:
+        tokens = lex(text)
+        found = list(methods_of(tokens))
+        helper_ok = helper_fingerprint(tokens) == HELPER_FINGERPRINTS[app]
+    except Unsupported as e:
+        n = len(re.findall(r"^\s*\[TestCase\(", text, re.M))
+        report["discovered_rows"] = n
+        report["skipped"][f"unparsed-file:{e}"] += n
+        return report, cases
+    for name, params, body, attrs in found:
+        method_skip = next((f"{a[0][1].lower()}-method" for a in attrs if a[0][1] in ("Ignore", "Explicit", "Platform")), None)
+        for attr in attrs:
+            attr_name, line = attr[0][1], attr[0][2]
+            if attr_name == "TestCaseSource":  # counted separately; never expanded into rows
+                report["generator_declarations"] += 1
+                continue
+            if attr_name != "TestCase":
+                continue
+            report["discovered_rows"] += 1
+            if method_skip:
+                report["skipped"][method_skip] += 1
+                continue
+            try:
+                parts = split(attr[2:close_of(attr, 1)]) if len(attr) > 2 else []
+                named = {p[0][1] for p in parts if len(p) > 1 and p[1][1] == "="}
+                if named & SKIP_ROW_ARGS:
+                    raise Unsupported("ignored-row")
+                args = [literal(p) for p in parts if not (len(p) > 1 and p[1][1] == "=")]
+                facts = run_method(app, body, bind(params, args), helper_ok)
+            except Unsupported as e:
+                report["skipped"][str(e)] += 1
+                continue
+            inputs = list(dict.fromkeys(f[0] for f in facts))
+            if len(inputs) != 1 or not inputs[0]:
+                report["skipped"]["no-assertions" if not inputs else "multiple-or-empty-inputs"] += 1
+                continue
+            structure, attributes, unprojected, normalized = project(app, kind, facts, ref)
+            report["unprojected"].update(unprojected)
+            if not structure and not attributes:
+                report["skipped"]["no-projectable-assertion"] += 1
+                continue
+            report["normalized"].update(normalized)
+            case = {"id": f"{source_id}-l{line}", "title": inputs[0], "source": source_id,
+                    "source_ref": f"{path}:{line} {name}",
+                    "hints": {"search_kind": kind} if any(f[1] in CONTEXT_ENTRIES for f in facts) else {}}
+            if structure:
+                case["structure"] = structure
+            if attributes:
+                case["attributes"] = attributes
+            report["axes"].update(list(structure) + list(attributes))
+            report["emitted_rows"] += 1
+            cases.append(case)
+    if report["discovered_rows"] != report["emitted_rows"] + sum(report["skipped"].values()):
+        raise SystemExit(f"{path}: row accounting mismatch")
+    if len({c["id"] for c in cases}) != len(cases):
+        raise SystemExit(f"{path}: ambiguous case ids")
+    return report, cases
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True).stdout
+
+
+class Pinned:
+    """Reads only git objects reachable from the pinned commit, so working-tree edits are ignored."""
+
+    def __init__(self, app, repo):
+        self.rev, self.repo = APPS[app]["revision"], repo
+        try:
+            found = git(repo, "rev-parse", "--verify", f"{self.rev}^{{commit}}").decode().strip()
+        except subprocess.CalledProcessError:
+            found = None
+        if found != self.rev:
+            raise SystemExit(f"{app}: {repo} lacks commit {self.rev}")
+        self.consulted = {}
+
+    def blob(self, path):
+        return git(self.repo, "rev-parse", f"{self.rev}:{path}").decode().strip()
+
+    def raw(self, path):
+        blob = self.blob(path)
+        data = git(self.repo, "cat-file", "blob", blob)
+        if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != blob:
+            raise SystemExit(f"{path}: object content does not match {blob}")
+        return blob, data
+
+    def record(self, path):
+        blob, data = self.raw(path)
+        self.consulted[path] = dict(path=path, blob=blob, raw_sha256=hashlib.sha256(data).hexdigest())
+        return decode(data)
+
+
+def read_reference(app, pinned):
+    ref = {}
+    if app == "sonarr":
+        rendered, lits = render(lex(pinned.record("src/NzbDrone.Core/Qualities/Quality.cs")))
+        ref["qualities"] = {m[1]: (m[3], lits[int(m[4])]) for m in re.finditer(
+            r"static Quality (\w+)(?:=>|\{get\{return )new Quality\(#\d+,#(\d+),QualitySource\.(\w+),#(\d+)\)", rendered)}
+        if not ref["qualities"] or any(src not in SONARR_SOURCES for src, _ in ref["qualities"].values()):
+            raise SystemExit("sonarr: Quality.cs has an unexpected shape")
+        episode, lits = render(lex(pinned.record("src/NzbDrone.Core/Tv/Episode.cs")))
+        m = re.search(r"AIR_DATE_FORMAT=#(\d+)", episode)
+        if not m or lits[int(m[1])] != "yyyy-MM-dd":
+            raise SystemExit("sonarr: Episode.AIR_DATE_FORMAT has an unexpected shape")
+    else:
+        rendered, lits = render(lex(pinned.record("src/NzbDrone.Core/Parser/QualityParser.cs")))
+        m = re.search(r"enum Resolution\{([^}]*)\}", rendered)
+        ref["resolutions"] = {"Unknown": 0}
+        for item in (m[1].split(",") if m else []):
+            if e := re.fullmatch(r"(\w+)=#(\d+)", item):
+                ref["resolutions"][e[1]] = lits[int(e[2])]
+        if len(ref["resolutions"]) < 2:
+            raise SystemExit("radarr: Resolution enum has an unexpected shape")
+        for path in ("src/NzbDrone.Core/Qualities/QualitySource.cs", "src/NzbDrone.Core/Qualities/Modifier.cs"):
+            rendered, _ = render(lex(pinned.record(path)))
+            members = set(re.findall(r"(\w+)(?:=#\d+)?(?=[,}])", rendered.split("{", 2)[-1]))
+            expected = set(RADARR_SOURCES if "Source" in path else MODIFIERS)
+            if not expected <= members:
+                raise SystemExit(f"radarr: {path} lacks expected members")
+    return ref
+
+
+def extract_app(app, repo):
+    config, pinned = APPS[app], Pinned(app, repo)
+    evidence = []
+    for path in config["evidence"]:
+        pinned.record(path)
+        evidence.append(pinned.consulted.pop(path))
+    ref = read_reference(app, pinned)
+    reports, cases, ids = [], [], {}
+    listing = git(repo, "ls-tree", "-r", "--name-only", pinned.rev, "--", TEST_DIR).decode().splitlines()
+    for path in sorted(p for p in listing if p.endswith(".cs")):
+        source_id = f"{app}-{slug(Path(path).stem)}"
+        if source_id in ids:
+            raise SystemExit(f"source id {source_id} is ambiguous: {ids[source_id]} and {path}")
+        ids[source_id] = path
+        blob, raw = pinned.raw(path)
+        report, found = extract_file(app, path, raw, blob, ref)
+        reports.append(report)
+        cases.extend(found)
+    return evidence, list(pinned.consulted.values()), reports, cases
+
+
+def dump(value):
+    return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+
+
+def provenance(results):
+    sources = []
+    for app, (evidence, _, reports, _) in results.items():
+        c = APPS[app]
+        cited = "; ".join(f"{e['path']} blob {e['blob']} raw sha256 {e['raw_sha256']}" for e in evidence)
+        for r in reports:
+            if r["emitted_rows"]:
+                sources.append(dict(
+                    id=f"{app}-{slug(Path(r['path']).stem)}", origin="upstream", license=c["license"],
+                    description=f"NUnit TestCase rows in {r['path']} (git blob {r['blob']}, raw sha256 "
+                                f"{r['raw_sha256']}) projected by {EXTRACTOR_PATH} into the private corpus "
+                                f"{c['corpus_id']}; fixture rows are not committed. License basis: {c['basis']} "
+                                f"({cited}).",
+                    repository=c["repository"], revision=c["revision"], path=r["path"],
+                    license_url=f"{c['repository']}/blob/{c['revision']}/{c['license_path']}"))
+    return dict(schema_version=SCHEMA_VERSION, sources=sorted(sources, key=lambda s: s["id"]))
+
+
+COUNTERS = ("skipped", "unprojected", "normalized", "axes")
+TOTALS = ("discovered_rows", "emitted_rows", "generator_declarations", "commented_rows")
+
+
+def manifest(results, corpora, extractor_sha):
+    apps = {}
+    for app, (evidence, consulted, reports, cases) in results.items():
+        c = APPS[app]
+        totals = Counter({k: sum(r[k] for r in reports) for k in TOTALS})
+        totals["skipped_rows"] = sum(sum(r["skipped"].values()) for r in reports)
+        merged = {k: sum((r[k] for r in reports), Counter()) for k in COUNTERS}
+        files = [{**{k: r[k] for k in ("path", "blob", "raw_sha256") + TOTALS},
+                  "skipped_rows": sum(r["skipped"].values()),
+                  **{k: dict(sorted(r[k].items())) for k in COUNTERS if k != "axes"}} for r in reports]
+        apps[app] = dict(repository=c["repository"], revision=c["revision"], license=c["license"],
+                         license_basis=c["basis"], license_evidence=evidence, declarations_consulted=consulted,
+                         corpus=dict(file=c["corpus_file"], id=c["corpus_id"], kind=c["kind"], cases=len(cases),
+                                     sha256=hashlib.sha256(corpora[app].encode()).hexdigest()),
+                         totals=dict(sorted(totals.items())),
+                         **{k: dict(sorted(v.items())) for k, v in merged.items()}, files=files)
+    return dict(format="bonnyread-arr-export-manifest", format_version=1,
+                extractor=dict(path=EXTRACTOR_PATH, sha256=extractor_sha), apps=apps)
+
+
+def summary(data):
+    order = lambda kv: (-kv[1], kv[0])
+    lines = []
+    for app, info in data["apps"].items():
+        t = info["totals"]
+        lines += [f"### {app} `{info['revision']}`", "",
+                  f"Corpus `{info['corpus']['id']}` ({info['corpus']['kind']}), {info['corpus']['cases']} cases, "
+                  f"sha256 `{info['corpus']['sha256']}`.", "",
+                  "| Inline rows discovered | Emitted | Skipped | TestCaseSource declarations (not expanded) "
+                  "| Commented-out rows (not discovered) |", "| ---: | ---: | ---: | ---: | ---: |",
+                  f"| {t['discovered_rows']} | {t['emitted_rows']} | {t['skipped_rows']} | "
+                  f"{t['generator_declarations']} | {t['commented_rows']} |", "",
+                  "| File | Git blob | Discovered | Emitted | Skipped |", "| --- | --- | ---: | ---: | ---: |"]
+        lines += [f"| `{Path(f['path']).name}` | `{f['blob']}` | {f['discovered_rows']} | {f['emitted_rows']} | "
+                  f"{f['skipped_rows']} |" for f in info["files"]]
+        for title, key in (("Axis", "axes"), ("Row skip reason", "skipped"),
+                           ("Unprojected recognised assertion (all rows)", "unprojected"),
+                           ("Absence normalization in emitted rows", "normalized")):
+            lines += ["", f"| {title} | Count |", "| --- | ---: |"]
+            lines += [f"| `{k}` | {v} |" for k, v in sorted(info[key].items(), key=order)]
+        lines.append("")
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Project pinned Arr NUnit parser tests into Bonnyread corpora.")
+    p.add_argument("--sonarr", type=Path, required=True)
+    p.add_argument("--radarr", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True, help="private output directory outside the repository")
+    p.add_argument("--provenance", type=Path, help="write the Provenance v1 manifest here")
+    p.add_argument("--check-provenance", type=Path, help="exit 1 if this file differs from the generated one")
+    args = p.parse_args(argv)
+    results = {"sonarr": extract_app("sonarr", args.sonarr), "radarr": extract_app("radarr", args.radarr)}
+    corpora = {app: dump(dict(schema_version=SCHEMA_VERSION, id=APPS[app]["corpus_id"], kind=APPS[app]["kind"],
+                              cases=cases)) for app, (_, _, _, cases) in results.items()}
+    data = manifest(results, corpora, hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+    generated = dump(provenance(results))
+    args.out.mkdir(parents=True, exist_ok=True)
+    for app, text in corpora.items():
+        (args.out / APPS[app]["corpus_file"]).write_text(text, encoding="utf-8")
+    (args.out / "arr-manifest.json").write_text(dump(data), encoding="utf-8")
+    (args.out / "arr-summary.md").write_text(summary(data), encoding="utf-8")
+    if args.provenance:
+        args.provenance.write_text(generated, encoding="utf-8")
+    for app, info in data["apps"].items():
+        t = info["totals"]
+        print(f"{app}: emitted {t['emitted_rows']} of {t['discovered_rows']} rows ({t['skipped_rows']} skipped); "
+              f"corpus sha256 {info['corpus']['sha256']}", file=sys.stderr)
+    if args.check_provenance and args.check_provenance.read_text(encoding="utf-8") != generated:
+        print(f"{args.check_provenance} is stale", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

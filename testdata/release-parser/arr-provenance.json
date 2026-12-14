@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "radarr-editionparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/EditionParserFixture.cs (git blob ecea2d5c38529017638e147d47c03308def7aaab, raw sha256 963ef744e70c2d1127fa91893ad4c01f3d1a879433b8219d1ae103c56f517f01) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/EditionParserFixture.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
+      "id": "radarr-extendedqualityparserregex",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/ExtendedQualityParserRegex.cs (git blob 88e3f6fc9b02f11dc43dd4b252e61e3b1e0fd518, raw sha256 ab9b9e7c37628eed8c3b830e238614cd860211ecc1b0945591dcd91ea3c78116) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/ExtendedQualityParserRegex.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
+      "id": "radarr-languageparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/LanguageParserFixture.cs (git blob 2a534987d59f2467794bc90bd3db985c1c6d7d68, raw sha256 fea6a4f2f608f4b3d62394d177a5c0d73758a66252755fac8f82a7854e1492b4) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/LanguageParserFixture.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
+      "id": "radarr-parserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs (git blob c17186db2a2dcdabade3119a111cf51f104b017d, raw sha256 70bc969173a59612e45a63a00901d0e95a7008ce396529055309d70c701a5016) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
+      "id": "radarr-qualityparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/QualityParserFixture.cs (git blob 019f7d157bea05d79d8fdf94edad6032865646fa, raw sha256 12672cb79ee5eddc242ea11cc6eb0b2ac2a0731aede1a877f6ae77b90e86f0aa) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/QualityParserFixture.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
+      "id": "radarr-releasegroupparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs (git blob 48d4899b66ab6e96938eec7119b111a4ea126493, raw sha256 1ba5515f224c34148449608061361464156fe034fadbf93337e2314a708f88fe) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
+      "id": "radarr-urlfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/UrlFixture.cs (git blob 6a1ec22216ad9897a9bbb2b1a84659cb311cb32f, raw sha256 730bde3a64b0d3994b4cbe63d8d0d30ca907473f741079c219fc6e0604983b6c) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/UrlFixture.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
+      "id": "sonarr-absoluteepisodenumberparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/AbsoluteEpisodeNumberParserFixture.cs (git blob 149208a3e49b2d240f1558cb81274e4ece6e2dc2, raw sha256 5bdf58e311672c6531714b28f2eea3f9c08fbf94eeb5380e5aeef7ccdb89bdb0) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/AbsoluteEpisodeNumberParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-animemetadataparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/AnimeMetadataParserFixture.cs (git blob 52794f6434c47c447cb4c63f8b4cef0c089c9ef1, raw sha256 294e763673024ac74038204046e9d115f6a189ed002650ccaec67fbf0fce79e3) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/AnimeMetadataParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-dailyepisodeparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs (git blob ca7084fcb44055a1cfc051a4e224a088ad5b8998, raw sha256 d4905f0ae688688f2ac94a93b185b25ab878df097de32fc619561d6af0184d9b) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-ispossiblespecialepisodefixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/IsPossibleSpecialEpisodeFixture.cs (git blob d810051882b64ec9a445f09552fbd7c8ce540c89, raw sha256 040e60710299a97c1da0c3413e220b4536e953ad9f38b0f8843970cef890d690) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/IsPossibleSpecialEpisodeFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-languageparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/LanguageParserFixture.cs (git blob 960af009e196506155f4907e5bf4cb450f666027, raw sha256 6cf402f91536aa184e3a75dbfecb979dd5713509dddb3874c7ae0223a4cbeff4) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/LanguageParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-miniseriesepisodeparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/MiniSeriesEpisodeParserFixture.cs (git blob de4eb92a20d44bc4f9b2b50744a6168e11ac777c, raw sha256 05b4f8d2f3bb10677672007f210fe0393b4fa97dfdd588837420889cf6c77165) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/MiniSeriesEpisodeParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-multiepisodeparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/MultiEpisodeParserFixture.cs (git blob 84d445c9db0598896c77079d27791ec762f41fa6, raw sha256 6f42c3ab00cc5fd150fff88c29c9c291253351ce3cf655fae9faf0276a7e9890) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/MultiEpisodeParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-parserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs (git blob d9f4af7f39a0abe4161fd68a7e1b581c3a880b08, raw sha256 5ccf03e7ba47af7fac554ec757d9f2b8cdd6889868d0c8391e66f0bc1a3a23d5) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-qualityparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/QualityParserFixture.cs (git blob a0b3e0a0d79489f24c4e3cf57300c4a9746a93ea, raw sha256 24e19e34371b4cd3de45008d9cff65284dbe2aa5338a15e40dd9e1c074f1b96c) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/QualityParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-releasegroupparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs (git blob 6d7c59df9ca17a3668a6f40239eb8826253aabc8, raw sha256 fdd2070560646e4228319702f56b696c54bdbaac9e57c3e540b1ca508797f854) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-seasonparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/SeasonParserFixture.cs (git blob 41f4c40704d1e799a4ef1f6fc7a8697c48e72176, raw sha256 47c2b5433845628f3dd04e4253489dcbebbd34a072738027da34586af92fa411) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/SeasonParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-singleepisodeparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/SingleEpisodeParserFixture.cs (git blob 8dc803854d99920a34f402487b9232b3e9a8a460, raw sha256 61b94594b302c63c61e22b1c49f2eb97c48a8ae60d45546dc7b80f233349788a) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/SingleEpisodeParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-subgroupparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/SubGroupParserFixture.cs (git blob 05c3f3a6a31484e0a70c9b6d5571cc450d4f07af, raw sha256 248e3fb19f916accf27193cfb335351d84410200616428b49d1240debf56d880) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/SubGroupParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-unicodereleaseparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/UnicodeReleaseParserFixture.cs (git blob 2e3a3583b6fd3d249fe532b67e04bf37c3bfd4d3, raw sha256 60c47dbfcf48692b4608f635335596572814264e142ab4960c32a5cbf0af130d) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/UnicodeReleaseParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-urlfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/UrlFixture.cs (git blob 2f8764d4b142090a8988800744fc8ab7648206d1, raw sha256 9a487c514225e955b322c9e95b6759f61340e5191970a5aba355d2d01b9b9b17) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/UrlFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    }
+  ]
+}

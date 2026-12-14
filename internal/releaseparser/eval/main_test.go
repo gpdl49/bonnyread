@@ -57,3 +57,13 @@ func TestAdapterDoesNotInventUnsupportedStructure(t *testing.T) {
 		}
 	}
 }
+
+func TestAdapterUsesNullForAbsentTitle(t *testing.T) {
+	facts, err := stockRLS("", releaseparser.Hints{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(facts.Structure["title"]); got != "null" {
+		t.Fatalf("absent title = %s, want null", got)
+	}
+}

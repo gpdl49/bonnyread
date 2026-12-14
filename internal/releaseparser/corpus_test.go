@@ -100,11 +100,11 @@ func TestFixtureCollections(t *testing.T) {
 		Source: "synthetic",
 		Facts:  Facts{Attributes: Axes{"language": []byte(`["en","fr"]`)}},
 		ExpectedDifferences: map[string]ExpectedDifference{
-			"attributes.language": {Actual: []byte(`["fr","en"]`), Reason: "example", Issue: "https://example.invalid/issues/1"},
+			"attributes.language": {Actual: []byte(`["fr","en"]`), Reason: "example", Issue: "https://github.com/Sonarr/Sonarr/issues/1"},
 		},
 	}
-	if err := validateCase("tv", fixture, map[string]Source{"synthetic": {Origin: "synthetic"}}); err == nil {
-		t.Fatal("accepted an expected difference that only reorders a set")
+	if err := validateCase("tv", fixture, map[string]Source{"synthetic": {Origin: "synthetic"}}); err == nil || !strings.Contains(err.Error(), "distinct valid actual") {
+		t.Fatalf("expected reordered-set rejection, got %v", err)
 	}
 }
 

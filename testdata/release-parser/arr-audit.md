@@ -1,0 +1,286 @@
+# Arr parser-test projection audit
+
+Audited on 2026-12-14. This record covers the pinned Sonarr and Radarr NUnit parser tests in
+`src/NzbDrone.Core.Test/ParserTests`. It records which test rows
+[`arr_export.py`](../../internal/releaseparser/eval/arr_export.py) can project into the corpus
+format. The generated corpora contain upstream test inputs and expectations. They are
+written outside the repository and are **not committed**. This file and
+[`arr-provenance.json`](arr-provenance.json) contain no fixture rows and no parser regular
+expressions. They contain only paths, object IDs, hashes, counts and reason labels.
+
+This is **partial coverage**. It does not satisfy EVL-006/EVL-010, which require all of
+the corpora, and it does not close OPN-019. The CF agreement metric in EVL-016 cannot be
+computed, because the pinned Dictionarry database has no `custom_format_tests`.
+
+## License basis
+
+| Source | Pin | Evidence (git blob, sha256 of raw bytes) | License claimed |
+| --- | --- | --- | --- |
+| Sonarr | `a8a82905e7cebad06a8414d84124cd13899abb89` | `COPYRIGHT.md` `c9c7745bb5aea5069d7205a5b8b2b6992af68e2a` (`3f2ea167…2693`) says "either version 3 of the License, or (at your option) any later version". `LICENSE.md` `2a99aeee332d088bae1804e66f78028bdc115013` (`8951bda6…0680456`) is the GPLv3 text. `README.md` `6484092c5f211387ad568339e8b9c472013484e4` links GNU GPL v3. | GPL-3.0-or-later |
+| Radarr | `c90668a520664ad0c91812cfee57c41928ad2148` | `LICENSE` `9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc` (`589ed823…de1bad2`) is the GPLv3 text. `README.md` `1131ce4e507cdb3237fff983016c1847d14e51c4` says "GNU GPL v3". No "or any later version" grant was found in any other tracked file (`git grep`). | GPL-3.0-only (conservative) |
+
+None of the test files in either pinned `ParserTests` tree has a copyright or license
+header, so the root notice governs them. Both licenses permit combination with
+Bonnyread's AGPL-3.0 under GPLv3 §13 and AGPLv3 §13 (D5a). If the private corpora are
+ever redistributed, they must carry the GPL notice and this attribution. Sonarr's CLA
+(`CLA.md`) governs contributions to Sonarr, not downstream recipients. Full SHA-256 values
+are in each source description in `arr-provenance.json`.
+
+## Method
+
+- **Pinned reads.** Sources are read only from git objects of the exact commit
+  (`git rev-parse <pin>:<path>`, then `git cat-file blob`). Each object's SHA-1 is
+  re-verified against its content, so dirty or untracked working-tree files cannot
+  enter the output (tested). Hashes are taken over raw blob bytes. Parsing strips a BOM
+  and converts CRLF to LF.
+- **Rows.** Only direct inline `[TestCase(...)]` rows count as discovered rows. Arguments
+  must be literals, `null`/booleans, `Enum.Member` or literal arrays. Rows with
+  `Ignore`, `Explicit` or `ExpectedResult` are skipped. `TestCaseSource` declarations are
+  counted separately and are never expanded. The invariant discovered = emitted + skipped
+  is enforced per file.
+- **Statements (fail closed).** Every statement in the method must match a fixed shape:
+  - `var x = <entry>(<param>)` with no property tail, where the entry is `ParseTitle`, `ParseMovieTitle` with
+    one argument, `QualityParser.ParseQuality`, `ReleaseGroupParser.ParseReleaseGroup` or
+    `LanguageParser.ParseLanguages`;
+  - `<subject>.Should().<Verb>(<arg>)`, `NotBeNull` or `ExceptionVerification`;
+  - one trailing `using (new AssertionScope())` block;
+  - the `new DateTime(y, m, d)` / `ToString(Episode.AIR_DATE_FORMAT)` pair. The format
+    constant is checked to be `yyyy-MM-dd` at the pin.
+
+  Any other statement skips the whole row: input rewrites, loops, other helpers,
+  `ParseMovieTitle(x, true)` folder mode, or transformed subjects. Later `Should` lines
+  therefore cannot be harvested past an unsupported statement.
+- **Pinned quality helper.** `ParseAndVerifyQuality` is the only helper accepted, and only
+  when its declaration's sha256 fingerprint matches the audited pinned body. The Sonarr
+  fingerprint is `ba5b2c58…aed4e630` (blob `a0b3e0a0d79489f24c4e3cf57300c4a9746a93ea`).
+  The Radarr fingerprint is `7cba186a…eb69a80` (blob `019f7d157bea05d79d8fdf94edad6032865646fa`).
+  - Sonarr asserts `Quality == quality`. That quality is resolved through the pinned
+    `Quality.cs` declaration (blob `c8537840be10e0944cc3894783af1f44d02f0632`) into
+    source and resolution. The modifier is projected as `remux` for `BlurayRaw`, `rawhd`
+    for `TelevisionRaw`, `none` otherwise, and omitted for `Unknown`.
+  - Radarr asserts source always, resolution only when it is not `Unknown`, and modifier
+    only when it is not `NONE`. Unasserted axes stay omitted: there is no inferred
+    modifier `none` and no inferred absent resolution.
+  - The helper's version check is a partial revision and is never emitted.
+- **Axis folding.** Lists are emitted only from exact evidence: `BeEmpty`,
+  `BeEquivalentTo`/`Equal`, `Single()`, `First()` together with `HaveCount(1)`, or
+  `Contain` with a matching `Count`. `Contain` alone is skipped as `contains-only`.
+  `SingleOrDefault() == 0` is ambiguous and is skipped. Any conversion failure or
+  conflict poisons the whole axis for that row. Partial revisions (version, real or
+  repack alone) are never completed and are counted as `partial-revision`.
+- **Vocabulary.**
+  - Sources use `webdl`, `webrip`, `bluray`, `hdtv` (Sonarr Television, Radarr TV),
+    `dvd`, `cam`, `telesync`, `telecine` and `workprint`.
+  - Modifiers use the Radarr names, lowercased.
+  - Languages use ISO 639-1 plus the `Unknown` sentinel. Names without a 639-1 code are
+    skipped and counted: Original, SpanishLatino, PortugueseBrazil, Flemish and others.
+  - Radarr `HardcodedSubs` raw tokens are not language codes and are not projected.
+- **Absence normalisation, counted per kind below.** `""` becomes `null` for strings.
+  Radarr `Year`/`TmdbId` 0 becomes `null`. Radarr `Edition` `""`/`null` becomes `[]`
+  (draft vocabulary decision, open for review). Absent hardcoded subs become `null`.
+  Radarr `QualitySource.UNKNOWN` and Sonarr `Quality.Unknown` (source Unknown,
+  resolution 0) become `null` for source and resolution.
+- **Hints.** Cases with a `ParseTitle`/`ParseMovieTitle` assertion get the corpus
+  `search_kind`. Cases from context-free attribute parsers get empty hints.
+- **Validation.** The emitted values mirror `corpus.go` validation. Both corpora load
+  with `LoadProvenance` and `LoadCorpus` from the current `corpus.go` (996 and 545 cases).
+
+## Not projected (explicitly unmeasured)
+
+- **Generators.** Sonarr has 3 `TestCaseSource` declarations and Radarr has 2. They
+  include the "other source" quality tables and the hashed-release lists.
+- **Language.** Most language rows assert containment only. They cannot establish an
+  exact language set, so language agreement rests on 9 Sonarr and 4 Radarr cases.
+- **Revision.** No pinned row asserts a complete revision, so the revision axis has zero
+  cases.
+- **Codec, HDR, obfuscation and alternate titles.** The pinned parser tests in these
+  files have no projectable assertions for them.
+- **Rejections.** `Should().BeNull()` on a parse result and Radarr folder-mode
+  (`isDir = true`) assertions are not representable in schema v1.
+- **No corpus axis.** Normalisation, path, URL-slug, ISO-language and scene-checker
+  fixtures have no corpus axis.
+
+## Reproduce
+
+```sh
+git init -q /tmp/arr-src/Sonarr && git -C /tmp/arr-src/Sonarr fetch -q --depth 1 --filter=blob:none https://github.com/Sonarr/Sonarr.git a8a82905e7cebad06a8414d84124cd13899abb89 && git -C /tmp/arr-src/Sonarr checkout -q FETCH_HEAD
+git init -q /tmp/arr-src/Radarr && git -C /tmp/arr-src/Radarr fetch -q --depth 1 --filter=blob:none https://github.com/Radarr/Radarr.git c90668a520664ad0c91812cfee57c41928ad2148 && git -C /tmp/arr-src/Radarr checkout -q FETCH_HEAD
+PYTHONDONTWRITEBYTECODE=1 python3 -I internal/releaseparser/eval/arr_export.py \
+  --sonarr /tmp/arr-src/Sonarr --radarr /tmp/arr-src/Radarr --out /tmp/arr-corpus \
+  --check-provenance testdata/release-parser/arr-provenance.json
+PYTHONDONTWRITEBYTECODE=1 python3 -I -m unittest discover -s internal/releaseparser/eval -p 'arr_export_test.py'
+```
+
+Two runs produced byte-identical outputs. The counts below were generated by the
+extractor (`arr-summary.md`, extractor sha256 `576586e11b4ffb86726767d2d9073d6f2bd4020ccaa6d79fb2f6e6d09405fc09`). The manifest also lists full per-file raw sha256 values and
+the per-file reasons.
+
+## Generated counts
+
+### sonarr `a8a82905e7cebad06a8414d84124cd13899abb89`
+
+Corpus `sonarr-parsertests` (tv), 996 cases, sha256 `79422a2383626e65f05cca7b35f757f80efc86945adb958928a6855b954bbc94`.
+
+| Inline rows discovered | Emitted | Skipped | TestCaseSource declarations (not expanded) | Commented-out rows (not discovered) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1608 | 996 | 612 | 3 | 23 |
+
+| File | Git blob | Discovered | Emitted | Skipped |
+| --- | --- | ---: | ---: | ---: |
+| `AbsoluteEpisodeNumberParserFixture.cs` | `149208a3e49b2d240f1558cb81274e4ece6e2dc2` | 162 | 137 | 25 |
+| `AnimeMetadataParserFixture.cs` | `52794f6434c47c447cb4c63f8b4cef0c089c9ef1` | 36 | 36 | 0 |
+| `AnimeVersionFixture.cs` | `90c0ab2ce4a4bd4d8a21498f9262c0fc0353ac35` | 6 | 0 | 6 |
+| `CrapParserFixture.cs` | `7d55563e1fd3d9964949fc48495adce2fcdd0710` | 30 | 0 | 30 |
+| `DailyEpisodeParserFixture.cs` | `ca7084fcb44055a1cfc051a4e224a088ad5b8998` | 53 | 37 | 16 |
+| `ExtendedQualityParserRegex.cs` | `824303f24ea2fb0d433939e8959ff36b4a663d75` | 30 | 0 | 30 |
+| `HashedReleaseFixture.cs` | `5c62ba81de3924d599e9cfdd96fdbf8bd2b8b933` | 0 | 0 | 0 |
+| `IsPossibleSpecialEpisodeFixture.cs` | `d810051882b64ec9a445f09552fbd7c8ce540c89` | 5 | 5 | 0 |
+| `IsoLanguagesFixture.cs` | `4c235369a51eb97c5b7df1c03e74fb3f589fe7fa` | 23 | 0 | 23 |
+| `LanguageParserFixture.cs` | `960af009e196506155f4907e5bf4cb450f666027` | 218 | 8 | 210 |
+| `MiniSeriesEpisodeParserFixture.cs` | `de4eb92a20d44bc4f9b2b50744a6168e11ac777c` | 11 | 11 | 0 |
+| `MultiEpisodeParserFixture.cs` | `84d445c9db0598896c77079d27791ec762f41fa6` | 77 | 77 | 0 |
+| `NormalizeEpisodeTitleFixture.cs` | `1f94af578290b180edeb2835aac61fff6899ed0b` | 6 | 0 | 6 |
+| `NormalizeSeriesTitleFixture.cs` | `86ce520eb86f18e488bf2d5a0ffce905928b8521` | 41 | 0 | 41 |
+| `ParserFixture.cs` | `d9f4af7f39a0abe4161fd68a7e1b581c3a880b08` | 47 | 2 | 45 |
+| `GetEpisodesFixture.cs` | `637f59b565bdd1859e7b5ecb68f66789e65076b7` | 18 | 0 | 18 |
+| `GetSeriesFixture.cs` | `d2aa4daab90c2746d9d1eddc3f3dc8b4464cc2af` | 0 | 0 | 0 |
+| `MapFixture.cs` | `b3aa48f09c1c95ed30cdbb89123ecbf4ea0efd30` | 0 | 0 | 0 |
+| `PathParserFixture.cs` | `55cb735b169913c14804be881d423b0f47253c31` | 33 | 0 | 33 |
+| `QualityParserFixture.cs` | `a0b3e0a0d79489f24c4e3cf57300c4a9746a93ea` | 290 | 260 | 30 |
+| `ReleaseComparerFixture.cs` | `594313a15a53e5808de917cc7d58eef004e0f6e0` | 0 | 0 | 0 |
+| `ReleaseGroupParserFixture.cs` | `6d7c59df9ca17a3668a6f40239eb8826253aabc8` | 151 | 151 | 0 |
+| `SceneCheckerFixture.cs` | `a2d91c29f601057a24cdf2dd840b0aeca10dc253` | 13 | 0 | 13 |
+| `SeasonParserFixture.cs` | `41f4c40704d1e799a4ef1f6fc7a8697c48e72176` | 64 | 64 | 0 |
+| `SeasonTitleParserFixture.cs` | `1e5ef316b9db8aaae43b824116fafb463d61b3fd` | 21 | 0 | 21 |
+| `SeriesTitleInfoFixture.cs` | `9d21862fa4ca3840d7faa965ce5266f30f8fc794` | 0 | 0 | 0 |
+| `SingleEpisodeParserFixture.cs` | `8dc803854d99920a34f402487b9232b3e9a8a460` | 185 | 185 | 0 |
+| `SubGroupParserFixture.cs` | `05c3f3a6a31484e0a70c9b6d5571cc450d4f07af` | 1 | 1 | 0 |
+| `UnicodeReleaseParserFixture.cs` | `2e3a3583b6fd3d249fe532b67e04bf37c3bfd4d3` | 56 | 7 | 49 |
+| `UrlFixture.cs` | `2f8764d4b142090a8988800744fc8ab7648206d1` | 31 | 15 | 16 |
+| `ValidateParsedEpisodeInfoFixture.cs` | `656a06b8ff6241eef4c9ecaab716d9d86da6b36e` | 0 | 0 | 0 |
+
+| Axis | Count |
+| --- | ---: |
+| `title` | 517 |
+| `absolute_numbers` | 516 |
+| `full_season` | 516 |
+| `seasons` | 474 |
+| `episodes` | 385 |
+| `resolution` | 260 |
+| `source` | 260 |
+| `modifier` | 256 |
+| `group` | 204 |
+| `air_date` | 37 |
+| `hash` | 36 |
+| `partial_season` | 14 |
+| `multi_season` | 13 |
+| `language` | 9 |
+| `special` | 7 |
+| `possible_special` | 5 |
+| `air_date_part` | 4 |
+
+| Row skip reason | Count |
+| --- | ---: |
+| `no-projectable-assertion` | 248 |
+| `unsupported-subject` | 192 |
+| `block-statement` | 58 |
+| `unsupported-statement` | 49 |
+| `unsupported-argument` | 25 |
+| `unsupported-local` | 24 |
+| `helper-call-not-expanded` | 11 |
+| `unparsed-argument` | 5 |
+
+| Unprojected recognised assertion (all rows) | Count |
+| --- | ---: |
+| `partial-revision` | 309 |
+| `contains-only:language` | 153 |
+| `ambiguous-single-or-default-zero:episodes` | 120 |
+| `rejection-or-whole-result` | 31 |
+| `axis-poisoned:language` | 16 |
+| `no-corpus-axis:episode.IsSeasonExtra` | 8 |
+| `no-corpus-axis:episode.SpecialAbsoluteEpisodeNumbers` | 8 |
+| `language-without-iso639-1:Original` | 7 |
+| `language-without-iso639-1:SpanishLatino` | 6 |
+| `no-corpus-axis:episode.IsSeasonTitle` | 3 |
+| `no-corpus-axis:episode.SeasonPart` | 3 |
+| `implied-not-null-check` | 2 |
+| `language-without-iso639-1:Azerbaijani` | 2 |
+| `language-without-iso639-1:PortugueseBrazil` | 2 |
+| `language-without-iso639-1:Uzbek` | 2 |
+| `language-without-iso639-1:Flemish` | 1 |
+| `no-corpus-axis:episode.IsSplitEpisode` | 1 |
+| `no-corpus-axis:episode.ReleaseTitle` | 1 |
+
+| Absence normalization in emitted rows | Count |
+| --- | ---: |
+| `empty-string-to-null` | 48 |
+| `sonarr-quality-unknown-to-null` | 4 |
+
+### radarr `c90668a520664ad0c91812cfee57c41928ad2148`
+
+Corpus `radarr-parsertests` (movie), 545 cases, sha256 `c63c45603f0148862a0a8c53f25937f614eed10d4088876ac501d5fbad5404dd`.
+
+| Inline rows discovered | Emitted | Skipped | TestCaseSource declarations (not expanded) | Commented-out rows (not discovered) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1034 | 545 | 489 | 2 | 1 |
+
+| File | Git blob | Discovered | Emitted | Skipped |
+| --- | --- | ---: | ---: | ---: |
+| `AnimeVersionFixture.cs` | `de247adbb46933986d692fd8168c2216c80302f1` | 6 | 0 | 6 |
+| `CrapParserFixture.cs` | `a9b328b0d275bcccaf7a6a740da8dc0ff145bd65` | 25 | 0 | 25 |
+| `EditionParserFixture.cs` | `ecea2d5c38529017638e147d47c03308def7aaab` | 49 | 49 | 0 |
+| `ExtendedQualityParserRegex.cs` | `88e3f6fc9b02f11dc43dd4b252e61e3b1e0fd518` | 30 | 7 | 23 |
+| `HashedReleaseFixture.cs` | `35cb2927bb07aebca5c7366b7fa5ad49dae4cb17` | 0 | 0 | 0 |
+| `IsoLanguagesFixture.cs` | `0d398a771a580b3d6cfefa15333e27f644432369` | 43 | 0 | 43 |
+| `LanguageParserFixture.cs` | `2a534987d59f2467794bc90bd3db985c1c6d7d68` | 195 | 4 | 191 |
+| `NormalizeTitleFixture.cs` | `565bb1e76840fcae691185d6435b2449a26ba639` | 39 | 0 | 39 |
+| `ParserFixture.cs` | `c17186db2a2dcdabade3119a111cf51f104b017d` | 111 | 79 | 32 |
+| `GetMovieFixture.cs` | `00dfeda3abe2b7e231d5f11ae56cfcb144ed4ff3` | 0 | 0 | 0 |
+| `MapFixture.cs` | `c0ab1eb7c254a2dc35569761f6dd4d5114813a08` | 0 | 0 | 0 |
+| `ParseQualityDefinitionFixture.cs` | `4041fc3209857d95ae3a9d925a96d2d9a6db1adc` | 0 | 0 | 0 |
+| `QualityParserFixture.cs` | `019f7d157bea05d79d8fdf94edad6032865646fa` | 273 | 245 | 28 |
+| `ReleaseGroupParserFixture.cs` | `48d4899b66ab6e96938eec7119b111a4ea126493` | 154 | 154 | 0 |
+| `RomanNumeralConversionFixture.cs` | `02b207526fce95ac1eb5af5209311c9bd6106c95` | 0 | 0 | 0 |
+| `SceneCheckerFixture.cs` | `09ff6deba93d25c00d30a5c2dca0be9398b314ed` | 12 | 0 | 12 |
+| `SlugParserFixture.cs` | `a50d8e34fe882b6872bc1c2d0bc326c1a6b870ab` | 75 | 0 | 75 |
+| `UrlFixture.cs` | `6a1ec22216ad9897a9bbb2b1a84659cb311cb32f` | 22 | 7 | 15 |
+
+| Axis | Count |
+| --- | ---: |
+| `source` | 245 |
+| `resolution` | 237 |
+| `group` | 170 |
+| `editions` | 76 |
+| `title` | 66 |
+| `modifier` | 55 |
+| `year` | 35 |
+| `hardcoded_subs` | 4 |
+| `language` | 4 |
+| `tmdb_id` | 4 |
+
+| Row skip reason | Count |
+| --- | ---: |
+| `unsupported-subject` | 184 |
+| `folder-mode-entry` | 114 |
+| `no-projectable-assertion` | 107 |
+| `block-statement` | 36 |
+| `unsupported-argument` | 22 |
+| `unsupported-local` | 15 |
+| `unsupported-accessor` | 6 |
+| `unparsed-argument` | 5 |
+
+| Unprojected recognised assertion (all rows) | Count |
+| --- | ---: |
+| `partial-revision` | 286 |
+| `contains-only:language` | 40 |
+| `rejection-or-whole-result` | 23 |
+| `axis-poisoned:language` | 8 |
+| `language-without-iso639-1:Original` | 5 |
+| `hardcoded-subs-raw-token` | 4 |
+
+| Absence normalization in emitted rows | Count |
+| --- | ---: |
+| `absent-edition-to-empty-list` | 20 |
+| `year-0-to-null` | 7 |
+| `absent-hardcoded-subs-to-null` | 4 |
+| `source-unknown-to-null` | 4 |

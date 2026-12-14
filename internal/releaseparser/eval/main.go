@@ -1,5 +1,5 @@
 // Command eval reports exploratory agreement for stock rls on Bonnyread's
-// synthetic corpus. Its module is independent of the application dependency graph.
+// validated corpora. Its module is independent of the application dependency graph.
 package main
 
 import (
@@ -86,7 +86,7 @@ func load[T any](path string, decode func(io.Reader) (T, error)) (T, error) {
 func stockRLS(title string, _ releaseparser.Hints) (releaseparser.Facts, error) {
 	parsed := rls.ParseString(title)
 	structure := releaseparser.Axes{
-		"title": observation(parsed.Title),
+		"title": observation(textOrNil(parsed.Title)),
 	}
 	if parsed.Year != 0 {
 		structure["year"] = observation(parsed.Year)
