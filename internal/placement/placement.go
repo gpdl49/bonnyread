@@ -15,9 +15,17 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/unicode/norm"
 )
 
-var ErrConflict = errors.New("existing library file differs from the journal")
+var ErrConflict = errors.New("library path conflicts with an existing entry")
+
+// LibraryPathKey compares relative paths with canonical Unicode equivalence
+// and case folding, independently of the filesystem's comparison rules.
+func LibraryPathKey(path string) string {
+	return norm.NFC.String(cases.Fold().String(norm.NFD.String(filepath.ToSlash(path))))
+}
 
 type Fingerprint struct {
 	Size   int64
@@ -129,8 +137,11 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	defer target.Close()
 	destination := filepath.Base(effect.Destination)
 	stage := ".bonnyread-import-" + effect.ID + ".part"
-	if destination == stage {
+	if LibraryPathKey(destination) == LibraryPathKey(stage) {
 		return errors.New("destination is reserved for the import journal")
+	}
+	if err := checkLibraryEntry(target, destination, false); err != nil {
+		return err
 	}
 
 	got, err := inspect(ctx, target, destination)
@@ -173,10 +184,16 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if err := checkLibraryEntry(target, destination, false); err != nil {
+		return err
+	}
 
 	if err := target.Link(stage, destination); err != nil {
 		if !errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("publish journaled file: %w", err)
+		}
+		if err := checkLibraryEntry(target, destination, false); err != nil {
+			return err
 		}
 		got, err := inspect(ctx, target, destination)
 		if err != nil {
@@ -248,6 +265,11 @@ func openDirectory(root *os.Root, relative string, create bool) (*os.Root, error
 }
 
 func childDirectory(root *os.Root, part string, create bool) (*os.Root, error) {
+	if create {
+		if err := checkLibraryEntry(root, part, true); err != nil {
+			return nil, err
+		}
+	}
 	before, err := root.Lstat(part)
 	if create && errors.Is(err, fs.ErrNotExist) {
 		if err := root.Mkdir(part, 0755); err != nil && !errors.Is(err, fs.ErrExist) {
@@ -274,6 +296,26 @@ func childDirectory(root *os.Root, part string, create bool) (*os.Root, error) {
 		return nil, errors.New("media path ancestor changed during open")
 	}
 	return child, nil
+}
+
+// checkLibraryEntry also rejects aliases on filesystems that would otherwise
+// resolve a differently spelled name to the same entry. Exact directories
+// and regular files are checked again by the rooted open operations.
+func checkLibraryEntry(root *os.Root, name string, directory bool) error {
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return err
+	}
+	key := LibraryPathKey(name)
+	for _, entry := range entries {
+		if LibraryPathKey(entry.Name()) != key {
+			continue
+		}
+		if entry.Name() != name || directory && !entry.IsDir() || !directory && !entry.Type().IsRegular() {
+			return ErrConflict
+		}
+	}
+	return nil
 }
 
 func openRegular(root *os.Root, name string) (*os.File, error) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/naming"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -179,6 +181,9 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 	case "failed":
 		return work.recordAndFollow(ctx, row, observation, nil, "", 0)
 	case "importing":
+		if row.LibraryPath != "" {
+			return work.recordAndFollow(ctx, row, observation, nil, "import", 0)
+		}
 		movie, err := work.app.store.Catalog.Movie.Get(ctx, row.MovieID)
 		if err != nil {
 			return err
@@ -240,15 +245,17 @@ func (work attempt) planImport(ctx context.Context, id string, movie *ent.Movie,
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	title := movieBaseName(movie)
-	if !filepath.IsLocal(title) || filepath.Base(title) != title {
-		return placement.Effect{}, errors.New("movie title is unsafe for the library")
+	destination, warnings := naming.RenderBuiltInMovie(naming.Movie{Title: movie.Title, Year: movie.Year}, strings.ToLower(filepath.Ext(payload)))
+	if destination == "" || slices.ContainsFunc(warnings, func(warning naming.Warning) bool {
+		return warning.Code == naming.CodeEmptyPath
+	}) {
+		return placement.Effect{}, errors.New("movie naming produced no usable library path")
 	}
 	fingerprint, err := work.app.files.Inspect(ctx, payload)
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	return placement.Effect{ID: id, Source: payload, Destination: filepath.Join(title, title+strings.ToLower(filepath.Ext(payload))), Fingerprint: fingerprint}, nil
+	return placement.Effect{ID: id, Source: payload, Destination: filepath.FromSlash(destination), Fingerprint: fingerprint}, nil
 }
 
 func (work attempt) importFile(ctx context.Context) error {
@@ -273,10 +280,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
 	}
-	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(work.app.libraryDir, effect.Destination)); err != nil {
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: "library_path_conflict"}, nil, "", 0)
-	}
-	err = work.app.files.Commit(ctx, effect)
+	err = work.placeImport(ctx, effect)
 	if errors.Is(err, placement.ErrConflict) {
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: "library_path_conflict"}, nil, "", 0)
 	}
@@ -296,6 +300,24 @@ func (work attempt) importFile(ctx context.Context) error {
 		}
 		return publishFiles(ctx, tx, row.MovieID)
 	})
+}
+
+func (work attempt) placeImport(ctx context.Context, effect placement.Effect) error {
+	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(work.app.libraryDir, effect.Destination)); err != nil {
+		return placement.ErrConflict
+	}
+	paths, err := work.app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ("")).Select(mediafile.FieldPath).Strings(ctx)
+	if err != nil {
+		return err
+	}
+	key := placement.LibraryPathKey(effect.Destination)
+	for _, path := range paths {
+		other := placement.LibraryPathKey(path)
+		if other == key || strings.HasPrefix(other, key+"/") || strings.HasPrefix(key, other+"/") {
+			return placement.ErrConflict
+		}
+	}
+	return work.app.files.Commit(ctx, effect)
 }
 
 func (work attempt) reindex(ctx context.Context) error {

@@ -92,6 +92,31 @@ func Render(template string, ctx Context) (string, []Warning) {
 		}
 	}
 	last := len(components) - 1
+	if ctx.preserveMovieSpelling {
+		if invalidExtension {
+			warn(CodeInvalidExtension, -1, "")
+		}
+		if invalidExtension || ctx.Movie.Title == "" || ctx.Movie.Year < 1 {
+			warn(CodeEmptyPath, -1, "")
+			return "", warnings
+		}
+		names := make([]string, len(components))
+		for i, pieces := range components {
+			var name strings.Builder
+			for _, p := range pieces {
+				name.WriteString(p.String())
+			}
+			if i == last {
+				name.WriteString(extension)
+			}
+			if name.Len() > MaxComponentBytes {
+				warn(CodeEmptyPath, -1, "")
+				return "", warnings
+			}
+			names[i] = name.String()
+		}
+		return strings.Join(names, "/"), warnings
+	}
 	for last >= 0 && cleanPieces(components[last]) == "" {
 		last--
 	}
@@ -181,7 +206,11 @@ func renderToken(seg segment, ctx Context, warn func(Code)) piece {
 		warn(CodeInvalidArgs)
 		args = tokenArgs{}
 	}
-	value := strings.TrimSpace(stripControl(def.value(ctx.Movie, args.filter)))
+	value := def.value(ctx.Movie, args.filter)
+	if ctx.preserveMovieSpelling {
+		return piece{prefix: seg.prefix, value: value, suffix: seg.suffix}
+	}
+	value = strings.TrimSpace(stripControl(value))
 	value = applyArgs(value, args)
 	switch nameCase(seg.name) {
 	case caseLower:

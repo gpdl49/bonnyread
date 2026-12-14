@@ -1,7 +1,7 @@
 // Package naming is Bonnyread's single naming engine (IMP-059 to IMP-066,
-// design/import.md §3.4). This increment covers the movie kind only and is not
-// wired into acquisition, import or the HTTP API. SPEC.md in this directory
-// lists where it follows, extends or departs from the spec and from Radarr.
+// design/import.md §3.4). RenderBuiltInMovie supplies the built-in scheme for
+// movie import. SPEC.md in this directory records its legacy spelling rules
+// and the renderer's relationship to the spec and Radarr.
 //
 // Render, Validate and ValidateOptions are pure: they read only their
 // arguments, touch no filesystem, clock or global state, and return the same
@@ -9,8 +9,8 @@
 //
 // # Contract
 //
-// Render returns a root-relative path. Components are joined by "/". Every
-// component of a non-empty result:
+// Render returns a root-relative path. Components are joined by "/". For
+// regular templates every component of a non-empty result:
 //
 //   - is non-empty and is not "." or "..";
 //   - contains no "/", "\", NUL, control or format character (the joiners

@@ -142,6 +142,61 @@ func TestScanAndPathBoundaries(t *testing.T) {
 	}
 }
 
+func TestCommitRejectsLibraryAliases(t *testing.T) {
+	for _, test := range []struct {
+		name, existing, destination string
+		link                        bool
+	}{
+		{name: "case", existing: "Movie/FILM.MKV", destination: "Movie/film.mkv"},
+		{name: "normalization", existing: "Movie/Cafe\u0301.mkv", destination: "Movie/Café.mkv"},
+		{name: "ancestor spelling", existing: "MOVIE/previous.mkv", destination: "Movie/film.mkv"},
+		{name: "symlink ancestor", existing: "Movie", destination: "Movie/film.mkv", link: true},
+		{name: "symlink leaf", existing: "Movie/film.mkv", destination: "Movie/film.mkv", link: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := context.Background()
+			base := t.TempDir()
+			downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
+			createDirectory(t, downloads)
+			writeFile(t, filepath.Join(downloads, "source.mkv"), "movie")
+			existing := filepath.Join(library, test.existing)
+			createDirectory(t, filepath.Dir(existing))
+			if test.link {
+				if err := os.Symlink(downloads, existing); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				// Matching bytes are insufficient to replay a different spelling.
+				writeFile(t, existing, "movie")
+			}
+			before, err := os.Lstat(existing)
+			if err != nil {
+				t.Fatal(err)
+			}
+			roots, err := Open(downloads, library)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer roots.Close()
+			fingerprint, err := roots.Inspect(ctx, "source.mkv")
+			if err != nil {
+				t.Fatal(err)
+			}
+			effect := Effect{ID: marker, Source: "source.mkv", Destination: filepath.FromSlash(test.destination), Fingerprint: fingerprint}
+			if err := roots.Commit(ctx, effect); !errors.Is(err, ErrConflict) {
+				t.Fatalf("commit with existing %q: %v", test.existing, err)
+			}
+			after, err := os.Lstat(existing)
+			if err != nil || !os.SameFile(before, after) || !before.ModTime().Equal(after.ModTime()) {
+				t.Fatalf("existing entry changed: %v", err)
+			}
+			if _, err := os.Lstat(filepath.Join(downloads, "film.mkv")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("publication outside library: %v", err)
+			}
+		})
+	}
+}
+
 func createDirectory(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(path, 0755); err != nil {

@@ -1,6 +1,6 @@
 # Movie naming: spec reconciliation
 
-How `internal/naming` stands against IMP-059 to IMP-066 (`docs/spec/06-import.md`),
+How `internal/naming` stands against IMP-059 to IMP-068 (`docs/spec/06-import.md`),
 `docs/design/import.md` §3.4, and Radarr's `FileNameBuilder`. The contract itself
 is the package comment in `doc.go`.
 
@@ -10,9 +10,9 @@ Evidence, all under `testdata/`:
 |---|---|---|
 | `presets.json` | 26 published presets (TRaSH-Guides and Radarr defaults), 60 examples, commits recorded | all validate with no issue; each example renders its expected path (the publisher's example plus the extension, where one is given) |
 | `radarr_upstream.json` | 323 cases ported from Radarr's `FileNameBuilder` test tables at `29ac74d` (GPL-3.0), 14 upstream tests skipped with reasons | 319 match Radarr; 4 are deliberate (`divergences_test.go`) |
+| `render.json`, `validate.json` | 261 render and 82 validate contract cases, written without sight of the implementation | all pass |
 
 The [fixture notices](testdata/NOTICE.md) identify upstream licenses and their accompanying license texts. The Dictionarry naming comparison stays outside the distributed fixtures pending verification of its license notice.
-| `render.json`, `validate.json` | 261 render and 82 validate contract cases, written without sight of the implementation | all pass |
 
 Upstream results are compared with `…` read as `...` (see "Ellipsis" below).
 
@@ -28,6 +28,8 @@ Upstream results are compared with `…` read as `...` (see "Ellipsis" below).
 | IMP-064 slots | Movie only | `container_folder`, `file`. |
 | IMP-065 TokenDef | Met, narrowed | Values are strings, not a typed `Value`. Aliases are supported but none is needed: lookup already ignores case and separators. |
 | IMP-066 token sets | Movie set complete except `{Slot Name}` | OPN-124 is still open. |
+| IMP-067 schemes | Movie built-in fallback | DOM-044's stored overrides and preset import are follow-up work. |
+| IMP-068 rename plans | Follow-up | Movie import uses the renderer to plan a new placement. |
 
 ## Grammar (IMP-060)
 
@@ -55,7 +57,7 @@ for kinds whose presets use them, and say that a token match wins over an escape
 |---|---|---|---|
 | 1 unknown token | literal, warning | same | Radarr renders it empty. |
 | 3 `:N` | N characters with an ellipsis | N includes three characters for the mark, as in Radarr; the mark is `…` | See "Ellipsis". |
-| 3 `:-N` | open (OPN-123) | keeps the end, as Radarr's tests show | Proposed: close OPN-123 with this. |
+| 3 `:-N` | OPN-123 | keeps the end of the value and prefixes `…` | Sonarr's tests confirm the direction and three-character allowance. |
 | 3 `:EN+DE`, `:-EN` | language filter | same; the trailing `+` wildcard of Radarr is not supported | One upstream case. |
 | 3 `:Name` | selects a custom format | `{Custom Format:Name}`; `{Custom Formats:A,B}` and `:-A,B` filter the list | As Radarr. |
 | 3 `:DE` | selects a translation | reads `Movie.TitleTranslations`; falls back to the title | As Radarr. |
@@ -79,6 +81,17 @@ Radarr marks a cut with `...`, protected from clean-up, so a name can end in dot
 (its own test expects the folder `The Fantastic...`). Windows and SMB drop trailing
 dots, so the stored path would not match the disk. Render writes `…` (U+2026) in the
 same position. This is the one systematic difference from Radarr's output.
+
+### Negative truncation (OPN-123)
+
+At Sonarr commit `a8a82905e7cebad06a8414d84124cd13899abb89`,
+`TruncatedSeriesTitleFixture.should_truncate_series_title` expects `:-13` to
+leave the last ten characters and `TruncatedReleaseGroupFixture.should_truncate_from_from_end`
+expects `:-17` to leave the last fourteen. Both prepend three dots. Bonnyread
+uses the same direction and budget with the ellipsis described above. These
+tests settle the behavior for the shared spec update.
+[Sonarr series title test](https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/TruncatedSeriesTitleFixture.cs),
+[Sonarr release group test](https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/TruncatedReleaseGroupFixture.cs).
 
 ## Tokens (IMP-065, IMP-066)
 
@@ -109,21 +122,43 @@ Radarr renders them empty there.
 Proposed spec change: add this as a requirement, or say that identity is a slot or
 root-level check (design/library.md Invariant P).
 
-## What integration still has to supply
+## Built-in movie import scheme
 
-These are outside a pure renderer.
+`RenderBuiltInMovie` supplies the last fallback in DOM-044. It renders
+`{Movie Title} ({Release Year})` for the folder and the file stem. The importer
+supplies the title and year from the catalog and the lowercased extension from
+the selected regular video payload. Release names and payload stems do not
+contribute to the destination.
 
-1. **Schemes and options** (IMP-067): storage, resolution order, preset import.
-   Importers should run `Validate` and `ValidateOptions` and map Radarr's
-   `colonReplacementFormat` names to `ColonMode`.
-2. **Context values**: translations, the custom formats that have "include when
-   renaming" set, MediaInfo display strings, the edition, the extension (one
-   suffix of 1 to 16 letters or digits; subtitle suffixes such as `.en.srt` need a
-   decision), and rename-off behaviour (Radarr then uses the original title).
-3. **Path checks**: joining to the root, total path length, case-insensitive and
-   normalisation collisions between two rendered paths, and what to do with an
-   empty path.
-4. **Rename plans** (IMP-068) and sample output for the UI.
-5. **Other kinds** (IMP-063, IMP-064) and Sonarr's test suite.
-6. **go.mod**: `golang.org/x/text` moved from an indirect to a direct requirement,
-   same version.
+The built-in keeps the prior spelling byte-for-byte, including punctuation,
+spacing and decomposed Unicode. It keeps rejecting title slashes and explicitly
+rejects backslashes, which were legal filename bytes on POSIX. A title with
+invalid UTF-8 or NUL, missing title or year, or a component beyond 255 bytes
+also fails planning. The built-in does not silently clean or shorten a title
+into a different path. The portable cleaning rules above apply to regular
+templates.
+
+The app stores the root-relative path in `Download.LibraryPath` with the source
+fingerprint and queues placement in the same transaction. Retries reuse that
+journal. Placement verifies the writable root with rooted filesystem operations,
+compares existing names using Unicode normalization and case folding, and checks
+recorded `MediaFile` paths in the same root even when the file is missing. An
+exact unrecorded file with the journaled fingerprint is accepted for recovery
+after publication. Files with a different fingerprint and names with a different
+spelling are conflicts. Publication uses a no-overwrite link. On a case-sensitive
+filesystem an external writer can still create a differently spelled alias
+concurrently with publication. Adopted slots remain read-only.
+
+## Follow-up
+
+- Store schemes and resolve TitleSlot, SlotDefinition and root defaults before
+  the built-in (DOM-044, IMP-067). Import presets into schemes using `Validate`
+  and `ValidateOptions` and map Radarr's `colonReplacementFormat` to `ColonMode`.
+- Supply translations, custom formats enabled for renaming, MediaInfo, edition,
+  and rename-off behavior when those settings become available. Decide how to
+  render multi-part subtitle suffixes and bound total path length for longer
+  templates.
+- Build rename plans, metadata-triggered rename previews and sample output for
+  the UI (IMP-068).
+- Add the other kinds and qualify them against their upstream tests (IMP-063,
+  IMP-064).
