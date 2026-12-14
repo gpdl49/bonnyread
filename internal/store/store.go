@@ -33,7 +33,7 @@ func Open(ctx context.Context, directory string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := migrateState(ctx, state.DB); err != nil {
+	if err := migrateState(ctx, state, directory); err != nil {
 		state.Close()
 		return nil, err
 	}

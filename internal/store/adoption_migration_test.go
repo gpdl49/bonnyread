@@ -1,6 +1,8 @@
 package store
 
 import (
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"ariga.io/atlas/sql/migrate"
@@ -112,5 +114,15 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 	}
 	if err := upgraded.State.DB.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE name = 'river_job'").Scan(&riverTables); err != nil || riverTables != 1 {
 		t.Fatalf("River jobs table unavailable: %d (%v)", riverTables, err)
+	}
+	snapshots, err := filepath.Glob(filepath.Join(dir, "backups", "pre-*.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshots) != 1 {
+		t.Fatalf("expected one DEP-093 pre-migration snapshot, got %v", snapshots)
+	}
+	if !strings.Contains(filepath.Base(snapshots[0]), "20261212165440") {
+		t.Fatalf("unexpected pre-migration snapshot name %q", snapshots[0])
 	}
 }

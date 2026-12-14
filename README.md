@@ -99,10 +99,19 @@ For a manually provisioned test instance, set the following configuration.
 | `BASE_URL` | Optional mount path under the browser origin |
 
 SQLite is locked to one writer process. To back up manually, stop the service
-and run `bonnyread backup /absolute/path/to/new-backup.sqlite3` with the same
-state directory configured. Test restore by opening the backup as
-`bonnyread.sqlite3` in a fresh state directory before replacing any active
-state. The backup includes both application and queue tables.
+and run `bonnyread backup /absolute/path/to/backups/` or
+`bonnyread backup /absolute/path/to/bonnyread-0.2.0-<timestamp>.tar.zst` with the
+same state directory configured. Manual backups use the physical archive format
+(PLT-109): a zstd tar containing `manifest.json` and `bonnyread.db`. The live
+catalog stays `bonnyread.sqlite3` under the state directory; the archive member
+name is intentionally decoupled for platform restore.
+
+For first-live raw single-file snapshots (VACUUM INTO to a `.sqlite3` or
+`.db` path), pass that extension explicitly; use the extracted `bonnyread.db`
+from an archive for platform-shaped restores once restore support lands.
+
+Pending catalog migrations take a DEP-093 pre-migration snapshot automatically
+at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp>.db`.
 
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
