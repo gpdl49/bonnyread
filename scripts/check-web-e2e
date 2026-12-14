@@ -1,0 +1,15 @@
+#!/bin/sh
+# Browser end-to-end suite: builds the SPA and the real Go binaries, then runs
+# Playwright against disposable deployments on random loopback ports.
+# Extra arguments go to `playwright test` (for example a spec path or --grep).
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root/web"
+if [ "${BONNYREAD_E2E_SKIP_INSTALL:-}" != 1 ]; then
+    npm ci
+fi
+if [ -z "${CHROMIUM_EXECUTABLE:-}" ]; then
+    npx playwright install --only-shell chromium
+fi
+npm run test:e2e -- "$@"

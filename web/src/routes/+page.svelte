@@ -37,7 +37,10 @@
     failed: 'Failed'
   };
 
-  const jobNames: Record<string, string> = { grab: 'Grab', reindex: 'Library reindex', search: 'Release search' };
+  // The API reports a grab as a `submit` job (internal/app/commands.go).
+  const jobNames: Record<string, string> = {
+    grab: 'Grab', submit: 'Grab', reindex: 'Library reindex', search: 'Release search'
+  };
 
   function time(value: string | null) {
     return value ? new Date(value).toLocaleString() : '—';
@@ -336,7 +339,9 @@
                 </ul>
               {/if}
               {#if settingsPreview.fields.length}
-                <div class="preview-table" role="region" aria-label="Mapped settings fields">
+                <!-- The table scrolls horizontally; keyboard users need focus to scroll it (WCAG 2.1.1, axe scrollable-region-focusable). -->
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <div class="preview-table" role="region" aria-label="Mapped settings fields" tabindex="0">
                   <table>
                     <thead>
                       <tr>
