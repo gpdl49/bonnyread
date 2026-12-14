@@ -19,7 +19,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
-	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/web"
 )
 
@@ -36,7 +35,7 @@ func run(ctx context.Context, args []string) error {
 	adoptionRoots := filepath.SplitList(os.Getenv("BONNYREAD_ADOPTION_ROOTS"))
 	if len(args) > 0 {
 		if len(args) != 2 || args[0] != "backup" {
-			return errors.New("usage: bonnyread [backup DESTINATION]")
+			return errors.New("usage: bonnyread backup DESTINATION")
 		}
 		adoption, err := libraryadoption.Open(ctx, adoptionRoots, stateDirectory())
 		if err != nil {
@@ -45,12 +44,7 @@ func run(ctx context.Context, args []string) error {
 		if err := adoption.CheckWrite(ctx, args[1]); err != nil {
 			return err
 		}
-		state, err := storage.Open(ctx, stateDirectory())
-		if err != nil {
-			return err
-		}
-		defer state.Close()
-		return state.Backup(ctx, args[1])
+		return runBackup(ctx, args[1])
 	}
 
 	publicOrigin := environment("BONNYREAD_PUBLIC_ORIGIN", "http://127.0.0.1:7979")

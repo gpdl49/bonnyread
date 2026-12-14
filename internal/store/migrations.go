@@ -9,11 +9,16 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
+	"time"
 
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivermigrate"
+
+	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/storage"
 )
 
 //go:embed migrations/*.sql migrations/atlas.sum
@@ -21,11 +26,20 @@ var migrationFiles embed.FS
 
 // migrateState runs while the process holds SQLite's state-directory writer
 // lock. A failed migration prevents either workers or HTTP from starting.
-func migrateState(ctx context.Context, db *sql.DB) error {
-	if err := migrateCatalog(ctx, db); err != nil {
+func migrateState(ctx context.Context, state *storage.SQLite, stateDirectory string) error {
+	pending, err := pendingCatalogMigrations(ctx, state.DB)
+	if err != nil {
+		return err
+	}
+	if len(pending) > 0 {
+		if _, err := backup.PreMigrationSnapshot(ctx, state, stateDirectory, pending[0], time.Now().UTC()); err != nil {
+			return fmt.Errorf("pre-migration backup: %w", err)
+		}
+	}
+	if err := migrateCatalog(ctx, state.DB); err != nil {
 		return fmt.Errorf("migrate catalog: %w", err)
 	}
-	riverMigration, err := rivermigrate.New(riversqlite.New(db), nil)
+	riverMigration, err := rivermigrate.New(riversqlite.New(state.DB), nil)
 	if err != nil {
 		return err
 	}
@@ -35,20 +49,78 @@ func migrateState(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-func migrateCatalog(ctx context.Context, db *sql.DB) error {
+func embeddedMigrationDir() (*migrate.MemDir, error) {
 	dir := &migrate.MemDir{}
 	entries, err := fs.ReadDir(migrationFiles, "migrations")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, entry := range entries {
-		data, err := migrationFiles.ReadFile("migrations/" + entry.Name())
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if name != "atlas.sum" && !strings.HasSuffix(name, ".sql") {
+			continue
+		}
+		data, err := migrationFiles.ReadFile("migrations/" + name)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if err := dir.WriteFile(entry.Name(), data); err != nil {
-			return err
+		if err := dir.WriteFile(name, data); err != nil {
+			return nil, err
 		}
+	}
+	return dir, nil
+}
+
+func pendingCatalogMigrations(ctx context.Context, db *sql.DB) ([]string, error) {
+	dir, err := embeddedMigrationDir()
+	if err != nil {
+		return nil, err
+	}
+	available, err := dir.Files()
+	if err != nil {
+		return nil, err
+	}
+	applied, err := readAppliedMigrationVersions(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	var pending []string
+	for _, file := range available {
+		version := file.Version()
+		if !applied[version] {
+			pending = append(pending, version)
+		}
+	}
+	return pending, nil
+}
+
+func readAppliedMigrationVersions(ctx context.Context, db *sql.DB) (map[string]bool, error) {
+	applied := make(map[string]bool)
+	rows, err := db.QueryContext(ctx, "SELECT version FROM bonnyread_atlas_revisions")
+	if err != nil {
+		if strings.Contains(err.Error(), "no such table") {
+			return applied, nil
+		}
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var version string
+		if err := rows.Scan(&version); err != nil {
+			return nil, err
+		}
+		applied[version] = true
+	}
+	return applied, rows.Err()
+}
+
+func migrateCatalog(ctx context.Context, db *sql.DB) error {
+	dir, err := embeddedMigrationDir()
+	if err != nil {
+		return err
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
