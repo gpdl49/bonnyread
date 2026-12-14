@@ -2,308 +2,368 @@ package health
 
 import (
 	"context"
-	"encoding/json"
+	"database/sql"
 	"errors"
-	"golang.org/x/sys/unix"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"golang.org/x/sys/unix"
+
 	"github.com/gpdl49/bonnyread/internal/storage"
 )
 
+// Issue codes raised by the built-in checks. platform.temp_space and
+// platform.job_abandoned are PLT-094 codes; the root checks deliberately do
+// not use platform.root_unavailable, which belongs to the root-marker check.
 const (
-	minStateFreeBytes = 256 << 20
-	minRootFreeBytes  = 1 << 30
-	maxBackupAge      = 8 * 24 * time.Hour
-	riverStuckAfter   = 2 * time.Minute
-	riverBacklogWarn  = 25
+	CodeStateUnwritable     = "platform.state_unwritable"
+	CodeTempSpace           = "platform.temp_space"
+	CodeWriterLockLost      = "platform.writer_lock_lost"
+	CodeSQLiteUnavailable   = "platform.sqlite_unavailable"
+	CodeRootMissing         = "platform.root_missing"
+	CodeRootAccess          = "platform.root_access"
+	CodeRootSpace           = "platform.root_space"
+	CodeClientUnreachable   = "downloads.client_unreachable"
+	CodeClientSettings      = "downloads.client_settings"
+	CodeJobBacklog          = "platform.job_backlog"
+	CodeJobAbandoned        = "platform.job_abandoned"
+	CodeJobFailed           = "platform.job_failed"
+	CodeBackupStale         = "platform.backup_stale"
+	CodeBackupUnavailable   = "platform.backup_unavailable"
+	defaultStateMinFree     = 512 << 20
+	defaultRootMinFree      = 1 << 30
+	defaultBacklogThreshold = 25
+	defaultBacklogAge       = 5 * time.Minute
+	// A job counts as abandoned after the River job timeout plus 30 seconds
+	// (PLT-094); the store configures a 30-second timeout.
+	defaultAbandonedAfter = 60 * time.Second
+	failedWindow          = 24 * time.Hour
+	downloadClientBudget  = 20 * time.Second
 )
 
-type Deps struct {
-	StateDir      string
-	AdoptionRoots []string
-	DownloadDir   string
-	LibraryDir    string
-	Downloader    interface {
-		Verify(context.Context, string) error
-	}
-	QueueStats   func(context.Context) (RiverStats, error)
-	BackupsDir   string
-	BackupExists bool
+// Root is a configured media root. Writable roots must allow writes and
+// keep free space; read-only roots (adoption) only need to be readable.
+type Root struct {
+	Name     string
+	Path     string
+	Writable bool
 }
 
-type RiverStats struct {
-	Available int
-	Scheduled int
-	Running   int
-	Retryable int
-	Failed    int
-	OldestRun time.Duration
+// StateCheck covers the state directory and the SQLite writer lock.
+type StateCheck struct {
+	Dir          string
+	MinFreeBytes uint64
+	// DB is pinged to show the database answers.
+	DB *sql.DB
 }
 
-type stateDirCheck struct{ deps Deps }
+func (StateCheck) ID() string              { return "state" }
+func (StateCheck) Scope() Scope            { return ScopeNode }
+func (StateCheck) Triggers() []string      { return nil }
+func (StateCheck) Interval() time.Duration { return time.Minute }
 
-func (stateDirCheck) ID() string              { return "state_directory" }
-func (stateDirCheck) Scope() Scope            { return ScopeNode }
-func (stateDirCheck) Triggers() []string      { return nil }
-func (stateDirCheck) Interval() time.Duration { return time.Minute }
-func (c stateDirCheck) Run(ctx context.Context) ([]Issue, error) {
-	_ = ctx
+func (c StateCheck) Run(ctx context.Context) ([]Issue, error) {
 	var issues []Issue
-	lockPath := filepath.Join(c.deps.StateDir, ".writer.lock")
-	if _, err := os.Stat(lockPath); err != nil {
-		issues = append(issues, Issue{
-			Code: "platform.writer_unlocked", Severity: SeverityError, Subject: "state",
-			Args: mustArgs(map[string]any{"path": lockPath, "error": err.Error()}),
-		})
+	if err := unix.Access(c.Dir, unix.R_OK|unix.W_OK|unix.X_OK); err != nil {
+		issues = append(issues, Issue{Code: CodeStateUnwritable, Severity: SeverityError, Subject: "state",
+			Args: map[string]any{"path": c.Dir, "reason": reason(err)}})
 	}
-	free, err := dirFreeBytes(c.deps.StateDir)
-	if err != nil {
-		issues = append(issues, Issue{
-			Code: "platform.temp_space", Severity: SeverityWarning, Subject: "state",
-			Args: mustArgs(map[string]any{"error": err.Error()}),
-		})
-	} else if free < minStateFreeBytes {
-		issues = append(issues, Issue{
-			Code: "platform.temp_space", Severity: SeverityError, Subject: "state",
-			Args: mustArgs(map[string]any{"freeBytes": free, "minimumBytes": minStateFreeBytes}),
-		})
+	minimum := c.MinFreeBytes
+	if minimum == 0 {
+		minimum = defaultStateMinFree
 	}
-	dbPath := filepath.Join(c.deps.StateDir, storage.DatabaseName)
-	if _, err := os.Stat(dbPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		issues = append(issues, Issue{
-			Code: "platform.sqlite_unavailable", Severity: SeverityError, Subject: "sqlite",
-			Args: mustArgs(map[string]any{"error": err.Error()}),
-		})
+	if free, err := FreeBytes(c.Dir); err == nil && free < minimum {
+		issues = append(issues, Issue{Code: CodeTempSpace, Severity: SeverityError, Subject: "state",
+			Args: map[string]any{"path": c.Dir, "freeBytes": free, "minimumBytes": minimum}})
 	}
-	return issues, nil
-}
-
-type libraryRootsCheck struct{ deps Deps }
-
-func (libraryRootsCheck) ID() string              { return "library_roots" }
-func (libraryRootsCheck) Scope() Scope            { return ScopeNode }
-func (libraryRootsCheck) Triggers() []string      { return []string{"resource.changed"} }
-func (libraryRootsCheck) Interval() time.Duration { return 5 * time.Minute }
-
-func (c libraryRootsCheck) Run(ctx context.Context) ([]Issue, error) {
-	_ = ctx
-	var issues []Issue
-	type rootSpec struct {
-		path     string
-		subject  string
-		readOnly bool
+	// This process holds the exclusive flock on .writer.lock. flock locks
+	// belong to the open file description, so a second open in this process
+	// conflicts while the lock is held. Acquiring it means the lock file was
+	// replaced or the lock was lost, and a second writer could start.
+	lock, err := storage.LockStateDir(c.Dir)
+	switch {
+	case errors.Is(err, storage.ErrWriterActive):
+	case err == nil:
+		_ = lock.Close()
+		issues = append(issues, Issue{Code: CodeWriterLockLost, Severity: SeverityError, Subject: "state",
+			Args: map[string]any{"path": filepath.Join(c.Dir, ".writer.lock")}})
+	default:
+		issues = append(issues, Issue{Code: CodeWriterLockLost, Severity: SeverityError, Subject: "state",
+			Args: map[string]any{"path": filepath.Join(c.Dir, ".writer.lock"), "reason": reason(err)}})
 	}
-	roots := []rootSpec{
-		{path: c.deps.DownloadDir, subject: "download", readOnly: false},
-		{path: c.deps.LibraryDir, subject: "library", readOnly: false},
-	}
-	for _, path := range c.deps.AdoptionRoots {
-		roots = append(roots, rootSpec{path: path, subject: "adoption:" + path, readOnly: true})
-	}
-	for _, root := range roots {
-		if root.path == "" {
-			continue
-		}
-		info, err := os.Stat(root.path)
-		if err != nil {
-			issues = append(issues, Issue{
-				Code: "platform.root_unavailable", Severity: SeverityError, Subject: root.subject,
-				Args: mustArgs(map[string]any{"path": root.path, "error": err.Error()}),
-			})
-			continue
-		}
-		if !info.IsDir() {
-			issues = append(issues, Issue{
-				Code: "platform.root_unavailable", Severity: SeverityError, Subject: root.subject,
-				Args: mustArgs(map[string]any{"path": root.path, "error": "not a directory"}),
-			})
-			continue
-		}
-		if err := accessMode(root.path, root.readOnly); err != nil {
-			issues = append(issues, Issue{
-				Code: "platform.root_unavailable", Severity: SeverityError, Subject: root.subject,
-				Args: mustArgs(map[string]any{"path": root.path, "error": err.Error()}),
-			})
-		}
-		free, err := dirFreeBytes(root.path)
-		if err != nil {
-			issues = append(issues, Issue{
-				Code: "platform.temp_space", Severity: SeverityWarning, Subject: root.subject,
-				Args: mustArgs(map[string]any{"path": root.path, "error": err.Error()}),
-			})
-		} else if free < minRootFreeBytes {
-			issues = append(issues, Issue{
-				Code: "platform.temp_space", Severity: SeverityWarning, Subject: root.subject,
-				Args: mustArgs(map[string]any{"path": root.path, "freeBytes": free, "minimumBytes": minRootFreeBytes}),
-			})
+	if c.DB != nil {
+		var one int
+		if err := c.DB.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			issues = append(issues, Issue{Code: CodeSQLiteUnavailable, Severity: SeverityError, Subject: "sqlite",
+				Args: map[string]any{"database": storage.DatabaseName}})
 		}
 	}
 	return issues, nil
 }
 
-type downloadClientCheck struct{ deps Deps }
+// RootsCheck verifies that each configured root exists, has the configured
+// access and, when writable, enough free space (DLD-025). It does not read
+// the .bonnyread-root marker.
+type RootsCheck struct {
+	Roots        []Root
+	MinFreeBytes uint64
+}
 
-func (downloadClientCheck) ID() string              { return "download_client" }
-func (downloadClientCheck) Scope() Scope            { return ScopeCluster }
-func (downloadClientCheck) Triggers() []string      { return []string{"job", "resource.changed"} }
-func (downloadClientCheck) Interval() time.Duration { return 2 * time.Minute }
+func (RootsCheck) ID() string              { return "roots" }
+func (RootsCheck) Scope() Scope            { return ScopeNode }
+func (RootsCheck) Triggers() []string      { return []string{"resource.changed"} }
+func (RootsCheck) Interval() time.Duration { return 5 * time.Minute }
 
-func (c downloadClientCheck) Run(ctx context.Context) ([]Issue, error) {
-	if c.deps.Downloader == nil {
+func (c RootsCheck) Run(context.Context) ([]Issue, error) {
+	minimum := c.MinFreeBytes
+	if minimum == 0 {
+		minimum = defaultRootMinFree
+	}
+	var issues []Issue
+	for _, root := range c.Roots {
+		if root.Path == "" {
+			continue
+		}
+		subject := root.Name
+		args := func(extra map[string]any) map[string]any {
+			out := map[string]any{"root": root.Name, "path": root.Path}
+			for k, v := range extra {
+				out[k] = v
+			}
+			return out
+		}
+		info, err := os.Stat(root.Path)
+		if err != nil || !info.IsDir() {
+			why := "not_directory"
+			if err != nil {
+				why = reason(err)
+			}
+			issues = append(issues, Issue{Code: CodeRootMissing, Severity: SeverityError, Subject: subject,
+				Args: args(map[string]any{"reason": why})})
+			continue
+		}
+		mode, want := uint32(unix.R_OK|unix.X_OK), "read_only"
+		if root.Writable {
+			mode, want = mode|unix.W_OK, "read_write"
+		}
+		if err := unix.Access(root.Path, mode); err != nil {
+			issues = append(issues, Issue{Code: CodeRootAccess, Severity: SeverityError, Subject: subject,
+				Args: args(map[string]any{"access": want, "reason": reason(err)})})
+			continue
+		}
+		if !root.Writable {
+			continue
+		}
+		if free, err := FreeBytes(root.Path); err == nil && free < minimum {
+			issues = append(issues, Issue{Code: CodeRootSpace, Severity: SeverityWarning, Subject: subject,
+				Args: args(map[string]any{"freeBytes": free, "minimumBytes": minimum})})
+		}
+	}
+	return issues, nil
+}
+
+// DownloadClientCheck probes NZBFast through the existing client: Probe
+// shows it answers (version check), Settings that its live settings still
+// match what the workflow requires.
+type DownloadClientCheck struct {
+	Name     string
+	Probe    func(context.Context) error
+	Settings func(context.Context) error
+}
+
+func (DownloadClientCheck) ID() string              { return "download_client" }
+func (DownloadClientCheck) Scope() Scope            { return ScopeCluster }
+func (DownloadClientCheck) Triggers() []string      { return []string{"job"} }
+func (DownloadClientCheck) Interval() time.Duration { return 2 * time.Minute }
+
+// The client's errors are generic and never contain the key or URL; the
+// issue stores only the client name so nothing secret reaches the API.
+func (c DownloadClientCheck) Run(ctx context.Context) ([]Issue, error) {
+	if c.Probe == nil {
 		return nil, nil
 	}
-	root := c.deps.DownloadDir
-	if root == "" {
-		root = "."
+	// Each client request may take 10 seconds; keep the run inside the
+	// 30-second job timeout and report a slow client as unreachable.
+	parent := ctx
+	ctx, cancel := context.WithTimeout(ctx, downloadClientBudget)
+	defer cancel()
+	if err := c.Probe(ctx); err != nil {
+		if parent.Err() != nil {
+			return nil, parent.Err()
+		}
+		return []Issue{{Code: CodeClientUnreachable, Severity: SeverityError, Subject: c.Name,
+			Args: map[string]any{"client": c.Name}}}, nil
 	}
-	if err := c.deps.Downloader.Verify(ctx, root); err != nil {
-		return []Issue{{
-			Code: "platform.download_client_unreachable", Severity: SeverityError, Subject: "nzbfast",
-			Args: mustArgs(map[string]any{"error": err.Error()}),
-		}}, nil
+	if c.Settings != nil {
+		if err := c.Settings(ctx); err != nil {
+			if parent.Err() != nil {
+				return nil, parent.Err()
+			}
+			if ctx.Err() != nil {
+				return []Issue{{Code: CodeClientUnreachable, Severity: SeverityError, Subject: c.Name,
+					Args: map[string]any{"client": c.Name}}}, nil
+			}
+			return []Issue{{Code: CodeClientSettings, Severity: SeverityWarning, Subject: c.Name,
+				Args: map[string]any{"client": c.Name}}}, nil
+		}
 	}
 	return nil, nil
 }
 
-type riverJobsCheck struct{ deps Deps }
+// JobStats summarises river_job for the jobs check.
+type JobStats struct {
+	Available       int
+	OldestAvailable time.Duration
+	Abandoned       int
+	OldestRunning   time.Duration
+	Discarded       int
+}
 
-func (riverJobsCheck) ID() string              { return "river_jobs" }
-func (riverJobsCheck) Scope() Scope            { return ScopeCluster }
-func (riverJobsCheck) Triggers() []string      { return []string{"job"} }
-func (riverJobsCheck) Interval() time.Duration { return time.Minute }
+// River's SQLite driver stores timestamps as text, as RFC 3339 with
+// milliseconds and Z from Go or as "YYYY-MM-DD HH:MM:SS" from column
+// defaults. julianday() reads both, so comparisons and ages go through it.
+const riverTime = "2006-01-02T15:04:05.000Z"
 
-func (c riverJobsCheck) Run(ctx context.Context) ([]Issue, error) {
-	if c.deps.QueueStats == nil {
-		return nil, nil
+// ReadJobStats reads job backlog, abandoned and recently discarded counts.
+// Abandoned means running with an attempt older than abandonedAfter.
+func ReadJobStats(ctx context.Context, db *sql.DB, now time.Time, abandonedAfter time.Duration) (JobStats, error) {
+	var stats JobStats
+	var availableAge, runningAge sql.NullFloat64
+	at := func(t time.Time) string { return t.UTC().Format(riverTime) }
+	err := db.QueryRowContext(ctx, `
+		SELECT
+			coalesce(sum(state = 'available'), 0),
+			(julianday(?1) - min(CASE WHEN state = 'available' THEN julianday(scheduled_at) END)) * 86400,
+			coalesce(sum(state = 'running' AND julianday(attempted_at) < julianday(?2)), 0),
+			(julianday(?1) - min(CASE WHEN state = 'running' THEN julianday(attempted_at) END)) * 86400,
+			coalesce(sum(state = 'discarded' AND julianday(finalized_at) >= julianday(?3)), 0)
+		FROM river_job`,
+		at(now), at(now.Add(-abandonedAfter)), at(now.Add(-failedWindow)),
+	).Scan(&stats.Available, &availableAge, &stats.Abandoned, &runningAge, &stats.Discarded)
+	if err != nil {
+		return stats, err
 	}
-	stats, err := c.deps.QueueStats(ctx)
+	stats.OldestAvailable = seconds(availableAge)
+	stats.OldestRunning = seconds(runningAge)
+	return stats, nil
+}
+
+func seconds(value sql.NullFloat64) time.Duration {
+	if !value.Valid || value.Float64 <= 0 {
+		return 0
+	}
+	return time.Duration(value.Float64 * float64(time.Second)).Round(time.Millisecond)
+}
+
+// JobsCheck reports queue backlog, abandoned jobs and recently discarded
+// (permanently failed) jobs.
+type JobsCheck struct {
+	DB  *sql.DB
+	Now func() time.Time
+}
+
+func (JobsCheck) ID() string              { return "jobs" }
+func (JobsCheck) Scope() Scope            { return ScopeCluster }
+func (JobsCheck) Triggers() []string      { return []string{"job"} }
+func (JobsCheck) Interval() time.Duration { return time.Minute }
+
+func (c JobsCheck) Run(ctx context.Context) ([]Issue, error) {
+	now := time.Now()
+	if c.Now != nil {
+		now = c.Now()
+	}
+	stats, err := ReadJobStats(ctx, c.DB, now, defaultAbandonedAfter)
 	if err != nil {
 		return nil, err
 	}
 	var issues []Issue
-	backlog := stats.Available + stats.Scheduled + stats.Retryable
-	if backlog >= riverBacklogWarn {
-		issues = append(issues, Issue{
-			Code: "platform.river_backlog", Severity: SeverityWarning, Subject: "river",
-			Args: mustArgs(map[string]any{"available": stats.Available, "scheduled": stats.Scheduled, "retryable": stats.Retryable}),
-		})
+	if stats.Available >= defaultBacklogThreshold || stats.OldestAvailable >= defaultBacklogAge {
+		issues = append(issues, Issue{Code: CodeJobBacklog, Severity: SeverityWarning, Subject: "queue",
+			Args: map[string]any{"available": stats.Available, "oldestAvailableSeconds": int64(stats.OldestAvailable.Seconds())}})
 	}
-	if stats.Failed > 0 {
-		issues = append(issues, Issue{
-			Code: "platform.river_failed", Severity: SeverityError, Subject: "river",
-			Args: mustArgs(map[string]any{"failed": stats.Failed}),
-		})
+	if stats.Abandoned > 0 {
+		issues = append(issues, Issue{Code: CodeJobAbandoned, Severity: SeverityWarning, Subject: "queue",
+			Args: map[string]any{"jobs": stats.Abandoned, "oldestRunningSeconds": int64(stats.OldestRunning.Seconds())}})
 	}
-	if stats.Running > 0 && stats.OldestRun > riverStuckAfter {
-		issues = append(issues, Issue{
-			Code: "platform.job_abandoned", Severity: SeverityWarning, Subject: "river",
-			Args: mustArgs(map[string]any{"running": stats.Running, "oldestSeconds": int(stats.OldestRun.Seconds())}),
-		})
+	if stats.Discarded > 0 {
+		issues = append(issues, Issue{Code: CodeJobFailed, Severity: SeverityWarning, Subject: "queue",
+			Args: map[string]any{"discarded": stats.Discarded, "windowSeconds": int64(failedWindow.Seconds())}})
 	}
 	return issues, nil
 }
 
-type backupAgeCheck struct{ deps Deps }
+// BackupCheck warns when the newest backup archive in Dir is older than
+// MaxAge. It is registered only when a maximum age is configured.
+type BackupCheck struct {
+	Dir    string
+	MaxAge time.Duration
+	Now    func() time.Time
+}
 
-func (backupAgeCheck) ID() string              { return "backup_age" }
-func (backupAgeCheck) Scope() Scope            { return ScopeCluster }
-func (backupAgeCheck) Triggers() []string      { return nil }
-func (backupAgeCheck) Interval() time.Duration { return 6 * time.Hour }
+func (BackupCheck) ID() string              { return "backup" }
+func (BackupCheck) Scope() Scope            { return ScopeCluster }
+func (BackupCheck) Triggers() []string      { return nil }
+func (BackupCheck) Interval() time.Duration { return time.Hour }
 
-func (c backupAgeCheck) Run(ctx context.Context) ([]Issue, error) {
-	if !c.deps.BackupExists {
-		return nil, nil
+func (c BackupCheck) Run(context.Context) ([]Issue, error) {
+	now := time.Now()
+	if c.Now != nil {
+		now = c.Now()
 	}
-	dir := c.deps.BackupsDir
-	if dir == "" {
-		dir = backup.BackupsDir(c.deps.StateDir)
-	}
-	info, err := os.Stat(dir)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return []Issue{{
-				Code: "platform.backup_stale", Severity: SeverityWarning, Subject: "backup",
-				Args: mustArgs(map[string]any{"directory": dir, "error": "missing"}),
-			}}, nil
-		}
-		return nil, err
-	}
-	if !info.IsDir() {
-		return []Issue{{
-			Code: "platform.backup_stale", Severity: SeverityWarning, Subject: "backup",
-			Args: mustArgs(map[string]any{"directory": dir, "error": "not a directory"}),
-		}}, nil
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
+	entries, err := os.ReadDir(c.Dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return []Issue{{Code: CodeBackupUnavailable, Severity: SeverityError, Subject: "backup",
+			Args: map[string]any{"directory": c.Dir, "reason": reason(err)}}}, nil
 	}
 	var newest time.Time
 	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
 		name := entry.Name()
-		if !strings.HasSuffix(name, ".tar.zst") && !strings.HasSuffix(name, ".db") {
+		if !entry.Type().IsRegular() || !strings.HasPrefix(name, "bonnyread-") || !strings.HasSuffix(name, ".tar.zst") {
 			continue
 		}
-		meta, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		if meta.ModTime().After(newest) {
-			newest = meta.ModTime()
+		info, err := entry.Info()
+		if err == nil && info.ModTime().After(newest) {
+			newest = info.ModTime()
 		}
 	}
+	args := map[string]any{"directory": c.Dir, "maxAgeSeconds": int64(c.MaxAge.Seconds())}
 	if newest.IsZero() {
-		return []Issue{{
-			Code: "platform.backup_stale", Severity: SeverityWarning, Subject: "backup",
-			Args: mustArgs(map[string]any{"directory": dir, "error": "empty"}),
-		}}, nil
+		args["found"] = false
+		return []Issue{{Code: CodeBackupStale, Severity: SeverityWarning, Subject: "backup", Args: args}}, nil
 	}
-	age := time.Since(newest)
-	if age > maxBackupAge {
-		return []Issue{{
-			Code: "platform.backup_stale", Severity: SeverityWarning, Subject: "backup",
-			Args: mustArgs(map[string]any{"directory": dir, "ageSeconds": int(age.Seconds()), "maxAgeSeconds": int(maxBackupAge.Seconds())}),
-		}}, nil
+	if age := now.Sub(newest); age > c.MaxAge {
+		args["found"] = true
+		args["ageSeconds"] = int64(age.Seconds())
+		return []Issue{{Code: CodeBackupStale, Severity: SeverityWarning, Subject: "backup", Args: args}}, nil
 	}
 	return nil, nil
 }
 
-// BuiltIn returns the first-live health checks from package I.
-func BuiltIn(deps Deps) []Check {
-	return []Check{
-		stateDirCheck{deps: deps},
-		libraryRootsCheck{deps: deps},
-		downloadClientCheck{deps: deps},
-		riverJobsCheck{deps: deps},
-		backupAgeCheck{deps: deps},
-	}
-}
-
-func mustArgs(value map[string]any) json.RawMessage {
-	raw, _ := json.Marshal(value)
-	return raw
-}
-
-func dirFreeBytes(path string) (uint64, error) {
+// FreeBytes returns the bytes available to unprivileged users at path.
+func FreeBytes(path string) (uint64, error) {
 	var stat unix.Statfs_t
 	if err := unix.Statfs(path, &stat); err != nil {
 		return 0, err
 	}
-	return stat.Bavail * uint64(stat.Bsize), nil
+	return uint64(stat.Bavail) * uint64(stat.Bsize), nil
 }
 
-func accessMode(path string, readOnly bool) error {
-	mode := uint32(unix.R_OK)
-	if !readOnly {
-		mode |= uint32(unix.W_OK)
+// reason maps an error to a stable code instead of storing its text.
+func reason(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "not_found"
+	case errors.Is(err, fs.ErrPermission):
+		return "permission_denied"
+	case errors.Is(err, unix.EROFS):
+		return "read_only_filesystem"
+	default:
+		return "unavailable"
 	}
-	return unix.Access(path, mode)
 }

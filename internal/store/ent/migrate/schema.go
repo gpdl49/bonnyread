@@ -82,10 +82,10 @@ var (
 	HealthIssuesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "check_id", Type: field.TypeString},
-		{Name: "subject_key", Type: field.TypeString},
-		{Name: "node_id", Type: field.TypeString, Nullable: true},
-		{Name: "severity", Type: field.TypeEnum, Enums: []string{"info", "warning", "error"}},
 		{Name: "code", Type: field.TypeString},
+		{Name: "subject", Type: field.TypeString},
+		{Name: "node_id", Type: field.TypeString, Default: ""},
+		{Name: "severity", Type: field.TypeEnum, Enums: []string{"info", "warning", "error"}},
 		{Name: "args", Type: field.TypeJSON, Nullable: true},
 		{Name: "docs_url", Type: field.TypeString, Default: ""},
 		{Name: "first_seen", Type: field.TypeTime},
@@ -99,9 +99,9 @@ var (
 		PrimaryKey: []*schema.Column{HealthIssuesColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "healthissue_check_id_subject_key_node_id",
+				Name:    "healthissue_check_id_code_subject_node_id",
 				Unique:  true,
-				Columns: []*schema.Column{HealthIssuesColumns[1], HealthIssuesColumns[2], HealthIssuesColumns[3]},
+				Columns: []*schema.Column{HealthIssuesColumns[1], HealthIssuesColumns[2], HealthIssuesColumns[3], HealthIssuesColumns[4]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "resolved_at IS NULL",
 				},

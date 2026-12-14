@@ -33,7 +33,8 @@ paths:
   /metrics:
     get:
       operationId: getMetrics
-      summary: Expose process Prometheus metrics
+      summary: Expose this node's process and HTTP metrics
+      description: Prometheus text exposition (format 0.0.4) of Go runtime, process and HTTP request metrics. HTTP metrics are labelled by OpenAPI route template.
       x-permission: metrics:read
       responses:
         '200':
@@ -47,11 +48,12 @@ paths:
   /metrics/cluster:
     get:
       operationId: getClusterMetrics
-      summary: Expose cluster gauges derived from the database
+      summary: Expose database-derived cluster gauges
+      description: Prometheus text exposition of gauges computed from the database on demand and cached for 30 seconds, so every node returns the same values.
       x-permission: metrics:read
       responses:
         '200':
-          description: Prometheus text exposition for cluster-wide gauges.
+          description: Prometheus text exposition.
           content:
             text/plain:
               schema:
@@ -316,11 +318,12 @@ paths:
   /api/v1/health:
     get:
       operationId: listHealth
-      summary: List active domain health issues
+      summary: List active health issues
+      description: Domain health. It never affects `/readyz`.
       x-permission: system:read:health
       responses:
         '200':
-          description: Active health issues on this cluster.
+          description: Unresolved health issues, most severe first.
           content:
             application/json:
               schema:
@@ -1194,6 +1197,7 @@ components:
         - $ref: '#/components/schemas/IndexerCompletedEvent'
         - $ref: '#/components/schemas/ResetEvent'
         - $ref: '#/components/schemas/NamingEvent'
+        - $ref: '#/components/schemas/HealthEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -1205,6 +1209,8 @@ components:
           scheme.updated: '#/components/schemas/NamingEvent'
           scheme.deleted: '#/components/schemas/NamingEvent'
           assignment.updated: '#/components/schemas/NamingEvent'
+          health.failed: '#/components/schemas/HealthEvent'
+          health.restored: '#/components/schemas/HealthEvent'
     NamingEvent:
       type: object
       description: Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset.
@@ -1315,47 +1321,80 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HealthIssue'
+    HealthSeverity:
+      type: string
+      enum:
+        - info
+        - warning
+        - error
+      x-enum-varnames:
+        - HealthInfo
+        - HealthWarning
+        - HealthError
     HealthIssue:
       type: object
+      description: One unresolved issue. Clients key on `code` and `args`; the issue has no message text to parse.
       required:
         - id
         - checkId
-        - subject
-        - severity
         - code
+        - severity
+        - subject
+        - args
         - firstSeen
         - lastSeen
       properties:
         id:
-          type: integer
-          minimum: 1
+          type: string
         checkId:
           type: string
+        code:
+          type: string
+        severity:
+          $ref: '#/components/schemas/HealthSeverity'
         subject:
           type: string
         nodeId:
-          type:
-            - string
-            - 'null'
-        severity:
           type: string
-          enum:
-            - info
-            - warning
-            - error
-        code:
-          type: string
+          description: Present for node-scoped checks.
         args:
           type: object
           additionalProperties: true
         docsUrl:
           type: string
+          format: uri
         firstSeen:
           type: string
           format: date-time
         lastSeen:
           type: string
           format: date-time
+    HealthEvent:
+      type: object
+      description: Published on the `health` topic when an issue is raised, changes severity (`health.failed`) or resolves (`health.restored`).
+      required:
+        - type
+        - id
+        - checkId
+        - code
+        - severity
+        - subject
+      properties:
+        type:
+          type: string
+          enum:
+            - health.failed
+            - health.restored
+        id:
+          type: string
+        checkId:
+          type: string
+        code:
+          type: string
+        severity:
+          $ref: '#/components/schemas/HealthSeverity'
+        subject:
+          type: string
     Problem:
       type: object
       required:

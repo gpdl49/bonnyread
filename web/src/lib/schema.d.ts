@@ -45,7 +45,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Expose process Prometheus metrics */
+        /**
+         * Expose this node's process and HTTP metrics
+         * @description Prometheus text exposition (format 0.0.4) of Go runtime, process and HTTP request metrics. HTTP metrics are labelled by OpenAPI route template.
+         */
         get: operations["getMetrics"];
         put?: never;
         post?: never;
@@ -62,7 +65,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Expose cluster gauges derived from the database */
+        /**
+         * Expose database-derived cluster gauges
+         * @description Prometheus text exposition of gauges computed from the database on demand and cached for 30 seconds, so every node returns the same values.
+         */
         get: operations["getClusterMetrics"];
         put?: never;
         post?: never;
@@ -243,7 +249,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List active domain health issues */
+        /**
+         * List active health issues
+         * @description Domain health. It never affects `/readyz`.
+         */
         get: operations["listHealth"];
         put?: never;
         post?: never;
@@ -644,7 +653,7 @@ export interface components {
             result?: Record<string, never>;
             error?: components["schemas"]["Problem"];
         };
-        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"];
+        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["HealthEvent"];
         /** @description Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset. */
         NamingEvent: {
             /**
@@ -702,22 +711,39 @@ export interface components {
         HealthIssueList: {
             issues: components["schemas"]["HealthIssue"][];
         };
+        /** @enum {string} */
+        HealthSeverity: "info" | "warning" | "error";
+        /** @description One unresolved issue. Clients key on `code` and `args`; the issue has no message text to parse. */
         HealthIssue: {
-            id: number;
+            id: string;
             checkId: string;
-            subject: string;
-            nodeId?: string | null;
-            /** @enum {string} */
-            severity: "info" | "warning" | "error";
             code: string;
-            args?: {
+            severity: components["schemas"]["HealthSeverity"];
+            subject: string;
+            /** @description Present for node-scoped checks. */
+            nodeId?: string;
+            args: {
                 [key: string]: unknown;
             };
+            /** Format: uri */
             docsUrl?: string;
             /** Format: date-time */
             firstSeen: string;
             /** Format: date-time */
             lastSeen: string;
+        };
+        /** @description Published on the `health` topic when an issue is raised, changes severity (`health.failed`) or resolves (`health.restored`). */
+        HealthEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "health.failed" | "health.restored";
+            id: string;
+            checkId: string;
+            code: string;
+            severity: components["schemas"]["HealthSeverity"];
+            subject: string;
         };
         Problem: {
             /** Format: uri */
@@ -955,7 +981,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Prometheus text exposition for cluster-wide gauges. */
+            /** @description Prometheus text exposition. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1257,7 +1283,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active health issues on this cluster. */
+            /** @description Unresolved health issues, most severe first. */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -3,6 +3,7 @@ package health
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -10,148 +11,126 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 )
 
-type activeKey struct {
-	check   string
-	subject string
-	node    string
+const (
+	EventTopic    = "health"
+	EventFailed   = "health.failed"
+	EventRestored = "health.restored"
+)
+
+// Event is the payload of a durable health transition event.
+type Event struct {
+	Type     string   `json:"type"`
+	ID       string   `json:"id"`
+	CheckID  string   `json:"checkId"`
+	Code     string   `json:"code"`
+	Severity Severity `json:"severity"`
+	Subject  string   `json:"subject"`
 }
 
-// Apply merges reported issues into health_issue rows and returns SSE payloads for transitions.
-func Apply(ctx context.Context, tx *store.Tx, checkID string, nodeID *string, found []Issue, now time.Time) ([]eventPayload, error) {
-	active := make(map[activeKey]Issue, len(found))
+type issueKey struct{ code, subject string }
+
+// Apply merges the issues one check run reported into health_issue and
+// publishes an event for each transition, all inside tx. Unchanged issues
+// only advance last_seen; changed args are stored without an event. Active
+// issues of this check and node that were not reported are resolved.
+func Apply(ctx context.Context, tx *store.Tx, checkID, nodeID string, found []Issue, now time.Time) ([]Event, error) {
+	reported := make(map[issueKey]Issue, len(found))
+	order := make([]issueKey, 0, len(found))
 	for _, issue := range found {
-		key := activeKey{check: checkID, subject: issue.Subject, node: nodeString(nodeID)}
-		if prior, ok := active[key]; ok && severityRank(prior.Severity) >= severityRank(issue.Severity) {
-			continue
+		key := issueKey{issue.Code, issue.Subject}
+		prior, seen := reported[key]
+		if !seen {
+			order = append(order, key)
 		}
-		active[key] = issue
+		if !seen || issue.Severity.rank() > prior.Severity.rank() {
+			reported[key] = issue
+		}
 	}
-	query := tx.Catalog.HealthIssue.Query().Where(
-		healthissue.CheckIDEQ(checkID),
-		healthissue.ResolvedAtIsNil(),
-	)
-	if nodeID == nil {
-		query = query.Where(healthissue.NodeIDIsNil())
-	} else {
-		query = query.Where(healthissue.NodeIDEQ(*nodeID))
-	}
-	rows, err := query.All(ctx)
+	rows, err := tx.Catalog.HealthIssue.Query().Where(
+		healthissue.CheckID(checkID), healthissue.NodeID(nodeID), healthissue.ResolvedAtIsNil(),
+	).Order(ent.Asc(healthissue.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	existing := make(map[activeKey]*ent.HealthIssue, len(rows))
+	active := make(map[issueKey]*ent.HealthIssue, len(rows))
 	for _, row := range rows {
-		key := activeKey{check: row.CheckID, subject: row.SubjectKey, node: nodeString(row.NodeID)}
-		existing[key] = row
+		active[issueKey{row.Code, row.Subject}] = row
 	}
-	var events []eventPayload
-	for key, issue := range active {
-		args := issue.Args
-		if args == nil {
-			args = json.RawMessage(`{}`)
-		}
-		row := existing[key]
-		if row == nil {
-			created, err := tx.Catalog.HealthIssue.Create().
-				SetCheckID(checkID).
-				SetSubjectKey(issue.Subject).
-				SetNillableNodeID(nodeID).
-				SetSeverity(healthissue.Severity(issue.Severity)).
-				SetCode(issue.Code).
-				SetArgs(args).
-				SetDocsURL(issue.DocsURL).
-				SetFirstSeen(now).
-				SetLastSeen(now).
-				Save(ctx)
-			if err != nil {
-				return nil, err
-			}
-			events = append(events, failedEvent(created))
-			continue
-		}
-		delete(existing, key)
-		if row.Severity == healthissue.Severity(issue.Severity) && row.Code == issue.Code && string(row.Args) == string(args) {
-			if err := tx.Catalog.HealthIssue.UpdateOneID(row.ID).SetLastSeen(now).Exec(ctx); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		if err := tx.Catalog.HealthIssue.UpdateOneID(row.ID).
-			SetSeverity(healthissue.Severity(issue.Severity)).
-			SetCode(issue.Code).
-			SetArgs(args).
-			SetDocsURL(issue.DocsURL).
-			SetLastSeen(now).
-			Exec(ctx); err != nil {
-			return nil, err
-		}
-		updated, err := tx.Catalog.HealthIssue.Get(ctx, row.ID)
+	var events []Event
+	for _, key := range order {
+		issue := reported[key]
+		args, err := json.Marshal(nonNilArgs(issue.Args))
 		if err != nil {
 			return nil, err
 		}
-		events = append(events, failedEvent(updated))
-	}
-	for key, row := range existing {
-		if err := tx.Catalog.HealthIssue.UpdateOneID(row.ID).SetResolvedAt(now).SetLastSeen(now).Exec(ctx); err != nil {
+		docs := issue.DocsURL
+		if docs == "" {
+			docs = DocsURL(issue.Code)
+		}
+		row := active[key]
+		delete(active, key)
+		if row == nil {
+			created, err := tx.Catalog.HealthIssue.Create().
+				SetCheckID(checkID).SetCode(issue.Code).SetSubject(issue.Subject).SetNodeID(nodeID).
+				SetSeverity(healthissue.Severity(issue.Severity)).SetArgs(args).SetDocsURL(docs).
+				SetFirstSeen(now).SetLastSeen(now).Save(ctx)
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, transition(EventFailed, created))
+			continue
+		}
+		changed := row.Severity != healthissue.Severity(issue.Severity)
+		updated, err := tx.Catalog.HealthIssue.UpdateOne(row).
+			SetSeverity(healthissue.Severity(issue.Severity)).SetArgs(args).SetDocsURL(docs).
+			SetLastSeen(now).Save(ctx)
+		if err != nil {
 			return nil, err
 		}
-		events = append(events, restoredEvent(row, now))
-		_ = key
+		if changed {
+			events = append(events, transition(EventFailed, updated))
+		}
+	}
+	for _, row := range rows {
+		if active[issueKey{row.Code, row.Subject}] == nil {
+			continue
+		}
+		resolved, err := tx.Catalog.HealthIssue.UpdateOne(row).SetResolvedAt(now).Save(ctx)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, transition(EventRestored, resolved))
+	}
+	for _, event := range events {
+		if err := tx.Publish(ctx, EventTopic, event.Type, event); err != nil {
+			return nil, err
+		}
 	}
 	return events, nil
 }
 
-func severityRank(severity Severity) int {
-	switch severity {
-	case SeverityError:
-		return 3
-	case SeverityWarning:
-		return 2
-	default:
-		return 1
+func transition(kind string, row *ent.HealthIssue) Event {
+	return Event{
+		Type: kind, ID: strconv.Itoa(row.ID), CheckID: row.CheckID, Code: row.Code,
+		Severity: Severity(row.Severity), Subject: row.Subject,
 	}
 }
 
-func nodeString(id *string) string {
-	if id == nil {
-		return ""
+func nonNilArgs(args map[string]any) map[string]any {
+	if args == nil {
+		return map[string]any{}
 	}
-	return *id
+	return args
 }
 
-type eventPayload struct {
-	topic string
-	kind  string
-	body  map[string]any
-}
+// ResolvedRetention is how long resolved issues are kept (PLT-108). The spec
+// leaves the period open; seven days covers the PLT-089 five-minute resend
+// window with a wide margin for review.
+const ResolvedRetention = 7 * 24 * time.Hour
 
-func failedEvent(row *ent.HealthIssue) eventPayload {
-	return eventPayload{
-		topic: "health",
-		kind:  "health.failed",
-		body: map[string]any{
-			"type": "health.failed", "checkId": row.CheckID, "subject": row.SubjectKey,
-			"severity": row.Severity, "code": row.Code, "id": row.ID,
-		},
-	}
-}
-
-func restoredEvent(row *ent.HealthIssue, at time.Time) eventPayload {
-	return eventPayload{
-		topic: "health",
-		kind:  "health.restored",
-		body: map[string]any{
-			"type": "health.restored", "checkId": row.CheckID, "subject": row.SubjectKey,
-			"id": row.ID, "resolvedAt": at.UTC().Format(time.RFC3339),
-		},
-	}
-}
-
-func publishTransitions(ctx context.Context, tx *store.Tx, payloads []eventPayload) error {
-	for _, payload := range payloads {
-		if err := tx.Publish(ctx, payload.topic, payload.kind, payload.body); err != nil {
-			return err
-		}
-	}
-	return nil
+// PruneResolved deletes issues resolved before now minus ResolvedRetention.
+func PruneResolved(ctx context.Context, catalog *ent.Client, now time.Time) (int, error) {
+	return catalog.HealthIssue.Delete().
+		Where(healthissue.ResolvedAtNotNil(), healthissue.ResolvedAtLT(now.Add(-ResolvedRetention))).
+		Exec(ctx)
 }

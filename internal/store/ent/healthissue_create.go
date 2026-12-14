@@ -27,9 +27,15 @@ func (_c *HealthIssueCreate) SetCheckID(v string) *HealthIssueCreate {
 	return _c
 }
 
-// SetSubjectKey sets the "subject_key" field.
-func (_c *HealthIssueCreate) SetSubjectKey(v string) *HealthIssueCreate {
-	_c.mutation.SetSubjectKey(v)
+// SetCode sets the "code" field.
+func (_c *HealthIssueCreate) SetCode(v string) *HealthIssueCreate {
+	_c.mutation.SetCode(v)
+	return _c
+}
+
+// SetSubject sets the "subject" field.
+func (_c *HealthIssueCreate) SetSubject(v string) *HealthIssueCreate {
+	_c.mutation.SetSubject(v)
 	return _c
 }
 
@@ -50,12 +56,6 @@ func (_c *HealthIssueCreate) SetNillableNodeID(v *string) *HealthIssueCreate {
 // SetSeverity sets the "severity" field.
 func (_c *HealthIssueCreate) SetSeverity(v healthissue.Severity) *HealthIssueCreate {
 	_c.mutation.SetSeverity(v)
-	return _c
-}
-
-// SetCode sets the "code" field.
-func (_c *HealthIssueCreate) SetCode(v string) *HealthIssueCreate {
-	_c.mutation.SetCode(v)
 	return _c
 }
 
@@ -140,6 +140,10 @@ func (_c *HealthIssueCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *HealthIssueCreate) defaults() {
+	if _, ok := _c.mutation.NodeID(); !ok {
+		v := healthissue.DefaultNodeID
+		_c.mutation.SetNodeID(v)
+	}
 	if _, ok := _c.mutation.DocsURL(); !ok {
 		v := healthissue.DefaultDocsURL
 		_c.mutation.SetDocsURL(v)
@@ -156,13 +160,24 @@ func (_c *HealthIssueCreate) check() error {
 			return &ValidationError{Name: "check_id", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.check_id": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.SubjectKey(); !ok {
-		return &ValidationError{Name: "subject_key", err: errors.New(`ent: missing required field "HealthIssue.subject_key"`)}
+	if _, ok := _c.mutation.Code(); !ok {
+		return &ValidationError{Name: "code", err: errors.New(`ent: missing required field "HealthIssue.code"`)}
 	}
-	if v, ok := _c.mutation.SubjectKey(); ok {
-		if err := healthissue.SubjectKeyValidator(v); err != nil {
-			return &ValidationError{Name: "subject_key", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.subject_key": %w`, err)}
+	if v, ok := _c.mutation.Code(); ok {
+		if err := healthissue.CodeValidator(v); err != nil {
+			return &ValidationError{Name: "code", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.code": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.Subject(); !ok {
+		return &ValidationError{Name: "subject", err: errors.New(`ent: missing required field "HealthIssue.subject"`)}
+	}
+	if v, ok := _c.mutation.Subject(); ok {
+		if err := healthissue.SubjectValidator(v); err != nil {
+			return &ValidationError{Name: "subject", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.subject": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.NodeID(); !ok {
+		return &ValidationError{Name: "node_id", err: errors.New(`ent: missing required field "HealthIssue.node_id"`)}
 	}
 	if _, ok := _c.mutation.Severity(); !ok {
 		return &ValidationError{Name: "severity", err: errors.New(`ent: missing required field "HealthIssue.severity"`)}
@@ -170,14 +185,6 @@ func (_c *HealthIssueCreate) check() error {
 	if v, ok := _c.mutation.Severity(); ok {
 		if err := healthissue.SeverityValidator(v); err != nil {
 			return &ValidationError{Name: "severity", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.severity": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.Code(); !ok {
-		return &ValidationError{Name: "code", err: errors.New(`ent: missing required field "HealthIssue.code"`)}
-	}
-	if v, ok := _c.mutation.Code(); ok {
-		if err := healthissue.CodeValidator(v); err != nil {
-			return &ValidationError{Name: "code", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.code": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.DocsURL(); !ok {
@@ -219,21 +226,21 @@ func (_c *HealthIssueCreate) createSpec() (*HealthIssue, *sqlgraph.CreateSpec) {
 		_spec.SetField(healthissue.FieldCheckID, field.TypeString, value)
 		_node.CheckID = value
 	}
-	if value, ok := _c.mutation.SubjectKey(); ok {
-		_spec.SetField(healthissue.FieldSubjectKey, field.TypeString, value)
-		_node.SubjectKey = value
+	if value, ok := _c.mutation.Code(); ok {
+		_spec.SetField(healthissue.FieldCode, field.TypeString, value)
+		_node.Code = value
+	}
+	if value, ok := _c.mutation.Subject(); ok {
+		_spec.SetField(healthissue.FieldSubject, field.TypeString, value)
+		_node.Subject = value
 	}
 	if value, ok := _c.mutation.NodeID(); ok {
 		_spec.SetField(healthissue.FieldNodeID, field.TypeString, value)
-		_node.NodeID = &value
+		_node.NodeID = value
 	}
 	if value, ok := _c.mutation.Severity(); ok {
 		_spec.SetField(healthissue.FieldSeverity, field.TypeEnum, value)
 		_node.Severity = value
-	}
-	if value, ok := _c.mutation.Code(); ok {
-		_spec.SetField(healthissue.FieldCode, field.TypeString, value)
-		_node.Code = value
 	}
 	if value, ok := _c.mutation.Args(); ok {
 		_spec.SetField(healthissue.FieldArgs, field.TypeJSON, value)

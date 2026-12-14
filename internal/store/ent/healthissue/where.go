@@ -59,19 +59,19 @@ func CheckID(v string) predicate.HealthIssue {
 	return predicate.HealthIssue(sql.FieldEQ(FieldCheckID, v))
 }
 
-// SubjectKey applies equality check predicate on the "subject_key" field. It's identical to SubjectKeyEQ.
-func SubjectKey(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldEQ(FieldSubjectKey, v))
+// Code applies equality check predicate on the "code" field. It's identical to CodeEQ.
+func Code(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldEQ(FieldCode, v))
+}
+
+// Subject applies equality check predicate on the "subject" field. It's identical to SubjectEQ.
+func Subject(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldEQ(FieldSubject, v))
 }
 
 // NodeID applies equality check predicate on the "node_id" field. It's identical to NodeIDEQ.
 func NodeID(v string) predicate.HealthIssue {
 	return predicate.HealthIssue(sql.FieldEQ(FieldNodeID, v))
-}
-
-// Code applies equality check predicate on the "code" field. It's identical to CodeEQ.
-func Code(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldEQ(FieldCode, v))
 }
 
 // DocsURL applies equality check predicate on the "docs_url" field. It's identical to DocsURLEQ.
@@ -159,166 +159,6 @@ func CheckIDContainsFold(v string) predicate.HealthIssue {
 	return predicate.HealthIssue(sql.FieldContainsFold(FieldCheckID, v))
 }
 
-// SubjectKeyEQ applies the EQ predicate on the "subject_key" field.
-func SubjectKeyEQ(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldEQ(FieldSubjectKey, v))
-}
-
-// SubjectKeyNEQ applies the NEQ predicate on the "subject_key" field.
-func SubjectKeyNEQ(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldNEQ(FieldSubjectKey, v))
-}
-
-// SubjectKeyIn applies the In predicate on the "subject_key" field.
-func SubjectKeyIn(vs ...string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldIn(FieldSubjectKey, vs...))
-}
-
-// SubjectKeyNotIn applies the NotIn predicate on the "subject_key" field.
-func SubjectKeyNotIn(vs ...string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldNotIn(FieldSubjectKey, vs...))
-}
-
-// SubjectKeyGT applies the GT predicate on the "subject_key" field.
-func SubjectKeyGT(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldGT(FieldSubjectKey, v))
-}
-
-// SubjectKeyGTE applies the GTE predicate on the "subject_key" field.
-func SubjectKeyGTE(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldGTE(FieldSubjectKey, v))
-}
-
-// SubjectKeyLT applies the LT predicate on the "subject_key" field.
-func SubjectKeyLT(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldLT(FieldSubjectKey, v))
-}
-
-// SubjectKeyLTE applies the LTE predicate on the "subject_key" field.
-func SubjectKeyLTE(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldLTE(FieldSubjectKey, v))
-}
-
-// SubjectKeyContains applies the Contains predicate on the "subject_key" field.
-func SubjectKeyContains(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldContains(FieldSubjectKey, v))
-}
-
-// SubjectKeyHasPrefix applies the HasPrefix predicate on the "subject_key" field.
-func SubjectKeyHasPrefix(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldHasPrefix(FieldSubjectKey, v))
-}
-
-// SubjectKeyHasSuffix applies the HasSuffix predicate on the "subject_key" field.
-func SubjectKeyHasSuffix(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldHasSuffix(FieldSubjectKey, v))
-}
-
-// SubjectKeyEqualFold applies the EqualFold predicate on the "subject_key" field.
-func SubjectKeyEqualFold(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldEqualFold(FieldSubjectKey, v))
-}
-
-// SubjectKeyContainsFold applies the ContainsFold predicate on the "subject_key" field.
-func SubjectKeyContainsFold(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldContainsFold(FieldSubjectKey, v))
-}
-
-// NodeIDEQ applies the EQ predicate on the "node_id" field.
-func NodeIDEQ(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldEQ(FieldNodeID, v))
-}
-
-// NodeIDNEQ applies the NEQ predicate on the "node_id" field.
-func NodeIDNEQ(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldNEQ(FieldNodeID, v))
-}
-
-// NodeIDIn applies the In predicate on the "node_id" field.
-func NodeIDIn(vs ...string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldIn(FieldNodeID, vs...))
-}
-
-// NodeIDNotIn applies the NotIn predicate on the "node_id" field.
-func NodeIDNotIn(vs ...string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldNotIn(FieldNodeID, vs...))
-}
-
-// NodeIDGT applies the GT predicate on the "node_id" field.
-func NodeIDGT(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldGT(FieldNodeID, v))
-}
-
-// NodeIDGTE applies the GTE predicate on the "node_id" field.
-func NodeIDGTE(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldGTE(FieldNodeID, v))
-}
-
-// NodeIDLT applies the LT predicate on the "node_id" field.
-func NodeIDLT(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldLT(FieldNodeID, v))
-}
-
-// NodeIDLTE applies the LTE predicate on the "node_id" field.
-func NodeIDLTE(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldLTE(FieldNodeID, v))
-}
-
-// NodeIDContains applies the Contains predicate on the "node_id" field.
-func NodeIDContains(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldContains(FieldNodeID, v))
-}
-
-// NodeIDHasPrefix applies the HasPrefix predicate on the "node_id" field.
-func NodeIDHasPrefix(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldHasPrefix(FieldNodeID, v))
-}
-
-// NodeIDHasSuffix applies the HasSuffix predicate on the "node_id" field.
-func NodeIDHasSuffix(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldHasSuffix(FieldNodeID, v))
-}
-
-// NodeIDIsNil applies the IsNil predicate on the "node_id" field.
-func NodeIDIsNil() predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldIsNull(FieldNodeID))
-}
-
-// NodeIDNotNil applies the NotNil predicate on the "node_id" field.
-func NodeIDNotNil() predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldNotNull(FieldNodeID))
-}
-
-// NodeIDEqualFold applies the EqualFold predicate on the "node_id" field.
-func NodeIDEqualFold(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldEqualFold(FieldNodeID, v))
-}
-
-// NodeIDContainsFold applies the ContainsFold predicate on the "node_id" field.
-func NodeIDContainsFold(v string) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldContainsFold(FieldNodeID, v))
-}
-
-// SeverityEQ applies the EQ predicate on the "severity" field.
-func SeverityEQ(v Severity) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldEQ(FieldSeverity, v))
-}
-
-// SeverityNEQ applies the NEQ predicate on the "severity" field.
-func SeverityNEQ(v Severity) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldNEQ(FieldSeverity, v))
-}
-
-// SeverityIn applies the In predicate on the "severity" field.
-func SeverityIn(vs ...Severity) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldIn(FieldSeverity, vs...))
-}
-
-// SeverityNotIn applies the NotIn predicate on the "severity" field.
-func SeverityNotIn(vs ...Severity) predicate.HealthIssue {
-	return predicate.HealthIssue(sql.FieldNotIn(FieldSeverity, vs...))
-}
-
 // CodeEQ applies the EQ predicate on the "code" field.
 func CodeEQ(v string) predicate.HealthIssue {
 	return predicate.HealthIssue(sql.FieldEQ(FieldCode, v))
@@ -382,6 +222,156 @@ func CodeEqualFold(v string) predicate.HealthIssue {
 // CodeContainsFold applies the ContainsFold predicate on the "code" field.
 func CodeContainsFold(v string) predicate.HealthIssue {
 	return predicate.HealthIssue(sql.FieldContainsFold(FieldCode, v))
+}
+
+// SubjectEQ applies the EQ predicate on the "subject" field.
+func SubjectEQ(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldEQ(FieldSubject, v))
+}
+
+// SubjectNEQ applies the NEQ predicate on the "subject" field.
+func SubjectNEQ(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldNEQ(FieldSubject, v))
+}
+
+// SubjectIn applies the In predicate on the "subject" field.
+func SubjectIn(vs ...string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldIn(FieldSubject, vs...))
+}
+
+// SubjectNotIn applies the NotIn predicate on the "subject" field.
+func SubjectNotIn(vs ...string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldNotIn(FieldSubject, vs...))
+}
+
+// SubjectGT applies the GT predicate on the "subject" field.
+func SubjectGT(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldGT(FieldSubject, v))
+}
+
+// SubjectGTE applies the GTE predicate on the "subject" field.
+func SubjectGTE(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldGTE(FieldSubject, v))
+}
+
+// SubjectLT applies the LT predicate on the "subject" field.
+func SubjectLT(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldLT(FieldSubject, v))
+}
+
+// SubjectLTE applies the LTE predicate on the "subject" field.
+func SubjectLTE(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldLTE(FieldSubject, v))
+}
+
+// SubjectContains applies the Contains predicate on the "subject" field.
+func SubjectContains(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldContains(FieldSubject, v))
+}
+
+// SubjectHasPrefix applies the HasPrefix predicate on the "subject" field.
+func SubjectHasPrefix(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldHasPrefix(FieldSubject, v))
+}
+
+// SubjectHasSuffix applies the HasSuffix predicate on the "subject" field.
+func SubjectHasSuffix(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldHasSuffix(FieldSubject, v))
+}
+
+// SubjectEqualFold applies the EqualFold predicate on the "subject" field.
+func SubjectEqualFold(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldEqualFold(FieldSubject, v))
+}
+
+// SubjectContainsFold applies the ContainsFold predicate on the "subject" field.
+func SubjectContainsFold(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldContainsFold(FieldSubject, v))
+}
+
+// NodeIDEQ applies the EQ predicate on the "node_id" field.
+func NodeIDEQ(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldEQ(FieldNodeID, v))
+}
+
+// NodeIDNEQ applies the NEQ predicate on the "node_id" field.
+func NodeIDNEQ(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldNEQ(FieldNodeID, v))
+}
+
+// NodeIDIn applies the In predicate on the "node_id" field.
+func NodeIDIn(vs ...string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldIn(FieldNodeID, vs...))
+}
+
+// NodeIDNotIn applies the NotIn predicate on the "node_id" field.
+func NodeIDNotIn(vs ...string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldNotIn(FieldNodeID, vs...))
+}
+
+// NodeIDGT applies the GT predicate on the "node_id" field.
+func NodeIDGT(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldGT(FieldNodeID, v))
+}
+
+// NodeIDGTE applies the GTE predicate on the "node_id" field.
+func NodeIDGTE(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldGTE(FieldNodeID, v))
+}
+
+// NodeIDLT applies the LT predicate on the "node_id" field.
+func NodeIDLT(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldLT(FieldNodeID, v))
+}
+
+// NodeIDLTE applies the LTE predicate on the "node_id" field.
+func NodeIDLTE(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldLTE(FieldNodeID, v))
+}
+
+// NodeIDContains applies the Contains predicate on the "node_id" field.
+func NodeIDContains(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldContains(FieldNodeID, v))
+}
+
+// NodeIDHasPrefix applies the HasPrefix predicate on the "node_id" field.
+func NodeIDHasPrefix(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldHasPrefix(FieldNodeID, v))
+}
+
+// NodeIDHasSuffix applies the HasSuffix predicate on the "node_id" field.
+func NodeIDHasSuffix(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldHasSuffix(FieldNodeID, v))
+}
+
+// NodeIDEqualFold applies the EqualFold predicate on the "node_id" field.
+func NodeIDEqualFold(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldEqualFold(FieldNodeID, v))
+}
+
+// NodeIDContainsFold applies the ContainsFold predicate on the "node_id" field.
+func NodeIDContainsFold(v string) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldContainsFold(FieldNodeID, v))
+}
+
+// SeverityEQ applies the EQ predicate on the "severity" field.
+func SeverityEQ(v Severity) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldEQ(FieldSeverity, v))
+}
+
+// SeverityNEQ applies the NEQ predicate on the "severity" field.
+func SeverityNEQ(v Severity) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldNEQ(FieldSeverity, v))
+}
+
+// SeverityIn applies the In predicate on the "severity" field.
+func SeverityIn(vs ...Severity) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldIn(FieldSeverity, vs...))
+}
+
+// SeverityNotIn applies the NotIn predicate on the "severity" field.
+func SeverityNotIn(vs ...Severity) predicate.HealthIssue {
+	return predicate.HealthIssue(sql.FieldNotIn(FieldSeverity, vs...))
 }
 
 // ArgsIsNil applies the IsNil predicate on the "args" field.

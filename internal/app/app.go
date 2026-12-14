@@ -13,7 +13,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
@@ -45,20 +44,25 @@ type Config struct {
 	OwnerPasswordFile string
 	RadarrPreview     SettingsPreviewSource
 	SonarrPreview     SettingsPreviewSource
+	// NodeID labels node-scoped health issues.
+	NodeID string
+	// BackupMaxAge enables the backup-age health check for archives in
+	// BackupDir (default <state>/backups).
+	BackupDir    string
+	BackupMaxAge time.Duration
 }
 
 type App struct {
-	store            *store.Store
-	acquisition      *acquisition.Client
-	adoption         *libraryadoption.Library
-	downloader       downloader
-	files            mediaRoots
-	downloadDir      string
-	libraryDir       string
-	server           *ent.Server
-	settingsPreview  map[gen.SettingsSource]*settingspreview.Client
-	health           *health.Service
-	ownerPermissions map[string]bool
+	store           *store.Store
+	acquisition     *acquisition.Client
+	adoption        *libraryadoption.Library
+	downloader      downloader
+	files           mediaRoots
+	downloadDir     string
+	libraryDir      string
+	server          *ent.Server
+	settingsPreview map[gen.SettingsSource]*settingspreview.Client
+	observability   *observability
 }
 
 type downloader interface {
@@ -131,32 +135,30 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
-	app.ownerPermissions = ownerPermissionSet()
-	if err := app.setupHealth(ctx, config); err != nil {
-		return err
-	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
-	health.RegisterWorkers(workers, app.health.Runner, app.store.Catalog)
-	return app.store.ConfigureQueue(workers, app.healthPeriodic())
+	if err := app.setupHealth(config, workers); err != nil {
+		return err
+	}
+	if err := app.store.ConfigureQueue(workers); err != nil {
+		return err
+	}
+	app.scheduleHealth()
+	return nil
 }
 
-func ownerPermissionSet() map[string]bool {
-	permissions := []string{
-		"authenticated", "metrics:read", "system:read:health", "library:read", "library:create",
-		"library:execute:search", "library:execute:grab", "library:execute:import",
-		"system:read:jobs", "activity:read", "settings:read",
-		"media_management:read", "media_management:create", "media_management:update", "media_management:delete",
+func (app *App) Start(ctx context.Context) error {
+	if err := app.store.Queue.Start(ctx); err != nil {
+		return err
 	}
-	set := make(map[string]bool, len(permissions))
-	for _, permission := range permissions {
-		set[permission] = true
-	}
-	return set
+	app.startHealth(ctx)
+	return nil
 }
 
-func (app *App) Start(ctx context.Context) error { return app.store.Queue.Start(ctx) }
-func (app *App) Stop(ctx context.Context) error  { return app.store.Queue.StopAndCancel(ctx) }
+func (app *App) Stop(ctx context.Context) error {
+	app.stopHealth()
+	return app.store.Queue.StopAndCancel(ctx)
+}
 func (app *App) Close() error {
 	var err error
 	if app.files != nil {

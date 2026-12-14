@@ -18,7 +18,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/web"
 )
 
@@ -58,6 +57,10 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	backupMaxAge, err := optionalDuration("BONNYREAD_BACKUP_MAX_AGE")
+	if err != nil {
+		return err
+	}
 	config := app.Config{
 		RadarrPreview: radarrPreview, SonarrPreview: sonarrPreview,
 		StateDir: stateDirectory(), DownloadDir: os.Getenv("BONNYREAD_DOWNLOAD_DIR"), LibraryDir: os.Getenv("BONNYREAD_LIBRARY_DIR"),
@@ -65,6 +68,7 @@ func run(ctx context.Context, args []string) error {
 		IndexerOrigin: os.Getenv("BONNYREAD_INDEXER_URL"), IndexerKey: indexerKey,
 		NZBFastOrigin: os.Getenv("BONNYREAD_NZBFAST_URL"), NZBFastKey: nzbKey,
 		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),
+		NodeID: nodeID(), BackupDir: os.Getenv("BONNYREAD_BACKUP_DIR"), BackupMaxAge: backupMaxAge,
 	}
 	setup, cancelSetup := context.WithTimeout(ctx, 25*time.Second)
 	core, err := app.Open(setup, config)
@@ -81,14 +85,10 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	collector := &metrics.ClusterCollector{ttl: 30 * time.Second}
-	collector.Snapshot = core.ClusterMetrics
-	cluster := collector.Handler()
-	metricHandler := metrics.NewHandler(core, cluster, nil)
 	surface := http.NewServeMux()
 	surface.Handle("/api/v1/", api)
-	surface.Handle("/metrics", metricHandler)
-	surface.Handle("/metrics/cluster", metricHandler)
+	surface.Handle("/metrics", api)
+	surface.Handle("/metrics/cluster", api)
 	surface.Handle("/livez", api)
 	surface.Handle("/readyz", api)
 	surface.Handle("/", browser)
@@ -125,6 +125,19 @@ func run(ctx context.Context, args []string) error {
 
 func stateDirectory() string {
 	return environment("BONNYREAD_STATE_DIR", "./state")
+}
+
+// optionalDuration reads a Go duration such as "192h"; unset means zero.
+func optionalDuration(name string) (time.Duration, error) {
+	value := os.Getenv(name)
+	if value == "" {
+		return 0, nil
+	}
+	duration, err := time.ParseDuration(value)
+	if err != nil || duration <= 0 {
+		return 0, fmt.Errorf("%s must be a positive duration such as 192h", name)
+	}
+	return duration, nil
 }
 
 func environment(name, fallback string) string {

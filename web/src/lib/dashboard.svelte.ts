@@ -1,12 +1,9 @@
 import { APIError, createAPI, describe, read, readPages, request, type Schema } from './api';
-import { HealthPanel } from './health/health.svelte';
+import { HealthPanel, healthEventTypes } from './health/health.svelte';
 import { Naming, namingEventTypes } from './naming.svelte';
 
 export const fixtureId = 'fixture:lantern-harbor';
-const eventTypes = [
-  'resource.changed', 'job', 'search.indexer_completed', 'reset', 'message',
-  'health.failed', 'health.restored', ...namingEventTypes
-];
+const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', ...namingEventTypes, ...healthEventTypes];
 const pageSize = 100;
 const jobLimit = 12;
 
@@ -48,7 +45,7 @@ export class Dashboard {
   constructor(private readonly base: string) {
     this.api = createAPI(base);
     this.naming = new Naming(base, () => this.signInRequired());
-    this.health = new HealthPanel(base);
+    this.health = new HealthPanel(base, () => this.signInRequired());
   }
 
   async connect() {
@@ -510,6 +507,7 @@ export class Dashboard {
     if (document.hidden) return;
     void this.refresh();
     this.naming.handleEvent();
+    this.health.handleEvent();
   };
 
   private onEvent = (message: MessageEvent<string>) => {
@@ -518,14 +516,13 @@ export class Dashboard {
       this.naming.handleEvent();
       return;
     }
-    if (message.type === 'reset') this.naming.handleEvent();
-    if (message.type === 'health.failed' || message.type === 'health.restored') {
-      try {
-        this.health.onEvent(JSON.parse(message.data));
-      } catch {
-        this.health.onEvent({ type: message.type });
-      }
+    if (healthEventTypes.includes(message.type)) {
+      this.health.handleEvent();
       return;
+    }
+    if (message.type === 'reset') {
+      this.naming.handleEvent();
+      this.health.handleEvent();
     }
     try {
       const event: Schema['Event'] = JSON.parse(message.data);

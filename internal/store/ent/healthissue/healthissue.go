@@ -15,14 +15,14 @@ const (
 	FieldID = "id"
 	// FieldCheckID holds the string denoting the check_id field in the database.
 	FieldCheckID = "check_id"
-	// FieldSubjectKey holds the string denoting the subject_key field in the database.
-	FieldSubjectKey = "subject_key"
+	// FieldCode holds the string denoting the code field in the database.
+	FieldCode = "code"
+	// FieldSubject holds the string denoting the subject field in the database.
+	FieldSubject = "subject"
 	// FieldNodeID holds the string denoting the node_id field in the database.
 	FieldNodeID = "node_id"
 	// FieldSeverity holds the string denoting the severity field in the database.
 	FieldSeverity = "severity"
-	// FieldCode holds the string denoting the code field in the database.
-	FieldCode = "code"
 	// FieldArgs holds the string denoting the args field in the database.
 	FieldArgs = "args"
 	// FieldDocsURL holds the string denoting the docs_url field in the database.
@@ -41,10 +41,10 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldCheckID,
-	FieldSubjectKey,
+	FieldCode,
+	FieldSubject,
 	FieldNodeID,
 	FieldSeverity,
-	FieldCode,
 	FieldArgs,
 	FieldDocsURL,
 	FieldFirstSeen,
@@ -65,10 +65,12 @@ func ValidColumn(column string) bool {
 var (
 	// CheckIDValidator is a validator for the "check_id" field. It is called by the builders before save.
 	CheckIDValidator func(string) error
-	// SubjectKeyValidator is a validator for the "subject_key" field. It is called by the builders before save.
-	SubjectKeyValidator func(string) error
 	// CodeValidator is a validator for the "code" field. It is called by the builders before save.
 	CodeValidator func(string) error
+	// SubjectValidator is a validator for the "subject" field. It is called by the builders before save.
+	SubjectValidator func(string) error
+	// DefaultNodeID holds the default value on creation for the "node_id" field.
+	DefaultNodeID string
 	// DefaultDocsURL holds the default value on creation for the "docs_url" field.
 	DefaultDocsURL string
 )
@@ -110,9 +112,14 @@ func ByCheckID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCheckID, opts...).ToFunc()
 }
 
-// BySubjectKey orders the results by the subject_key field.
-func BySubjectKey(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSubjectKey, opts...).ToFunc()
+// ByCode orders the results by the code field.
+func ByCode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCode, opts...).ToFunc()
+}
+
+// BySubject orders the results by the subject field.
+func BySubject(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSubject, opts...).ToFunc()
 }
 
 // ByNodeID orders the results by the node_id field.
@@ -123,11 +130,6 @@ func ByNodeID(opts ...sql.OrderTermOption) OrderOption {
 // BySeverity orders the results by the severity field.
 func BySeverity(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSeverity, opts...).ToFunc()
-}
-
-// ByCode orders the results by the code field.
-func ByCode(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCode, opts...).ToFunc()
 }
 
 // ByDocsURL orders the results by the docs_url field.

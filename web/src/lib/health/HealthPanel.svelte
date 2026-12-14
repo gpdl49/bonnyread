@@ -1,47 +1,46 @@
 <script lang="ts">
   import type { HealthPanel } from './health.svelte';
+  import { healthTitle, severityLabels } from './labels';
 
   let { panel }: { panel: HealthPanel } = $props();
 
-  function label(severity: string) {
-    return severity.charAt(0).toUpperCase() + severity.slice(1);
-  }
+  const tones = { error: 'bad', warning: 'warn', info: 'neutral' } as const;
 </script>
 
-<section id="health" class="health-panel" aria-labelledby="health-heading">
-  <h2 id="health-heading">Domain health</h2>
-  {#if panel.loading && panel.issues.length === 0}
-    <p>Loading health issues…</p>
-  {:else if panel.error}
-    <p role="alert">{panel.error}</p>
-  {:else if panel.issues.length === 0}
-    <p class="health-ok">No active health issues.</p>
-  {:else}
-    <ul class="health-list">
-      {#each panel.issues as issue (issue.id)}
-        <li data-severity={issue.severity}>
-          <strong>{label(issue.severity)}</strong>
-          <span>{issue.checkId}</span>
-          <code>{issue.code}</code>
-          <span>{issue.subject}</span>
-        </li>
-      {/each}
-    </ul>
-  {/if}
+<section id="health" class="panel health" aria-labelledby="health-title">
+  <header class="panel-head">
+    <h2 id="health-title">Health</h2>
+    <span class="count">{panel.issues.length} active {panel.issues.length === 1 ? 'issue' : 'issues'}</span>
+  </header>
+  <div aria-live="polite">
+    {#if panel.error}
+      <p class="empty" role="alert">Health could not be loaded: {panel.error}</p>
+    {:else if !panel.loaded}
+      <p class="empty">Loading health…</p>
+    {:else if panel.issues.length === 0}
+      <p class="empty">No active health issues.</p>
+    {:else}
+      <ul class="records">
+        {#each panel.issues as issue (issue.id)}
+          <li class="record" data-code={issue.code}>
+            <div class="record-top">
+              <span class="pill" data-tone={tones[issue.severity]}>{severityLabels[issue.severity]}</span>
+              <span class="subtle">{issue.checkId}{issue.nodeId ? ` · ${issue.nodeId}` : ''}</span>
+            </div>
+            <strong>{healthTitle(issue.code)}</strong>
+            <dl class="facts">
+              <dt>Code</dt><dd><code>{issue.code}</code></dd>
+              <dt>Subject</dt><dd><code>{issue.subject}</code></dd>
+              <dt>Since</dt><dd><time datetime={issue.firstSeen}>{new Date(issue.firstSeen).toLocaleString()}</time></dd>
+            </dl>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
 </section>
 
 <style>
-  .health-panel { margin-block: 1.5rem; }
-  .health-ok { color: var(--ok, #1b7f3a); }
-  .health-list { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
-  .health-list li {
-    display: grid;
-    gap: 0.25rem 0.75rem;
-    grid-template-columns: auto 1fr;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-    border-radius: 0.5rem;
-  }
-  .health-list li[data-severity='error'] { border-color: #c62828; }
-  .health-list li[data-severity='warning'] { border-color: #ef6c00; }
+  .health { margin-bottom: 20px; }
+  .pill[data-tone='bad'] { color: #7a1f12; background: #fde4dc; }
 </style>

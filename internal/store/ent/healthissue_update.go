@@ -44,20 +44,6 @@ func (_u *HealthIssueUpdate) SetNillableSeverity(v *healthissue.Severity) *Healt
 	return _u
 }
 
-// SetCode sets the "code" field.
-func (_u *HealthIssueUpdate) SetCode(v string) *HealthIssueUpdate {
-	_u.mutation.SetCode(v)
-	return _u
-}
-
-// SetNillableCode sets the "code" field if the given value is not nil.
-func (_u *HealthIssueUpdate) SetNillableCode(v *string) *HealthIssueUpdate {
-	if v != nil {
-		_u.SetCode(*v)
-	}
-	return _u
-}
-
 // SetArgs sets the "args" field.
 func (_u *HealthIssueUpdate) SetArgs(v jsontext.Value) *HealthIssueUpdate {
 	_u.mutation.SetArgs(v)
@@ -86,20 +72,6 @@ func (_u *HealthIssueUpdate) SetDocsURL(v string) *HealthIssueUpdate {
 func (_u *HealthIssueUpdate) SetNillableDocsURL(v *string) *HealthIssueUpdate {
 	if v != nil {
 		_u.SetDocsURL(*v)
-	}
-	return _u
-}
-
-// SetFirstSeen sets the "first_seen" field.
-func (_u *HealthIssueUpdate) SetFirstSeen(v time.Time) *HealthIssueUpdate {
-	_u.mutation.SetFirstSeen(v)
-	return _u
-}
-
-// SetNillableFirstSeen sets the "first_seen" field if the given value is not nil.
-func (_u *HealthIssueUpdate) SetNillableFirstSeen(v *time.Time) *HealthIssueUpdate {
-	if v != nil {
-		_u.SetFirstSeen(*v)
 	}
 	return _u
 }
@@ -177,11 +149,6 @@ func (_u *HealthIssueUpdate) check() error {
 			return &ValidationError{Name: "severity", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.severity": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Code(); ok {
-		if err := healthissue.CodeValidator(v); err != nil {
-			return &ValidationError{Name: "code", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.code": %w`, err)}
-		}
-	}
 	return nil
 }
 
@@ -197,14 +164,8 @@ func (_u *HealthIssueUpdate) sqlSave(ctx context.Context) (_node int, err error)
 			}
 		}
 	}
-	if _u.mutation.NodeIDCleared() {
-		_spec.ClearField(healthissue.FieldNodeID, field.TypeString)
-	}
 	if value, ok := _u.mutation.Severity(); ok {
 		_spec.SetField(healthissue.FieldSeverity, field.TypeEnum, value)
-	}
-	if value, ok := _u.mutation.Code(); ok {
-		_spec.SetField(healthissue.FieldCode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Args(); ok {
 		_spec.SetField(healthissue.FieldArgs, field.TypeJSON, value)
@@ -219,9 +180,6 @@ func (_u *HealthIssueUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.DocsURL(); ok {
 		_spec.SetField(healthissue.FieldDocsURL, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.FirstSeen(); ok {
-		_spec.SetField(healthissue.FieldFirstSeen, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.LastSeen(); ok {
 		_spec.SetField(healthissue.FieldLastSeen, field.TypeTime, value)
@@ -266,20 +224,6 @@ func (_u *HealthIssueUpdateOne) SetNillableSeverity(v *healthissue.Severity) *He
 	return _u
 }
 
-// SetCode sets the "code" field.
-func (_u *HealthIssueUpdateOne) SetCode(v string) *HealthIssueUpdateOne {
-	_u.mutation.SetCode(v)
-	return _u
-}
-
-// SetNillableCode sets the "code" field if the given value is not nil.
-func (_u *HealthIssueUpdateOne) SetNillableCode(v *string) *HealthIssueUpdateOne {
-	if v != nil {
-		_u.SetCode(*v)
-	}
-	return _u
-}
-
 // SetArgs sets the "args" field.
 func (_u *HealthIssueUpdateOne) SetArgs(v jsontext.Value) *HealthIssueUpdateOne {
 	_u.mutation.SetArgs(v)
@@ -308,20 +252,6 @@ func (_u *HealthIssueUpdateOne) SetDocsURL(v string) *HealthIssueUpdateOne {
 func (_u *HealthIssueUpdateOne) SetNillableDocsURL(v *string) *HealthIssueUpdateOne {
 	if v != nil {
 		_u.SetDocsURL(*v)
-	}
-	return _u
-}
-
-// SetFirstSeen sets the "first_seen" field.
-func (_u *HealthIssueUpdateOne) SetFirstSeen(v time.Time) *HealthIssueUpdateOne {
-	_u.mutation.SetFirstSeen(v)
-	return _u
-}
-
-// SetNillableFirstSeen sets the "first_seen" field if the given value is not nil.
-func (_u *HealthIssueUpdateOne) SetNillableFirstSeen(v *time.Time) *HealthIssueUpdateOne {
-	if v != nil {
-		_u.SetFirstSeen(*v)
 	}
 	return _u
 }
@@ -412,11 +342,6 @@ func (_u *HealthIssueUpdateOne) check() error {
 			return &ValidationError{Name: "severity", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.severity": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Code(); ok {
-		if err := healthissue.CodeValidator(v); err != nil {
-			return &ValidationError{Name: "code", err: fmt.Errorf(`ent: validator failed for field "HealthIssue.code": %w`, err)}
-		}
-	}
 	return nil
 }
 
@@ -449,14 +374,8 @@ func (_u *HealthIssueUpdateOne) sqlSave(ctx context.Context) (_node *HealthIssue
 			}
 		}
 	}
-	if _u.mutation.NodeIDCleared() {
-		_spec.ClearField(healthissue.FieldNodeID, field.TypeString)
-	}
 	if value, ok := _u.mutation.Severity(); ok {
 		_spec.SetField(healthissue.FieldSeverity, field.TypeEnum, value)
-	}
-	if value, ok := _u.mutation.Code(); ok {
-		_spec.SetField(healthissue.FieldCode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Args(); ok {
 		_spec.SetField(healthissue.FieldArgs, field.TypeJSON, value)
@@ -471,9 +390,6 @@ func (_u *HealthIssueUpdateOne) sqlSave(ctx context.Context) (_node *HealthIssue
 	}
 	if value, ok := _u.mutation.DocsURL(); ok {
 		_spec.SetField(healthissue.FieldDocsURL, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.FirstSeen(); ok {
-		_spec.SetField(healthissue.FieldFirstSeen, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.LastSeen(); ok {
 		_spec.SetField(healthissue.FieldLastSeen, field.TypeTime, value)

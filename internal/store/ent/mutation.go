@@ -2504,10 +2504,10 @@ type HealthIssueMutation struct {
 	typ           string
 	id            *int
 	check_id      *string
-	subject_key   *string
+	code          *string
+	subject       *string
 	node_id       *string
 	severity      *healthissue.Severity
-	code          *string
 	args          *jsontext.Value
 	appendargs    jsontext.Value
 	docs_url      *string
@@ -2654,40 +2654,76 @@ func (m *HealthIssueMutation) ResetCheckID() {
 	m.check_id = nil
 }
 
-// SetSubjectKey sets the "subject_key" field.
-func (m *HealthIssueMutation) SetSubjectKey(s string) {
-	m.subject_key = &s
+// SetCode sets the "code" field.
+func (m *HealthIssueMutation) SetCode(s string) {
+	m.code = &s
 }
 
-// SubjectKey returns the value of the "subject_key" field in the mutation.
-func (m *HealthIssueMutation) SubjectKey() (r string, exists bool) {
-	v := m.subject_key
+// Code returns the value of the "code" field in the mutation.
+func (m *HealthIssueMutation) Code() (r string, exists bool) {
+	v := m.code
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldSubjectKey returns the old "subject_key" field's value of the HealthIssue entity.
+// OldCode returns the old "code" field's value of the HealthIssue entity.
 // If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HealthIssueMutation) OldSubjectKey(ctx context.Context) (v string, err error) {
+func (m *HealthIssueMutation) OldCode(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSubjectKey is only allowed on UpdateOne operations")
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSubjectKey requires an ID field in the mutation")
+		return v, errors.New("OldCode requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSubjectKey: %w", err)
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
 	}
-	return oldValue.SubjectKey, nil
+	return oldValue.Code, nil
 }
 
-// ResetSubjectKey resets all changes to the "subject_key" field.
-func (m *HealthIssueMutation) ResetSubjectKey() {
-	m.subject_key = nil
+// ResetCode resets all changes to the "code" field.
+func (m *HealthIssueMutation) ResetCode() {
+	m.code = nil
+}
+
+// SetSubject sets the "subject" field.
+func (m *HealthIssueMutation) SetSubject(s string) {
+	m.subject = &s
+}
+
+// Subject returns the value of the "subject" field in the mutation.
+func (m *HealthIssueMutation) Subject() (r string, exists bool) {
+	v := m.subject
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubject returns the old "subject" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldSubject(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubject is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubject requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubject: %w", err)
+	}
+	return oldValue.Subject, nil
+}
+
+// ResetSubject resets all changes to the "subject" field.
+func (m *HealthIssueMutation) ResetSubject() {
+	m.subject = nil
 }
 
 // SetNodeID sets the "node_id" field.
@@ -2707,7 +2743,7 @@ func (m *HealthIssueMutation) NodeID() (r string, exists bool) {
 // OldNodeID returns the old "node_id" field's value of the HealthIssue entity.
 // If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HealthIssueMutation) OldNodeID(ctx context.Context) (v *string, err error) {
+func (m *HealthIssueMutation) OldNodeID(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldNodeID is only allowed on UpdateOne operations")
 	}
@@ -2721,22 +2757,9 @@ func (m *HealthIssueMutation) OldNodeID(ctx context.Context) (v *string, err err
 	return oldValue.NodeID, nil
 }
 
-// ClearNodeID clears the value of the "node_id" field.
-func (m *HealthIssueMutation) ClearNodeID() {
-	m.node_id = nil
-	m.clearedFields[healthissue.FieldNodeID] = struct{}{}
-}
-
-// NodeIDCleared returns if the "node_id" field was cleared in this mutation.
-func (m *HealthIssueMutation) NodeIDCleared() bool {
-	_, ok := m.clearedFields[healthissue.FieldNodeID]
-	return ok
-}
-
 // ResetNodeID resets all changes to the "node_id" field.
 func (m *HealthIssueMutation) ResetNodeID() {
 	m.node_id = nil
-	delete(m.clearedFields, healthissue.FieldNodeID)
 }
 
 // SetSeverity sets the "severity" field.
@@ -2773,42 +2796,6 @@ func (m *HealthIssueMutation) OldSeverity(ctx context.Context) (v healthissue.Se
 // ResetSeverity resets all changes to the "severity" field.
 func (m *HealthIssueMutation) ResetSeverity() {
 	m.severity = nil
-}
-
-// SetCode sets the "code" field.
-func (m *HealthIssueMutation) SetCode(s string) {
-	m.code = &s
-}
-
-// Code returns the value of the "code" field in the mutation.
-func (m *HealthIssueMutation) Code() (r string, exists bool) {
-	v := m.code
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCode returns the old "code" field's value of the HealthIssue entity.
-// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HealthIssueMutation) OldCode(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCode is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCode requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCode: %w", err)
-	}
-	return oldValue.Code, nil
-}
-
-// ResetCode resets all changes to the "code" field.
-func (m *HealthIssueMutation) ResetCode() {
-	m.code = nil
 }
 
 // SetArgs sets the "args" field.
@@ -3071,17 +3058,17 @@ func (m *HealthIssueMutation) Fields() []string {
 	if m.check_id != nil {
 		fields = append(fields, healthissue.FieldCheckID)
 	}
-	if m.subject_key != nil {
-		fields = append(fields, healthissue.FieldSubjectKey)
+	if m.code != nil {
+		fields = append(fields, healthissue.FieldCode)
+	}
+	if m.subject != nil {
+		fields = append(fields, healthissue.FieldSubject)
 	}
 	if m.node_id != nil {
 		fields = append(fields, healthissue.FieldNodeID)
 	}
 	if m.severity != nil {
 		fields = append(fields, healthissue.FieldSeverity)
-	}
-	if m.code != nil {
-		fields = append(fields, healthissue.FieldCode)
 	}
 	if m.args != nil {
 		fields = append(fields, healthissue.FieldArgs)
@@ -3108,14 +3095,14 @@ func (m *HealthIssueMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case healthissue.FieldCheckID:
 		return m.CheckID()
-	case healthissue.FieldSubjectKey:
-		return m.SubjectKey()
+	case healthissue.FieldCode:
+		return m.Code()
+	case healthissue.FieldSubject:
+		return m.Subject()
 	case healthissue.FieldNodeID:
 		return m.NodeID()
 	case healthissue.FieldSeverity:
 		return m.Severity()
-	case healthissue.FieldCode:
-		return m.Code()
 	case healthissue.FieldArgs:
 		return m.Args()
 	case healthissue.FieldDocsURL:
@@ -3137,14 +3124,14 @@ func (m *HealthIssueMutation) OldField(ctx context.Context, name string) (ent.Va
 	switch name {
 	case healthissue.FieldCheckID:
 		return m.OldCheckID(ctx)
-	case healthissue.FieldSubjectKey:
-		return m.OldSubjectKey(ctx)
+	case healthissue.FieldCode:
+		return m.OldCode(ctx)
+	case healthissue.FieldSubject:
+		return m.OldSubject(ctx)
 	case healthissue.FieldNodeID:
 		return m.OldNodeID(ctx)
 	case healthissue.FieldSeverity:
 		return m.OldSeverity(ctx)
-	case healthissue.FieldCode:
-		return m.OldCode(ctx)
 	case healthissue.FieldArgs:
 		return m.OldArgs(ctx)
 	case healthissue.FieldDocsURL:
@@ -3171,12 +3158,19 @@ func (m *HealthIssueMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCheckID(v)
 		return nil
-	case healthissue.FieldSubjectKey:
+	case healthissue.FieldCode:
 		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetSubjectKey(v)
+		m.SetCode(v)
+		return nil
+	case healthissue.FieldSubject:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubject(v)
 		return nil
 	case healthissue.FieldNodeID:
 		v, ok := value.(string)
@@ -3191,13 +3185,6 @@ func (m *HealthIssueMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSeverity(v)
-		return nil
-	case healthissue.FieldCode:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCode(v)
 		return nil
 	case healthissue.FieldArgs:
 		v, ok := value.(jsontext.Value)
@@ -3264,9 +3251,6 @@ func (m *HealthIssueMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *HealthIssueMutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(healthissue.FieldNodeID) {
-		fields = append(fields, healthissue.FieldNodeID)
-	}
 	if m.FieldCleared(healthissue.FieldArgs) {
 		fields = append(fields, healthissue.FieldArgs)
 	}
@@ -3287,9 +3271,6 @@ func (m *HealthIssueMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *HealthIssueMutation) ClearField(name string) error {
 	switch name {
-	case healthissue.FieldNodeID:
-		m.ClearNodeID()
-		return nil
 	case healthissue.FieldArgs:
 		m.ClearArgs()
 		return nil
@@ -3307,17 +3288,17 @@ func (m *HealthIssueMutation) ResetField(name string) error {
 	case healthissue.FieldCheckID:
 		m.ResetCheckID()
 		return nil
-	case healthissue.FieldSubjectKey:
-		m.ResetSubjectKey()
+	case healthissue.FieldCode:
+		m.ResetCode()
+		return nil
+	case healthissue.FieldSubject:
+		m.ResetSubject()
 		return nil
 	case healthissue.FieldNodeID:
 		m.ResetNodeID()
 		return nil
 	case healthissue.FieldSeverity:
 		m.ResetSeverity()
-		return nil
-	case healthissue.FieldCode:
-		m.ResetCode()
 		return nil
 	case healthissue.FieldArgs:
 		m.ResetArgs()

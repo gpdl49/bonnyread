@@ -1,80 +1,78 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"net/http"
-	"time"
 
-	"github.com/gpdl49/bonnyread/internal/health"
+	dto "github.com/prometheus/client_model/go"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 )
 
-// HealthBackend lists active domain health issues (GET /api/v1/health).
+// HealthBackend lists unresolved health issues for GET /api/v1/health.
 type HealthBackend interface {
-	AuthorizeHealth(context.Context, string) error
-	ListHealthIssues(context.Context) ([]health.IssueView, error)
+	ListHealthIssues(context.Context) (gen.HealthIssueList, error)
 }
 
-type healthIssueJSON struct {
-	ID        int             `json:"id"`
-	CheckID   string          `json:"checkId"`
-	Subject   string          `json:"subject"`
-	NodeID    *string         `json:"nodeId"`
-	Severity  string          `json:"severity"`
-	Code      string          `json:"code"`
-	Args      json.RawMessage `json:"args,omitempty"`
-	DocsURL   string          `json:"docsUrl,omitempty"`
-	FirstSeen time.Time       `json:"firstSeen"`
-	LastSeen  time.Time       `json:"lastSeen"`
+// ClusterMetricsBackend supplies the database-derived gauges for
+// GET /metrics/cluster, cached by the backend (PLT-097).
+type ClusterMetricsBackend interface {
+	ClusterMetrics(context.Context) ([]*dto.MetricFamily, error)
 }
 
-func (s *server) listHealth(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	info, _ := ctx.Value(requestInfoKey).(requestInfo)
-	token, err := s.authenticate(r)
-	if err != nil {
-		writeError(w, ctx, err)
-		return
-	}
-	info.token = token
+func (s *server) ListHealth(ctx context.Context, _ gen.ListHealthRequestObject) (gen.ListHealthResponseObject, error) {
 	backend, ok := s.backend.(HealthBackend)
 	if !ok {
-		writeError(w, ctx, &Problem{Status: 500, Code: "internal_error", Detail: "Health is unavailable."})
-		return
+		return nil, &Problem{Status: http.StatusNotImplemented, Code: "not_implemented", Detail: "This backend does not report health."}
 	}
-	if err := backend.AuthorizeHealth(ctx, token); err != nil {
-		writeError(w, ctx, healthAuthProblem(err))
-		return
-	}
-	issues, err := backend.ListHealthIssues(ctx)
+	body, err := backend.ListHealthIssues(ctx)
 	if err != nil {
-		writeError(w, ctx, err)
-		return
+		return nil, err
 	}
-	payload := struct {
-		Issues []healthIssueJSON `json:"issues"`
-	}{Issues: make([]healthIssueJSON, 0, len(issues))}
-	for _, issue := range issues {
-		args := issue.Args
-		if args == nil {
-			args = json.RawMessage(`{}`)
-		}
-		payload.Issues = append(payload.Issues, healthIssueJSON{
-			ID: issue.ID, CheckID: issue.CheckID, Subject: issue.Subject, NodeID: issue.NodeID,
-			Severity: issue.Severity, Code: issue.Code, Args: args, DocsURL: issue.DocsURL,
-			FirstSeen: issue.FirstSeen.UTC(), LastSeen: issue.LastSeen.UTC(),
-		})
+	if body.Issues == nil {
+		body.Issues = []gen.HealthIssue{}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(payload)
+	return gen.ListHealth200JSONResponse(body), nil
 }
 
-func healthAuthProblem(err error) error {
-	var denied metrics.PermissionError
-	if errors.As(err, &denied) {
-		return &Problem{Status: denied.Status, Code: denied.Code, Detail: denied.Detail}
+// GetMetrics serves this process's registry (PLT-096).
+func (s *server) GetMetrics(context.Context, gen.GetMetricsRequestObject) (gen.GetMetricsResponseObject, error) {
+	families, err := metrics.Default.Gather()
+	if err != nil {
+		return nil, err
 	}
-	return &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session is required."}
+	return exposition(families), nil
 }
+
+func (s *server) GetClusterMetrics(ctx context.Context, _ gen.GetClusterMetricsRequestObject) (gen.GetClusterMetricsResponseObject, error) {
+	backend, ok := s.backend.(ClusterMetricsBackend)
+	if !ok {
+		return nil, &Problem{Status: http.StatusNotImplemented, Code: "not_implemented", Detail: "This backend does not report cluster metrics."}
+	}
+	families, err := backend.ClusterMetrics(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return exposition(families), nil
+}
+
+// exposition writes the Prometheus text format with redaction-set values
+// scrubbed (PLT-125). It encodes before writing headers so an encoding
+// failure still yields a problem response.
+type exposition []*dto.MetricFamily
+
+func (e exposition) write(w http.ResponseWriter) error {
+	var body bytes.Buffer
+	if err := metrics.WriteText(&body, e, metrics.Secrets); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", metrics.ContentType)
+	w.WriteHeader(http.StatusOK)
+	_, err := w.Write(body.Bytes())
+	return err
+}
+
+func (e exposition) VisitGetMetricsResponse(w http.ResponseWriter) error        { return e.write(w) }
+func (e exposition) VisitGetClusterMetricsResponse(w http.ResponseWriter) error { return e.write(w) }

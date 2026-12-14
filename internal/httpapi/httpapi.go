@@ -19,7 +19,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	"github.com/gpdl49/bonnyread/internal/metrics"
 )
 
 const maxBody = 16 << 10
@@ -99,7 +98,6 @@ func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Durat
 	if mux.err != nil {
 		return nil, mux.err
 	}
-	mux.ServeMux.HandleFunc("GET /api/v1/health", s.listHealth)
 	mux.ServeMux.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := s.authenticate(r); err != nil {
 			writeError(w, r.Context(), err)
@@ -127,12 +125,21 @@ func (m *contractMux) HandleFunc(pattern string, handler func(http.ResponseWrite
 		return
 	}
 	route := &routers.Route{Spec: m.spec, Path: path, PathItem: item, Method: method, Operation: item.GetOperation(method)}
+	permission, err := operationPermission(route.Operation)
+	if err != nil {
+		m.err = errors.Join(m.err, err)
+		return
+	}
 	m.ServeMux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-		m.validate(w, r, route, handler)
+		m.validate(w, r, route, permission, handler)
 	})
 }
 
-func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers.Route, next http.HandlerFunc) {
+func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers.Route, permission string, next http.HandlerFunc) {
+	raw := w
+	recorder := &statusRecorder{ResponseWriter: w}
+	defer observe(recorder, r, route, time.Now())
+	w = recorder
 	if r.Method != route.Method {
 		w.Header().Set("Allow", route.Method)
 		writeError(w, r.Context(), &Problem{Status: 405, Code: "validation_failed", Detail: "Method is not allowed."})
@@ -173,7 +180,7 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 	if r.Body != nil && r.Body != http.NoBody {
 		defer r.Body.Close()
 		var err error
-		body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+		body, err = io.ReadAll(http.MaxBytesReader(raw, r.Body, maxBody))
 		if err != nil {
 			writeRequestValidation(w, ctx, err)
 			return
@@ -199,6 +206,10 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 		}
 		return
 	}
+	if err := s.authorize(ctx, Credential{Kind: CredentialSession, Value: info.token}, permission); err != nil {
+		writeError(w, ctx, err)
+		return
+	}
 	if route.Operation.Parameters.GetByInAndName(openapi3.ParameterInHeader, "Idempotency-Key") != nil && r.Header.Get("Idempotency-Key") != "" {
 		var err error
 		info.hash, err = hashRequest(r, route, body)
@@ -207,20 +218,7 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 			return
 		}
 	}
-	started := time.Now()
-	recorder := &statusRecorder{ResponseWriter: w}
-	next(recorder, r.WithContext(context.WithValue(ctx, requestInfoKey, info)))
-	metrics.Instrument(info.operation, r.Method, recorder.status, time.Since(started))
-}
-
-type statusRecorder struct {
-	http.ResponseWriter
-	status int
-}
-
-func (recorder *statusRecorder) WriteHeader(status int) {
-	recorder.status = status
-	recorder.ResponseWriter.WriteHeader(status)
+	next(w, r.WithContext(context.WithValue(ctx, requestInfoKey, info)))
 }
 
 func hashRequest(r *http.Request, route *routers.Route, rawBody []byte) (string, error) {

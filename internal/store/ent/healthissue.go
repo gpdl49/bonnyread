@@ -21,14 +21,14 @@ type HealthIssue struct {
 	ID int `json:"id,omitempty"`
 	// CheckID holds the value of the "check_id" field.
 	CheckID string `json:"check_id,omitempty"`
-	// SubjectKey holds the value of the "subject_key" field.
-	SubjectKey string `json:"subject_key,omitempty"`
-	// NodeID holds the value of the "node_id" field.
-	NodeID *string `json:"node_id,omitempty"`
-	// Severity holds the value of the "severity" field.
-	Severity healthissue.Severity `json:"severity,omitempty"`
 	// Code holds the value of the "code" field.
 	Code string `json:"code,omitempty"`
+	// Subject holds the value of the "subject" field.
+	Subject string `json:"subject,omitempty"`
+	// NodeID holds the value of the "node_id" field.
+	NodeID string `json:"node_id,omitempty"`
+	// Severity holds the value of the "severity" field.
+	Severity healthissue.Severity `json:"severity,omitempty"`
 	// Args holds the value of the "args" field.
 	Args jsontext.Value `json:"args,omitempty"`
 	// DocsURL holds the value of the "docs_url" field.
@@ -51,7 +51,7 @@ func (*HealthIssue) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case healthissue.FieldID:
 			values[i] = new(sql.NullInt64)
-		case healthissue.FieldCheckID, healthissue.FieldSubjectKey, healthissue.FieldNodeID, healthissue.FieldSeverity, healthissue.FieldCode, healthissue.FieldDocsURL:
+		case healthissue.FieldCheckID, healthissue.FieldCode, healthissue.FieldSubject, healthissue.FieldNodeID, healthissue.FieldSeverity, healthissue.FieldDocsURL:
 			values[i] = new(sql.NullString)
 		case healthissue.FieldFirstSeen, healthissue.FieldLastSeen, healthissue.FieldResolvedAt:
 			values[i] = new(sql.NullTime)
@@ -82,30 +82,29 @@ func (_m *HealthIssue) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CheckID = value.String
 			}
-		case healthissue.FieldSubjectKey:
+		case healthissue.FieldCode:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field subject_key", values[i])
+				return fmt.Errorf("unexpected type %T for field code", values[i])
 			} else if value.Valid {
-				_m.SubjectKey = value.String
+				_m.Code = value.String
+			}
+		case healthissue.FieldSubject:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field subject", values[i])
+			} else if value.Valid {
+				_m.Subject = value.String
 			}
 		case healthissue.FieldNodeID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field node_id", values[i])
 			} else if value.Valid {
-				_m.NodeID = new(string)
-				*_m.NodeID = value.String
+				_m.NodeID = value.String
 			}
 		case healthissue.FieldSeverity:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field severity", values[i])
 			} else if value.Valid {
 				_m.Severity = healthissue.Severity(value.String)
-			}
-		case healthissue.FieldCode:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field code", values[i])
-			} else if value.Valid {
-				_m.Code = value.String
 			}
 		case healthissue.FieldArgs:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -179,19 +178,17 @@ func (_m *HealthIssue) String() string {
 	builder.WriteString("check_id=")
 	builder.WriteString(_m.CheckID)
 	builder.WriteString(", ")
-	builder.WriteString("subject_key=")
-	builder.WriteString(_m.SubjectKey)
+	builder.WriteString("code=")
+	builder.WriteString(_m.Code)
 	builder.WriteString(", ")
-	if v := _m.NodeID; v != nil {
-		builder.WriteString("node_id=")
-		builder.WriteString(*v)
-	}
+	builder.WriteString("subject=")
+	builder.WriteString(_m.Subject)
+	builder.WriteString(", ")
+	builder.WriteString("node_id=")
+	builder.WriteString(_m.NodeID)
 	builder.WriteString(", ")
 	builder.WriteString("severity=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Severity))
-	builder.WriteString(", ")
-	builder.WriteString("code=")
-	builder.WriteString(_m.Code)
 	builder.WriteString(", ")
 	builder.WriteString("args=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Args))

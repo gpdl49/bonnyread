@@ -107,14 +107,18 @@ func init() {
 	healthissueDescCheckID := healthissueFields[0].Descriptor()
 	// healthissue.CheckIDValidator is a validator for the "check_id" field. It is called by the builders before save.
 	healthissue.CheckIDValidator = healthissueDescCheckID.Validators[0].(func(string) error)
-	// healthissueDescSubjectKey is the schema descriptor for subject_key field.
-	healthissueDescSubjectKey := healthissueFields[1].Descriptor()
-	// healthissue.SubjectKeyValidator is a validator for the "subject_key" field. It is called by the builders before save.
-	healthissue.SubjectKeyValidator = healthissueDescSubjectKey.Validators[0].(func(string) error)
 	// healthissueDescCode is the schema descriptor for code field.
-	healthissueDescCode := healthissueFields[4].Descriptor()
+	healthissueDescCode := healthissueFields[1].Descriptor()
 	// healthissue.CodeValidator is a validator for the "code" field. It is called by the builders before save.
 	healthissue.CodeValidator = healthissueDescCode.Validators[0].(func(string) error)
+	// healthissueDescSubject is the schema descriptor for subject field.
+	healthissueDescSubject := healthissueFields[2].Descriptor()
+	// healthissue.SubjectValidator is a validator for the "subject" field. It is called by the builders before save.
+	healthissue.SubjectValidator = healthissueDescSubject.Validators[0].(func(string) error)
+	// healthissueDescNodeID is the schema descriptor for node_id field.
+	healthissueDescNodeID := healthissueFields[3].Descriptor()
+	// healthissue.DefaultNodeID holds the default value on creation for the node_id field.
+	healthissue.DefaultNodeID = healthissueDescNodeID.Default.(string)
 	// healthissueDescDocsURL is the schema descriptor for docs_url field.
 	healthissueDescDocsURL := healthissueFields[6].Descriptor()
 	// healthissue.DefaultDocsURL holds the default value on creation for the docs_url field.

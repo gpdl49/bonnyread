@@ -100,7 +100,7 @@ func seedConformanceCrashJob(t *testing.T, ctx context.Context, dir string) int6
 	defer db.Close()
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &conformanceWorker{})
-	if err := db.ConfigureQueue(workers, nil); err != nil {
+	if err := db.ConfigureQueue(workers); err != nil {
 		t.Fatal(err)
 	}
 	job, err := db.Queue.Insert(ctx, conformanceJob{Target: "restart"}, nil)
