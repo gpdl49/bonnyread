@@ -18,23 +18,38 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
 
-type interruptedPlacement struct{ mediaRoots }
+type interruptedPlacement struct {
+	mediaRoots
+	afterPublication bool
+}
 
 func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.Effect) error {
-	if err := roots.mediaRoots.Commit(ctx, effect); err != nil {
-		return err
+	if roots.afterPublication {
+		if err := roots.mediaRoots.Commit(ctx, effect); err != nil {
+			return err
+		}
 	}
 	return syscall.Kill(os.Getpid(), syscall.SIGKILL)
 }
 
+func TestHardRestartBeforeImportPublication(t *testing.T) {
+	testImportRestart(t, false)
+}
+
 func TestHardRestartAfterImportPublication(t *testing.T) {
+	testImportRestart(t, true)
+}
+
+func testImportRestart(t *testing.T, afterPublication bool) {
+	t.Helper()
 	if childConfig := os.Getenv("BONNYREAD_IMPORT_TEST_CHILD_CONFIG"); childConfig != "" {
-		importCrashChild(t, childConfig)
+		importCrashChild(t, childConfig, afterPublication)
 		return
 	}
 	if os.Getenv("BONNYREAD_TEST_PROCESS_REPLAY") == "" {
 		t.Skip("set BONNYREAD_TEST_PROCESS_REPLAY=1 to exercise River's real rescue interval")
 	}
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -104,7 +119,7 @@ func TestHardRestartAfterImportPublication(t *testing.T) {
 	if err := os.WriteFile(configPath, configData, 0600); err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestHardRestartAfterImportPublication$")
+	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+t.Name()+"$")
 	command.Env = append(os.Environ(), "BONNYREAD_IMPORT_TEST_CHILD_CONFIG="+configPath)
 	output, err := command.CombinedOutput()
 	var exited *exec.ExitError
@@ -113,8 +128,11 @@ func TestHardRestartAfterImportPublication(t *testing.T) {
 	}
 	target := filepath.Join(config.LibraryDir, effect.Destination)
 	published, err := os.Stat(target)
-	if err != nil {
+	if afterPublication && err != nil {
 		t.Fatalf("file not published before interruption: %v", err)
+	}
+	if !afterPublication && !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("file already published before placement: %v", err)
 	}
 	restored, err := Open(ctx, config)
 	if err != nil {
@@ -124,6 +142,11 @@ func TestHardRestartAfterImportPublication(t *testing.T) {
 	count, err := restored.store.Catalog.MediaFile.Query().Count(ctx)
 	if err != nil || count != 0 {
 		t.Fatalf("unexpected catalog commit before restart: %d %v", count, err)
+	}
+	// The fixture schema keeps metadata immutable through the app. Change it
+	// directly to simulate a catalog refresh before the rescued attempt.
+	if _, err := restored.store.State.DB.ExecContext(ctx, `UPDATE movies SET title = 'Renamed Movie', year = 1999`); err != nil {
+		t.Fatal(err)
 	}
 	if err := restored.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -138,8 +161,18 @@ func TestHardRestartAfterImportPublication(t *testing.T) {
 		return err == nil && row.Phase == download.PhaseImported
 	})
 	replayed, err := os.Stat(target)
-	if err != nil || !os.SameFile(published, replayed) {
+	if err != nil || published != nil && !os.SameFile(published, replayed) {
 		t.Fatalf("recovery changed the published inode: %v", err)
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != string(payload) {
+		t.Fatalf("recovered file differs from payload: %v", err)
+	}
+	row, err := restored.store.Catalog.Download.Get(ctx, marker)
+	if err != nil || row.LibraryPath != effect.Destination {
+		t.Fatalf("recovery changed the destination journal: %v, %v", row, err)
+	}
+	if entries, err := os.ReadDir(config.LibraryDir); err != nil || len(entries) != 1 || entries[0].Name() != filepath.Dir(effect.Destination) {
+		t.Fatalf("unexpected library directories after recovery: %v, %v", entries, err)
 	}
 	files, err := restored.store.Catalog.MediaFile.Query().All(ctx)
 	if err != nil || len(files) != 1 || files[0].Path != effect.Destination {
@@ -147,7 +180,7 @@ func TestHardRestartAfterImportPublication(t *testing.T) {
 	}
 }
 
-func importCrashChild(t *testing.T, path string) {
+func importCrashChild(t *testing.T, path string, afterPublication bool) {
 	t.Helper()
 	ctx := context.Background()
 	raw, err := os.ReadFile(path)
@@ -162,12 +195,12 @@ func importCrashChild(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.files = interruptedPlacement{app.files}
+	app.files = interruptedPlacement{mediaRoots: app.files, afterPublication: afterPublication}
 	if err := app.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// The queued import uses the real filesystem placement before the test
-	// wrapper kills this process, leaving the River claim in flight.
+	// The wrapper kills this process around filesystem placement, leaving
+	// the River claim in flight.
 	time.Sleep(20 * time.Second)
-	t.Fatal("import did not publish before the subprocess timeout")
+	t.Fatal("import did not reach placement before the subprocess timeout")
 }

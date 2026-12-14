@@ -94,6 +94,8 @@ type Context struct {
 	// counts towards its 255 bytes. It is a dot followed by 1 to 16 ASCII
 	// letters or digits, or empty. It is ignored for container templates.
 	Extension string
+	// preserveMovieSpelling is reserved for the built-in import scheme.
+	preserveMovieSpelling bool
 }
 
 // Code identifies a warning or a validation issue.
