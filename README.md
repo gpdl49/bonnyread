@@ -116,6 +116,27 @@ at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
 
+### Browser tests
+
+`./scripts/check-web-e2e` runs the Playwright suite in `web/e2e/`. It builds
+the SPA and the real `bonnyread` and `fixture` binaries, then starts one
+disposable deployment per test on random loopback ports: fresh state, download,
+library and read-only adoption roots, the Go fixture providers, and in-process
+fakes for NZBFast and the Radarr/Sonarr preview origins. Tests cover Owner
+sign-in, the dashboard, monitor/search/grab/import over SSE, a SIGKILL restart
+mid-download, library adoption and the settings preview with secret checks,
+plus axe accessibility checks. The suite makes no external requests.
+
+```fish
+./scripts/check-web-e2e                              # install, build, run all
+./scripts/check-web-e2e e2e/acquisition.spec.ts      # extra args go to playwright test
+```
+
+Set `BONNYREAD_E2E_SKIP_INSTALL=1` to skip `npm ci`, `CHROMIUM_EXECUTABLE` to
+use an installed Chromium instead of downloading one, and `BONNYREAD_E2E_KEEP=1`
+to keep a failed test's temporary deployment. CI uploads traces only when the
+`web-e2e` job fails.
+
 ### Restore
 
 Restore is staged (PLT-112) and works offline, with the same state directory

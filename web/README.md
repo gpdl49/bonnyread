@@ -27,6 +27,12 @@ Both the API client and EventSource use it with same-origin cookies. Serve the s
 assets without rewriting the hashed bundles. `npm run dev` runs at the root and expects
 the API on that origin.
 
+## Browser end-to-end tests
+
+`npm run test:e2e` (or `../scripts/check-web-e2e` from the repository root) runs the
+Playwright suite in `e2e/` against the real Go binary and synthetic providers. See the
+repository README's "Browser tests" section.
+
 ## Browser smoke
 
 After building, run `npx playwright-core install chromium` once on a host with Chromium's

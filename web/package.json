@@ -7,15 +7,18 @@
   "scripts": {
     "dev": "vite dev",
     "generate": "openapi-typescript ../api/openapi/first-live.yaml -o src/lib/schema.d.ts",
-    "check": "openapi-typescript ../api/openapi/first-live.yaml -o src/lib/schema.d.ts --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check": "openapi-typescript ../api/openapi/first-live.yaml -o src/lib/schema.d.ts --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p e2e",
     "build": "node scripts/build.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0",
     "svelte": "5.60.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
     "@sveltejs/adapter-static": "3.0.11",
     "@sveltejs/kit": "2.70.4",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
