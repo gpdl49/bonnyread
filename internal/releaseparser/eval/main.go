@@ -1,15 +1,20 @@
-// Command eval reports exploratory agreement for stock rls on Bonnyread's
-// validated corpora. Its module is independent of the application dependency graph.
+// Command eval compares three parser projections on Bonnyread's validated corpora.
+// Candidate dependencies live in this isolated module.
 package main
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,70 +26,202 @@ func main() {
 	directory := flag.String("corpus", "../../../testdata/release-parser", "directory containing provenance.json, movie.json and tv.json")
 	provenancePath := flag.String("provenance", "", "explicit provenance file (requires -files)")
 	files := flag.String("files", "", "comma-separated corpus paths (requires -provenance)")
+	details := flag.Bool("details", false, "include per-case findings in private output")
 	flag.Parse()
 
-	var err error
-	if *provenancePath != "" || *files != "" {
-		if *provenancePath == "" || *files == "" {
-			log.Fatal("-provenance and -files must be supplied together")
-		}
-		err = runFiles(*provenancePath, strings.Split(*files, ","), os.Stdout)
+	paths := []string{filepath.Join(*directory, "movie.json"), filepath.Join(*directory, "tv.json")}
+	if *provenancePath == "" && *files == "" {
+		*provenancePath = filepath.Join(*directory, "provenance.json")
+	} else if *provenancePath == "" || *files == "" {
+		log.Fatal("-provenance and -files must be supplied together")
 	} else {
-		err = run(*directory, os.Stdout)
+		paths = strings.Split(*files, ",")
 	}
-	if err != nil {
+	if err := runFiles(*provenancePath, paths, *details, os.Stdout); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(directory string, output io.Writer) error {
-	return runFiles(filepath.Join(directory, "provenance.json"), []string{
-		filepath.Join(directory, "movie.json"), filepath.Join(directory, "tv.json"),
-	}, output)
+type candidate struct {
+	name, engine string
+	parse        releaseparser.ParseFunc
+	patterns     []patternCoverage
 }
 
-func runFiles(provenancePath string, paths []string, output io.Writer) error {
+type engineReport struct {
+	Implementation       string            `json:"implementation"`
+	Engine               string            `json:"engine"`
+	CascadeRules         int               `json:"cascade_rules"`
+	RE2CompilesUnchanged int               `json:"re2_compiles_unchanged"`
+	NeedsRegexp2         int               `json:"needs_regexp2"`
+	Patterns             []patternCoverage `json:"patterns,omitempty"`
+}
+
+type evaluation struct {
+	GoVersion         string         `json:"go_version"`
+	Platform          string         `json:"platform"`
+	GOMAXPROCS        int            `json:"gomaxprocs"`
+	WarmupPasses      int            `json:"warmup_passes"`
+	TimedPasses       int            `json:"timed_passes"`
+	ProvenanceSHA256  string         `json:"provenance_sha256"`
+	AcquisitionSHA256 string         `json:"acquisition_source_sha256"`
+	Engines           []engineReport `json:"engines"`
+	Corpora           []corpusReport `json:"corpora"`
+}
+
+type corpusReport struct {
+	ID              string                 `json:"id"`
+	Kind            string                 `json:"kind"`
+	Cases           int                    `json:"cases"`
+	SHA256          string                 `json:"sha256"`
+	Implementations []implementationReport `json:"implementations"`
+}
+
+type coverageGap struct {
+	Axis   string `json:"axis"`
+	Reason string `json:"reason"`
+	Count  int    `json:"count"`
+}
+
+type implementationReport struct {
+	Name        string                          `json:"name"`
+	Structure   releaseparser.Counts            `json:"structure"`
+	Combined    releaseparser.Counts            `json:"combined"`
+	Attributes  map[string]releaseparser.Counts `json:"attributes"`
+	ParseErrors int                             `json:"parse_errors"`
+	Invalid     int                             `json:"invalid_observations"`
+	Unsupported []coverageGap                   `json:"unsupported"`
+	P50NS       int64                           `json:"p50_ns"`
+	P99NS       int64                           `json:"p99_ns"`
+	Findings    []releaseparser.Finding         `json:"findings,omitempty"`
+}
+
+func runFiles(provenancePath string, paths []string, details bool, output io.Writer) error {
 	if len(paths) == 0 {
 		return fmt.Errorf("at least one corpus path is required")
 	}
-	provenance, err := load(provenancePath, releaseparser.LoadProvenance)
+	provenance, provenanceHash, err := load(provenancePath, releaseparser.LoadProvenance)
 	if err != nil {
 		return err
 	}
-	encoder := json.NewEncoder(output)
+	acquisition, err := os.ReadFile(acquisitionSource)
+	if err != nil {
+		return err
+	}
+	cascade, err := newCascade(acquisition)
+	if err != nil {
+		return err
+	}
+	candidates := []candidate{
+		{name: "stock-rls", engine: "Go regexp (rls)", parse: stockRLS},
+		{name: "arr-cascade", engine: "regexp2", parse: cascade.parse, patterns: cascade.coverage},
+		{name: "rls-hybrid", engine: "Go regexp (rls) + regexp2", parse: cascade.parseHybrid, patterns: cascade.hybrid},
+	}
+	result := evaluation{
+		GoVersion: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH,
+		GOMAXPROCS: runtime.GOMAXPROCS(0), WarmupPasses: 1, TimedPasses: 1,
+		ProvenanceSHA256: provenanceHash, AcquisitionSHA256: digest(acquisition),
+	}
+	for _, candidate := range candidates {
+		engine := engineReport{
+			Implementation: candidate.name, Engine: candidate.engine,
+			CascadeRules: len(candidate.patterns), Patterns: candidate.patterns,
+		}
+		for _, pattern := range candidate.patterns {
+			if pattern.RE2Compiles {
+				engine.RE2CompilesUnchanged++
+			} else {
+				engine.NeedsRegexp2++
+			}
+		}
+		result.Engines = append(result.Engines, engine)
+	}
 	for _, path := range paths {
-		corpus, err := load(path, func(reader io.Reader) (releaseparser.Corpus, error) {
+		corpus, hash, err := load(path, func(reader io.Reader) (releaseparser.Corpus, error) {
 			return releaseparser.LoadCorpus(reader, provenance)
 		})
 		if err != nil {
 			return err
 		}
-		for _, fixture := range corpus.Cases {
-			stockRLS(fixture.Title, fixture.Hints)
+		report := corpusReport{ID: corpus.ID, Kind: corpus.Kind, Cases: len(corpus.Cases), SHA256: hash}
+		for _, candidate := range candidates {
+			for _, fixture := range corpus.Cases {
+				candidate.parse(fixture.Title, fixture.Hints)
+			}
+			report.Implementations = append(report.Implementations,
+				summarize(candidate.name, releaseparser.Evaluate(corpus, candidate.parse), details))
 		}
-		if err := encoder.Encode(releaseparser.Evaluate(corpus, stockRLS)); err != nil {
-			return err
-		}
+		result.Corpora = append(result.Corpora, report)
 	}
-	return nil
+	encoder := json.NewEncoder(output)
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(result)
 }
 
-func load[T any](path string, decode func(io.Reader) (T, error)) (T, error) {
+func summarize(name string, report releaseparser.Report, details bool) implementationReport {
+	result := implementationReport{
+		Name: name, Structure: report.Structure, Combined: report.Combined,
+		Attributes: report.Attributes, ParseErrors: report.ParseErrors,
+		P50NS: report.P50.Nanoseconds(), P99NS: report.P99.Nanoseconds(),
+		Unsupported: []coverageGap{},
+	}
+	byAxis := make(map[string]int)
+	for _, finding := range report.Findings {
+		switch finding.Result {
+		case releaseparser.Unsupported:
+			byAxis[finding.Axis]++
+		case releaseparser.InvalidObservation:
+			result.Invalid++
+		}
+	}
+	for _, axis := range slices.Sorted(maps.Keys(byAxis)) {
+		result.Unsupported = append(result.Unsupported, coverageGap{axis, gapReason(name, axis), byAxis[axis]})
+	}
+	if details {
+		result.Findings = report.Findings
+	}
+	return result
+}
+
+func gapReason(name, axis string) string {
+	switch axis {
+	case "attributes.hardcoded_subs", "attributes.obfuscated", "structure.alternate_titles",
+		"structure.secondary_year", "structure.air_date_part", "structure.partial_season",
+		"structure.possible_special", "structure.special":
+		return "axis_not_implemented"
+	}
+	if name == "stock-rls" {
+		switch axis {
+		case "structure.absolute_numbers", "structure.full_season", "structure.multi_season",
+			"structure.tmdb_id", "structure.imdb_id", "structure.editions":
+			return "axis_not_implemented"
+		}
+	}
+	return "no_projectable_observation"
+}
+
+func load[T any](path string, decode func(io.Reader) (T, error)) (T, string, error) {
 	var zero T
-	file, err := os.Open(path)
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		return zero, err
+		return zero, "", err
 	}
-	defer file.Close()
-	value, err := decode(file)
+	value, err := decode(bytes.NewReader(raw))
 	if err != nil {
-		return zero, fmt.Errorf("%s: %w", path, err)
+		return zero, "", fmt.Errorf("%s: %w", path, err)
 	}
-	return value, nil
+	return value, digest(raw), nil
+}
+
+func digest(raw []byte) string {
+	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
 func stockRLS(title string, _ releaseparser.Hints) (releaseparser.Facts, error) {
-	parsed := rls.ParseString(title)
+	return projectRLS(rls.ParseString(title)), nil
+}
+
+func projectRLS(parsed rls.Release) releaseparser.Facts {
 	structure := releaseparser.Axes{
 		"title": observation(textOrNil(parsed.Title)),
 	}
@@ -137,7 +274,7 @@ func stockRLS(title string, _ releaseparser.Hints) (releaseparser.Facts, error) 
 
 	// Stock rls exposes one season and one episode. Leave the axes that
 	// require additional grammar or semantic inference out of this baseline.
-	return releaseparser.Facts{Structure: structure, Attributes: attributes}, nil
+	return releaseparser.Facts{Structure: structure, Attributes: attributes}
 }
 
 func sourceAndModifier(raw string, other []string) (string, string) {

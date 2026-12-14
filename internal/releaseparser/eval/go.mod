@@ -3,6 +3,7 @@ module github.com/gpdl49/bonnyread/internal/releaseparser/eval
 go 1.27.0
 
 require (
+	github.com/dlclark/regexp2 v1.11.5
 	github.com/gpdl49/bonnyread v0.0.0
 	github.com/moistari/rls v0.6.0
 )

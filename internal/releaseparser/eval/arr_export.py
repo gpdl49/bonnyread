@@ -869,6 +869,9 @@ def main(argv=None):
     p.add_argument("--provenance", type=Path, help="write the Provenance v1 manifest here")
     p.add_argument("--check-provenance", type=Path, help="exit 1 if this file differs from the generated one")
     args = p.parse_args(argv)
+    checkout = Path(__file__).resolve().parents[3]
+    if args.out.resolve().is_relative_to(checkout):
+        p.error("--out must be outside the Bonnyread checkout")
     results = {"sonarr": extract_app("sonarr", args.sonarr), "radarr": extract_app("radarr", args.radarr)}
     corpora = {app: dump(dict(schema_version=SCHEMA_VERSION, id=APPS[app]["corpus_id"], kind=APPS[app]["kind"],
                               cases=cases)) for app, (_, _, _, cases) in results.items()}
