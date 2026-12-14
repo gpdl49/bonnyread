@@ -1,0 +1,38 @@
+/* Naming page. Builds on the dashboard tokens and classes in routes/dashboard.css. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.naming-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.naming-grid .wide { grid-column: 1 / -1; }
+.panel-body { padding: 14px 18px 18px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.panel-body label { margin: 0; }
+.panel-body h3 { margin: 0; font-size: .92rem; letter-spacing: -.02em; }
+.panel-body > p { color: var(--muted); font-size: .84rem; line-height: 1.5; }
+select { font: inherit; border: 1px solid #b9c8c3; width: 100%; min-width: 0; min-height: 39px; padding: 8px 10px; border-radius: 6px; background: white; color: #1c292d; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: 10px 12px 12px; display: grid; gap: 8px; min-width: 0; }
+legend { color: #42585b; font-weight: 690; font-size: .82rem; padding: 0 4px; }
+.check { display: flex; align-items: center; gap: 8px; font-weight: 620; }
+.check input { width: auto; min-height: 0; }
+.template-input { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: .84rem; }
+input[aria-invalid="true"] { border-color: #b4532a; }
+.field-issues { list-style: none; margin: -2px 0 0; padding: 0; display: grid; gap: 4px; font-size: .79rem; }
+.field-issues li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #42585b; }
+.field-issues li[data-severity="error"] { color: #772f18; }
+.inline-error { margin: 0; padding: 9px 12px; border: 1px solid #eccbb9; border-radius: 6px; background: #fff0e8; color: #772f18; font-size: .84rem; line-height: 1.45; }
+.inline-note { margin: 0; padding: 9px 12px; border: 1px solid #c9d5d1; border-radius: 6px; background: #f3f7f6; color: #2f4a44; font-size: .84rem; line-height: 1.45; }
+.inline-error button, .inline-note button { margin-top: 8px; display: block; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.scheme-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.scheme-actions .confirm-text { flex-basis: 100%; font-size: .82rem; color: #772f18; }
+.danger { border-color: #e2b9a4; background: #fff; color: #8a3417; }
+.danger:hover:not(:disabled) { background: #fff0e8; }
+.naming-preview { border: 1px solid var(--line); border-radius: 8px; background: #f8fbfa; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+.sample-paths { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sample-paths li { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); min-width: 0; }
+.sample-paths li:first-child { border-top: 0; padding-top: 0; }
+.sample-paths .record-top { margin: 0; }
+.plan-note { margin: 0 18px 12px; }
+.plan-summary { padding: 0 18px 12px; font-size: .82rem; color: var(--muted); }
+.preview-table td.path { font-family: ui-monospace, monospace; overflow-wrap: anywhere; min-width: 12rem; }
+
+@media (max-width: 1020px) {
+  .naming-grid { grid-template-columns: minmax(0, 1fr); }
+}

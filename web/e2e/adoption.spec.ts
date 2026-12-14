@@ -68,5 +68,19 @@ test('adoption registers the fixture subtitle as a managed extra', async ({ page
 
   await candidate.getByRole('button', { name: 'Confirm adoption' }).click();
   const adopted = region(page, 'Library files').locator('li.record').filter({ hasText: video });
-  await expect(adopted.getByText(`${path} · Subtitle · Managed`, { exact: true })).toBeVisible();
+  await expect(adopted.getByText(`${path} · Subtitle · Managed · en`, { exact: true })).toBeVisible();
+});
+
+test('adoption review shows the subtitle language tag parsed from the file name', async ({ page, stack }) => {
+  const path = `${movieDir}/Lantern Harbor (2024).en.srt`;
+  await signIn(page, stack);
+  const adoption = region(page, 'Library adoption');
+  const scan = page.waitForResponse((response) => response.url().endsWith('/api/v1/library/adoption/scan'));
+  await adoption.getByRole('button', { name: 'Scan read-only roots' }).click();
+  const body = await (await scan).json() as { candidates: { extras: { path: string; language?: string }[] }[] };
+  const reported = body.candidates.flatMap((candidate) => candidate.extras).find((extra) => extra.path === path);
+  test.fixme(!reported?.language, 'The server does not report subtitle tags (LibraryExtra.language) yet.');
+  const reviewed = adoption.locator('.extras li').filter({ has: page.getByText(path, { exact: true }) });
+  await expect(reviewed.locator('.subtitle-tag')).toHaveText(['en']);
+  await expectAccessible(page, 'adoption review with subtitle tags');
 });
