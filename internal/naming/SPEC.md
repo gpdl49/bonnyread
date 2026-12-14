@@ -8,8 +8,10 @@ Evidence, all under `testdata/`:
 
 | File | What it holds | Result |
 |---|---|---|
-| `presets.json` | 32 published presets (TRaSH-Guides, Dictionarry, Radarr defaults), 72 examples, commits recorded | all validate with no issue; each example renders its expected path (the publisher's example plus the extension, where one is given) |
+| `presets.json` | 26 published presets (TRaSH-Guides and Radarr defaults), 60 examples, commits recorded | all validate with no issue; each example renders its expected path (the publisher's example plus the extension, where one is given) |
 | `radarr_upstream.json` | 323 cases ported from Radarr's `FileNameBuilder` test tables at `29ac74d` (GPL-3.0), 14 upstream tests skipped with reasons | 319 match Radarr; 4 are deliberate (`divergences_test.go`) |
+
+The [fixture notices](testdata/NOTICE.md) identify upstream licenses and their accompanying license texts. The Dictionarry naming comparison stays outside the distributed fixtures pending verification of its license notice.
 | `render.json`, `validate.json` | 261 render and 82 validate contract cases, written without sight of the implementation | all pass |
 
 Upstream results are compared with `…` read as `...` (see "Ellipsis" below).

@@ -7,7 +7,7 @@ import (
 )
 
 // TestPublishedPresets renders the movie naming presets published by
-// TRaSH-Guides, Dictionarry and Radarr itself (testdata/presets.json records
+// TRaSH-Guides and Radarr (testdata/presets.json records
 // the commits). Every preset must be accepted by Validate.
 func TestPublishedPresets(t *testing.T) {
 	var fixture struct {
