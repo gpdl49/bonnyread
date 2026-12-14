@@ -148,85 +148,14 @@ func ValidateArchive(ctx context.Context, path, binarySchemaVersion string) erro
 	return IntegrityCheck(ctx, dbPath)
 }
 
-// Extract unpacks manifest.json and the database member into directory.
+// Extract unpacks the database member of a physical archive into directory
+// after strict structural checks (see extractArchive) and returns its path.
 func Extract(ctx context.Context, archivePath, directory string) (dbPath string, err error) {
-	file, err := os.Open(archivePath)
+	result, err := extractArchive(ctx, archivePath, directory, extractLimits{})
 	if err != nil {
 		return "", err
 	}
-	defer file.Close()
-
-	decoder, err := zstd.NewReader(file)
-	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrCorruptArchive, err)
-	}
-	defer decoder.Close()
-
-	tarReader := tar.NewReader(decoder)
-	var (
-		manifest      Manifest
-		gotManifest   bool
-		gotDatabase   bool
-		dbDestination string
-	)
-	for {
-		select {
-		case <-ctx.Done():
-			return "", ctx.Err()
-		default:
-		}
-		header, err := tarReader.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return "", fmt.Errorf("%w: %v", ErrCorruptArchive, err)
-		}
-		if header.Typeflag != tar.TypeReg {
-			return "", fmt.Errorf("%w: unexpected tar type %c for %q", ErrCorruptArchive, header.Typeflag, header.Name)
-		}
-		switch header.Name {
-		case ManifestName:
-			if gotManifest {
-				return "", fmt.Errorf("%w: duplicate %s", ErrCorruptArchive, ManifestName)
-			}
-			raw, err := io.ReadAll(io.LimitReader(tarReader, header.Size))
-			if err != nil {
-				return "", fmt.Errorf("%w: %v", ErrCorruptArchive, err)
-			}
-			manifest, err = decodeManifest(raw)
-			if err != nil {
-				return "", err
-			}
-			gotManifest = true
-		case ArchiveDatabaseName:
-			if gotDatabase {
-				return "", fmt.Errorf("%w: duplicate database member", ErrCorruptArchive)
-			}
-			dbDestination = filepath.Join(directory, ArchiveDatabaseName)
-			out, err := os.OpenFile(dbDestination, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
-			if err != nil {
-				return "", err
-			}
-			if _, err := io.Copy(out, io.LimitReader(tarReader, header.Size)); err != nil {
-				_ = out.Close()
-				return "", fmt.Errorf("%w: %v", ErrCorruptArchive, err)
-			}
-			if err := out.Close(); err != nil {
-				return "", err
-			}
-			gotDatabase = true
-		default:
-			return "", fmt.Errorf("%w: unexpected member %q", ErrCorruptArchive, header.Name)
-		}
-	}
-	if !gotManifest || !gotDatabase {
-		return "", fmt.Errorf("%w: incomplete archive", ErrCorruptArchive)
-	}
-	if err := manifest.validate("", DialectSQLite); err != nil {
-		return "", err
-	}
-	return dbDestination, nil
+	return result.dbPath, nil
 }
 
 // IntegrityCheck runs PRAGMA integrity_check on dbPath.

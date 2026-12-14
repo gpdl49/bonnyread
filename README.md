@@ -116,6 +116,27 @@ at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
 
+### Restore
+
+Restore is staged (PLT-112) and works offline, with the same state directory
+configured:
+
+1. Stop the service.
+2. Run `bonnyread backup restore --archive /absolute/path/to/bonnyread-<version>-<timestamp>.tar.zst`.
+   This command validates the archive and extracts it to `state/restore-pending/`.
+   It checks the manifest, the SQLite dialect, that this binary knows the schema
+   version, the archive members and sizes, `PRAGMA integrity_check` and
+   `foreign_key_check`. It refuses to run while the service holds the state
+   directory, and it leaves the live database untouched.
+3. Start the service. Before it opens the database, it swaps the staged file
+   in and keeps the replaced database (with any `-wal`/`-shm` files) as
+   `state/pre-restore-<timestamp>.db`. Migrations then run as usual,
+   including the pre-migration snapshot when the restored schema is older.
+
+An interrupted swap resumes on the next start. To cancel a staged restore
+before starting, remove `state/restore-pending/`. Encrypted (age) archives are
+not supported yet.
+
 ## Existing libraries and settings previews
 
 Sign in as the Owner and use **Library adoption** to scan the configured

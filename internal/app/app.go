@@ -4,12 +4,15 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"path/filepath"
 	"time"
 
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
@@ -74,6 +77,16 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	adoption, err := libraryadoption.Open(ctx, config.AdoptionRoots, config.DownloadDir, config.LibraryDir, config.StateDir)
 	if err != nil {
 		return nil, err
+	}
+	// PLT-112: swap a staged restore in before the database is opened; the
+	// restored database then migrates (with DEP-093 protection) as usual.
+	restored, err := backup.ApplyPendingRestore(ctx, config.StateDir, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("apply staged restore: %w", err)
+	}
+	if restored != nil {
+		slog.Info("Applied staged restore", "schema", restored.Manifest.SchemaVersion,
+			"created_at", restored.Manifest.CreatedAt, "pre_restore", restored.PreRestore)
 	}
 	db, err := store.Open(ctx, config.StateDir)
 	if err != nil {
