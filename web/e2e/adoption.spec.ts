@@ -68,7 +68,7 @@ test('adoption registers the fixture subtitle as a managed extra', async ({ page
 
   await candidate.getByRole('button', { name: 'Confirm adoption' }).click();
   const adopted = region(page, 'Library files').locator('li.record').filter({ hasText: video });
-  await expect(adopted.getByText(`${path} · Subtitle · Managed`, { exact: true })).toBeVisible();
+  await expect(adopted.getByText(`${path} · Subtitle · Managed · en`, { exact: true })).toBeVisible();
 });
 
 test('adoption review shows the subtitle language tag parsed from the file name', async ({ page, stack }) => {
