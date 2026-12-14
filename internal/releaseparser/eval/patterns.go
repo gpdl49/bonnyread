@@ -2,17 +2,11 @@ package main
 
 import (
 	"fmt"
-	"go/ast"
-	"go/parser"
-	gotoken "go/token"
 	"regexp"
-	"strconv"
 	"time"
 
 	"github.com/dlclark/regexp2"
 )
-
-const acquisitionSource = "../../acquisition/acquisition.go"
 
 type patternSpec struct {
 	id, expression string
@@ -33,71 +27,18 @@ type cascade struct {
 	hybrid   []patternCoverage
 }
 
-// Acquisition's rules are package-private. Read the literal declarations at
-// evaluator startup so both candidates use the same patterns as the runtime.
-func acquisitionPatterns(source []byte) ([]patternSpec, error) {
-	file, err := parser.ParseFile(gotoken.NewFileSet(), "acquisition.go", source, 0)
-	if err != nil {
-		return nil, err
-	}
-	features := map[string][]string{
-		"structure":   {"negative lookahead"},
-		"resolutions": {"negative lookbehind", "negative lookahead"},
-		"webdl":       nil,
-		"h264":        nil,
-	}
-	var rules []patternSpec
-	for _, decl := range file.Decls {
-		general, ok := decl.(*ast.GenDecl)
-		if !ok || general.Tok != gotoken.VAR {
-			continue
-		}
-		for _, spec := range general.Specs {
-			value := spec.(*ast.ValueSpec)
-			for index, name := range value.Names {
-				needs, wanted := features[name.Name]
-				if !wanted {
-					continue
-				}
-				if index >= len(value.Values) {
-					return nil, fmt.Errorf("acquisition.%s has no literal pattern call", name)
-				}
-				expression, err := acquisitionPattern(value.Values[index])
-				if err != nil {
-					return nil, fmt.Errorf("acquisition.%s: %w", name, err)
-				}
-				rules = append(rules, patternSpec{
-					id: "acquisition." + name.Name, expression: expression, ignoreCase: true,
-					hybrid: name.Name == "structure", features: needs,
-				})
-				delete(features, name.Name)
-			}
-		}
-	}
-	if len(features) > 0 {
-		return nil, fmt.Errorf("missing acquisition pattern declarations: %v", features)
-	}
-	return rules, nil
+// Freeze the four acquisition patterns used in the PR #6 baseline at
+// 2781c5c53c6d7ab352186835a6cd274f2b11fa17.
+var baselinePatterns = []patternSpec{
+	{id: "acquisition.structure", expression: `^(?<title>.+?)[. _-]+(?<year>(?:19|20)\d{2})(?!\d)(?<quality>.*)$`, ignoreCase: true, hybrid: true, features: []string{"negative lookahead"}},
+	{id: "acquisition.resolutions", expression: `(?<!\d)(?<resolution>2160|1080|720|480)p(?!\w)`, ignoreCase: true, features: []string{"negative lookbehind", "negative lookahead"}},
+	{id: "acquisition.webdl", expression: `(?:^|[. _-])WEB[. _-]?DL(?:$|[. _-])`, ignoreCase: true},
+	{id: "acquisition.h264", expression: `(?:^|[. _-])[HX][. _-]?264(?:$|[. _-])`, ignoreCase: true},
 }
 
-func acquisitionPattern(expr ast.Expr) (string, error) {
-	if call, ok := expr.(*ast.CallExpr); ok && len(call.Args) == 1 {
-		name, direct := call.Fun.(*ast.Ident)
-		arg, literal := call.Args[0].(*ast.BasicLit)
-		if direct && name.Name == "pattern" && literal && arg.Kind == gotoken.STRING {
-			return strconv.Unquote(arg.Value)
-		}
-	}
-	return "", fmt.Errorf("expected pattern called with a string literal")
-}
-
-func newCascade(source []byte) (cascade, error) {
-	runtimeRules, err := acquisitionPatterns(source)
-	if err != nil {
-		return cascade{}, err
-	}
+func newCascade() (cascade, error) {
 	c := cascade{patterns: make(map[string]*regexp2.Regexp)}
-	for _, spec := range append(runtimeRules, evalPatterns...) {
+	for _, spec := range append(baselinePatterns, evalPatterns...) {
 		if _, duplicate := c.patterns[spec.id]; duplicate {
 			return cascade{}, fmt.Errorf("duplicate rule ID %s", spec.id)
 		}

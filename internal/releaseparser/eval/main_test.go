@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -25,12 +24,16 @@ func TestExplicitCorpusFiles(t *testing.T) {
 	if err := decoder.Decode(&outputReport); err != nil {
 		t.Fatal(err)
 	}
-	if len(outputReport.Corpora) != 2 || len(outputReport.Engines) != 3 {
+	if len(outputReport.Corpora) != 2 || len(outputReport.Engines) != 4 {
 		t.Fatalf("incomplete comparison: %+v", outputReport)
 	}
 	for index, kind := range []string{"tv", "movie"} {
 		corpus := outputReport.Corpora[index]
-		if corpus.Kind != kind || corpus.Cases == 0 || len(corpus.Implementations) != 3 || len(corpus.SHA256) != 64 {
+		wantCandidates := 3
+		if kind == "movie" {
+			wantCandidates = 4
+		}
+		if corpus.Kind != kind || corpus.Cases == 0 || len(corpus.Implementations) != wantCandidates || len(corpus.SHA256) != 64 {
 			t.Fatalf("invalid corpus report: %+v", corpus)
 		}
 		for _, report := range corpus.Implementations {
@@ -40,9 +43,10 @@ func TestExplicitCorpusFiles(t *testing.T) {
 			}
 		}
 	}
-	for _, engine := range outputReport.Engines[1:] {
-		if engine.CascadeRules != len(engine.Patterns) || engine.RE2CompilesUnchanged+engine.NeedsRegexp2 != engine.CascadeRules ||
-			engine.RE2CompilesUnchanged == 0 || engine.NeedsRegexp2 == 0 {
+	for _, engine := range outputReport.Engines[1:3] {
+		if engine.CascadeRules == nil || *engine.CascadeRules != len(engine.Patterns) || engine.RE2CompilesUnchanged == nil ||
+			engine.NeedsRegexp2 == nil || *engine.RE2CompilesUnchanged+*engine.NeedsRegexp2 != *engine.CascadeRules ||
+			*engine.RE2CompilesUnchanged == 0 || *engine.NeedsRegexp2 == 0 {
 			t.Fatalf("invalid engine inventory: %+v", engine)
 		}
 	}
@@ -86,11 +90,7 @@ func TestAdapterUsesNullForAbsentTitle(t *testing.T) {
 }
 
 func TestCascadeProjection(t *testing.T) {
-	source, err := os.ReadFile(acquisitionSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	parser, err := newCascade(source)
+	parser, err := newCascade()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,11 +135,7 @@ func TestCascadeProjection(t *testing.T) {
 }
 
 func TestHybridUsesStockAttributesAndCascadeNumbering(t *testing.T) {
-	source, err := os.ReadFile(acquisitionSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	parser, err := newCascade(source)
+	parser, err := newCascade()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,11 +159,5 @@ func TestHybridUsesStockAttributesAndCascadeNumbering(t *testing.T) {
 		if !bytes.Equal(hybrid.Attributes[axis], want) {
 			t.Errorf("%s = %s, want %s", axis, hybrid.Attributes[axis], want)
 		}
-	}
-}
-
-func TestAcquisitionPatternRejectsNonliteralRule(t *testing.T) {
-	if _, err := acquisitionPatterns([]byte(`package acquisition; var structure = pattern(prefix + "a")`)); err == nil {
-		t.Fatal("nonliteral or missing runtime rules accepted")
 	}
 }

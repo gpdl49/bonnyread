@@ -1,0 +1,142 @@
+package movie_test
+
+import (
+	"errors"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+)
+
+func loadCorpus(tb testing.TB) releaseparser.Corpus {
+	tb.Helper()
+	manifest, err := os.Open("../../../testdata/release-parser/provenance.json")
+	if err != nil {
+		tb.Fatal(err)
+	}
+	defer manifest.Close()
+	provenance, err := releaseparser.LoadProvenance(manifest)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	data, err := os.Open("../../../testdata/release-parser/movie.json")
+	if err != nil {
+		tb.Fatal(err)
+	}
+	defer data.Close()
+	corpus, err := releaseparser.LoadCorpus(data, provenance)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return corpus
+}
+
+func TestSyntheticMovieCorpus(t *testing.T) {
+	corpus := loadCorpus(t)
+	report := releaseparser.Evaluate(corpus, releaseparser.MovieFacts)
+	if !report.Conforms() {
+		for _, finding := range report.Findings {
+			t.Errorf("%s %s: %s, want %s, got %s (%s)",
+				finding.CaseID, finding.Axis, finding.Result, finding.Want, finding.Got, finding.Detail)
+		}
+	}
+}
+
+func TestParseMovieStructure(t *testing.T) {
+	tests := []struct {
+		release, title, group, hash string
+		year, tmdb                  int
+		editions                    []string
+	}{
+		{"【KITE】Écluse.1997.(1998).1080p.WEB-DL.x264.[cafef00d].mkv", "Écluse 1997", "KITE", "CAFEF00D", 1998, 0, nil},
+		{"[KITE] Écluse v2 [BluRay] [deadbeef]", "Écluse", "KITE", "DEADBEEF", 0, 0, nil},
+		{"Écluse.Directors.Cut.2021.1080p.BluRay.x264-BONNY", "Écluse", "BONNY", "", 2021, 0, []string{"Directors Cut"}},
+		{"Écluse [1801] {tmdb-42}", "Écluse", "", "", 1801, 42, nil},
+		{"2024 Écluse 1080p WEB-DL x264", "Écluse", "", "", 2024, 0, nil},
+		{"Écluse.2024.1080p.WEB-DL.x264-GRP-TEAM-NZBGeek", "Écluse", "GRP-TEAM", "", 2024, 0, nil},
+		{"Écluse.2024.1080p.WEB-DL", "Écluse", "", "", 2024, 0, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.release, func(t *testing.T) {
+			got, err := movie.Parse(tt.release)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Title != tt.title || got.Year != tt.year || got.TMDbID != tt.tmdb ||
+				got.Attributes.Group != tt.group || got.Attributes.Hash != tt.hash || !slices.Equal(got.Editions, tt.editions) {
+				t.Errorf("unexpected parse: %+v", got)
+			}
+		})
+	}
+}
+
+func TestParseUsesMetadataForAttributes(t *testing.T) {
+	release, err := movie.Parse("Proper.French.Harbor.2024.MULTI.GERMAN.2160p.WEB-DL.HDR10+.DV.HLG.AV1-ENGLISH")
+	if err != nil {
+		t.Fatal(err)
+	}
+	attrs := release.Attributes
+	if release.Title != "Proper French Harbor" || attrs.Source != "webdl" || attrs.Resolution != 2160 ||
+		attrs.ResolutionInferred || attrs.Codec != "av1" || attrs.Group != "ENGLISH" || !attrs.Multi || !slices.Equal(attrs.Languages, []string{"de"}) ||
+		!slices.Equal(attrs.HDR, []string{"hdr10plus", "dolby_vision", "hlg"}) || attrs.Revision.Version != 1 {
+		t.Fatalf("unexpected parse: %+v", release)
+	}
+}
+
+func TestParseRejectsHashFamilies(t *testing.T) {
+	for _, title := range []string{"0123456789abcdef0123456789abcdef.nzb", "abcabcdefg01234567890xyz", "ABCDEFGHJKL101",
+		"abcdefghijkl012", "Backup_123456S10-20", "123", "ABC-XYZ-noise", "b00bs"} {
+		release, err := movie.Parse(title)
+		if err != nil || !release.Attributes.Obfuscated || release.Title != "" {
+			t.Errorf("%q: got %+v, %v", title, release, err)
+		}
+	}
+}
+
+func FuzzMovieParse(f *testing.F) {
+	for _, fixture := range loadCorpus(f).Cases {
+		f.Add(fixture.Title)
+	}
+	f.Add(strings.Repeat(" .-_", 1000))
+	f.Add("[" + strings.Repeat("[a", 2000))
+	f.Add("A" + strings.Repeat(".Extended.Cut", 300))
+	f.Add("A" + strings.Repeat(".German", 580))
+	f.Add("Title.2024.1080p." + strings.Repeat("LONG-", 810))
+	f.Add("Title.2024.1080p.WEB-DL.x264" + strings.Repeat("-RP", 1300) + "-OTHER")
+	f.Add("Title.2024.1080p.WEB-DL.x264" + strings.Repeat("-RP", 1300))
+	f.Add(strings.Repeat("x", movie.MaxTitleBytes+1))
+	f.Fuzz(func(t *testing.T, input string) {
+		parsed, err := movie.Parse(input)
+		if len(input) > movie.MaxTitleBytes || !utf8.ValidString(input) {
+			if !errors.Is(err, movie.ErrInvalidTitle) || parsed.Title != "" {
+				t.Fatalf("invalid input produced a title or unexpected error: %v", err)
+			}
+		} else if err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func BenchmarkMovieSyntheticCorpus(b *testing.B) {
+	cases := loadCorpus(b).Cases
+	b.ReportAllocs()
+	samples := make([]time.Duration, 0, len(cases)*128)
+	index := 0
+	for b.Loop() {
+		start := time.Now()
+		if _, err := movie.Parse(cases[index].Title); err != nil {
+			b.Fatalf("%s: %v", cases[index].ID, err)
+		}
+		if len(samples) < cap(samples) {
+			samples = append(samples, time.Since(start))
+		}
+		index = (index + 1) % len(cases)
+	}
+	slices.Sort(samples)
+	b.ReportMetric(float64(samples[(len(samples)-1)/2].Nanoseconds()), "p50-ns/op")
+}

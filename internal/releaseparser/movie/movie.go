@@ -1,0 +1,219 @@
+// Package movie parses release names for movie searches.
+package movie
+
+import (
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/dlclark/regexp2"
+)
+
+// MaxTitleBytes bounds work across the cascade. Titles longer than this are
+// rejected as a whole, so truncation cannot turn a malformed release into a match.
+const MaxTitleBytes = 4096
+
+var ErrInvalidTitle = errors.New("release title exceeds the size limit or is invalid UTF-8")
+var ErrMatchTimeout = errors.New("movie release pattern match timed out")
+
+// Release contains the structure and metadata found in a movie release name.
+// Zero years, IDs, and resolution and empty strings indicate absent values.
+type Release struct {
+	Title           string
+	AlternateTitles []string
+	Year            int
+	SecondaryYear   int
+	Editions        []string
+	IMDbID          string
+	TMDbID          int
+	Attributes      Attributes
+}
+
+type Attributes struct {
+	Source             string
+	Resolution         int
+	ResolutionInferred bool
+	Modifier           string
+	Codec              string
+	HDR                []string
+	Languages          []string
+	Multi              bool
+	Group              string
+	Revision           Revision
+	Hash               string
+	HardcodedSubs      []string
+	Obfuscated         bool
+	Extra              bool // Sample or trailer.
+	Episodic           bool // Episode, season or daily date markers.
+}
+
+type Revision struct {
+	Real     int  `json:"real"`
+	Version  int  `json:"version"`
+	IsRepack bool `json:"is_repack"`
+}
+
+var releaseSeparators = strings.NewReplacer("_", ".", "【", "[", "】", "]")
+var titleSeparators = strings.NewReplacer(".", " ", "_", " ")
+
+var (
+	movieStructure       = []*regexp2.Regexp{trackerLanguage, editionBeforeYear, parenthesizedYear, plainYear, trackerMarker, bracketYear}
+	animeStructure       = append([]*regexp2.Regexp{parenthesizedYear, animeYear}, movieStructure...)
+	hashedAnimeStructure = append([]*regexp2.Regexp{parenthesizedYear, animeYear, animeVersion, animeInfo}, movieStructure...)
+)
+
+// Parse runs the ordered movie cascade and reads attributes from the metadata
+// suffix. A yearless result may still carry title and attribute observations.
+func Parse(title string) (Release, error) {
+	if len(title) > MaxTitleBytes || !utf8.ValidString(title) {
+		return Release{}, ErrInvalidTitle
+	}
+
+	m := matcher{}
+	input := []rune(releaseSeparators.Replace(strings.TrimSpace(title)))
+	if match := m.find(extension, input); match != nil {
+		input = input[:match.Index]
+	}
+	if match := m.find(websitePrefix, input); match != nil {
+		input = input[match.Length:]
+	}
+
+	out := Release{Attributes: Attributes{Modifier: "none", Revision: Revision{Version: 1}}}
+	attrs := &out.Attributes
+	if m.find(rejectHashed, input) != nil {
+		attrs.Obfuscated = true
+		return out, m.err
+	}
+
+	if leading := m.find(leadingGroup, input); leading != nil {
+		attrs.Group = capture(leading, "group")
+		input = input[leading.Length:]
+		attrs.Extra = m.find(extraTag, []rune(attrs.Group)) != nil
+	}
+	if hash := m.find(hashTag, input); hash != nil {
+		attrs.Hash = strings.ToUpper(capture(hash, "hash"))
+	}
+	if m.find(rejectHashed, input) != nil {
+		attrs.Obfuscated = true
+		return out, m.err
+	}
+
+	// Separate the candidate title span from the technical suffix before
+	// looking for a year, so a year in the group cannot identify the movie.
+	name := input
+	if boundary := m.find(qualityBoundary, input); boundary != nil && boundary.Index > 0 {
+		name = input[:boundary.Index]
+	}
+	rawTitle, suffix := m.structure(input, name, &out)
+	out.Title, out.AlternateTitles = m.titles(rawTitle)
+	attrs.Episodic = m.find(episodeTag, input) != nil || m.find(dailyTag, name) != nil
+	attrs.Extra = attrs.Extra || m.find(extraTag, suffix) != nil
+	attrs.Obfuscated = m.find(rejectObfuscated, suffix) != nil
+	if attrs.Group == "" {
+		attrs.Group, suffix = m.releaseGroup(suffix)
+	}
+	out.IMDbID = strings.ToLower(capture(m.find(imdbID, suffix), "id"))
+	out.TMDbID = number(capture(m.find(tmdbID, suffix), "id"))
+	for _, match := range m.all(edition, suffix) {
+		value := cleanTitle(match.String())
+		if !slices.Contains(out.Editions, value) {
+			out.Editions = append(out.Editions, value)
+		}
+	}
+	m.attributes(suffix, attrs)
+	if m.err != nil {
+		return Release{}, m.err
+	}
+	return out, nil
+}
+
+func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
+	attrs := &out.Attributes
+	rules := movieStructure
+	switch {
+	case attrs.Group != "" && attrs.Hash != "":
+		rules = hashedAnimeStructure
+	case attrs.Group != "":
+		rules = animeStructure
+	}
+
+	for _, rule := range rules {
+		match := m.find(rule, name)
+		if match == nil {
+			continue
+		}
+		if rule == trackerMarker && match.Index > 0 {
+			return input[:match.Index], input[match.Index+match.Length:]
+		}
+		title := match.GroupByName("title")
+		if title == nil || title.Length == 0 {
+			continue
+		}
+		suffix := input[match.Index+match.Length:]
+		if rule == trackerLanguage {
+			// Keep the language/edition in the suffix and find a year after
+			// the language tag if the tracker supplied one.
+			tagEnd := match.Index + match.Length
+			out.Year = number(capture(m.find(secondaryYear, input[tagEnd:]), "year"))
+			if out.Year == 0 && m.find(plainYear, title.Runes()) != nil {
+				continue
+			}
+			return title.Runes(), input[title.Index+title.Length:]
+		}
+		out.Year = number(capture(match, "year"))
+		out.SecondaryYear = number(capture(m.find(secondaryYear, suffix), "year"))
+		if value := capture(match, "edition"); value != "" {
+			out.Editions = []string{cleanTitle(value)}
+		}
+		if rule == animeVersion || rule == animeInfo {
+			suffix = input[title.Index+title.Length:]
+		}
+		return title.Runes(), suffix
+	}
+	if match := m.find(yearFirst, name); match != nil {
+		out.Year = number(capture(match, "year"))
+		return match.GroupByName("title").Runes(), input[len(name):]
+	}
+	if len(name) < len(input) {
+		return name, input[len(name):]
+	}
+	// Attribute-only indexer entries still carry useful observations.
+	return name, input
+}
+
+func (m *matcher) titles(title []rune) (string, []string) {
+	var titles []string
+	start := 0
+	for _, separator := range m.all(alternateTitle, title) {
+		value := cleanTitle(string(title[start:separator.Index]))
+		if value != "" && !slices.Contains(titles, value) {
+			titles = append(titles, value)
+		}
+		start = separator.Index + separator.Length
+	}
+	value := cleanTitle(string(title[start:]))
+	if start != 0 {
+		value = strings.TrimSuffix(value, ")")
+	}
+	if value != "" && !slices.Contains(titles, value) {
+		titles = append(titles, value)
+	}
+	if len(titles) == 0 {
+		return "", nil
+	}
+	return titles[0], titles[1:]
+}
+
+func cleanTitle(title string) string {
+	return strings.Join(strings.Fields(titleSeparators.Replace(strings.Trim(title, " ._-"))), " ")
+}
+
+func number(value string) int {
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		return 0
+	}
+	return n
+}
