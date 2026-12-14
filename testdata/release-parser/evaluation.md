@@ -63,15 +63,19 @@ observations.
 | Radarr movie | stock rls | 32/124 (25.8%) | 127/245 | 175/237 | 17/55 | — | — | 4/4 | 77/170 | — | 201/545 | 180.750 / 697.750 |
 | Radarr movie | Arr cascade | 51/124 (41.1%) | 215/245 | 207/237 | 28/55 | — | — | 4/4 | 140/170 | — | 369/545 | 59.125 / 159.292 |
 | Radarr movie | rls hybrid | 56/124 (45.2%) | 127/245 | 175/237 | 17/55 | — | — | 4/4 | 77/170 | — | 225/545 | 214.625 / 569.375 |
-| Radarr movie | Runtime movie | 111/124 (89.5%) | 216/245 | 202/237 | 28/55 | — | — | 4/4 | 128/170 | — | 421/545 | 68.875 / 168.542 |
+| Radarr movie | Runtime movie | 111/124 (89.5%) | 216/245 | 204/237 | 28/55 | — | — | 4/4 | 131/170 | — | 426/545 | 63.500 / 163.417 |
 
 The runtime rows come from a separate local run on the same machine and Go
 version using the same corpus hashes. Both recorded zero parse errors, invalid
 observations and expected differences. The synthetic suite also matched
 obfuscation 2/2, and the Radarr projection matched hardcoded subtitles 4/4.
 The runtime parser improved structure and combined agreement on the measured
-Radarr projection. Resolution (202/237) and group (128/170) trailed the
-original cascade (207/237 and 140/170). Full reference parity remains open.
+Radarr projection. Resolution (204/237) and group (131/170) still trail the
+original cascade (207/237 and 140/170). The 2026-12-14 hardening pass added
+compact resolution tokens such as `BD2160p` and last-match selection for
+exception and known bracket groups, which raised them from 202/237 and
+128/170; the runtime Radarr row was re-measured after that change. Full
+reference parity remains open.
 
 `go test -bench` on the 34 synthetic cases measured a median of **59.2 µs**
 across five reported p50 values (56.9–61.3 µs). Each iteration called the typed

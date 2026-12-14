@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+fuzztime=${BONNYREAD_FUZZ_TIME:-30s}
+
+go test ./internal/naming -run='^$' -fuzz=FuzzRender -fuzztime="$fuzztime"
+go test ./internal/releaseparser/movie -run='^$' -fuzz=FuzzMovieParse -fuzztime="$fuzztime" -parallel=2
