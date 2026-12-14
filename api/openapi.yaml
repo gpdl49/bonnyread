@@ -1151,6 +1151,7 @@ components:
         - $ref: '#/components/schemas/JobEvent'
         - $ref: '#/components/schemas/IndexerCompletedEvent'
         - $ref: '#/components/schemas/ResetEvent'
+        - $ref: '#/components/schemas/NamingEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -1158,6 +1159,30 @@ components:
           job: '#/components/schemas/JobEvent'
           search.indexer_completed: '#/components/schemas/IndexerCompletedEvent'
           reset: '#/components/schemas/ResetEvent'
+          scheme.created: '#/components/schemas/NamingEvent'
+          scheme.updated: '#/components/schemas/NamingEvent'
+          scheme.deleted: '#/components/schemas/NamingEvent'
+          assignment.updated: '#/components/schemas/NamingEvent'
+    NamingEvent:
+      type: object
+      description: Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset.
+      required:
+        - type
+        - schemeId
+        - version
+      properties:
+        type:
+          type: string
+          enum:
+            - scheme.created
+            - scheme.updated
+            - scheme.deleted
+            - assignment.updated
+        schemeId:
+          type: string
+        version:
+          type: integer
+          minimum: 1
     ResourceChangedEvent:
       type: object
       required:
@@ -1284,6 +1309,12 @@ components:
             - unsupported_version
             - source_unavailable
             - stale_candidate
+            - invalid_naming_scheme
+            - naming_fields_manual
+            - naming_scheme_assigned
+            - precondition_failed
+            - method_not_allowed
+            - not_implemented
             - internal_error
         errors:
           type: array
@@ -1300,6 +1331,16 @@ components:
                 type: string
               message:
                 type: string
+        issues:
+          type: array
+          description: Naming validation issues; present with `invalid_naming_scheme`.
+          items:
+            $ref: '#/components/schemas/NamingIssue'
+        fields:
+          type: array
+          description: Per-field mapping outcome; present with `naming_fields_manual`.
+          items:
+            $ref: '#/components/schemas/NamingFieldOutcome'
     NamingTemplates:
       type: object
       additionalProperties: false
@@ -1468,26 +1509,28 @@ components:
         fields:
           type: array
           items:
-            type: object
-            required:
-              - target
-              - status
-            properties:
-              target:
-                type: string
-                description: Settings preview target such as naming.movieFile.
-              status:
-                type: string
-                enum:
-                  - mapped
-                  - manual
-                  - defaulted
-                x-enum-varnames:
-                  - NamingFieldMapped
-                  - NamingFieldManual
-                  - NamingFieldDefaulted
-              detail:
-                type: string
+            $ref: '#/components/schemas/NamingFieldOutcome'
+    NamingFieldOutcome:
+      type: object
+      required:
+        - target
+        - status
+      properties:
+        target:
+          type: string
+          description: Settings preview target such as naming.movieFile.
+        status:
+          type: string
+          enum:
+            - mapped
+            - manual
+            - defaulted
+          x-enum-varnames:
+            - NamingFieldMapped
+            - NamingFieldManual
+            - NamingFieldDefaulted
+        detail:
+          type: string
     NamingPreviewRequest:
       type: object
       additionalProperties: false

@@ -41,6 +41,9 @@ type Problem struct {
 	Status int
 	Code   string
 	Detail string
+	// Issues and Fields carry the naming extensions of the problem schema.
+	Issues []gen.NamingIssue
+	Fields []gen.NamingFieldOutcome
 }
 
 func (problem *Problem) Error() string { return problem.Code }

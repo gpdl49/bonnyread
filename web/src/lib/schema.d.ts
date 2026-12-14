@@ -593,7 +593,17 @@ export interface components {
             result?: Record<string, never>;
             error?: components["schemas"]["Problem"];
         };
-        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"];
+        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"];
+        /** @description Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset. */
+        NamingEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "scheme.created" | "scheme.updated" | "scheme.deleted" | "assignment.updated";
+            schemeId: string;
+            version: number;
+        };
         ResourceChangedEvent: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -646,12 +656,16 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
                 message: string;
             }[];
+            /** @description Naming validation issues; present with `invalid_naming_scheme`. */
+            issues?: components["schemas"]["NamingIssue"][];
+            /** @description Per-field mapping outcome; present with `naming_fields_manual`. */
+            fields?: components["schemas"]["NamingFieldOutcome"][];
         };
         NamingTemplates: {
             /** @description Movie folder template. File-scoped tokens are rejected (IMP-065). */
@@ -716,13 +730,14 @@ export interface components {
         };
         NamingSchemeImport: {
             scheme: components["schemas"]["NamingScheme"];
-            fields: {
-                /** @description Settings preview target such as naming.movieFile. */
-                target: string;
-                /** @enum {string} */
-                status: "mapped" | "manual" | "defaulted";
-                detail?: string;
-            }[];
+            fields: components["schemas"]["NamingFieldOutcome"][];
+        };
+        NamingFieldOutcome: {
+            /** @description Settings preview target such as naming.movieFile. */
+            target: string;
+            /** @enum {string} */
+            status: "mapped" | "manual" | "defaulted";
+            detail?: string;
         };
         NamingPreviewRequest: {
             templates: components["schemas"]["NamingTemplates"];

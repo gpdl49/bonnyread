@@ -176,7 +176,8 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 				continue
 			}
 			switch event.Type {
-			case "resource.changed", "job", "search.indexer_completed":
+			case "resource.changed", "job", "search.indexer_completed",
+				"scheme.created", "scheme.updated", "scheme.deleted", "assignment.updated":
 			default:
 				continue
 			}
