@@ -108,7 +108,7 @@ name is intentionally decoupled for platform restore.
 
 For first-live raw single-file snapshots (VACUUM INTO to a `.sqlite3` or
 `.db` path), pass that extension explicitly; use the extracted `bonnyread.db`
-from an archive for platform-shaped restores once restore support lands.
+from an archive for platform-shaped restores, or stage the archive with the restore command described under "Restore".
 
 Pending catalog migrations take a DEP-093 pre-migration snapshot automatically
 at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp>.db`.

@@ -601,3 +601,10 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - **River** owns durable background job delivery, execution and lifecycle on the same SQLite or PostgreSQL database as the application. River owns its queue schema and migrations. The app applies both migration lines under one deployment gate. D13's ent and Atlas choice remains the baseline for Bonnyread-owned tables.
 - Bonnyread owns durable domain schedules, per-subject concurrency, stale-attempt fencing, durable event replay and external-effect reconciliation. Use River's transaction and worker APIs for queue mechanics. Test atomic enqueue/completion against the application transaction and guard domain commits even if an old River attempt resumes. River's internal maintenance election is independent of Bonnyread schedules and long-lived leases.
 - The first slice uses River's SQLite driver with the pure-Go SQLite driver on local persistent storage. River documents SQLite support as experimental. Qualify the pinned driver and queue migrations with file-backed restart, rollback and upgrade tests. Keep PostgreSQL as the HA design target and test its transaction integration before GA. [River SQLite support](https://riverqueue.com/docs/sqlite), [database drivers](https://riverqueue.com/docs/database-drivers)
+
+## D23. Naming `:-N` keeps the end
+
+**Status:** **Decided** (2026-12-14), closing OPN-123. Evidence: Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89`, `TruncatedSeriesTitleFixture.should_truncate_series_title` and `TruncatedReleaseGroupFixture.should_truncate_from_from_end` under `src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/`.
+
+- `:N` keeps the start of a token value and `:-N` keeps the end. Both cut to N characters, including a three-character ellipsis at the cut.
+- Amended: `06-import.md` IMP-061 step 3; `15-open-items.md` OPN-123. `internal/naming` already implements this behaviour.

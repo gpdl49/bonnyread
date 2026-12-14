@@ -132,6 +132,8 @@ _Source: D2; D3d; D10; D11; design/acquisition.md §3.13; open-issues A11._
 
 **RDM-013** (MUST) The D8 parser spike **MUST** run after the Sonarr and Radarr corpora are ported and before parser implementation. It measures `rls` (autobrr fork) as tokeniser and attribute layer against the corpora and reports: structure pass rate per corpus; per-kind attribute agreement (source, resolution, modifier, codec, HDR, language) with the ported `QualityParser`/`LanguageParser` tests [OPN-019]; and latency. The result chooses between ported cascades on regexp2 and the hybrid (rls for tokens and attributes, cascades for numbering). _Source: D8; D20; design/evaluation.md §6 Q8._
 
+_Status (2026-12-14):_ a measured partial run on the pinned corpora keeps ported cascades on regexp2; 24 of the 40 representative cascade patterns compile under RE2 unchanged and 16 need lookaround. Coverage gaps and the per-axis results are in `testdata/release-parser/evaluation.md` and OPN-019.
+
 **RDM-014** (MUST) The API generator spike **MUST** implement three endpoints spec-first with oapi-codegen strict server, covering request validation, SSE documentation and a generated TypeScript client, before API work is committed; Huma and ogen are the fallbacks [OPN-027]. _Source: design/identity-api-deployment.md §6._
 
 **RDM-015** (MUST) The plug-in spike **MUST** compare the Extism Go SDK with a custom wazero ABI on per-call timeouts, memory caps and instance pooling [OPN-065], and measure the cost of `WithCloseOnContextDone` on a hot path such as subtitle scoring [OPN-070]. It runs before the plug-in host is built in P1. _Source: design/runtime.md §6 open questions 1, 6._
