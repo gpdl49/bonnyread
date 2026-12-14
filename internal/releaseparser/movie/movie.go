@@ -107,6 +107,15 @@ func Parse(title string) (Release, error) {
 		name = input[:boundary.Index]
 	}
 	rawTitle, suffix := m.structure(input, name, &out)
+	// Some source tags immediately precede the yearless movie boundary.
+	// Include them in quality detection while retaining the title span.
+	var qualityPrefixInput []rune
+	if out.Year == 0 && len(suffix) < len(input) {
+		start := len(input) - len(suffix)
+		if prefix := m.find(qualityPrefix, input[:start]); prefix != nil {
+			qualityPrefixInput = input[prefix.Index:start]
+		}
+	}
 	out.Title, out.AlternateTitles = m.titles(rawTitle)
 	attrs.Episodic = m.find(episodeTag, input) != nil || m.find(dailyTag, name) != nil
 	attrs.Extra = attrs.Extra || m.find(extraTag, suffix) != nil
@@ -121,6 +130,9 @@ func Parse(title string) (Release, error) {
 		if !slices.Contains(out.Editions, value) {
 			out.Editions = append(out.Editions, value)
 		}
+	}
+	if len(qualityPrefixInput) != 0 {
+		suffix = append(slices.Clone(qualityPrefixInput), suffix...)
 	}
 	m.attributes(suffix, attrs)
 	if m.err != nil {
