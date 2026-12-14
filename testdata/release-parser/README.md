@@ -12,11 +12,12 @@ EVL-010.
 From the repository root:
 
 ```sh
-go test -count=1 -v ./internal/releaseparser
+go test -count=1 -v ./internal/releaseparser/...
 ```
 
-The tests load the committed fixtures and exercise comparison, reporting and
-input validation. The golden round trip uses a fixture-backed test double.
+The movie conformance test runs the runtime parser against every committed
+movie fixture. The harness also tests comparison, reporting and input
+validation with a fixture-backed test double.
 To evaluate a candidate, load the manifest with `LoadProvenance`, load each
 corpus with `LoadCorpus`, and pass the corpus and a `ParseFunc` adapter to
 `Evaluate`. The callback receives the title and hints. A report's
@@ -86,9 +87,9 @@ D5 records Bonnyread's AGPL-3.0 licensing and the conditions for eligible
 GPLv3 code. The audit checked the repository notices and the pinned reference
 paths below. Redistribution of Arr fixture data still needs file-level
 provenance for the test inputs, especially third-party names or datasets
-embedded in the tests. This change copies no upstream fixture rows or parser
-expressions. The optional evaluation module uses the MIT-licensed stock
-`rls` library as a Go dependency.
+embedded in the tests. The committed corpora contain authored fixtures. The runtime movie parser and
+the evaluator carry GPL notices for their Arr-derived rules. The evaluator
+also depends on the MIT-licensed stock `rls` library. [Runtime notice](../../internal/releaseparser/movie/NOTICE.arr.md) · [Evaluator notice](../../internal/releaseparser/eval/NOTICE.arr.md)
 
 | Source | Audited reference and treatment |
 | --- | --- |

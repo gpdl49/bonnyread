@@ -14,8 +14,8 @@ RDM-013 has a measured partial result under the existing fallback.
 - `stock-rls` calls the autobrr fork at `v0.8.1` and uses the baseline
   projection. It receives a title and projects the single season and episode
   supplied by the fork, where available.
-- `arr-cascade` reads acquisition's four private regexp2 pattern declarations
-  at startup. It uses the same expressions for movie title/year, resolution,
+- `arr-cascade` uses the four acquisition regexp2 expressions frozen at PR #6’s
+  comparison baseline. It uses those expressions for movie title/year, resolution,
   WEB-DL and H.264, alongside a limited port of Arr's ordered TV numbering,
   QualityParser, LanguageParser and ReleaseGroupParser behavior. The evaluation
   adds codec and HDR tag detection for the synthetic comparisons. It projects
@@ -27,6 +27,8 @@ RDM-013 has a measured partial result under the existing fallback.
   recognized cascade numbering and date fields, tries the cascade for a
   missing title and movie editions, and adds movie IDs from the cascade. It
   retains stock observations if the cascade finds no applicable structure.
+- `runtime-movie` runs the movie parser called by acquisition and projects its
+  typed results onto the movie corpus axes. [Runtime rules and notices](../../internal/releaseparser/movie/NOTICE.arr.md)
 
 One untimed pass and one timed pass per candidate and corpus, in corpus order.
 Samples cover the adapter call, including regex matching, tokenization where
@@ -43,14 +45,15 @@ Structure is the fraction of cases with structure assertions whose asserted
 fields all matched. Attribute columns count matching assertions out of all
 assertions for that axis and kind. Combined requires every asserted field in a
 case to match. Unsupported observations count as failures. A dash means the
-projection contains zero assertions for that axis. All 12 candidate/corpus
-runs recorded zero parse errors and zero invalid observations.
+projection contains zero assertions for that axis. The 12 PR #6 candidate/corpus runs recorded zero parse errors and zero invalid
+observations.
 
 | Corpus | Candidate | Structure | Source | Resolution | Modifier | Codec | HDR | Language | Group | Revision | Combined | p50 / p99 (µs) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Synthetic movie | stock rls | 28/33 (84.8%) | 31/31 | 28/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 27/34 | 153.000 / 260.208 |
 | Synthetic movie | Arr cascade | 31/33 (93.9%) | 30/31 | 27/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 29/34 | 52.666 / 89.916 |
 | Synthetic movie | rls hybrid | 29/33 (87.9%) | 31/31 | 28/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 28/34 | 169.875 / 275.416 |
+| Synthetic movie | Runtime movie | 33/33 (100.0%) | 31/31 | 28/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 34/34 | 59.750 / 97.500 |
 | Synthetic TV | stock rls | 21/32 (65.6%) | 25/25 | 29/29 | 2/2 | 27/27 | 2/2 | 3/3 | 27/31 | 5/5 | 21/32 | 268.708 / 465.458 |
 | Synthetic TV | Arr cascade | 32/32 (100.0%) | 25/25 | 29/29 | 2/2 | 27/27 | 2/2 | 3/3 | 31/31 | 5/5 | 31/32 | 53.667 / 178.334 |
 | Synthetic TV | rls hybrid | 31/32 (96.9%) | 25/25 | 29/29 | 2/2 | 27/27 | 2/2 | 3/3 | 27/31 | 5/5 | 27/32 | 146.833 / 209.250 |
@@ -60,6 +63,21 @@ runs recorded zero parse errors and zero invalid observations.
 | Radarr movie | stock rls | 32/124 (25.8%) | 127/245 | 175/237 | 17/55 | — | — | 4/4 | 77/170 | — | 201/545 | 180.750 / 697.750 |
 | Radarr movie | Arr cascade | 51/124 (41.1%) | 215/245 | 207/237 | 28/55 | — | — | 4/4 | 140/170 | — | 369/545 | 59.125 / 159.292 |
 | Radarr movie | rls hybrid | 56/124 (45.2%) | 127/245 | 175/237 | 17/55 | — | — | 4/4 | 77/170 | — | 225/545 | 214.625 / 569.375 |
+| Radarr movie | Runtime movie | 111/124 (89.5%) | 216/245 | 202/237 | 28/55 | — | — | 4/4 | 128/170 | — | 421/545 | 68.875 / 168.542 |
+
+The runtime rows come from a separate local run on the same machine and Go
+version using the same corpus hashes. Both recorded zero parse errors, invalid
+observations and expected differences. The synthetic suite also matched
+obfuscation 2/2, and the Radarr projection matched hardcoded subtitles 4/4.
+The runtime parser improved structure and combined agreement on the measured
+Radarr projection. Resolution (202/237) and group (128/170) trailed the
+original cascade (207/237 and 140/170). Full reference parity remains open.
+
+`go test -bench` on the 34 synthetic cases measured a median of **59.2 µs**
+across five reported p50 values (56.9–61.3 µs). Each iteration called the typed
+runtime parser and cycled through the corpus. Mean iteration times ranged from
+56.6 to 67.0 µs, with 70 allocations per iteration. The evaluator table includes
+the additional projection to corpus axes.
 
 [Machine-readable results](arr-results.json) include hash, hardcoded subtitle
 and obfuscation counts, the exact input hashes, and per-implementation
@@ -94,7 +112,7 @@ for all three candidates. [Arr extraction audit](arr-audit.md) ·
 ## Regex coverage
 
 The inventory counts named cascade declarations used by each candidate,
-including acquisition's four shared expressions. Each expression is tested
+including the four frozen acquisition expressions. Each expression is tested
 with Go `regexp.Compile` unchanged, with case-insensitivity passed as an
 equivalent inline option where enabled. This is a compile check. For
 instance, RE2 and regexp2 differ in Unicode word boundaries, so compile
@@ -160,19 +178,32 @@ GOMAXPROCS=1 go run . \
     > "$eval_run/arr-comparison.json"
 ```
 
-The first and second exports matched byte for byte. The exported corpora and
-any `-details` output stay in the disposable directory. The committed
-aggregate combines the two default evaluator outputs with the export manifest
-counters and the zero-assertion Dictionarry audit. Compare the corpus reports
-and engine inventory to the recorded aggregates with jq. The timing samples
-will vary by run.
+The first and second exports matched byte for byte. Keep exported corpora and
+any `-details` output in the disposable directory. Compare reproduced
+agreement and engine inventory against the committed PR #6 aggregates with jq.
+Timing samples vary by run.
 
 ```fish
 jq -s '{engines: .[1].engines, corpora: (.[0].corpora + .[1].corpora)} |
+    .engines |= map(select(.implementation != "runtime-movie")) |
+    .corpora[].implementations |= map(select(.name != "runtime-movie")) |
     del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
     "$eval_run/synthetic.json" "$eval_run/arr-comparison.json" > "$eval_run/reproduced.json"
 jq '{engines, corpora} |
     del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
     ../../../testdata/release-parser/arr-results.json > "$eval_run/recorded.json"
 diff -u "$eval_run/recorded.json" "$eval_run/reproduced.json"
+```
+
+To print the runtime movie aggregates and run the standalone parser benchmark
+and fuzz target from the repository root:
+
+```fish
+jq '.corpora[] | .id as $id | .implementations[] |
+    select(.name == "runtime-movie") | {corpus: $id} + .' \
+    "$eval_run/synthetic.json" "$eval_run/arr-comparison.json"
+GOMAXPROCS=1 go test ./internal/releaseparser/movie -run='^$' \
+    -bench=BenchmarkMovieSyntheticCorpus -benchmem -count=5 -cpu=1
+go test ./internal/releaseparser/movie -run='^$' \
+    -fuzz=FuzzMovieParse -fuzztime=30s -parallel=2
 ```

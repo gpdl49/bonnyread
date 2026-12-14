@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dlclark/regexp2"
+	movieparser "github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -140,47 +140,34 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]model.Release,
 	return releases, nil
 }
 
-type rule struct {
-	re *regexp2.Regexp
-}
-
-func pattern(value string) rule {
-	regex := regexp2.MustCompile(value, regexp2.IgnoreCase)
-	regex.MatchTimeout = 250 * time.Millisecond
-	return rule{re: regex}
-}
-
-var (
-	structure   = pattern(`^(?<title>.+?)[. _-]+(?<year>(?:19|20)\d{2})(?!\d)(?<quality>.*)$`)
-	resolutions = pattern(`(?<!\d)(?<resolution>2160|1080|720|480)p(?!\w)`)
-	webdl       = pattern(`(?:^|[. _-])WEB[. _-]?DL(?:$|[. _-])`)
-	h264        = pattern(`(?:^|[. _-])[HX][. _-]?264(?:$|[. _-])`)
-)
-
 func evaluate(title string, movie Movie, profile Profile) (bool, []string) {
-	matches, err := structure.re.FindStringMatch(title)
-	if err != nil || matches == nil {
+	parsed, err := movieparser.Parse(title)
+	switch {
+	case err != nil:
 		return false, []string{"unparsed_release"}
-	}
-	year, err := strconv.Atoi(matches.GroupByName("year").String())
-	if err != nil || year != movie.Year || normalized(matches.GroupByName("title").String()) != normalized(movie.Title) {
+	case parsed.Attributes.Obfuscated:
+		return false, []string{"obfuscated_release"}
+	case parsed.Attributes.Extra:
+		return false, []string{"sample_or_trailer"}
+	case parsed.Attributes.Episodic:
+		return false, []string{"episodic_release"}
+	case parsed.Title == "" || parsed.Year == 0:
+		return false, []string{"unparsed_release"}
+	case parsed.Year != movie.Year || normalized(parsed.Title) != normalized(movie.Title):
 		return false, []string{"movie_mismatch"}
 	}
-	quality := matches.GroupByName("quality").String()
-	resolution, err := resolutions.re.FindStringMatch(quality)
-	if err != nil || resolution == nil {
+
+	quality := parsed.Attributes
+	switch {
+	case quality.Resolution == 0 || quality.ResolutionInferred:
 		return false, []string{"unknown_resolution"}
-	}
-	pixels, err := strconv.Atoi(resolution.GroupByName("resolution").String())
-	if err != nil || !slices.Contains(profile.AllowedResolutions, pixels) {
+	case !slices.Contains(profile.AllowedResolutions, quality.Resolution):
 		return false, []string{"resolution_not_allowed"}
-	}
-	web, err := webdl.re.MatchString(quality)
-	if err != nil || !web || !slices.Contains(profile.AllowedSources, "webdl") {
+	case quality.Source == "" || !slices.Contains(profile.AllowedSources, quality.Source):
 		return false, []string{"source_not_allowed"}
 	}
 	reasons := []string{"movie_matched", "profile_quality_allowed"}
-	if avc, err := h264.re.MatchString(quality); err == nil && avc && profile.PreferredCodec == "h264" {
+	if quality.Codec != "" && quality.Codec == profile.PreferredCodec {
 		reasons = append(reasons, "preferred_codec_matched")
 	}
 	return true, reasons

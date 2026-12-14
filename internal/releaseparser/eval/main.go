@@ -1,4 +1,4 @@
-// Command eval compares three parser projections on Bonnyread's validated corpora.
+// Command eval compares parser projections on Bonnyread's validated corpora.
 // Candidate dependencies live in this isolated module.
 package main
 
@@ -51,22 +51,21 @@ type candidate struct {
 type engineReport struct {
 	Implementation       string            `json:"implementation"`
 	Engine               string            `json:"engine"`
-	CascadeRules         int               `json:"cascade_rules"`
-	RE2CompilesUnchanged int               `json:"re2_compiles_unchanged"`
-	NeedsRegexp2         int               `json:"needs_regexp2"`
+	CascadeRules         *int              `json:"cascade_rules,omitempty"`
+	RE2CompilesUnchanged *int              `json:"re2_compiles_unchanged,omitempty"`
+	NeedsRegexp2         *int              `json:"needs_regexp2,omitempty"`
 	Patterns             []patternCoverage `json:"patterns,omitempty"`
 }
 
 type evaluation struct {
-	GoVersion         string         `json:"go_version"`
-	Platform          string         `json:"platform"`
-	GOMAXPROCS        int            `json:"gomaxprocs"`
-	WarmupPasses      int            `json:"warmup_passes"`
-	TimedPasses       int            `json:"timed_passes"`
-	ProvenanceSHA256  string         `json:"provenance_sha256"`
-	AcquisitionSHA256 string         `json:"acquisition_source_sha256"`
-	Engines           []engineReport `json:"engines"`
-	Corpora           []corpusReport `json:"corpora"`
+	GoVersion        string         `json:"go_version"`
+	Platform         string         `json:"platform"`
+	GOMAXPROCS       int            `json:"gomaxprocs"`
+	WarmupPasses     int            `json:"warmup_passes"`
+	TimedPasses      int            `json:"timed_passes"`
+	ProvenanceSHA256 string         `json:"provenance_sha256"`
+	Engines          []engineReport `json:"engines"`
+	Corpora          []corpusReport `json:"corpora"`
 }
 
 type corpusReport struct {
@@ -104,11 +103,7 @@ func runFiles(provenancePath string, paths []string, details bool, output io.Wri
 	if err != nil {
 		return err
 	}
-	acquisition, err := os.ReadFile(acquisitionSource)
-	if err != nil {
-		return err
-	}
-	cascade, err := newCascade(acquisition)
+	cascade, err := newCascade()
 	if err != nil {
 		return err
 	}
@@ -116,23 +111,24 @@ func runFiles(provenancePath string, paths []string, details bool, output io.Wri
 		{name: "stock-rls", engine: "Go regexp (rls)", parse: stockRLS},
 		{name: "arr-cascade", engine: "regexp2", parse: cascade.parse, patterns: cascade.coverage},
 		{name: "rls-hybrid", engine: "Go regexp (rls) + regexp2", parse: cascade.parseHybrid, patterns: cascade.hybrid},
+		{name: "runtime-movie", engine: "regexp2", parse: releaseparser.MovieFacts},
 	}
 	result := evaluation{
 		GoVersion: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH,
 		GOMAXPROCS: runtime.GOMAXPROCS(0), WarmupPasses: 1, TimedPasses: 1,
-		ProvenanceSHA256: provenanceHash, AcquisitionSHA256: digest(acquisition),
+		ProvenanceSHA256: provenanceHash,
 	}
 	for _, candidate := range candidates {
-		engine := engineReport{
-			Implementation: candidate.name, Engine: candidate.engine,
-			CascadeRules: len(candidate.patterns), Patterns: candidate.patterns,
-		}
-		for _, pattern := range candidate.patterns {
-			if pattern.RE2Compiles {
-				engine.RE2CompilesUnchanged++
-			} else {
-				engine.NeedsRegexp2++
+		engine := engineReport{Implementation: candidate.name, Engine: candidate.engine, Patterns: candidate.patterns}
+		if candidate.name != "runtime-movie" {
+			cascadeRules, unchanged := len(candidate.patterns), 0
+			for _, pattern := range candidate.patterns {
+				if pattern.RE2Compiles {
+					unchanged++
+				}
 			}
+			needsRegexp2 := cascadeRules - unchanged
+			engine.CascadeRules, engine.RE2CompilesUnchanged, engine.NeedsRegexp2 = &cascadeRules, &unchanged, &needsRegexp2
 		}
 		result.Engines = append(result.Engines, engine)
 	}
@@ -145,6 +141,9 @@ func runFiles(provenancePath string, paths []string, details bool, output io.Wri
 		}
 		report := corpusReport{ID: corpus.ID, Kind: corpus.Kind, Cases: len(corpus.Cases), SHA256: hash}
 		for _, candidate := range candidates {
+			if candidate.name == "runtime-movie" && corpus.Kind != "movie" {
+				continue
+			}
 			for _, fixture := range corpus.Cases {
 				candidate.parse(fixture.Title, fixture.Hints)
 			}
@@ -184,6 +183,9 @@ func summarize(name string, report releaseparser.Report, details bool) implement
 }
 
 func gapReason(name, axis string) string {
+	if name == "runtime-movie" {
+		return "no_projectable_observation"
+	}
 	switch axis {
 	case "attributes.hardcoded_subs", "attributes.obfuscated", "structure.alternate_titles",
 		"structure.secondary_year", "structure.air_date_part", "structure.partial_season",
