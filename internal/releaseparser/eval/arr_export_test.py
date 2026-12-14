@@ -7,7 +7,9 @@ Every C# snippet here is original and written for these tests. None is copied fr
 Sonarr or Radarr. Each test builds a throwaway git repository shaped like a pinned
 checkout.
 """
+import contextlib
 import copy
+import io
 import importlib.util
 import json
 import subprocess
@@ -69,6 +71,14 @@ class ExtractorTest(unittest.TestCase):
         ax.APPS.update(self.saved[0])
         ax.HELPER_FINGERPRINTS.clear()
         ax.HELPER_FINGERPRINTS.update(self.saved[1])
+
+    def test_refuses_to_write_private_corpus_inside_checkout(self):
+        checkout = Path(ax.__file__).resolve().parents[3]
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as result:
+            ax.main(["--sonarr", "missing", "--radarr", "missing", "--out", str(checkout / "export")])
+        self.assertEqual(result.exception.code, 2)
+        self.assertIn("--out must be outside the Bonnyread checkout", stderr.getvalue())
 
     def repo(self, app, tests):
         root = Path(self.tmp.name) / app

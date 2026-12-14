@@ -21,8 +21,8 @@ To evaluate a candidate, load the manifest with `LoadProvenance`, load each
 corpus with `LoadCorpus`, and pass the corpus and a `ParseFunc` adapter to
 `Evaluate`. The callback receives the title and hints. A report's
 `Conforms()` is the strict review gate, allowing valid expected differences.
-See [the stock rls baseline](evaluation.md) for a runnable candidate and
-measured output.
+See [the D8 comparison](evaluation.md) for the runnable candidates and
+measured results.
 
 ## Fixture format
 

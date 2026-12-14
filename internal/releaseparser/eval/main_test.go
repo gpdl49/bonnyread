@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -15,18 +16,34 @@ func TestExplicitCorpusFiles(t *testing.T) {
 	var output bytes.Buffer
 	err := runFiles(filepath.Join(directory, "provenance.json"), []string{
 		filepath.Join(directory, "tv.json"), filepath.Join(directory, "movie.json"),
-	}, &output)
+	}, false, &output)
 	if err != nil {
 		t.Fatal(err)
 	}
 	decoder := json.NewDecoder(&output)
-	for _, kind := range []string{"tv", "movie"} {
-		var report releaseparser.Report
-		if err := decoder.Decode(&report); err != nil {
-			t.Fatal(err)
+	var outputReport evaluation
+	if err := decoder.Decode(&outputReport); err != nil {
+		t.Fatal(err)
+	}
+	if len(outputReport.Corpora) != 2 || len(outputReport.Engines) != 3 {
+		t.Fatalf("incomplete comparison: %+v", outputReport)
+	}
+	for index, kind := range []string{"tv", "movie"} {
+		corpus := outputReport.Corpora[index]
+		if corpus.Kind != kind || corpus.Cases == 0 || len(corpus.Implementations) != 3 || len(corpus.SHA256) != 64 {
+			t.Fatalf("invalid corpus report: %+v", corpus)
 		}
-		if report.Kind != kind || report.Cases == 0 || report.Combined.Total != report.Cases {
-			t.Fatalf("invalid report: %+v", report)
+		for _, report := range corpus.Implementations {
+			if report.Combined.Total != corpus.Cases || len(report.Findings) != 0 ||
+				report.Invalid != 0 || report.ParseErrors != 0 || report.P50NS < 1 || report.P99NS < report.P50NS {
+				t.Fatalf("invalid comparison for %s: %+v", kind, report)
+			}
+		}
+	}
+	for _, engine := range outputReport.Engines[1:] {
+		if engine.CascadeRules != len(engine.Patterns) || engine.RE2CompilesUnchanged+engine.NeedsRegexp2 != engine.CascadeRules ||
+			engine.RE2CompilesUnchanged == 0 || engine.NeedsRegexp2 == 0 {
+			t.Fatalf("invalid engine inventory: %+v", engine)
 		}
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
@@ -35,13 +52,13 @@ func TestExplicitCorpusFiles(t *testing.T) {
 }
 
 func TestExplicitCorpusRejectsMissingInputs(t *testing.T) {
-	if err := runFiles("missing.json", nil, io.Discard); err == nil {
+	if err := runFiles("missing.json", nil, false, io.Discard); err == nil {
 		t.Fatal("empty corpus list accepted")
 	}
-	if err := runFiles("missing.json", []string{"missing.json"}, io.Discard); err == nil {
+	if err := runFiles("missing.json", []string{"missing.json"}, false, io.Discard); err == nil {
 		t.Fatal("missing provenance accepted")
 	}
-	if err := runFiles("../../../testdata/release-parser/provenance.json", []string{"missing.json"}, io.Discard); err == nil {
+	if err := runFiles("../../../testdata/release-parser/provenance.json", []string{"missing.json"}, false, io.Discard); err == nil {
 		t.Fatal("missing corpus accepted")
 	}
 }
@@ -65,5 +82,92 @@ func TestAdapterUsesNullForAbsentTitle(t *testing.T) {
 	}
 	if got := string(facts.Structure["title"]); got != "null" {
 		t.Fatalf("absent title = %s, want null", got)
+	}
+}
+
+func TestCascadeProjection(t *testing.T) {
+	source, err := os.ReadFile(acquisitionSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parser, err := newCascade(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		title string
+		kind  string
+		want  map[string]string
+	}{
+		{"Aubépine.Lake.2024.1080p.WEB-DL.H.264-CEDAR", "movie", map[string]string{
+			"title": `"Aubépine Lake"`, "year": "2024", "source": `"webdl"`, "resolution": "1080",
+			"codec": `"h264"`, "group": `"CEDAR"`,
+			"revision": `{"real":0,"version":1,"is_repack":false}`,
+		}},
+		{"Écluse.Diaries.S01E02-E04.TRUEFRENCH.2160p.BluRay.Remux.DV.h265-LOCK-NZBGeek", "tv", map[string]string{
+			"title": `"Écluse Diaries"`, "seasons": "[1]", "episodes": "[2,3,4]",
+			"modifier": `"remux"`, "hdr": `["dolby_vision"]`, "language": `["fr"]`, "group": `"LOCK"`,
+		}},
+		{"Écluse.Diaries.2024-02-29.720p", "tv", map[string]string{"air_date": `"2024-02-29"`}},
+		{"Écluse.Diaries.S02.720p", "tv", map[string]string{"seasons": "[2]", "episodes": "[]", "full_season": "true"}},
+		{"[Riverside] Écluse Diaries - 09v2 [720p][0123ABCD].mkv", "tv", map[string]string{
+			"absolute_numbers": "[9]", "group": `"Riverside"`, "hash": `"0123ABCD"`,
+			"revision": `{"real":0,"version":2,"is_repack":false}`,
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.title, func(t *testing.T) {
+			facts, err := parser.parse(test.title, releaseparser.Hints{SearchKind: test.kind})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for axis, want := range test.want {
+				got := facts.Structure[axis]
+				if got == nil {
+					got = facts.Attributes[axis]
+				}
+				if string(got) != want {
+					t.Errorf("%s = %s, want %s", axis, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestHybridUsesStockAttributesAndCascadeNumbering(t *testing.T) {
+	source, err := os.ReadFile(acquisitionSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parser, err := newCascade(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const title = "Écluse.Diaries.S02E03E04.HDTV-xTRA"
+	hints := releaseparser.Hints{SearchKind: "tv"}
+	stock, err := stockRLS(title, hints)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hybrid, err := parser.parseHybrid(title, hints)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(hybrid.Structure["episodes"]) != "[3,4]" {
+		t.Fatalf("numbering = %s", hybrid.Structure["episodes"])
+	}
+	if len(stock.Attributes) != len(hybrid.Attributes) {
+		t.Fatal("hybrid changed the set of stock attributes")
+	}
+	for axis, want := range stock.Attributes {
+		if !bytes.Equal(hybrid.Attributes[axis], want) {
+			t.Errorf("%s = %s, want %s", axis, hybrid.Attributes[axis], want)
+		}
+	}
+}
+
+func TestAcquisitionPatternRejectsNonliteralRule(t *testing.T) {
+	if _, err := acquisitionPatterns([]byte(`package acquisition; var structure = pattern(prefix + "a")`)); err == nil {
+		t.Fatal("nonliteral or missing runtime rules accepted")
 	}
 }

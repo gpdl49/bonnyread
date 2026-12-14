@@ -1,162 +1,1520 @@
 {
-  "measurement_schema_version": 1,
+  "measurement_schema_version": 2,
   "measured_on": "2026-12-14",
-  "candidate": {
-    "name": "stock rls with Bonnyread v1 projection",
-    "module": "github.com/autobrr/rls",
-    "version": "v0.8.1",
-    "module_sum": "h1:OjoFFVGcTibGrwf6b4pfk7JHsSYrGOX7F5P/8WtS3aE=",
-    "go_download_origin": "9e5562401a74fbf6e2f22fc5fe2ffc2b791b8c0e",
-    "license_sha256": "4fd0093da480945ec7ead12424001aab0e3678f5dddbc2af1a580a2bfe4668cf"
-  },
   "environment": {
-    "go": "1.27.1",
-    "os": "linux",
-    "arch": "amd64",
-    "cpu": "Intel Xeon E5-2686 v4",
-    "GOMAXPROCS": 1
+    "go_version": "go1.27.4",
+    "platform": "darwin/arm64",
+    "gomaxprocs": 1,
+    "hardware": "Apple M1 Pro (8 performance + 2 efficiency cores)",
+    "os": "macOS 27.2.1 (26B131)"
   },
-  "sampling": "One warm-up and one timed parse plus projection per case, in corpus order; nearest-rank p50/p99 in nanoseconds. Findings and upstream titles omitted from this summary.",
-  "extractor": {
-    "path": "internal/releaseparser/eval/arr_export.py",
-    "sha256": "576586e11b4ffb86726767d2d9073d6f2bd4020ccaa6d79fb2f6e6d09405fc09"
+  "sampling": {
+    "warmup_passes": 1,
+    "timed_passes": 1
   },
-  "engine_evidence": {
-    "baseline_regex_engine": "Go regexp (RE2-style)",
-    "regexp2_used": false,
-    "expanded_pattern_count": null,
-    "note": "Engine route is established by the stock dependency graph; expanded compiled pattern inventory and cross-candidate share remain unmeasured."
+  "acquisition_source_sha256": "91929f428763bac039b9d6ebf475fa1c18a1cca543fc6f95ea4193a0a9727ee0",
+  "provenance_sha256": {
+    "arr": "607d1c63bf45ee951b8795d504e7d754cb0af11bbd5aa86f27d21d874b8512f7",
+    "synthetic": "26d95d228b0e7960fdc9a5c2c81e246714539865be08a8923f10b3b89bd967c5"
   },
-  "reports": [
+  "engines": [
     {
-      "CorpusID": "sonarr-parsertests",
-      "Kind": "tv",
-      "Cases": 996,
-      "ParseErrors": 0,
-      "Structure": {
-        "Total": 524,
-        "Matching": 0,
-        "ExpectedDifferences": 0
-      },
-      "Combined": {
-        "Total": 996,
-        "Matching": 167,
-        "ExpectedDifferences": 0
-      },
-      "Attributes": {
-        "group": {
-          "Total": 204,
-          "Matching": 66,
-          "ExpectedDifferences": 0
-        },
-        "hash": {
-          "Total": 36,
-          "Matching": 35,
-          "ExpectedDifferences": 0
-        },
-        "language": {
-          "Total": 9,
-          "Matching": 4,
-          "ExpectedDifferences": 0
-        },
-        "modifier": {
-          "Total": 256,
-          "Matching": 241,
-          "ExpectedDifferences": 0
-        },
-        "resolution": {
-          "Total": 260,
-          "Matching": 185,
-          "ExpectedDifferences": 0
-        },
-        "source": {
-          "Total": 260,
-          "Matching": 128,
-          "ExpectedDifferences": 0
-        }
-      },
-      "P50": 410213,
-      "P99": 1539935,
-      "corpus_sha256": "79422a2383626e65f05cca7b35f757f80efc86945adb958928a6855b954bbc94",
-      "finding_counts": {
-        "mismatch": 599,
-        "unsupported": 1506
-      },
-      "unsupported_by_axis": {
-        "attributes.resolution": 69,
-        "structure.absolute_numbers": 516,
-        "structure.air_date": 12,
-        "structure.air_date_part": 4,
-        "structure.episodes": 159,
-        "structure.full_season": 516,
-        "structure.multi_season": 13,
-        "structure.partial_season": 14,
-        "structure.possible_special": 5,
-        "structure.seasons": 191,
-        "structure.special": 7
-      }
+      "implementation": "stock-rls",
+      "engine": "Go regexp (rls)",
+      "cascade_rules": 0,
+      "re2_compiles_unchanged": 0,
+      "needs_regexp2": 0
     },
     {
-      "CorpusID": "radarr-parsertests",
-      "Kind": "movie",
-      "Cases": 545,
-      "ParseErrors": 0,
-      "Structure": {
-        "Total": 124,
-        "Matching": 32,
-        "ExpectedDifferences": 0
-      },
-      "Combined": {
-        "Total": 545,
-        "Matching": 201,
-        "ExpectedDifferences": 0
-      },
-      "Attributes": {
-        "group": {
-          "Total": 170,
-          "Matching": 77,
-          "ExpectedDifferences": 0
+      "implementation": "arr-cascade",
+      "engine": "regexp2",
+      "cascade_rules": 40,
+      "re2_compiles_unchanged": 24,
+      "needs_regexp2": 16,
+      "patterns": [
+        {
+          "id": "acquisition.structure",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookahead"
+          ]
         },
-        "hardcoded_subs": {
-          "Total": 4,
-          "Matching": 0,
-          "ExpectedDifferences": 0
+        {
+          "id": "acquisition.resolutions",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "negative lookahead"
+          ]
         },
-        "language": {
-          "Total": 4,
-          "Matching": 4,
-          "ExpectedDifferences": 0
+        {
+          "id": "acquisition.webdl",
+          "re2_compiles": true
         },
-        "modifier": {
-          "Total": 55,
-          "Matching": 17,
-          "ExpectedDifferences": 0
+        {
+          "id": "acquisition.h264",
+          "re2_compiles": true
         },
-        "resolution": {
-          "Total": 237,
-          "Matching": 175,
-          "ExpectedDifferences": 0
+        {
+          "id": "preprocess.extension",
+          "re2_compiles": true
         },
-        "source": {
-          "Total": 245,
-          "Matching": 127,
-          "ExpectedDifferences": 0
+        {
+          "id": "preprocess.tracker_prefix",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "positive lookahead"
+          ]
+        },
+        {
+          "id": "structure.parenthesized_year",
+          "re2_compiles": true
+        },
+        {
+          "id": "structure.tv_episode",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "structure.tv_x_episode",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "structure.tv_daily",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "backreference",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "structure.tv_season",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "structure.tv_absolute",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "positive lookahead"
+          ]
+        },
+        {
+          "id": "structure.digits",
+          "re2_compiles": true
+        },
+        {
+          "id": "structure.imdb",
+          "re2_compiles": true
+        },
+        {
+          "id": "structure.tmdb",
+          "re2_compiles": true
+        },
+        {
+          "id": "structure.edition",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.source",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "quality.resolution",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.uhd",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.anime_bluray",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "positive lookbehind",
+            "positive lookahead"
+          ]
+        },
+        {
+          "id": "quality.anime_web",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.rawhd",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.remux",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.brdisk",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookahead",
+            "positive lookahead"
+          ]
+        },
+        {
+          "id": "quality.version",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.proper",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.repack",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.real",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.codec",
+          "re2_compiles": true
+        },
+        {
+          "id": "quality.hdr",
+          "re2_compiles": true
+        },
+        {
+          "id": "language.name_or_tag",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "language.uppercase_tag",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "language.german_multi",
+          "re2_compiles": true
+        },
+        {
+          "id": "group.anime",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookahead",
+            "negative lookbehind"
+          ]
+        },
+        {
+          "id": "group.repost",
+          "re2_compiles": true
+        },
+        {
+          "id": "group.exceptions_exact",
+          "re2_compiles": true
+        },
+        {
+          "id": "group.exceptions_bracket",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "positive lookbehind",
+            "positive lookahead"
+          ]
+        },
+        {
+          "id": "group.dash_or_bracket",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookahead",
+            "negative lookbehind",
+            "backreference"
+          ]
+        },
+        {
+          "id": "group.invalid",
+          "re2_compiles": true
+        },
+        {
+          "id": "group.hash",
+          "re2_compiles": true
+        }
+      ]
+    },
+    {
+      "implementation": "rls-hybrid",
+      "engine": "Go regexp (rls) + regexp2",
+      "cascade_rules": 14,
+      "re2_compiles_unchanged": 6,
+      "needs_regexp2": 8,
+      "patterns": [
+        {
+          "id": "acquisition.structure",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "preprocess.extension",
+          "re2_compiles": true
+        },
+        {
+          "id": "preprocess.tracker_prefix",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "positive lookahead"
+          ]
+        },
+        {
+          "id": "structure.parenthesized_year",
+          "re2_compiles": true
+        },
+        {
+          "id": "structure.tv_episode",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "structure.tv_x_episode",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "structure.tv_daily",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "backreference",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "structure.tv_season",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookbehind",
+            "negative lookahead"
+          ]
+        },
+        {
+          "id": "structure.tv_absolute",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "positive lookahead"
+          ]
+        },
+        {
+          "id": "structure.digits",
+          "re2_compiles": true
+        },
+        {
+          "id": "structure.imdb",
+          "re2_compiles": true
+        },
+        {
+          "id": "structure.tmdb",
+          "re2_compiles": true
+        },
+        {
+          "id": "structure.edition",
+          "re2_compiles": true
+        },
+        {
+          "id": "group.anime",
+          "re2_compiles": false,
+          "regexp2_features": [
+            "negative lookahead",
+            "negative lookbehind"
+          ]
+        }
+      ]
+    }
+  ],
+  "export": {
+    "extractor": {
+      "path": "internal/releaseparser/eval/arr_export.py",
+      "sha256": "8f092ca3b9cdf7d598534fafcce7beab45f3de3d1ab41747c972993bd612b671"
+    },
+    "apps": {
+      "sonarr": {
+        "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+        "corpus": {
+          "file": "sonarr-tv.json",
+          "id": "sonarr-parsertests",
+          "kind": "tv",
+          "cases": 996,
+          "sha256": "79422a2383626e65f05cca7b35f757f80efc86945adb958928a6855b954bbc94"
+        },
+        "totals": {
+          "commented_rows": 23,
+          "discovered_rows": 1608,
+          "emitted_rows": 996,
+          "generator_declarations": 3,
+          "skipped_rows": 612
+        },
+        "skipped": {
+          "block-statement": 58,
+          "helper-call-not-expanded": 11,
+          "no-projectable-assertion": 248,
+          "unparsed-argument": 5,
+          "unsupported-argument": 25,
+          "unsupported-local": 24,
+          "unsupported-statement": 49,
+          "unsupported-subject": 192
+        },
+        "unprojected": {
+          "ambiguous-single-or-default-zero:episodes": 120,
+          "axis-poisoned:language": 16,
+          "contains-only:language": 153,
+          "implied-not-null-check": 2,
+          "language-without-iso639-1:Azerbaijani": 2,
+          "language-without-iso639-1:Flemish": 1,
+          "language-without-iso639-1:Original": 7,
+          "language-without-iso639-1:PortugueseBrazil": 2,
+          "language-without-iso639-1:SpanishLatino": 6,
+          "language-without-iso639-1:Uzbek": 2,
+          "no-corpus-axis:episode.IsSeasonExtra": 8,
+          "no-corpus-axis:episode.IsSeasonTitle": 3,
+          "no-corpus-axis:episode.IsSplitEpisode": 1,
+          "no-corpus-axis:episode.ReleaseTitle": 1,
+          "no-corpus-axis:episode.SeasonPart": 3,
+          "no-corpus-axis:episode.SpecialAbsoluteEpisodeNumbers": 8,
+          "partial-revision": 309,
+          "rejection-or-whole-result": 31
+        },
+        "normalized": {
+          "empty-string-to-null": 48,
+          "sonarr-quality-unknown-to-null": 4
+        },
+        "axes": {
+          "absolute_numbers": 516,
+          "air_date": 37,
+          "air_date_part": 4,
+          "episodes": 385,
+          "full_season": 516,
+          "group": 204,
+          "hash": 36,
+          "language": 9,
+          "modifier": 256,
+          "multi_season": 13,
+          "partial_season": 14,
+          "possible_special": 5,
+          "resolution": 260,
+          "seasons": 474,
+          "source": 260,
+          "special": 7,
+          "title": 517
         }
       },
-      "P50": 398475,
-      "P99": 987543,
-      "corpus_sha256": "c63c45603f0148862a0a8c53f25937f614eed10d4088876ac501d5fbad5404dd",
-      "finding_counts": {
-        "mismatch": 269,
-        "unsupported": 147
-      },
-      "unsupported_by_axis": {
-        "attributes.hardcoded_subs": 4,
-        "attributes.resolution": 54,
-        "structure.editions": 76,
-        "structure.tmdb_id": 4,
-        "structure.year": 9
+      "radarr": {
+        "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+        "corpus": {
+          "file": "radarr-movie.json",
+          "id": "radarr-parsertests",
+          "kind": "movie",
+          "cases": 545,
+          "sha256": "c63c45603f0148862a0a8c53f25937f614eed10d4088876ac501d5fbad5404dd"
+        },
+        "totals": {
+          "commented_rows": 1,
+          "discovered_rows": 1034,
+          "emitted_rows": 545,
+          "generator_declarations": 2,
+          "skipped_rows": 489
+        },
+        "skipped": {
+          "block-statement": 36,
+          "folder-mode-entry": 114,
+          "no-projectable-assertion": 107,
+          "unparsed-argument": 5,
+          "unsupported-accessor": 6,
+          "unsupported-argument": 22,
+          "unsupported-local": 15,
+          "unsupported-subject": 184
+        },
+        "unprojected": {
+          "axis-poisoned:language": 8,
+          "contains-only:language": 40,
+          "hardcoded-subs-raw-token": 4,
+          "language-without-iso639-1:Original": 5,
+          "partial-revision": 286,
+          "rejection-or-whole-result": 23
+        },
+        "normalized": {
+          "absent-edition-to-empty-list": 20,
+          "absent-hardcoded-subs-to-null": 4,
+          "source-unknown-to-null": 4,
+          "year-0-to-null": 7
+        },
+        "axes": {
+          "editions": 76,
+          "group": 170,
+          "hardcoded_subs": 4,
+          "language": 4,
+          "modifier": 55,
+          "resolution": 237,
+          "source": 245,
+          "title": 66,
+          "tmdb_id": 4,
+          "year": 35
+        }
       }
+    }
+  },
+  "dictionarry": {
+    "reference_assertions": 0,
+    "agreement": null
+  },
+  "corpora": [
+    {
+      "id": "synthetic-movie",
+      "kind": "movie",
+      "cases": 34,
+      "sha256": "a089a9a0e38b8da58c05abeb9f07e6732b8bac21ba95df0fb296a95fc31dc2ac",
+      "implementations": [
+        {
+          "name": "stock-rls",
+          "structure": {
+            "Total": 33,
+            "Matching": 28,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 34,
+            "Matching": 27,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "codec": {
+              "Total": 32,
+              "Matching": 32,
+              "ExpectedDifferences": 0
+            },
+            "group": {
+              "Total": 32,
+              "Matching": 32,
+              "ExpectedDifferences": 0
+            },
+            "hdr": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 6,
+              "Matching": 6,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 5,
+              "Matching": 5,
+              "ExpectedDifferences": 0
+            },
+            "obfuscated": {
+              "Total": 2,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 28,
+              "Matching": 28,
+              "ExpectedDifferences": 0
+            },
+            "revision": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 31,
+              "Matching": 31,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.obfuscated",
+              "reason": "axis_not_implemented",
+              "count": 2
+            },
+            {
+              "axis": "structure.alternate_titles",
+              "reason": "axis_not_implemented",
+              "count": 1
+            },
+            {
+              "axis": "structure.editions",
+              "reason": "axis_not_implemented",
+              "count": 2
+            },
+            {
+              "axis": "structure.imdb_id",
+              "reason": "axis_not_implemented",
+              "count": 1
+            },
+            {
+              "axis": "structure.tmdb_id",
+              "reason": "axis_not_implemented",
+              "count": 1
+            }
+          ],
+          "p50_ns": 153000,
+          "p99_ns": 260208
+        },
+        {
+          "name": "arr-cascade",
+          "structure": {
+            "Total": 33,
+            "Matching": 31,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 34,
+            "Matching": 29,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "codec": {
+              "Total": 32,
+              "Matching": 32,
+              "ExpectedDifferences": 0
+            },
+            "group": {
+              "Total": 32,
+              "Matching": 32,
+              "ExpectedDifferences": 0
+            },
+            "hdr": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 6,
+              "Matching": 6,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 5,
+              "Matching": 5,
+              "ExpectedDifferences": 0
+            },
+            "obfuscated": {
+              "Total": 2,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 28,
+              "Matching": 27,
+              "ExpectedDifferences": 0
+            },
+            "revision": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 31,
+              "Matching": 30,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.obfuscated",
+              "reason": "axis_not_implemented",
+              "count": 2
+            },
+            {
+              "axis": "structure.alternate_titles",
+              "reason": "axis_not_implemented",
+              "count": 1
+            }
+          ],
+          "p50_ns": 52666,
+          "p99_ns": 89916
+        },
+        {
+          "name": "rls-hybrid",
+          "structure": {
+            "Total": 33,
+            "Matching": 29,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 34,
+            "Matching": 28,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "codec": {
+              "Total": 32,
+              "Matching": 32,
+              "ExpectedDifferences": 0
+            },
+            "group": {
+              "Total": 32,
+              "Matching": 32,
+              "ExpectedDifferences": 0
+            },
+            "hdr": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 6,
+              "Matching": 6,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 5,
+              "Matching": 5,
+              "ExpectedDifferences": 0
+            },
+            "obfuscated": {
+              "Total": 2,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 28,
+              "Matching": 28,
+              "ExpectedDifferences": 0
+            },
+            "revision": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 31,
+              "Matching": 31,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.obfuscated",
+              "reason": "axis_not_implemented",
+              "count": 2
+            },
+            {
+              "axis": "structure.alternate_titles",
+              "reason": "axis_not_implemented",
+              "count": 1
+            }
+          ],
+          "p50_ns": 169875,
+          "p99_ns": 275416
+        }
+      ]
+    },
+    {
+      "id": "synthetic-tv",
+      "kind": "tv",
+      "cases": 32,
+      "sha256": "2b614870378f5c908bc6c67e820dc7bc4ed92815680b480554a62bab7f80f62b",
+      "implementations": [
+        {
+          "name": "stock-rls",
+          "structure": {
+            "Total": 32,
+            "Matching": 21,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 32,
+            "Matching": 21,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "codec": {
+              "Total": 27,
+              "Matching": 27,
+              "ExpectedDifferences": 0
+            },
+            "group": {
+              "Total": 31,
+              "Matching": 27,
+              "ExpectedDifferences": 0
+            },
+            "hash": {
+              "Total": 1,
+              "Matching": 1,
+              "ExpectedDifferences": 0
+            },
+            "hdr": {
+              "Total": 2,
+              "Matching": 2,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 3,
+              "Matching": 3,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 2,
+              "Matching": 2,
+              "ExpectedDifferences": 0
+            },
+            "obfuscated": {
+              "Total": 1,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 29,
+              "Matching": 29,
+              "ExpectedDifferences": 0
+            },
+            "revision": {
+              "Total": 5,
+              "Matching": 5,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 25,
+              "Matching": 25,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.obfuscated",
+              "reason": "axis_not_implemented",
+              "count": 1
+            },
+            {
+              "axis": "structure.absolute_numbers",
+              "reason": "axis_not_implemented",
+              "count": 4
+            },
+            {
+              "axis": "structure.episodes",
+              "reason": "no_projectable_observation",
+              "count": 1
+            },
+            {
+              "axis": "structure.full_season",
+              "reason": "axis_not_implemented",
+              "count": 2
+            },
+            {
+              "axis": "structure.multi_season",
+              "reason": "axis_not_implemented",
+              "count": 1
+            },
+            {
+              "axis": "structure.seasons",
+              "reason": "no_projectable_observation",
+              "count": 1
+            }
+          ],
+          "p50_ns": 268708,
+          "p99_ns": 465458
+        },
+        {
+          "name": "arr-cascade",
+          "structure": {
+            "Total": 32,
+            "Matching": 32,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 32,
+            "Matching": 31,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "codec": {
+              "Total": 27,
+              "Matching": 27,
+              "ExpectedDifferences": 0
+            },
+            "group": {
+              "Total": 31,
+              "Matching": 31,
+              "ExpectedDifferences": 0
+            },
+            "hash": {
+              "Total": 1,
+              "Matching": 1,
+              "ExpectedDifferences": 0
+            },
+            "hdr": {
+              "Total": 2,
+              "Matching": 2,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 3,
+              "Matching": 3,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 2,
+              "Matching": 2,
+              "ExpectedDifferences": 0
+            },
+            "obfuscated": {
+              "Total": 1,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 29,
+              "Matching": 29,
+              "ExpectedDifferences": 0
+            },
+            "revision": {
+              "Total": 5,
+              "Matching": 5,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 25,
+              "Matching": 25,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.obfuscated",
+              "reason": "axis_not_implemented",
+              "count": 1
+            }
+          ],
+          "p50_ns": 53667,
+          "p99_ns": 178334
+        },
+        {
+          "name": "rls-hybrid",
+          "structure": {
+            "Total": 32,
+            "Matching": 31,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 32,
+            "Matching": 27,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "codec": {
+              "Total": 27,
+              "Matching": 27,
+              "ExpectedDifferences": 0
+            },
+            "group": {
+              "Total": 31,
+              "Matching": 27,
+              "ExpectedDifferences": 0
+            },
+            "hash": {
+              "Total": 1,
+              "Matching": 1,
+              "ExpectedDifferences": 0
+            },
+            "hdr": {
+              "Total": 2,
+              "Matching": 2,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 3,
+              "Matching": 3,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 2,
+              "Matching": 2,
+              "ExpectedDifferences": 0
+            },
+            "obfuscated": {
+              "Total": 1,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 29,
+              "Matching": 29,
+              "ExpectedDifferences": 0
+            },
+            "revision": {
+              "Total": 5,
+              "Matching": 5,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 25,
+              "Matching": 25,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.obfuscated",
+              "reason": "axis_not_implemented",
+              "count": 1
+            }
+          ],
+          "p50_ns": 146833,
+          "p99_ns": 209250
+        }
+      ]
+    },
+    {
+      "id": "sonarr-parsertests",
+      "kind": "tv",
+      "cases": 996,
+      "sha256": "79422a2383626e65f05cca7b35f757f80efc86945adb958928a6855b954bbc94",
+      "implementations": [
+        {
+          "name": "stock-rls",
+          "structure": {
+            "Total": 524,
+            "Matching": 0,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 996,
+            "Matching": 167,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "group": {
+              "Total": 204,
+              "Matching": 66,
+              "ExpectedDifferences": 0
+            },
+            "hash": {
+              "Total": 36,
+              "Matching": 35,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 9,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 256,
+              "Matching": 241,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 260,
+              "Matching": 185,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 260,
+              "Matching": 128,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.resolution",
+              "reason": "no_projectable_observation",
+              "count": 69
+            },
+            {
+              "axis": "structure.absolute_numbers",
+              "reason": "axis_not_implemented",
+              "count": 516
+            },
+            {
+              "axis": "structure.air_date",
+              "reason": "no_projectable_observation",
+              "count": 12
+            },
+            {
+              "axis": "structure.air_date_part",
+              "reason": "axis_not_implemented",
+              "count": 4
+            },
+            {
+              "axis": "structure.episodes",
+              "reason": "no_projectable_observation",
+              "count": 159
+            },
+            {
+              "axis": "structure.full_season",
+              "reason": "axis_not_implemented",
+              "count": 516
+            },
+            {
+              "axis": "structure.multi_season",
+              "reason": "axis_not_implemented",
+              "count": 13
+            },
+            {
+              "axis": "structure.partial_season",
+              "reason": "axis_not_implemented",
+              "count": 14
+            },
+            {
+              "axis": "structure.possible_special",
+              "reason": "axis_not_implemented",
+              "count": 5
+            },
+            {
+              "axis": "structure.seasons",
+              "reason": "no_projectable_observation",
+              "count": 191
+            },
+            {
+              "axis": "structure.special",
+              "reason": "axis_not_implemented",
+              "count": 7
+            }
+          ],
+          "p50_ns": 187209,
+          "p99_ns": 579791
+        },
+        {
+          "name": "arr-cascade",
+          "structure": {
+            "Total": 524,
+            "Matching": 178,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 996,
+            "Matching": 579,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "group": {
+              "Total": 204,
+              "Matching": 190,
+              "ExpectedDifferences": 0
+            },
+            "hash": {
+              "Total": 36,
+              "Matching": 29,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 9,
+              "Matching": 7,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 256,
+              "Matching": 244,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 260,
+              "Matching": 225,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 260,
+              "Matching": 238,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "structure.absolute_numbers",
+              "reason": "no_projectable_observation",
+              "count": 157
+            },
+            {
+              "axis": "structure.air_date",
+              "reason": "no_projectable_observation",
+              "count": 14
+            },
+            {
+              "axis": "structure.air_date_part",
+              "reason": "axis_not_implemented",
+              "count": 4
+            },
+            {
+              "axis": "structure.episodes",
+              "reason": "no_projectable_observation",
+              "count": 112
+            },
+            {
+              "axis": "structure.full_season",
+              "reason": "no_projectable_observation",
+              "count": 157
+            },
+            {
+              "axis": "structure.partial_season",
+              "reason": "axis_not_implemented",
+              "count": 14
+            },
+            {
+              "axis": "structure.possible_special",
+              "reason": "axis_not_implemented",
+              "count": 5
+            },
+            {
+              "axis": "structure.seasons",
+              "reason": "no_projectable_observation",
+              "count": 136
+            },
+            {
+              "axis": "structure.special",
+              "reason": "axis_not_implemented",
+              "count": 7
+            },
+            {
+              "axis": "structure.title",
+              "reason": "no_projectable_observation",
+              "count": 157
+            }
+          ],
+          "p50_ns": 58625,
+          "p99_ns": 140708
+        },
+        {
+          "name": "rls-hybrid",
+          "structure": {
+            "Total": 524,
+            "Matching": 150,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 996,
+            "Matching": 317,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "group": {
+              "Total": 204,
+              "Matching": 66,
+              "ExpectedDifferences": 0
+            },
+            "hash": {
+              "Total": 36,
+              "Matching": 35,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 9,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 256,
+              "Matching": 241,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 260,
+              "Matching": 185,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 260,
+              "Matching": 128,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.resolution",
+              "reason": "no_projectable_observation",
+              "count": 69
+            },
+            {
+              "axis": "structure.absolute_numbers",
+              "reason": "no_projectable_observation",
+              "count": 157
+            },
+            {
+              "axis": "structure.air_date",
+              "reason": "no_projectable_observation",
+              "count": 10
+            },
+            {
+              "axis": "structure.air_date_part",
+              "reason": "axis_not_implemented",
+              "count": 4
+            },
+            {
+              "axis": "structure.episodes",
+              "reason": "no_projectable_observation",
+              "count": 75
+            },
+            {
+              "axis": "structure.full_season",
+              "reason": "no_projectable_observation",
+              "count": 157
+            },
+            {
+              "axis": "structure.partial_season",
+              "reason": "axis_not_implemented",
+              "count": 14
+            },
+            {
+              "axis": "structure.possible_special",
+              "reason": "axis_not_implemented",
+              "count": 5
+            },
+            {
+              "axis": "structure.seasons",
+              "reason": "no_projectable_observation",
+              "count": 107
+            },
+            {
+              "axis": "structure.special",
+              "reason": "axis_not_implemented",
+              "count": 7
+            }
+          ],
+          "p50_ns": 199750,
+          "p99_ns": 695083
+        }
+      ]
+    },
+    {
+      "id": "radarr-parsertests",
+      "kind": "movie",
+      "cases": 545,
+      "sha256": "c63c45603f0148862a0a8c53f25937f614eed10d4088876ac501d5fbad5404dd",
+      "implementations": [
+        {
+          "name": "stock-rls",
+          "structure": {
+            "Total": 124,
+            "Matching": 32,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 545,
+            "Matching": 201,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "group": {
+              "Total": 170,
+              "Matching": 77,
+              "ExpectedDifferences": 0
+            },
+            "hardcoded_subs": {
+              "Total": 4,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 55,
+              "Matching": 17,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 237,
+              "Matching": 175,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 245,
+              "Matching": 127,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.hardcoded_subs",
+              "reason": "axis_not_implemented",
+              "count": 4
+            },
+            {
+              "axis": "attributes.resolution",
+              "reason": "no_projectable_observation",
+              "count": 54
+            },
+            {
+              "axis": "structure.editions",
+              "reason": "axis_not_implemented",
+              "count": 76
+            },
+            {
+              "axis": "structure.tmdb_id",
+              "reason": "axis_not_implemented",
+              "count": 4
+            },
+            {
+              "axis": "structure.year",
+              "reason": "no_projectable_observation",
+              "count": 9
+            }
+          ],
+          "p50_ns": 180750,
+          "p99_ns": 697750
+        },
+        {
+          "name": "arr-cascade",
+          "structure": {
+            "Total": 124,
+            "Matching": 51,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 545,
+            "Matching": 369,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "group": {
+              "Total": 170,
+              "Matching": 140,
+              "ExpectedDifferences": 0
+            },
+            "hardcoded_subs": {
+              "Total": 4,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 55,
+              "Matching": 28,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 237,
+              "Matching": 207,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 245,
+              "Matching": 215,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.hardcoded_subs",
+              "reason": "axis_not_implemented",
+              "count": 4
+            }
+          ],
+          "p50_ns": 59125,
+          "p99_ns": 159292
+        },
+        {
+          "name": "rls-hybrid",
+          "structure": {
+            "Total": 124,
+            "Matching": 56,
+            "ExpectedDifferences": 0
+          },
+          "combined": {
+            "Total": 545,
+            "Matching": 225,
+            "ExpectedDifferences": 0
+          },
+          "attributes": {
+            "group": {
+              "Total": 170,
+              "Matching": 77,
+              "ExpectedDifferences": 0
+            },
+            "hardcoded_subs": {
+              "Total": 4,
+              "Matching": 0,
+              "ExpectedDifferences": 0
+            },
+            "language": {
+              "Total": 4,
+              "Matching": 4,
+              "ExpectedDifferences": 0
+            },
+            "modifier": {
+              "Total": 55,
+              "Matching": 17,
+              "ExpectedDifferences": 0
+            },
+            "resolution": {
+              "Total": 237,
+              "Matching": 175,
+              "ExpectedDifferences": 0
+            },
+            "source": {
+              "Total": 245,
+              "Matching": 127,
+              "ExpectedDifferences": 0
+            }
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0,
+          "unsupported": [
+            {
+              "axis": "attributes.hardcoded_subs",
+              "reason": "axis_not_implemented",
+              "count": 4
+            },
+            {
+              "axis": "attributes.resolution",
+              "reason": "no_projectable_observation",
+              "count": 54
+            }
+          ],
+          "p50_ns": 214625,
+          "p99_ns": 569375
+        }
+      ]
     }
   ]
 }
