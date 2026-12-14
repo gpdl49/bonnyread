@@ -1,4 +1,11 @@
 // Package libraryadoption discovers existing movies without changing their files.
+// A folder with one movie owns all its subtitle, NFO and image sidecars,
+// including those directly inside Subs and Subtitles. Samples, trailers and
+// extras are excluded from the movie count. With several movies, the longest
+// unique matching video stem owns a sidecar, and entries without an owner
+// are reported as unassociated_sidecar. Subtitle suffixes carry a language
+// tag and optional forced and HI/SDH flags in either case. All associations
+// stay within the same folder and read-only root, with symlinks skipped.
 package libraryadoption
 
 import (

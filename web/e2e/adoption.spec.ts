@@ -56,17 +56,17 @@ test('library adoption reviews an existing movie folder and adopts it in place w
   await expectNoSecrets(page, network, stack.forbidden);
 });
 
-// testdata/library-adoption ships "Lantern Harbor (2024).en.srt" next to
-// "Lantern Harbor (2024) [1080p].mp4", and the README says adoption registers
-// subtitles. The scanner (internal/libraryadoption/scan.go, associated())
-// only links subtitles whose name starts with the video stem, so the fixture
-// subtitle is silently skipped. Fixing it needs a Go or testdata change
-// outside this suite's ownership; reported to the root thread.
-test.fixme('adoption registers the fixture subtitle as a managed extra', async ({ page, stack }) => {
+test('adoption registers the fixture subtitle as a managed extra', async ({ page, stack }) => {
+  const path = `${movieDir}/Lantern Harbor (2024).en.srt`;
   await signIn(page, stack);
   const adoption = region(page, 'Library adoption');
   await adoption.getByRole('button', { name: 'Scan read-only roots' }).click();
-  const subtitle = adoption.locator('li.record .extras li').filter({ hasText: `${movieDir}/Lantern Harbor (2024).en.srt` });
-  await expect(subtitle).toContainText('Subtitle');
-  await expect(subtitle).toContainText('Managed');
+  const candidate = adoption.locator('li.record').filter({ hasText: video });
+  const reviewed = candidate.locator('.extras li').filter({ has: page.getByText(path, { exact: true }) });
+  await expect(reviewed.getByText('Subtitle', { exact: true })).toBeVisible();
+  await expect(reviewed.getByText('Managed', { exact: true })).toBeVisible();
+
+  await candidate.getByRole('button', { name: 'Confirm adoption' }).click();
+  const adopted = region(page, 'Library files').locator('li.record').filter({ hasText: video });
+  await expect(adopted.getByText(`${path} · Subtitle · Managed`, { exact: true })).toBeVisible();
 });
