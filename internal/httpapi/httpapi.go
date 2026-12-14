@@ -284,9 +284,16 @@ func writeProblem(w http.ResponseWriter, ctx context.Context, problem Problem, f
 	slog.DebugContext(ctx, "HTTP API problem", "request_id", id, "status", problem.Status, "code", problem.Code)
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(problem.Status)
-	_ = json.NewEncoder(w).Encode(gen.Problem{
+	body := gen.Problem{
 		Type:  "https://bonnyread.dev/problems/" + problem.Code,
 		Title: http.StatusText(problem.Status), Status: problem.Status, Detail: problem.Detail,
 		Instance: id, Code: gen.ProblemCode(problem.Code), Errors: fields,
-	})
+	}
+	if len(problem.Issues) > 0 {
+		body.Issues = &problem.Issues
+	}
+	if len(problem.Fields) > 0 {
+		body.Fields = &problem.Fields
+	}
+	_ = json.NewEncoder(w).Encode(body)
 }
