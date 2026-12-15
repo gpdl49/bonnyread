@@ -2,6 +2,7 @@ package store
 
 import (
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,7 +36,9 @@ func TestUpgradeNamingSchemaToHealthIssues(t *testing.T) {
 	health := ""
 	for _, entry := range entries {
 		name := entry.Name()
-		if !strings.HasSuffix(name, ".sql") {
+		// Entries are sorted, so later migrations are skipped and applied by
+		// the upgrade.
+		if !strings.HasSuffix(name, ".sql") || health != "" {
 			continue
 		}
 		if strings.HasSuffix(name, "_health_issues.sql") {
@@ -142,7 +145,7 @@ func TestUpgradeNamingSchemaToHealthIssues(t *testing.T) {
 	if err := upgraded.State.DB.QueryRowContext(ctx, "SELECT count(*) FROM bonnyread_atlas_revisions").Scan(&revisions); err != nil || revisions != len(versions) {
 		t.Fatalf("revisions %d (%v), want %d", revisions, err, len(versions))
 	}
-	if versions[len(versions)-1] != strings.TrimSuffix(health, "_health_issues.sql") {
-		t.Fatalf("health migration %s is not the newest of %v", health, versions)
+	if !slices.Contains(versions, strings.TrimSuffix(health, "_health_issues.sql")) {
+		t.Fatalf("health migration %s is not among %v", health, versions)
 	}
 }

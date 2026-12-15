@@ -41,6 +41,7 @@ type identityHarness struct {
 	// under the process-local sign-in admission limit.
 	rotatePeers bool
 	requests    int
+	config      Config
 }
 
 func openIdentityApp(t *testing.T, mutate func(*Config)) *identityHarness {
@@ -66,22 +67,37 @@ func openIdentityApp(t *testing.T, mutate func(*Config)) *identityHarness {
 	if mutate != nil {
 		mutate(&config)
 	}
-	core, err := Open(t.Context(), config)
+	h := &identityHarness{t: t, clock: time.Unix(1_900_000_000, 0), config: config}
+	h.open()
+	t.Cleanup(func() { _ = h.core.Close() })
+	return h
+}
+
+// open starts the app on the harness's state directory with the harness
+// clock; reopen closes it first, as a process restart does.
+func (h *identityHarness) open() {
+	h.t.Helper()
+	core, err := Open(h.t.Context(), h.config)
 	if err != nil {
-		t.Fatal(err)
+		h.t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = core.Close() })
-	h := &identityHarness{t: t, core: core, clock: time.Unix(1_900_000_000, 0)}
 	core.now = func() time.Time {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		return h.clock
 	}
-	h.handler, err = httpapi.New(core, identityOrigin)
-	if err != nil {
-		t.Fatal(err)
+	h.core = core
+	if h.handler, err = httpapi.New(core, identityOrigin); err != nil {
+		h.t.Fatal(err)
 	}
-	return h
+}
+
+func (h *identityHarness) reopen() {
+	h.t.Helper()
+	if err := h.core.Close(); err != nil {
+		h.t.Fatal(err)
+	}
+	h.open()
 }
 
 func (h *identityHarness) advance(d time.Duration) {
@@ -285,9 +301,12 @@ func TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes(t *testing.T) {
 		t.Fatalf("remaining recovery codes %d", remaining.Totp.RecoveryCodesRemaining)
 	}
 	// Five failures end the challenge, even for a correct code afterwards.
+	// Each wrong code also counts for login throttling (IAM-058), whose delay
+	// after the user's fifth failure is waited out between attempts.
 	challenge = step()
 	for range challengeAttempts {
 		h.expect(complete(challenge, "code", "000000"), 401, "invalid_credentials")
+		h.advance(20 * time.Second)
 	}
 	h.advance(totpPeriod * time.Second)
 	h.expect(complete(challenge, "code", h.code(secret, 1)), 401, "invalid_credentials")
@@ -313,6 +332,8 @@ func TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes(t *testing.T) {
 	h.expect(complete(step(), "recoveryCode", codes[1]), 401, "invalid_credentials")
 
 	// Loopback-only: TOTP is optional, so it can be disabled with a recovery code.
+	// The failures above throttle the user (IAM-058) until the window ends.
+	h.advance(throttleWindow)
 	h.expect(h.send("POST", "/api/v1/auth/totp/disable", `{"code":"000000"}`, cookieCredential(session)), 422, "validation_failed")
 	h.expect(h.send("POST", "/api/v1/auth/totp/disable", `{"recoveryCode":"`+fresh[0]+`"}`, cookieCredential(session)), 204, "")
 	h.expect(h.send("POST", "/api/v1/auth/login", loginBody("fixture-owner", identityPassword), credential{}), 204, "")

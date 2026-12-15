@@ -3,7 +3,7 @@ import { HealthPanel, healthEventTypes } from './health/health.svelte';
 import { Naming, namingEventTypes } from './naming.svelte';
 
 export const fixtureId = 'fixture:lantern-harbor';
-const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', ...namingEventTypes, ...healthEventTypes];
+const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', 'principal.changed', ...namingEventTypes, ...healthEventTypes];
 const pageSize = 100;
 const jobLimit = 12;
 

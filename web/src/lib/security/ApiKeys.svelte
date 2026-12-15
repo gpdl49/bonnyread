@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Schema } from '$lib/api';
   import { focusOnMount, type KeyDraft, type Security } from './security.svelte';
 
   let { security }: { security: Security } = $props();
@@ -13,6 +14,17 @@
 
   function time(value: string | null) {
     return value ? new Date(value).toLocaleString() : 'Never';
+  }
+
+  // IAM-053: warn about a key that expires within two weeks or has expired.
+  const warnDays = 14;
+  const day = 86_400_000;
+  function expiry(key: Schema['ApiKey']) {
+    if (key.revokedAt || !key.expiresAt) return { expired: false, warning: '' };
+    const left = new Date(key.expiresAt).getTime() - Date.now();
+    if (left <= 0) return { expired: true, warning: 'Expired' };
+    const days = Math.ceil(left / day);
+    return { expired: false, warning: days <= warnDays ? `Expires in ${days} day${days === 1 ? '' : 's'}` : '' };
   }
 
   function select(event: FocusEvent) {
@@ -41,10 +53,18 @@
   {#if security.keys.length}
     <ul class="records" aria-label="API keys">
       {#each security.keys as key (key.id)}
+        {@const expires = expiry(key)}
         <li class="record" data-key={key.id}>
           <div class="record-top">
             <strong>{key.name}</strong>
-            <span class="pill" data-tone={key.revokedAt ? 'warn' : 'good'}>{key.revokedAt ? 'Revoked' : 'Active'}</span>
+            {#if key.revokedAt}
+              <span class="pill" data-tone="warn">Revoked</span>
+            {:else if expires.expired}
+              <span class="pill" data-tone="warn">Expired</span>
+            {:else}
+              <span class="pill" data-tone="good">Active</span>
+              {#if expires.warning}<span class="pill" data-tone="warn">{expires.warning}</span>{/if}
+            {/if}
             <span class="subtle">Starts with <code>{key.hint}</code></span>
           </div>
           <dl class="facts">

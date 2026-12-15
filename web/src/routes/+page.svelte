@@ -5,8 +5,11 @@
   import HealthPanel from '$lib/health/HealthPanel.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import EnrolmentRequired from '$lib/security/EnrolmentRequired.svelte';
+  import AuditPanel from '$lib/security/AuditPanel.svelte';
   import SecuritySection from '$lib/security/SecuritySection.svelte';
   import TotpSignIn from '$lib/security/TotpSignIn.svelte';
+  import UsersPanel from '$lib/security/UsersPanel.svelte';
+  import { can } from '$lib/security/permissions';
   import { Security, SignIn } from '$lib/security/security.svelte';
   import type { Schema } from '$lib/api';
   import {
@@ -133,6 +136,8 @@
         <a href="#files">Library files</a>
         <a href="#jobs">Jobs</a>
         <a href="#security">Security</a>
+        {#if can(security.principal, 'user:read')}<a href="#users">Users</a>{/if}
+        {#if can(security.principal, 'audit:read')}<a href="#audit">Audit log</a>{/if}
         <a href="#naming" aria-current={view === 'naming' ? 'page' : undefined}>Naming</a>
       </nav>
       <div class="server">
@@ -526,6 +531,8 @@
           <SecuritySection {security} />
         </div>
       </div>
+      <UsersPanel {security} />
+      <AuditPanel {security} />
       {/if}
     </main>
   </div>
