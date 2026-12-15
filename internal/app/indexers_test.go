@@ -149,6 +149,16 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 		defer cancel()
 		_ = app.Stop(stop)
 	}()
+	// Operations run as the Owner's request principal (IAM-060).
+	login, err := app.Login(ctx, "test-owner", "synthetic indexer test password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal, err := app.Authenticate(ctx, httpapi.CredentialSession, login.Token)
+	if err != nil || !principal.Authenticated() {
+		t.Fatalf("session=%+v, %v", principal, err)
+	}
+	ctx = httpapi.WithPrincipal(ctx, principal)
 	execute := func(call httpapi.Call) httpapi.Reply {
 		t.Helper()
 		reply, err := app.Execute(ctx, call)
