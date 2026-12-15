@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -197,7 +199,9 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	if err != nil || row.LibraryPath != effect.Destination {
 		t.Fatalf("recovery changed the destination journal: %v, %v", row, err)
 	}
-	if entries, err := os.ReadDir(config.LibraryDir); err != nil || len(entries) != 1 || entries[0].Name() != filepath.Dir(effect.Destination) {
+	entries, err := os.ReadDir(config.LibraryDir)
+	entries = slices.DeleteFunc(entries, func(entry fs.DirEntry) bool { return entry.Name() == placement.RootMarker })
+	if err != nil || len(entries) != 1 || entries[0].Name() != filepath.Dir(effect.Destination) {
 		t.Fatalf("unexpected library directories after recovery: %v, %v", entries, err)
 	}
 	files, err := restored.store.Catalog.MediaFile.Query().All(ctx)

@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
@@ -22,6 +23,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -51,6 +54,10 @@ type Client struct {
 	NamingScheme *NamingSchemeClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// RootFolder is the client for interacting with the RootFolder builders.
+	RootFolder *RootFolderClient
+	// RootFolderBootstrap is the client for interacting with the RootFolderBootstrap builders.
+	RootFolderBootstrap *RootFolderBootstrapClient
 	// Search is the client for interacting with the Search builders.
 	Search *SearchClient
 	// Server is the client for interacting with the Server builders.
@@ -78,6 +85,8 @@ func (c *Client) init() {
 	c.NamingAssignment = NewNamingAssignmentClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.Operation = NewOperationClient(c.config)
+	c.RootFolder = NewRootFolderClient(c.config)
+	c.RootFolderBootstrap = NewRootFolderBootstrapClient(c.config)
 	c.Search = NewSearchClient(c.config)
 	c.Server = NewServerClient(c.config)
 	c.Session = NewSessionClient(c.config)
@@ -172,20 +181,22 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:              ctx,
-		config:           cfg,
-		Download:         NewDownloadClient(cfg),
-		Event:            NewEventClient(cfg),
-		ExtraFile:        NewExtraFileClient(cfg),
-		MediaFile:        NewMediaFileClient(cfg),
-		Movie:            NewMovieClient(cfg),
-		NamingAssignment: NewNamingAssignmentClient(cfg),
-		NamingScheme:     NewNamingSchemeClient(cfg),
-		Operation:        NewOperationClient(cfg),
-		Search:           NewSearchClient(cfg),
-		Server:           NewServerClient(cfg),
-		Session:          NewSessionClient(cfg),
-		Subject:          NewSubjectClient(cfg),
+		ctx:                 ctx,
+		config:              cfg,
+		Download:            NewDownloadClient(cfg),
+		Event:               NewEventClient(cfg),
+		ExtraFile:           NewExtraFileClient(cfg),
+		MediaFile:           NewMediaFileClient(cfg),
+		Movie:               NewMovieClient(cfg),
+		NamingAssignment:    NewNamingAssignmentClient(cfg),
+		NamingScheme:        NewNamingSchemeClient(cfg),
+		Operation:           NewOperationClient(cfg),
+		RootFolder:          NewRootFolderClient(cfg),
+		RootFolderBootstrap: NewRootFolderBootstrapClient(cfg),
+		Search:              NewSearchClient(cfg),
+		Server:              NewServerClient(cfg),
+		Session:             NewSessionClient(cfg),
+		Subject:             NewSubjectClient(cfg),
 	}, nil
 }
 
@@ -203,20 +214,22 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:              ctx,
-		config:           cfg,
-		Download:         NewDownloadClient(cfg),
-		Event:            NewEventClient(cfg),
-		ExtraFile:        NewExtraFileClient(cfg),
-		MediaFile:        NewMediaFileClient(cfg),
-		Movie:            NewMovieClient(cfg),
-		NamingAssignment: NewNamingAssignmentClient(cfg),
-		NamingScheme:     NewNamingSchemeClient(cfg),
-		Operation:        NewOperationClient(cfg),
-		Search:           NewSearchClient(cfg),
-		Server:           NewServerClient(cfg),
-		Session:          NewSessionClient(cfg),
-		Subject:          NewSubjectClient(cfg),
+		ctx:                 ctx,
+		config:              cfg,
+		Download:            NewDownloadClient(cfg),
+		Event:               NewEventClient(cfg),
+		ExtraFile:           NewExtraFileClient(cfg),
+		MediaFile:           NewMediaFileClient(cfg),
+		Movie:               NewMovieClient(cfg),
+		NamingAssignment:    NewNamingAssignmentClient(cfg),
+		NamingScheme:        NewNamingSchemeClient(cfg),
+		Operation:           NewOperationClient(cfg),
+		RootFolder:          NewRootFolderClient(cfg),
+		RootFolderBootstrap: NewRootFolderBootstrapClient(cfg),
+		Search:              NewSearchClient(cfg),
+		Server:              NewServerClient(cfg),
+		Session:             NewSessionClient(cfg),
+		Subject:             NewSubjectClient(cfg),
 	}, nil
 }
 
@@ -247,7 +260,8 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Download, c.Event, c.ExtraFile, c.MediaFile, c.Movie, c.NamingAssignment,
-		c.NamingScheme, c.Operation, c.Search, c.Server, c.Session, c.Subject,
+		c.NamingScheme, c.Operation, c.RootFolder, c.RootFolderBootstrap, c.Search,
+		c.Server, c.Session, c.Subject,
 	} {
 		n.Use(hooks...)
 	}
@@ -258,7 +272,8 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Download, c.Event, c.ExtraFile, c.MediaFile, c.Movie, c.NamingAssignment,
-		c.NamingScheme, c.Operation, c.Search, c.Server, c.Session, c.Subject,
+		c.NamingScheme, c.Operation, c.RootFolder, c.RootFolderBootstrap, c.Search,
+		c.Server, c.Session, c.Subject,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -283,6 +298,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.NamingScheme.mutate(ctx, m)
 	case *OperationMutation:
 		return c.Operation.mutate(ctx, m)
+	case *RootFolderMutation:
+		return c.RootFolder.mutate(ctx, m)
+	case *RootFolderBootstrapMutation:
+		return c.RootFolderBootstrap.mutate(ctx, m)
 	case *SearchMutation:
 		return c.Search.mutate(ctx, m)
 	case *ServerMutation:
@@ -1360,6 +1379,288 @@ func (c *OperationClient) mutate(ctx context.Context, m *OperationMutation) (Val
 	}
 }
 
+// RootFolderClient is a client for the RootFolder schema.
+type RootFolderClient struct {
+	config
+}
+
+// NewRootFolderClient returns a client for the RootFolder from the given config.
+func NewRootFolderClient(c config) *RootFolderClient {
+	return &RootFolderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `rootfolder.Hooks(f(g(h())))`.
+func (c *RootFolderClient) Use(hooks ...Hook) {
+	c.hooks.RootFolder = append(c.hooks.RootFolder, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `rootfolder.Intercept(f(g(h())))`.
+func (c *RootFolderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RootFolder = append(c.inters.RootFolder, interceptors...)
+}
+
+// Create returns a builder for creating a RootFolder entity.
+func (c *RootFolderClient) Create() *RootFolderCreate {
+	mutation := newRootFolderMutation(c.config, OpCreate)
+	return &RootFolderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RootFolder entities.
+func (c *RootFolderClient) CreateBulk(builders ...*RootFolderCreate) *RootFolderCreateBulk {
+	return &RootFolderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RootFolderClient) MapCreateBulk(slice any, setFunc func(*RootFolderCreate, int)) *RootFolderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RootFolderCreateBulk{err: fmt.Errorf("calling to RootFolderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RootFolderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RootFolderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RootFolder.
+func (c *RootFolderClient) Update() *RootFolderUpdate {
+	mutation := newRootFolderMutation(c.config, OpUpdate)
+	return &RootFolderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RootFolderClient) UpdateOne(_m *RootFolder) *RootFolderUpdateOne {
+	mutation := newRootFolderMutation(c.config, OpUpdateOne, withRootFolder(_m))
+	return &RootFolderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RootFolderClient) UpdateOneID(id string) *RootFolderUpdateOne {
+	mutation := newRootFolderMutation(c.config, OpUpdateOne, withRootFolderID(id))
+	return &RootFolderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RootFolder.
+func (c *RootFolderClient) Delete() *RootFolderDelete {
+	mutation := newRootFolderMutation(c.config, OpDelete)
+	return &RootFolderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RootFolderClient) DeleteOne(_m *RootFolder) *RootFolderDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RootFolderClient) DeleteOneID(id string) *RootFolderDeleteOne {
+	builder := c.Delete().Where(rootfolder.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RootFolderDeleteOne{builder}
+}
+
+// Query returns a query builder for RootFolder.
+func (c *RootFolderClient) Query() *RootFolderQuery {
+	return &RootFolderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRootFolder},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RootFolder entity by its id.
+func (c *RootFolderClient) Get(ctx context.Context, id string) (*RootFolder, error) {
+	return c.Query().Where(rootfolder.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RootFolderClient) GetX(ctx context.Context, id string) *RootFolder {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDefaultNamingScheme queries the default_naming_scheme edge of a RootFolder.
+func (c *RootFolderClient) QueryDefaultNamingScheme(_m *RootFolder) *NamingSchemeQuery {
+	query := (&NamingSchemeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(rootfolder.Table, rootfolder.FieldID, id),
+			sqlgraph.To(namingscheme.Table, namingscheme.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, rootfolder.DefaultNamingSchemeTable, rootfolder.DefaultNamingSchemeColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *RootFolderClient) Hooks() []Hook {
+	return c.hooks.RootFolder
+}
+
+// Interceptors returns the client interceptors.
+func (c *RootFolderClient) Interceptors() []Interceptor {
+	return c.inters.RootFolder
+}
+
+func (c *RootFolderClient) mutate(ctx context.Context, m *RootFolderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RootFolderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RootFolderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RootFolderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RootFolderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RootFolder mutation op: %q", m.Op())
+	}
+}
+
+// RootFolderBootstrapClient is a client for the RootFolderBootstrap schema.
+type RootFolderBootstrapClient struct {
+	config
+}
+
+// NewRootFolderBootstrapClient returns a client for the RootFolderBootstrap from the given config.
+func NewRootFolderBootstrapClient(c config) *RootFolderBootstrapClient {
+	return &RootFolderBootstrapClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `rootfolderbootstrap.Hooks(f(g(h())))`.
+func (c *RootFolderBootstrapClient) Use(hooks ...Hook) {
+	c.hooks.RootFolderBootstrap = append(c.hooks.RootFolderBootstrap, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `rootfolderbootstrap.Intercept(f(g(h())))`.
+func (c *RootFolderBootstrapClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RootFolderBootstrap = append(c.inters.RootFolderBootstrap, interceptors...)
+}
+
+// Create returns a builder for creating a RootFolderBootstrap entity.
+func (c *RootFolderBootstrapClient) Create() *RootFolderBootstrapCreate {
+	mutation := newRootFolderBootstrapMutation(c.config, OpCreate)
+	return &RootFolderBootstrapCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RootFolderBootstrap entities.
+func (c *RootFolderBootstrapClient) CreateBulk(builders ...*RootFolderBootstrapCreate) *RootFolderBootstrapCreateBulk {
+	return &RootFolderBootstrapCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RootFolderBootstrapClient) MapCreateBulk(slice any, setFunc func(*RootFolderBootstrapCreate, int)) *RootFolderBootstrapCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RootFolderBootstrapCreateBulk{err: fmt.Errorf("calling to RootFolderBootstrapClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RootFolderBootstrapCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RootFolderBootstrapCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RootFolderBootstrap.
+func (c *RootFolderBootstrapClient) Update() *RootFolderBootstrapUpdate {
+	mutation := newRootFolderBootstrapMutation(c.config, OpUpdate)
+	return &RootFolderBootstrapUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RootFolderBootstrapClient) UpdateOne(_m *RootFolderBootstrap) *RootFolderBootstrapUpdateOne {
+	mutation := newRootFolderBootstrapMutation(c.config, OpUpdateOne, withRootFolderBootstrap(_m))
+	return &RootFolderBootstrapUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RootFolderBootstrapClient) UpdateOneID(id int) *RootFolderBootstrapUpdateOne {
+	mutation := newRootFolderBootstrapMutation(c.config, OpUpdateOne, withRootFolderBootstrapID(id))
+	return &RootFolderBootstrapUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RootFolderBootstrap.
+func (c *RootFolderBootstrapClient) Delete() *RootFolderBootstrapDelete {
+	mutation := newRootFolderBootstrapMutation(c.config, OpDelete)
+	return &RootFolderBootstrapDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RootFolderBootstrapClient) DeleteOne(_m *RootFolderBootstrap) *RootFolderBootstrapDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RootFolderBootstrapClient) DeleteOneID(id int) *RootFolderBootstrapDeleteOne {
+	builder := c.Delete().Where(rootfolderbootstrap.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RootFolderBootstrapDeleteOne{builder}
+}
+
+// Query returns a query builder for RootFolderBootstrap.
+func (c *RootFolderBootstrapClient) Query() *RootFolderBootstrapQuery {
+	return &RootFolderBootstrapQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRootFolderBootstrap},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RootFolderBootstrap entity by its id.
+func (c *RootFolderBootstrapClient) Get(ctx context.Context, id int) (*RootFolderBootstrap, error) {
+	return c.Query().Where(rootfolderbootstrap.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RootFolderBootstrapClient) GetX(ctx context.Context, id int) *RootFolderBootstrap {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *RootFolderBootstrapClient) Hooks() []Hook {
+	return c.hooks.RootFolderBootstrap
+}
+
+// Interceptors returns the client interceptors.
+func (c *RootFolderBootstrapClient) Interceptors() []Interceptor {
+	return c.inters.RootFolderBootstrap
+}
+
+func (c *RootFolderBootstrapClient) mutate(ctx context.Context, m *RootFolderBootstrapMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RootFolderBootstrapCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RootFolderBootstrapUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RootFolderBootstrapUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RootFolderBootstrapDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RootFolderBootstrap mutation op: %q", m.Op())
+	}
+}
+
 // SearchClient is a client for the Search schema.
 type SearchClient struct {
 	config
@@ -1896,11 +2197,13 @@ func (c *SubjectClient) mutate(ctx context.Context, m *SubjectMutation) (Value, 
 type (
 	hooks struct {
 		Download, Event, ExtraFile, MediaFile, Movie, NamingAssignment, NamingScheme,
-		Operation, Search, Server, Session, Subject []ent.Hook
+		Operation, RootFolder, RootFolderBootstrap, Search, Server, Session,
+		Subject []ent.Hook
 	}
 	inters struct {
 		Download, Event, ExtraFile, MediaFile, Movie, NamingAssignment, NamingScheme,
-		Operation, Search, Server, Session, Subject []ent.Interceptor
+		Operation, RootFolder, RootFolderBootstrap, Search, Server, Session,
+		Subject []ent.Interceptor
 	}
 )
 

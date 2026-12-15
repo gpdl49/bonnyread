@@ -26,11 +26,22 @@ type renamePlanEntry = struct {
 }
 
 func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
+	var library *ent.RootFolder
 	plan := gen.RenamePlan{Entries: []renamePlanEntry{}}
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		scheme, err := ResolveMovieScheme(ctx, tx)
-		if err != nil {
+		libraryRow, err := defaultMovieRoot(ctx, tx.Catalog)
+		if err != nil && !ent.IsNotFound(err) {
 			return err
+		}
+		library = libraryRow
+		scheme := builtinMovieScheme()
+		if library != nil {
+			scheme, err = movieRootScheme(ctx, tx.Catalog, library)
+			if err != nil {
+				return err
+			}
 		}
 		plan.SchemeId = scheme.Id
 		files, err := tx.Catalog.MediaFile.Query().Order(ent.Asc(mediafile.FieldPath, mediafile.FieldID)).All(ctx)
@@ -65,9 +76,9 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 			entry := renamePlanEntry{MediaFileId: file.ID, MovieId: file.MovieID, CurrentPath: filepath.ToSlash(file.Path)}
 			movie := movieByID[file.MovieID]
 			switch {
-			case file.RootID != "" || file.Source == mediafile.SourceLibraryImport || movie != nil && movie.SlotPath != "":
+			case file.Source == mediafile.SourceLibraryImport || movie != nil && movie.SlotPath != "":
 				blockRename(&entry, gen.AdoptedReadOnly)
-			case invalidScheme || movie == nil:
+			case invalidScheme || movie == nil || library == nil:
 				blockRename(&entry, gen.InvalidScheme)
 			default:
 				name, release := filepath.Base(file.Path), ""
@@ -109,9 +120,9 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 			continue
 		}
 		if root == nil {
-			root, err = os.OpenRoot(app.libraryDir)
-			if err != nil {
-				return gen.RenamePlan{}, err
+			root, err = placement.OpenLibrary(library.Path)
+			if err != nil || placement.VerifyMarker(root, library.Marker) != nil {
+				return gen.RenamePlan{}, problem(503, "source_unavailable", "The movie import root is unavailable.")
 			}
 		}
 		collision, err := renameDiskCollision(ctx, root.FS(), directories, *entry)

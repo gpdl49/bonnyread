@@ -18,7 +18,10 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/google/uuid"
 	"golang.org/x/sys/unix"
+
+	"github.com/gpdl49/bonnyread/internal/placement"
 )
 
 type inode struct {
@@ -32,9 +35,11 @@ func identity(info fs.FileInfo) inode {
 }
 
 type directory struct {
-	path string
-	id   string
-	key  inode
+	path           string
+	id             string
+	key            inode
+	marker         uuid.UUID
+	legacyUnmarked bool
 }
 
 type Library struct {
@@ -85,8 +90,7 @@ func Open(ctx context.Context, roots []string, protected ...string) (*Library, e
 				return nil, errAlias
 			}
 		}
-		digest := sha256.Sum256([]byte(path))
-		lib.roots = append(lib.roots, directory{path: path, id: fmt.Sprintf("%x", digest[:16]), key: identity(info)})
+		lib.roots = append(lib.roots, directory{path: path, id: LegacyRootID(path), key: identity(info)})
 	}
 
 	// Check both directions. A bind-mounted subtree may have a disjoint
@@ -114,6 +118,53 @@ func Open(ctx context.Context, roots []string, protected ...string) (*Library, e
 		}
 	}
 	return lib, nil
+}
+
+// LegacyRootID matches the ID persisted with adoptions before RootFolder.
+func LegacyRootID(path string) string {
+	digest := sha256.Sum256([]byte(path))
+	return fmt.Sprintf("%x", digest[:16])
+}
+
+type RegisteredRoot struct {
+	Path, ID       string
+	Marker         uuid.UUID
+	LegacyUnmarked bool
+}
+
+// WithRegisteredRoots uses catalog IDs and mount markers for scans. Keep the
+// original inode pin for a legacy unmarked root across configuration changes.
+func (lib *Library) WithRegisteredRoots(roots []RegisteredRoot, protected []string) *Library {
+	next := &Library{protected: protected}
+	for _, root := range roots {
+		configured := directory{path: root.Path, id: root.ID, marker: root.Marker, legacyUnmarked: root.LegacyUnmarked}
+		if root.LegacyUnmarked {
+			if info, err := os.Lstat(root.Path); err == nil && info.IsDir() {
+				configured.key = identity(info)
+			}
+			if lib != nil {
+				for _, prior := range lib.roots {
+					if prior.id == root.ID && prior.path == root.Path {
+						configured.key = prior.key
+						break
+					}
+				}
+			}
+		}
+		next.roots = append(next.roots, configured)
+	}
+	return next
+}
+
+func (configured directory) checkMarker(root *os.Root) error {
+	if configured.marker == uuid.Nil {
+		return nil
+	}
+	err := placement.VerifyMarker(root, configured.marker)
+	if configured.legacyUnmarked && errors.Is(err, placement.ErrRootMarkerMissing) {
+		return nil
+	}
+	return err
 }
 
 func overlaps(a, b string) bool {
@@ -155,7 +206,7 @@ func (configured directory) open() (*os.Root, error) {
 		return nil, err
 	}
 	info, err := root.Stat(".")
-	if err != nil || identity(info) != configured.key {
+	if err != nil || (configured.marker == uuid.Nil || configured.legacyUnmarked) && identity(info) != configured.key {
 		root.Close()
 		return nil, errors.New("adoption root is unavailable or changed")
 	}

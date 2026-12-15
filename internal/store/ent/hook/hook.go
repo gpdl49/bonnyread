@@ -105,6 +105,30 @@ func (f OperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OperationMutation", m)
 }
 
+// The RootFolderFunc type is an adapter to allow the use of ordinary
+// function as RootFolder mutator.
+type RootFolderFunc func(context.Context, *ent.RootFolderMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RootFolderFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RootFolderMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RootFolderMutation", m)
+}
+
+// The RootFolderBootstrapFunc type is an adapter to allow the use of ordinary
+// function as RootFolderBootstrap mutator.
+type RootFolderBootstrapFunc func(context.Context, *ent.RootFolderBootstrapMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RootFolderBootstrapFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RootFolderBootstrapMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RootFolderBootstrapMutation", m)
+}
+
 // The SearchFunc type is an adapter to allow the use of ordinary
 // function as Search mutator.
 type SearchFunc func(context.Context, *ent.SearchMutation) (ent.Value, error)
