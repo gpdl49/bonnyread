@@ -21,7 +21,7 @@ Upstream results are compared with `…` read as `...` (see "Ellipsis" below).
 | Req | Status | Notes |
 |---|---|---|
 | IMP-059 one pure engine | Met for movies | `Render(template, Context)`. `Context` adds the slot, options and the extension to the spec's signature. |
-| IMP-060 grammar | Extended | See "Grammar". Fuzzed (`FuzzRender`); Radarr's suite ported, Sonarr's is not. |
+| IMP-060 grammar | Extended | See "Grammar". Fuzzed (`FuzzRender`); Radarr's suite ported, Sonarr TV coverage is recorded below. |
 | IMP-061 rendering | Met with the changes below | |
 | IMP-062 colon modes | Met | All six. Radarr has no `custom`; `ValidateOptions` bounds it. |
 | IMP-063 range styles | Not applicable to movies | |
@@ -162,3 +162,34 @@ concurrently with publication. Adopted slots remain read-only.
   the UI (IMP-068).
 - Add the other kinds and qualify them against their upstream tests (IMP-063,
   IMP-064).
+
+## TV naming and the Sonarr conformance lane
+
+The shared renderer selects the TV token set when `Context.TV` is present.
+`RenderTVFile` selects the standard, daily or anime format from the canonical
+episode order. `RenderTVPath` adds the series folder and, when enabled by the
+caller, the season or specials folder. `ValidateTV` applies the TV slot rules.
+Episode dates are provider calendar dates. Numbering and folder placement
+use the first canonical season, including for files that span seasons.
+
+`tv_test.go` contains Bonnyread-authored TV cases that run without a fixture
+fetch. The `sonarr-naming` CI job verifies and projects the pinned `FileNameBuilderTests`
+directory plus `BuildFilePathFixture`, `CleanFilenameFixture`, `GetSeasonFolderFixture`
+and `GetSeriesFolderFixture`. It checks the pin, every source hash and the
+373-case inventory before it runs the Go test. The job's diagnostics contain
+test identifiers and counts. The job removes its fixture directory after use.
+
+For a local run, execute `./scripts/fetch-sonarr-naming` and set
+`BONNYREAD_SONARR_NAMING_CASES` to the printed JSON path when running
+`go test -count=1 -run '^TestSonarrUpstream$' -v ./internal/naming`. The fetcher
+can reuse a checkout containing the pin with `--source`. Remove the printed
+path's temporary directory after running the test. Ordinary offline runs
+report a single suite skip when the environment variable is absent.
+
+The [pending inventory](../../scripts/sonarr-naming-pending.json) lists each
+pending assertion by source method and, for parameterized methods, its one-based
+source order. Those entries include unsupported adapter behavior and deliberate
+grammar or cleanup differences. Sonarr marks
+`FileNameBuilderFixture.should_remove_duplicate_non_word_characters` with NUnit
+`Ignore`; it is counted as the upstream skip. Matching the runnable subset is
+local conformance evidence. The remainder is part of the full IMP-060 TV gate.

@@ -13,6 +13,7 @@ const separators = " .-_"
 // piece is one literal or one rendered token of a component.
 type piece struct {
 	prefix, value, suffix string
+	firstTitle, lastTitle string
 	// token is the template text of a truncatable token, or empty.
 	token string
 	// required is set for a Required token.
@@ -29,7 +30,7 @@ func (p piece) String() string {
 	return p.prefix + p.value + p.suffix
 }
 
-// Render renders a movie template to a root-relative path. See the package
+// Render renders a template to a root-relative path. See the package
 // documentation for the contract. A slot other than SlotContainerFolder is
 // rendered as SlotFile.
 func Render(template string, ctx Context) (string, []Warning) {
@@ -50,8 +51,16 @@ func Render(template string, ctx Context) (string, []Warning) {
 			tokens++
 		}
 	}
-	if tokens > 1 {
+	if tokens > 1 && ctx.TV == nil {
 		ctx.Movie.OriginalFilename = ""
+	}
+
+	if ctx.TV != nil {
+		tv := orderedTV(*ctx.TV)
+		ctx.TV = &tv
+		if !isContainer(ctx.Slot) {
+			expandTVGroups(template, segments, tv, ctx.Options.RangeStyle)
+		}
 	}
 
 	components := [][]piece{nil}
@@ -75,7 +84,7 @@ func Render(template string, ctx Context) (string, []Warning) {
 			p.value = seg.text
 		case segToken:
 			p = renderToken(seg, ctx, func(code Code) { warn(code, index, seg.text) })
-			if def := lookup(seg.name); def != nil && def.Required {
+			if def := lookupToken(seg.name, ctx.TV != nil); def != nil && def.Required {
 				required[index] = true
 			}
 		}
@@ -84,7 +93,7 @@ func Render(template string, ctx Context) (string, []Warning) {
 
 	extension := ""
 	invalidExtension := false
-	if ctx.Slot != SlotContainerFolder && ctx.Extension != "" {
+	if !isContainer(ctx.Slot) && ctx.Extension != "" {
 		if validExtension(ctx.Extension) {
 			extension = ctx.Extension
 		} else {
@@ -140,6 +149,17 @@ func Render(template string, ctx Context) (string, []Warning) {
 			}
 		}
 		escape()
+		for i := range pieces {
+			p := &pieces[i]
+			if len(name) <= limit || p.firstTitle == "" {
+				continue
+			}
+			p.value = shortenEpisodeTitle(p.firstTitle, p.lastTitle, len(p.value)-(len(name)-limit), true)
+			warn(CodeTokenShortened, index, p.token)
+			p.token = ""
+			name = cleanPieces(pieces)
+			escape()
+		}
 		if len(name) > limit {
 			if longest := longestTruncatable(pieces); longest >= 0 {
 				pieces[longest].value = cutBytes(pieces[longest].value, len(pieces[longest].value)-(len(name)-limit))
@@ -170,7 +190,7 @@ func Render(template string, ctx Context) (string, []Warning) {
 			warn(CodeEmptyComponent, index, "")
 			// Dropping the last component of a file template would turn
 			// the folder name into the file name.
-			failed = failed || required[index] || index == len(components)-1 && ctx.Slot != SlotContainerFolder
+			failed = failed || required[index] || index == len(components)-1 && !isContainer(ctx.Slot)
 			continue
 		}
 		if index == last {
@@ -190,12 +210,12 @@ func Render(template string, ctx Context) (string, []Warning) {
 }
 
 func renderToken(seg segment, ctx Context, warn func(Code)) piece {
-	def := lookup(seg.name)
+	def := lookupToken(seg.name, ctx.TV != nil)
 	if def == nil {
 		warn(CodeUnknownToken)
 		return piece{value: sanitize(seg.wrapper+seg.text, ctx.Options), literal: true}
 	}
-	if def.Scope == ScopeFile && ctx.Slot == SlotContainerFolder {
+	if !allowsScope(ctx.Slot, def.Scope) {
 		warn(CodeFileTokenInContainer)
 		return piece{}
 	}
@@ -206,37 +226,60 @@ func renderToken(seg segment, ctx Context, warn func(Code)) piece {
 		warn(CodeInvalidArgs)
 		args = tokenArgs{}
 	}
-	value := def.value(ctx.Movie, args.filter)
-	if ctx.preserveMovieSpelling {
-		return piece{prefix: seg.prefix, value: value, suffix: seg.suffix}
+	var value, first, last string
+	if def.episodeTitle != nil {
+		titles, join := def.episodeTitle(ctx.TV.Episodes)
+		if len(titles) != 0 {
+			first = strings.TrimSpace(stripControl(titles[0]))
+			if len(titles) > 1 {
+				last = strings.TrimSpace(stripControl(titles[len(titles)-1]))
+			}
+			value = strings.TrimSpace(stripControl(strings.Join(titles, join)))
+			if args.truncate > 0 && utf8.RuneCountInString(value) > args.truncate {
+				value = shortenEpisodeTitle(first, last, args.truncate, false)
+			} else {
+				value = applyArgs(value, args)
+			}
+			for _, title := range []*string{&first, &last} {
+				*title = formatTokenValue(*title, seg.name, ctx.Options)
+			}
+		}
+	} else {
+		value = def.value(ctx, args)
+		if ctx.preserveMovieSpelling {
+			return piece{prefix: seg.prefix, value: value, suffix: seg.suffix}
+		}
+		value = applyArgs(strings.TrimSpace(stripControl(value)), args)
 	}
-	value = strings.TrimSpace(stripControl(value))
-	value = applyArgs(value, args)
-	switch nameCase(seg.name) {
-	case caseLower:
-		value = strings.ToLower(value)
-	case caseUpper:
-		value = strings.ToUpper(value)
-	}
-	if sep := nameSeparator(seg.name); sep != 0 && sep != ' ' {
-		value = strings.ReplaceAll(value, " ", string(sep))
-	}
-	// Sanitising comes after the separator, as in Radarr: "{Movie.Title}" on
-	// "CSI: Vegas" is "CSI-.Vegas".
-	value = sanitize(value, ctx.Options)
+	value = formatTokenValue(value, seg.name, ctx.Options)
 	if strings.TrimSpace(value) == "" {
 		if def.Required {
 			warn(CodeMissingValue)
 		}
 		return piece{}
 	}
-	p := piece{prefix: seg.prefix, value: value, suffix: seg.suffix, required: def.Required}
+	p := piece{prefix: seg.prefix, value: value, suffix: seg.suffix, required: def.Required,
+		firstTitle: first, lastTitle: last}
 	// A wrapper is an affix: it disappears with an empty value.
 	p.prefix = seg.wrapper + p.prefix
 	if def.Truncatable {
 		p.token = seg.text
 	}
 	return p
+}
+
+func formatTokenValue(value, name string, options Options) string {
+	switch nameCase(name) {
+	case caseLower:
+		value = strings.ToLower(value)
+	case caseUpper:
+		value = strings.ToUpper(value)
+	}
+	if sep := nameSeparator(name); sep != 0 && sep != ' ' {
+		value = strings.ReplaceAll(value, " ", string(sep))
+	}
+	// Sanitising comes after the separator, as in Radarr.
+	return sanitize(value, options)
 }
 
 // cleanPieces joins and cleans the pieces of one component.

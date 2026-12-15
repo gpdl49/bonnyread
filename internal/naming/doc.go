@@ -1,7 +1,8 @@
 // Package naming is Bonnyread's single naming engine (IMP-059 to IMP-066,
 // design/import.md §3.4). RenderBuiltInMovie supplies the built-in scheme for
-// movie import. SPEC.md in this directory records its legacy spelling rules
-// and the renderer's relationship to the spec and Radarr.
+// movie import. RenderTVFile and RenderTVPath select a TV template from
+// series type and canonical episode order. SPEC.md records the package's
+// relationship to the naming specs and the upstream suites.
 //
 // Render, Validate and ValidateOptions are pure: they read only their
 // arguments, touch no filesystem, clock or global state, and return the same
@@ -122,7 +123,8 @@
 // MediaInfo language tokens render "[EN+DE]", brackets included, and take
 // ":EN+DE" (keep, in that order) and ":-EN-DE" (drop); AudioLanguages is empty
 // when English is the only language. MediaInfo tokens are empty when
-// Movie.MediaInfo is nil.
+// Movie.MediaInfo is nil. TVTokens lists the series and episode tokens plus
+// common file and ID tokens. Render reads them when Context.TV is set.
 //
 // # Validation
 //
@@ -133,7 +135,8 @@
 // CleanTitle, CleanTitleThe, OriginalTitle or CleanOriginalTitle) in a
 // container template and, in a file template, a title token and the year, or
 // the original release title or file name. Characters Render will replace in
-// literal text, and "\" used as a separator, are warnings.
+// literal text, and "\" used as a separator, are warnings. ValidateTV checks
+// the corresponding TV rules, including file identity and season folders.
 //
 // # Warnings
 //

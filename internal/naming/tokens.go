@@ -10,17 +10,21 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-func text(get func(Movie) string) func(Movie, string) string {
-	return func(m Movie, _ string) string { return get(m) }
+func movieText(get func(Movie) string) func(Context, tokenArgs) string {
+	return func(ctx Context, _ tokenArgs) string { return get(ctx.Movie) }
 }
 
-func mediaInfo(get func(MediaInfo) string) func(Movie, string) string {
-	return func(m Movie, _ string) string {
-		if m.MediaInfo == nil {
+func fileValue(get func(EpisodeFile) string) func(Context, tokenArgs) string {
+	return func(ctx Context, _ tokenArgs) string { return get(ctx.file()) }
+}
+
+func mediaInfo(get func(MediaInfo) string) func(Context, tokenArgs) string {
+	return fileValue(func(file EpisodeFile) string {
+		if file.MediaInfo == nil {
 			return ""
 		}
-		return get(*m.MediaInfo)
-	}
+		return get(*file.MediaInfo)
+	})
 }
 
 // title is a movie title token. transform gets the title or, for an argument
@@ -28,7 +32,7 @@ func mediaInfo(get func(MediaInfo) string) func(Movie, string) string {
 func title(name string, transform func(string) string) TokenDef {
 	return TokenDef{Name: name, Scope: ScopeContainer, Kind: KindText, Args: ArgTitle,
 		Truncatable: true, Required: true, Identity: true,
-		value: func(m Movie, arg string) string { return transform(translated(m, arg)) }}
+		value: func(ctx Context, args tokenArgs) string { return transform(translated(ctx.Movie, args.filter)) }}
 }
 
 func translated(m Movie, arg string) string {
@@ -44,60 +48,83 @@ func translated(m Movie, arg string) string {
 
 func optionalTitle(name string, identity bool, get func(Movie) string) TokenDef {
 	return TokenDef{Name: name, Scope: ScopeContainer, Kind: KindText, Args: ArgTruncate,
-		Truncatable: true, Identity: identity, value: text(get)}
+		Truncatable: true, Identity: identity, value: movieText(get)}
 }
 
-func fileText(name string, args ArgSpec, value func(Movie, string) string) TokenDef {
+func fileText(name string, args ArgSpec, value func(Context, tokenArgs) string) TokenDef {
 	return TokenDef{Name: name, Scope: ScopeFile, Kind: KindText, Args: args, value: value}
 }
 
-// movieTokens is the movie TokenSet: Radarr's tokens (docs/analysis/radarr.md
-// §3.6) with the semantics of its FileNameBuilder, except translations.
-var movieTokens = []TokenDef{
+// The movie folder and file tokens follow Radarr's FileNameBuilder, with
+// translation arguments on the title forms.
+var movieFolderTokens = []TokenDef{
 	title("Movie Title", func(title string) string { return title }),
 	title("Movie TitleThe", titleThe),
 	title("Movie CleanTitle", cleanTitle),
 	title("Movie CleanTitleThe", cleanTitleThe),
 	{Name: "Movie TitleFirstCharacter", Scope: ScopeContainer, Kind: KindText, Args: ArgLanguage,
-		value: func(m Movie, arg string) string { return firstCharacter(titleThe(translated(m, arg))) }},
+		value: func(ctx Context, args tokenArgs) string {
+			return firstCharacter(titleThe(translated(ctx.Movie, args.filter)))
+		}},
 	optionalTitle("Movie OriginalTitle", true, func(m Movie) string { return m.OriginalTitle }),
 	optionalTitle("Movie CleanOriginalTitle", true, func(m Movie) string { return cleanTitle(m.OriginalTitle) }),
 	optionalTitle("Movie Collection", false, func(m Movie) string { return m.Collection }),
 	optionalTitle("Movie CollectionThe", false, func(m Movie) string { return titleThe(m.Collection) }),
 	optionalTitle("Movie CleanCollectionThe", false, func(m Movie) string { return cleanTitleThe(m.Collection) }),
 	{Name: "Movie Certification", Scope: ScopeContainer, Kind: KindText, Args: ArgNone,
-		value: text(func(m Movie) string { return m.Certification })},
+		value: movieText(func(m Movie) string { return m.Certification })},
 	{Name: "Release Year", Scope: ScopeContainer, Kind: KindNumber, Args: ArgPad,
-		value: text(func(m Movie) string { return positive(m.Year) })},
-	{Name: "ImdbId", Scope: ScopeContainer, Kind: KindText, Args: ArgNone,
-		value: text(func(m Movie) string { return m.IMDbID })},
-	{Name: "TmdbId", Scope: ScopeContainer, Kind: KindNumber, Args: ArgPad,
-		value: text(func(m Movie) string { return positive(m.TMDbID) })},
+		value: movieText(func(m Movie) string { return positive(m.Year) })},
+}
 
-	fileText("Edition Tags", ArgTruncate, text(func(m Movie) string { return edition(m.EditionTags) })),
-	fileText("Quality Full", ArgNone, text(func(m Movie) string {
+var movieFileTokens = []TokenDef{
+	fileText("Edition Tags", ArgTruncate, movieText(func(m Movie) string { return edition(m.EditionTags) })),
+}
+
+var commonFolderTokens = []TokenDef{
+	{Name: "ImdbId", Scope: ScopeContainer, Kind: KindText, Args: ArgNone,
+		value: func(ctx Context, _ tokenArgs) string {
+			if ctx.TV != nil {
+				return ctx.TV.Series.IMDbID
+			}
+			return ctx.Movie.IMDbID
+		}},
+	{Name: "TmdbId", Scope: ScopeContainer, Kind: KindNumber, Args: ArgPad,
+		value: func(ctx Context, _ tokenArgs) string {
+			if ctx.TV != nil {
+				return positive(ctx.TV.Series.TMDbID)
+			}
+			return positive(ctx.Movie.TMDbID)
+		}},
+}
+
+var commonFileTokens = []TokenDef{
+	fileText("Quality Full", ArgNone, fileValue(func(m EpisodeFile) string {
 		return joinNonEmpty(" ", m.QualityTitle, qualityProper(m), qualityReal(m))
 	})),
-	fileText("Quality Title", ArgNone, text(func(m Movie) string { return m.QualityTitle })),
-	fileText("Quality Proper", ArgNone, text(qualityProper)),
-	fileText("Quality Real", ArgNone, text(qualityReal)),
-	fileText("Release Group", ArgTruncate, text(func(m Movie) string { return m.ReleaseGroup })),
+	fileText("Quality Title", ArgNone, fileValue(func(m EpisodeFile) string { return m.QualityTitle })),
+	fileText("Quality Proper", ArgNone, fileValue(qualityProper)),
+	fileText("Quality Real", ArgNone, fileValue(qualityReal)),
+	fileText("Release Group", ArgTruncate, fileValue(func(m EpisodeFile) string { return m.ReleaseGroup })),
 	{Name: "Custom Formats", Scope: ScopeFile, Kind: KindList, Args: ArgFormats,
-		value: func(m Movie, arg string) string { return strings.Join(filterFormats(m.CustomFormats, arg), " ") }},
+		value: func(ctx Context, args tokenArgs) string {
+			return strings.Join(filterFormats(ctx.file().CustomFormats, args.filter), " ")
+		}},
 	{Name: "Custom Format", Scope: ScopeFile, Kind: KindText, Args: ArgFormat,
-		value: func(m Movie, arg string) string {
-			if arg != "" && slices.Contains(m.CustomFormats, arg) {
+		value: func(ctx Context, args tokenArgs) string {
+			arg := args.filter
+			if arg != "" && slices.Contains(ctx.file().CustomFormats, arg) {
 				return arg
 			}
 			return ""
 		}},
-	fileText("Original Title", ArgNone, text(func(m Movie) string {
+	fileText("Original Title", ArgNone, fileValue(func(m EpisodeFile) string {
 		if m.OriginalReleaseTitle != "" {
 			return m.OriginalReleaseTitle
 		}
 		return m.OriginalFilename
 	})),
-	fileText("Original Filename", ArgNone, text(func(m Movie) string { return m.OriginalFilename })),
+	fileText("Original Filename", ArgNone, fileValue(func(m EpisodeFile) string { return m.OriginalFilename })),
 
 	fileText("MediaInfo Simple", ArgNone, mediaInfo(func(i MediaInfo) string {
 		return joinNonEmpty(" ", i.VideoCodec, i.AudioCodec)
@@ -134,18 +161,19 @@ var movieTokens = []TokenDef{
 // With skipEnglish, a list that is just EN renders empty.
 func languageToken(name string, skipEnglish bool, get func(MediaInfo) []string) TokenDef {
 	return TokenDef{Name: name, Scope: ScopeFile, Kind: KindList, Args: ArgLanguages,
-		value: func(m Movie, arg string) string {
+		value: func(ctx Context, args tokenArgs) string {
+			m := ctx.file()
 			if m.MediaInfo == nil {
 				return ""
 			}
-			return languages(get(*m.MediaInfo), arg, skipEnglish)
+			return languages(get(*m.MediaInfo), args.filter, skipEnglish)
 		}}
 }
 
-var movieTokenIndex = func() map[string]*TokenDef {
-	index := make(map[string]*TokenDef, len(movieTokens))
-	for i := range movieTokens {
-		def := &movieTokens[i]
+func indexTokens(tokens []TokenDef) map[string]*TokenDef {
+	index := make(map[string]*TokenDef, len(tokens))
+	for i := range tokens {
+		def := &tokens[i]
 		for _, name := range append([]string{def.Name}, def.Aliases...) {
 			key := canonical(name)
 			if _, duplicate := index[key]; duplicate {
@@ -155,19 +183,43 @@ var movieTokenIndex = func() map[string]*TokenDef {
 		}
 	}
 	return index
-}()
+}
 
-// MovieTokens returns the movie token definitions in display order.
+var (
+	movieTokenIndex  = indexTokens(slices.Concat(movieFolderTokens, movieFileTokens))
+	tvTokenIndex     = indexTokens(tvTokens)
+	commonTokenIndex = indexTokens(slices.Concat(commonFolderTokens, commonFileTokens))
+)
+
+// MovieTokens returns the movie and common definitions in display order.
 func MovieTokens() []TokenDef {
-	tokens := make([]TokenDef, len(movieTokens))
-	copy(tokens, movieTokens)
+	return listTokens(movieFolderTokens, commonFolderTokens, movieFileTokens, commonFileTokens)
+}
+
+// TVTokens returns the TV and common definitions in display order.
+func TVTokens() []TokenDef { return listTokens(tvTokens, commonFolderTokens, commonFileTokens) }
+
+func listTokens(sets ...[]TokenDef) []TokenDef {
+	tokens := slices.Concat(sets...)
 	for i := range tokens {
-		tokens[i].Aliases = append([]string(nil), tokens[i].Aliases...)
+		tokens[i].Aliases = slices.Clone(tokens[i].Aliases)
 	}
 	return tokens
 }
 
-func lookup(name string) *TokenDef { return movieTokenIndex[canonical(name)] }
+func lookup(name string) *TokenDef { return lookupToken(name, false) }
+
+func lookupToken(name string, tv bool) *TokenDef {
+	key := canonical(name)
+	index := movieTokenIndex
+	if tv {
+		index = tvTokenIndex
+	}
+	if def := index[key]; def != nil {
+		return def
+	}
+	return commonTokenIndex[key]
+}
 
 func btoi(b bool) int {
 	if b {
@@ -187,14 +239,17 @@ func joinNonEmpty(sep string, parts ...string) string {
 	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), sep)
 }
 
-func qualityProper(m Movie) string {
+func qualityProper(m EpisodeFile) string {
+	if m.QualityTitle != "" && m.QualityRevision != "" {
+		return m.QualityRevision
+	}
 	if m.QualityTitle != "" && m.QualityProper {
 		return "Proper"
 	}
 	return ""
 }
 
-func qualityReal(m Movie) string {
+func qualityReal(m EpisodeFile) string {
 	if m.QualityTitle != "" && m.QualityReal {
 		return "REAL"
 	}
