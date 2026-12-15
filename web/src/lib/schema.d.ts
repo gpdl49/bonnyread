@@ -1408,7 +1408,30 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    notificationEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a Bonnyread webhook
+         * @description Bonnyread posts the same canonical JSON envelope on each retry. A receiver should deduplicate by X-Bonnyread-Delivery.
+         *     When signing is configured, verify the HMAC over the ASCII timestamp, a dot, and the exact request body.
+         *     Reject timestamps older than five minutes. Respond with 2xx on success or 410 to disable the connection.
+         */
+        post: operations["receiveNotificationEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         BackupArchive: {
@@ -5001,6 +5024,41 @@ export interface operations {
                 };
             };
             default: components["responses"]["Problem"];
+        };
+    };
+    receiveNotificationEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Bonnyread-Event": string;
+                "X-Bonnyread-Delivery": string;
+                /** @description t=<unix seconds>,v1=<hex HMAC-SHA256> */
+                "X-Bonnyread-Signature"?: string;
+                "X-Bonnyread-Test"?: boolean;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationEnvelope"];
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

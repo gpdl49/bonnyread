@@ -2088,6 +2088,42 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+webhooks:
+  notificationEvent:
+    post:
+      operationId: receiveNotificationEvent
+      summary: Receive a Bonnyread webhook
+      description: |
+        Bonnyread posts the same canonical JSON envelope on each retry. A receiver should deduplicate by X-Bonnyread-Delivery.
+        When signing is configured, verify the HMAC over the ASCII timestamp, a dot, and the exact request body.
+        Reject timestamps older than five minutes. Respond with 2xx on success or 410 to disable the connection.
+      x-permission: notification:read
+      parameters:
+        - name: X-Bonnyread-Event
+          in: header
+          required: true
+          schema: {type: string}
+        - name: X-Bonnyread-Delivery
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-Bonnyread-Signature
+          in: header
+          description: t=<unix seconds>,v1=<hex HMAC-SHA256>
+          schema: {type: string}
+        - name: X-Bonnyread-Test
+          in: header
+          schema: {type: boolean}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationEnvelope'}
+      responses:
+        '2XX':
+          description: Delivery accepted.
+        '410':
+          description: Receiver removed.
 components:
   securitySchemes:
     session:
