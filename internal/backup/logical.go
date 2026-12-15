@@ -276,6 +276,9 @@ func ImportLogical(ctx context.Context, db *sql.DB, source io.Reader, options Lo
 	if err != nil {
 		return Manifest{}, nil, err
 	}
+	if err := clearMigrationSeeds(ctx, tx, tables); err != nil {
+		return Manifest{}, nil, err
+	}
 	scanner := bufio.NewScanner(archive)
 	scanner.Buffer(make([]byte, 64<<10), maxLogicalLine)
 	counts := make(map[string]int64, len(tables))

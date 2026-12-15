@@ -15,6 +15,15 @@ type AltTitle func(*sql.Selector)
 // AuditEvent is the predicate function for auditevent builders.
 type AuditEvent func(*sql.Selector)
 
+// Blocklist is the predicate function for blocklist builders.
+type Blocklist func(*sql.Selector)
+
+// CustomFormat is the predicate function for customformat builders.
+type CustomFormat func(*sql.Selector)
+
+// CustomFormatCondition is the predicate function for customformatcondition builders.
+type CustomFormatCondition func(*sql.Selector)
+
 // Download is the predicate function for download builders.
 type Download func(*sql.Selector)
 
@@ -84,6 +93,12 @@ type NamingScheme func(*sql.Selector)
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)
 
+// ProfileScore is the predicate function for profilescore builders.
+type ProfileScore func(*sql.Selector)
+
+// QualityProfile is the predicate function for qualityprofile builders.
+type QualityProfile func(*sql.Selector)
+
 // RoleAssignment is the predicate function for roleassignment builders.
 type RoleAssignment func(*sql.Selector)
 
@@ -107,6 +122,9 @@ type Session func(*sql.Selector)
 
 // SlotDefinition is the predicate function for slotdefinition builders.
 type SlotDefinition func(*sql.Selector)
+
+// SlotProfile is the predicate function for slotprofile builders.
+type SlotProfile func(*sql.Selector)
 
 // Subject is the predicate function for subject builders.
 type Subject func(*sql.Selector)

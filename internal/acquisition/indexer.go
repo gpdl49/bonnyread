@@ -388,17 +388,6 @@ func IndexerProtocol(driver string) model.ReleaseProtocol {
 	return model.ProtocolUsenet
 }
 
-// MovieVerdict applies movie evaluation and the availability of a download
-// client to both search results and redacted RSS records.
-func MovieVerdict(id string, release Release, movie Movie, profile Profile) model.Release {
-	accepted, reasons := evaluate(release.Title, movie, profile)
-	verdict := model.Release{ID: id, Title: release.Title, Protocol: release.Protocol, Accepted: accepted, Reasons: reasons}
-	if release.Protocol == model.ProtocolTorrent {
-		RejectTorrent(&verdict)
-	}
-	return verdict
-}
-
 func RejectTorrent(verdict *model.Release) {
 	verdict.Protocol = model.ProtocolTorrent
 	verdict.Accepted = false
@@ -406,16 +395,4 @@ func RejectTorrent(verdict *model.Release) {
 	if !slices.Contains(verdict.Reasons, TorrentClientUnavailable) {
 		verdict.Reasons = append(verdict.Reasons, TorrentClientUnavailable)
 	}
-}
-
-func SearchResult(id string, release Release, movie Movie, profile Profile) model.Release {
-	result := MovieVerdict(id, release, movie, profile)
-	if result.Protocol == model.ProtocolUsenet {
-		result.NZBURL = release.Download
-		if release.Download == "" {
-			result.Accepted = false
-			result.Reasons = append(result.Reasons, "untrusted_nzb_origin")
-		}
-	}
-	return result
 }

@@ -1,0 +1,204 @@
+// Package rank holds the precomputed rank keys of accepted candidates and the
+// one comparer that orders them (EVL-081, EVL-082). Keys are values, so a
+// stored key ranks releases that were evaluated in different batches.
+package rank
+
+import (
+	"cmp"
+	"math"
+	"slices"
+	"time"
+)
+
+// Name names one key of the comparer. Explanations cite the first key that
+// differs from the winner (EVL-100).
+type Name string
+
+const (
+	Quality         Name = "quality"
+	Revision        Name = "revision"
+	Score           Name = "score"
+	Protocol        Name = "protocol"
+	IndexerPriority Name = "indexer_priority"
+	Peers           Name = "peers"
+	Age             Name = "age"
+	Size            Name = "size"
+	ReleaseID       Name = "release_id"
+)
+
+// MovieKeys is the movie comparer order of EVL-081. The IndexerFlags key is
+// omitted because the slot setting that enables it is off by default and not
+// stored yet.
+var MovieKeys = []Name{Quality, Revision, Score, Protocol, IndexerPriority, Peers, Age, Size, ReleaseID}
+
+// Key is a candidate's precomputed rank tuple. Larger values rank better,
+// except IndexerPriority, where lower is better (Arr semantics), and
+// ReleaseID, where the lexicographically smaller id wins (EVL-085 step 3).
+type Key struct {
+	QualityIndex int `json:"qualityIndex"`
+	// RevisionReal and RevisionVersion are zero when the propers policy is
+	// DoNotPrefer (EVL-070).
+	RevisionReal    int    `json:"revisionReal"`
+	RevisionVersion int    `json:"revisionVersion"`
+	Score           int    `json:"score"`
+	Preferred       bool   `json:"preferredProtocol"`
+	IndexerPriority int    `json:"indexerPriority"`
+	Torrent         bool   `json:"torrent"`
+	Seeders         int    `json:"seeders"`
+	Peers           int    `json:"peers"`
+	AgeBucket       int    `json:"ageBucket"`
+	SizeBucket      int64  `json:"sizeBucket"`
+	ReleaseID       string `json:"releaseId"`
+}
+
+// Release carries the per-release inputs of the comparer.
+type Release struct {
+	ID              string
+	Torrent         bool
+	PreferTorrent   bool
+	IndexerPriority int
+	Seeders         int // -1 when unknown
+	Leechers        int // -1 when unknown
+	PublishedAt     time.Time
+	Size            int64 // 0 when unknown
+}
+
+// Build precomputes the key (EVL-082). qualityIndex is the profile item
+// index of the release's quality, so qualities in one group are equal.
+func Build(release Release, qualityIndex, revisionReal, revisionVersion, score int, now time.Time) Key {
+	key := Key{
+		QualityIndex: qualityIndex, RevisionReal: revisionReal, RevisionVersion: revisionVersion,
+		Score: score, Preferred: release.Torrent == release.PreferTorrent,
+		IndexerPriority: release.IndexerPriority, Torrent: release.Torrent, ReleaseID: release.ID,
+	}
+	if release.Torrent {
+		// Sonarr ComparePeersIfTorrent: round(log10) of seeders, then of peers.
+		key.Seeders = logBucket(release.Seeders)
+		peers := -1
+		if release.Seeders >= 0 || release.Leechers >= 0 {
+			peers = max(release.Seeders, 0) + max(release.Leechers, 0)
+		}
+		key.Peers = logBucket(peers)
+	} else {
+		key.AgeBucket = ageBucket(release.PublishedAt, now)
+	}
+	// Without a preferred size (quality-size definitions are not stored yet)
+	// the larger release wins, rounded to 200 MB (Radarr CompareSize).
+	const step = 200 << 20
+	key.SizeBucket = (release.Size + step/2) / step
+	return key
+}
+
+func logBucket(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	return int(math.Round(math.Log10(float64(n))))
+}
+
+// ageBucket is Sonarr CompareAgeIfUsenet: under an hour, a day, a week, then
+// -round(log10(days)). Newer is better. An unknown date ranks last.
+func ageBucket(published, now time.Time) int {
+	if published.IsZero() {
+		return math.MinInt32
+	}
+	age := now.Sub(published)
+	switch {
+	case age < time.Hour:
+		return 1000
+	case age <= 24*time.Hour:
+		return 100
+	case age <= 7*24*time.Hour:
+		return 10
+	}
+	return -int(math.Round(math.Log10(age.Hours() / 24)))
+}
+
+// Compare orders a and b by keys. It returns a positive number when a ranks
+// better, and the first key that differs; ties return 0 and "".
+func Compare(a, b Key, keys []Name) (int, Name) {
+	for _, name := range keys {
+		var c int
+		switch name {
+		case Quality:
+			c = cmp.Compare(a.QualityIndex, b.QualityIndex)
+		case Revision:
+			if c = cmp.Compare(a.RevisionReal, b.RevisionReal); c == 0 {
+				c = cmp.Compare(a.RevisionVersion, b.RevisionVersion)
+			}
+		case Score:
+			c = cmp.Compare(a.Score, b.Score)
+		case Protocol:
+			c = compareBool(a.Preferred, b.Preferred)
+		case IndexerPriority:
+			c = cmp.Compare(b.IndexerPriority, a.IndexerPriority)
+		case Peers:
+			if a.Torrent && b.Torrent {
+				if c = cmp.Compare(a.Seeders, b.Seeders); c == 0 {
+					c = cmp.Compare(a.Peers, b.Peers)
+				}
+			}
+		case Age:
+			if !a.Torrent && !b.Torrent {
+				c = cmp.Compare(a.AgeBucket, b.AgeBucket)
+			}
+		case Size:
+			c = cmp.Compare(a.SizeBucket, b.SizeBucket)
+		case ReleaseID:
+			c = cmp.Compare(b.ReleaseID, a.ReleaseID)
+		}
+		if c != 0 {
+			return c, name
+		}
+	}
+	return 0, ""
+}
+
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	default:
+		return -1
+	}
+}
+
+// Placement is one accepted candidate's position after ranking.
+type Placement struct {
+	// Index is the candidate's index in the input.
+	Index int
+	// Rank is 1 for the winner.
+	Rank int
+	// LostTo and Key name the winner and the first key that differs from
+	// it; both are empty for the winner (EVL-100).
+	LostTo string
+	Key    Name
+}
+
+// Order ranks keys best first. With a single slot and a single movie every
+// accepted candidate covers the same Item, so coverage-aware selection
+// (EVL-085) reduces to this order: the winner is selected and the rest are
+// superseded by it.
+func Order(keys []Key, names []Name) []Placement {
+	order := make([]int, len(keys))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		c, _ := Compare(keys[a], keys[b], names)
+		return -c
+	})
+	placements := make([]Placement, len(order))
+	for position, index := range order {
+		placement := Placement{Index: index, Rank: position + 1}
+		if position > 0 {
+			winner := keys[order[0]]
+			_, placement.Key = Compare(winner, keys[index], names)
+			placement.LostTo = winner.ReleaseID
+		}
+		placements[position] = placement
+	}
+	return placements
+}

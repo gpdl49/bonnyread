@@ -1,0 +1,25 @@
+/* Profiles page and release evaluations. Builds on routes/dashboard.css and the shared form classes in naming/naming.css. */
+.profiles-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.profiles-grid .wide { grid-column: 1 / -1; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.profile-actions .confirm-text { flex-basis: 100%; font-size: .82rem; color: #772f18; }
+.quality-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 26rem; overflow-y: auto; }
+.quality-items li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid var(--line); }
+.quality-items li:first-child { border-top: 0; }
+.quality-items .check { margin: 0; }
+.quality-items .move { display: flex; gap: 4px; flex: none; }
+.quality-items .move .button { min-height: 28px; padding: 3px 8px; font-size: .74rem; }
+.number-fields, .slot-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 10px; }
+.number-fields label, .slot-fields label { margin-bottom: 6px; }
+.pattern-input { font: .84rem ui-monospace, "SFMono-Regular", Consolas, monospace; border: 1px solid #b9c8c3; width: 100%; min-width: 0; padding: 8px 10px; border-radius: 6px; resize: vertical; box-sizing: border-box; }
+.condition-list, .score-list, .format-scores { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .8rem; }
+.condition-list { margin-top: 8px; }
+.condition-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.format-scores { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.blocklisted { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.blocklisted > div { min-width: 0; }
+.blocklisted button { flex: none; }
+
+@media (max-width: 1020px) {
+  .profiles-grid { grid-template-columns: minmax(0, 1fr); }
+}

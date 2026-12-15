@@ -1476,6 +1476,297 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /api/v1/qualities:
+    get:
+      operationId: listQualities
+      summary: List canonical movie qualities
+      description: >-
+        The canonical video qualities a movie profile can order, worst first
+        (EVL-031, EVL-032). Profile items name these ids.
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Canonical qualities, worst first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Qualities'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/quality-profiles:
+    get:
+      operationId: listQualityProfiles
+      summary: List quality profiles
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Quality profiles ordered by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityProfiles'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createQualityProfile
+      summary: Create a local quality profile
+      description: >-
+        Stores a local profile in the shape PCD materialises (PRF data model).
+        A taken name returns 409 `conflict`; an invalid quality, cutoff or
+        format reference returns 422 `invalid_profile`.
+      x-permission: profile:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualityProfileInput'
+      responses:
+        '201':
+          description: Created quality profile.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/quality-profiles/{profileId}:
+    parameters:
+      - name: profileId
+        in: path
+        required: true
+        schema: {type: integer, format: int64, minimum: 1}
+    get:
+      operationId: getQualityProfile
+      summary: Read a quality profile
+      x-permission: profile:read
+      responses:
+        '200':
+          description: The quality profile.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceQualityProfile
+      summary: Replace a quality profile
+      description: Evaluations after the commit use the new version (EVL-051).
+      x-permission: profile:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualityProfileInput'
+      responses:
+        '200':
+          description: Updated quality profile.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteQualityProfile
+      summary: Delete a quality profile
+      description: A profile linked to a slot returns 409 `profile_in_use`.
+      x-permission: profile:delete
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted quality profile.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/custom-formats:
+    get:
+      operationId: listCustomFormats
+      summary: List custom formats
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Custom formats ordered by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomFormats'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createCustomFormat
+      summary: Create a local custom format
+      description: >-
+        Conditions compile with the shared condition engine (EVL-037). A
+        condition that does not compile returns 422 `invalid_custom_format`
+        with the condition name in the detail.
+      x-permission: profile:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomFormatInput'
+      responses:
+        '201':
+          description: Created custom format.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomFormat'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/custom-formats/{formatId}:
+    parameters:
+      - name: formatId
+        in: path
+        required: true
+        schema: {type: integer, format: int64, minimum: 1}
+    get:
+      operationId: getCustomFormat
+      summary: Read a custom format
+      x-permission: profile:read
+      responses:
+        '200':
+          description: The custom format.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomFormat'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceCustomFormat
+      summary: Replace a custom format
+      x-permission: profile:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomFormatInput'
+      responses:
+        '200':
+          description: Updated custom format.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomFormat'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteCustomFormat
+      summary: Delete a custom format
+      description: Deleting a format removes its scores from every profile.
+      x-permission: profile:delete
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted custom format.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/slot-profiles:
+    get:
+      operationId: listSlotProfiles
+      summary: List movie slot profile links
+      description: The quality profile each movie slot evaluates releases with (PRF-084).
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Slot links ordered by slot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotProfiles'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/slot-profiles/{slot}:
+    parameters:
+      - name: slot
+        in: path
+        required: true
+        schema: {type: string, enum: ['480p', '720p', '1080p', '2160p']}
+    put:
+      operationId: replaceSlotProfile
+      summary: Link a movie slot to a quality profile
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotProfileInput'
+      responses:
+        '200':
+          description: The slot link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/blocklist:
+    get:
+      operationId: listBlocklist
+      summary: List blocklisted releases
+      description: >-
+        Releases evaluation rejects with `Blocklisted` (EVL-058). Matching is
+        global by release identity; the movie is shown for context only.
+      x-permission: activity:read
+      x-scope: {kind: movie}
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Blocklist entries, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlocklistPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/blocklist/{entryId}:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema: {type: integer, format: int64, minimum: 1}
+    delete:
+      operationId: deleteBlocklistEntry
+      summary: Remove a blocklist entry
+      x-permission: activity:delete
+      x-scope: {kind: movie}
+      responses:
+        '204':
+          description: Removed entry; the release can be grabbed again.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/backups:
     get:
       operationId: listBackups
@@ -2252,6 +2543,8 @@ components:
         reasons:
           type: array
           items: {type: string}
+        evaluation:
+          $ref: '#/components/schemas/ReleaseEvaluation'
     Downloads:
       type: object
       required: [items, nextCursor]
@@ -2447,7 +2740,7 @@ components:
         instance: {type: string}
         code:
           type: string
-          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, protocol_unsupported, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, internal_error]
+          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, protocol_unsupported, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, invalid_profile, invalid_custom_format, profile_in_use, release_blocklisted, internal_error]
         errors:
           type: array
           items:
@@ -2826,3 +3119,245 @@ components:
               proposedPath: {type: string, description: Empty when status is blocked by empty_path or invalid_scheme.}
               status: {type: string, enum: [unchanged, rename, blocked]}
               reason: {type: string, enum: [adopted_read_only, collision, empty_path, invalid_scheme]}
+    Quality:
+      type: object
+      required: [id, source, resolution, modifier]
+      properties:
+        id: {type: string, description: 'Canonical quality id, for example WEBDL-1080p.'}
+        source: {type: string}
+        resolution: {type: integer, minimum: 0}
+        modifier: {type: string}
+    Qualities:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Quality'
+    QualityProfileItem:
+      type: object
+      additionalProperties: false
+      required: [name, qualities, allowed]
+      description: One quality, or a group whose qualities rank equal for upgrades (EVL-052).
+      properties:
+        name: {type: string, minLength: 1, maxLength: 64, description: 'The quality id, or the group name.'}
+        qualities:
+          type: array
+          minItems: 1
+          maxItems: 64
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 64}
+        allowed: {type: boolean}
+    FormatScore:
+      type: object
+      additionalProperties: false
+      required: [formatId, score]
+      properties:
+        formatId: {type: integer, format: int64, minimum: 1}
+        score: {type: integer, minimum: -1000000, maximum: 1000000}
+    QualityProfileInput:
+      type: object
+      additionalProperties: false
+      required: [name, items, cutoff, upgradesAllowed, minFormatScore, upgradeUntilScore, upgradeScoreIncrement, formatScores]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 128}
+        description: {type: string, maxLength: 1024}
+        items:
+          type: array
+          description: Ordered worst first, as the Arr profile item lists are.
+          minItems: 1
+          maxItems: 128
+          items:
+            $ref: '#/components/schemas/QualityProfileItem'
+        cutoff: {type: string, minLength: 1, maxLength: 64, description: Name of an allowed item.}
+        upgradesAllowed: {type: boolean}
+        minFormatScore: {type: integer, minimum: -1000000, maximum: 1000000}
+        upgradeUntilScore: {type: integer, minimum: -1000000, maximum: 1000000}
+        upgradeScoreIncrement: {type: integer, minimum: 1, maximum: 1000000}
+        language: {type: string, maxLength: 16, description: 'Language gate: an ISO 639 code, `original` or `any`. Empty is `any`.'}
+        formatScores:
+          type: array
+          maxItems: 1024
+          items:
+            $ref: '#/components/schemas/FormatScore'
+    QualityProfile:
+      allOf:
+        - $ref: '#/components/schemas/QualityProfileInput'
+        - type: object
+          required: [id, version, origin, mediaKind, family, slots, createdAt, updatedAt]
+          properties:
+            id: {type: integer, format: int64}
+            version: {type: integer, minimum: 1}
+            origin: {type: string, enum: [local], description: 'Local until PCD linking materialises upstream profiles (07-profiles.md).'}
+            mediaKind: {type: string, description: 'Always `movie` in this release.'}
+            family: {type: string, enum: [video]}
+            slots:
+              type: array
+              description: Movie slots linked to this profile.
+              items: {type: string}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    QualityProfiles:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QualityProfile'
+    CustomFormatConditionType:
+      type: string
+      enum: [release_title, release_group, edition, source, resolution, quality_modifier, quality, language, indexer_flag, codec, hdr, audio, container, size, year, indexer, protocol]
+    CustomFormatCondition:
+      type: object
+      additionalProperties: false
+      required: [name, type, negate, required]
+      description: >-
+        One condition (EVL-038). Text types read `patterns` (.NET regular
+        expressions), enumerated types and `language`, `indexer_flag`,
+        `indexer` read `values`, range types read `min` and `max` (size in
+        bytes, `min` exclusive).
+      properties:
+        name: {type: string, minLength: 1, maxLength: 128}
+        type:
+          $ref: '#/components/schemas/CustomFormatConditionType'
+        negate: {type: boolean}
+        required: {type: boolean}
+        patterns:
+          type: array
+          maxItems: 64
+          items: {type: string, minLength: 1, maxLength: 4096}
+        values:
+          type: array
+          maxItems: 64
+          items: {type: string, minLength: 1, maxLength: 128}
+        except: {type: boolean}
+        min: {type: number, format: double}
+        max: {type: number, format: double}
+    CustomFormatInput:
+      type: object
+      additionalProperties: false
+      required: [name, includeInRename, conditions]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 128}
+        description: {type: string, maxLength: 1024}
+        includeInRename: {type: boolean}
+        conditions:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/CustomFormatCondition'
+    CustomFormat:
+      allOf:
+        - $ref: '#/components/schemas/CustomFormatInput'
+        - type: object
+          required: [id, version, origin, createdAt, updatedAt]
+          properties:
+            id: {type: integer, format: int64}
+            version: {type: integer, minimum: 1}
+            origin: {type: string, enum: [local]}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    CustomFormats:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomFormat'
+    SlotProfileInput:
+      type: object
+      additionalProperties: false
+      required: [profileId]
+      properties:
+        profileId: {type: integer, format: int64, minimum: 1}
+    SlotProfile:
+      type: object
+      required: [slot, profileId, profileName]
+      properties:
+        slot: {type: string}
+        profileId: {type: integer, format: int64}
+        profileName: {type: string}
+    SlotProfiles:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotProfile'
+    BlocklistEntry:
+      type: object
+      required: [id, title, releaseKey, protocol, reason, createdAt]
+      properties:
+        id: {type: integer, format: int64}
+        title: {type: string}
+        indexerId: {type: string}
+        releaseKey: {type: string}
+        protocol: {type: string, enum: [usenet, torrent]}
+        sizeBytes: {type: integer, format: int64}
+        reason: {type: string, description: 'Download failure detail that blocklisted the release, for example add_rejected.'}
+        itemId: {type: string}
+        downloadId: {type: string}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+    BlocklistPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlocklistEntry'
+        nextCursor: {type: [string, 'null']}
+    EvaluationFinding:
+      type: object
+      required: [stage, code, outcome]
+      description: One typed check (EVL-097). Parameters carry values, never rendered text (EVL-099).
+      properties:
+        stage: {type: string, enum: [intake, parse, match, item, profile, incumbent, timing, selection]}
+        code: {type: string, description: Stable reason code of EVL-111.}
+        outcome: {type: string, enum: [pass, fail, unknown, defer]}
+        params:
+          type: object
+          additionalProperties: true
+    ReleaseEvaluation:
+      type: object
+      required: [verdict, quality, score, formats, findings, profileId, profileName, profileVersion]
+      properties:
+        verdict: {type: string, enum: [accept, reject]}
+        rank: {type: integer, minimum: 1, description: 'Position among accepted releases of the search, best first.'}
+        lostTo:
+          type: object
+          required: [releaseId, key]
+          description: The winner and the first rank key that differs (EVL-100).
+          properties:
+            releaseId: {type: string}
+            key: {type: string, enum: [quality, revision, score, protocol, indexer_priority, peers, age, size, release_id]}
+        quality: {type: string}
+        revision:
+          type: object
+          required: [version, real]
+          properties:
+            version: {type: integer}
+            real: {type: integer}
+        score: {type: integer}
+        formats:
+          type: array
+          description: Matched custom formats and the slot's score for each.
+          items:
+            type: object
+            required: [name, score]
+            properties:
+              name: {type: string}
+              score: {type: integer}
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationFinding'
+        profileId: {type: integer, format: int64}
+        profileName: {type: string}
+        profileVersion: {type: integer}
