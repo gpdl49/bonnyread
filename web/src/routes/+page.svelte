@@ -136,7 +136,6 @@
         <a href="#activity">Activity</a>
         <a href="#adoption">Adoption</a>
         <a href="#settings-preview">Settings preview</a>
-        {#if can(security.principal, 'system:manage')}<a href="#backups">Backups</a>{/if}
         {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a>{/if}
         <a href="#files">Library files</a>
         <a href="#jobs">Jobs</a>
@@ -144,6 +143,7 @@
         {#if can(security.principal, 'user:read')}<a href="#users">Users</a>{/if}
         {#if can(security.principal, 'media_management:read')}<a href="#library-groups">Library groups</a>{/if}
         {#if can(security.principal, 'audit:read')}<a href="#audit">Audit log</a>{/if}
+        {#if can(security.principal, 'system:manage')}<a href="#backups">Backups</a>{/if}
         <a href="#naming" aria-current={view === 'naming' ? 'page' : undefined}>Naming</a>
       </nav>
       <div class="server">
@@ -393,7 +393,6 @@
           </section>
 
           {#if can(security.principal, 'indexer:read')}<Indexers principal={security.principal} />{/if}
-          {#if can(security.principal, 'system:manage')}<Backups />{/if}
           <section id="settings-preview" class="panel" aria-labelledby="settings-preview-title">
             <header class="panel-head">
               <h2 id="settings-preview-title">Settings preview</h2>
@@ -544,6 +543,7 @@
       <UsersPanel {security} />
       <LibraryGroupsPanel {security} />
       <AuditPanel {security} />
+      {#if can(security.principal, 'system:manage')}<Backups />{/if}
       {/if}
     </main>
   </div>
