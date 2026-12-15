@@ -48,6 +48,7 @@ func NewProcess() *Process {
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		p.requests, p.duration,
 	)
+	registerRegexMetrics(p.registry)
 	return p
 }
 
