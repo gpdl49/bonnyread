@@ -140,3 +140,60 @@ func BenchmarkMovieSyntheticCorpus(b *testing.B) {
 	slices.Sort(samples)
 	b.ReportMetric(float64(samples[(len(samples)-1)/2].Nanoseconds()), "p50-ns/op")
 }
+
+func TestParseMovieQualityNearTitleBoundary(t *testing.T) {
+	tests := []struct {
+		release, title, source string
+		resolution             int
+		inferred               bool
+	}{
+		{"Fern Cartography DSR x264", "Fern Cartography DSR", "hdtv", 480, true},
+		{"[Prism] Evening.Tram.UHD.BluRay.REMUX", "Evening Tram UHD", "bluray", 2160, false},
+		{"Frosted Basin [BluRay1080p]", "Frosted Basin [BluRay1080p]", "bluray", 1080, false},
+		{"[JuniperText] Painted Sundial (1920x1080_Blu-ray_FLAC) [e2e9d2db].mkv", "Painted Sundial", "bluray", 1080, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.release, func(t *testing.T) {
+			got, err := movie.Parse(tt.release)
+			if err != nil {
+				t.Fatal(err)
+			}
+			attrs := got.Attributes
+			if got.Title != tt.title || attrs.Source != tt.source || attrs.Resolution != tt.resolution || attrs.ResolutionInferred != tt.inferred {
+				t.Fatalf("unexpected parse: %+v", got)
+			}
+		})
+	}
+}
+
+func TestParseMovieGroupBeforeTrailingAnnotation(t *testing.T) {
+	tests := []struct {
+		suffix, group string
+		tmdb          int
+	}{
+		{"-MARSH [www.meadow.example]", "MARSH", 0},
+		{"-MARSH [eztv]-[eztv.example]", "MARSH", 0},
+		{"-MARSH English", "MARSH", 0},
+		{"-MARSH_English", "MARSH", 0},
+		{"-MARSH.English", "MARSH", 0},
+		{".-Blu-wren.mkv", "Blu-wren", 0},
+		{"-REED1080p", "REED1080p", 0},
+		{" [Amber Finch]", "", 0},
+		{" [tmdb-92173]", "", 92173},
+		{"-[YTS.MX]", "YTS.MX", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.suffix, func(t *testing.T) {
+			got, err := movie.Parse("Moss.Lantern.2021.1080p.BluRay.x264" + tt.suffix)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Title != "Moss Lantern" || got.Year != 2021 || got.Attributes.Group != tt.group || got.TMDbID != tt.tmdb {
+				t.Fatalf("unexpected parse: %+v", got)
+			}
+			if strings.HasSuffix(tt.suffix, "English") && !slices.Contains(got.Attributes.Languages, "en") {
+				t.Fatalf("missing trailing language: %+v", got.Attributes)
+			}
+		})
+	}
+}

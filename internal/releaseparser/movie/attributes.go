@@ -13,8 +13,8 @@ import (
 func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 	// Walk the repost chain from the end. Matching a repeated suffix at
 	// every dash would re-scan the same tags when the last tag is unknown.
-	end := len(input)
-	for start := len(input) - 1; start >= 0; start-- {
+	end := m.groupEnd(input)
+	for start := end - 1; start >= 0; start-- {
 		if input[start] == '-' {
 			if m.find(repost, input[start+1:end]) == nil {
 				break
@@ -22,24 +22,25 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 			end = start
 		}
 	}
-	input = input[:end]
+	groupInput := input[:end]
 	for _, rule := range []*regexp2.Regexp{exceptionGroup, knownBracketGroup, codecDashGroup, bracketGroup, dashGroup} {
 		var match *regexp2.Match
 		switch rule {
 		case exceptionGroup, knownBracketGroup:
-			matches := m.all(rule, input)
+			matches := m.all(rule, groupInput)
 			if len(matches) == 0 {
 				continue
 			}
 			match = matches[len(matches)-1]
 		default:
-			match = m.find(rule, input)
+			match = m.find(rule, groupInput)
 			if match == nil {
 				continue
 			}
 		}
 		group := match.GroupByName("group")
-		if rule != codecDashGroup && (m.find(invalidGroup, group.Runes()) != nil || m.find(qualityBoundary, group.Runes()) != nil) {
+		if rule != codecDashGroup && (m.find(invalidGroup, group.Runes()) != nil ||
+			m.find(qualityBoundary, group.Runes()) != nil || m.find(compactDiscQuality, group.Runes()) != nil) {
 			continue
 		}
 		// Keep the metadata on either side of a recognized group, including
@@ -48,6 +49,34 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 		return group.String(), metadata
 	}
 	return "", input
+}
+
+// groupEnd skips trailing decorations for group matching while keeping them
+// available to the other attribute rules.
+func (m *matcher) groupEnd(input []rune) int {
+	end := len(input)
+	for end > 0 && input[end-1] == ']' {
+		start := end - 2
+		for start >= 0 && input[start] != '[' && input[start] != ']' {
+			start--
+		}
+		if start < 0 || input[start] != '[' || m.find(groupTrackerTag, input[start+1:end-1]) == nil {
+			break
+		}
+		end = start
+		for end > 0 && (input[end-1] == '.' || input[end-1] == ' ' || input[end-1] == '-') {
+			end--
+		}
+	}
+	const english = "English"
+	if start := end - len(english); start > 0 && (input[start-1] == '.' || input[start-1] == ' ') &&
+		strings.EqualFold(string(input[start:end]), english) {
+		end = start - 1
+		for end > 0 && (input[end-1] == '.' || input[end-1] == ' ') {
+			end--
+		}
+	}
+	return end
 }
 
 func (m *matcher) attributes(input []rune, attrs *Attributes) {

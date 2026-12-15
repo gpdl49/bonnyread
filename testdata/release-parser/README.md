@@ -1,6 +1,6 @@
 # Release-parser golden corpus, version 1
 
-This review draft contains 36 movie cases and 32 TV cases. The inputs and
+This review draft contains 46 movie cases and 32 TV cases. The inputs and
 expected results are synthetic. The two Lantern Harbor cases reuse Bonnyread's
 own controlled movie identity. See [provenance.json](provenance.json) for the
 authorship record. This corpus starts the RDM-005 fixture work. Sonarr and

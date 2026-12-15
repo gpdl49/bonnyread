@@ -53,7 +53,8 @@ observations.
 | Synthetic movie | stock rls | 28/33 (84.8%) | 31/31 | 28/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 27/34 | 153.000 / 260.208 |
 | Synthetic movie | Arr cascade | 31/33 (93.9%) | 30/31 | 27/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 29/34 | 52.666 / 89.916 |
 | Synthetic movie | rls hybrid | 29/33 (87.9%) | 31/31 | 28/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 28/34 | 169.875 / 275.416 |
-| Synthetic movie | Runtime movie | 33/33 (100.0%) | 31/31 | 28/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 34/34 | 59.750 / 97.500 |
+| Synthetic movie | Runtime movie (historical) | 33/33 (100.0%) | 31/31 | 28/28 | 5/5 | 32/32 | 4/4 | 6/6 | 32/32 | 4/4 | 34/34 | 59.750 / 97.500 |
+| Synthetic movie | Runtime movie (parity) | 39/39 (100.0%) | 36/36 | 34/34 | 6/6 | 32/32 | 4/4 | 7/7 | 42/42 | 4/4 | 46/46 | 67.791 / 231.125 |
 | Synthetic TV | stock rls | 21/32 (65.6%) | 25/25 | 29/29 | 2/2 | 27/27 | 2/2 | 3/3 | 27/31 | 5/5 | 21/32 | 268.708 / 465.458 |
 | Synthetic TV | Arr cascade | 32/32 (100.0%) | 25/25 | 29/29 | 2/2 | 27/27 | 2/2 | 3/3 | 31/31 | 5/5 | 31/32 | 53.667 / 178.334 |
 | Synthetic TV | rls hybrid | 31/32 (96.9%) | 25/25 | 29/29 | 2/2 | 27/27 | 2/2 | 3/3 | 27/31 | 5/5 | 27/32 | 146.833 / 209.250 |
@@ -63,21 +64,25 @@ observations.
 | Radarr movie | stock rls | 32/124 (25.8%) | 127/245 | 175/237 | 17/55 | — | — | 4/4 | 77/170 | — | 201/545 | 180.750 / 697.750 |
 | Radarr movie | Arr cascade | 51/124 (41.1%) | 215/245 | 207/237 | 28/55 | — | — | 4/4 | 140/170 | — | 369/545 | 59.125 / 159.292 |
 | Radarr movie | rls hybrid | 56/124 (45.2%) | 127/245 | 175/237 | 17/55 | — | — | 4/4 | 77/170 | — | 225/545 | 214.625 / 569.375 |
-| Radarr movie | Runtime movie | 111/124 (89.5%) | 216/245 | 204/237 | 28/55 | — | — | 4/4 | 131/170 | — | 426/545 | 63.500 / 163.417 |
+| Radarr movie | Runtime movie (historical) | 111/124 (89.5%) | 216/245 | 204/237 | 28/55 | — | — | 4/4 | 131/170 | — | 426/545 | 63.500 / 163.417 |
+| Radarr movie | Runtime movie (parity) | 112/124 (90.3%) | 223/245 | 210/237 | 28/55 | — | — | 4/4 | 141/170 | — | 443/545 | 71.417 / 205.333 |
 
-The runtime rows come from a separate local run on the same machine and Go
-version using the same corpus hashes. Both recorded zero parse errors, invalid
-observations and expected differences. The synthetic suite also matched
-obfuscation 2/2, and the Radarr projection matched hardcoded subtitles 4/4.
-The runtime parser improved structure and combined agreement on the measured
-Radarr projection. Resolution (204/237) and group (131/170) still trail the
-original cascade (207/237 and 140/170). The 2026-12-14 hardening pass added
-compact resolution tokens such as `BD2160p` and last-match selection for
-exception and known bracket groups, which raised them from 202/237 and
-128/170; the runtime Radarr row was re-measured after that change. Full
-reference parity remains open.
+The historical runtime rows come from separate local runs on the same machine
+and Go version. The parity rows were measured on 2026-12-15 using Go 1.27.4
+on darwin/arm64 with `GOMAXPROCS=1`. The Radarr input hash is identical
+across runs. The parity synthetic run includes ten new authored cases.
+Both parity runs recorded zero parse errors, invalid observations and
+expected differences. Synthetic obfuscation remained 2/2 and Radarr hardcoded
+subtitles remained 4/4.
 
-`go test -bench` on the 34 synthetic cases measured a median of **59.2 µs**
+Re-running the Radarr projection with main's runtime at `453a184` reproduced
+the historical counts. The parity runtime meets or exceeds the frozen
+cascade on every measured Radarr attribute and preserved every matching
+assertion from main. **OPN-019 stays open.** The measurement covers the pinned
+projection and leaves the omitted Arr rows and assertions and Dictionarry
+agreement unresolved.
+
+`go test -bench` on the historical 34 synthetic cases measured a median of **59.2 µs**
 across five reported p50 values (56.9–61.3 µs). Each iteration called the typed
 runtime parser and cycled through the corpus. Mean iteration times ranged from
 56.6 to 67.0 µs, with 70 allocations per iteration. The evaluator table includes
@@ -175,7 +180,6 @@ go vet ./...
 cd internal/releaseparser/eval
 go test ./...
 go vet ./...
-GOMAXPROCS=1 go run . > "$eval_run/synthetic.json"
 GOMAXPROCS=1 go run . \
     -provenance ../../../testdata/release-parser/arr-provenance.json \
     -files "$eval_run/first/sonarr-tv.json,$eval_run/first/radarr-movie.json" \
@@ -184,30 +188,65 @@ GOMAXPROCS=1 go run . \
 
 The first and second exports matched byte for byte. Keep exported corpora and
 any `-details` output in the disposable directory. Compare reproduced
-agreement and engine inventory against the committed PR #6 aggregates with jq.
-Timing samples vary by run.
+agreement and engine inventory against the committed PR #6 Arr aggregates
+with jq. Timing samples vary by run. The synthetic corpus has gained cases
+since PR #6.
 
 ```fish
-jq -s '{engines: .[1].engines, corpora: (.[0].corpora + .[1].corpora)} |
+jq '{engines, corpora} |
     .engines |= map(select(.implementation != "runtime-movie")) |
     .corpora[].implementations |= map(select(.name != "runtime-movie")) |
     del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
-    "$eval_run/synthetic.json" "$eval_run/arr-comparison.json" > "$eval_run/reproduced.json"
+    "$eval_run/arr-comparison.json" > "$eval_run/reproduced.json"
 jq '{engines, corpora} |
+    .corpora |= map(select(.id == "sonarr-parsertests" or .id == "radarr-parsertests")) |
     del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
     ../../../testdata/release-parser/arr-results.json > "$eval_run/recorded.json"
 diff -u "$eval_run/recorded.json" "$eval_run/reproduced.json"
 ```
 
-To print the runtime movie aggregates and run the standalone parser benchmark
-and fuzz target from the repository root:
+To reproduce the parity rows, run from `internal/releaseparser/eval` with
+the export already present in `$eval_run/first`:
 
 ```fish
+GOMAXPROCS=1 go run . > "$eval_run/synthetic.json"
+GOMAXPROCS=1 go run . \
+    -provenance ../../../testdata/release-parser/arr-provenance.json \
+    -files "$eval_run/first/radarr-movie.json" > "$eval_run/radarr-parity.json"
 jq '.corpora[] | .id as $id | .implementations[] |
     select(.name == "runtime-movie") | {corpus: $id} + .' \
-    "$eval_run/synthetic.json" "$eval_run/arr-comparison.json"
+    "$eval_run/synthetic.json" "$eval_run/radarr-parity.json"
+```
+
+From the repository root, run the standalone parser benchmark and fuzz target:
+
+```fish
 GOMAXPROCS=1 go test ./internal/releaseparser/movie -run='^$' \
     -bench=BenchmarkMovieSyntheticCorpus -benchmem -count=5 -cpu=1
 go test ./internal/releaseparser/movie -run='^$' \
     -fuzz=FuzzMovieParse -fuzztime=30s -parallel=2
 ```
+
+## Local Radarr floor
+
+Run the floor from `internal/releaseparser/eval` using an existing export
+directory. The test prints a skip message when the environment variable is
+unset. If set, it verifies the SHA-256 hashes of `radarr-movie.json` and the
+checked-in Arr provenance before scoring.
+
+```fish
+BONNYREAD_RADARR_EXPORT="$eval_run/first" GOMAXPROCS=1 \
+    go test -count=1 -run '^TestRadarrRuntimeFloor$' -v .
+```
+
+[floors.json](floors.json) records the minimum matches and exact denominators
+for the measured attributes, structure and combined scores. It also lists
+known mismatches by assertion field and stable case ID. An additional mismatch
+on any field fails the test even if a different case improves. A new parse
+error, unsupported observation, or invalid observation also fails. To raise
+a floor, review the new counts and remove the resolved mismatch IDs using
+the evaluator's `-details` output in a private disposable directory.
+
+The required `./scripts/check` gate exercises the runtime against the
+checked-in synthetic movie corpus. The optional Radarr floor uses local files.
+CI does not fetch, store or publish Arr fixtures.

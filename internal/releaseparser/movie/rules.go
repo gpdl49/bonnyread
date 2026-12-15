@@ -42,22 +42,27 @@ var (
 	// The leading separator stays in the title span for trimming.
 	qualityBoundary = compile(`\b(?:[0-9]{3,4}[pi]|[0-9]{3,4}x[0-9]{3,4}|WEB[. -]?(?:DL|Rip|Mux)|Blu[. -]?Ray|[xh][. -]?26[45]|HEVC|AVC|HDTV|DVD(?:Rip|SCR)|BDRip|BRRip|Remux)\b`)
 
+	qualityPrefix = compile(`\b(?:DSR|[SP]D[-. ]?TV|TVRip|UHD)[. -]+$`)
+
 	repost            = compile(`^(?:RP|1|NZBGeek|Obfuscated|Obfuscation|Scrambled|sample|Pre|postbot|xpost|Rakuv[a-z0-9]*|WhiteRev|BUYMORE|AsRequested|AlternativeToRequested|GEROV|Z0iDS3N|Chamele0n|4P|4Planet|AlteZachen|RePACKPOST)$`)
+	groupTrackerTag   = compile(`^(?:(?:ettv|eztv|rartv|rarbg|cttv|publichd)(?:\.[a-z]{2,})?|www\.[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})$`)
 	exceptionGroup    = compile(`\b(?<group>Fight-BB|VARYG|E\.N\.D|KRaLiMaRKo|D-Z0N3|BluDragon|HQMUX|YIFY|YTS(?:\.(?:MX|LT|AG))?|DarQ|KCRT|BEN[. ]THE[. ]MEN|TAoE|QxR)\b`)
-	bracketGroup      = compile(`[. -]\[(?<group>[\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+)*)\]$`)
+	bracketGroup      = compile(`[. -]\[(?<group>(?!tmdb(?:id)?-\d+\])[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*)\]$`)
 	knownBracketGroup = compile(`(?<=[. \[])(?<group>Silence|Ghost|MONOLITH|Tigole|Joy|ImE|UTR|t3nzin|Anime Time|HONE|Vyndros|SEV|Kappa|Natty|RCVR|YOGI|r00t|EDGE2020|Celdra)(?=\]|\))`)
 	dashGroup         = compile(`-(?!(?:dl|rip|mux|ray|hd|bit)-)(?<group>[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?)(?<!(?:WEB-(?:DL|RIP|MUX)|BLU-RAY|DTS-(?:HD|X|MA|ES)|\bHD-(?:CAM|TS|TC|DVD)|\bC[. ]?M-\d+|\d{1,2}-bit|\b(?:tmdb(?:id)?|tt[0-9]{7,8})-\d+))$`)
 	// A source-looking token attached to a complete codec token can be a
 	// group name. Keep the codec while excluding that adjacent group.
 	codecDashGroup = compile(`\b(?:[xh][. -]?26[45]|AVC|HEVC|AV1|XviD)-(?<group>WEB[. -]?(?:DL|Rip|Mux)|Blu[. -]?Ray|DVD(?:Rip)?|HDTV)$`)
-	invalidGroup   = compile(`^(?:[se][0-9]+|[0-9a-f]{8}|[0-9]+|480p|576p|720p|1080p|2160p|hdtv|sdtv|repack|proper|sample|trailer|dl|rip|mux|ray|bit|(?:[xh][. -]?)?26[45]|hevc|avc|web|dvd|bd|uhd|4k|dv|hdr(?:10\+?)?|(?:web|blu|hd|dts|truehd)-[\p{L}\p{N}]+|es|en|cat|eng|jap|ger|fra|fre|ita)$`)
+	invalidGroup   = compile(`^(?:[se][0-9]+|[0-9a-f]{8}|[0-9]+|480p|576p|720p|1080p|2160p|hdtv|sdtv|repack|proper|sample|trailer|dl|rip|mux|ray|bit|(?:[xh][. -]?)?26[45]|hevc|avc|web|dvd|bd|uhd|4k|dv|hdr(?:10\+?)?|(?:web|hd|dts|truehd)-[\p{L}\p{N}]+|es|en|cat|eng|jap|ger|fra|fre|ita)$`)
 
 	multi         = compile(`\bMULTI\b`)
 	hardcodedSubs = compile(`\b(?:(?<language>\p{L}+(?<!SOFT|MULTI|HORRIBLE))SUBS?|HC|SUBBED)\b`)
 )
 
 var (
-	sourceRule = compile(`\b(?:(?<bluray>UHD2?BD|HD[-_. ]?DVD|M?Blu[-_. ]?Ray|BDMux|BDISO|BD25|BD50|BD(?!$))|(?<webdl>WEB[-_. ]?DL(?:mux)?|Amazon[HS]D|iTunesHD|MaxdomeHD|NetflixU?HD|WebHD|HBOMaxHD|DisneyHD|(?:AMZN|ATVP|NF|DP)[. -]WEB[. -](?!Rip))|(?<webrip>WEB[-_. ]?Rip|WEBMux)|(?<hdtv>[HSP]D[-_. ]?TV|DSR|TVRip)|(?<bdrip>BDRip|BRRip|BDLight|UHDBDRip)|(?<dvd>DVD(?:[-_. ]?Rip|-?[R59])?|NTSC|PAL|xvidvd)|(?<screener>DVDSCR(?:EENER)?|SCR(?:EENER)?)|(?<telesync>TS[-_. ]|TELESYNCH?|(?:HD[-_. ]?)?TSRip|HD[-_. ]?TS|PDVD)|(?<telecine>TC|TELECINE|HD[-_. ]?TC)|(?<cam>CAMRip|(?:NEW)?CAM|HD[-_. ]?CAM(?:Rip)?|HQCAM)|(?<workprint>WORKPRINT|WP)|(?<regional>R[0-9]|REGIONAL))\b`)
+	sourceRule = compile(`\b(?:(?<bluray>UHD2?BD|HD[-_. ]?DVD|M?Blu[-_. ]?Ray(?:(?:480|720|1080|2160)p)?|BDMux|BDISO|BD25|BD50|BD(?!$))|(?<webdl>WEB[-_. ]?DL(?:mux)?|Amazon[HS]D|iTunesHD|MaxdomeHD|NetflixU?HD|WebHD|HBOMaxHD|DisneyHD|(?:AMZN|ATVP|NF|DP)[. -]WEB[. -](?!Rip))|(?<webrip>WEB[-_. ]?Rip|WEBMux)|(?<hdtv>[HSP]D[-_. ]?TV|DSR|TVRip)|(?<bdrip>BDRip|BRRip|BDLight|UHDBDRip)|(?<dvd>DVD(?:[-_. ]?Rip|-?[R59])?|NTSC|PAL|xvidvd)|(?<screener>DVDSCR(?:EENER)?|SCR(?:EENER)?)|(?<telesync>TS[-_. ]|TELESYNCH?|(?:HD[-_. ]?)?TSRip|HD[-_. ]?TS|PDVD)|(?<telecine>TC|TELECINE|HD[-_. ]?TC)|(?<cam>CAMRip|(?:NEW)?CAM|HD[-_. ]?CAM(?:Rip)?|HQCAM)|(?<workprint>WORKPRINT|WP)|(?<regional>R[0-9]|REGIONAL))\b`)
+	// Keep compact disc tags in the quality suffix when a group rule matches them.
+	compactDiscQuality = compile(`^(?:BD|M?Blu[-. ]?Ray)(?:2160|1080|720|480)p$`)
 	// Acquisition-style shorthand (for example BD2160p) complements QualityParser.
 	compactResolution = compile(`(?<!\d)(?<resolution>2160|1080|720|480)p(?!\w)`)
 	resolutionRule    = compile(`\b(?:(?<r360>360p)|(?<r480>480[pi]|640x480|848x480)|(?<r540>540p)|(?<r576>576p)|(?<r720>720p|1280x720|960p)|(?<r1080>1080[pi]|1920x1080|1440p|FHD|4kto1080p)|(?<r2160>2160p|3840x2160|4k[-_. ](?:UHD|HEVC|BD|H\.?265)|(?:UHD|HEVC|BD|H\.?265)[-_. ]4k)|(?<r4320>4320p))\b`)
