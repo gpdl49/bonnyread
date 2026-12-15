@@ -259,6 +259,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 **OPN-019** (MUST) D8 spike attribute-agreement metric. The D8 parser spike reports per-media-kind attribute agreement (source, resolution, modifier, codec, HDR, language) between `rls` and the ported `QualityParser`/`LanguageParser` tests, in addition to structure pass rates.
 - Question: what must the spike measure?
 - Status (2026-12-14): open, partial result. On the pinned Arr projection (1,541 of 2,642 inline rows) the regexp2 Arr cascade matched 948 cases, the rls hybrid 542; the hybrid trailed on source, resolution, modifier and group for both kinds, so EVL-017 keeps the documented cascade fallback. The pinned Arr tests carry no codec, HDR or complete revision assertions and the pinned Dictionarry dataset has no custom-format assertions, so those axes stay unmeasured against an upstream reference. Result: `testdata/release-parser/evaluation.md`.
+- Status (2026-12-15): CF agreement measured for the runtime cascade only, on the Dictionarry v1 tests (the PCD v2 pin still has none). Through the condition engine, 39 of 45 current CF tests agree. The 6 that do not are listed with reasons: 5 expectations ignore a failing required resolution and 1 is a DVD remux parsed as Bluray. The `dictionarry` lane in `14-roadmap.md` E1.3 has the counts. Nothing was measured for rls.
 - Phase: P1 (pre-implementation).
 - Source: design/evaluation.md §6 I1, Q8; D8; D20 (attribute authority).
 - Used by: 04-evaluation.md, 14-roadmap.md.

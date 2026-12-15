@@ -8,3 +8,5 @@ fuzztime=${BONNYREAD_FUZZ_TIME:-30s}
 
 go test ./internal/naming -run='^$' -fuzz=FuzzRender -fuzztime="$fuzztime"
 go test ./internal/releaseparser/movie -run='^$' -fuzz=FuzzMovieParse -fuzztime="$fuzztime" -parallel=2
+go test ./internal/dotnetregex -run='^$' -fuzz=FuzzPrefilter -fuzztime="$fuzztime"
+go test ./internal/evaluation/cond -run='^$' -fuzz=FuzzCompile -fuzztime="$fuzztime"

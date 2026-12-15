@@ -128,6 +128,8 @@ _Source: D2; D3d; D10; D11; design/acquisition.md §3.13; open-issues A11._
 | E3.4 | DDL site and host definitions pass fixture tests; the DDL module can be disabled without affecting other protocols |
 | E3.5 | Hardcover OAuth client is registered and its user-data clause is covered by the legal review [OPN-054] |
 
+_Status (2026-12-15), E1.3:_ the `dictionarry` CI lane (`scripts/fetch-dictionarry`, `TestDictionarry`) fetches Dictionarry at pinned commits and verifies a hash manifest. Measured locally: all 659 v2 and 487 v1 patterns compile after normalisation, and every v2 custom format compiles for movies and TV. The v2 pin has no CF tests. Of the v1 tests, 366 of 400 pattern tests and 39 of 45 current CF tests pass, and the remaining 40 are listed in `scripts/dictionarry-pending.json`. Another 241 v1 CF tests are stale upstream: they were recorded against conditions the format no longer has, so the lane excludes them. The listed disagreements have not been reported upstream yet, so E1.3 stays open.
+
 ### 5. Spikes
 
 **RDM-013** (MUST) The D8 parser spike **MUST** run after the Sonarr and Radarr corpora are ported and before parser implementation. It measures `rls` (autobrr fork) as tokeniser and attribute layer against the corpora and reports: structure pass rate per corpus; per-kind attribute agreement (source, resolution, modifier, codec, HDR, language) with the ported `QualityParser`/`LanguageParser` tests [OPN-019]; and latency. The result chooses between ported cascades on regexp2 and the hybrid (rls for tokens and attributes, cascades for numbering). _Source: D8; D20; design/evaluation.md §6 Q8._
