@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
@@ -94,7 +95,11 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 	for _, item := range prior {
 		complete[item.IndexerID] = true
 	}
-	profile, err := work.app.acquisition.MovieProfile(ctx)
+	mode := evaluate.Interactive
+	if work.job.Args.Automatic {
+		mode = evaluate.Automatic
+	}
+	eval, err := loadMovieEvaluation(ctx, work.app.store.Catalog, movie, mode)
 	if err != nil {
 		return err
 	}
@@ -120,7 +125,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 		go func() {
 			probeCtx, cancel := context.WithTimeout(ctx, 24*time.Second)
 			defer cancel()
-			results <- work.app.searchIndexer(probeCtx, row, criteria, profile, purpose)
+			results <- work.app.searchIndexer(probeCtx, row, criteria, eval, purpose)
 		}()
 	}
 	var firstErr error
@@ -180,7 +185,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 	})
 }
 
-func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria acquisition.Movie, profile acquisition.Profile, purpose string) indexerSearchResult {
+func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria acquisition.Movie, eval *movieEvaluation, purpose string) indexerSearchResult {
 	result := indexerSearchResult{row: row, releases: []model.Release{}}
 	if (purpose == "interactive" && !row.EnableInteractiveSearch) ||
 		(purpose == "automatic" && !row.EnableAutoSearch) || len(row.MovieCategories) == 0 {
@@ -215,7 +220,7 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 			if purpose == "automatic" && (release.Title == "" || release.Size <= 0 || len(release.Categories) == 0) {
 				continue
 			}
-			result.releases = append(result.releases, acquisition.SearchResult(managedResultID(row.ID, release.Key), release, criteria, profile))
+			result.releases = append(result.releases, eval.searchVerdict(ctx, managedResultID(row.ID, release.Key), row.ID, release))
 		}
 		if err != nil || len(result.releases) > 0 {
 			result.outcome, result.err = indexerOutcome(err, len(result.releases)), err

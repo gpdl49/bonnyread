@@ -130,6 +130,96 @@ var (
 			},
 		},
 	}
+	// BlocklistsColumns holds the columns for the "blocklists" table.
+	BlocklistsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "protocol", Type: field.TypeEnum, Enums: []string{"usenet", "torrent"}},
+		{Name: "indexer_id", Type: field.TypeString, Default: ""},
+		{Name: "release_key", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64, Nullable: true},
+		{Name: "reason", Type: field.TypeString},
+		{Name: "movie_id", Type: field.TypeInt, Nullable: true},
+		{Name: "download_id", Type: field.TypeString, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+	}
+	// BlocklistsTable holds the schema information for the "blocklists" table.
+	BlocklistsTable = &schema.Table{
+		Name:       "blocklists",
+		Columns:    BlocklistsColumns,
+		PrimaryKey: []*schema.Column{BlocklistsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "blocklist_indexer_id_release_key",
+				Unique:  false,
+				Columns: []*schema.Column{BlocklistsColumns[2], BlocklistsColumns[3]},
+			},
+			{
+				Name:    "blocklist_title",
+				Unique:  false,
+				Columns: []*schema.Column{BlocklistsColumns[4]},
+			},
+			{
+				Name:    "blocklist_download_id",
+				Unique:  true,
+				Columns: []*schema.Column{BlocklistsColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "download_id IS NOT NULL",
+				},
+			},
+		},
+	}
+	// CustomFormatsColumns holds the columns for the "custom_formats" table.
+	CustomFormatsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "description", Type: field.TypeString, Default: ""},
+		{Name: "include_in_rename", Type: field.TypeBool, Default: false},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local"}, Default: "local"},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+	}
+	// CustomFormatsTable holds the schema information for the "custom_formats" table.
+	CustomFormatsTable = &schema.Table{
+		Name:       "custom_formats",
+		Columns:    CustomFormatsColumns,
+		PrimaryKey: []*schema.Column{CustomFormatsColumns[0]},
+	}
+	// CustomFormatConditionsColumns holds the columns for the "custom_format_conditions" table.
+	CustomFormatConditionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "name", Type: field.TypeString},
+		{Name: "type", Type: field.TypeString},
+		{Name: "domain", Type: field.TypeString, Default: "*"},
+		{Name: "negate", Type: field.TypeBool, Default: false},
+		{Name: "required", Type: field.TypeBool, Default: false},
+		{Name: "payload", Type: field.TypeJSON},
+		{Name: "custom_format_id", Type: field.TypeInt64},
+	}
+	// CustomFormatConditionsTable holds the schema information for the "custom_format_conditions" table.
+	CustomFormatConditionsTable = &schema.Table{
+		Name:       "custom_format_conditions",
+		Columns:    CustomFormatConditionsColumns,
+		PrimaryKey: []*schema.Column{CustomFormatConditionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "custom_format_conditions_custom_formats_custom_format",
+				Columns:    []*schema.Column{CustomFormatConditionsColumns[8]},
+				RefColumns: []*schema.Column{CustomFormatsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "customformatcondition_custom_format_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{CustomFormatConditionsColumns[8], CustomFormatConditionsColumns[2]},
+			},
+		},
+	}
 	// DownloadsColumns holds the columns for the "downloads" table.
 	DownloadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -967,6 +1057,71 @@ var (
 		Columns:    OperationsColumns,
 		PrimaryKey: []*schema.Column{OperationsColumns[0]},
 	}
+	// ProfileScoresColumns holds the columns for the "profile_scores" table.
+	ProfileScoresColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "domain", Type: field.TypeString, Default: "*"},
+		{Name: "score", Type: field.TypeInt},
+		{Name: "quality_profile_id", Type: field.TypeInt64},
+		{Name: "custom_format_id", Type: field.TypeInt64},
+	}
+	// ProfileScoresTable holds the schema information for the "profile_scores" table.
+	ProfileScoresTable = &schema.Table{
+		Name:       "profile_scores",
+		Columns:    ProfileScoresColumns,
+		PrimaryKey: []*schema.Column{ProfileScoresColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "profile_scores_quality_profiles_quality_profile",
+				Columns:    []*schema.Column{ProfileScoresColumns[3]},
+				RefColumns: []*schema.Column{QualityProfilesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "profile_scores_custom_formats_custom_format",
+				Columns:    []*schema.Column{ProfileScoresColumns[4]},
+				RefColumns: []*schema.Column{CustomFormatsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "profilescore_quality_profile_id_custom_format_id_domain",
+				Unique:  true,
+				Columns: []*schema.Column{ProfileScoresColumns[3], ProfileScoresColumns[4], ProfileScoresColumns[1]},
+			},
+			{
+				Name:    "profilescore_custom_format_id",
+				Unique:  false,
+				Columns: []*schema.Column{ProfileScoresColumns[4]},
+			},
+		},
+	}
+	// QualityProfilesColumns holds the columns for the "quality_profiles" table.
+	QualityProfilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "description", Type: field.TypeString, Default: ""},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}, Default: "movie"},
+		{Name: "family", Type: field.TypeEnum, Enums: []string{"video", "audio", "text", "archive"}, Default: "video"},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local"}, Default: "local"},
+		{Name: "items", Type: field.TypeJSON},
+		{Name: "cutoff", Type: field.TypeString},
+		{Name: "upgrades_allowed", Type: field.TypeBool, Default: false},
+		{Name: "min_cf_score", Type: field.TypeInt, Default: 0},
+		{Name: "upgrade_until_score", Type: field.TypeInt, Default: 0},
+		{Name: "upgrade_score_increment", Type: field.TypeInt, Default: 1},
+		{Name: "language", Type: field.TypeString, Default: ""},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+	}
+	// QualityProfilesTable holds the schema information for the "quality_profiles" table.
+	QualityProfilesTable = &schema.Table{
+		Name:       "quality_profiles",
+		Columns:    QualityProfilesColumns,
+		PrimaryKey: []*schema.Column{QualityProfilesColumns[0]},
+	}
 	// RoleAssignmentsColumns holds the columns for the "role_assignments" table.
 	RoleAssignmentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1153,6 +1308,41 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "default_for_requests",
 				},
+			},
+		},
+	}
+	// SlotProfilesColumns holds the columns for the "slot_profiles" table.
+	SlotProfilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}},
+		{Name: "slot", Type: field.TypeString},
+		{Name: "quality_profile_id", Type: field.TypeInt64},
+	}
+	// SlotProfilesTable holds the schema information for the "slot_profiles" table.
+	SlotProfilesTable = &schema.Table{
+		Name:       "slot_profiles",
+		Columns:    SlotProfilesColumns,
+		PrimaryKey: []*schema.Column{SlotProfilesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "slot_profiles_quality_profiles_quality_profile",
+				Columns:    []*schema.Column{SlotProfilesColumns[5]},
+				RefColumns: []*schema.Column{QualityProfilesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "slotprofile_media_kind_slot",
+				Unique:  true,
+				Columns: []*schema.Column{SlotProfilesColumns[3], SlotProfilesColumns[4]},
+			},
+			{
+				Name:    "slotprofile_quality_profile_id",
+				Unique:  false,
+				Columns: []*schema.Column{SlotProfilesColumns[5]},
 			},
 		},
 	}
@@ -1348,6 +1538,9 @@ var (
 		APIKeysTable,
 		AltTitlesTable,
 		AuditEventsTable,
+		BlocklistsTable,
+		CustomFormatsTable,
+		CustomFormatConditionsTable,
 		DownloadsTable,
 		EntitiesTable,
 		EpisodeInfosTable,
@@ -1375,6 +1568,8 @@ var (
 		NotificationSubscriptionsTable,
 		NotificationTargetsTable,
 		OperationsTable,
+		ProfileScoresTable,
+		QualityProfilesTable,
 		RoleAssignmentsTable,
 		RootFoldersTable,
 		RootFolderBootstrapsTable,
@@ -1383,6 +1578,7 @@ var (
 		ServersTable,
 		SessionsTable,
 		SlotDefinitionsTable,
+		SlotProfilesTable,
 		SubjectsTable,
 		TitlesTable,
 		TitleSlotsTable,
@@ -1400,6 +1596,7 @@ func init() {
 		"alt_title_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
 	}
+	CustomFormatConditionsTable.ForeignKeys[0].RefTable = CustomFormatsTable
 	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable
 	EntitiesTable.Annotation = &entsql.Annotation{}
 	EntitiesTable.Annotation.Checks = map[string]string{
@@ -1434,8 +1631,11 @@ func init() {
 	LibraryGroupMembersTable.ForeignKeys[1].RefTable = RootFoldersTable
 	NotificationDeliveriesTable.ForeignKeys[0].RefTable = NotificationTargetsTable
 	NotificationSubscriptionsTable.ForeignKeys[0].RefTable = NotificationTargetsTable
+	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable
+	ProfileScoresTable.ForeignKeys[1].RefTable = CustomFormatsTable
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable
 	SeriesInfosTable.ForeignKeys[0].RefTable = EntitiesTable
+	SlotProfilesTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	TitlesTable.ForeignKeys[0].RefTable = EntitiesTable
 	TitlesTable.ForeignKeys[1].RefTable = ItemsTable
 	TitlesTable.Annotation = &entsql.Annotation{}

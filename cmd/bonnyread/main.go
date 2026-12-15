@@ -34,6 +34,9 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	adoptionRoots := filepath.SplitList(os.Getenv("BONNYREAD_ADOPTION_ROOTS"))
 	if len(args) > 0 {
+		if args[0] == "db" {
+			return runDatabaseCommand(ctx, args[1:], adoptionRoots, os.Stderr)
+		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
 
@@ -79,6 +82,9 @@ func run(ctx context.Context, args []string) error {
 			return errors.New("ALLOW_SCRIPTS must be true or false")
 		}
 		config.DisableScripts = !allow
+	}
+	if err := configureBackups(&config); err != nil {
+		return err
 	}
 	if value := os.Getenv("BONNYREAD_AUDIT_RETENTION_DAYS"); value != "" {
 		days, err := strconv.Atoi(value)

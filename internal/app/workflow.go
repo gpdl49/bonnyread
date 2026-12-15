@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -20,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 const observationDelay = 2 * time.Second
@@ -83,9 +85,17 @@ func (work attempt) search(ctx context.Context) error {
 	if len(indexers) > 0 || work.job.Args.Automatic {
 		return work.searchManaged(ctx, movie, indexers)
 	}
-	releases, err := work.app.acquisition.Search(ctx, acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year})
+	found, err := work.app.acquisition.Search(ctx, acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year})
 	if err != nil {
 		return err
+	}
+	eval, err := loadMovieEvaluation(ctx, work.app.store.Catalog, movie, evaluate.Interactive)
+	if err != nil {
+		return err
+	}
+	releases := make([]model.Release, 0, len(found))
+	for _, release := range found {
+		releases = append(releases, eval.searchVerdict(ctx, release.GUID, IndexerID, release))
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		if err := tx.Catalog.Search.UpdateOneID(work.job.Args.Target).SetState("succeeded").SetReleases(releases).Exec(ctx); err != nil {
@@ -256,6 +266,15 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			}
 			if err := notifyObservation(ctx, tx, row, work.job.Args.Requester, observation.Phase, observation.Detail); err != nil {
 				return err
+			}
+			// A failed grab blocklists its release (EVL-058). A missing
+			// torrent client or an indexer credential or definition failure is
+			// a configuration gap, not a bad release.
+			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed &&
+				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" {
+				if err := blocklistDownload(ctx, tx, row, observation.Detail); err != nil {
+					return err
+				}
 			}
 		}
 		if next != "" {

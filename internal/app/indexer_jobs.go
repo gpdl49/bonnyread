@@ -11,13 +11,13 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -262,10 +262,6 @@ type indexerEvaluateWorker struct {
 }
 
 func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexerEvaluateArgs]) error {
-	profile, err := w.app.acquisition.MovieProfile(ctx)
-	if err != nil {
-		return err
-	}
 	fence, err := w.app.store.Claim(ctx, "indexer:rss-evaluate", job.JobRow)
 	if err != nil {
 		return err
@@ -274,6 +270,12 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		movies, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).All(ctx)
 		if err != nil {
 			return err
+		}
+		evals := make(map[int]*movieEvaluation, len(movies))
+		for _, movie := range movies {
+			if evals[movie.ID], err = loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.RSS); err != nil {
+				return err
+			}
 		}
 		rows, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
 		if err != nil {
@@ -286,7 +288,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 			}
 			verdicts := map[int]model.Release{}
 			for _, movie := range movies {
-				verdicts[movie.ID] = acquisition.MovieVerdict(row.ReleaseKey, release, movieCriteria(movie), profile)
+				verdicts[movie.ID] = evals[movie.ID].verdict(ctx, row.ReleaseKey, row.IndexerID, release)
 			}
 			if err := row.Update().SetVerdicts(verdicts).Exec(ctx); err != nil {
 				return err
@@ -316,11 +318,11 @@ func (w *indexerAutomaticWorker) Work(ctx context.Context, job *river.Job[indexe
 			return err
 		}
 		for _, movie := range movies {
-			found, err := tx.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(movie.ID)).Exist(ctx)
+			wanted, err := automaticWanted(ctx, tx.Catalog, movie)
 			if err != nil {
 				return err
 			}
-			if found {
+			if !wanted {
 				continue
 			}
 			id, err := uuid.NewV7()

@@ -76,7 +76,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		if dir == "" {
 			dir = backup.BackupsDir(config.StateDir)
 		}
-		checks = append(checks, health.BackupCheck{Dir: dir, MaxAge: config.BackupMaxAge})
+		checks = append(checks, backupAgeCheck{health.BackupCheck{Dir: dir, MaxAge: config.BackupMaxAge}})
 	}
 	service, err := health.NewService(app.store, checks, health.Options{NodeID: nodeID, Scrub: metrics.Secrets.String})
 	if err != nil {

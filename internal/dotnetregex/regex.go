@@ -151,7 +151,7 @@ func (r *Regex) MatchUnfiltered(text *Text) (Span, bool, error) {
 func (r *Regex) run(text *Text) (Span, bool, error) {
 	match, err := r.re.FindRunesMatch(text.runes)
 	if err != nil {
-		r.timeouts.Add(1)
+		noteMatchTimeout(r)
 		return Span{}, false, fmt.Errorf("%w after %v", ErrTimeout, MatchTimeout)
 	}
 	if match == nil {

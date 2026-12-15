@@ -42,8 +42,11 @@ func TestMovieFacts(t *testing.T) {
 		t.Errorf("languages = %+v", f.Languages)
 	}
 	// Release metadata acquisition does not supply stays Unknown.
-	if f.Size.Known || f.IndexerFlags.Known || f.Audio.Known || f.Quality.Known {
+	if f.Size.Known || f.IndexerFlags.Known || f.Audio.Known {
 		t.Error("unsupplied facts became known")
+	}
+	if !f.Quality.Known || f.Quality.Value != "HDTV-1080p" {
+		t.Errorf("quality = %+v, want HDTV-1080p", f.Quality)
 	}
 
 	f, _ = Movie("Lantern.Harbor.2021.2160p.WEB-DL.DV.HDR10.H.265-QUAYSIDE", cond.Facts{}, Item{})

@@ -235,6 +235,14 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if !candidate.Accepted {
 		return httpapi.Reply{}, problem(422, "release_rejected", "The configured profile rejected this release")
 	}
+	// The blocklist may have grown since the search was evaluated (EVL-058).
+	blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if blocked {
+		return httpapi.Reply{}, problem(422, "release_blocklisted", "This release is on the blocklist")
+	}
 	existing, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(search.MovieID), download.ReleaseIDEQ(resultID)).Exist(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
@@ -519,16 +527,23 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	if call.IndexerID == "" || call.IndexerID == IndexerID {
 		releases = append(releases, search.Releases...)
 	}
-	bodies := make([]map[string]any, 0, len(releases))
-	for _, release := range releases {
+	// Accepted releases are ranked together across indexers by their stored
+	// rank keys (EVL-081); rejected releases follow (EVL-100).
+	ranked := rankReleases(releases)
+	bodies := make([]map[string]any, 0, len(ranked))
+	for _, release := range ranked {
 		protocol := release.Protocol
 		if protocol == "" {
 			protocol = model.ProtocolUsenet
 		}
-		bodies = append(bodies, map[string]any{
+		body := map[string]any{
 			"id": release.ID, "title": release.Title, "accepted": release.Accepted, "reasons": release.Reasons,
 			"slot": Slot, "protocol": protocol,
-		})
+		}
+		if release.Evaluation != nil {
+			body["evaluation"] = evaluationBody(release)
+		}
+		bodies = append(bodies, body)
 	}
 	return page(call, "search:"+call.SearchID+":"+call.IndexerID, bodies)
 }

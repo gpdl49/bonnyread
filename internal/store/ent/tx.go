@@ -20,6 +20,12 @@ type Tx struct {
 	AltTitle *AltTitleClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// Blocklist is the client for interacting with the Blocklist builders.
+	Blocklist *BlocklistClient
+	// CustomFormat is the client for interacting with the CustomFormat builders.
+	CustomFormat *CustomFormatClient
+	// CustomFormatCondition is the client for interacting with the CustomFormatCondition builders.
+	CustomFormatCondition *CustomFormatConditionClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
 	// Entity is the client for interacting with the Entity builders.
@@ -74,6 +80,10 @@ type Tx struct {
 	NotificationTarget *NotificationTargetClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// ProfileScore is the client for interacting with the ProfileScore builders.
+	ProfileScore *ProfileScoreClient
+	// QualityProfile is the client for interacting with the QualityProfile builders.
+	QualityProfile *QualityProfileClient
 	// RoleAssignment is the client for interacting with the RoleAssignment builders.
 	RoleAssignment *RoleAssignmentClient
 	// RootFolder is the client for interacting with the RootFolder builders.
@@ -90,6 +100,8 @@ type Tx struct {
 	Session *SessionClient
 	// SlotDefinition is the client for interacting with the SlotDefinition builders.
 	SlotDefinition *SlotDefinitionClient
+	// SlotProfile is the client for interacting with the SlotProfile builders.
+	SlotProfile *SlotProfileClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
 	// Title is the client for interacting with the Title builders.
@@ -236,6 +248,9 @@ func (tx *Tx) init() {
 	tx.APIKey = NewAPIKeyClient(tx.config)
 	tx.AltTitle = NewAltTitleClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
+	tx.Blocklist = NewBlocklistClient(tx.config)
+	tx.CustomFormat = NewCustomFormatClient(tx.config)
+	tx.CustomFormatCondition = NewCustomFormatConditionClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
 	tx.Entity = NewEntityClient(tx.config)
 	tx.EpisodeInfo = NewEpisodeInfoClient(tx.config)
@@ -263,6 +278,8 @@ func (tx *Tx) init() {
 	tx.NotificationSubscription = NewNotificationSubscriptionClient(tx.config)
 	tx.NotificationTarget = NewNotificationTargetClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
+	tx.ProfileScore = NewProfileScoreClient(tx.config)
+	tx.QualityProfile = NewQualityProfileClient(tx.config)
 	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
 	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
@@ -271,6 +288,7 @@ func (tx *Tx) init() {
 	tx.Server = NewServerClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.SlotDefinition = NewSlotDefinitionClient(tx.config)
+	tx.SlotProfile = NewSlotProfileClient(tx.config)
 	tx.Subject = NewSubjectClient(tx.config)
 	tx.Title = NewTitleClient(tx.config)
 	tx.TitleSlot = NewTitleSlotClient(tx.config)

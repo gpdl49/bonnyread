@@ -1,0 +1,293 @@
+package backup_test
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"encoding/base64"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/klauspost/compress/zstd"
+
+	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/migrate"
+)
+
+const syntheticSecret = "local-synthetic-credential"
+
+func catalogFixture(t *testing.T) (*store.Store, backup.Meta) {
+	t.Helper()
+	ctx := context.Background()
+	catalog, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = catalog.Close() })
+	commands := []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO servers(id, instance_id, owner_name, owner_hash, owner_salt) VALUES(2,'synthetic-instance','owner',?,?)`, []any{[]byte(syntheticSecret + "-hash"), []byte(syntheticSecret + "-salt")}},
+		{`INSERT INTO users(id,kind,username,username_folded,role,password_hash,created_at,updated_at)
+			VALUES('user-1','human','owner','owner','owner',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, []any{syntheticSecret + "-password"}},
+		{`INSERT INTO sessions(id,user_id,expires_at) VALUES(?,'user-1',CURRENT_TIMESTAMP)`, []any{syntheticSecret + "-session"}},
+		{`INSERT INTO totp_secrets(user_id,secret,created_at) VALUES('user-1',?,CURRENT_TIMESTAMP)`, []any{[]byte(syntheticSecret + "-totp")}},
+		{`INSERT INTO indexers(id,name,driver,base_url,api_key,movie_categories,tags,search_parameters,limits)
+			VALUES('idx','Synthetic','newznab', ?, ?, '[2000]','[]','{}','{}')`, []any{"https://synthetic.invalid/" + syntheticSecret + "-path", syntheticSecret + "-api-key"}},
+		{`INSERT INTO indexer_schedules(next_at,indexer_id) VALUES(CURRENT_TIMESTAMP,'idx')`, nil},
+		{`INSERT INTO movies(id,metadata_id,title,year,slot) VALUES(10,'synthetic:42','Lanterns',2025,'1080p')`, nil},
+		{`INSERT INTO media_files(movie_id,path,size_bytes,source) VALUES(10,'Lanterns.mkv',42,'reindex')`, nil},
+		{`INSERT INTO downloads(id,movie_id,release_title,release_id,nzb_url) VALUES('d1',10,'Lanterns.2025','release-1',?)`, []any{"https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-url"}},
+		{`INSERT INTO events(type,topic,data,created_at) VALUES('fixture','fixture',?,CURRENT_TIMESTAMP)`, []any{`{"opaque":"` + syntheticSecret + `-event"}`}},
+	}
+	for _, command := range commands {
+		if _, err := catalog.State.DB.ExecContext(ctx, command.sql, command.args...); err != nil {
+			t.Fatalf("seed catalog: %v", err)
+		}
+	}
+	version, err := backup.CurrentSchemaVersion(ctx, catalog.State.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return catalog, backup.Meta{AppVersion: "test", Node: "test", SchemaVersion: version, CreatedAt: time.Now().UTC()}
+}
+
+func TestLogicalExportImportRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	source, meta := catalogFixture(t)
+	for _, sanitised := range []bool{false, true} {
+		name := "full"
+		if sanitised {
+			name = "sanitised"
+		}
+		t.Run(name, func(t *testing.T) {
+			target, err := store.Open(ctx, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer target.Close()
+			path := filepath.Join(t.TempDir(), backup.LogicalFilename(meta.CreatedAt, sanitised, false))
+			options := backup.LogicalOptions{Meta: meta, Dialect: backup.DialectSQLite, Sanitised: sanitised}
+			counts, err := backup.ExportLogical(ctx, source.State.DB, path, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(counts) != len(migrate.Tables) || counts["movies"] != 1 || counts["indexer_schedules"] != 1 {
+				t.Fatalf("missing catalog tables or fixture rows: %v", counts)
+			}
+			file, err := os.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			if sanitised {
+				content := readLogicalMember(t, file)
+				if bytes.Contains(content, []byte(syntheticSecret)) {
+					t.Fatal("sanitised export contains plaintext credentials")
+				}
+				for _, suffix := range []string{"-hash", "-salt", "-totp"} {
+					if bytes.Contains(content, []byte(base64.StdEncoding.EncodeToString([]byte(syntheticSecret+suffix)))) {
+						t.Fatal("sanitised export contains base64 credentials")
+					}
+				}
+				_, _ = file.Seek(0, io.SeekStart)
+				if _, _, err := backup.ImportLogical(ctx, target.State.DB, file, options); !errors.Is(err, backup.ErrSanitisedConfirmation) {
+					t.Fatalf("unconfirmed import: %v", err)
+				}
+				options.ConfirmSanitised = true
+				_, _ = file.Seek(0, io.SeekStart)
+			}
+			manifest, imported, err := backup.ImportLogical(ctx, target.State.DB, file, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var total int64
+			for _, count := range imported {
+				total += count
+			}
+			t.Logf("compared counts across %d tables, %d imported rows", len(imported), total)
+			if manifest.Sanitised != sanitised || !reflect.DeepEqual(imported, counts) {
+				t.Fatalf("manifest or counts differ: %+v %v", manifest, imported)
+			}
+			for _, table := range migrate.Tables {
+				var actual int64
+				if err := target.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table.Name).Scan(&actual); err != nil || actual != counts[table.Name] {
+					t.Fatalf("target %s count = %d, want %d (%v)", table.Name, actual, counts[table.Name], err)
+				}
+			}
+			var key string
+			var password *string
+			if err := target.State.DB.QueryRowContext(ctx, "SELECT api_key FROM indexers WHERE id='idx'").Scan(&key); err != nil {
+				t.Fatal(err)
+			}
+			if err := target.State.DB.QueryRowContext(ctx, "SELECT password_hash FROM users WHERE id='user-1'").Scan(&password); err != nil {
+				t.Fatal(err)
+			}
+			if sanitised && (key != "" || password != nil || counts["sessions"] != 0 || counts["totp_secrets"] != 0) {
+				t.Fatal("sanitised import retained credentials")
+			}
+			if !sanitised && (key != syntheticSecret+"-api-key" || password == nil || *password != syntheticSecret+"-password") {
+				t.Fatal("full import lost fields")
+			}
+		})
+	}
+}
+
+func readLogicalMember(t *testing.T, file *os.File) []byte {
+	t.Helper()
+	decoder, err := zstd.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer decoder.Close()
+	reader := tar.NewReader(decoder)
+	for {
+		header, err := reader.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if header.Name == backup.LogicalMemberName {
+			body, err := io.ReadAll(reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return body
+		}
+	}
+}
+
+func TestEncryptedBackupRestoreAndLogicalImport(t *testing.T) {
+	ctx := context.Background()
+	catalog, meta := catalogFixture(t)
+	meta.Passphrase = "local test archive password"
+	archive := filepath.Join(t.TempDir(), "encrypted.tar.zst.age")
+	if err := backup.CreatePhysicalSQLite(ctx, catalog.State.DB, archive, meta); err != nil {
+		t.Fatal(err)
+	}
+	ciphertext, err := os.ReadFile(archive)
+	if err != nil || !bytes.HasPrefix(ciphertext, []byte("age-encryption.org/")) || bytes.Contains(ciphertext, []byte("manifest.json")) {
+		t.Fatalf("expected an age envelope with a hidden manifest: %v", err)
+	}
+	if _, err := backup.Open(archive); !errors.Is(err, backup.ErrEncryptedArchive) {
+		t.Fatalf("opened encrypted manifest without credentials: %v", err)
+	}
+	versions, err := store.SchemaVersions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := t.TempDir()
+	options := backup.StageOptions{StateDir: directory, Archive: archive, SchemaVersions: versions, Passphrase: "wrong test passphrase"}
+	if _, err := backup.StageRestore(ctx, options); !errors.Is(err, backup.ErrEncryptedArchive) || backup.RestorePending(directory) {
+		t.Fatalf("wrong credentials staged an archive: %v", err)
+	}
+	options.Passphrase = meta.Passphrase
+	if staged, err := backup.StageRestore(ctx, options); err != nil || !staged.Manifest.Encrypted {
+		t.Fatalf("stage encrypted restore: %v", err)
+	}
+	if _, err := backup.ApplyPendingRestore(ctx, directory, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := store.Open(ctx, directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	if count, err := restored.Catalog.Movie.Query().Count(ctx); err != nil || count != 1 {
+		t.Fatalf("restored movie count = %d: %v", count, err)
+	}
+
+	logical := filepath.Join(t.TempDir(), "logical.tar.zst.age")
+	logicalOptions := backup.LogicalOptions{Meta: meta, Dialect: backup.DialectSQLite}
+	if _, err := backup.ExportLogical(ctx, catalog.State.DB, logical, logicalOptions); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(logical)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	manifest, counts, err := store.StageLogicalImport(ctx, t.TempDir(), file, logicalOptions, false, "")
+	if err != nil || !manifest.Encrypted || counts["movies"] != 1 {
+		t.Fatalf("stage encrypted logical archive: manifest %+v, counts %v, err %v", manifest, counts, err)
+	}
+}
+
+func TestBackupRetentionKeepsNewestWithinKind(t *testing.T) {
+	directory := t.TempDir()
+	start := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	for week := range 9 {
+		at := start.Add(time.Duration(week) * backup.DefaultInterval)
+		for _, name := range []string{
+			backup.ManagedFilename("scheduled", at, "", week%2 == 0),
+			backup.PreMigrationFilename("20261215100553", at),
+			backup.ArchiveFilename("test", at),
+		} {
+			if err := os.WriteFile(filepath.Join(directory, name), []byte("synthetic"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	previousLive := filepath.Join(directory, backup.PreRestoreFilename(start))
+	if err := os.WriteFile(previousLive, []byte("synthetic prior live database"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for kind, keep := range map[backup.Kind]int{backup.KindScheduled: backup.ScheduledRetention, backup.KindPreMigration: backup.PreMigrationRetention} {
+		if err := backup.Prune(directory, kind, keep); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := backup.List(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[backup.Kind]int{}
+	for _, entry := range entries {
+		counts[entry.Kind]++
+		if entry.Kind == backup.KindPreMigration && entry.CreatedAt.Before(start.Add(6*backup.DefaultInterval)) ||
+			entry.Kind == backup.KindScheduled && entry.CreatedAt.Before(start.Add(2*backup.DefaultInterval)) {
+			t.Fatalf("old archive remained: %+v", entry)
+		}
+	}
+	if counts[backup.KindManual] != 9 || counts[backup.KindScheduled] != 7 || counts[backup.KindPreMigration] != 3 {
+		t.Fatalf("incorrect retention counts: %v", counts)
+	}
+	if _, err := os.Stat(previousLive); err != nil {
+		t.Fatalf("pruning touched the previous live database: %v", err)
+	}
+	if got := backup.BackupSlot(start.Add(6*24*time.Hour), backup.DefaultInterval); got != start {
+		t.Fatalf("weekly slot = %v, want %v", got, start)
+	}
+}
+
+func TestBackupAgeIgnoresLogicalExports(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now().UTC()
+	put := func(name string, when time.Time) {
+		t.Helper()
+		file := filepath.Join(dir, name)
+		if err := os.WriteFile(file, []byte("synthetic"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(file, when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, sanitised := range []bool{true, false} {
+		put(backup.LogicalFilename(now, sanitised, true), now)
+	}
+	if latest, err := backup.NewestPhysical(dir); err != nil || !latest.IsZero() {
+		t.Fatalf("logical exports satisfy backup age: %s (%v)", latest, err)
+	}
+	at := now.Add(-time.Hour).Truncate(time.Second)
+	put(backup.ManagedFilename("scheduled", at, "", true), at)
+	if latest, err := backup.NewestPhysical(dir); err != nil || !latest.Equal(at) {
+		t.Fatalf("encrypted scheduled backup age %s, want %s (%v)", latest, at, err)
+	}
+}

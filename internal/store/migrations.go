@@ -10,14 +10,12 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
-	"time"
 
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivermigrate"
 
-	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/storage"
 )
 
@@ -27,13 +25,13 @@ var migrationFiles embed.FS
 // migrateState runs while the process holds SQLite's state-directory writer
 // lock (another running instance cannot open the catalog). A failed migration
 // prevents either workers or HTTP from starting.
-func migrateState(ctx context.Context, state *storage.SQLite, stateDirectory string) error {
+func migrateState(ctx context.Context, state *storage.SQLite, stateDirectory string, options BackupOptions) error {
 	plan, err := migrationPlanFor(ctx, state.DB)
 	if err != nil {
 		return err
 	}
 	if plan.NeedsSnapshot {
-		if _, err := backup.PreMigrationSnapshot(ctx, state, stateDirectory, plan.SnapshotLabel, time.Now().UTC()); err != nil {
+		if err := preMigrationBackup(ctx, state, stateDirectory, plan.SnapshotLabel, options); err != nil {
 			return fmt.Errorf("pre-migration backup: %w", err)
 		}
 	}
@@ -46,6 +44,9 @@ func migrateState(ctx context.Context, state *storage.SQLite, stateDirectory str
 	}
 	if _, err := riverMigration.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
 		return fmt.Errorf("migrate River queue: %w", err)
+	}
+	if plan.NeedsSnapshot {
+		return prunePreMigrationBackups(stateDirectory, options)
 	}
 	return nil
 }

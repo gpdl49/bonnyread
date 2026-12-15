@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
@@ -31,19 +32,28 @@ var sources = map[string]string{
 // indexer, protocol, declared languages and so on) with its own known
 // flags; those fields are kept. When the title does not parse, base is
 // returned with only the title known and the parser error.
-//
-// Audio, container and the canonical quality id stay Unknown: the parser
-// does not report audio axes or the extension, and quality.Derive
-// (EVL-032) is not implemented yet.
 func Movie(title string, base cond.Facts, item Item) (cond.Facts, error) {
+	parsed, err := movie.Parse(title)
+	if err != nil {
+		facts := base
+		facts.Title = title
+		if item.OriginalLanguage != "" {
+			facts.OriginalLanguage = cond.Is(item.OriginalLanguage)
+		}
+		return facts, err
+	}
+	return FromMovie(title, parsed, base, item), nil
+}
+
+// FromMovie is Movie for a title the caller already parsed, so evaluation
+// parses each release once (EVL-001). The canonical quality id is derived
+// from the parsed axes (EVL-032). Audio and container stay Unknown: the
+// parser does not report audio axes or the extension.
+func FromMovie(title string, parsed movie.Release, base cond.Facts, item Item) cond.Facts {
 	facts := base
 	facts.Title = title
 	if item.OriginalLanguage != "" {
 		facts.OriginalLanguage = cond.Is(item.OriginalLanguage)
-	}
-	parsed, err := movie.Parse(title)
-	if err != nil {
-		return facts, err
 	}
 	attrs := parsed.Attributes
 
@@ -61,6 +71,7 @@ func Movie(title string, base cond.Facts, item Item) (cond.Facts, error) {
 	}
 	facts.Resolution = cond.Is(resolution)
 	facts.QualityModifier = cond.Is(attrs.Modifier)
+	facts.Quality = cond.Is(quality.Derive(attrs.Source, attrs.Resolution, attrs.Modifier))
 	facts.Codec = cond.Is(attrs.Codec)
 	facts.HDR = cond.Is(slices.Clone(attrs.HDR))
 	facts.ReleaseType = cond.Is("")
@@ -70,7 +81,7 @@ func Movie(title string, base cond.Facts, item Item) (cond.Facts, error) {
 	if !facts.Languages.Known || len(facts.Languages.Value) == 0 {
 		facts.Languages = cond.Is(languages(attrs, item))
 	}
-	return facts, nil
+	return facts
 }
 
 // languages aggregates parsed languages per EVL-029 for a title without

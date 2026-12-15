@@ -27,18 +27,27 @@ func PreMigrationFilename(pendingMigrationVersion string, at time.Time) string {
 // If a snapshot for the same second already exists (startup retry after backup succeeded but migration
 // did not), the existing file is left in place and the path is returned without error.
 func PreMigrationSnapshot(ctx context.Context, state *storage.SQLite, stateDirectory, pendingMigrationVersion string, at time.Time) (string, error) {
+	return PreMigrationSnapshotIn(ctx, state, BackupsDir(stateDirectory), pendingMigrationVersion, at, Meta{})
+}
+
+// PreMigrationSnapshotIn applies pre-migration retention in the configured directory.
+func PreMigrationSnapshotIn(ctx context.Context, state *storage.SQLite, directory, pendingMigrationVersion string, at time.Time, meta Meta) (string, error) {
 	if err := QuickCheck(ctx, state.DB); err != nil {
 		return "", err
 	}
-	directory := BackupsDir(stateDirectory)
 	if err := os.MkdirAll(directory, 0750); err != nil {
 		return "", fmt.Errorf("create backups directory: %w", err)
 	}
 	destination := filepath.Join(directory, PreMigrationFilename(pendingMigrationVersion, at))
-	if err := state.Backup(ctx, destination); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return destination, nil
-		}
+	var err error
+	if meta.Passphrase == "" {
+		err = state.Backup(ctx, destination)
+	} else {
+		meta.CreatedAt, meta.Kind = at, KindPreMigration
+		destination = filepath.Join(directory, ManagedFilename("pre-"+pendingMigrationVersion, at, "", true))
+		err = CreatePhysicalSQLite(ctx, state.DB, destination, meta)
+	}
+	if err != nil && !errors.Is(err, os.ErrExist) && !errors.Is(err, ErrExists) {
 		return "", err
 	}
 	return destination, nil

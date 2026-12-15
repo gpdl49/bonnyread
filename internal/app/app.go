@@ -50,8 +50,11 @@ type Config struct {
 	NodeID string
 	// BackupMaxAge enables the backup-age health check for archives in
 	// BackupDir (default <state>/backups).
-	BackupDir    string
-	BackupMaxAge time.Duration
+	BackupDir            string
+	BackupMaxAge         time.Duration
+	BackupInterval       time.Duration
+	BackupPassphrase     string
+	BackupUploadMaxBytes int64
 	// ListenAddress and PublicOrigin decide whether the server is
 	// loopback-only (IAM-024). Empty values mean the 127.0.0.1 defaults.
 	ListenAddress  string
@@ -63,6 +66,7 @@ type Config struct {
 }
 
 type App struct {
+	backups         *backupService
 	store           *store.Store
 	acquisition     *acquisition.Client
 	adoption        *libraryadoption.Library
@@ -100,6 +104,10 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	if err := validateConfiguredAdoption(ctx, config); err != nil {
 		return nil, err
 	}
+	backupConfig, err := setupBackups(ctx, config)
+	if err != nil {
+		return nil, err
+	}
 	// PLT-112: swap a staged restore in before the database is opened; the
 	// restored database then migrates (with DEP-093 protection) as usual.
 	restored, err := backup.ApplyPendingRestore(ctx, config.StateDir, time.Now())
@@ -110,11 +118,11 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		slog.Info("Applied staged restore", "schema", restored.Manifest.SchemaVersion,
 			"created_at", restored.Manifest.CreatedAt, "pre_restore", restored.PreRestore)
 	}
-	db, err := store.Open(ctx, config.StateDir)
+	db, err := store.OpenWithBackups(ctx, config.StateDir, backupConfig.storeOptions())
 	if err != nil {
 		return nil, err
 	}
-	app := &App{store: db}
+	app := &App{store: db, backups: backupConfig}
 	if err := app.setup(ctx, config); err != nil {
 		_ = app.Close()
 		return nil, err
@@ -157,7 +165,13 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupIdentity(config); err != nil {
 		return err
 	}
+	if err := app.recoverSanitisedOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
+		return err
+	}
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
+		return err
+	}
+	if err := app.cleanBackupSpools(ctx); err != nil {
 		return err
 	}
 	workers := river.NewWorkers()
@@ -169,6 +183,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
+	river.AddWorker(workers, &backupWorker{app: app})
 	if err := app.store.ConfigureQueue(workers, notify.Queue, notify.ScriptQueue); err != nil {
 		return err
 	}
@@ -176,6 +191,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.notifications.Schedule()
 	app.scheduleHealth()
 	app.scheduleIndexerJobs()
+	app.scheduleBackups()
 	return app.scheduleIdentityJobs()
 }
 

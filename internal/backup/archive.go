@@ -54,12 +54,28 @@ func CreatePhysicalSQLite(ctx context.Context, db *sql.DB, destination string, m
 		}
 	}
 
-	manifest := meta.manifest()
+	dbFile, err := os.Open(dbPath)
+	if err != nil {
+		return fmt.Errorf("open staged database: %w", err)
+	}
+	defer dbFile.Close()
+	return packArchive(destination, meta.manifest(), dbFile, meta.Passphrase)
+}
+
+// packArchive publishes a complete archive without replacing any existing file.
+func packArchive(destination string, manifest Manifest, payload *os.File, passphrase string) error {
 	manifestJSON, err := encodeManifest(manifest)
 	if err != nil {
 		return err
 	}
-
+	info, err := payload.Stat()
+	if err != nil {
+		return err
+	}
+	if info.Size() > DefaultMaxDatabaseBytes {
+		return ErrArchiveLimit
+	}
+	directory := filepath.Dir(destination)
 	archiveStaging, err := os.CreateTemp(directory, stagingPrefix+"*")
 	if err != nil {
 		return fmt.Errorf("stage backup archive: %w", err)
@@ -70,7 +86,11 @@ func CreatePhysicalSQLite(ctx context.Context, db *sql.DB, destination string, m
 		os.Remove(archivePath)
 	}()
 
-	encoder, err := zstd.NewWriter(archiveStaging)
+	outer, err := encryptArchive(archiveStaging, passphrase)
+	if err != nil {
+		return err
+	}
+	encoder, err := zstd.NewWriter(outer, zstd.WithEncoderConcurrency(1))
 	if err != nil {
 		return fmt.Errorf("compress backup archive: %w", err)
 	}
@@ -78,16 +98,7 @@ func CreatePhysicalSQLite(ctx context.Context, db *sql.DB, destination string, m
 	if err := writeTarMember(writer, ManifestName, manifestJSON, 0600); err != nil {
 		return err
 	}
-	dbFile, err := os.Open(dbPath)
-	if err != nil {
-		return fmt.Errorf("open staged database: %w", err)
-	}
-	defer dbFile.Close()
-	info, err := dbFile.Stat()
-	if err != nil {
-		return err
-	}
-	if err := writeTarMemberFromFile(writer, ArchiveDatabaseName, dbFile, info.Size(), 0600); err != nil {
+	if err := writeTarMemberFromFile(writer, manifest.DatabaseMember, payload, info.Size(), 0600); err != nil {
 		return err
 	}
 	if err := writer.Close(); err != nil {
@@ -95,6 +106,9 @@ func CreatePhysicalSQLite(ctx context.Context, db *sql.DB, destination string, m
 	}
 	if err := encoder.Close(); err != nil {
 		return fmt.Errorf("finalize compression: %w", err)
+	}
+	if err := outer.Close(); err != nil {
+		return fmt.Errorf("finalize encryption: %w", err)
 	}
 	if testHookBeforePublish != nil {
 		if err := testHookBeforePublish(); err != nil {
@@ -113,14 +127,19 @@ func CreatePhysicalSQLite(ctx context.Context, db *sql.DB, destination string, m
 	return nil
 }
 
-// Open reads a physical SQLite backup archive from path.
+// Open reads the manifest of an unencrypted archive.
 func Open(path string) (Manifest, error) {
+	return OpenWithPassphrase(path, "")
+}
+
+// OpenWithPassphrase reads the manifest without unpacking the payload.
+func OpenWithPassphrase(path, passphrase string) (Manifest, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return Manifest{}, err
 	}
 	defer file.Close()
-	manifest, err := readManifest(file)
+	manifest, err := readManifest(file, passphrase)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -176,33 +195,17 @@ func IntegrityCheck(ctx context.Context, dbPath string) error {
 	return nil
 }
 
-func readManifest(file *os.File) (Manifest, error) {
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
+func readManifest(file io.Reader, passphrase string) (Manifest, error) {
+	source, encrypted, err := decryptArchive(file, passphrase)
+	if err != nil {
 		return Manifest{}, err
 	}
-	decoder, err := zstd.NewReader(file)
+	decoder, err := zstd.NewReader(source, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(maxDecoderWindow))
 	if err != nil {
 		return Manifest{}, fmt.Errorf("%w: %v", ErrCorruptArchive, err)
 	}
 	defer decoder.Close()
-	tarReader := tar.NewReader(decoder)
-	for {
-		header, err := tarReader.Next()
-		if errors.Is(err, io.EOF) {
-			return Manifest{}, fmt.Errorf("%w: missing %s", ErrCorruptArchive, ManifestName)
-		}
-		if err != nil {
-			return Manifest{}, fmt.Errorf("%w: %v", ErrCorruptArchive, err)
-		}
-		if header.Name != ManifestName {
-			continue
-		}
-		raw, err := io.ReadAll(io.LimitReader(tarReader, header.Size))
-		if err != nil {
-			return Manifest{}, fmt.Errorf("%w: %v", ErrCorruptArchive, err)
-		}
-		return decodeManifest(raw)
-	}
+	return readArchiveManifest(tar.NewReader(decoder), encrypted)
 }
 
 func writeTarMember(writer *tar.Writer, name string, payload []byte, mode int64) error {

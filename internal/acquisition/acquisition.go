@@ -1,4 +1,5 @@
-// Package acquisition queries release providers and evaluates movie releases.
+// Package acquisition queries release providers. Release evaluation lives in
+// internal/evaluation.
 package acquisition
 
 import (
@@ -11,12 +12,10 @@ import (
 	"net/http"
 	"net/url"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	movieparser "github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -27,13 +26,6 @@ type Movie struct {
 	Title       string   `json:"title"`
 	Year        int      `json:"year"`
 	ExternalIDs []string `json:"externalIds,omitempty"`
-}
-
-type Profile struct {
-	Name               string   `json:"name"`
-	AllowedResolutions []int    `json:"allowedResolutions"`
-	AllowedSources     []string `json:"allowedSources"`
-	PreferredCodec     string   `json:"preferredCodec"`
 }
 
 type Client struct {
@@ -82,23 +74,10 @@ func (client *Client) CatalogMovie(ctx context.Context) (Movie, error) {
 
 var ErrNotFound = errors.New("fixture metadata ID not found")
 
-func (client *Client) MovieProfile(ctx context.Context) (Profile, error) {
-	profileData, err := client.get(ctx, client.base.JoinPath("profiles", "movies"))
-	if err != nil {
-		return Profile{}, err
-	}
-	var profile Profile
-	if err := json.Unmarshal(profileData, &profile); err != nil || profile.Name == "" || len(profile.AllowedResolutions) == 0 || len(profile.AllowedSources) == 0 {
-		return Profile{}, errors.New("invalid fixture release profile")
-	}
-	return profile, nil
-}
-
-func (client *Client) Search(ctx context.Context, movie Movie) ([]model.Release, error) {
-	profile, err := client.MovieProfile(ctx)
-	if err != nil {
-		return nil, err
-	}
+// Search queries the fixture indexer. Evaluation against the movie slot's
+// quality profile happens in the caller (04-evaluation). A release whose NZB
+// link is outside the fixture endpoint has no Download URL.
+func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error) {
 	path := client.base.JoinPath("api")
 	path.RawQuery = url.Values{"t": {"movie"}, "q": {movie.Title}, "year": {strconv.Itoa(movie.Year)}, "apikey": {client.key}}.Encode()
 	data, err := client.get(ctx, path)
@@ -119,7 +98,7 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]model.Release,
 	if err := xml.Unmarshal(data, &feed); err != nil {
 		return nil, errors.New("invalid fixture RSS response")
 	}
-	releases := make([]model.Release, 0, len(feed.Items))
+	releases := make([]Release, 0, len(feed.Items))
 	ids := make(map[string]bool, len(feed.Items))
 	for _, item := range feed.Items {
 		if item.ID == "" || item.Title == "" || ids[item.ID] {
@@ -130,61 +109,16 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]model.Release,
 		if link == "" {
 			link = item.Link
 		}
-		accepted, reasons := evaluate(item.Title, movie, profile)
-		nzb, err := client.nzbURL(link)
-		if err != nil {
-			accepted = false
-			reasons = append(reasons, "untrusted_nzb_origin")
-		}
-		release := model.Release{ID: item.ID, Title: item.Title, Protocol: model.ProtocolUsenet, Accepted: accepted, Reasons: reasons}
-		if nzb != nil {
+		release := Release{Protocol: model.ProtocolUsenet, GUID: item.ID, Key: item.ID, Title: item.Title}
+		if nzb, err := client.nzbURL(link); err == nil {
 			q := nzb.Query()
 			q.Del("apikey")
 			nzb.RawQuery = q.Encode()
-			release.NZBURL = nzb.String()
+			release.Download = nzb.String()
 		}
 		releases = append(releases, release)
 	}
 	return releases, nil
-}
-
-func evaluate(title string, movie Movie, profile Profile) (bool, []string) {
-	parsed, err := movieparser.Parse(title)
-	switch {
-	case err != nil:
-		return false, []string{"unparsed_release"}
-	case parsed.Attributes.Obfuscated:
-		return false, []string{"obfuscated_release"}
-	case parsed.Attributes.Extra:
-		return false, []string{"sample_or_trailer"}
-	case parsed.Attributes.Episodic:
-		return false, []string{"episodic_release"}
-	case parsed.Title == "" || parsed.Year == 0:
-		return false, []string{"unparsed_release"}
-	case parsed.Year != movie.Year || normalized(parsed.Title) != normalized(movie.Title):
-		return false, []string{"movie_mismatch"}
-	}
-
-	quality := parsed.Attributes
-	switch {
-	case quality.Resolution == 0 || quality.ResolutionInferred:
-		return false, []string{"unknown_resolution"}
-	case !slices.Contains(profile.AllowedResolutions, quality.Resolution):
-		return false, []string{"resolution_not_allowed"}
-	case quality.Source == "" || !slices.Contains(profile.AllowedSources, quality.Source):
-		return false, []string{"source_not_allowed"}
-	}
-	reasons := []string{"movie_matched", "profile_quality_allowed"}
-	if quality.Codec != "" && quality.Codec == profile.PreferredCodec {
-		reasons = append(reasons, "preferred_codec_matched")
-	}
-	return true, reasons
-}
-
-func normalized(name string) string {
-	return strings.Join(strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
-		return r == '.' || r == ' ' || r == '_' || r == '-'
-	}), " ")
 }
 
 func (client *Client) nzbURL(raw string) (*url.URL, error) {
