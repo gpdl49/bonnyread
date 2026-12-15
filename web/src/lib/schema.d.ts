@@ -495,6 +495,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/root-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List movie root folders */
+        get: operations["listRootFolders"];
+        put?: never;
+        /** Create a movie root folder */
+        post: operations["createRootFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/root-folders/{rootId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rootId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a movie root folder */
+        get: operations["getRootFolder"];
+        /**
+         * Update a movie root folder
+         * @description The new path must contain the same marker UUID. Relative paths and journals keep their root association.
+         */
+        put: operations["replaceRootFolder"];
+        post?: never;
+        /**
+         * Delete a movie root folder
+         * @description A referenced root returns 409 with code `root_folder_in_use`. The marker stays on disk.
+         */
+        delete: operations["deleteRootFolder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/naming/schemes": {
         parameters: {
             query?: never;
@@ -938,7 +983,7 @@ export interface components {
             result?: Record<string, never>;
             error?: components["schemas"]["Problem"];
         };
-        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"];
+        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"];
         /** @description Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset. */
         NamingEvent: {
             /**
@@ -1001,7 +1046,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "internal_error" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -1035,6 +1080,70 @@ export interface components {
             /** @enum {string} */
             field?: "containerFolder" | "file" | "options";
             detail?: string;
+        };
+        RootFolderCreateInput: {
+            path: string;
+            /** @constant */
+            kind: "movie";
+            /** @description After marker creation, the root is used for read-only adoption. */
+            readOnly?: boolean;
+            defaultNamingSchemeId?: string | null;
+        };
+        RootFolderUpdateInput: {
+            path?: string;
+            defaultNamingSchemeId?: string | null;
+        };
+        RootFolderResource: {
+            id: string;
+            path: string;
+            /** @constant */
+            kind: "movie";
+            /** Format: uuid */
+            marker: string;
+            /** @description SlotDefinition is unavailable in this slice. */
+            slotDefinitionId: null;
+            readOnly: boolean;
+            defaultImport: boolean;
+            addDefaults: {
+                autoAdd: boolean;
+            };
+            importOptions: {
+                /** @constant */
+                method: "copy";
+                verifyHash: boolean;
+            };
+            /** @description Null selects the built-in movie naming scheme. */
+            defaultNamingSchemeId: string | null;
+            version: number;
+            /**
+             * Format: int64
+             * @description Available space reported by the verified root filesystem.
+             */
+            freeBytes?: number;
+            issues: components["schemas"]["RootFolderIssue"][];
+        };
+        RootFolderIssue: {
+            /** @constant */
+            code: "platform.root_unavailable";
+            /** @enum {string} */
+            reason: "missing_marker" | "marker_mismatch" | "root_unavailable" | "root_not_writable";
+        };
+        RootFolders: {
+            roots: components["schemas"]["RootFolderResource"][];
+        };
+        /** @description Published on the root_folders topic. */
+        RootFolderEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "root_folder";
+            id: string;
+            /** @enum {string} */
+            action: "created" | "updated" | "deleted";
+            /** @constant */
+            kind: "movie";
+            version: number;
         };
         NamingSchemeInput: {
             name: string;
@@ -1868,6 +1977,130 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SettingsPreview"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRootFolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Movie root folders ordered by path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootFolders"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRootFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RootFolderCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Created root folder. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootFolderResource"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRootFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rootId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Root folder and current marker issues. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootFolderResource"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceRootFolder: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                rootId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RootFolderUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description Updated root folder. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootFolderResource"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteRootFolder: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                rootId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted root folder. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

@@ -14,15 +14,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/naming"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
-const (
-	builtinMovieSchemeID = "builtin:movie"
-	libraryScopeRef      = "library"
-)
+const builtinMovieSchemeID = "builtin:movie"
 
 var _ httpapi.NamingBackend = (*App)(nil)
 
@@ -133,7 +130,7 @@ func (app *App) DeleteNamingScheme(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
-		assigned, err := tx.Catalog.NamingAssignment.Query().Where(namingassignment.SchemeIDEQ(id)).Exist(ctx)
+		assigned, err := tx.Catalog.RootFolder.Query().Where(rootfolder.DefaultNamingSchemeIDEQ(id)).Exist(ctx)
 		if err != nil {
 			return err
 		}
@@ -237,22 +234,24 @@ func rendererOptions(options gen.NamingOptions) naming.Options {
 	return result
 }
 
-func libraryNamingAssignment(tx *store.Tx) *ent.NamingAssignmentQuery {
-	return tx.Catalog.NamingAssignment.Query().Where(
-		namingassignment.ScopeEQ(namingassignment.ScopeRootFolder), namingassignment.ScopeRefEQ(libraryScopeRef))
-}
-
-// ResolveMovieScheme reads the root override using the caller's transaction.
-// This catalog has only the root and built-in levels of DOM-044.
+// ResolveMovieScheme reads the default movie root using the caller's
+// transaction. This catalog has only the root and built-in levels of DOM-044.
 func ResolveMovieScheme(ctx context.Context, tx *store.Tx) (gen.NamingScheme, error) {
-	row, err := libraryNamingAssignment(tx).Only(ctx)
+	root, err := defaultMovieRoot(ctx, tx.Catalog)
 	if ent.IsNotFound(err) {
 		return builtinMovieScheme(), nil
 	}
 	if err != nil {
 		return gen.NamingScheme{}, err
 	}
-	return getNamingScheme(ctx, tx.Catalog, row.SchemeID)
+	return movieRootScheme(ctx, tx.Catalog, root)
+}
+
+func movieRootScheme(ctx context.Context, catalog *ent.Client, root *ent.RootFolder) (gen.NamingScheme, error) {
+	if root.DefaultNamingSchemeID == nil {
+		return builtinMovieScheme(), nil
+	}
+	return getNamingScheme(ctx, catalog, *root.DefaultNamingSchemeID)
 }
 
 func namingAssignmentResource(scheme gen.NamingScheme) gen.NamingAssignment {
@@ -283,40 +282,33 @@ func (app *App) SetNamingAssignment(ctx context.Context, input gen.NamingAssignm
 		if !input.SchemeId.IsSpecified() {
 			return problem(http.StatusUnprocessableEntity, "validation_failed", "A stored scheme ID or null is required.")
 		}
-		row, err := libraryNamingAssignment(tx).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
+		root, err := defaultMovieRoot(ctx, tx.Catalog)
+		if ent.IsNotFound(err) {
+			return problem(http.StatusNotFound, "not_found", "No default movie import root is configured.")
+		}
+		if err != nil {
 			return err
 		}
-		scheme := builtinMovieScheme()
-		if input.SchemeId.IsNull() {
-			if row != nil {
-				if err := tx.Catalog.NamingAssignment.DeleteOneID(row.ID).Exec(ctx); err != nil {
-					return err
-				}
-			}
+		id, err := rootSchemeID(ctx, tx.Catalog, input.SchemeId, nil)
+		if err != nil {
+			return err
+		}
+		update := root.Update().AddVersion(1)
+		if id == nil {
+			update.ClearDefaultNamingSchemeID()
 		} else {
-			id, err := input.SchemeId.Get()
-			if err != nil {
-				return err
-			}
-			selected, err := tx.Catalog.NamingScheme.Get(ctx, id)
-			if ent.IsNotFound(err) {
-				return problem(http.StatusUnprocessableEntity, "validation_failed", "Select an existing stored movie naming scheme or use null.")
-			}
-			if err != nil {
-				return err
-			}
-			scheme = namingSchemeResource(selected)
-			now := time.Now().UTC()
-			if row == nil {
-				err = tx.Catalog.NamingAssignment.Create().SetScope(namingassignment.ScopeRootFolder).SetScopeRef(libraryScopeRef).
-					SetSchemeID(id).SetUpdatedAt(now).Exec(ctx)
-			} else {
-				err = tx.Catalog.NamingAssignment.UpdateOneID(row.ID).SetSchemeID(id).SetUpdatedAt(now).Exec(ctx)
-			}
-			if err != nil {
-				return err
-			}
+			update.SetDefaultNamingSchemeID(*id)
+		}
+		updated, err := update.Save(ctx)
+		if err != nil {
+			return err
+		}
+		scheme, err := movieRootScheme(ctx, tx.Catalog, updated)
+		if err != nil {
+			return err
+		}
+		if err := publishRootFolder(ctx, tx, updated, "updated"); err != nil {
+			return err
 		}
 		result = namingAssignmentResource(scheme)
 		return publishNaming(ctx, tx, gen.AssignmentUpdated, scheme)

@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
@@ -312,6 +313,46 @@ func init() {
 			return nil
 		}
 	}()
+	rootfolderFields := schema.RootFolder{}.Fields()
+	_ = rootfolderFields
+	// rootfolderDescPath is the schema descriptor for path field.
+	rootfolderDescPath := rootfolderFields[1].Descriptor()
+	// rootfolder.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	rootfolder.PathValidator = rootfolderDescPath.Validators[0].(func(string) error)
+	// rootfolderDescAutoAdd is the schema descriptor for auto_add field.
+	rootfolderDescAutoAdd := rootfolderFields[5].Descriptor()
+	// rootfolder.DefaultAutoAdd holds the default value on creation for the auto_add field.
+	rootfolder.DefaultAutoAdd = rootfolderDescAutoAdd.Default.(bool)
+	// rootfolderDescReadOnly is the schema descriptor for read_only field.
+	rootfolderDescReadOnly := rootfolderFields[7].Descriptor()
+	// rootfolder.DefaultReadOnly holds the default value on creation for the read_only field.
+	rootfolder.DefaultReadOnly = rootfolderDescReadOnly.Default.(bool)
+	// rootfolderDescDefaultImport is the schema descriptor for default_import field.
+	rootfolderDescDefaultImport := rootfolderFields[8].Descriptor()
+	// rootfolder.DefaultDefaultImport holds the default value on creation for the default_import field.
+	rootfolder.DefaultDefaultImport = rootfolderDescDefaultImport.Default.(bool)
+	// rootfolderDescLegacyUnmarked is the schema descriptor for legacy_unmarked field.
+	rootfolderDescLegacyUnmarked := rootfolderFields[9].Descriptor()
+	// rootfolder.DefaultLegacyUnmarked holds the default value on creation for the legacy_unmarked field.
+	rootfolder.DefaultLegacyUnmarked = rootfolderDescLegacyUnmarked.Default.(bool)
+	// rootfolderDescVerifyHash is the schema descriptor for verify_hash field.
+	rootfolderDescVerifyHash := rootfolderFields[11].Descriptor()
+	// rootfolder.DefaultVerifyHash holds the default value on creation for the verify_hash field.
+	rootfolder.DefaultVerifyHash = rootfolderDescVerifyHash.Default.(bool)
+	// rootfolderDescVersion is the schema descriptor for version field.
+	rootfolderDescVersion := rootfolderFields[12].Descriptor()
+	// rootfolder.DefaultVersion holds the default value on creation for the version field.
+	rootfolder.DefaultVersion = rootfolderDescVersion.Default.(int)
+	// rootfolder.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	rootfolder.VersionValidator = rootfolderDescVersion.Validators[0].(func(int) error)
+	// rootfolderDescCreatedAt is the schema descriptor for created_at field.
+	rootfolderDescCreatedAt := rootfolderFields[13].Descriptor()
+	// rootfolder.DefaultCreatedAt holds the default value on creation for the created_at field.
+	rootfolder.DefaultCreatedAt = rootfolderDescCreatedAt.Default.(func() time.Time)
+	// rootfolderDescID is the schema descriptor for id field.
+	rootfolderDescID := rootfolderFields[0].Descriptor()
+	// rootfolder.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	rootfolder.IDValidator = rootfolderDescID.Validators[0].(func(string) error)
 	searchFields := schema.Search{}.Fields()
 	_ = searchFields
 	// searchDescMovieID is the schema descriptor for movie_id field.

@@ -23,6 +23,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -90,24 +92,26 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			apikey.Table:           apikey.ValidColumn,
-			auditevent.Table:       auditevent.ValidColumn,
-			download.Table:         download.ValidColumn,
-			event.Table:            event.ValidColumn,
-			extrafile.Table:        extrafile.ValidColumn,
-			loginchallenge.Table:   loginchallenge.ValidColumn,
-			mediafile.Table:        mediafile.ValidColumn,
-			movie.Table:            movie.ValidColumn,
-			namingassignment.Table: namingassignment.ValidColumn,
-			namingscheme.Table:     namingscheme.ValidColumn,
-			operation.Table:        operation.ValidColumn,
-			search.Table:           search.ValidColumn,
-			server.Table:           server.ValidColumn,
-			session.Table:          session.ValidColumn,
-			subject.Table:          subject.ValidColumn,
-			totprecoverycode.Table: totprecoverycode.ValidColumn,
-			totpsecret.Table:       totpsecret.ValidColumn,
-			user.Table:             user.ValidColumn,
+			apikey.Table:              apikey.ValidColumn,
+			auditevent.Table:          auditevent.ValidColumn,
+			download.Table:            download.ValidColumn,
+			event.Table:               event.ValidColumn,
+			extrafile.Table:           extrafile.ValidColumn,
+			loginchallenge.Table:      loginchallenge.ValidColumn,
+			mediafile.Table:           mediafile.ValidColumn,
+			movie.Table:               movie.ValidColumn,
+			namingassignment.Table:    namingassignment.ValidColumn,
+			namingscheme.Table:        namingscheme.ValidColumn,
+			operation.Table:           operation.ValidColumn,
+			rootfolder.Table:          rootfolder.ValidColumn,
+			rootfolderbootstrap.Table: rootfolderbootstrap.ValidColumn,
+			search.Table:              search.ValidColumn,
+			server.Table:              server.ValidColumn,
+			session.Table:             session.ValidColumn,
+			subject.Table:             subject.ValidColumn,
+			totprecoverycode.Table:    totprecoverycode.ValidColumn,
+			totpsecret.Table:          totpsecret.ValidColumn,
+			user.Table:                user.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

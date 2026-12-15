@@ -287,6 +287,62 @@ var (
 		Columns:    OperationsColumns,
 		PrimaryKey: []*schema.Column{OperationsColumns[0]},
 	}
+	// RootFoldersColumns holds the columns for the "root_folders" table.
+	RootFoldersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "path", Type: field.TypeString, Unique: true},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}},
+		{Name: "slot_definition_id", Type: field.TypeString, Nullable: true},
+		{Name: "marker", Type: field.TypeUUID, Unique: true},
+		{Name: "auto_add", Type: field.TypeBool, Default: false},
+		{Name: "read_only", Type: field.TypeBool, Default: false},
+		{Name: "default_import", Type: field.TypeBool, Default: false},
+		{Name: "legacy_unmarked", Type: field.TypeBool, Default: false},
+		{Name: "import_method", Type: field.TypeEnum, Enums: []string{"copy"}, Default: "copy"},
+		{Name: "verify_hash", Type: field.TypeBool, Default: true},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "default_naming_scheme_id", Type: field.TypeString, Nullable: true},
+	}
+	// RootFoldersTable holds the schema information for the "root_folders" table.
+	RootFoldersTable = &schema.Table{
+		Name:       "root_folders",
+		Columns:    RootFoldersColumns,
+		PrimaryKey: []*schema.Column{RootFoldersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "root_folders_naming_schemes_default_naming_scheme",
+				Columns:    []*schema.Column{RootFoldersColumns[13]},
+				RefColumns: []*schema.Column{NamingSchemesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "rootfolder_media_kind",
+				Unique:  true,
+				Columns: []*schema.Column{RootFoldersColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "default_import",
+				},
+			},
+			{
+				Name:    "rootfolder_default_naming_scheme_id",
+				Unique:  false,
+				Columns: []*schema.Column{RootFoldersColumns[13]},
+			},
+		},
+	}
+	// RootFolderBootstrapsColumns holds the columns for the "root_folder_bootstraps" table.
+	RootFolderBootstrapsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+	}
+	// RootFolderBootstrapsTable holds the schema information for the "root_folder_bootstraps" table.
+	RootFolderBootstrapsTable = &schema.Table{
+		Name:       "root_folder_bootstraps",
+		Columns:    RootFolderBootstrapsColumns,
+		PrimaryKey: []*schema.Column{RootFolderBootstrapsColumns[0]},
+	}
 	// SearchesColumns holds the columns for the "searches" table.
 	SearchesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -420,6 +476,8 @@ var (
 		NamingAssignmentsTable,
 		NamingSchemesTable,
 		OperationsTable,
+		RootFoldersTable,
+		RootFolderBootstrapsTable,
 		SearchesTable,
 		ServersTable,
 		SessionsTable,
@@ -431,4 +489,5 @@ var (
 )
 
 func init() {
+	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable
 }

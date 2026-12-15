@@ -652,6 +652,107 @@ paths:
                 $ref: '#/components/schemas/SettingsPreview'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/root-folders:
+    get:
+      operationId: listRootFolders
+      summary: List movie root folders
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: Movie root folders ordered by path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RootFolders'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createRootFolder
+      summary: Create a movie root folder
+      x-permission: media_management:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RootFolderCreateInput'
+      responses:
+        '201':
+          description: Created root folder.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RootFolderResource'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/root-folders/{rootId}:
+    parameters:
+      - name: rootId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    get:
+      operationId: getRootFolder
+      summary: Read a movie root folder
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: Root folder and current marker issues.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RootFolderResource'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceRootFolder
+      summary: Update a movie root folder
+      x-permission: media_management:update
+      description: The new path must contain the same marker UUID. Relative paths and journals keep their root association.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RootFolderUpdateInput'
+      responses:
+        '200':
+          description: Updated root folder.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RootFolderResource'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteRootFolder
+      summary: Delete a movie root folder
+      x-permission: media_management:delete
+      description: A referenced root returns 409 with code `root_folder_in_use`. The marker stays on disk.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted root folder.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/naming/schemes:
     get:
       operationId: listNamingSchemes
@@ -1776,6 +1877,7 @@ components:
         - $ref: '#/components/schemas/IndexerCompletedEvent'
         - $ref: '#/components/schemas/ResetEvent'
         - $ref: '#/components/schemas/NamingEvent'
+        - $ref: '#/components/schemas/RootFolderEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -1787,6 +1889,7 @@ components:
           scheme.updated: '#/components/schemas/NamingEvent'
           scheme.deleted: '#/components/schemas/NamingEvent'
           assignment.updated: '#/components/schemas/NamingEvent'
+          root_folder: '#/components/schemas/RootFolderEvent'
     NamingEvent:
       type: object
       description: Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset.
@@ -1919,6 +2022,9 @@ components:
             - not_found
             - conflict
             - title_exists
+            - root_folder_in_use
+            - root_marker_exists
+            - root_kind_mismatch
             - idempotency_in_progress
             - validation_failed
             - idempotency_key_reused
@@ -1939,13 +2045,13 @@ components:
             - precondition_failed
             - method_not_allowed
             - not_implemented
-            - internal_error
             - credential_revoked
             - credential_expired
             - ambiguous_credentials
             - totp_enrolment_required
             - totp_required
             - last_owner
+            - internal_error
         errors:
           type: array
           items:
@@ -2037,6 +2143,176 @@ components:
             - options
         detail:
           type: string
+    RootFolderCreateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - path
+        - kind
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        kind:
+          type: string
+          const: movie
+          x-enum-varnames:
+            - RootFolderCreateMovie
+        readOnly:
+          type: boolean
+          description: After marker creation, the root is used for read-only adoption.
+        defaultNamingSchemeId:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 64
+    RootFolderUpdateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        defaultNamingSchemeId:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 64
+    RootFolderResource:
+      type: object
+      required:
+        - id
+        - path
+        - kind
+        - marker
+        - slotDefinitionId
+        - readOnly
+        - defaultImport
+        - addDefaults
+        - importOptions
+        - defaultNamingSchemeId
+        - version
+        - issues
+      properties:
+        id:
+          type: string
+        path:
+          type: string
+        kind:
+          type: string
+          const: movie
+          x-enum-varnames:
+            - RootFolderMovie
+        marker:
+          type: string
+          format: uuid
+        slotDefinitionId:
+          type:
+            - 'null'
+          description: SlotDefinition is unavailable in this slice.
+        readOnly:
+          type: boolean
+        defaultImport:
+          type: boolean
+        addDefaults:
+          type: object
+          required:
+            - autoAdd
+          properties:
+            autoAdd:
+              type: boolean
+        importOptions:
+          type: object
+          required:
+            - method
+            - verifyHash
+          properties:
+            method:
+              type: string
+              const: copy
+            verifyHash:
+              type: boolean
+        defaultNamingSchemeId:
+          type:
+            - string
+            - 'null'
+          description: Null selects the built-in movie naming scheme.
+        version:
+          type: integer
+          minimum: 1
+        freeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Available space reported by the verified root filesystem.
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/RootFolderIssue'
+    RootFolderIssue:
+      type: object
+      required:
+        - code
+        - reason
+      properties:
+        code:
+          type: string
+          const: platform.root_unavailable
+        reason:
+          type: string
+          enum:
+            - missing_marker
+            - marker_mismatch
+            - root_unavailable
+            - root_not_writable
+    RootFolders:
+      type: object
+      required:
+        - roots
+      properties:
+        roots:
+          type: array
+          items:
+            $ref: '#/components/schemas/RootFolderResource'
+    RootFolderEvent:
+      type: object
+      description: Published on the root_folders topic.
+      required:
+        - type
+        - id
+        - action
+        - kind
+        - version
+      properties:
+        type:
+          type: string
+          const: root_folder
+          x-enum-varnames:
+            - RootFolderEventChange
+        id:
+          type: string
+        action:
+          type: string
+          enum:
+            - created
+            - updated
+            - deleted
+          x-enum-varnames:
+            - RootFolderCreated
+            - RootFolderUpdated
+            - RootFolderDeleted
+        kind:
+          type: string
+          const: movie
+          x-enum-varnames:
+            - RootFolderEventMovie
+        version:
+          type: integer
+          minimum: 1
     NamingSchemeInput:
       type: object
       additionalProperties: false

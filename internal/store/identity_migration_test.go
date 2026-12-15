@@ -112,7 +112,21 @@ func TestUpgradeNamingCatalogForIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshots) != 1 || !strings.Contains(filepath.Base(snapshots[0]), "20261214152624") {
-		t.Fatalf("expected one pre-migration snapshot for the identity migration, got %v", snapshots)
+	// The snapshot is named after the first migration pending on the old
+	// catalog, which is not necessarily the identity migration.
+	entries, err := migrationFiles.ReadDir("migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstPending := ""
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasSuffix(name, ".sql") && name > "20261214082653_naming_schemes.sql" {
+			firstPending = strings.SplitN(name, "_", 2)[0]
+			break
+		}
+	}
+	if len(snapshots) != 1 || firstPending == "" || !strings.Contains(filepath.Base(snapshots[0]), "pre-"+firstPending+"-") {
+		t.Fatalf("expected one pre-migration snapshot for migration %s, got %v", firstPending, snapshots)
 	}
 }

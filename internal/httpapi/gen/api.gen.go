@@ -574,6 +574,9 @@ const (
 	QueryCredentialRejected ProblemCode = "query_credential_rejected"
 	RateLimited             ProblemCode = "rate_limited"
 	ReleaseRejected         ProblemCode = "release_rejected"
+	RootFolderInUse         ProblemCode = "root_folder_in_use"
+	RootKindMismatch        ProblemCode = "root_kind_mismatch"
+	RootMarkerExists        ProblemCode = "root_marker_exists"
 	SearchExpired           ProblemCode = "search_expired"
 	SourceUnavailable       ProblemCode = "source_unavailable"
 	StaleCandidate          ProblemCode = "stale_candidate"
@@ -636,6 +639,12 @@ func (e ProblemCode) Valid() bool {
 	case RateLimited:
 		return true
 	case ReleaseRejected:
+		return true
+	case RootFolderInUse:
+		return true
+	case RootKindMismatch:
+		return true
+	case RootMarkerExists:
 		return true
 	case SearchExpired:
 		return true
@@ -800,6 +809,141 @@ func (e Role) Valid() bool {
 	case RoleService:
 		return true
 	case RoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderCreateInputKind.
+const (
+	RootFolderCreateMovie RootFolderCreateInputKind = "movie"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderCreateInputKind enum.
+func (e RootFolderCreateInputKind) Valid() bool {
+	switch e {
+	case RootFolderCreateMovie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderEventAction.
+const (
+	RootFolderCreated RootFolderEventAction = "created"
+	RootFolderDeleted RootFolderEventAction = "deleted"
+	RootFolderUpdated RootFolderEventAction = "updated"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderEventAction enum.
+func (e RootFolderEventAction) Valid() bool {
+	switch e {
+	case RootFolderCreated:
+		return true
+	case RootFolderDeleted:
+		return true
+	case RootFolderUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderEventKind.
+const (
+	RootFolderEventMovie RootFolderEventKind = "movie"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderEventKind enum.
+func (e RootFolderEventKind) Valid() bool {
+	switch e {
+	case RootFolderEventMovie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderEventType.
+const (
+	RootFolderEventChange RootFolderEventType = "root_folder"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderEventType enum.
+func (e RootFolderEventType) Valid() bool {
+	switch e {
+	case RootFolderEventChange:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderIssueCode.
+const (
+	PlatformRootUnavailable RootFolderIssueCode = "platform.root_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderIssueCode enum.
+func (e RootFolderIssueCode) Valid() bool {
+	switch e {
+	case PlatformRootUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderIssueReason.
+const (
+	MarkerMismatch  RootFolderIssueReason = "marker_mismatch"
+	MissingMarker   RootFolderIssueReason = "missing_marker"
+	RootNotWritable RootFolderIssueReason = "root_not_writable"
+	RootUnavailable RootFolderIssueReason = "root_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderIssueReason enum.
+func (e RootFolderIssueReason) Valid() bool {
+	switch e {
+	case MarkerMismatch:
+		return true
+	case MissingMarker:
+		return true
+	case RootNotWritable:
+		return true
+	case RootUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderResourceImportOptionsMethod.
+const (
+	Copy RootFolderResourceImportOptionsMethod = "copy"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderResourceImportOptionsMethod enum.
+func (e RootFolderResourceImportOptionsMethod) Valid() bool {
+	switch e {
+	case Copy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderResourceKind.
+const (
+	RootFolderMovie RootFolderResourceKind = "movie"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderResourceKind enum.
+func (e RootFolderResourceKind) Valid() bool {
+	switch e {
+	case RootFolderMovie:
 		return true
 	default:
 		return false
@@ -1489,6 +1633,94 @@ type RoleInput struct {
 	Role Role `json:"role"`
 }
 
+// RootFolderCreateInput defines model for RootFolderCreateInput.
+type RootFolderCreateInput struct {
+	DefaultNamingSchemeId nullable.Nullable[string] `json:"defaultNamingSchemeId,omitempty"`
+	Kind                  RootFolderCreateInputKind `json:"kind"`
+	Path                  string                    `json:"path"`
+
+	// ReadOnly After marker creation, the root is used for read-only adoption.
+	ReadOnly *bool `json:"readOnly,omitempty"`
+}
+
+// RootFolderCreateInputKind defines model for RootFolderCreateInput.Kind.
+type RootFolderCreateInputKind string
+
+// RootFolderEvent Published on the root_folders topic.
+type RootFolderEvent struct {
+	Action  RootFolderEventAction `json:"action"`
+	Id      string                `json:"id"`
+	Kind    RootFolderEventKind   `json:"kind"`
+	Type    RootFolderEventType   `json:"type"`
+	Version int                   `json:"version"`
+}
+
+// RootFolderEventAction defines model for RootFolderEvent.Action.
+type RootFolderEventAction string
+
+// RootFolderEventKind defines model for RootFolderEvent.Kind.
+type RootFolderEventKind string
+
+// RootFolderEventType defines model for RootFolderEvent.Type.
+type RootFolderEventType string
+
+// RootFolderIssue defines model for RootFolderIssue.
+type RootFolderIssue struct {
+	Code   RootFolderIssueCode   `json:"code"`
+	Reason RootFolderIssueReason `json:"reason"`
+}
+
+// RootFolderIssueCode defines model for RootFolderIssue.Code.
+type RootFolderIssueCode string
+
+// RootFolderIssueReason defines model for RootFolderIssue.Reason.
+type RootFolderIssueReason string
+
+// RootFolderResource defines model for RootFolderResource.
+type RootFolderResource struct {
+	AddDefaults struct {
+		AutoAdd bool `json:"autoAdd"`
+	} `json:"addDefaults"`
+	DefaultImport bool `json:"defaultImport"`
+
+	// DefaultNamingSchemeId Null selects the built-in movie naming scheme.
+	DefaultNamingSchemeId nullable.Nullable[string] `json:"defaultNamingSchemeId"`
+
+	// FreeBytes Available space reported by the verified root filesystem.
+	FreeBytes     *int64 `json:"freeBytes,omitempty"`
+	Id            string `json:"id"`
+	ImportOptions struct {
+		Method     RootFolderResourceImportOptionsMethod `json:"method"`
+		VerifyHash bool                                  `json:"verifyHash"`
+	} `json:"importOptions"`
+	Issues   []RootFolderIssue      `json:"issues"`
+	Kind     RootFolderResourceKind `json:"kind"`
+	Marker   openapi_types.UUID     `json:"marker"`
+	Path     string                 `json:"path"`
+	ReadOnly bool                   `json:"readOnly"`
+
+	// SlotDefinitionId SlotDefinition is unavailable in this slice.
+	SlotDefinitionId nullable.Nullable[any] `json:"slotDefinitionId"`
+	Version          int                    `json:"version"`
+}
+
+// RootFolderResourceImportOptionsMethod defines model for RootFolderResource.ImportOptions.Method.
+type RootFolderResourceImportOptionsMethod string
+
+// RootFolderResourceKind defines model for RootFolderResource.Kind.
+type RootFolderResourceKind string
+
+// RootFolderUpdateInput defines model for RootFolderUpdateInput.
+type RootFolderUpdateInput struct {
+	DefaultNamingSchemeId nullable.Nullable[string] `json:"defaultNamingSchemeId,omitempty"`
+	Path                  *string                   `json:"path,omitempty"`
+}
+
+// RootFolders defines model for RootFolders.
+type RootFolders struct {
+	Roots []RootFolderResource `json:"roots"`
+}
+
 // SearchAccepted defines model for SearchAccepted.
 type SearchAccepted struct {
 	SearchId openapi_types.UUID `json:"searchId"`
@@ -1636,6 +1868,16 @@ type ReplaceNamingSchemeParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// DeleteRootFolderParams defines parameters for DeleteRootFolder.
+type DeleteRootFolderParams struct {
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ReplaceRootFolderParams defines parameters for ReplaceRootFolder.
+type ReplaceRootFolderParams struct {
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // CreateSearchParams defines parameters for CreateSearch.
 type CreateSearchParams struct {
 	IdempotencyKey RequiredIdempotencyKey `json:"Idempotency-Key"`
@@ -1691,6 +1933,12 @@ type CreateNamingSchemeFromSettingsPreviewJSONRequestBody = NamingSchemeFromPrev
 
 // ReplaceNamingSchemeJSONRequestBody defines body for ReplaceNamingScheme for application/json ContentType.
 type ReplaceNamingSchemeJSONRequestBody = NamingSchemeInput
+
+// CreateRootFolderJSONRequestBody defines body for CreateRootFolder for application/json ContentType.
+type CreateRootFolderJSONRequestBody = RootFolderCreateInput
+
+// ReplaceRootFolderJSONRequestBody defines body for ReplaceRootFolder for application/json ContentType.
+type ReplaceRootFolderJSONRequestBody = RootFolderUpdateInput
 
 // CreateSearchJSONRequestBody defines body for CreateSearch for application/json ContentType.
 type CreateSearchJSONRequestBody = ItemTarget
@@ -1828,6 +2076,32 @@ func (t *Event) MergeNamingEvent(v NamingEvent) error {
 	return err
 }
 
+// AsRootFolderEvent returns the union data inside the Event as a RootFolderEvent
+func (t Event) AsRootFolderEvent() (RootFolderEvent, error) {
+	var body RootFolderEvent
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRootFolderEvent overwrites any union data inside the Event as the provided RootFolderEvent
+func (t *Event) FromRootFolderEvent(v RootFolderEvent) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRootFolderEvent performs a merge with any union data inside the Event, using the provided RootFolderEvent
+func (t *Event) MergeRootFolderEvent(v RootFolderEvent) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t Event) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -1850,6 +2124,8 @@ func (t Event) ValueByDiscriminator() (any, error) {
 		return t.AsResetEvent()
 	case "resource.changed":
 		return t.AsResourceChangedEvent()
+	case "root_folder":
+		return t.AsRootFolderEvent()
 	case "scheme.created":
 		return t.AsNamingEvent()
 	case "scheme.deleted":
@@ -1968,6 +2244,21 @@ type ServerInterface interface {
 	// ReplaceNamingScheme Replace a stored naming scheme
 	// (PUT /api/v1/naming/schemes/{schemeId})
 	ReplaceNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string, params ReplaceNamingSchemeParams)
+	// ListRootFolders List movie root folders
+	// (GET /api/v1/root-folders)
+	ListRootFolders(w http.ResponseWriter, r *http.Request)
+	// CreateRootFolder Create a movie root folder
+	// (POST /api/v1/root-folders)
+	CreateRootFolder(w http.ResponseWriter, r *http.Request)
+	// DeleteRootFolder Delete a movie root folder
+	// (DELETE /api/v1/root-folders/{rootId})
+	DeleteRootFolder(w http.ResponseWriter, r *http.Request, rootId string, params DeleteRootFolderParams)
+	// GetRootFolder Read a movie root folder
+	// (GET /api/v1/root-folders/{rootId})
+	GetRootFolder(w http.ResponseWriter, r *http.Request, rootId string)
+	// ReplaceRootFolder Update a movie root folder
+	// (PUT /api/v1/root-folders/{rootId})
+	ReplaceRootFolder(w http.ResponseWriter, r *http.Request, rootId string, params ReplaceRootFolderParams)
 	// CreateSearch Start a Newznab search
 	// (POST /api/v1/searches)
 	CreateSearch(w http.ResponseWriter, r *http.Request, params CreateSearchParams)
@@ -2781,6 +3072,168 @@ func (siw *ServerInterfaceWrapper) ReplaceNamingScheme(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListRootFolders operation middleware
+func (siw *ServerInterfaceWrapper) ListRootFolders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRootFolders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) CreateRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRootFolder(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rootId" -------------
+	var rootId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootId", r.PathValue("rootId"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteRootFolderParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRootFolder(w, r, rootId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) GetRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rootId" -------------
+	var rootId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootId", r.PathValue("rootId"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRootFolder(w, r, rootId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rootId" -------------
+	var rootId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootId", r.PathValue("rootId"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceRootFolderParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceRootFolder(w, r, rootId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateSearch operation middleware
 func (siw *ServerInterfaceWrapper) CreateSearch(w http.ResponseWriter, r *http.Request) {
 
@@ -3185,6 +3638,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library/adoption/scan", wrapper.ScanLibraryAdoption)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library/adoption/confirm", wrapper.ConfirmLibraryAdoption)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/preview/{source}", wrapper.PreviewSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/root-folders", wrapper.ListRootFolders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/root-folders", wrapper.CreateRootFolder)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.DeleteRootFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.GetRootFolder)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.ReplaceRootFolder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.ListNamingSchemes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.CreateNamingScheme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes/from-settings-preview", wrapper.CreateNamingSchemeFromSettingsPreview)
@@ -4611,6 +5069,245 @@ func (response ReplaceNamingSchemedefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type ListRootFoldersRequestObject struct {
+}
+
+type ListRootFoldersResponseObject interface {
+	VisitListRootFoldersResponse(w http.ResponseWriter) error
+}
+
+type ListRootFolders200JSONResponse RootFolders
+
+func (response ListRootFolders200JSONResponse) VisitListRootFoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRootFoldersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRootFoldersdefaultApplicationProblemPlusJSONResponse) VisitListRootFoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRootFolderRequestObject struct {
+	Body *CreateRootFolderJSONRequestBody
+}
+
+type CreateRootFolderResponseObject interface {
+	VisitCreateRootFolderResponse(w http.ResponseWriter) error
+}
+
+type CreateRootFolder201ResponseHeaders struct {
+	ETag *string
+}
+
+type CreateRootFolder201JSONResponse struct {
+	Body    RootFolderResource
+	Headers CreateRootFolder201ResponseHeaders
+}
+
+func (response CreateRootFolder201JSONResponse) VisitCreateRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRootFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRootFolderdefaultApplicationProblemPlusJSONResponse) VisitCreateRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRootFolderRequestObject struct {
+	RootId string `json:"rootId"`
+	Params DeleteRootFolderParams
+}
+
+type DeleteRootFolderResponseObject interface {
+	VisitDeleteRootFolderResponse(w http.ResponseWriter) error
+}
+
+type DeleteRootFolder204Response struct {
+}
+
+func (response DeleteRootFolder204Response) VisitDeleteRootFolderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRootFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteRootFolderdefaultApplicationProblemPlusJSONResponse) VisitDeleteRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRootFolderRequestObject struct {
+	RootId string `json:"rootId"`
+}
+
+type GetRootFolderResponseObject interface {
+	VisitGetRootFolderResponse(w http.ResponseWriter) error
+}
+
+type GetRootFolder200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetRootFolder200JSONResponse struct {
+	Body    RootFolderResource
+	Headers GetRootFolder200ResponseHeaders
+}
+
+func (response GetRootFolder200JSONResponse) VisitGetRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRootFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetRootFolderdefaultApplicationProblemPlusJSONResponse) VisitGetRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRootFolderRequestObject struct {
+	RootId string `json:"rootId"`
+	Params ReplaceRootFolderParams
+	Body   *ReplaceRootFolderJSONRequestBody
+}
+
+type ReplaceRootFolderResponseObject interface {
+	VisitReplaceRootFolderResponse(w http.ResponseWriter) error
+}
+
+type ReplaceRootFolder200ResponseHeaders struct {
+	ETag *string
+}
+
+type ReplaceRootFolder200JSONResponse struct {
+	Body    RootFolderResource
+	Headers ReplaceRootFolder200ResponseHeaders
+}
+
+func (response ReplaceRootFolder200JSONResponse) VisitReplaceRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRootFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReplaceRootFolderdefaultApplicationProblemPlusJSONResponse) VisitReplaceRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateSearchRequestObject struct {
 	Params CreateSearchParams
 	Body   *CreateSearchJSONRequestBody
@@ -5058,6 +5755,21 @@ type StrictServerInterface interface {
 	// ReplaceNamingScheme Replace a stored naming scheme
 	// (PUT /api/v1/naming/schemes/{schemeId})
 	ReplaceNamingScheme(ctx context.Context, request ReplaceNamingSchemeRequestObject) (ReplaceNamingSchemeResponseObject, error)
+	// ListRootFolders List movie root folders
+	// (GET /api/v1/root-folders)
+	ListRootFolders(ctx context.Context, request ListRootFoldersRequestObject) (ListRootFoldersResponseObject, error)
+	// CreateRootFolder Create a movie root folder
+	// (POST /api/v1/root-folders)
+	CreateRootFolder(ctx context.Context, request CreateRootFolderRequestObject) (CreateRootFolderResponseObject, error)
+	// DeleteRootFolder Delete a movie root folder
+	// (DELETE /api/v1/root-folders/{rootId})
+	DeleteRootFolder(ctx context.Context, request DeleteRootFolderRequestObject) (DeleteRootFolderResponseObject, error)
+	// GetRootFolder Read a movie root folder
+	// (GET /api/v1/root-folders/{rootId})
+	GetRootFolder(ctx context.Context, request GetRootFolderRequestObject) (GetRootFolderResponseObject, error)
+	// ReplaceRootFolder Update a movie root folder
+	// (PUT /api/v1/root-folders/{rootId})
+	ReplaceRootFolder(ctx context.Context, request ReplaceRootFolderRequestObject) (ReplaceRootFolderResponseObject, error)
 	// CreateSearch Start a Newznab search
 	// (POST /api/v1/searches)
 	CreateSearch(ctx context.Context, request CreateSearchRequestObject) (CreateSearchResponseObject, error)
@@ -5981,6 +6693,148 @@ func (sh *strictHandler) ReplaceNamingScheme(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ListRootFolders operation middleware
+func (sh *strictHandler) ListRootFolders(w http.ResponseWriter, r *http.Request) {
+	var request ListRootFoldersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRootFolders(ctx, request.(ListRootFoldersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRootFolders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRootFoldersResponseObject); ok {
+		if err := validResponse.VisitListRootFoldersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRootFolder operation middleware
+func (sh *strictHandler) CreateRootFolder(w http.ResponseWriter, r *http.Request) {
+	var request CreateRootFolderRequestObject
+
+	var body CreateRootFolderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRootFolder(ctx, request.(CreateRootFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRootFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRootFolderResponseObject); ok {
+		if err := validResponse.VisitCreateRootFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRootFolder operation middleware
+func (sh *strictHandler) DeleteRootFolder(w http.ResponseWriter, r *http.Request, rootId string, params DeleteRootFolderParams) {
+	var request DeleteRootFolderRequestObject
+
+	request.RootId = rootId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteRootFolder(ctx, request.(DeleteRootFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRootFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRootFolderResponseObject); ok {
+		if err := validResponse.VisitDeleteRootFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRootFolder operation middleware
+func (sh *strictHandler) GetRootFolder(w http.ResponseWriter, r *http.Request, rootId string) {
+	var request GetRootFolderRequestObject
+
+	request.RootId = rootId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRootFolder(ctx, request.(GetRootFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRootFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRootFolderResponseObject); ok {
+		if err := validResponse.VisitGetRootFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceRootFolder operation middleware
+func (sh *strictHandler) ReplaceRootFolder(w http.ResponseWriter, r *http.Request, rootId string, params ReplaceRootFolderParams) {
+	var request ReplaceRootFolderRequestObject
+
+	request.RootId = rootId
+	request.Params = params
+
+	var body ReplaceRootFolderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceRootFolder(ctx, request.(ReplaceRootFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceRootFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceRootFolderResponseObject); ok {
+		if err := validResponse.VisitReplaceRootFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateSearch operation middleware
 func (sh *strictHandler) CreateSearch(w http.ResponseWriter, r *http.Request, params CreateSearchParams) {
 	var request CreateSearchRequestObject
@@ -6181,160 +7035,172 @@ func (sh *strictHandler) Ready(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

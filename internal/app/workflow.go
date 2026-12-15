@@ -265,7 +265,14 @@ func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *ent.Mov
 	if movie.SlotPath != "" {
 		return placement.Effect{}, errUnsafeImportName
 	}
-	scheme, err := ResolveMovieScheme(ctx, tx)
+	root, err := defaultMovieRoot(ctx, tx.Catalog)
+	if ent.IsNotFound(err) {
+		return placement.Effect{}, errUnsafeImportName
+	}
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	scheme, err := movieRootScheme(ctx, tx.Catalog, root)
 	if err != nil {
 		return placement.Effect{}, err
 	}
@@ -278,6 +285,8 @@ func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *ent.Mov
 }
 
 func (work attempt) importFile(ctx context.Context) error {
+	work.app.rootMu.RLock()
+	defer work.app.rootMu.RUnlock()
 	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
 	if err != nil {
 		return err
@@ -299,7 +308,11 @@ func (work attempt) importFile(ctx context.Context) error {
 		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
 	}
-	err = work.placeImport(ctx, effect)
+	root, err := defaultMovieRoot(ctx, work.app.store.Catalog)
+	if err != nil {
+		return err
+	}
+	err = work.placeImport(ctx, root, effect)
 	if errors.Is(err, placement.ErrConflict) {
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: "library_path_conflict"}, nil, "", 0)
 	}
@@ -307,7 +320,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		if err := writeFile(ctx, tx, row.MovieID, row.LibraryPath, row.SizeBytes, mediafile.SourceImport); err != nil {
+		if err := writeRootFile(ctx, tx, root.ID, row.MovieID, row.LibraryPath, row.SizeBytes, mediafile.SourceImport); err != nil {
 			return err
 		}
 		if err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
@@ -321,11 +334,14 @@ func (work attempt) importFile(ctx context.Context) error {
 	})
 }
 
-func (work attempt) placeImport(ctx context.Context, effect placement.Effect) error {
-	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(work.app.libraryDir, effect.Destination)); err != nil {
+func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, effect placement.Effect) error {
+	if root.ReadOnly || placement.OverlappingRoots(root.Path, work.app.stateDir) {
 		return placement.ErrConflict
 	}
-	paths, err := work.app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ("")).Select(mediafile.FieldPath).Strings(ctx)
+	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(root.Path, effect.Destination)); err != nil {
+		return placement.ErrConflict
+	}
+	paths, err := work.app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID)).Select(mediafile.FieldPath).Strings(ctx)
 	if err != nil {
 		return err
 	}
@@ -336,10 +352,13 @@ func (work attempt) placeImport(ctx context.Context, effect placement.Effect) er
 			return placement.ErrConflict
 		}
 	}
+	effect.RootPath, effect.RootMarker = root.Path, root.Marker
 	return work.app.files.Commit(ctx, effect)
 }
 
 func (work attempt) reindex(ctx context.Context) error {
+	work.app.rootMu.RLock()
+	defer work.app.rootMu.RUnlock()
 	movie, err := work.app.store.Catalog.Movie.Get(ctx, work.job.Args.MovieID)
 	if err != nil {
 		return err
@@ -347,8 +366,20 @@ func (work attempt) reindex(ctx context.Context) error {
 	if movie.SlotPath != "" {
 		return river.JobCancel(adoptedReadOnly())
 	}
+	root, err := defaultMovieRoot(ctx, work.app.store.Catalog)
+	if err != nil {
+		return err
+	}
+	dir, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	if err := placement.VerifyMarker(dir, root.Marker); err != nil {
+		return err
+	}
 	title := movieBaseName(movie)
-	files, err := work.app.files.LibraryFiles(func(path string) bool {
+	files, err := placement.LibraryFiles(dir, func(path string) bool {
 		base := filepath.Base(path)
 		ext := filepath.Ext(base)
 		return (strings.EqualFold(ext, ".mp4") || strings.EqualFold(ext, ".mkv")) && strings.EqualFold(strings.TrimSuffix(base, ext), title)
@@ -363,7 +394,7 @@ func (work attempt) reindex(ctx context.Context) error {
 	sort.Strings(paths)
 	return work.complete(ctx, func(tx *store.Tx) error {
 		for _, path := range paths {
-			if err := writeFile(ctx, tx, movie.ID, path, files[path], mediafile.SourceReindex); err != nil {
+			if err := writeRootFile(ctx, tx, root.ID, movie.ID, path, files[path], mediafile.SourceReindex); err != nil {
 				return err
 			}
 		}
@@ -372,10 +403,18 @@ func (work attempt) reindex(ctx context.Context) error {
 }
 
 func writeFile(ctx context.Context, tx *store.Tx, movieID int, path string, size int64, source mediafile.Source) error {
-	existing, err := tx.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(""), mediafile.PathEQ(path)).Only(ctx)
+	root, err := defaultMovieRoot(ctx, tx.Catalog)
+	if err != nil {
+		return err
+	}
+	return writeRootFile(ctx, tx, root.ID, movieID, path, size, source)
+}
+
+func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int, path string, size int64, source mediafile.Source) error {
+	existing, err := tx.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(path)).Only(ctx)
 	switch {
 	case ent.IsNotFound(err):
-		return tx.Catalog.MediaFile.Create().SetMovieID(movieID).SetPath(path).SetSizeBytes(size).SetSource(source).Exec(ctx)
+		return tx.Catalog.MediaFile.Create().SetMovieID(movieID).SetRootID(rootID).SetPath(path).SetSizeBytes(size).SetSource(source).Exec(ctx)
 	case err != nil:
 		return err
 	case existing.MovieID != movieID:

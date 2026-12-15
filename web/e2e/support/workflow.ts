@@ -50,7 +50,8 @@ export async function monitorSearchAndGrab(page: Page, stack: Stack) {
 export async function libraryFiles(stack: Stack) {
   const entries = await readdir(stack.dirs.library, { recursive: true, withFileTypes: true });
   return entries.filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(stack.dirs.library.length + 1));
+    .map((entry) => join(entry.parentPath, entry.name).slice(stack.dirs.library.length + 1))
+    .filter((path) => path !== '.bonnyread-root');
 }
 
 /**

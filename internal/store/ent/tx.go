@@ -36,6 +36,10 @@ type Tx struct {
 	NamingScheme *NamingSchemeClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// RootFolder is the client for interacting with the RootFolder builders.
+	RootFolder *RootFolderClient
+	// RootFolderBootstrap is the client for interacting with the RootFolderBootstrap builders.
+	RootFolderBootstrap *RootFolderBootstrapClient
 	// Search is the client for interacting with the Search builders.
 	Search *SearchClient
 	// Server is the client for interacting with the Server builders.
@@ -192,6 +196,8 @@ func (tx *Tx) init() {
 	tx.NamingAssignment = NewNamingAssignmentClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
+	tx.RootFolder = NewRootFolderClient(tx.config)
+	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
 	tx.Search = NewSearchClient(tx.config)
 	tx.Server = NewServerClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)

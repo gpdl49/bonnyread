@@ -39,6 +39,12 @@ type NamingScheme func(*sql.Selector)
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)
 
+// RootFolder is the predicate function for rootfolder builders.
+type RootFolder func(*sql.Selector)
+
+// RootFolderBootstrap is the predicate function for rootfolderbootstrap builders.
+type RootFolderBootstrap func(*sql.Selector)
+
 // Search is the predicate function for search builders.
 type Search func(*sql.Selector)
 

@@ -8,11 +8,9 @@ import (
 	"entgo.io/ent/schema/index"
 )
 
-// NamingAssignment selects a stored scheme for a DOM-044 level. It stands in
-// for RootFolder.default_naming_scheme until DOM-098 root folders exist; an
-// expand/contract migration then moves each row into that column. scheme_id
-// references naming_schemes.id; the application checks it, and refuses to
-// delete an assigned scheme, in the write transaction.
+// NamingAssignment is the read-only source for the one-time RootFolder
+// bootstrap. Keep the table during the expand release. A follow-up can drop it
+// after ensuring upgrades from the legacy schema still bootstrap their roots.
 type NamingAssignment struct{ ent.Schema }
 
 func (NamingAssignment) Fields() []ent.Field {

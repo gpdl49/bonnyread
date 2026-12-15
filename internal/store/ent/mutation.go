@@ -12,6 +12,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
@@ -24,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -43,24 +45,26 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeAPIKey           = "APIKey"
-	TypeAuditEvent       = "AuditEvent"
-	TypeDownload         = "Download"
-	TypeEvent            = "Event"
-	TypeExtraFile        = "ExtraFile"
-	TypeLoginChallenge   = "LoginChallenge"
-	TypeMediaFile        = "MediaFile"
-	TypeMovie            = "Movie"
-	TypeNamingAssignment = "NamingAssignment"
-	TypeNamingScheme     = "NamingScheme"
-	TypeOperation        = "Operation"
-	TypeSearch           = "Search"
-	TypeServer           = "Server"
-	TypeSession          = "Session"
-	TypeSubject          = "Subject"
-	TypeTotpRecoveryCode = "TotpRecoveryCode"
-	TypeTotpSecret       = "TotpSecret"
-	TypeUser             = "User"
+	TypeAPIKey              = "APIKey"
+	TypeAuditEvent          = "AuditEvent"
+	TypeDownload            = "Download"
+	TypeEvent               = "Event"
+	TypeExtraFile           = "ExtraFile"
+	TypeLoginChallenge      = "LoginChallenge"
+	TypeMediaFile           = "MediaFile"
+	TypeMovie               = "Movie"
+	TypeNamingAssignment    = "NamingAssignment"
+	TypeNamingScheme        = "NamingScheme"
+	TypeOperation           = "Operation"
+	TypeRootFolder          = "RootFolder"
+	TypeRootFolderBootstrap = "RootFolderBootstrap"
+	TypeSearch              = "Search"
+	TypeServer              = "Server"
+	TypeSession             = "Session"
+	TypeSubject             = "Subject"
+	TypeTotpRecoveryCode    = "TotpRecoveryCode"
+	TypeTotpSecret          = "TotpSecret"
+	TypeUser                = "User"
 )
 
 // APIKeyMutation represents an operation that mutates the APIKey nodes in the graph.
@@ -8845,6 +8849,1387 @@ func (m *OperationMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *OperationMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Operation edge %s", name)
+}
+
+// RootFolderMutation represents an operation that mutates the RootFolder nodes in the graph.
+type RootFolderMutation struct {
+	config
+	op                           Op
+	typ                          string
+	id                           *string
+	_path                        *string
+	media_kind                   *rootfolder.MediaKind
+	slot_definition_id           *string
+	marker                       *uuid.UUID
+	auto_add                     *bool
+	read_only                    *bool
+	default_import               *bool
+	legacy_unmarked              *bool
+	import_method                *rootfolder.ImportMethod
+	verify_hash                  *bool
+	version                      *int
+	addversion                   *int
+	created_at                   *time.Time
+	clearedFields                map[string]struct{}
+	default_naming_scheme        *string
+	cleareddefault_naming_scheme bool
+	done                         bool
+	oldValue                     func(context.Context) (*RootFolder, error)
+	predicates                   []predicate.RootFolder
+}
+
+var _ ent.Mutation = (*RootFolderMutation)(nil)
+
+// rootfolderOption allows management of the mutation configuration using functional options.
+type rootfolderOption func(*RootFolderMutation)
+
+// newRootFolderMutation creates new mutation for the RootFolder entity.
+func newRootFolderMutation(c config, op Op, opts ...rootfolderOption) *RootFolderMutation {
+	m := &RootFolderMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRootFolder,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRootFolderID sets the ID field of the mutation.
+func withRootFolderID(id string) rootfolderOption {
+	return func(m *RootFolderMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RootFolder
+		)
+		m.oldValue = func(ctx context.Context) (*RootFolder, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RootFolder.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRootFolder sets the old RootFolder of the mutation.
+func withRootFolder(node *RootFolder) rootfolderOption {
+	return func(m *RootFolderMutation) {
+		m.oldValue = func(context.Context) (*RootFolder, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RootFolderMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RootFolderMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of RootFolder entities.
+func (m *RootFolderMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RootFolderMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RootFolderMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RootFolder.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPath sets the "path" field.
+func (m *RootFolderMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *RootFolderMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *RootFolderMutation) ResetPath() {
+	m._path = nil
+}
+
+// SetMediaKind sets the "media_kind" field.
+func (m *RootFolderMutation) SetMediaKind(rk rootfolder.MediaKind) {
+	m.media_kind = &rk
+}
+
+// MediaKind returns the value of the "media_kind" field in the mutation.
+func (m *RootFolderMutation) MediaKind() (r rootfolder.MediaKind, exists bool) {
+	v := m.media_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaKind returns the old "media_kind" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldMediaKind(ctx context.Context) (v rootfolder.MediaKind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaKind: %w", err)
+	}
+	return oldValue.MediaKind, nil
+}
+
+// ResetMediaKind resets all changes to the "media_kind" field.
+func (m *RootFolderMutation) ResetMediaKind() {
+	m.media_kind = nil
+}
+
+// SetSlotDefinitionID sets the "slot_definition_id" field.
+func (m *RootFolderMutation) SetSlotDefinitionID(s string) {
+	m.slot_definition_id = &s
+}
+
+// SlotDefinitionID returns the value of the "slot_definition_id" field in the mutation.
+func (m *RootFolderMutation) SlotDefinitionID() (r string, exists bool) {
+	v := m.slot_definition_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlotDefinitionID returns the old "slot_definition_id" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldSlotDefinitionID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlotDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlotDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlotDefinitionID: %w", err)
+	}
+	return oldValue.SlotDefinitionID, nil
+}
+
+// ClearSlotDefinitionID clears the value of the "slot_definition_id" field.
+func (m *RootFolderMutation) ClearSlotDefinitionID() {
+	m.slot_definition_id = nil
+	m.clearedFields[rootfolder.FieldSlotDefinitionID] = struct{}{}
+}
+
+// SlotDefinitionIDCleared returns if the "slot_definition_id" field was cleared in this mutation.
+func (m *RootFolderMutation) SlotDefinitionIDCleared() bool {
+	_, ok := m.clearedFields[rootfolder.FieldSlotDefinitionID]
+	return ok
+}
+
+// ResetSlotDefinitionID resets all changes to the "slot_definition_id" field.
+func (m *RootFolderMutation) ResetSlotDefinitionID() {
+	m.slot_definition_id = nil
+	delete(m.clearedFields, rootfolder.FieldSlotDefinitionID)
+}
+
+// SetMarker sets the "marker" field.
+func (m *RootFolderMutation) SetMarker(u uuid.UUID) {
+	m.marker = &u
+}
+
+// Marker returns the value of the "marker" field in the mutation.
+func (m *RootFolderMutation) Marker() (r uuid.UUID, exists bool) {
+	v := m.marker
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMarker returns the old "marker" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldMarker(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMarker is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMarker requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMarker: %w", err)
+	}
+	return oldValue.Marker, nil
+}
+
+// ResetMarker resets all changes to the "marker" field.
+func (m *RootFolderMutation) ResetMarker() {
+	m.marker = nil
+}
+
+// SetAutoAdd sets the "auto_add" field.
+func (m *RootFolderMutation) SetAutoAdd(b bool) {
+	m.auto_add = &b
+}
+
+// AutoAdd returns the value of the "auto_add" field in the mutation.
+func (m *RootFolderMutation) AutoAdd() (r bool, exists bool) {
+	v := m.auto_add
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAutoAdd returns the old "auto_add" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldAutoAdd(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAutoAdd is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAutoAdd requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAutoAdd: %w", err)
+	}
+	return oldValue.AutoAdd, nil
+}
+
+// ResetAutoAdd resets all changes to the "auto_add" field.
+func (m *RootFolderMutation) ResetAutoAdd() {
+	m.auto_add = nil
+}
+
+// SetDefaultNamingSchemeID sets the "default_naming_scheme_id" field.
+func (m *RootFolderMutation) SetDefaultNamingSchemeID(s string) {
+	m.default_naming_scheme = &s
+}
+
+// DefaultNamingSchemeID returns the value of the "default_naming_scheme_id" field in the mutation.
+func (m *RootFolderMutation) DefaultNamingSchemeID() (r string, exists bool) {
+	v := m.default_naming_scheme
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultNamingSchemeID returns the old "default_naming_scheme_id" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldDefaultNamingSchemeID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultNamingSchemeID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultNamingSchemeID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultNamingSchemeID: %w", err)
+	}
+	return oldValue.DefaultNamingSchemeID, nil
+}
+
+// ClearDefaultNamingSchemeID clears the value of the "default_naming_scheme_id" field.
+func (m *RootFolderMutation) ClearDefaultNamingSchemeID() {
+	m.default_naming_scheme = nil
+	m.clearedFields[rootfolder.FieldDefaultNamingSchemeID] = struct{}{}
+}
+
+// DefaultNamingSchemeIDCleared returns if the "default_naming_scheme_id" field was cleared in this mutation.
+func (m *RootFolderMutation) DefaultNamingSchemeIDCleared() bool {
+	_, ok := m.clearedFields[rootfolder.FieldDefaultNamingSchemeID]
+	return ok
+}
+
+// ResetDefaultNamingSchemeID resets all changes to the "default_naming_scheme_id" field.
+func (m *RootFolderMutation) ResetDefaultNamingSchemeID() {
+	m.default_naming_scheme = nil
+	delete(m.clearedFields, rootfolder.FieldDefaultNamingSchemeID)
+}
+
+// SetReadOnly sets the "read_only" field.
+func (m *RootFolderMutation) SetReadOnly(b bool) {
+	m.read_only = &b
+}
+
+// ReadOnly returns the value of the "read_only" field in the mutation.
+func (m *RootFolderMutation) ReadOnly() (r bool, exists bool) {
+	v := m.read_only
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadOnly returns the old "read_only" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldReadOnly(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadOnly is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadOnly requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadOnly: %w", err)
+	}
+	return oldValue.ReadOnly, nil
+}
+
+// ResetReadOnly resets all changes to the "read_only" field.
+func (m *RootFolderMutation) ResetReadOnly() {
+	m.read_only = nil
+}
+
+// SetDefaultImport sets the "default_import" field.
+func (m *RootFolderMutation) SetDefaultImport(b bool) {
+	m.default_import = &b
+}
+
+// DefaultImport returns the value of the "default_import" field in the mutation.
+func (m *RootFolderMutation) DefaultImport() (r bool, exists bool) {
+	v := m.default_import
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultImport returns the old "default_import" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldDefaultImport(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultImport is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultImport requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultImport: %w", err)
+	}
+	return oldValue.DefaultImport, nil
+}
+
+// ResetDefaultImport resets all changes to the "default_import" field.
+func (m *RootFolderMutation) ResetDefaultImport() {
+	m.default_import = nil
+}
+
+// SetLegacyUnmarked sets the "legacy_unmarked" field.
+func (m *RootFolderMutation) SetLegacyUnmarked(b bool) {
+	m.legacy_unmarked = &b
+}
+
+// LegacyUnmarked returns the value of the "legacy_unmarked" field in the mutation.
+func (m *RootFolderMutation) LegacyUnmarked() (r bool, exists bool) {
+	v := m.legacy_unmarked
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLegacyUnmarked returns the old "legacy_unmarked" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldLegacyUnmarked(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLegacyUnmarked is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLegacyUnmarked requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLegacyUnmarked: %w", err)
+	}
+	return oldValue.LegacyUnmarked, nil
+}
+
+// ResetLegacyUnmarked resets all changes to the "legacy_unmarked" field.
+func (m *RootFolderMutation) ResetLegacyUnmarked() {
+	m.legacy_unmarked = nil
+}
+
+// SetImportMethod sets the "import_method" field.
+func (m *RootFolderMutation) SetImportMethod(rm rootfolder.ImportMethod) {
+	m.import_method = &rm
+}
+
+// ImportMethod returns the value of the "import_method" field in the mutation.
+func (m *RootFolderMutation) ImportMethod() (r rootfolder.ImportMethod, exists bool) {
+	v := m.import_method
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImportMethod returns the old "import_method" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldImportMethod(ctx context.Context) (v rootfolder.ImportMethod, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImportMethod is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImportMethod requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImportMethod: %w", err)
+	}
+	return oldValue.ImportMethod, nil
+}
+
+// ResetImportMethod resets all changes to the "import_method" field.
+func (m *RootFolderMutation) ResetImportMethod() {
+	m.import_method = nil
+}
+
+// SetVerifyHash sets the "verify_hash" field.
+func (m *RootFolderMutation) SetVerifyHash(b bool) {
+	m.verify_hash = &b
+}
+
+// VerifyHash returns the value of the "verify_hash" field in the mutation.
+func (m *RootFolderMutation) VerifyHash() (r bool, exists bool) {
+	v := m.verify_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVerifyHash returns the old "verify_hash" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldVerifyHash(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVerifyHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVerifyHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVerifyHash: %w", err)
+	}
+	return oldValue.VerifyHash, nil
+}
+
+// ResetVerifyHash resets all changes to the "verify_hash" field.
+func (m *RootFolderMutation) ResetVerifyHash() {
+	m.verify_hash = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *RootFolderMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *RootFolderMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *RootFolderMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *RootFolderMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *RootFolderMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *RootFolderMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *RootFolderMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the RootFolder entity.
+// If the RootFolder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RootFolderMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *RootFolderMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearDefaultNamingScheme clears the "default_naming_scheme" edge to the NamingScheme entity.
+func (m *RootFolderMutation) ClearDefaultNamingScheme() {
+	m.cleareddefault_naming_scheme = true
+	m.clearedFields[rootfolder.FieldDefaultNamingSchemeID] = struct{}{}
+}
+
+// DefaultNamingSchemeCleared reports if the "default_naming_scheme" edge to the NamingScheme entity was cleared.
+func (m *RootFolderMutation) DefaultNamingSchemeCleared() bool {
+	return m.DefaultNamingSchemeIDCleared() || m.cleareddefault_naming_scheme
+}
+
+// DefaultNamingSchemeIDs returns the "default_naming_scheme" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DefaultNamingSchemeID instead. It exists only for internal usage by the builders.
+func (m *RootFolderMutation) DefaultNamingSchemeIDs() (ids []string) {
+	if id := m.default_naming_scheme; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDefaultNamingScheme resets all changes to the "default_naming_scheme" edge.
+func (m *RootFolderMutation) ResetDefaultNamingScheme() {
+	m.default_naming_scheme = nil
+	m.cleareddefault_naming_scheme = false
+}
+
+// Where appends a list predicates to the RootFolderMutation builder.
+func (m *RootFolderMutation) Where(ps ...predicate.RootFolder) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RootFolderMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RootFolderMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RootFolder, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RootFolderMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RootFolderMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RootFolder).
+func (m *RootFolderMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RootFolderMutation) Fields() []string {
+	fields := make([]string, 0, 13)
+	if m._path != nil {
+		fields = append(fields, rootfolder.FieldPath)
+	}
+	if m.media_kind != nil {
+		fields = append(fields, rootfolder.FieldMediaKind)
+	}
+	if m.slot_definition_id != nil {
+		fields = append(fields, rootfolder.FieldSlotDefinitionID)
+	}
+	if m.marker != nil {
+		fields = append(fields, rootfolder.FieldMarker)
+	}
+	if m.auto_add != nil {
+		fields = append(fields, rootfolder.FieldAutoAdd)
+	}
+	if m.default_naming_scheme != nil {
+		fields = append(fields, rootfolder.FieldDefaultNamingSchemeID)
+	}
+	if m.read_only != nil {
+		fields = append(fields, rootfolder.FieldReadOnly)
+	}
+	if m.default_import != nil {
+		fields = append(fields, rootfolder.FieldDefaultImport)
+	}
+	if m.legacy_unmarked != nil {
+		fields = append(fields, rootfolder.FieldLegacyUnmarked)
+	}
+	if m.import_method != nil {
+		fields = append(fields, rootfolder.FieldImportMethod)
+	}
+	if m.verify_hash != nil {
+		fields = append(fields, rootfolder.FieldVerifyHash)
+	}
+	if m.version != nil {
+		fields = append(fields, rootfolder.FieldVersion)
+	}
+	if m.created_at != nil {
+		fields = append(fields, rootfolder.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RootFolderMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case rootfolder.FieldPath:
+		return m.Path()
+	case rootfolder.FieldMediaKind:
+		return m.MediaKind()
+	case rootfolder.FieldSlotDefinitionID:
+		return m.SlotDefinitionID()
+	case rootfolder.FieldMarker:
+		return m.Marker()
+	case rootfolder.FieldAutoAdd:
+		return m.AutoAdd()
+	case rootfolder.FieldDefaultNamingSchemeID:
+		return m.DefaultNamingSchemeID()
+	case rootfolder.FieldReadOnly:
+		return m.ReadOnly()
+	case rootfolder.FieldDefaultImport:
+		return m.DefaultImport()
+	case rootfolder.FieldLegacyUnmarked:
+		return m.LegacyUnmarked()
+	case rootfolder.FieldImportMethod:
+		return m.ImportMethod()
+	case rootfolder.FieldVerifyHash:
+		return m.VerifyHash()
+	case rootfolder.FieldVersion:
+		return m.Version()
+	case rootfolder.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RootFolderMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case rootfolder.FieldPath:
+		return m.OldPath(ctx)
+	case rootfolder.FieldMediaKind:
+		return m.OldMediaKind(ctx)
+	case rootfolder.FieldSlotDefinitionID:
+		return m.OldSlotDefinitionID(ctx)
+	case rootfolder.FieldMarker:
+		return m.OldMarker(ctx)
+	case rootfolder.FieldAutoAdd:
+		return m.OldAutoAdd(ctx)
+	case rootfolder.FieldDefaultNamingSchemeID:
+		return m.OldDefaultNamingSchemeID(ctx)
+	case rootfolder.FieldReadOnly:
+		return m.OldReadOnly(ctx)
+	case rootfolder.FieldDefaultImport:
+		return m.OldDefaultImport(ctx)
+	case rootfolder.FieldLegacyUnmarked:
+		return m.OldLegacyUnmarked(ctx)
+	case rootfolder.FieldImportMethod:
+		return m.OldImportMethod(ctx)
+	case rootfolder.FieldVerifyHash:
+		return m.OldVerifyHash(ctx)
+	case rootfolder.FieldVersion:
+		return m.OldVersion(ctx)
+	case rootfolder.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown RootFolder field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RootFolderMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case rootfolder.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
+		return nil
+	case rootfolder.FieldMediaKind:
+		v, ok := value.(rootfolder.MediaKind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaKind(v)
+		return nil
+	case rootfolder.FieldSlotDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlotDefinitionID(v)
+		return nil
+	case rootfolder.FieldMarker:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMarker(v)
+		return nil
+	case rootfolder.FieldAutoAdd:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAutoAdd(v)
+		return nil
+	case rootfolder.FieldDefaultNamingSchemeID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultNamingSchemeID(v)
+		return nil
+	case rootfolder.FieldReadOnly:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadOnly(v)
+		return nil
+	case rootfolder.FieldDefaultImport:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultImport(v)
+		return nil
+	case rootfolder.FieldLegacyUnmarked:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLegacyUnmarked(v)
+		return nil
+	case rootfolder.FieldImportMethod:
+		v, ok := value.(rootfolder.ImportMethod)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImportMethod(v)
+		return nil
+	case rootfolder.FieldVerifyHash:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVerifyHash(v)
+		return nil
+	case rootfolder.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case rootfolder.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RootFolder field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RootFolderMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, rootfolder.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RootFolderMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case rootfolder.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RootFolderMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case rootfolder.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RootFolder numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RootFolderMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(rootfolder.FieldSlotDefinitionID) {
+		fields = append(fields, rootfolder.FieldSlotDefinitionID)
+	}
+	if m.FieldCleared(rootfolder.FieldDefaultNamingSchemeID) {
+		fields = append(fields, rootfolder.FieldDefaultNamingSchemeID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RootFolderMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RootFolderMutation) ClearField(name string) error {
+	switch name {
+	case rootfolder.FieldSlotDefinitionID:
+		m.ClearSlotDefinitionID()
+		return nil
+	case rootfolder.FieldDefaultNamingSchemeID:
+		m.ClearDefaultNamingSchemeID()
+		return nil
+	}
+	return fmt.Errorf("unknown RootFolder nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RootFolderMutation) ResetField(name string) error {
+	switch name {
+	case rootfolder.FieldPath:
+		m.ResetPath()
+		return nil
+	case rootfolder.FieldMediaKind:
+		m.ResetMediaKind()
+		return nil
+	case rootfolder.FieldSlotDefinitionID:
+		m.ResetSlotDefinitionID()
+		return nil
+	case rootfolder.FieldMarker:
+		m.ResetMarker()
+		return nil
+	case rootfolder.FieldAutoAdd:
+		m.ResetAutoAdd()
+		return nil
+	case rootfolder.FieldDefaultNamingSchemeID:
+		m.ResetDefaultNamingSchemeID()
+		return nil
+	case rootfolder.FieldReadOnly:
+		m.ResetReadOnly()
+		return nil
+	case rootfolder.FieldDefaultImport:
+		m.ResetDefaultImport()
+		return nil
+	case rootfolder.FieldLegacyUnmarked:
+		m.ResetLegacyUnmarked()
+		return nil
+	case rootfolder.FieldImportMethod:
+		m.ResetImportMethod()
+		return nil
+	case rootfolder.FieldVerifyHash:
+		m.ResetVerifyHash()
+		return nil
+	case rootfolder.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case rootfolder.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown RootFolder field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RootFolderMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.default_naming_scheme != nil {
+		edges = append(edges, rootfolder.EdgeDefaultNamingScheme)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RootFolderMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case rootfolder.EdgeDefaultNamingScheme:
+		if id := m.default_naming_scheme; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RootFolderMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RootFolderMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RootFolderMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareddefault_naming_scheme {
+		edges = append(edges, rootfolder.EdgeDefaultNamingScheme)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RootFolderMutation) EdgeCleared(name string) bool {
+	switch name {
+	case rootfolder.EdgeDefaultNamingScheme:
+		return m.cleareddefault_naming_scheme
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RootFolderMutation) ClearEdge(name string) error {
+	switch name {
+	case rootfolder.EdgeDefaultNamingScheme:
+		m.ClearDefaultNamingScheme()
+		return nil
+	}
+	return fmt.Errorf("unknown RootFolder unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RootFolderMutation) ResetEdge(name string) error {
+	switch name {
+	case rootfolder.EdgeDefaultNamingScheme:
+		m.ResetDefaultNamingScheme()
+		return nil
+	}
+	return fmt.Errorf("unknown RootFolder edge %s", name)
+}
+
+// RootFolderBootstrapMutation represents an operation that mutates the RootFolderBootstrap nodes in the graph.
+type RootFolderBootstrapMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*RootFolderBootstrap, error)
+	predicates    []predicate.RootFolderBootstrap
+}
+
+var _ ent.Mutation = (*RootFolderBootstrapMutation)(nil)
+
+// rootfolderbootstrapOption allows management of the mutation configuration using functional options.
+type rootfolderbootstrapOption func(*RootFolderBootstrapMutation)
+
+// newRootFolderBootstrapMutation creates new mutation for the RootFolderBootstrap entity.
+func newRootFolderBootstrapMutation(c config, op Op, opts ...rootfolderbootstrapOption) *RootFolderBootstrapMutation {
+	m := &RootFolderBootstrapMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRootFolderBootstrap,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRootFolderBootstrapID sets the ID field of the mutation.
+func withRootFolderBootstrapID(id int) rootfolderbootstrapOption {
+	return func(m *RootFolderBootstrapMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RootFolderBootstrap
+		)
+		m.oldValue = func(ctx context.Context) (*RootFolderBootstrap, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RootFolderBootstrap.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRootFolderBootstrap sets the old RootFolderBootstrap of the mutation.
+func withRootFolderBootstrap(node *RootFolderBootstrap) rootfolderbootstrapOption {
+	return func(m *RootFolderBootstrapMutation) {
+		m.oldValue = func(context.Context) (*RootFolderBootstrap, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RootFolderBootstrapMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RootFolderBootstrapMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of RootFolderBootstrap entities.
+func (m *RootFolderBootstrapMutation) SetID(id int) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RootFolderBootstrapMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RootFolderBootstrapMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RootFolderBootstrap.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// Where appends a list predicates to the RootFolderBootstrapMutation builder.
+func (m *RootFolderBootstrapMutation) Where(ps ...predicate.RootFolderBootstrap) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RootFolderBootstrapMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RootFolderBootstrapMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RootFolderBootstrap, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RootFolderBootstrapMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RootFolderBootstrapMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RootFolderBootstrap).
+func (m *RootFolderBootstrapMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RootFolderBootstrapMutation) Fields() []string {
+	fields := make([]string, 0, 0)
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RootFolderBootstrapMutation) Field(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RootFolderBootstrapMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	return nil, fmt.Errorf("unknown RootFolderBootstrap field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RootFolderBootstrapMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown RootFolderBootstrap field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RootFolderBootstrapMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RootFolderBootstrapMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RootFolderBootstrapMutation) AddField(name string, value ent.Value) error {
+	return fmt.Errorf("unknown RootFolderBootstrap numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RootFolderBootstrapMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RootFolderBootstrapMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RootFolderBootstrapMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown RootFolderBootstrap nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RootFolderBootstrapMutation) ResetField(name string) error {
+	return fmt.Errorf("unknown RootFolderBootstrap field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RootFolderBootstrapMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RootFolderBootstrapMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RootFolderBootstrapMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RootFolderBootstrapMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RootFolderBootstrapMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RootFolderBootstrapMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RootFolderBootstrapMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown RootFolderBootstrap unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RootFolderBootstrapMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown RootFolderBootstrap edge %s", name)
 }
 
 // SearchMutation represents an operation that mutates the Search nodes in the graph.
