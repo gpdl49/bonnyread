@@ -92,10 +92,17 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 	for _, item := range prior {
 		complete[item.IndexerID] = true
 	}
-	criteria := movieCriteria(movie)
 	profile, err := work.app.acquisition.MovieProfile(ctx)
 	if err != nil {
 		return err
+	}
+	criteria := movieCriteria(movie)
+	if len(criteria.ExternalIDs) == 0 {
+		// First-live rows store the fixture catalog key. Resolve it to the
+		// external IDs advertised by that catalog before planning the queries.
+		if metadata, err := work.app.acquisition.Metadata(ctx, movie.MetadataID); err == nil {
+			criteria.ExternalIDs = metadata.ExternalIDs
+		}
 	}
 	purpose := "interactive"
 	if work.job.Args.Automatic {

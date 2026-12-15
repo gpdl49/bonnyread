@@ -77,7 +77,7 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	slow := make(chan struct{})
 	var unblock sync.Once
 	defer unblock.Do(func() { close(slow) })
-	var rssRequests, movieRequests, grabs atomic.Int32
+	var rssRequests, movieRequests, grabs, tmdbQueries atomic.Int32
 
 	provider := func(torrent bool) *httptest.Server {
 		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -88,10 +88,13 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 			}
 			switch query.Get("t") {
 			case "caps":
-				fmt.Fprint(w, `<caps><limits max="100"/><searching><movie-search available="yes" supportedParams="q,year"/></searching><categories><category id="2000" name="Movies"/></categories></caps>`)
+				fmt.Fprint(w, `<caps><limits max="100"/><searching><movie-search available="yes" supportedParams="q,year,tmdbid"/></searching><categories><category id="2000" name="Movies"/></categories></caps>`)
 			case "movie", "search":
 				if query.Get("t") == "movie" {
 					movieRequests.Add(1)
+					if query.Get("tmdbid") == "987654321" {
+						tmdbQueries.Add(1)
+					}
 					if torrent {
 						select {
 						case <-r.Context().Done():
@@ -129,7 +132,7 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	second := create("Synthetic Torznab", "torznab", torznab.URL, false)
 	for _, row := range []gen.Indexer{first, second} {
 		got, _, err := app.TestIndexer(ctx, row.Id.String())
-		if err != nil || got.Capabilities == nil || len(got.Capabilities.Modes["movie"]) != 2 {
+		if err != nil || got.Capabilities == nil || len(got.Capabilities.Modes["movie"]) != 3 {
 			t.Fatalf("test connection: %+v %v", got.Capabilities, err)
 		}
 	}
@@ -234,6 +237,9 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 		outcomes, err := app.store.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDNEQ(search.SearchID)).All(ctx)
 		return err == nil && len(outcomes) == 2 && outcomes[0].Outcome.Count == 1 && outcomes[1].Outcome.Count == 1
 	})
+	if got := tmdbQueries.Load(); got != 4 {
+		t.Fatalf("sent %d TMDb ID queries, want one per indexer in both search modes", got)
+	}
 }
 
 type modelResult struct {
