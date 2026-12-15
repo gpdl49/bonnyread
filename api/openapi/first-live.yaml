@@ -643,7 +643,7 @@ paths:
           schema: {type: string}
       responses:
         '200':
-          description: Stored release evaluations for the fixture indexer.
+          description: Stored release evaluations, optionally filtered by indexer.
           content:
             application/json:
               schema:
@@ -942,6 +942,137 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /api/v1/indexers:
+    get:
+      operationId: listIndexers
+      summary: List managed indexers
+      x-permission: indexer:read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: include
+          in: query
+          schema: {type: string, enum: [totalCount]}
+      responses:
+        '200':
+          description: A cursor page ordered by priority and ID.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexerList'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createIndexer
+      summary: Add an indexer
+      x-permission: indexer:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IndexerCreate'}
+      responses:
+        '201':
+          description: Indexer created.
+          headers:
+            ETag:
+              schema: {type: string}
+            Location:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Indexer'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/indexers/{indexerId}:
+    parameters:
+      - name: indexerId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getIndexer
+      summary: Read an indexer
+      x-permission: indexer:read
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema: {type: string}
+      responses:
+        '200':
+          description: Indexer settings and cached capabilities.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Indexer'}
+        '304':
+          description: Indexer is unchanged.
+          headers:
+            ETag:
+              schema: {type: string}
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateIndexer
+      summary: Update an indexer
+      x-permission: indexer:update
+      parameters:
+        - name: If-Match
+          in: header
+          description: The current ETag. Required by the server.
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/IndexerUpdate'}
+      responses:
+        '200':
+          description: Updated indexer.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Indexer'}
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteIndexer
+      summary: Delete an indexer
+      x-permission: indexer:delete
+      parameters:
+        - name: If-Match
+          in: header
+          description: The current ETag. Required by the server.
+          schema: {type: string}
+      responses:
+        '204':
+          description: Deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/indexers/{indexerId}/test:
+    parameters:
+      - name: indexerId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: testIndexer
+      summary: Test an indexer and refresh capabilities
+      x-permission: indexer:execute
+      responses:
+        '200':
+          description: Capabilities retrieved and stored.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Indexer'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/naming/schemes:
     get:
       operationId: listNamingSchemes
@@ -1735,7 +1866,13 @@ components:
         type: {type: string, const: search.indexer_completed}
         searchId: {type: string, format: uuid}
         indexerId: {type: string}
-        outcome: {type: string, enum: [success, failed]}
+        outcome:
+          type: string
+          enum: [success, failed, ok, skipped, error, budget_denied]
+          x-enum-varnames: [IndexerOutcomeSuccess, IndexerOutcomeFailed, IndexerOutcomeOK, IndexerOutcomeSkipped, IndexerOutcomeError, IndexerOutcomeBudgetDenied]
+        reason: {type: string}
+        errorClass: {type: string}
+        retryAt: {type: string, format: date-time}
         count: {type: integer, minimum: 0}
     PrincipalChangedEvent:
       type: object
@@ -1811,7 +1948,7 @@ components:
         instance: {type: string}
         code:
           type: string
-          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, internal_error]
+          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, internal_error]
         errors:
           type: array
           items:
@@ -1831,6 +1968,118 @@ components:
           description: Per-field mapping outcome; present with `naming_fields_manual`.
           items:
             $ref: '#/components/schemas/NamingFieldOutcome'
+    IndexerFields:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        driver: {$ref: '#/components/schemas/IndexerDriver'}
+        baseUrl: {type: string, minLength: 1, maxLength: 2048}
+        enableInteractiveSearch: {type: boolean}
+        enableAutoSearch: {type: boolean}
+        enableRss: {type: boolean}
+        priority: {type: integer, minimum: 1, maximum: 50}
+        movieCategories:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: Movie categories. An empty list disables the movie scope.
+          items: {type: integer, minimum: 1}
+        tags:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 80}
+        searchParameters: {$ref: '#/components/schemas/IndexerSearchParameters'}
+        limits:
+          $ref: '#/components/schemas/IndexerLimits'
+        rssIntervalMinutes: {type: integer, minimum: 10, maximum: 1440}
+    IndexerDriver:
+      type: string
+      enum: [newznab, torznab]
+    IndexerSearchParameters:
+      type: object
+      description: Per-mode parameter overrides. An empty object uses the advertised capabilities.
+      properties:
+        movie:
+          type: array
+          uniqueItems: true
+          items: {type: string, enum: [q, year, imdbid, tmdbid]}
+        search:
+          type: array
+          uniqueItems: true
+          items: {type: string, enum: [q]}
+      additionalProperties: false
+    IndexerLimits:
+      type: object
+      additionalProperties: false
+      required: [queryLimit, queryWindow, grabLimit, grabWindow, minIntervalSeconds]
+      properties:
+        queryLimit: {type: integer, minimum: 0, maximum: 1000000, description: Zero is unlimited.}
+        queryWindow: {type: string, enum: [hour, day]}
+        grabLimit: {type: integer, minimum: 0, maximum: 1000000, description: Zero is unlimited.}
+        grabWindow: {type: string, enum: [hour, day]}
+        minIntervalSeconds: {type: integer, minimum: 0, maximum: 60}
+    IndexerCreate:
+      allOf:
+        - $ref: '#/components/schemas/IndexerFields'
+        - type: object
+          required: [name, driver, baseUrl]
+          properties:
+            apiKey: {type: [string, 'null'], writeOnly: true, minLength: 1, maxLength: 512}
+    IndexerUpdate:
+      allOf:
+        - $ref: '#/components/schemas/IndexerFields'
+        - type: object
+          properties:
+            apiKey:
+              type: [string, 'null']
+              writeOnly: true
+              minLength: 1
+              maxLength: 512
+              description: Omit to keep the stored key or send null to clear it.
+    Indexer:
+      allOf:
+        - $ref: '#/components/schemas/IndexerFields'
+        - type: object
+          required: [id, version, name, driver, baseUrl, apiKeySet, protocol, priority, enableInteractiveSearch, enableAutoSearch, enableRss, movieCategories, tags, limits, rssIntervalMinutes]
+          properties:
+            id: {type: string, format: uuid}
+            version: {type: integer, minimum: 1}
+            apiKeySet: {type: boolean}
+            protocol: {type: string, enum: [usenet, torrent]}
+            capabilities: {$ref: '#/components/schemas/IndexerCapabilities'}
+            capsFetchedAt: {type: string, format: date-time}
+    IndexerCategory:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        children:
+          type: array
+          items: {$ref: '#/components/schemas/IndexerCategory'}
+    IndexerCapabilities:
+      type: object
+      required: [modes, categories, maxPage]
+      properties:
+        modes:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+        categories:
+          type: array
+          items: {$ref: '#/components/schemas/IndexerCategory'}
+        maxPage: {type: integer, minimum: 1}
+    IndexerList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Indexer'}
+        nextCursor: {type: [string, 'null']}
+        totalCount: {type: integer, minimum: 0}
     NamingTemplates:
       type: object
       additionalProperties: false

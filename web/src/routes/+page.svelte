@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
+  import Indexers from '$lib/indexers/Indexers.svelte';
   import HealthPanel from '$lib/health/HealthPanel.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import EnrolmentRequired from '$lib/security/EnrolmentRequired.svelte';
@@ -133,6 +134,7 @@
         <a href="#activity">Activity</a>
         <a href="#adoption">Adoption</a>
         <a href="#settings-preview">Settings preview</a>
+        {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a>{/if}
         <a href="#files">Library files</a>
         <a href="#jobs">Jobs</a>
         <a href="#security">Security</a>
@@ -220,8 +222,10 @@
                 <span class="count">{dashboard.releases.length} evaluated</span>
               {/if}
             </header>
-            {#if dashboard.searchOutcome?.outcome === 'failed'}
-              <p class="empty" role="status">The indexer search failed. Start a new search to retry.</p>
+            {#if dashboard.searchOutcome?.outcome === 'failed' || dashboard.searchOutcome?.outcome === 'error'}
+              <p class="empty" role="status">An indexer search failed. Start a new search to retry.</p>
+            {:else if dashboard.searchOutcome?.outcome === 'budget_denied'}
+              <p class="empty" role="status">An indexer reached its query limit{dashboard.searchOutcome.retryAt ? ` until ${time(dashboard.searchOutcome.retryAt)}` : ''}.</p>
             {/if}
             {#if dashboard.releases.length}
               <ul class="records">
@@ -253,9 +257,9 @@
             {:else if !dashboard.searchId}
               <p class="empty">{movie ? 'Search the indexer to evaluate releases for this movie.' :
                 'Monitor Lantern Harbor to start a release search.'}</p>
-            {:else if dashboard.searchOutcome?.outcome === 'success' && dashboard.searchOutcome.count === 0}
+            {:else if (dashboard.searchOutcome?.outcome === 'success' || dashboard.searchOutcome?.outcome === 'ok') && dashboard.searchOutcome.count === 0}
               <p class="empty">No releases found.</p>
-            {:else if dashboard.searchOutcome?.outcome !== 'failed'}
+            {:else if !dashboard.searchOutcome}
               <p class="empty" role="status">No evaluations available yet.</p>
             {/if}
           </section>
@@ -384,6 +388,7 @@
             {/if}
           </section>
 
+          {#if can(security.principal, 'indexer:read')}<Indexers principal={security.principal} />{/if}
           <section id="settings-preview" class="panel" aria-labelledby="settings-preview-title">
             <header class="panel-head">
               <h2 id="settings-preview-title">Settings preview</h2>

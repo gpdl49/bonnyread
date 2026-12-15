@@ -1,0 +1,346 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+const (
+	indexerSearchTTL  = time.Hour
+	maxIndexerResults = 1000
+)
+
+func (app *App) indexerCaps(ctx context.Context, row *ent.Indexer, purpose string, force bool) (acquisition.Caps, error) {
+	state, err := indexerState(ctx, app.store.Catalog, row.ID)
+	if err != nil {
+		return acquisition.Caps{}, err
+	}
+	if !force && state.CapsFetchedAt != nil && time.Since(*state.CapsFetchedAt) < 24*time.Hour {
+		return state.Caps, nil
+	}
+	client, err := acquisition.NewIndexer(row.BaseURL, row.APIKey)
+	if err != nil {
+		return acquisition.Caps{}, err
+	}
+	var caps acquisition.Caps
+	probeErr := app.indexerRequest(ctx, row, purpose, func() error {
+		var err error
+		caps, err = client.Capabilities(ctx)
+		return err
+	})
+	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := currentIndexer(ctx, tx.Catalog, row); err != nil {
+			return err
+		}
+		if probeErr == nil {
+			update := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetCaps(caps).SetCapsFetchedAt(time.Now().UTC())
+			if force {
+				// An explicit connection test can recover facets disabled by credentials.
+				// Budget and transport cooldown are enforced independently.
+				update.SetFacets(map[string]acquisition.FacetState{})
+			}
+			if err := update.Exec(ctx); err != nil {
+				return err
+			}
+		}
+		return app.recordIndexerOutcome(ctx, tx, state.ID, "api", probeErr)
+	})
+	if err != nil {
+		return acquisition.Caps{}, err
+	}
+	return caps, probeErr
+}
+
+func movieCriteria(movie *ent.Movie) acquisition.Movie {
+	criteria := acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year}
+	if id, ok := strings.CutPrefix(movie.MetadataID, "library:"); ok {
+		criteria.ExternalIDs = []string{id}
+	}
+	return criteria
+}
+
+type indexerSearchResult struct {
+	row      *ent.Indexer
+	releases []model.Release
+	outcome  acquisition.Outcome
+	err      error
+}
+
+func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []*ent.Indexer) error {
+	search, err := work.app.store.Catalog.Search.Get(ctx, work.job.Args.Target)
+	if err != nil {
+		return err
+	}
+	prior, err := work.app.store.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(search.ID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	complete := make(map[string]bool, len(prior))
+	for _, item := range prior {
+		complete[item.IndexerID] = true
+	}
+	criteria := movieCriteria(movie)
+	profile, err := work.app.acquisition.MovieProfile(ctx)
+	if err != nil {
+		return err
+	}
+	purpose := "interactive"
+	if work.job.Args.Automatic {
+		purpose = "automatic"
+	}
+	results := make(chan indexerSearchResult, len(rows))
+	pending := 0
+	for _, row := range rows {
+		if complete[row.ID] {
+			continue
+		}
+		pending++
+		go func() {
+			probeCtx, cancel := context.WithTimeout(ctx, 24*time.Second)
+			defer cancel()
+			results <- work.app.searchIndexer(probeCtx, row, criteria, profile, purpose)
+		}()
+	}
+	var firstErr error
+	for range pending {
+		result := <-results
+		if ctx.Err() != nil || firstErr != nil {
+			continue
+		}
+		firstErr = work.app.store.Transact(ctx, func(tx *store.Tx) error {
+			if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+				return err
+			}
+			if err := currentIndexer(ctx, tx.Catalog, result.row); errors.Is(err, errIndexerChanged) {
+				result.releases = []model.Release{}
+				result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "settings_changed"}
+				result.err = nil
+			} else if err != nil {
+				return err
+			}
+			state, err := indexerState(ctx, tx.Catalog, result.row.ID)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if state != nil {
+				if result.outcome.Outcome != "skipped" {
+					if err := work.app.recordIndexerOutcome(ctx, tx, state.ID, "search", result.err); err != nil {
+						return err
+					}
+				}
+				if err := tx.Catalog.IndexerSearch.Create().SetSearchID(search.ID).SetIndexerID(result.row.ID).
+					SetExpiresAt(search.CreatedAt.Add(indexerSearchTTL)).SetReleases(result.releases).
+					SetOutcome(result.outcome).Exec(ctx); err != nil {
+					return err
+				}
+			}
+			if purpose == "automatic" {
+				return nil
+			}
+			payload := struct {
+				Type      string `json:"type"`
+				SearchID  string `json:"searchId"`
+				IndexerID string `json:"indexerId"`
+				UserID    string `json:"_userId,omitempty"`
+				acquisition.Outcome
+			}{"search.indexer_completed", search.ID, result.row.ID, work.job.Args.Requester, result.outcome}
+			return tx.Publish(ctx, "searches", "search.indexer_completed", payload)
+		})
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if firstErr != nil {
+		return firstErr
+	}
+	return work.complete(ctx, func(tx *store.Tx) error {
+		return tx.Catalog.Search.UpdateOneID(search.ID).SetState("succeeded").Exec(ctx)
+	})
+}
+
+func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria acquisition.Movie, profile acquisition.Profile, purpose string) indexerSearchResult {
+	result := indexerSearchResult{row: row, releases: []model.Release{}}
+	if (purpose == "interactive" && !row.EnableInteractiveSearch) ||
+		(purpose == "automatic" && !row.EnableAutoSearch) || len(row.MovieCategories) == 0 {
+		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_or_scope_disabled"}
+		return result
+	}
+	state := row.Edges.State
+	if state != nil && indexerFacetBlocked(state.Facets["search"], time.Now()) {
+		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable",
+			Class: state.Facets["search"].Class, RetryAt: state.Facets["search"].Until}
+		return result
+	}
+	caps, err := app.indexerCaps(ctx, row, purpose, false)
+	if err != nil {
+		result.outcome, result.err = indexerOutcome(err, 0), err
+		return result
+	}
+	client, err := acquisition.NewIndexer(row.BaseURL, row.APIKey)
+	if err != nil {
+		result.outcome, result.err = indexerOutcome(err, 0), err
+		return result
+	}
+	categories := acquisition.ExpandCategories(row.MovieCategories, caps)
+	queries := acquisition.MovieQueries(criteria, caps, row.SearchParameters, categories)
+	if len(queries) == 0 {
+		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_movie_search"}
+		return result
+	}
+	for _, query := range queries {
+		releases, _, err := app.indexerPages(ctx, row, client, purpose, caps, query, categories, nil)
+		for _, release := range releases {
+			if purpose == "automatic" && (release.Title == "" || release.Size <= 0 || len(release.Categories) == 0) {
+				continue
+			}
+			result.releases = append(result.releases, acquisition.SearchResult(managedResultID(row.ID, release.Key), release, criteria, profile, string(row.Driver)))
+		}
+		if err != nil || len(result.releases) > 0 {
+			result.outcome, result.err = indexerOutcome(err, len(result.releases)), err
+			return result
+		}
+	}
+	result.outcome = indexerOutcome(nil, 0)
+	return result
+}
+
+func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client *acquisition.IndexerClient, purpose string,
+	caps acquisition.Caps, query url.Values, categories []int, stop func(acquisition.Release) bool) ([]acquisition.Release, bool, error) {
+	var releases []acquisition.Release
+	seen := map[string]bool{}
+	for offset := 0; offset < maxIndexerResults; {
+		limit := min(caps.MaxPage, maxIndexerResults-offset)
+		var page acquisition.Page
+		err := app.indexerRequest(ctx, row, purpose, func() error {
+			var err error
+			page, err = client.Query(ctx, query, offset, limit)
+			return err
+		})
+		if err != nil {
+			return releases, false, err
+		}
+		for _, release := range page.Releases[:min(len(page.Releases), limit)] {
+			if stop != nil && stop(release) {
+				return releases, true, nil
+			}
+			if seen[release.Key] || !acquisition.MatchesCategory(release.Categories, categories) {
+				continue
+			}
+			seen[release.Key] = true
+			release.Priority = row.Priority
+			releases = append(releases, release)
+		}
+		offset += page.Count
+		if page.Count < limit || (page.Total != nil && offset >= *page.Total) {
+			return releases, offset < maxIndexerResults, nil
+		}
+	}
+	return releases, false, nil
+}
+
+func indexerOutcome(err error, count int) acquisition.Outcome {
+	outcome := acquisition.Outcome{Outcome: "ok", Count: count}
+	if err != nil {
+		outcome.Outcome = "error"
+		outcome.Class = "transient"
+		var upstream *acquisition.RequestError
+		if errors.As(err, &upstream) {
+			outcome.Class, outcome.RetryAt = upstream.Class, upstream.RetryAt
+			if upstream.Class == "budget_denied" {
+				outcome.Outcome = "budget_denied"
+			}
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			outcome.Class = "timeout"
+		}
+	}
+	return outcome
+}
+
+func managedResultID(id, key string) string {
+	return "managed:" + id + ":" + key
+}
+
+func managedResultIndexer(resultID string) string {
+	raw, ok := strings.CutPrefix(resultID, "managed:")
+	id, hash, found := strings.Cut(raw, ":")
+	if !ok || !found || len(hash) != 64 {
+		return ""
+	}
+	if _, err := uuid.Parse(id); err != nil {
+		return ""
+	}
+	return id
+}
+
+func managedSearchResults(ctx context.Context, catalog *ent.Client, searchID, indexerID string) ([]model.Release, error) {
+	query := catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(searchID), indexersearch.ExpiresAtGT(time.Now()))
+	if indexerID != "" {
+		query.Where(indexersearch.IndexerIDEQ(indexerID))
+	}
+	rows, err := query.WithIndexer().All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(rows, func(left, right *ent.IndexerSearch) int {
+		if left.Edges.Indexer != nil && right.Edges.Indexer != nil && left.Edges.Indexer.Priority != right.Edges.Indexer.Priority {
+			return left.Edges.Indexer.Priority - right.Edges.Indexer.Priority
+		}
+		return strings.Compare(left.IndexerID, right.IndexerID)
+	})
+	var releases []model.Release
+	for _, row := range rows {
+		releases = append(releases, row.Releases...)
+	}
+	return releases, nil
+}
+
+func (app *App) fetchIndexerNZB(ctx context.Context, download *ent.Download) ([]byte, error) {
+	id := managedResultIndexer(download.ReleaseID)
+	if id == "" {
+		return app.acquisition.Fetch(ctx, download.NzbURL)
+	}
+	row, err := readIndexer(ctx, app.store.Catalog, id)
+	if err != nil {
+		return nil, err
+	}
+	if row.Driver != indexer.DriverNewznab {
+		return nil, &acquisition.RequestError{Class: "definition"}
+	}
+	facet := row.Edges.State.Facets["grab"]
+	if indexerFacetBlocked(facet, time.Now()) {
+		return nil, &acquisition.RequestError{Class: facet.Class, RetryAt: facet.Until}
+	}
+	client, err := acquisition.NewIndexer(row.BaseURL, row.APIKey)
+	if err != nil {
+		return nil, err
+	}
+	var data []byte
+	fetchErr := app.indexerRequest(ctx, row, "grab", func() error {
+		var err error
+		data, err = client.FetchNZB(ctx, download.NzbURL)
+		return err
+	})
+	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := currentIndexer(ctx, tx.Catalog, row); err != nil {
+			return err
+		}
+		return app.recordIndexerOutcome(ctx, tx, row.Edges.State.ID, "grab", fetchErr)
+	}); err != nil {
+		return nil, err
+	}
+	return data, fetchErr
+}

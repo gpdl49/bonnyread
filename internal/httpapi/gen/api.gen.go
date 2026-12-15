@@ -158,18 +158,48 @@ func (e HealthSeverity) Valid() bool {
 	}
 }
 
+// Defines values for IndexerProtocol.
+const (
+	Torrent IndexerProtocol = "torrent"
+	Usenet  IndexerProtocol = "usenet"
+)
+
+// Valid indicates whether the value is a known member of the IndexerProtocol enum.
+func (e IndexerProtocol) Valid() bool {
+	switch e {
+	case Torrent:
+		return true
+	case Usenet:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IndexerCompletedEventOutcome.
 const (
-	IndexerCompletedEventOutcomeFailed  IndexerCompletedEventOutcome = "failed"
-	IndexerCompletedEventOutcomeSuccess IndexerCompletedEventOutcome = "success"
+	IndexerOutcomeBudgetDenied IndexerCompletedEventOutcome = "budget_denied"
+	IndexerOutcomeError        IndexerCompletedEventOutcome = "error"
+	IndexerOutcomeFailed       IndexerCompletedEventOutcome = "failed"
+	IndexerOutcomeOK           IndexerCompletedEventOutcome = "ok"
+	IndexerOutcomeSkipped      IndexerCompletedEventOutcome = "skipped"
+	IndexerOutcomeSuccess      IndexerCompletedEventOutcome = "success"
 )
 
 // Valid indicates whether the value is a known member of the IndexerCompletedEventOutcome enum.
 func (e IndexerCompletedEventOutcome) Valid() bool {
 	switch e {
-	case IndexerCompletedEventOutcomeFailed:
+	case IndexerOutcomeBudgetDenied:
 		return true
-	case IndexerCompletedEventOutcomeSuccess:
+	case IndexerOutcomeError:
+		return true
+	case IndexerOutcomeFailed:
+		return true
+	case IndexerOutcomeOK:
+		return true
+	case IndexerOutcomeSkipped:
+		return true
+	case IndexerOutcomeSuccess:
 		return true
 	default:
 		return false
@@ -185,6 +215,99 @@ const (
 func (e IndexerCompletedEventType) Valid() bool {
 	switch e {
 	case SearchIndexerCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IndexerDriver.
+const (
+	Newznab IndexerDriver = "newznab"
+	Torznab IndexerDriver = "torznab"
+)
+
+// Valid indicates whether the value is a known member of the IndexerDriver enum.
+func (e IndexerDriver) Valid() bool {
+	switch e {
+	case Newznab:
+		return true
+	case Torznab:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IndexerLimitsGrabWindow.
+const (
+	IndexerLimitsGrabWindowDay  IndexerLimitsGrabWindow = "day"
+	IndexerLimitsGrabWindowHour IndexerLimitsGrabWindow = "hour"
+)
+
+// Valid indicates whether the value is a known member of the IndexerLimitsGrabWindow enum.
+func (e IndexerLimitsGrabWindow) Valid() bool {
+	switch e {
+	case IndexerLimitsGrabWindowDay:
+		return true
+	case IndexerLimitsGrabWindowHour:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IndexerLimitsQueryWindow.
+const (
+	IndexerLimitsQueryWindowDay  IndexerLimitsQueryWindow = "day"
+	IndexerLimitsQueryWindowHour IndexerLimitsQueryWindow = "hour"
+)
+
+// Valid indicates whether the value is a known member of the IndexerLimitsQueryWindow enum.
+func (e IndexerLimitsQueryWindow) Valid() bool {
+	switch e {
+	case IndexerLimitsQueryWindowDay:
+		return true
+	case IndexerLimitsQueryWindowHour:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IndexerSearchParametersMovie.
+const (
+	IndexerSearchParametersMovieImdbid IndexerSearchParametersMovie = "imdbid"
+	IndexerSearchParametersMovieQ      IndexerSearchParametersMovie = "q"
+	IndexerSearchParametersMovieTmdbid IndexerSearchParametersMovie = "tmdbid"
+	IndexerSearchParametersMovieYear   IndexerSearchParametersMovie = "year"
+)
+
+// Valid indicates whether the value is a known member of the IndexerSearchParametersMovie enum.
+func (e IndexerSearchParametersMovie) Valid() bool {
+	switch e {
+	case IndexerSearchParametersMovieImdbid:
+		return true
+	case IndexerSearchParametersMovieQ:
+		return true
+	case IndexerSearchParametersMovieTmdbid:
+		return true
+	case IndexerSearchParametersMovieYear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IndexerSearchParametersSearch.
+const (
+	IndexerSearchParametersSearchQ IndexerSearchParametersSearch = "q"
+)
+
+// Valid indicates whether the value is a known member of the IndexerSearchParametersSearch enum.
+func (e IndexerSearchParametersSearch) Valid() bool {
+	switch e {
+	case IndexerSearchParametersSearchQ:
 		return true
 	default:
 		return false
@@ -624,6 +747,7 @@ const (
 	NotFound                ProblemCode = "not_found"
 	NotImplemented          ProblemCode = "not_implemented"
 	PreconditionFailed      ProblemCode = "precondition_failed"
+	PreconditionRequired    ProblemCode = "precondition_required"
 	ProviderUnavailable     ProblemCode = "provider_unavailable"
 	QueryCredentialRejected ProblemCode = "query_credential_rejected"
 	RateLimited             ProblemCode = "rate_limited"
@@ -685,6 +809,8 @@ func (e ProblemCode) Valid() bool {
 	case NotImplemented:
 		return true
 	case PreconditionFailed:
+		return true
+	case PreconditionRequired:
 		return true
 	case ProviderUnavailable:
 		return true
@@ -1124,6 +1250,21 @@ func (e UserSummaryKind) Valid() bool {
 	}
 }
 
+// Defines values for ListIndexersParamsInclude.
+const (
+	TotalCount ListIndexersParamsInclude = "totalCount"
+)
+
+// Valid indicates whether the value is a known member of the ListIndexersParamsInclude enum.
+func (e ListIndexersParamsInclude) Valid() bool {
+	switch e {
+	case TotalCount:
+		return true
+	default:
+		return false
+	}
+}
+
 // ApiKey defines model for ApiKey.
 type ApiKey struct {
 	CreatedAt time.Time                    `json:"createdAt"`
@@ -1269,13 +1410,59 @@ type HealthIssueList struct {
 // HealthSeverity defines model for HealthSeverity.
 type HealthSeverity string
 
+// Indexer defines model for Indexer.
+type Indexer struct {
+	ApiKeySet               bool                 `json:"apiKeySet"`
+	BaseUrl                 string               `json:"baseUrl"`
+	Capabilities            *IndexerCapabilities `json:"capabilities,omitempty"`
+	CapsFetchedAt           *time.Time           `json:"capsFetchedAt,omitempty"`
+	Driver                  IndexerDriver        `json:"driver"`
+	EnableAutoSearch        bool                 `json:"enableAutoSearch"`
+	EnableInteractiveSearch bool                 `json:"enableInteractiveSearch"`
+	EnableRss               bool                 `json:"enableRss"`
+	Id                      openapi_types.UUID   `json:"id"`
+	Limits                  IndexerLimits        `json:"limits"`
+
+	// MovieCategories Movie categories. An empty list disables the movie scope.
+	MovieCategories    []int           `json:"movieCategories"`
+	Name               string          `json:"name"`
+	Priority           int             `json:"priority"`
+	Protocol           IndexerProtocol `json:"protocol"`
+	RssIntervalMinutes int             `json:"rssIntervalMinutes"`
+
+	// SearchParameters Per-mode parameter overrides. An empty object uses the advertised capabilities.
+	SearchParameters *IndexerSearchParameters `json:"searchParameters,omitempty"`
+	Tags             []string                 `json:"tags"`
+	Version          int                      `json:"version"`
+}
+
+// IndexerProtocol defines model for Indexer.Protocol.
+type IndexerProtocol string
+
+// IndexerCapabilities defines model for IndexerCapabilities.
+type IndexerCapabilities struct {
+	Categories []IndexerCategory   `json:"categories"`
+	MaxPage    int                 `json:"maxPage"`
+	Modes      map[string][]string `json:"modes"`
+}
+
+// IndexerCategory defines model for IndexerCategory.
+type IndexerCategory struct {
+	Children *[]IndexerCategory `json:"children,omitempty"`
+	Id       int                `json:"id"`
+	Name     string             `json:"name"`
+}
+
 // IndexerCompletedEvent defines model for IndexerCompletedEvent.
 type IndexerCompletedEvent struct {
-	Count     int                          `json:"count"`
-	IndexerId string                       `json:"indexerId"`
-	Outcome   IndexerCompletedEventOutcome `json:"outcome"`
-	SearchId  openapi_types.UUID           `json:"searchId"`
-	Type      IndexerCompletedEventType    `json:"type"`
+	Count      int                          `json:"count"`
+	ErrorClass *string                      `json:"errorClass,omitempty"`
+	IndexerId  string                       `json:"indexerId"`
+	Outcome    IndexerCompletedEventOutcome `json:"outcome"`
+	Reason     *string                      `json:"reason,omitempty"`
+	RetryAt    *time.Time                   `json:"retryAt,omitempty"`
+	SearchId   openapi_types.UUID           `json:"searchId"`
+	Type       IndexerCompletedEventType    `json:"type"`
 }
 
 // IndexerCompletedEventOutcome defines model for IndexerCompletedEvent.Outcome.
@@ -1283,6 +1470,109 @@ type IndexerCompletedEventOutcome string
 
 // IndexerCompletedEventType defines model for IndexerCompletedEvent.Type.
 type IndexerCompletedEventType string
+
+// IndexerCreate defines model for IndexerCreate.
+type IndexerCreate struct {
+	ApiKey                  nullable.Nullable[string] `json:"apiKey,omitempty"`
+	BaseUrl                 string                    `json:"baseUrl"`
+	Driver                  IndexerDriver             `json:"driver"`
+	EnableAutoSearch        *bool                     `json:"enableAutoSearch,omitempty"`
+	EnableInteractiveSearch *bool                     `json:"enableInteractiveSearch,omitempty"`
+	EnableRss               *bool                     `json:"enableRss,omitempty"`
+	Limits                  *IndexerLimits            `json:"limits,omitempty"`
+
+	// MovieCategories Movie categories. An empty list disables the movie scope.
+	MovieCategories    *[]int `json:"movieCategories,omitempty"`
+	Name               string `json:"name"`
+	Priority           *int   `json:"priority,omitempty"`
+	RssIntervalMinutes *int   `json:"rssIntervalMinutes,omitempty"`
+
+	// SearchParameters Per-mode parameter overrides. An empty object uses the advertised capabilities.
+	SearchParameters *IndexerSearchParameters `json:"searchParameters,omitempty"`
+	Tags             *[]string                `json:"tags,omitempty"`
+}
+
+// IndexerDriver defines model for IndexerDriver.
+type IndexerDriver string
+
+// IndexerFields defines model for IndexerFields.
+type IndexerFields struct {
+	BaseUrl                 *string        `json:"baseUrl,omitempty"`
+	Driver                  *IndexerDriver `json:"driver,omitempty"`
+	EnableAutoSearch        *bool          `json:"enableAutoSearch,omitempty"`
+	EnableInteractiveSearch *bool          `json:"enableInteractiveSearch,omitempty"`
+	EnableRss               *bool          `json:"enableRss,omitempty"`
+	Limits                  *IndexerLimits `json:"limits,omitempty"`
+
+	// MovieCategories Movie categories. An empty list disables the movie scope.
+	MovieCategories    *[]int  `json:"movieCategories,omitempty"`
+	Name               *string `json:"name,omitempty"`
+	Priority           *int    `json:"priority,omitempty"`
+	RssIntervalMinutes *int    `json:"rssIntervalMinutes,omitempty"`
+
+	// SearchParameters Per-mode parameter overrides. An empty object uses the advertised capabilities.
+	SearchParameters *IndexerSearchParameters `json:"searchParameters,omitempty"`
+	Tags             *[]string                `json:"tags,omitempty"`
+}
+
+// IndexerLimits defines model for IndexerLimits.
+type IndexerLimits struct {
+	// GrabLimit Zero is unlimited.
+	GrabLimit          int                     `json:"grabLimit"`
+	GrabWindow         IndexerLimitsGrabWindow `json:"grabWindow"`
+	MinIntervalSeconds int                     `json:"minIntervalSeconds"`
+
+	// QueryLimit Zero is unlimited.
+	QueryLimit  int                      `json:"queryLimit"`
+	QueryWindow IndexerLimitsQueryWindow `json:"queryWindow"`
+}
+
+// IndexerLimitsGrabWindow defines model for IndexerLimits.GrabWindow.
+type IndexerLimitsGrabWindow string
+
+// IndexerLimitsQueryWindow defines model for IndexerLimits.QueryWindow.
+type IndexerLimitsQueryWindow string
+
+// IndexerList defines model for IndexerList.
+type IndexerList struct {
+	Items      []Indexer                 `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	TotalCount *int                      `json:"totalCount,omitempty"`
+}
+
+// IndexerSearchParameters Per-mode parameter overrides. An empty object uses the advertised capabilities.
+type IndexerSearchParameters struct {
+	Movie  *[]IndexerSearchParametersMovie  `json:"movie,omitempty"`
+	Search *[]IndexerSearchParametersSearch `json:"search,omitempty"`
+}
+
+// IndexerSearchParametersMovie defines model for IndexerSearchParameters.Movie.
+type IndexerSearchParametersMovie string
+
+// IndexerSearchParametersSearch defines model for IndexerSearchParameters.Search.
+type IndexerSearchParametersSearch string
+
+// IndexerUpdate defines model for IndexerUpdate.
+type IndexerUpdate struct {
+	// ApiKey Omit to keep the stored key or send null to clear it.
+	ApiKey                  nullable.Nullable[string] `json:"apiKey,omitempty"`
+	BaseUrl                 *string                   `json:"baseUrl,omitempty"`
+	Driver                  *IndexerDriver            `json:"driver,omitempty"`
+	EnableAutoSearch        *bool                     `json:"enableAutoSearch,omitempty"`
+	EnableInteractiveSearch *bool                     `json:"enableInteractiveSearch,omitempty"`
+	EnableRss               *bool                     `json:"enableRss,omitempty"`
+	Limits                  *IndexerLimits            `json:"limits,omitempty"`
+
+	// MovieCategories Movie categories. An empty list disables the movie scope.
+	MovieCategories    *[]int  `json:"movieCategories,omitempty"`
+	Name               *string `json:"name,omitempty"`
+	Priority           *int    `json:"priority,omitempty"`
+	RssIntervalMinutes *int    `json:"rssIntervalMinutes,omitempty"`
+
+	// SearchParameters Per-mode parameter overrides. An empty object uses the advertised capabilities.
+	SearchParameters *IndexerSearchParameters `json:"searchParameters,omitempty"`
+	Tags             *[]string                `json:"tags,omitempty"`
+}
 
 // Item defines model for Item.
 type Item struct {
@@ -2008,6 +2298,33 @@ type StreamEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
 
+// ListIndexersParams defines parameters for ListIndexers.
+type ListIndexersParams struct {
+	Limit   *Limit                     `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor  *Cursor                    `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Include *ListIndexersParamsInclude `form:"include,omitempty" json:"include,omitempty"`
+}
+
+// ListIndexersParamsInclude defines parameters for ListIndexers.
+type ListIndexersParamsInclude string
+
+// DeleteIndexerParams defines parameters for DeleteIndexer.
+type DeleteIndexerParams struct {
+	// IfMatch The current ETag. Required by the server.
+	IfMatch *string `json:"If-Match,omitempty"`
+}
+
+// GetIndexerParams defines parameters for GetIndexer.
+type GetIndexerParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// UpdateIndexerParams defines parameters for UpdateIndexer.
+type UpdateIndexerParams struct {
+	// IfMatch The current ETag. Required by the server.
+	IfMatch *string `json:"If-Match,omitempty"`
+}
+
 // ListItemsParams defines parameters for ListItems.
 type ListItemsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2076,6 +2393,12 @@ type ConfirmTotpEnrolmentJSONRequestBody = TotpCode
 
 // RegenerateRecoveryCodesJSONRequestBody defines body for RegenerateRecoveryCodes for application/json ContentType.
 type RegenerateRecoveryCodesJSONRequestBody = TotpCode
+
+// CreateIndexerJSONRequestBody defines body for CreateIndexer for application/json ContentType.
+type CreateIndexerJSONRequestBody = IndexerCreate
+
+// UpdateIndexerApplicationMergePatchPlusJSONRequestBody defines body for UpdateIndexer for application/merge-patch+json ContentType.
+type UpdateIndexerApplicationMergePatchPlusJSONRequestBody = IndexerUpdate
 
 // MonitorMovieJSONRequestBody defines body for MonitorMovie for application/json ContentType.
 type MonitorMovieJSONRequestBody = MonitorMovie
@@ -2427,6 +2750,24 @@ type ServerInterface interface {
 	// ListHealth List active health issues
 	// (GET /api/v1/health)
 	ListHealth(w http.ResponseWriter, r *http.Request)
+	// ListIndexers List managed indexers
+	// (GET /api/v1/indexers)
+	ListIndexers(w http.ResponseWriter, r *http.Request, params ListIndexersParams)
+	// CreateIndexer Add an indexer
+	// (POST /api/v1/indexers)
+	CreateIndexer(w http.ResponseWriter, r *http.Request)
+	// DeleteIndexer Delete an indexer
+	// (DELETE /api/v1/indexers/{indexerId})
+	DeleteIndexer(w http.ResponseWriter, r *http.Request, indexerId openapi_types.UUID, params DeleteIndexerParams)
+	// GetIndexer Read an indexer
+	// (GET /api/v1/indexers/{indexerId})
+	GetIndexer(w http.ResponseWriter, r *http.Request, indexerId openapi_types.UUID, params GetIndexerParams)
+	// UpdateIndexer Update an indexer
+	// (PATCH /api/v1/indexers/{indexerId})
+	UpdateIndexer(w http.ResponseWriter, r *http.Request, indexerId openapi_types.UUID, params UpdateIndexerParams)
+	// TestIndexer Test an indexer and refresh capabilities
+	// (POST /api/v1/indexers/{indexerId}/test)
+	TestIndexer(w http.ResponseWriter, r *http.Request, indexerId openapi_types.UUID)
 	// ListItems List catalog movies
 	// (GET /api/v1/items)
 	ListItems(w http.ResponseWriter, r *http.Request, params ListItemsParams)
@@ -2955,6 +3296,255 @@ func (siw *ServerInterfaceWrapper) ListHealth(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIndexers operation middleware
+func (siw *ServerInterfaceWrapper) ListIndexers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIndexersParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include", r.URL.Query(), &params.Include, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIndexers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIndexer operation middleware
+func (siw *ServerInterfaceWrapper) CreateIndexer(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIndexer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteIndexer operation middleware
+func (siw *ServerInterfaceWrapper) DeleteIndexer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "indexerId" -------------
+	var indexerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "indexerId", r.PathValue("indexerId"), &indexerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "indexerId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteIndexerParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteIndexer(w, r, indexerId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIndexer operation middleware
+func (siw *ServerInterfaceWrapper) GetIndexer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "indexerId" -------------
+	var indexerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "indexerId", r.PathValue("indexerId"), &indexerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "indexerId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetIndexerParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIndexer(w, r, indexerId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateIndexer operation middleware
+func (siw *ServerInterfaceWrapper) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "indexerId" -------------
+	var indexerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "indexerId", r.PathValue("indexerId"), &indexerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "indexerId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateIndexerParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateIndexer(w, r, indexerId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestIndexer operation middleware
+func (siw *ServerInterfaceWrapper) TestIndexer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "indexerId" -------------
+	var indexerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "indexerId", r.PathValue("indexerId"), &indexerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "indexerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestIndexer(w, r, indexerId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4082,6 +4672,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.DeleteRootFolder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.GetRootFolder)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.ReplaceRootFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/indexers", wrapper.ListIndexers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/indexers", wrapper.CreateIndexer)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/indexers/{indexerId}", wrapper.DeleteIndexer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/indexers/{indexerId}", wrapper.GetIndexer)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/indexers/{indexerId}", wrapper.UpdateIndexer)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/indexers/{indexerId}/test", wrapper.TestIndexer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.ListNamingSchemes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.CreateNamingScheme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes/from-settings-preview", wrapper.CreateNamingSchemeFromSettingsPreview)
@@ -4805,6 +5401,334 @@ type ListHealthdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListHealthdefaultApplicationProblemPlusJSONResponse) VisitListHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIndexersRequestObject struct {
+	Params ListIndexersParams
+}
+
+type ListIndexersResponseObject interface {
+	VisitListIndexersResponse(w http.ResponseWriter) error
+}
+
+type ListIndexers200JSONResponse IndexerList
+
+func (response ListIndexers200JSONResponse) VisitListIndexersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIndexersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListIndexersdefaultApplicationProblemPlusJSONResponse) VisitListIndexersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIndexerRequestObject struct {
+	Body *CreateIndexerJSONRequestBody
+}
+
+type CreateIndexerResponseObject interface {
+	VisitCreateIndexerResponse(w http.ResponseWriter) error
+}
+
+type CreateIndexer201ResponseHeaders struct {
+	ETag     *string
+	Location *string
+}
+
+type CreateIndexer201JSONResponse struct {
+	Body    Indexer
+	Headers CreateIndexer201ResponseHeaders
+}
+
+func (response CreateIndexer201JSONResponse) VisitCreateIndexerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIndexerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateIndexerdefaultApplicationProblemPlusJSONResponse) VisitCreateIndexerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIndexerRequestObject struct {
+	IndexerId openapi_types.UUID `json:"indexerId"`
+	Params    DeleteIndexerParams
+}
+
+type DeleteIndexerResponseObject interface {
+	VisitDeleteIndexerResponse(w http.ResponseWriter) error
+}
+
+type DeleteIndexer204Response struct {
+}
+
+func (response DeleteIndexer204Response) VisitDeleteIndexerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteIndexerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteIndexerdefaultApplicationProblemPlusJSONResponse) VisitDeleteIndexerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIndexerRequestObject struct {
+	IndexerId openapi_types.UUID `json:"indexerId"`
+	Params    GetIndexerParams
+}
+
+type GetIndexerResponseObject interface {
+	VisitGetIndexerResponse(w http.ResponseWriter) error
+}
+
+type GetIndexer200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetIndexer200JSONResponse struct {
+	Body    Indexer
+	Headers GetIndexer200ResponseHeaders
+}
+
+func (response GetIndexer200JSONResponse) VisitGetIndexerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIndexer304ResponseHeaders struct {
+	ETag *string
+}
+
+type GetIndexer304Response struct {
+	Headers GetIndexer304ResponseHeaders
+}
+
+func (response GetIndexer304Response) VisitGetIndexerResponse(w http.ResponseWriter) error {
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetIndexerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetIndexerdefaultApplicationProblemPlusJSONResponse) VisitGetIndexerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIndexerRequestObject struct {
+	IndexerId openapi_types.UUID `json:"indexerId"`
+	Params    UpdateIndexerParams
+	Body      *UpdateIndexerApplicationMergePatchPlusJSONRequestBody
+}
+
+type UpdateIndexerResponseObject interface {
+	VisitUpdateIndexerResponse(w http.ResponseWriter) error
+}
+
+type UpdateIndexer200ResponseHeaders struct {
+	ETag *string
+}
+
+type UpdateIndexer200JSONResponse struct {
+	Body    Indexer
+	Headers UpdateIndexer200ResponseHeaders
+}
+
+func (response UpdateIndexer200JSONResponse) VisitUpdateIndexerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIndexerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateIndexerdefaultApplicationProblemPlusJSONResponse) VisitUpdateIndexerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestIndexerRequestObject struct {
+	IndexerId openapi_types.UUID `json:"indexerId"`
+}
+
+type TestIndexerResponseObject interface {
+	VisitTestIndexerResponse(w http.ResponseWriter) error
+}
+
+type TestIndexer200ResponseHeaders struct {
+	ETag *string
+}
+
+type TestIndexer200JSONResponse struct {
+	Body    Indexer
+	Headers TestIndexer200ResponseHeaders
+}
+
+func (response TestIndexer200JSONResponse) VisitTestIndexerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestIndexerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response TestIndexerdefaultApplicationProblemPlusJSONResponse) VisitTestIndexerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6479,6 +7403,24 @@ type StrictServerInterface interface {
 	// ListHealth List active health issues
 	// (GET /api/v1/health)
 	ListHealth(ctx context.Context, request ListHealthRequestObject) (ListHealthResponseObject, error)
+	// ListIndexers List managed indexers
+	// (GET /api/v1/indexers)
+	ListIndexers(ctx context.Context, request ListIndexersRequestObject) (ListIndexersResponseObject, error)
+	// CreateIndexer Add an indexer
+	// (POST /api/v1/indexers)
+	CreateIndexer(ctx context.Context, request CreateIndexerRequestObject) (CreateIndexerResponseObject, error)
+	// DeleteIndexer Delete an indexer
+	// (DELETE /api/v1/indexers/{indexerId})
+	DeleteIndexer(ctx context.Context, request DeleteIndexerRequestObject) (DeleteIndexerResponseObject, error)
+	// GetIndexer Read an indexer
+	// (GET /api/v1/indexers/{indexerId})
+	GetIndexer(ctx context.Context, request GetIndexerRequestObject) (GetIndexerResponseObject, error)
+	// UpdateIndexer Update an indexer
+	// (PATCH /api/v1/indexers/{indexerId})
+	UpdateIndexer(ctx context.Context, request UpdateIndexerRequestObject) (UpdateIndexerResponseObject, error)
+	// TestIndexer Test an indexer and refresh capabilities
+	// (POST /api/v1/indexers/{indexerId}/test)
+	TestIndexer(ctx context.Context, request TestIndexerRequestObject) (TestIndexerResponseObject, error)
 	// ListItems List catalog movies
 	// (GET /api/v1/items)
 	ListItems(ctx context.Context, request ListItemsRequestObject) (ListItemsResponseObject, error)
@@ -7065,6 +8007,177 @@ func (sh *strictHandler) ListHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListHealthResponseObject); ok {
 		if err := validResponse.VisitListHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIndexers operation middleware
+func (sh *strictHandler) ListIndexers(w http.ResponseWriter, r *http.Request, params ListIndexersParams) {
+	var request ListIndexersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIndexers(ctx, request.(ListIndexersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIndexers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIndexersResponseObject); ok {
+		if err := validResponse.VisitListIndexersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateIndexer operation middleware
+func (sh *strictHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
+	var request CreateIndexerRequestObject
+
+	var body CreateIndexerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateIndexer(ctx, request.(CreateIndexerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateIndexer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateIndexerResponseObject); ok {
+		if err := validResponse.VisitCreateIndexerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteIndexer operation middleware
+func (sh *strictHandler) DeleteIndexer(w http.ResponseWriter, r *http.Request, indexerId openapi_types.UUID, params DeleteIndexerParams) {
+	var request DeleteIndexerRequestObject
+
+	request.IndexerId = indexerId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteIndexer(ctx, request.(DeleteIndexerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteIndexer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteIndexerResponseObject); ok {
+		if err := validResponse.VisitDeleteIndexerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIndexer operation middleware
+func (sh *strictHandler) GetIndexer(w http.ResponseWriter, r *http.Request, indexerId openapi_types.UUID, params GetIndexerParams) {
+	var request GetIndexerRequestObject
+
+	request.IndexerId = indexerId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIndexer(ctx, request.(GetIndexerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIndexer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIndexerResponseObject); ok {
+		if err := validResponse.VisitGetIndexerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateIndexer operation middleware
+func (sh *strictHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request, indexerId openapi_types.UUID, params UpdateIndexerParams) {
+	var request UpdateIndexerRequestObject
+
+	request.IndexerId = indexerId
+	request.Params = params
+
+	var body UpdateIndexerApplicationMergePatchPlusJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateIndexer(ctx, request.(UpdateIndexerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateIndexer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateIndexerResponseObject); ok {
+		if err := validResponse.VisitUpdateIndexerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestIndexer operation middleware
+func (sh *strictHandler) TestIndexer(w http.ResponseWriter, r *http.Request, indexerId openapi_types.UUID) {
+	var request TestIndexerRequestObject
+
+	request.IndexerId = indexerId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestIndexer(ctx, request.(TestIndexerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestIndexer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestIndexerResponseObject); ok {
+		if err := validResponse.VisitTestIndexerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8074,198 +9187,218 @@ func (sh *strictHandler) Ready(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"gjlg8g8Si0qdJSfJUXL38e7/DQA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
