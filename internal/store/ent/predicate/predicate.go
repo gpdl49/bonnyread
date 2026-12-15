@@ -81,6 +81,18 @@ type NamingAssignment func(*sql.Selector)
 // NamingScheme is the predicate function for namingscheme builders.
 type NamingScheme func(*sql.Selector)
 
+// NotificationDelivery is the predicate function for notificationdelivery builders.
+type NotificationDelivery func(*sql.Selector)
+
+// NotificationJobFailure is the predicate function for notificationjobfailure builders.
+type NotificationJobFailure func(*sql.Selector)
+
+// NotificationSubscription is the predicate function for notificationsubscription builders.
+type NotificationSubscription func(*sql.Selector)
+
+// NotificationTarget is the predicate function for notificationtarget builders.
+type NotificationTarget func(*sql.Selector)
+
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)
 

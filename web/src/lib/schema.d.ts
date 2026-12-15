@@ -810,6 +810,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notification-event-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List available notification events */
+        get: operations["listNotificationEventTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List notification connections */
+        get: operations["listNotificationTargets"];
+        put?: never;
+        /** Add a notification connection */
+        post: operations["createNotificationTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-targets/{targetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a notification connection */
+        get: operations["getNotificationTarget"];
+        put?: never;
+        post?: never;
+        /** Delete a notification connection */
+        delete: operations["deleteNotificationTarget"];
+        options?: never;
+        head?: never;
+        /** Update a notification connection */
+        patch: operations["updateNotificationTarget"];
+        trace?: never;
+    };
+    "/api/v1/notification-targets/{targetId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test notification synchronously */
+        post: operations["testNotificationTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-targets/{targetId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        /** List recent delivery results */
+        get: operations["listNotificationDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -998,7 +1092,30 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    notificationEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a Bonnyread webhook
+         * @description Bonnyread posts the same canonical JSON envelope on each retry. A receiver should deduplicate by X-Bonnyread-Delivery.
+         *     When signing is configured, verify the HMAC over the ASCII timestamp, a dot, and the exact request body.
+         *     Reject timestamps older than five minutes. Respond with 2xx on success or 410 to disable the connection.
+         */
+        post: operations["receiveNotificationEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         LibraryAdoptionScan: {
@@ -1773,6 +1890,178 @@ export interface components {
                 reason?: "adopted_read_only" | "collision" | "empty_path" | "invalid_scheme";
             }[];
         };
+        /** @enum {string} */
+        NotificationSeverity: "info" | "warning" | "error";
+        NotificationSubscription: {
+            /** @description An exact event type, a dotted prefix followed by .*, or *. job.failed must be named explicitly. */
+            eventPattern: string;
+            filter?: components["schemas"]["NotificationFilter"];
+        };
+        NotificationFilter: {
+            mediaKinds?: ("tv" | "movie" | "music" | "book" | "adult" | "comic")[];
+            tags?: string[];
+            slots?: string[];
+            minSeverity?: components["schemas"]["NotificationSeverity"];
+            /** @description Deliver only events owned by this connection's owner. */
+            ownOnly?: boolean;
+        };
+        /** @enum {string} */
+        NotificationDriver: "webhook" | "script" | "alertmanager";
+        NotificationTargetCreate: {
+            name: string;
+            driver: components["schemas"]["NotificationDriver"];
+            /**
+             * Format: uuid
+             * @description Omit for a system connection.
+             */
+            ownerUserId?: string;
+            enabled?: boolean;
+            /** @description One webhook endpoint or one to eight Alertmanager base URLs. Paths can contain credentials. */
+            urls?: string[];
+            /** @description A webhook HMAC secret. Omit to generate 32 random bytes, use an agreed shared value for verification, or send null to disable signing. */
+            signingSecret?: string | null;
+            /** @description Absolute path to an executable on the server. */
+            scriptPath?: string;
+            scriptArguments?: string[];
+            scriptTimeoutSeconds?: number;
+            minimumSeverity?: components["schemas"]["NotificationSeverity"];
+            subscriptions?: components["schemas"]["NotificationSubscription"][];
+        };
+        NotificationTargetUpdate: {
+            name?: string;
+            enabled?: boolean;
+            urls?: string[];
+            /** @description Omit to keep the existing secret, send a new value to replace it, or send null to disable signing. */
+            signingSecret?: string | null;
+            scriptPath?: string;
+            scriptArguments?: string[];
+            scriptTimeoutSeconds?: number;
+            minimumSeverity?: components["schemas"]["NotificationSeverity"];
+            subscriptions?: components["schemas"]["NotificationSubscription"][];
+        };
+        NotificationTarget: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            driver: components["schemas"]["NotificationDriver"];
+            /** Format: uuid */
+            ownerUserId?: string;
+            enabled: boolean;
+            version: number;
+            urlsSet: boolean;
+            signingSecretSet: boolean;
+            scriptPath?: string;
+            scriptArgumentsSet: boolean;
+            scriptTimeoutSeconds?: number;
+            minimumSeverity?: components["schemas"]["NotificationSeverity"];
+            /** Format: date-time */
+            disabledUntil?: string;
+            lastError?: string;
+            subscriptions: components["schemas"]["NotificationSubscription"][];
+        };
+        NotificationTargetList: {
+            items: components["schemas"]["NotificationTarget"][];
+            nextCursor: string | null;
+            totalCount?: number;
+        };
+        NotificationDelivery: {
+            /** Format: uuid */
+            id: string;
+            eventId: string;
+            eventType: string;
+            attempt: number;
+            /** @enum {string} */
+            status: "queued" | "retrying" | "sent" | "failed" | "dropped" | "skipped";
+            test: boolean;
+            httpStatus?: number;
+            error?: string;
+            output?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        NotificationDeliveryList: {
+            items: components["schemas"]["NotificationDelivery"][];
+            nextCursor: string | null;
+            totalCount?: number;
+        };
+        NotificationEventTypeList: {
+            items: components["schemas"]["NotificationEventType"][];
+        };
+        NotificationEventType: {
+            /** @enum {string} */
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed";
+            /** @constant */
+            version: "bonnyread.event/1";
+            description: string;
+            /** @description A JSON Pointer fragment in this OpenAPI document. */
+            dataSchema: string;
+            /** @enum {string} */
+            audience: "media" | "admin";
+        };
+        NotificationEnvelope: {
+            /** @constant */
+            specversion: "bonnyread.event/1";
+            id: string;
+            type: string;
+            /** Format: date-time */
+            time: string;
+            instance: {
+                name: string;
+                /** Format: uri */
+                url: string;
+            };
+            actor: {
+                /** @enum {string} */
+                type: "user" | "system" | "schedule";
+                id: string;
+            };
+            subject: {
+                kind: string;
+                id: string;
+                slot?: string;
+            };
+            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationTestData"];
+        };
+        NotificationDownloadData: {
+            /** Format: uuid */
+            downloadId: string;
+            releaseTitle: string;
+            reason?: string;
+            targets: {
+                itemId: string;
+                slot: string;
+            }[];
+            actions?: string[];
+        };
+        NotificationImportData: components["schemas"]["NotificationDownloadData"] & {
+            file: {
+                id: string;
+                rootId: string;
+                path: string;
+                sizeBytes: number;
+            };
+            source: string;
+            sourcePath: string;
+            inode?: string;
+            transferMethod: string;
+        };
+        NotificationHealthData: {
+            id: string;
+            /** @enum {string} */
+            type: "health.failed" | "health.restored";
+            checkId: string;
+            code: string;
+            severity: components["schemas"]["NotificationSeverity"];
+            subject: string;
+        };
+        NotificationJobData: {
+            jobId: string;
+            action: string;
+            attempts: number;
+        };
+        NotificationTestData: Record<string, never>;
     };
     responses: {
         /** @description Request could not be completed. */
@@ -3045,6 +3334,224 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listNotificationEventTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events this build publishes. Subscribe explicitly to job.failed to receive it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEventTypeList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNotificationTargets: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                include?: "totalCount";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A cursor page of notification connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTargetList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createNotificationTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationTargetCreate"];
+            };
+        };
+        responses: {
+            /** @description Notification connection created. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    Location?: string;
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTarget"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNotificationTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification settings and secret presence. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTarget"];
+                };
+            };
+            /** @description Notification connection is unchanged. */
+            304: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteNotificationTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The current settings ETag. Required by the server. */
+                "If-Match"?: string;
+            };
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification connection deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateNotificationTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The current settings ETag. Required by the server. */
+                "If-Match"?: string;
+            };
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["NotificationTargetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated notification connection. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTarget"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testNotificationTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recorded result of one test send, including receiver failure. */
+            200: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDelivery"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNotificationDeliveries: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                include?: "totalCount";
+            };
+            header?: never;
+            path: {
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A cursor page of delivery results, ordered by descending delivery sequence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDeliveryList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listIndexers: {
         parameters: {
             query?: {
@@ -3448,6 +3955,41 @@ export interface operations {
                 };
             };
             default: components["responses"]["Problem"];
+        };
+    };
+    receiveNotificationEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Bonnyread-Event": string;
+                "X-Bonnyread-Delivery": string;
+                /** @description t=<unix seconds>,v1=<hex HMAC-SHA256> */
+                "X-Bonnyread-Signature"?: string;
+                "X-Bonnyread-Test"?: boolean;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationEnvelope"];
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

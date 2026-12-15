@@ -254,6 +254,9 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
 				return err
 			}
+			if err := notifyObservation(ctx, tx, row, work.job.Args.Requester, observation.Phase, observation.Detail); err != nil {
+				return err
+			}
 		}
 		if next != "" {
 			args := work.job.Args
@@ -348,6 +351,9 @@ func (work attempt) importFile(ctx context.Context) error {
 			return err
 		}
 		if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
+			return err
+		}
+		if err := notifyImport(ctx, tx, row, work.job.Args.Requester, root.ID); err != nil {
 			return err
 		}
 		return publishFiles(ctx, tx, row.MovieID)

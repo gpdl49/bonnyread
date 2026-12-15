@@ -1,0 +1,396 @@
+package app
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/notify"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
+	"github.com/oapi-codegen/nullable"
+)
+
+var _ httpapi.NotificationBackend = (*App)(nil)
+
+func notificationTag(version int) string { return strconv.Quote(strconv.Itoa(version)) }
+
+func notificationResource(row *ent.NotificationTarget) gen.NotificationTarget {
+	out := gen.NotificationTarget{
+		Id: uuid.MustParse(row.ID), Driver: gen.NotificationDriver(row.Impl), Name: row.Name,
+		Enabled: row.Enabled, Version: row.Version, DisabledUntil: row.DisabledUntil,
+		UrlsSet: len(row.Urls) != 0, SigningSecretSet: row.SigningSecret != "",
+		ScriptArgumentsSet: len(row.ScriptArgs) != 0,
+		Subscriptions:      make([]gen.NotificationSubscription, 0, len(row.Edges.Subscriptions)),
+	}
+	if row.OwnerUserID != "" {
+		id := uuid.MustParse(row.OwnerUserID)
+		out.OwnerUserId = &id
+	}
+	if row.LastError != "" {
+		out.LastError = &row.LastError
+	}
+	if row.Impl == notificationtarget.ImplScript {
+		out.ScriptPath, out.ScriptTimeoutSeconds = &row.ScriptPath, &row.ScriptTimeout
+	}
+	if row.Impl == notificationtarget.ImplAlertmanager {
+		severity := gen.NotificationSeverity(row.MinSeverity)
+		out.MinimumSeverity = &severity
+	}
+	for _, sub := range row.Edges.Subscriptions {
+		filter := sub.Filter
+		input := gen.NotificationSubscription{EventPattern: sub.EventPattern}
+		if filter.OwnOnly || filter.MinSeverity != "" || len(filter.Tags)+len(filter.Slots)+len(filter.MediaKinds) != 0 {
+			outFilter := gen.NotificationFilter{}
+			if filter.OwnOnly {
+				outFilter.OwnOnly = &filter.OwnOnly
+			}
+			if filter.MinSeverity != "" {
+				severity := gen.NotificationSeverity(filter.MinSeverity)
+				outFilter.MinSeverity = &severity
+			}
+			if len(filter.Tags) != 0 {
+				outFilter.Tags = &filter.Tags
+			}
+			if len(filter.Slots) != 0 {
+				outFilter.Slots = &filter.Slots
+			}
+			if len(filter.MediaKinds) != 0 {
+				kinds := make([]gen.NotificationFilterMediaKinds, len(filter.MediaKinds))
+				for i, kind := range filter.MediaKinds {
+					kinds[i] = gen.NotificationFilterMediaKinds(kind)
+				}
+				outFilter.MediaKinds = &kinds
+			}
+			input.Filter = &outFilter
+		}
+		out.Subscriptions = append(out.Subscriptions, input)
+	}
+	return out
+}
+
+func notificationQuery(catalog *ent.Client) *ent.NotificationTargetQuery {
+	return catalog.NotificationTarget.Query().WithSubscriptions(func(query *ent.NotificationSubscriptionQuery) {
+		query.Order(ent.Asc(notificationsubscription.FieldID))
+	})
+}
+
+func readNotificationTarget(ctx context.Context, catalog *ent.Client, id string) (*ent.NotificationTarget, error) {
+	row, err := notificationQuery(catalog).Where(notificationtarget.ID(id)).Only(ctx)
+	return row, notFound(err, "Notification connection not found.")
+}
+
+func (app *App) GetNotificationTarget(ctx context.Context, id string) (out gen.NotificationTarget, err error) {
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		row, err := readNotificationTarget(ctx, tx.Catalog, id)
+		if err != nil {
+			return err
+		}
+		out = notificationResource(row)
+		return auditNotificationRead(audit, id)
+	})
+	return out, err
+}
+
+func (app *App) ListNotificationTargets(ctx context.Context, params gen.ListNotificationTargetsParams) (gen.NotificationTargetList, error) {
+	out := gen.NotificationTargetList{Items: []gen.NotificationTarget{}, NextCursor: nullable.NewNullNullable[string]()}
+	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		query := notificationQuery(tx.Catalog)
+		if params.Include != nil {
+			count, err := query.Clone().Count(ctx)
+			if err != nil {
+				return err
+			}
+			out.TotalCount = &count
+		}
+		if params.Cursor != nil {
+			id, err := notificationCursor(string(*params.Cursor), "notification-targets")
+			if _, idErr := uuid.Parse(id); err != nil || idErr != nil {
+				return notificationCursorError()
+			}
+			query.Where(notificationtarget.IDGT(id))
+		}
+		limit := valueOr(params.Limit, 50)
+		rows, err := query.Order(ent.Asc(notificationtarget.FieldID)).Limit(limit + 1).All(ctx)
+		if err != nil {
+			return err
+		}
+		if len(rows) > limit {
+			out.NextCursor.Set(encodeNotificationCursor("notification-targets", rows[limit-1].ID))
+			rows = rows[:limit]
+		}
+		for _, row := range rows {
+			out.Items = append(out.Items, notificationResource(row))
+		}
+		return auditNotificationRead(audit, "")
+	})
+	return out, err
+}
+
+func (app *App) CreateNotificationTarget(ctx context.Context, input gen.NotificationTargetCreate, post httpapi.NotificationPost) (out gen.NotificationTarget, replayed bool, err error) {
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		idempotencyID, prior, err := notificationReplay(ctx, tx, post, &out)
+		if err != nil || prior {
+			replayed = prior
+			return err
+		}
+		id, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		row := &ent.NotificationTarget{ID: id.String(), Impl: notificationtarget.Impl(input.Driver),
+			Enabled: true, Version: 1, ScriptTimeout: 60, MinSeverity: notificationtarget.MinSeverityWarning}
+		if input.OwnerUserId != nil {
+			row.OwnerUserID = input.OwnerUserId.String()
+			if _, err := tx.Catalog.User.Get(ctx, row.OwnerUserID); err != nil {
+				return notFound(err, "Notification owner not found.")
+			}
+		}
+		if row.Impl == notificationtarget.ImplScript && !app.notifications.AllowScripts {
+			return problem(422, "validation_failed", "Script notification connections are disabled on this server.")
+		}
+		if row.Impl == notificationtarget.ImplWebhook && !input.SigningSecret.IsSpecified() {
+			var secret [32]byte
+			rand.Read(secret[:])
+			row.SigningSecret = base64.RawURLEncoding.EncodeToString(secret[:])
+		}
+		fields := gen.NotificationTargetUpdate{
+			Name: &input.Name, Enabled: input.Enabled, Urls: input.Urls,
+			SigningSecret: input.SigningSecret, ScriptPath: input.ScriptPath, ScriptArguments: input.ScriptArguments,
+			ScriptTimeoutSeconds: input.ScriptTimeoutSeconds, MinimumSeverity: input.MinimumSeverity,
+			Subscriptions: input.Subscriptions,
+		}
+		if err := app.applyNotificationSettings(row, fields); err != nil {
+			return err
+		}
+		if err := tx.Catalog.NotificationTarget.Create().SetID(row.ID).SetImpl(row.Impl).
+			SetOwnerUserID(row.OwnerUserID).SetName(row.Name).SetEnabled(row.Enabled).SetUrls(row.Urls).
+			SetSigningSecret(row.SigningSecret).SetScriptPath(row.ScriptPath).SetScriptArgs(row.ScriptArgs).
+			SetScriptTimeout(row.ScriptTimeout).SetMinSeverity(row.MinSeverity).Exec(ctx); err != nil {
+			return err
+		}
+		if err := replaceSubscriptions(ctx, tx, row.ID, fields.Subscriptions); err != nil {
+			return err
+		}
+		if err := notificationChange(ctx, tx, audit, row.ID, "created"); err != nil {
+			return err
+		}
+		row, err = readNotificationTarget(ctx, tx.Catalog, row.ID)
+		if err != nil {
+			return err
+		}
+		registerNotificationSecrets(row)
+		out = notificationResource(row)
+		return saveNotificationReplay(ctx, tx, idempotencyID, post.Hash, 201, out)
+	})
+	return out, replayed, err
+}
+
+func (app *App) UpdateNotificationTarget(ctx context.Context, id, tag string, fields gen.NotificationTargetUpdate) (out gen.NotificationTarget, err error) {
+	unlock, err := app.notifications.LockTarget(ctx, id)
+	if err != nil {
+		return out, err
+	}
+	defer unlock()
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		row, err := readNotificationTarget(ctx, tx.Catalog, id)
+		if err != nil {
+			return err
+		}
+		if err := checkNotificationTag(row, tag); err != nil {
+			return err
+		}
+		if err := app.applyNotificationSettings(row, fields); err != nil {
+			return err
+		}
+		if err := tx.Catalog.NotificationTarget.UpdateOneID(row.ID).
+			SetName(row.Name).SetUrls(row.Urls).SetSigningSecret(row.SigningSecret).SetEnabled(row.Enabled).
+			SetScriptPath(row.ScriptPath).SetScriptArgs(row.ScriptArgs).SetScriptTimeout(row.ScriptTimeout).
+			SetMinSeverity(row.MinSeverity).AddVersion(1).SetFailures(0).ClearDisabledUntil().SetLastError("").Exec(ctx); err != nil {
+			return err
+		}
+		if err := replaceSubscriptions(ctx, tx, row.ID, fields.Subscriptions); err != nil {
+			return err
+		}
+		if err := app.notifications.ClearIssue(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := notificationChange(ctx, tx, audit, row.ID, "updated"); err != nil {
+			return err
+		}
+		row, err = readNotificationTarget(ctx, tx.Catalog, row.ID)
+		if err != nil {
+			return err
+		}
+		registerNotificationSecrets(row)
+		out = notificationResource(row)
+		return nil
+	})
+	return out, err
+}
+
+func (app *App) DeleteNotificationTarget(ctx context.Context, id, tag string) error {
+	unlock, err := app.notifications.LockTarget(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		row, err := readNotificationTarget(ctx, tx.Catalog, id)
+		if err != nil {
+			return err
+		}
+		if err := checkNotificationTag(row, tag); err != nil {
+			return err
+		}
+		if err := tx.Catalog.NotificationTarget.DeleteOneID(id).Exec(ctx); err != nil {
+			return err
+		}
+		if err := app.notifications.ClearIssue(ctx, tx, id); err != nil {
+			return err
+		}
+		return notificationChange(ctx, tx, audit, id, "deleted")
+	})
+}
+
+func checkNotificationTag(row *ent.NotificationTarget, tag string) error {
+	if tag == "" {
+		return problem(428, "precondition_required", "Send the current notification ETag in If-Match.")
+	}
+	current := notificationTag(row.Version)
+	if !slices.ContainsFunc(strings.Split(tag, ","), func(token string) bool { return strings.TrimSpace(token) == current }) {
+		return &httpapi.NotificationPrecondition{ETag: current}
+	}
+	return nil
+}
+
+func (app *App) applyNotificationSettings(row *ent.NotificationTarget, fields gen.NotificationTargetUpdate) error {
+	row.Name = strings.TrimSpace(valueOr(fields.Name, row.Name))
+	row.Enabled = valueOr(fields.Enabled, row.Enabled)
+	row.Urls = valueOr(fields.Urls, row.Urls)
+	row.ScriptPath = valueOr(fields.ScriptPath, row.ScriptPath)
+	row.ScriptArgs = valueOr(fields.ScriptArguments, row.ScriptArgs)
+	row.ScriptTimeout = valueOr(fields.ScriptTimeoutSeconds, row.ScriptTimeout)
+	row.MinSeverity = notificationtarget.MinSeverity(valueOr(fields.MinimumSeverity, gen.NotificationSeverity(row.MinSeverity)))
+	if fields.SigningSecret.IsSpecified() {
+		row.SigningSecret, _ = fields.SigningSecret.Get()
+	}
+	if row.Urls == nil {
+		row.Urls = []string{}
+	}
+	if row.ScriptArgs == nil {
+		row.ScriptArgs = []string{}
+	}
+	return app.validateNotificationSettings(row, fields)
+}
+
+var patternSyntax = regexp.MustCompile(`^(\*|[a-z][a-z_0-9]*(\.[a-z][a-z_0-9]*)*(\.[a-z][a-z_0-9]*|\.\*))$`)
+
+func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields gen.NotificationTargetUpdate) error {
+	invalid := func(detail string) error { return problem(422, "validation_failed", detail) }
+	if row.Name == "" {
+		return invalid("Enter a notification connection name.")
+	}
+	hasScriptFields := fields.ScriptPath != nil || fields.ScriptArguments != nil || fields.ScriptTimeoutSeconds != nil
+	switch row.Impl {
+	case notificationtarget.ImplWebhook:
+		if len(row.Urls) != 1 || hasScriptFields || fields.MinimumSeverity != nil {
+			return invalid("Webhooks need one URL and accept signing and subscription settings.")
+		}
+	case notificationtarget.ImplAlertmanager:
+		if len(row.Urls) == 0 || len(row.Urls) > 8 || hasScriptFields || fields.SigningSecret.IsSpecified() ||
+			row.OwnerUserID != "" || len(valueOr(fields.Subscriptions, nil)) != 0 {
+			return invalid("Alertmanager uses system connections with URLs and a minimum severity.")
+		}
+	case notificationtarget.ImplScript:
+		if !app.notifications.AllowScripts && row.Enabled {
+			return invalid("Script notification connections are disabled on this server.")
+		}
+		if !filepath.IsAbs(row.ScriptPath) || strings.ContainsRune(row.ScriptPath, 0) || row.ScriptTimeout < 1 ||
+			row.ScriptTimeout > 60 || fields.Urls != nil || fields.SigningSecret.IsSpecified() || fields.MinimumSeverity != nil ||
+			slices.ContainsFunc(row.ScriptArgs, func(arg string) bool { return strings.ContainsRune(arg, 0) }) {
+			return invalid("Scripts need an absolute executable path, arguments and a timeout up to 60 seconds.")
+		}
+	default:
+		return invalid("Choose a supported notification driver.")
+	}
+	for _, endpoint := range row.Urls {
+		if err := notify.ValidateURL(endpoint); err != nil {
+			return invalid(err.Error())
+		}
+	}
+	if row.SigningSecret != "" && len(row.SigningSecret) < 32 {
+		return invalid("Use a webhook signing secret of at least 32 bytes.")
+	}
+	for _, sub := range valueOr(fields.Subscriptions, nil) {
+		if !patternSyntax.MatchString(sub.EventPattern) {
+			return invalid("Use a dotted event ID or wildcard pattern.")
+		}
+		filter := subscriptionFilter(sub.Filter)
+		if filter.OwnOnly && row.OwnerUserID == "" {
+			return invalid("An own-only subscription requires a connection owner.")
+		}
+	}
+	return nil
+}
+
+func subscriptionFilter(filter *gen.NotificationFilter) contract.Filter {
+	if filter == nil {
+		return contract.Filter{}
+	}
+	out := contract.Filter{
+		Tags: valueOr(filter.Tags, nil), Slots: valueOr(filter.Slots, nil),
+		MinSeverity: string(valueOr(filter.MinSeverity, "")), OwnOnly: valueOr(filter.OwnOnly, false),
+	}
+	for _, kind := range valueOr(filter.MediaKinds, nil) {
+		out.MediaKinds = append(out.MediaKinds, string(kind))
+	}
+	return out
+}
+
+func replaceSubscriptions(ctx context.Context, tx *store.Tx, id string, fields *[]gen.NotificationSubscription) error {
+	if fields == nil {
+		return nil
+	}
+	if _, err := tx.Catalog.NotificationSubscription.Delete().Where(notificationsubscription.TargetID(id)).Exec(ctx); err != nil {
+		return err
+	}
+	for _, sub := range *fields {
+		if err := tx.Catalog.NotificationSubscription.Create().SetTargetID(id).SetEventPattern(sub.EventPattern).
+			SetFilter(subscriptionFilter(sub.Filter)).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func registerNotificationSecrets(row *ent.NotificationTarget) {
+	metrics.Secrets.Add(row.SigningSecret)
+	metrics.Secrets.Add(row.Urls...)
+	metrics.Secrets.Add(row.ScriptArgs...)
+}
+
+func auditNotificationRead(audit *auditLog, id string) error {
+	return audit.record(auditRecord{action: "notification.settings_read", outcome: auditevent.OutcomeOk, targetType: "notification_target", targetID: id})
+}
+
+func notificationChange(ctx context.Context, tx *store.Tx, audit *auditLog, id, change string) error {
+	if err := audit.record(auditRecord{action: "notification." + change, outcome: auditevent.OutcomeOk, targetType: "notification_target", targetID: id}); err != nil {
+		return err
+	}
+	return tx.Publish(ctx, "notifications", "notification.changed", map[string]string{"id": id, "action": change})
+}

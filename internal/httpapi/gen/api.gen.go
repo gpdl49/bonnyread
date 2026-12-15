@@ -692,6 +692,231 @@ func (e NamingSchemeKind) Valid() bool {
 	}
 }
 
+// Defines values for NotificationDeliveryStatus.
+const (
+	NotificationDeliveryStatusDropped  NotificationDeliveryStatus = "dropped"
+	NotificationDeliveryStatusFailed   NotificationDeliveryStatus = "failed"
+	NotificationDeliveryStatusQueued   NotificationDeliveryStatus = "queued"
+	NotificationDeliveryStatusRetrying NotificationDeliveryStatus = "retrying"
+	NotificationDeliveryStatusSent     NotificationDeliveryStatus = "sent"
+	NotificationDeliveryStatusSkipped  NotificationDeliveryStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the NotificationDeliveryStatus enum.
+func (e NotificationDeliveryStatus) Valid() bool {
+	switch e {
+	case NotificationDeliveryStatusDropped:
+		return true
+	case NotificationDeliveryStatusFailed:
+		return true
+	case NotificationDeliveryStatusQueued:
+		return true
+	case NotificationDeliveryStatusRetrying:
+		return true
+	case NotificationDeliveryStatusSent:
+		return true
+	case NotificationDeliveryStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationDriver.
+const (
+	Alertmanager NotificationDriver = "alertmanager"
+	Script       NotificationDriver = "script"
+	Webhook      NotificationDriver = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the NotificationDriver enum.
+func (e NotificationDriver) Valid() bool {
+	switch e {
+	case Alertmanager:
+		return true
+	case Script:
+		return true
+	case Webhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationEnvelopeActorType.
+const (
+	NotificationEnvelopeActorTypeSchedule NotificationEnvelopeActorType = "schedule"
+	NotificationEnvelopeActorTypeSystem   NotificationEnvelopeActorType = "system"
+	NotificationEnvelopeActorTypeUser     NotificationEnvelopeActorType = "user"
+)
+
+// Valid indicates whether the value is a known member of the NotificationEnvelopeActorType enum.
+func (e NotificationEnvelopeActorType) Valid() bool {
+	switch e {
+	case NotificationEnvelopeActorTypeSchedule:
+		return true
+	case NotificationEnvelopeActorTypeSystem:
+		return true
+	case NotificationEnvelopeActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationEnvelopeSpecversion.
+const (
+	NotificationEnvelopeSpecversionBonnyreadEvent1 NotificationEnvelopeSpecversion = "bonnyread.event/1"
+)
+
+// Valid indicates whether the value is a known member of the NotificationEnvelopeSpecversion enum.
+func (e NotificationEnvelopeSpecversion) Valid() bool {
+	switch e {
+	case NotificationEnvelopeSpecversionBonnyreadEvent1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationEventTypeAudience.
+const (
+	NotificationEventTypeAudienceAdmin NotificationEventTypeAudience = "admin"
+	NotificationEventTypeAudienceMedia NotificationEventTypeAudience = "media"
+)
+
+// Valid indicates whether the value is a known member of the NotificationEventTypeAudience enum.
+func (e NotificationEventTypeAudience) Valid() bool {
+	switch e {
+	case NotificationEventTypeAudienceAdmin:
+		return true
+	case NotificationEventTypeAudienceMedia:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationEventTypeId.
+const (
+	NotificationEventDownloadFailed    NotificationEventTypeId = "download.failed"
+	NotificationEventDownloadImported  NotificationEventTypeId = "download.imported"
+	NotificationEventFileImported      NotificationEventTypeId = "file.imported"
+	NotificationEventGrabbed           NotificationEventTypeId = "download.grabbed"
+	NotificationEventHealthFailed      NotificationEventTypeId = "health.failed"
+	NotificationEventHealthRestored    NotificationEventTypeId = "health.restored"
+	NotificationEventJobFailed         NotificationEventTypeId = "job.failed"
+	NotificationEventManualInteraction NotificationEventTypeId = "download.manual_interaction_required"
+)
+
+// Valid indicates whether the value is a known member of the NotificationEventTypeId enum.
+func (e NotificationEventTypeId) Valid() bool {
+	switch e {
+	case NotificationEventDownloadFailed:
+		return true
+	case NotificationEventDownloadImported:
+		return true
+	case NotificationEventFileImported:
+		return true
+	case NotificationEventGrabbed:
+		return true
+	case NotificationEventHealthFailed:
+		return true
+	case NotificationEventHealthRestored:
+		return true
+	case NotificationEventJobFailed:
+		return true
+	case NotificationEventManualInteraction:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationEventTypeVersion.
+const (
+	NotificationEventTypeVersionBonnyreadEvent1 NotificationEventTypeVersion = "bonnyread.event/1"
+)
+
+// Valid indicates whether the value is a known member of the NotificationEventTypeVersion enum.
+func (e NotificationEventTypeVersion) Valid() bool {
+	switch e {
+	case NotificationEventTypeVersionBonnyreadEvent1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationFilterMediaKinds.
+const (
+	NotificationKindAdult NotificationFilterMediaKinds = "adult"
+	NotificationKindBook  NotificationFilterMediaKinds = "book"
+	NotificationKindComic NotificationFilterMediaKinds = "comic"
+	NotificationKindMovie NotificationFilterMediaKinds = "movie"
+	NotificationKindMusic NotificationFilterMediaKinds = "music"
+	NotificationKindTV    NotificationFilterMediaKinds = "tv"
+)
+
+// Valid indicates whether the value is a known member of the NotificationFilterMediaKinds enum.
+func (e NotificationFilterMediaKinds) Valid() bool {
+	switch e {
+	case NotificationKindAdult:
+		return true
+	case NotificationKindBook:
+		return true
+	case NotificationKindComic:
+		return true
+	case NotificationKindMovie:
+		return true
+	case NotificationKindMusic:
+		return true
+	case NotificationKindTV:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationHealthDataType.
+const (
+	NotificationHealthFailed   NotificationHealthDataType = "health.failed"
+	NotificationHealthRestored NotificationHealthDataType = "health.restored"
+)
+
+// Valid indicates whether the value is a known member of the NotificationHealthDataType enum.
+func (e NotificationHealthDataType) Valid() bool {
+	switch e {
+	case NotificationHealthFailed:
+		return true
+	case NotificationHealthRestored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationSeverity.
+const (
+	NotificationSeverityError   NotificationSeverity = "error"
+	NotificationSeverityInfo    NotificationSeverity = "info"
+	NotificationSeverityWarning NotificationSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the NotificationSeverity enum.
+func (e NotificationSeverity) Valid() bool {
+	switch e {
+	case NotificationSeverityError:
+		return true
+	case NotificationSeverityInfo:
+		return true
+	case NotificationSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PrincipalCredentialKind.
 const (
 	PrincipalCredentialKindApiKey  PrincipalCredentialKind = "api_key"
@@ -1373,6 +1598,36 @@ func (e ListIndexersParamsInclude) Valid() bool {
 	}
 }
 
+// Defines values for ListNotificationTargetsParamsInclude.
+const (
+	NotificationTargetsTotalCount ListNotificationTargetsParamsInclude = "totalCount"
+)
+
+// Valid indicates whether the value is a known member of the ListNotificationTargetsParamsInclude enum.
+func (e ListNotificationTargetsParamsInclude) Valid() bool {
+	switch e {
+	case NotificationTargetsTotalCount:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListNotificationDeliveriesParamsInclude.
+const (
+	NotificationDeliveriesTotalCount ListNotificationDeliveriesParamsInclude = "totalCount"
+)
+
+// Valid indicates whether the value is a known member of the ListNotificationDeliveriesParamsInclude enum.
+func (e ListNotificationDeliveriesParamsInclude) Valid() bool {
+	switch e {
+	case NotificationDeliveriesTotalCount:
+		return true
+	default:
+		return false
+	}
+}
+
 // ApiKey defines model for ApiKey.
 type ApiKey struct {
 	CreatedAt time.Time                    `json:"createdAt"`
@@ -2043,6 +2298,237 @@ type NamingTemplates struct {
 	File string `json:"file"`
 }
 
+// NotificationDelivery defines model for NotificationDelivery.
+type NotificationDelivery struct {
+	Attempt    int                        `json:"attempt"`
+	Error      *string                    `json:"error,omitempty"`
+	EventId    string                     `json:"eventId"`
+	EventType  string                     `json:"eventType"`
+	FinishedAt *time.Time                 `json:"finishedAt,omitempty"`
+	HttpStatus *int                       `json:"httpStatus,omitempty"`
+	Id         openapi_types.UUID         `json:"id"`
+	Output     *string                    `json:"output,omitempty"`
+	Status     NotificationDeliveryStatus `json:"status"`
+	Test       bool                       `json:"test"`
+	UpdatedAt  time.Time                  `json:"updatedAt"`
+}
+
+// NotificationDeliveryStatus defines model for NotificationDelivery.Status.
+type NotificationDeliveryStatus string
+
+// NotificationDeliveryList defines model for NotificationDeliveryList.
+type NotificationDeliveryList struct {
+	Items      []NotificationDelivery    `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	TotalCount *int                      `json:"totalCount,omitempty"`
+}
+
+// NotificationDownloadData defines model for NotificationDownloadData.
+type NotificationDownloadData struct {
+	Actions      *[]string          `json:"actions,omitempty"`
+	DownloadId   openapi_types.UUID `json:"downloadId"`
+	Reason       *string            `json:"reason,omitempty"`
+	ReleaseTitle string             `json:"releaseTitle"`
+	Targets      []struct {
+		ItemId string `json:"itemId"`
+		Slot   string `json:"slot"`
+	} `json:"targets"`
+}
+
+// NotificationDriver defines model for NotificationDriver.
+type NotificationDriver string
+
+// NotificationEnvelope defines model for NotificationEnvelope.
+type NotificationEnvelope struct {
+	Actor struct {
+		Id   string                        `json:"id"`
+		Type NotificationEnvelopeActorType `json:"type"`
+	} `json:"actor"`
+	Data     NotificationEnvelope_Data `json:"data"`
+	Id       string                    `json:"id"`
+	Instance struct {
+		Name string `json:"name"`
+		Url  string `json:"url"`
+	} `json:"instance"`
+	Specversion NotificationEnvelopeSpecversion `json:"specversion"`
+	Subject     struct {
+		Id   string  `json:"id"`
+		Kind string  `json:"kind"`
+		Slot *string `json:"slot,omitempty"`
+	} `json:"subject"`
+	Time time.Time `json:"time"`
+	Type string    `json:"type"`
+}
+
+// NotificationEnvelopeActorType defines model for NotificationEnvelope.Actor.Type.
+type NotificationEnvelopeActorType string
+
+// NotificationEnvelope_Data defines model for NotificationEnvelope.Data.
+type NotificationEnvelope_Data struct {
+	union json.RawMessage
+}
+
+// NotificationEnvelopeSpecversion defines model for NotificationEnvelope.Specversion.
+type NotificationEnvelopeSpecversion string
+
+// NotificationEventType defines model for NotificationEventType.
+type NotificationEventType struct {
+	Audience NotificationEventTypeAudience `json:"audience"`
+
+	// DataSchema A JSON Pointer fragment in this OpenAPI document.
+	DataSchema  string                       `json:"dataSchema"`
+	Description string                       `json:"description"`
+	Id          NotificationEventTypeId      `json:"id"`
+	Version     NotificationEventTypeVersion `json:"version"`
+}
+
+// NotificationEventTypeAudience defines model for NotificationEventType.Audience.
+type NotificationEventTypeAudience string
+
+// NotificationEventTypeId defines model for NotificationEventType.Id.
+type NotificationEventTypeId string
+
+// NotificationEventTypeVersion defines model for NotificationEventType.Version.
+type NotificationEventTypeVersion string
+
+// NotificationEventTypeList defines model for NotificationEventTypeList.
+type NotificationEventTypeList struct {
+	Items []NotificationEventType `json:"items"`
+}
+
+// NotificationFilter defines model for NotificationFilter.
+type NotificationFilter struct {
+	MediaKinds  *[]NotificationFilterMediaKinds `json:"mediaKinds,omitempty"`
+	MinSeverity *NotificationSeverity           `json:"minSeverity,omitempty"`
+
+	// OwnOnly Deliver only events owned by this connection's owner.
+	OwnOnly *bool     `json:"ownOnly,omitempty"`
+	Slots   *[]string `json:"slots,omitempty"`
+	Tags    *[]string `json:"tags,omitempty"`
+}
+
+// NotificationFilterMediaKinds defines model for NotificationFilter.MediaKinds.
+type NotificationFilterMediaKinds string
+
+// NotificationHealthData defines model for NotificationHealthData.
+type NotificationHealthData struct {
+	CheckId  string                     `json:"checkId"`
+	Code     string                     `json:"code"`
+	Id       string                     `json:"id"`
+	Severity NotificationSeverity       `json:"severity"`
+	Subject  string                     `json:"subject"`
+	Type     NotificationHealthDataType `json:"type"`
+}
+
+// NotificationHealthDataType defines model for NotificationHealthData.Type.
+type NotificationHealthDataType string
+
+// NotificationImportData defines model for NotificationImportData.
+type NotificationImportData struct {
+	Actions    *[]string          `json:"actions,omitempty"`
+	DownloadId openapi_types.UUID `json:"downloadId"`
+	File       struct {
+		Id        string `json:"id"`
+		Path      string `json:"path"`
+		RootId    string `json:"rootId"`
+		SizeBytes int    `json:"sizeBytes"`
+	} `json:"file"`
+	Inode        *string `json:"inode,omitempty"`
+	Reason       *string `json:"reason,omitempty"`
+	ReleaseTitle string  `json:"releaseTitle"`
+	Source       string  `json:"source"`
+	SourcePath   string  `json:"sourcePath"`
+	Targets      []struct {
+		ItemId string `json:"itemId"`
+		Slot   string `json:"slot"`
+	} `json:"targets"`
+	TransferMethod string `json:"transferMethod"`
+}
+
+// NotificationJobData defines model for NotificationJobData.
+type NotificationJobData struct {
+	Action   string `json:"action"`
+	Attempts int    `json:"attempts"`
+	JobId    string `json:"jobId"`
+}
+
+// NotificationSeverity defines model for NotificationSeverity.
+type NotificationSeverity string
+
+// NotificationSubscription defines model for NotificationSubscription.
+type NotificationSubscription struct {
+	// EventPattern An exact event type, a dotted prefix followed by .*, or *. job.failed must be named explicitly.
+	EventPattern string              `json:"eventPattern"`
+	Filter       *NotificationFilter `json:"filter,omitempty"`
+}
+
+// NotificationTarget defines model for NotificationTarget.
+type NotificationTarget struct {
+	DisabledUntil        *time.Time                 `json:"disabledUntil,omitempty"`
+	Driver               NotificationDriver         `json:"driver"`
+	Enabled              bool                       `json:"enabled"`
+	Id                   openapi_types.UUID         `json:"id"`
+	LastError            *string                    `json:"lastError,omitempty"`
+	MinimumSeverity      *NotificationSeverity      `json:"minimumSeverity,omitempty"`
+	Name                 string                     `json:"name"`
+	OwnerUserId          *openapi_types.UUID        `json:"ownerUserId,omitempty"`
+	ScriptArgumentsSet   bool                       `json:"scriptArgumentsSet"`
+	ScriptPath           *string                    `json:"scriptPath,omitempty"`
+	ScriptTimeoutSeconds *int                       `json:"scriptTimeoutSeconds,omitempty"`
+	SigningSecretSet     bool                       `json:"signingSecretSet"`
+	Subscriptions        []NotificationSubscription `json:"subscriptions"`
+	UrlsSet              bool                       `json:"urlsSet"`
+	Version              int                        `json:"version"`
+}
+
+// NotificationTargetCreate defines model for NotificationTargetCreate.
+type NotificationTargetCreate struct {
+	Driver          NotificationDriver    `json:"driver"`
+	Enabled         *bool                 `json:"enabled,omitempty"`
+	MinimumSeverity *NotificationSeverity `json:"minimumSeverity,omitempty"`
+	Name            string                `json:"name"`
+
+	// OwnerUserId Omit for a system connection.
+	OwnerUserId     *openapi_types.UUID `json:"ownerUserId,omitempty"`
+	ScriptArguments *[]string           `json:"scriptArguments,omitempty"`
+
+	// ScriptPath Absolute path to an executable on the server.
+	ScriptPath           *string `json:"scriptPath,omitempty"`
+	ScriptTimeoutSeconds *int    `json:"scriptTimeoutSeconds,omitempty"`
+
+	// SigningSecret A webhook HMAC secret. Omit to generate 32 random bytes, use an agreed shared value for verification, or send null to disable signing.
+	SigningSecret nullable.Nullable[string]   `json:"signingSecret,omitempty"`
+	Subscriptions *[]NotificationSubscription `json:"subscriptions,omitempty"`
+
+	// Urls One webhook endpoint or one to eight Alertmanager base URLs. Paths can contain credentials.
+	Urls *[]string `json:"urls,omitempty"`
+}
+
+// NotificationTargetList defines model for NotificationTargetList.
+type NotificationTargetList struct {
+	Items      []NotificationTarget      `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+	TotalCount *int                      `json:"totalCount,omitempty"`
+}
+
+// NotificationTargetUpdate defines model for NotificationTargetUpdate.
+type NotificationTargetUpdate struct {
+	Enabled              *bool                 `json:"enabled,omitempty"`
+	MinimumSeverity      *NotificationSeverity `json:"minimumSeverity,omitempty"`
+	Name                 *string               `json:"name,omitempty"`
+	ScriptArguments      *[]string             `json:"scriptArguments,omitempty"`
+	ScriptPath           *string               `json:"scriptPath,omitempty"`
+	ScriptTimeoutSeconds *int                  `json:"scriptTimeoutSeconds,omitempty"`
+
+	// SigningSecret Omit to keep the existing secret, send a new value to replace it, or send null to disable signing.
+	SigningSecret nullable.Nullable[string]   `json:"signingSecret,omitempty"`
+	Subscriptions *[]NotificationSubscription `json:"subscriptions,omitempty"`
+	Urls          *[]string                   `json:"urls,omitempty"`
+}
+
+// NotificationTestData defines model for NotificationTestData.
+type NotificationTestData = map[string]any
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	CurrentPassword *string `json:"currentPassword,omitempty"`
@@ -2542,6 +3028,53 @@ type ReplaceNamingSchemeParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListNotificationTargetsParams defines parameters for ListNotificationTargets.
+type ListNotificationTargetsParams struct {
+	Limit   *Limit                                `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor  *Cursor                               `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Include *ListNotificationTargetsParamsInclude `form:"include,omitempty" json:"include,omitempty"`
+}
+
+// ListNotificationTargetsParamsInclude defines parameters for ListNotificationTargets.
+type ListNotificationTargetsParamsInclude string
+
+// CreateNotificationTargetParams defines parameters for CreateNotificationTarget.
+type CreateNotificationTargetParams struct {
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteNotificationTargetParams defines parameters for DeleteNotificationTarget.
+type DeleteNotificationTargetParams struct {
+	// IfMatch The current settings ETag. Required by the server.
+	IfMatch *string `json:"If-Match,omitempty"`
+}
+
+// GetNotificationTargetParams defines parameters for GetNotificationTarget.
+type GetNotificationTargetParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// UpdateNotificationTargetParams defines parameters for UpdateNotificationTarget.
+type UpdateNotificationTargetParams struct {
+	// IfMatch The current settings ETag. Required by the server.
+	IfMatch *string `json:"If-Match,omitempty"`
+}
+
+// ListNotificationDeliveriesParams defines parameters for ListNotificationDeliveries.
+type ListNotificationDeliveriesParams struct {
+	Limit   *Limit                                   `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor  *Cursor                                  `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Include *ListNotificationDeliveriesParamsInclude `form:"include,omitempty" json:"include,omitempty"`
+}
+
+// ListNotificationDeliveriesParamsInclude defines parameters for ListNotificationDeliveries.
+type ListNotificationDeliveriesParamsInclude string
+
+// TestNotificationTargetParams defines parameters for TestNotificationTarget.
+type TestNotificationTargetParams struct {
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeleteRootFolderParams defines parameters for DeleteRootFolder.
 type DeleteRootFolderParams struct {
 	IfMatch IfMatch `json:"If-Match"`
@@ -2567,6 +3100,16 @@ type ListSearchResultsParams struct {
 // GrabReleaseParams defines parameters for GrabRelease.
 type GrabReleaseParams struct {
 	IdempotencyKey RequiredIdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReceiveNotificationEventParams defines parameters for ReceiveNotificationEvent.
+type ReceiveNotificationEventParams struct {
+	XBonnyreadEvent    string             `json:"X-Bonnyread-Event"`
+	XBonnyreadDelivery openapi_types.UUID `json:"X-Bonnyread-Delivery"`
+
+	// XBonnyreadSignature t=<unix seconds>,v1=<hex HMAC-SHA256>
+	XBonnyreadSignature *string `json:"X-Bonnyread-Signature,omitempty"`
+	XBonnyreadTest      *bool   `json:"X-Bonnyread-Test,omitempty"`
 }
 
 // CreateApiKeyJSONRequestBody defines body for CreateApiKey for application/json ContentType.
@@ -2623,6 +3166,12 @@ type CreateNamingSchemeFromSettingsPreviewJSONRequestBody = NamingSchemeFromPrev
 // ReplaceNamingSchemeJSONRequestBody defines body for ReplaceNamingScheme for application/json ContentType.
 type ReplaceNamingSchemeJSONRequestBody = NamingSchemeInput
 
+// CreateNotificationTargetJSONRequestBody defines body for CreateNotificationTarget for application/json ContentType.
+type CreateNotificationTargetJSONRequestBody = NotificationTargetCreate
+
+// UpdateNotificationTargetApplicationMergePatchPlusJSONRequestBody defines body for UpdateNotificationTarget for application/merge-patch+json ContentType.
+type UpdateNotificationTargetApplicationMergePatchPlusJSONRequestBody = NotificationTargetUpdate
+
 // CreateRootFolderJSONRequestBody defines body for CreateRootFolder for application/json ContentType.
 type CreateRootFolderJSONRequestBody = RootFolderCreateInput
 
@@ -2643,6 +3192,9 @@ type SetUserRoleJSONRequestBody = RoleInput
 
 // CreateRoleAssignmentJSONRequestBody defines body for CreateRoleAssignment for application/json ContentType.
 type CreateRoleAssignmentJSONRequestBody = RoleAssignmentInput
+
+// ReceiveNotificationEventJSONRequestBody defines body for ReceiveNotificationEvent for application/json ContentType.
+type ReceiveNotificationEventJSONRequestBody = NotificationEnvelope
 
 // AsResourceChangedEvent returns the union data inside the Event as a ResourceChangedEvent
 func (t Event) AsResourceChangedEvent() (ResourceChangedEvent, error) {
@@ -2905,6 +3457,146 @@ func (t *Event) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsNotificationDownloadData returns the union data inside the NotificationEnvelope_Data as a NotificationDownloadData
+func (t NotificationEnvelope_Data) AsNotificationDownloadData() (NotificationDownloadData, error) {
+	var body NotificationDownloadData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotificationDownloadData overwrites any union data inside the NotificationEnvelope_Data as the provided NotificationDownloadData
+func (t *NotificationEnvelope_Data) FromNotificationDownloadData(v NotificationDownloadData) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotificationDownloadData performs a merge with any union data inside the NotificationEnvelope_Data, using the provided NotificationDownloadData
+func (t *NotificationEnvelope_Data) MergeNotificationDownloadData(v NotificationDownloadData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotificationImportData returns the union data inside the NotificationEnvelope_Data as a NotificationImportData
+func (t NotificationEnvelope_Data) AsNotificationImportData() (NotificationImportData, error) {
+	var body NotificationImportData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotificationImportData overwrites any union data inside the NotificationEnvelope_Data as the provided NotificationImportData
+func (t *NotificationEnvelope_Data) FromNotificationImportData(v NotificationImportData) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotificationImportData performs a merge with any union data inside the NotificationEnvelope_Data, using the provided NotificationImportData
+func (t *NotificationEnvelope_Data) MergeNotificationImportData(v NotificationImportData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotificationHealthData returns the union data inside the NotificationEnvelope_Data as a NotificationHealthData
+func (t NotificationEnvelope_Data) AsNotificationHealthData() (NotificationHealthData, error) {
+	var body NotificationHealthData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotificationHealthData overwrites any union data inside the NotificationEnvelope_Data as the provided NotificationHealthData
+func (t *NotificationEnvelope_Data) FromNotificationHealthData(v NotificationHealthData) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotificationHealthData performs a merge with any union data inside the NotificationEnvelope_Data, using the provided NotificationHealthData
+func (t *NotificationEnvelope_Data) MergeNotificationHealthData(v NotificationHealthData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotificationJobData returns the union data inside the NotificationEnvelope_Data as a NotificationJobData
+func (t NotificationEnvelope_Data) AsNotificationJobData() (NotificationJobData, error) {
+	var body NotificationJobData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotificationJobData overwrites any union data inside the NotificationEnvelope_Data as the provided NotificationJobData
+func (t *NotificationEnvelope_Data) FromNotificationJobData(v NotificationJobData) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotificationJobData performs a merge with any union data inside the NotificationEnvelope_Data, using the provided NotificationJobData
+func (t *NotificationEnvelope_Data) MergeNotificationJobData(v NotificationJobData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotificationTestData returns the union data inside the NotificationEnvelope_Data as a NotificationTestData
+func (t NotificationEnvelope_Data) AsNotificationTestData() (NotificationTestData, error) {
+	var body NotificationTestData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotificationTestData overwrites any union data inside the NotificationEnvelope_Data as the provided NotificationTestData
+func (t *NotificationEnvelope_Data) FromNotificationTestData(v NotificationTestData) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotificationTestData performs a merge with any union data inside the NotificationEnvelope_Data, using the provided NotificationTestData
+func (t *NotificationEnvelope_Data) MergeNotificationTestData(v NotificationTestData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t NotificationEnvelope_Data) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *NotificationEnvelope_Data) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListDownloads List downloads
@@ -3039,6 +3731,30 @@ type ServerInterface interface {
 	// ReplaceNamingScheme Replace a stored naming scheme
 	// (PUT /api/v1/naming/schemes/{schemeId})
 	ReplaceNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string, params ReplaceNamingSchemeParams)
+	// ListNotificationEventTypes List available notification events
+	// (GET /api/v1/notification-event-types)
+	ListNotificationEventTypes(w http.ResponseWriter, r *http.Request)
+	// ListNotificationTargets List notification connections
+	// (GET /api/v1/notification-targets)
+	ListNotificationTargets(w http.ResponseWriter, r *http.Request, params ListNotificationTargetsParams)
+	// CreateNotificationTarget Add a notification connection
+	// (POST /api/v1/notification-targets)
+	CreateNotificationTarget(w http.ResponseWriter, r *http.Request, params CreateNotificationTargetParams)
+	// DeleteNotificationTarget Delete a notification connection
+	// (DELETE /api/v1/notification-targets/{targetId})
+	DeleteNotificationTarget(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params DeleteNotificationTargetParams)
+	// GetNotificationTarget Read a notification connection
+	// (GET /api/v1/notification-targets/{targetId})
+	GetNotificationTarget(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params GetNotificationTargetParams)
+	// UpdateNotificationTarget Update a notification connection
+	// (PATCH /api/v1/notification-targets/{targetId})
+	UpdateNotificationTarget(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params UpdateNotificationTargetParams)
+	// ListNotificationDeliveries List recent delivery results
+	// (GET /api/v1/notification-targets/{targetId}/deliveries)
+	ListNotificationDeliveries(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params ListNotificationDeliveriesParams)
+	// TestNotificationTarget Send a test notification synchronously
+	// (POST /api/v1/notification-targets/{targetId}/test)
+	TestNotificationTarget(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params TestNotificationTargetParams)
 	// ListRootFolders List movie root folders
 	// (GET /api/v1/root-folders)
 	ListRootFolders(w http.ResponseWriter, r *http.Request)
@@ -4349,6 +5065,388 @@ func (siw *ServerInterfaceWrapper) ReplaceNamingScheme(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListNotificationEventTypes operation middleware
+func (siw *ServerInterfaceWrapper) ListNotificationEventTypes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotificationEventTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotificationTargets operation middleware
+func (siw *ServerInterfaceWrapper) ListNotificationTargets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNotificationTargetsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include", r.URL.Query(), &params.Include, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotificationTargets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNotificationTarget operation middleware
+func (siw *ServerInterfaceWrapper) CreateNotificationTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNotificationTargetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNotificationTarget(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNotificationTarget operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNotificationTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNotificationTargetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNotificationTarget(w, r, targetId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotificationTarget operation middleware
+func (siw *ServerInterfaceWrapper) GetNotificationTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNotificationTargetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotificationTarget(w, r, targetId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotificationTarget operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotificationTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNotificationTargetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotificationTarget(w, r, targetId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotificationDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) ListNotificationDeliveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNotificationDeliveriesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include", r.URL.Query(), &params.Include, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotificationDeliveries(w, r, targetId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestNotificationTarget operation middleware
+func (siw *ServerInterfaceWrapper) TestNotificationTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params TestNotificationTargetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestNotificationTarget(w, r, targetId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRootFolders operation middleware
 func (siw *ServerInterfaceWrapper) ListRootFolders(w http.ResponseWriter, r *http.Request) {
 
@@ -5158,6 +6256,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/library-groups/{groupId}", wrapper.DeleteLibraryGroup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/library-groups/{groupId}", wrapper.GetLibraryGroup)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/library-groups/{groupId}", wrapper.ReplaceLibraryGroup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/notification-event-types", wrapper.ListNotificationEventTypes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/notification-targets", wrapper.ListNotificationTargets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/notification-targets", wrapper.CreateNotificationTarget)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/notification-targets/{targetId}", wrapper.DeleteNotificationTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/notification-targets/{targetId}", wrapper.GetNotificationTarget)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/notification-targets/{targetId}", wrapper.UpdateNotificationTarget)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/notification-targets/{targetId}/test", wrapper.TestNotificationTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/notification-targets/{targetId}/deliveries", wrapper.ListNotificationDeliveries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/indexers", wrapper.ListIndexers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/indexers", wrapper.CreateIndexer)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/indexers/{indexerId}", wrapper.DeleteIndexer)
@@ -5176,6 +6282,127 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/rename-plan", wrapper.GetRenamePlan)
 
 	return m
+}
+
+// WebhookReceiverInterface represents handlers for receiving inbound
+// webhook requests. Each webhook becomes a Handle*Webhook
+// method that the implementation fills in. The caller mounts the per-
+// webhook http.Handler returned by {Op}WebhookHandler at
+// whatever URL path they advertise to senders.
+type WebhookReceiverInterface interface {
+	// Receive a Bonnyread webhook
+	// HandleReceiveNotificationEventWebhook handles the POST webhook for notificationEvent.
+	HandleReceiveNotificationEventWebhook(w http.ResponseWriter, r *http.Request, params ReceiveNotificationEventParams)
+}
+
+// WebhookReceiverMiddlewareFunc wraps an http.Handler with cross-
+// cutting behavior (signature verification, logging, rate limiting, ...).
+type WebhookReceiverMiddlewareFunc func(http.Handler) http.Handler
+
+// ReceiveNotificationEventWebhookHandler returns the http.Handler for the notificationEvent webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveNotificationEventWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		_ = err
+
+		// Parameter object where we will unmarshal all parameters from the request.
+		var params ReceiveNotificationEventParams
+
+		// ------------- Required header parameter "X-Bonnyread-Event" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Bonnyread-Event")]; found {
+			var XBonnyreadEvent string
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "X-Bonnyread-Event", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Bonnyread-Event", valueList[0], &XBonnyreadEvent, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Bonnyread-Event", Err: err})
+				return
+			}
+			params.XBonnyreadEvent = XBonnyreadEvent
+
+		} else {
+			err := fmt.Errorf("Header parameter X-Bonnyread-Event is required, but not found")
+			errHandler(w, r, &RequiredHeaderError{ParamName: "X-Bonnyread-Event", Err: err})
+			return
+		}
+
+		// ------------- Required header parameter "X-Bonnyread-Delivery" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Bonnyread-Delivery")]; found {
+			var XBonnyreadDelivery openapi_types.UUID
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "X-Bonnyread-Delivery", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Bonnyread-Delivery", valueList[0], &XBonnyreadDelivery, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Bonnyread-Delivery", Err: err})
+				return
+			}
+			params.XBonnyreadDelivery = XBonnyreadDelivery
+
+		} else {
+			err := fmt.Errorf("Header parameter X-Bonnyread-Delivery is required, but not found")
+			errHandler(w, r, &RequiredHeaderError{ParamName: "X-Bonnyread-Delivery", Err: err})
+			return
+		}
+
+		// ------------- Optional header parameter "X-Bonnyread-Signature" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Bonnyread-Signature")]; found {
+			var XBonnyreadSignature string
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "X-Bonnyread-Signature", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Bonnyread-Signature", valueList[0], &XBonnyreadSignature, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Bonnyread-Signature", Err: err})
+				return
+			}
+			params.XBonnyreadSignature = &XBonnyreadSignature
+
+		}
+
+		// ------------- Optional header parameter "X-Bonnyread-Test" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Bonnyread-Test")]; found {
+			var XBonnyreadTest bool
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "X-Bonnyread-Test", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Bonnyread-Test", valueList[0], &XBonnyreadTest, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Bonnyread-Test", Err: err})
+				return
+			}
+			params.XBonnyreadTest = &XBonnyreadTest
+
+		}
+
+		si.HandleReceiveNotificationEventWebhook(w, r, params)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
 }
 
 type JobAcceptedResponseHeaders struct {
@@ -7228,6 +8455,424 @@ func (response ReplaceNamingSchemedefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type ListNotificationEventTypesRequestObject struct {
+}
+
+type ListNotificationEventTypesResponseObject interface {
+	VisitListNotificationEventTypesResponse(w http.ResponseWriter) error
+}
+
+type ListNotificationEventTypes200JSONResponse NotificationEventTypeList
+
+func (response ListNotificationEventTypes200JSONResponse) VisitListNotificationEventTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationEventTypesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListNotificationEventTypesdefaultApplicationProblemPlusJSONResponse) VisitListNotificationEventTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationTargetsRequestObject struct {
+	Params ListNotificationTargetsParams
+}
+
+type ListNotificationTargetsResponseObject interface {
+	VisitListNotificationTargetsResponse(w http.ResponseWriter) error
+}
+
+type ListNotificationTargets200JSONResponse NotificationTargetList
+
+func (response ListNotificationTargets200JSONResponse) VisitListNotificationTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationTargetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListNotificationTargetsdefaultApplicationProblemPlusJSONResponse) VisitListNotificationTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNotificationTargetRequestObject struct {
+	Params CreateNotificationTargetParams
+	Body   *CreateNotificationTargetJSONRequestBody
+}
+
+type CreateNotificationTargetResponseObject interface {
+	VisitCreateNotificationTargetResponse(w http.ResponseWriter) error
+}
+
+type CreateNotificationTarget201ResponseHeaders struct {
+	ETag               *string
+	IdempotentReplayed *bool
+	Location           *string
+}
+
+type CreateNotificationTarget201JSONResponse struct {
+	Body    NotificationTarget
+	Headers CreateNotificationTarget201ResponseHeaders
+}
+
+func (response CreateNotificationTarget201JSONResponse) VisitCreateNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.IdempotentReplayed != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Idempotent-Replayed", *response.Headers.IdempotentReplayed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "boolean", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Idempotent-Replayed: %w", err)
+			}
+			w.Header().Set("Idempotent-Replayed", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNotificationTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateNotificationTargetdefaultApplicationProblemPlusJSONResponse) VisitCreateNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNotificationTargetRequestObject struct {
+	TargetId openapi_types.UUID `json:"targetId"`
+	Params   DeleteNotificationTargetParams
+}
+
+type DeleteNotificationTargetResponseObject interface {
+	VisitDeleteNotificationTargetResponse(w http.ResponseWriter) error
+}
+
+type DeleteNotificationTarget204Response struct {
+}
+
+func (response DeleteNotificationTarget204Response) VisitDeleteNotificationTargetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteNotificationTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteNotificationTargetdefaultApplicationProblemPlusJSONResponse) VisitDeleteNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationTargetRequestObject struct {
+	TargetId openapi_types.UUID `json:"targetId"`
+	Params   GetNotificationTargetParams
+}
+
+type GetNotificationTargetResponseObject interface {
+	VisitGetNotificationTargetResponse(w http.ResponseWriter) error
+}
+
+type GetNotificationTarget200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetNotificationTarget200JSONResponse struct {
+	Body    NotificationTarget
+	Headers GetNotificationTarget200ResponseHeaders
+}
+
+func (response GetNotificationTarget200JSONResponse) VisitGetNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationTarget304ResponseHeaders struct {
+	ETag *string
+}
+
+type GetNotificationTarget304Response struct {
+	Headers GetNotificationTarget304ResponseHeaders
+}
+
+func (response GetNotificationTarget304Response) VisitGetNotificationTargetResponse(w http.ResponseWriter) error {
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetNotificationTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetNotificationTargetdefaultApplicationProblemPlusJSONResponse) VisitGetNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationTargetRequestObject struct {
+	TargetId openapi_types.UUID `json:"targetId"`
+	Params   UpdateNotificationTargetParams
+	Body     *UpdateNotificationTargetApplicationMergePatchPlusJSONRequestBody
+}
+
+type UpdateNotificationTargetResponseObject interface {
+	VisitUpdateNotificationTargetResponse(w http.ResponseWriter) error
+}
+
+type UpdateNotificationTarget200ResponseHeaders struct {
+	ETag *string
+}
+
+type UpdateNotificationTarget200JSONResponse struct {
+	Body    NotificationTarget
+	Headers UpdateNotificationTarget200ResponseHeaders
+}
+
+func (response UpdateNotificationTarget200JSONResponse) VisitUpdateNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateNotificationTargetdefaultApplicationProblemPlusJSONResponse) VisitUpdateNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationDeliveriesRequestObject struct {
+	TargetId openapi_types.UUID `json:"targetId"`
+	Params   ListNotificationDeliveriesParams
+}
+
+type ListNotificationDeliveriesResponseObject interface {
+	VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error
+}
+
+type ListNotificationDeliveries200JSONResponse NotificationDeliveryList
+
+func (response ListNotificationDeliveries200JSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationDeliveriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListNotificationDeliveriesdefaultApplicationProblemPlusJSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestNotificationTargetRequestObject struct {
+	TargetId openapi_types.UUID `json:"targetId"`
+	Params   TestNotificationTargetParams
+}
+
+type TestNotificationTargetResponseObject interface {
+	VisitTestNotificationTargetResponse(w http.ResponseWriter) error
+}
+
+type TestNotificationTarget200ResponseHeaders struct {
+	IdempotentReplayed *bool
+}
+
+type TestNotificationTarget200JSONResponse struct {
+	Body    NotificationDelivery
+	Headers TestNotificationTarget200ResponseHeaders
+}
+
+func (response TestNotificationTarget200JSONResponse) VisitTestNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.IdempotentReplayed != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Idempotent-Replayed", *response.Headers.IdempotentReplayed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "boolean", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Idempotent-Replayed: %w", err)
+			}
+			w.Header().Set("Idempotent-Replayed", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestNotificationTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response TestNotificationTargetdefaultApplicationProblemPlusJSONResponse) VisitTestNotificationTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRootFoldersRequestObject struct {
 }
 
@@ -8325,6 +9970,30 @@ type StrictServerInterface interface {
 	// ReplaceNamingScheme Replace a stored naming scheme
 	// (PUT /api/v1/naming/schemes/{schemeId})
 	ReplaceNamingScheme(ctx context.Context, request ReplaceNamingSchemeRequestObject) (ReplaceNamingSchemeResponseObject, error)
+	// ListNotificationEventTypes List available notification events
+	// (GET /api/v1/notification-event-types)
+	ListNotificationEventTypes(ctx context.Context, request ListNotificationEventTypesRequestObject) (ListNotificationEventTypesResponseObject, error)
+	// ListNotificationTargets List notification connections
+	// (GET /api/v1/notification-targets)
+	ListNotificationTargets(ctx context.Context, request ListNotificationTargetsRequestObject) (ListNotificationTargetsResponseObject, error)
+	// CreateNotificationTarget Add a notification connection
+	// (POST /api/v1/notification-targets)
+	CreateNotificationTarget(ctx context.Context, request CreateNotificationTargetRequestObject) (CreateNotificationTargetResponseObject, error)
+	// DeleteNotificationTarget Delete a notification connection
+	// (DELETE /api/v1/notification-targets/{targetId})
+	DeleteNotificationTarget(ctx context.Context, request DeleteNotificationTargetRequestObject) (DeleteNotificationTargetResponseObject, error)
+	// GetNotificationTarget Read a notification connection
+	// (GET /api/v1/notification-targets/{targetId})
+	GetNotificationTarget(ctx context.Context, request GetNotificationTargetRequestObject) (GetNotificationTargetResponseObject, error)
+	// UpdateNotificationTarget Update a notification connection
+	// (PATCH /api/v1/notification-targets/{targetId})
+	UpdateNotificationTarget(ctx context.Context, request UpdateNotificationTargetRequestObject) (UpdateNotificationTargetResponseObject, error)
+	// ListNotificationDeliveries List recent delivery results
+	// (GET /api/v1/notification-targets/{targetId}/deliveries)
+	ListNotificationDeliveries(ctx context.Context, request ListNotificationDeliveriesRequestObject) (ListNotificationDeliveriesResponseObject, error)
+	// TestNotificationTarget Send a test notification synchronously
+	// (POST /api/v1/notification-targets/{targetId}/test)
+	TestNotificationTarget(ctx context.Context, request TestNotificationTargetRequestObject) (TestNotificationTargetResponseObject, error)
 	// ListRootFolders List movie root folders
 	// (GET /api/v1/root-folders)
 	ListRootFolders(ctx context.Context, request ListRootFoldersRequestObject) (ListRootFoldersResponseObject, error)
@@ -9661,6 +11330,231 @@ func (sh *strictHandler) ReplaceNamingScheme(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ListNotificationEventTypes operation middleware
+func (sh *strictHandler) ListNotificationEventTypes(w http.ResponseWriter, r *http.Request) {
+	var request ListNotificationEventTypesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotificationEventTypes(ctx, request.(ListNotificationEventTypesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotificationEventTypes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotificationEventTypesResponseObject); ok {
+		if err := validResponse.VisitListNotificationEventTypesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotificationTargets operation middleware
+func (sh *strictHandler) ListNotificationTargets(w http.ResponseWriter, r *http.Request, params ListNotificationTargetsParams) {
+	var request ListNotificationTargetsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotificationTargets(ctx, request.(ListNotificationTargetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotificationTargets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotificationTargetsResponseObject); ok {
+		if err := validResponse.VisitListNotificationTargetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateNotificationTarget operation middleware
+func (sh *strictHandler) CreateNotificationTarget(w http.ResponseWriter, r *http.Request, params CreateNotificationTargetParams) {
+	var request CreateNotificationTargetRequestObject
+
+	request.Params = params
+
+	var body CreateNotificationTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateNotificationTarget(ctx, request.(CreateNotificationTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateNotificationTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateNotificationTargetResponseObject); ok {
+		if err := validResponse.VisitCreateNotificationTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteNotificationTarget operation middleware
+func (sh *strictHandler) DeleteNotificationTarget(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params DeleteNotificationTargetParams) {
+	var request DeleteNotificationTargetRequestObject
+
+	request.TargetId = targetId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteNotificationTarget(ctx, request.(DeleteNotificationTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteNotificationTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteNotificationTargetResponseObject); ok {
+		if err := validResponse.VisitDeleteNotificationTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNotificationTarget operation middleware
+func (sh *strictHandler) GetNotificationTarget(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params GetNotificationTargetParams) {
+	var request GetNotificationTargetRequestObject
+
+	request.TargetId = targetId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNotificationTarget(ctx, request.(GetNotificationTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNotificationTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNotificationTargetResponseObject); ok {
+		if err := validResponse.VisitGetNotificationTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateNotificationTarget operation middleware
+func (sh *strictHandler) UpdateNotificationTarget(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params UpdateNotificationTargetParams) {
+	var request UpdateNotificationTargetRequestObject
+
+	request.TargetId = targetId
+	request.Params = params
+
+	var body UpdateNotificationTargetApplicationMergePatchPlusJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateNotificationTarget(ctx, request.(UpdateNotificationTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateNotificationTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateNotificationTargetResponseObject); ok {
+		if err := validResponse.VisitUpdateNotificationTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotificationDeliveries operation middleware
+func (sh *strictHandler) ListNotificationDeliveries(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params ListNotificationDeliveriesParams) {
+	var request ListNotificationDeliveriesRequestObject
+
+	request.TargetId = targetId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotificationDeliveries(ctx, request.(ListNotificationDeliveriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotificationDeliveries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotificationDeliveriesResponseObject); ok {
+		if err := validResponse.VisitListNotificationDeliveriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestNotificationTarget operation middleware
+func (sh *strictHandler) TestNotificationTarget(w http.ResponseWriter, r *http.Request, targetId openapi_types.UUID, params TestNotificationTargetParams) {
+	var request TestNotificationTargetRequestObject
+
+	request.TargetId = targetId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestNotificationTarget(ctx, request.(TestNotificationTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestNotificationTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestNotificationTargetResponseObject); ok {
+		if err := validResponse.VisitTestNotificationTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRootFolders operation middleware
 func (sh *strictHandler) ListRootFolders(w http.ResponseWriter, r *http.Request) {
 	var request ListRootFoldersRequestObject
@@ -10277,246 +12171,283 @@ func (sh *strictHandler) Ready(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

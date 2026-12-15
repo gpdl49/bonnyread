@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/notify"
 )
 
 var (
@@ -60,6 +61,9 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		health.JobsCheck{DB: app.store.State.DB},
 		health.CredentialExpiryCheck{List: app.expiringServiceKeys},
 		indexerHealthCheck{app: app},
+	}
+	if app.notifications != nil {
+		checks = append(checks, notify.ScriptCheck{Service: app.notifications})
 	}
 	if prober, ok := app.downloader.(interface{ CheckVersion(context.Context) error }); ok {
 		checks = append(checks, health.DownloadClientCheck{

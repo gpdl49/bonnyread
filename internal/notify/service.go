@@ -1,0 +1,115 @@
+// Package notify routes transactionally published events to durable connections.
+package notify
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/riverqueue/river"
+)
+
+const (
+	Queue       = "notifications"
+	ScriptQueue = "script"
+	maxAge      = 6 * time.Hour
+	healthCheck = "notification.target:"
+)
+
+type Options struct {
+	Instance     contract.Instance
+	NodeID       string
+	AllowScripts bool
+	Scrub        func(string) string
+	CanReceive   func(context.Context, *ent.Client, string, contract.EventType, contract.Source) (bool, error)
+}
+
+type Service struct {
+	db *store.Store
+	Options
+	client *http.Client
+	now    func() time.Time
+	// Each River queue has one worker in the SQLite runtime. The test endpoint
+	// can run concurrently, but the same target must be sent serially.
+	locks [64]chan struct{}
+}
+
+func New(db *store.Store, options Options) *Service {
+	s := &Service{db: db, Options: options, client: outboundClient(), now: time.Now}
+	for i := range s.locks {
+		s.locks[i] = make(chan struct{}, 1)
+	}
+	return s
+}
+
+func (s *Service) LockTarget(ctx context.Context, id string) (func(), error) {
+	var hash uint32
+	for _, char := range id {
+		hash = hash*31 + uint32(char)
+	}
+	lock := s.locks[hash%uint32(len(s.locks))]
+	select {
+	case lock <- struct{}{}:
+		return func() { <-lock }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (s *Service) OnPublish(ctx context.Context, tx *store.Tx, row *ent.Event) error {
+	if _, ok := contract.Lookup(row.Type); !ok {
+		return nil
+	}
+	var source contract.Source
+	if row.Type == contract.HealthFailed || row.Type == contract.HealthRestored {
+		var e health.Event
+		if err := json.Unmarshal(row.Data, &e); err != nil {
+			return err
+		}
+		source = contract.Source{
+			Actor:   contract.Actor{Type: "system", ID: e.CheckID},
+			Subject: contract.Subject{Kind: "health_issue", ID: e.ID},
+			Data:    row.Data, Severity: string(e.Severity),
+		}
+		if target, ok := strings.CutPrefix(e.CheckID, healthCheck); ok {
+			source.SuppressTarget = target
+		}
+		if e.CheckID == scriptCheckID {
+			source.SuppressTarget = e.Subject
+		}
+	} else if err := json.Unmarshal(row.Data, &source); err != nil {
+		return err
+	}
+	_, err := s.db.Queue.InsertTx(ctx, tx.SQL, routeArgs{
+		Event:  contract.NewEnvelope(row.Type, s.Instance, source, row.CreatedAt),
+		Source: source,
+	}, &river.InsertOpts{Queue: Queue})
+	return err
+}
+
+func (s *Service) targetIssue(ctx context.Context, tx *store.Tx, id, code string, now time.Time) error {
+	var issues []health.Issue
+	if code != "" {
+		issues = []health.Issue{{Code: code, Severity: health.SeverityWarning, Subject: id}}
+	}
+	_, err := health.Apply(ctx, tx, healthCheck+id, "", issues, now)
+	return err
+}
+
+func (s *Service) ClearIssue(ctx context.Context, tx *store.Tx, id string) error {
+	return s.targetIssue(ctx, tx, id, "", s.now().UTC())
+}
+
+func (s *Service) testSource(target *ent.NotificationTarget, actor string) contract.Source {
+	return contract.Source{
+		Actor:   contract.Actor{Type: "user", ID: actor},
+		Subject: contract.Subject{Kind: "notification_target", ID: target.ID},
+		Data:    json.RawMessage(`{}`),
+	}
+}

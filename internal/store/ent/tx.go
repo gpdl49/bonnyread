@@ -64,6 +64,14 @@ type Tx struct {
 	NamingAssignment *NamingAssignmentClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
+	// NotificationDelivery is the client for interacting with the NotificationDelivery builders.
+	NotificationDelivery *NotificationDeliveryClient
+	// NotificationJobFailure is the client for interacting with the NotificationJobFailure builders.
+	NotificationJobFailure *NotificationJobFailureClient
+	// NotificationSubscription is the client for interacting with the NotificationSubscription builders.
+	NotificationSubscription *NotificationSubscriptionClient
+	// NotificationTarget is the client for interacting with the NotificationTarget builders.
+	NotificationTarget *NotificationTargetClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
 	// RoleAssignment is the client for interacting with the RoleAssignment builders.
@@ -250,6 +258,10 @@ func (tx *Tx) init() {
 	tx.Movie = NewMovieClient(tx.config)
 	tx.NamingAssignment = NewNamingAssignmentClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
+	tx.NotificationDelivery = NewNotificationDeliveryClient(tx.config)
+	tx.NotificationJobFailure = NewNotificationJobFailureClient(tx.config)
+	tx.NotificationSubscription = NewNotificationSubscriptionClient(tx.config)
+	tx.NotificationTarget = NewNotificationTargetClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
 	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
