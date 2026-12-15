@@ -69,6 +69,7 @@ func (c *Cache) Compile(pattern string) (*Regex, error) {
 		oldest := c.order.Back()
 		c.order.Remove(oldest)
 		delete(c.items, oldest.Value.(*Regex).key)
+		noteCacheEvict()
 	}
 	return compiled, nil
 }
