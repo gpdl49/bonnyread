@@ -26,6 +26,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
+	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -33,6 +35,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
@@ -77,6 +80,10 @@ type Client struct {
 	HealthIssue *HealthIssueClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
+	// LibraryGroup is the client for interacting with the LibraryGroup builders.
+	LibraryGroup *LibraryGroupClient
+	// LibraryGroupMember is the client for interacting with the LibraryGroupMember builders.
+	LibraryGroupMember *LibraryGroupMemberClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
@@ -91,6 +98,8 @@ type Client struct {
 	NamingScheme *NamingSchemeClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// RoleAssignment is the client for interacting with the RoleAssignment builders.
+	RoleAssignment *RoleAssignmentClient
 	// RootFolder is the client for interacting with the RootFolder builders.
 	RootFolder *RootFolderClient
 	// RootFolderBootstrap is the client for interacting with the RootFolderBootstrap builders.
@@ -139,6 +148,8 @@ func (c *Client) init() {
 	c.ExtraFile = NewExtraFileClient(c.config)
 	c.HealthIssue = NewHealthIssueClient(c.config)
 	c.Item = NewItemClient(c.config)
+	c.LibraryGroup = NewLibraryGroupClient(c.config)
+	c.LibraryGroupMember = NewLibraryGroupMemberClient(c.config)
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
@@ -146,6 +157,7 @@ func (c *Client) init() {
 	c.NamingAssignment = NewNamingAssignmentClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.Operation = NewOperationClient(c.config)
+	c.RoleAssignment = NewRoleAssignmentClient(c.config)
 	c.RootFolder = NewRootFolderClient(c.config)
 	c.RootFolderBootstrap = NewRootFolderBootstrapClient(c.config)
 	c.Search = NewSearchClient(c.config)
@@ -262,6 +274,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ExtraFile:           NewExtraFileClient(cfg),
 		HealthIssue:         NewHealthIssueClient(cfg),
 		Item:                NewItemClient(cfg),
+		LibraryGroup:        NewLibraryGroupClient(cfg),
+		LibraryGroupMember:  NewLibraryGroupMemberClient(cfg),
 		LoginChallenge:      NewLoginChallengeClient(cfg),
 		LoginThrottle:       NewLoginThrottleClient(cfg),
 		MediaFile:           NewMediaFileClient(cfg),
@@ -269,6 +283,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		NamingAssignment:    NewNamingAssignmentClient(cfg),
 		NamingScheme:        NewNamingSchemeClient(cfg),
 		Operation:           NewOperationClient(cfg),
+		RoleAssignment:      NewRoleAssignmentClient(cfg),
 		RootFolder:          NewRootFolderClient(cfg),
 		RootFolderBootstrap: NewRootFolderBootstrapClient(cfg),
 		Search:              NewSearchClient(cfg),
@@ -312,6 +327,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ExtraFile:           NewExtraFileClient(cfg),
 		HealthIssue:         NewHealthIssueClient(cfg),
 		Item:                NewItemClient(cfg),
+		LibraryGroup:        NewLibraryGroupClient(cfg),
+		LibraryGroupMember:  NewLibraryGroupMemberClient(cfg),
 		LoginChallenge:      NewLoginChallengeClient(cfg),
 		LoginThrottle:       NewLoginThrottleClient(cfg),
 		MediaFile:           NewMediaFileClient(cfg),
@@ -319,6 +336,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		NamingAssignment:    NewNamingAssignmentClient(cfg),
 		NamingScheme:        NewNamingSchemeClient(cfg),
 		Operation:           NewOperationClient(cfg),
+		RoleAssignment:      NewRoleAssignmentClient(cfg),
 		RootFolder:          NewRootFolderClient(cfg),
 		RootFolderBootstrap: NewRootFolderBootstrapClient(cfg),
 		Search:              NewSearchClient(cfg),
@@ -362,10 +380,11 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Download, c.Entity, c.EpisodeInfo,
-		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Item, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.Operation, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.Subject, c.Title, c.TitleSlot,
+		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Item, c.LibraryGroup,
+		c.LibraryGroupMember, c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie,
+		c.NamingAssignment, c.NamingScheme, c.Operation, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.Subject, c.Title, c.TitleSlot,
 		c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Use(hooks...)
@@ -377,10 +396,11 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Download, c.Entity, c.EpisodeInfo,
-		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Item, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.Operation, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.Subject, c.Title, c.TitleSlot,
+		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Item, c.LibraryGroup,
+		c.LibraryGroupMember, c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie,
+		c.NamingAssignment, c.NamingScheme, c.Operation, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.Subject, c.Title, c.TitleSlot,
 		c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Intercept(interceptors...)
@@ -412,6 +432,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.HealthIssue.mutate(ctx, m)
 	case *ItemMutation:
 		return c.Item.mutate(ctx, m)
+	case *LibraryGroupMutation:
+		return c.LibraryGroup.mutate(ctx, m)
+	case *LibraryGroupMemberMutation:
+		return c.LibraryGroupMember.mutate(ctx, m)
 	case *LoginChallengeMutation:
 		return c.LoginChallenge.mutate(ctx, m)
 	case *LoginThrottleMutation:
@@ -426,6 +450,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.NamingScheme.mutate(ctx, m)
 	case *OperationMutation:
 		return c.Operation.mutate(ctx, m)
+	case *RoleAssignmentMutation:
+		return c.RoleAssignment.mutate(ctx, m)
 	case *RootFolderMutation:
 		return c.RootFolder.mutate(ctx, m)
 	case *RootFolderBootstrapMutation:
@@ -2096,6 +2122,304 @@ func (c *ItemClient) mutate(ctx context.Context, m *ItemMutation) (Value, error)
 	}
 }
 
+// LibraryGroupClient is a client for the LibraryGroup schema.
+type LibraryGroupClient struct {
+	config
+}
+
+// NewLibraryGroupClient returns a client for the LibraryGroup from the given config.
+func NewLibraryGroupClient(c config) *LibraryGroupClient {
+	return &LibraryGroupClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `librarygroup.Hooks(f(g(h())))`.
+func (c *LibraryGroupClient) Use(hooks ...Hook) {
+	c.hooks.LibraryGroup = append(c.hooks.LibraryGroup, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `librarygroup.Intercept(f(g(h())))`.
+func (c *LibraryGroupClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LibraryGroup = append(c.inters.LibraryGroup, interceptors...)
+}
+
+// Create returns a builder for creating a LibraryGroup entity.
+func (c *LibraryGroupClient) Create() *LibraryGroupCreate {
+	mutation := newLibraryGroupMutation(c.config, OpCreate)
+	return &LibraryGroupCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LibraryGroup entities.
+func (c *LibraryGroupClient) CreateBulk(builders ...*LibraryGroupCreate) *LibraryGroupCreateBulk {
+	return &LibraryGroupCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LibraryGroupClient) MapCreateBulk(slice any, setFunc func(*LibraryGroupCreate, int)) *LibraryGroupCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LibraryGroupCreateBulk{err: fmt.Errorf("calling to LibraryGroupClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LibraryGroupCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LibraryGroupCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LibraryGroup.
+func (c *LibraryGroupClient) Update() *LibraryGroupUpdate {
+	mutation := newLibraryGroupMutation(c.config, OpUpdate)
+	return &LibraryGroupUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LibraryGroupClient) UpdateOne(_m *LibraryGroup) *LibraryGroupUpdateOne {
+	mutation := newLibraryGroupMutation(c.config, OpUpdateOne, withLibraryGroup(_m))
+	return &LibraryGroupUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LibraryGroupClient) UpdateOneID(id string) *LibraryGroupUpdateOne {
+	mutation := newLibraryGroupMutation(c.config, OpUpdateOne, withLibraryGroupID(id))
+	return &LibraryGroupUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LibraryGroup.
+func (c *LibraryGroupClient) Delete() *LibraryGroupDelete {
+	mutation := newLibraryGroupMutation(c.config, OpDelete)
+	return &LibraryGroupDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LibraryGroupClient) DeleteOne(_m *LibraryGroup) *LibraryGroupDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LibraryGroupClient) DeleteOneID(id string) *LibraryGroupDeleteOne {
+	builder := c.Delete().Where(librarygroup.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LibraryGroupDeleteOne{builder}
+}
+
+// Query returns a query builder for LibraryGroup.
+func (c *LibraryGroupClient) Query() *LibraryGroupQuery {
+	return &LibraryGroupQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLibraryGroup},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LibraryGroup entity by its id.
+func (c *LibraryGroupClient) Get(ctx context.Context, id string) (*LibraryGroup, error) {
+	return c.Query().Where(librarygroup.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LibraryGroupClient) GetX(ctx context.Context, id string) *LibraryGroup {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *LibraryGroupClient) Hooks() []Hook {
+	return c.hooks.LibraryGroup
+}
+
+// Interceptors returns the client interceptors.
+func (c *LibraryGroupClient) Interceptors() []Interceptor {
+	return c.inters.LibraryGroup
+}
+
+func (c *LibraryGroupClient) mutate(ctx context.Context, m *LibraryGroupMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LibraryGroupCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LibraryGroupUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LibraryGroupUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LibraryGroupDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LibraryGroup mutation op: %q", m.Op())
+	}
+}
+
+// LibraryGroupMemberClient is a client for the LibraryGroupMember schema.
+type LibraryGroupMemberClient struct {
+	config
+}
+
+// NewLibraryGroupMemberClient returns a client for the LibraryGroupMember from the given config.
+func NewLibraryGroupMemberClient(c config) *LibraryGroupMemberClient {
+	return &LibraryGroupMemberClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `librarygroupmember.Hooks(f(g(h())))`.
+func (c *LibraryGroupMemberClient) Use(hooks ...Hook) {
+	c.hooks.LibraryGroupMember = append(c.hooks.LibraryGroupMember, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `librarygroupmember.Intercept(f(g(h())))`.
+func (c *LibraryGroupMemberClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LibraryGroupMember = append(c.inters.LibraryGroupMember, interceptors...)
+}
+
+// Create returns a builder for creating a LibraryGroupMember entity.
+func (c *LibraryGroupMemberClient) Create() *LibraryGroupMemberCreate {
+	mutation := newLibraryGroupMemberMutation(c.config, OpCreate)
+	return &LibraryGroupMemberCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LibraryGroupMember entities.
+func (c *LibraryGroupMemberClient) CreateBulk(builders ...*LibraryGroupMemberCreate) *LibraryGroupMemberCreateBulk {
+	return &LibraryGroupMemberCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LibraryGroupMemberClient) MapCreateBulk(slice any, setFunc func(*LibraryGroupMemberCreate, int)) *LibraryGroupMemberCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LibraryGroupMemberCreateBulk{err: fmt.Errorf("calling to LibraryGroupMemberClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LibraryGroupMemberCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LibraryGroupMemberCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LibraryGroupMember.
+func (c *LibraryGroupMemberClient) Update() *LibraryGroupMemberUpdate {
+	mutation := newLibraryGroupMemberMutation(c.config, OpUpdate)
+	return &LibraryGroupMemberUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LibraryGroupMemberClient) UpdateOne(_m *LibraryGroupMember) *LibraryGroupMemberUpdateOne {
+	mutation := newLibraryGroupMemberMutation(c.config, OpUpdateOne, withLibraryGroupMember(_m))
+	return &LibraryGroupMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LibraryGroupMemberClient) UpdateOneID(id int) *LibraryGroupMemberUpdateOne {
+	mutation := newLibraryGroupMemberMutation(c.config, OpUpdateOne, withLibraryGroupMemberID(id))
+	return &LibraryGroupMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LibraryGroupMember.
+func (c *LibraryGroupMemberClient) Delete() *LibraryGroupMemberDelete {
+	mutation := newLibraryGroupMemberMutation(c.config, OpDelete)
+	return &LibraryGroupMemberDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LibraryGroupMemberClient) DeleteOne(_m *LibraryGroupMember) *LibraryGroupMemberDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LibraryGroupMemberClient) DeleteOneID(id int) *LibraryGroupMemberDeleteOne {
+	builder := c.Delete().Where(librarygroupmember.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LibraryGroupMemberDeleteOne{builder}
+}
+
+// Query returns a query builder for LibraryGroupMember.
+func (c *LibraryGroupMemberClient) Query() *LibraryGroupMemberQuery {
+	return &LibraryGroupMemberQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLibraryGroupMember},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LibraryGroupMember entity by its id.
+func (c *LibraryGroupMemberClient) Get(ctx context.Context, id int) (*LibraryGroupMember, error) {
+	return c.Query().Where(librarygroupmember.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LibraryGroupMemberClient) GetX(ctx context.Context, id int) *LibraryGroupMember {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryLibraryGroup queries the library_group edge of a LibraryGroupMember.
+func (c *LibraryGroupMemberClient) QueryLibraryGroup(_m *LibraryGroupMember) *LibraryGroupQuery {
+	query := (&LibraryGroupClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(librarygroupmember.Table, librarygroupmember.FieldID, id),
+			sqlgraph.To(librarygroup.Table, librarygroup.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, librarygroupmember.LibraryGroupTable, librarygroupmember.LibraryGroupColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRootFolder queries the root_folder edge of a LibraryGroupMember.
+func (c *LibraryGroupMemberClient) QueryRootFolder(_m *LibraryGroupMember) *RootFolderQuery {
+	query := (&RootFolderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(librarygroupmember.Table, librarygroupmember.FieldID, id),
+			sqlgraph.To(rootfolder.Table, rootfolder.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, librarygroupmember.RootFolderTable, librarygroupmember.RootFolderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *LibraryGroupMemberClient) Hooks() []Hook {
+	return c.hooks.LibraryGroupMember
+}
+
+// Interceptors returns the client interceptors.
+func (c *LibraryGroupMemberClient) Interceptors() []Interceptor {
+	return c.inters.LibraryGroupMember
+}
+
+func (c *LibraryGroupMemberClient) mutate(ctx context.Context, m *LibraryGroupMemberMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LibraryGroupMemberCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LibraryGroupMemberUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LibraryGroupMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LibraryGroupMemberDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LibraryGroupMember mutation op: %q", m.Op())
+	}
+}
+
 // LoginChallengeClient is a client for the LoginChallenge schema.
 type LoginChallengeClient struct {
 	config
@@ -3024,6 +3348,139 @@ func (c *OperationClient) mutate(ctx context.Context, m *OperationMutation) (Val
 		return (&OperationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Operation mutation op: %q", m.Op())
+	}
+}
+
+// RoleAssignmentClient is a client for the RoleAssignment schema.
+type RoleAssignmentClient struct {
+	config
+}
+
+// NewRoleAssignmentClient returns a client for the RoleAssignment from the given config.
+func NewRoleAssignmentClient(c config) *RoleAssignmentClient {
+	return &RoleAssignmentClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `roleassignment.Hooks(f(g(h())))`.
+func (c *RoleAssignmentClient) Use(hooks ...Hook) {
+	c.hooks.RoleAssignment = append(c.hooks.RoleAssignment, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `roleassignment.Intercept(f(g(h())))`.
+func (c *RoleAssignmentClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RoleAssignment = append(c.inters.RoleAssignment, interceptors...)
+}
+
+// Create returns a builder for creating a RoleAssignment entity.
+func (c *RoleAssignmentClient) Create() *RoleAssignmentCreate {
+	mutation := newRoleAssignmentMutation(c.config, OpCreate)
+	return &RoleAssignmentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RoleAssignment entities.
+func (c *RoleAssignmentClient) CreateBulk(builders ...*RoleAssignmentCreate) *RoleAssignmentCreateBulk {
+	return &RoleAssignmentCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RoleAssignmentClient) MapCreateBulk(slice any, setFunc func(*RoleAssignmentCreate, int)) *RoleAssignmentCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RoleAssignmentCreateBulk{err: fmt.Errorf("calling to RoleAssignmentClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RoleAssignmentCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RoleAssignmentCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RoleAssignment.
+func (c *RoleAssignmentClient) Update() *RoleAssignmentUpdate {
+	mutation := newRoleAssignmentMutation(c.config, OpUpdate)
+	return &RoleAssignmentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RoleAssignmentClient) UpdateOne(_m *RoleAssignment) *RoleAssignmentUpdateOne {
+	mutation := newRoleAssignmentMutation(c.config, OpUpdateOne, withRoleAssignment(_m))
+	return &RoleAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RoleAssignmentClient) UpdateOneID(id int) *RoleAssignmentUpdateOne {
+	mutation := newRoleAssignmentMutation(c.config, OpUpdateOne, withRoleAssignmentID(id))
+	return &RoleAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RoleAssignment.
+func (c *RoleAssignmentClient) Delete() *RoleAssignmentDelete {
+	mutation := newRoleAssignmentMutation(c.config, OpDelete)
+	return &RoleAssignmentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RoleAssignmentClient) DeleteOne(_m *RoleAssignment) *RoleAssignmentDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RoleAssignmentClient) DeleteOneID(id int) *RoleAssignmentDeleteOne {
+	builder := c.Delete().Where(roleassignment.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RoleAssignmentDeleteOne{builder}
+}
+
+// Query returns a query builder for RoleAssignment.
+func (c *RoleAssignmentClient) Query() *RoleAssignmentQuery {
+	return &RoleAssignmentQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRoleAssignment},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RoleAssignment entity by its id.
+func (c *RoleAssignmentClient) Get(ctx context.Context, id int) (*RoleAssignment, error) {
+	return c.Query().Where(roleassignment.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RoleAssignmentClient) GetX(ctx context.Context, id int) *RoleAssignment {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *RoleAssignmentClient) Hooks() []Hook {
+	return c.hooks.RoleAssignment
+}
+
+// Interceptors returns the client interceptors.
+func (c *RoleAssignmentClient) Interceptors() []Interceptor {
+	return c.inters.RoleAssignment
+}
+
+func (c *RoleAssignmentClient) mutate(ctx context.Context, m *RoleAssignmentMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RoleAssignmentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RoleAssignmentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RoleAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RoleAssignmentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RoleAssignment mutation op: %q", m.Op())
 	}
 }
 
@@ -4888,17 +5345,19 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 type (
 	hooks struct {
 		APIKey, AltTitle, AuditEvent, Download, Entity, EpisodeInfo, Event, ExternalID,
-		ExtraFile, HealthIssue, Item, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingAssignment, NamingScheme, Operation, RootFolder, RootFolderBootstrap,
-		Search, SeriesInfo, Server, Session, SlotDefinition, Subject, Title, TitleSlot,
-		TotpRecoveryCode, TotpSecret, User []ent.Hook
+		ExtraFile, HealthIssue, Item, LibraryGroup, LibraryGroupMember, LoginChallenge,
+		LoginThrottle, MediaFile, Movie, NamingAssignment, NamingScheme, Operation,
+		RoleAssignment, RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server,
+		Session, SlotDefinition, Subject, Title, TitleSlot, TotpRecoveryCode,
+		TotpSecret, User []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Download, Entity, EpisodeInfo, Event, ExternalID,
-		ExtraFile, HealthIssue, Item, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingAssignment, NamingScheme, Operation, RootFolder, RootFolderBootstrap,
-		Search, SeriesInfo, Server, Session, SlotDefinition, Subject, Title, TitleSlot,
-		TotpRecoveryCode, TotpSecret, User []ent.Interceptor
+		ExtraFile, HealthIssue, Item, LibraryGroup, LibraryGroupMember, LoginChallenge,
+		LoginThrottle, MediaFile, Movie, NamingAssignment, NamingScheme, Operation,
+		RoleAssignment, RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server,
+		Session, SlotDefinition, Subject, Title, TitleSlot, TotpRecoveryCode,
+		TotpSecret, User []ent.Interceptor
 	}
 )
 

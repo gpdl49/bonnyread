@@ -98,6 +98,9 @@ func (app *App) ensureOwnerUser(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if _, err := createAssignment(ctx, log, owner, defaultAssignment(user.RoleOwner), "", false); err != nil {
+			return err
+		}
 		record := userTarget(owner)
 		record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, "bootstrap"
 		record.diff = map[string]any{"after": map[string]any{"kind": "human", "role": "owner"}}
@@ -432,7 +435,10 @@ func (app *App) authenticateSession(ctx context.Context, token string) (httpapi.
 	if row.PrincipalVersion != u.PrincipalVersion {
 		return httpapi.Principal{}, problem(401, "credential_revoked", "The account changed; sign in again.")
 	}
-	principal := principalFor(u, httpapi.CredentialSession, id)
+	principal, err := app.principalFor(ctx, u, httpapi.CredentialSession, id)
+	if err != nil {
+		return httpapi.Principal{}, err
+	}
 	if app.totpRequired(u) {
 		enrolled, err := totpEnrolled(ctx, app.store.Catalog, u.ID)
 		if err != nil {
@@ -441,13 +447,6 @@ func (app *App) authenticateSession(ctx context.Context, token string) (httpapi.
 		principal.TOTPEnrolmentRequired = !enrolled
 	}
 	return principal, nil
-}
-
-func principalFor(u *ent.User, kind httpapi.CredentialKind, credentialID string) httpapi.Principal {
-	return httpapi.Principal{
-		UserID: u.ID, Username: u.Username, Kind: string(u.Kind), Role: string(u.Role), Grants: grantsFor(u),
-		CredentialKind: kind, CredentialID: credentialID,
-	}
 }
 
 // Logout deletes the session row for one cookie, so a replayed cookie no

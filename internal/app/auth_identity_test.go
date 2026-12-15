@@ -25,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
@@ -215,6 +216,10 @@ func (h *identityHarness) addUser(name string, role user.Role) *ent.User {
 	u, err := h.core.store.Catalog.User.Create().SetID(uuid.Must(uuid.NewV7()).String()).SetKind(user.KindHuman).
 		SetUsername(name).SetUsernameFolded(foldUsername(name)).SetRole(role).SetPasswordHash(phc).Save(h.t.Context())
 	if err != nil {
+		h.t.Fatal(err)
+	}
+	if err := h.core.store.Catalog.RoleAssignment.Create().SetUserID(u.ID).SetRole(roleassignment.Role(role)).
+		SetSource(roleassignment.SourceManual).SetAdult(role == user.RoleOwner).Exec(h.t.Context()); err != nil {
 		h.t.Fatal(err)
 	}
 	return u

@@ -869,6 +869,69 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for RoleAssignmentOwnership.
+const (
+	AssignmentOwnershipAny  RoleAssignmentOwnership = "any"
+	AssignmentOwnershipNull RoleAssignmentOwnership = "<nil>"
+	AssignmentOwnershipOwn  RoleAssignmentOwnership = "own"
+)
+
+// Valid indicates whether the value is a known member of the RoleAssignmentOwnership enum.
+func (e RoleAssignmentOwnership) Valid() bool {
+	switch e {
+	case AssignmentOwnershipAny:
+		return true
+	case AssignmentOwnershipNull:
+		return true
+	case AssignmentOwnershipOwn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoleAssignmentSource.
+const (
+	AssignmentSourceForwardAuthGroup   RoleAssignmentSource = "forward_auth_group"
+	AssignmentSourceManual             RoleAssignmentSource = "manual"
+	AssignmentSourceMediaServerDefault RoleAssignmentSource = "media_server_default"
+	AssignmentSourceOidcGroup          RoleAssignmentSource = "oidc_group"
+)
+
+// Valid indicates whether the value is a known member of the RoleAssignmentSource enum.
+func (e RoleAssignmentSource) Valid() bool {
+	switch e {
+	case AssignmentSourceForwardAuthGroup:
+		return true
+	case AssignmentSourceManual:
+		return true
+	case AssignmentSourceMediaServerDefault:
+		return true
+	case AssignmentSourceOidcGroup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoleAssignmentInputOwnership.
+const (
+	OwnershipAny RoleAssignmentInputOwnership = "any"
+	OwnershipOwn RoleAssignmentInputOwnership = "own"
+)
+
+// Valid indicates whether the value is a known member of the RoleAssignmentInputOwnership enum.
+func (e RoleAssignmentInputOwnership) Valid() bool {
+	switch e {
+	case OwnershipAny:
+		return true
+	case OwnershipOwn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RootFolderCreateInputKind.
 const (
 	RootFolderCreateMovie RootFolderCreateInputKind = "movie"
@@ -998,6 +1061,30 @@ const (
 func (e RootFolderResourceKind) Valid() bool {
 	switch e {
 	case RootFolderMovie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScopeKind.
+const (
+	ScopeKindBook  ScopeKind = "book"
+	ScopeKindComic ScopeKind = "comic"
+	ScopeKindMovie ScopeKind = "movie"
+	ScopeKindMusic ScopeKind = "music"
+)
+
+// Valid indicates whether the value is a known member of the ScopeKind enum.
+func (e ScopeKind) Valid() bool {
+	switch e {
+	case ScopeKindBook:
+		return true
+	case ScopeKindComic:
+		return true
+	case ScopeKindMovie:
+		return true
+	case ScopeKindMusic:
 		return true
 	default:
 		return false
@@ -1408,6 +1495,27 @@ type LibraryExtra struct {
 // LibraryExtraKind defines model for LibraryExtra.Kind.
 type LibraryExtraKind string
 
+// LibraryGroup defines model for LibraryGroup.
+type LibraryGroup struct {
+	CreatedAt     time.Time          `json:"createdAt"`
+	Id            openapi_types.UUID `json:"id"`
+	Name          string             `json:"name"`
+	RootFolderIds []string           `json:"rootFolderIds"`
+	UpdatedAt     time.Time          `json:"updatedAt"`
+	Version       int                `json:"version"`
+}
+
+// LibraryGroupInput defines model for LibraryGroupInput.
+type LibraryGroupInput struct {
+	Name          string   `json:"name"`
+	RootFolderIds []string `json:"rootFolderIds"`
+}
+
+// LibraryGroups defines model for LibraryGroups.
+type LibraryGroups struct {
+	Items []LibraryGroup `json:"items"`
+}
+
 // Login defines model for Login.
 type Login struct {
 	Password *string `json:"password,omitempty"`
@@ -1637,6 +1745,8 @@ type PasswordInput struct {
 
 // Principal defines model for Principal.
 type Principal struct {
+	// Assignments The caller's role assignments and their scopes (IAM-063).
+	Assignments    []RoleAssignment        `json:"assignments"`
 	CredentialKind PrincipalCredentialKind `json:"credentialKind"`
 
 	// LoopbackOnly The server listens and is published only on loopback addresses (IAM-024).
@@ -1758,6 +1868,52 @@ type ResourceChangedEventType string
 // Role defines model for Role.
 type Role string
 
+// RoleAssignment defines model for RoleAssignment.
+type RoleAssignment struct {
+	Adult     bool      `json:"adult"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+
+	// Kinds Media kinds in scope; empty means every kind except adult.
+	Kinds []ScopeKind `json:"kinds"`
+
+	// LibraryGroupIds Library groups in scope; empty means every group.
+	LibraryGroupIds []openapi_types.UUID                       `json:"libraryGroupIds"`
+	Ownership       nullable.Nullable[RoleAssignmentOwnership] `json:"ownership"`
+	Role            Role                                       `json:"role"`
+	Source          RoleAssignmentSource                       `json:"source"`
+}
+
+// RoleAssignmentOwnership defines model for RoleAssignment.Ownership.
+type RoleAssignmentOwnership string
+
+// RoleAssignmentSource defines model for RoleAssignment.Source.
+type RoleAssignmentSource string
+
+// RoleAssignmentInput defines model for RoleAssignmentInput.
+type RoleAssignmentInput struct {
+	// Adult Include adult content (IAM-066). Owner assignments always include it.
+	Adult *bool `json:"adult,omitempty"`
+
+	// Kinds Media kinds in scope. Empty or absent means every kind except adult.
+	Kinds *[]ScopeKind `json:"kinds,omitempty"`
+
+	// LibraryGroupIds Library groups in scope. Empty or absent means every group.
+	LibraryGroupIds *[]openapi_types.UUID `json:"libraryGroupIds,omitempty"`
+
+	// Ownership For requests and issues, whether only the user's own rows are in scope. Absent means any.
+	Ownership *RoleAssignmentInputOwnership `json:"ownership,omitempty"`
+	Role      Role                          `json:"role"`
+}
+
+// RoleAssignmentInputOwnership For requests and issues, whether only the user's own rows are in scope. Absent means any.
+type RoleAssignmentInputOwnership string
+
+// RoleAssignments defines model for RoleAssignments.
+type RoleAssignments struct {
+	Items []RoleAssignment `json:"items"`
+}
+
 // RoleInput defines model for RoleInput.
 type RoleInput struct {
 	Role Role `json:"role"`
@@ -1851,6 +2007,9 @@ type RootFolders struct {
 	Roots []RootFolderResource `json:"roots"`
 }
 
+// ScopeKind A media kind of an assignment scope (IAM-065). Adult content is opted into with `adult`, not listed here (IAM-066).
+type ScopeKind string
+
 // SearchAccepted defines model for SearchAccepted.
 type SearchAccepted struct {
 	SearchId openapi_types.UUID `json:"searchId"`
@@ -1927,6 +2086,8 @@ type TotpProof struct {
 
 // User defines model for User.
 type User struct {
+	// Assignments The user's role assignments; `role` is the highest of their roles.
+	Assignments []RoleAssignment             `json:"assignments"`
 	CreatedAt   time.Time                    `json:"createdAt"`
 	Disabled    bool                         `json:"disabled"`
 	Id          openapi_types.UUID           `json:"id"`
@@ -2019,6 +2180,16 @@ type MonitorMovieParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// DeleteLibraryGroupParams defines parameters for DeleteLibraryGroup.
+type DeleteLibraryGroupParams struct {
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ReplaceLibraryGroupParams defines parameters for ReplaceLibraryGroup.
+type ReplaceLibraryGroupParams struct {
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ReindexLibraryParams defines parameters for ReindexLibrary.
 type ReindexLibraryParams struct {
 	IdempotencyKey RequiredIdempotencyKey `json:"Idempotency-Key"`
@@ -2080,6 +2251,12 @@ type RegenerateRecoveryCodesJSONRequestBody = TotpCode
 // MonitorMovieJSONRequestBody defines body for MonitorMovie for application/json ContentType.
 type MonitorMovieJSONRequestBody = MonitorMovie
 
+// CreateLibraryGroupJSONRequestBody defines body for CreateLibraryGroup for application/json ContentType.
+type CreateLibraryGroupJSONRequestBody = LibraryGroupInput
+
+// ReplaceLibraryGroupJSONRequestBody defines body for ReplaceLibraryGroup for application/json ContentType.
+type ReplaceLibraryGroupJSONRequestBody = LibraryGroupInput
+
 // ConfirmLibraryAdoptionJSONRequestBody defines body for ConfirmLibraryAdoption for application/json ContentType.
 type ConfirmLibraryAdoptionJSONRequestBody = LibraryAdoptionConfirmation
 
@@ -2115,6 +2292,9 @@ type SetUserPasswordJSONRequestBody = PasswordInput
 
 // SetUserRoleJSONRequestBody defines body for SetUserRole for application/json ContentType.
 type SetUserRoleJSONRequestBody = RoleInput
+
+// CreateRoleAssignmentJSONRequestBody defines body for CreateRoleAssignment for application/json ContentType.
+type CreateRoleAssignmentJSONRequestBody = RoleAssignmentInput
 
 // AsResourceChangedEvent returns the union data inside the Event as a ResourceChangedEvent
 func (t Event) AsResourceChangedEvent() (ResourceChangedEvent, error) {
@@ -2436,6 +2616,21 @@ type ServerInterface interface {
 	// GetJob Get a job
 	// (GET /api/v1/jobs/{jobId})
 	GetJob(w http.ResponseWriter, r *http.Request, jobId string)
+	// ListLibraryGroups List library groups
+	// (GET /api/v1/library-groups)
+	ListLibraryGroups(w http.ResponseWriter, r *http.Request)
+	// CreateLibraryGroup Create a library group
+	// (POST /api/v1/library-groups)
+	CreateLibraryGroup(w http.ResponseWriter, r *http.Request)
+	// DeleteLibraryGroup Delete a library group
+	// (DELETE /api/v1/library-groups/{groupId})
+	DeleteLibraryGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, params DeleteLibraryGroupParams)
+	// GetLibraryGroup Read a library group
+	// (GET /api/v1/library-groups/{groupId})
+	GetLibraryGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID)
+	// ReplaceLibraryGroup Rename a library group or change its root folders
+	// (PUT /api/v1/library-groups/{groupId})
+	ReplaceLibraryGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, params ReplaceLibraryGroupParams)
 	// ConfirmLibraryAdoption Confirm an item and slot and register its files in place
 	// (POST /api/v1/library/adoption/confirm)
 	ConfirmLibraryAdoption(w http.ResponseWriter, r *http.Request)
@@ -2523,6 +2718,15 @@ type ServerInterface interface {
 	// SetUserRole Change a user's built-in role
 	// (PUT /api/v1/users/{userId}/role)
 	SetUserRole(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ListRoleAssignments List a user's role assignments
+	// (GET /api/v1/users/{userId}/role-assignments)
+	ListRoleAssignments(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// CreateRoleAssignment Assign a role within a scope
+	// (POST /api/v1/users/{userId}/role-assignments)
+	CreateRoleAssignment(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// DeleteRoleAssignment Remove a role assignment
+	// (DELETE /api/v1/users/{userId}/role-assignments/{assignmentId})
+	DeleteRoleAssignment(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, assignmentId string)
 	// Live Check service liveness
 	// (GET /livez)
 	Live(w http.ResponseWriter, r *http.Request)
@@ -3068,6 +3272,168 @@ func (siw *ServerInterfaceWrapper) GetJob(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLibraryGroups operation middleware
+func (siw *ServerInterfaceWrapper) ListLibraryGroups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLibraryGroups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateLibraryGroup operation middleware
+func (siw *ServerInterfaceWrapper) CreateLibraryGroup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateLibraryGroup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLibraryGroup operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLibraryGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", r.PathValue("groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteLibraryGroupParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLibraryGroup(w, r, groupId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLibraryGroup operation middleware
+func (siw *ServerInterfaceWrapper) GetLibraryGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", r.PathValue("groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLibraryGroup(w, r, groupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceLibraryGroup operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceLibraryGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", r.PathValue("groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceLibraryGroupParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceLibraryGroup(w, r, groupId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3864,6 +4230,93 @@ func (siw *ServerInterfaceWrapper) SetUserRole(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListRoleAssignments operation middleware
+func (siw *ServerInterfaceWrapper) ListRoleAssignments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoleAssignments(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRoleAssignment operation middleware
+func (siw *ServerInterfaceWrapper) CreateRoleAssignment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRoleAssignment(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRoleAssignment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRoleAssignment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "assignmentId" -------------
+	var assignmentId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assignmentId", r.PathValue("assignmentId"), &assignmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assignmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRoleAssignment(w, r, userId, assignmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Live operation middleware
 func (siw *ServerInterfaceWrapper) Live(w http.ResponseWriter, r *http.Request) {
 
@@ -4063,6 +4516,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/users/{userId}/enable", wrapper.EnableUser)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/users/{userId}/password", wrapper.SetUserPassword)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/users/{userId}/role", wrapper.SetUserRole)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/{userId}/role-assignments", wrapper.ListRoleAssignments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/users/{userId}/role-assignments", wrapper.CreateRoleAssignment)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/{userId}/role-assignments/{assignmentId}", wrapper.DeleteRoleAssignment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit-events", wrapper.ListAuditEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/items", wrapper.ListItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/items", wrapper.MonitorMovie)
@@ -4082,6 +4538,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.DeleteRootFolder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.GetRootFolder)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.ReplaceRootFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/library-groups", wrapper.ListLibraryGroups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library-groups", wrapper.CreateLibraryGroup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/library-groups/{groupId}", wrapper.DeleteLibraryGroup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/library-groups/{groupId}", wrapper.GetLibraryGroup)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/library-groups/{groupId}", wrapper.ReplaceLibraryGroup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.ListNamingSchemes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.CreateNamingScheme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes/from-settings-preview", wrapper.CreateNamingSchemeFromSettingsPreview)
@@ -4923,6 +5384,245 @@ type GetJobdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetJobdefaultApplicationProblemPlusJSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLibraryGroupsRequestObject struct {
+}
+
+type ListLibraryGroupsResponseObject interface {
+	VisitListLibraryGroupsResponse(w http.ResponseWriter) error
+}
+
+type ListLibraryGroups200JSONResponse LibraryGroups
+
+func (response ListLibraryGroups200JSONResponse) VisitListLibraryGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLibraryGroupsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListLibraryGroupsdefaultApplicationProblemPlusJSONResponse) VisitListLibraryGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLibraryGroupRequestObject struct {
+	Body *CreateLibraryGroupJSONRequestBody
+}
+
+type CreateLibraryGroupResponseObject interface {
+	VisitCreateLibraryGroupResponse(w http.ResponseWriter) error
+}
+
+type CreateLibraryGroup201ResponseHeaders struct {
+	ETag *string
+}
+
+type CreateLibraryGroup201JSONResponse struct {
+	Body    LibraryGroup
+	Headers CreateLibraryGroup201ResponseHeaders
+}
+
+func (response CreateLibraryGroup201JSONResponse) VisitCreateLibraryGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLibraryGroupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateLibraryGroupdefaultApplicationProblemPlusJSONResponse) VisitCreateLibraryGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLibraryGroupRequestObject struct {
+	GroupId openapi_types.UUID `json:"groupId"`
+	Params  DeleteLibraryGroupParams
+}
+
+type DeleteLibraryGroupResponseObject interface {
+	VisitDeleteLibraryGroupResponse(w http.ResponseWriter) error
+}
+
+type DeleteLibraryGroup204Response struct {
+}
+
+func (response DeleteLibraryGroup204Response) VisitDeleteLibraryGroupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteLibraryGroupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteLibraryGroupdefaultApplicationProblemPlusJSONResponse) VisitDeleteLibraryGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLibraryGroupRequestObject struct {
+	GroupId openapi_types.UUID `json:"groupId"`
+}
+
+type GetLibraryGroupResponseObject interface {
+	VisitGetLibraryGroupResponse(w http.ResponseWriter) error
+}
+
+type GetLibraryGroup200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetLibraryGroup200JSONResponse struct {
+	Body    LibraryGroup
+	Headers GetLibraryGroup200ResponseHeaders
+}
+
+func (response GetLibraryGroup200JSONResponse) VisitGetLibraryGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLibraryGroupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetLibraryGroupdefaultApplicationProblemPlusJSONResponse) VisitGetLibraryGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceLibraryGroupRequestObject struct {
+	GroupId openapi_types.UUID `json:"groupId"`
+	Params  ReplaceLibraryGroupParams
+	Body    *ReplaceLibraryGroupJSONRequestBody
+}
+
+type ReplaceLibraryGroupResponseObject interface {
+	VisitReplaceLibraryGroupResponse(w http.ResponseWriter) error
+}
+
+type ReplaceLibraryGroup200ResponseHeaders struct {
+	ETag *string
+}
+
+type ReplaceLibraryGroup200JSONResponse struct {
+	Body    LibraryGroup
+	Headers ReplaceLibraryGroup200ResponseHeaders
+}
+
+func (response ReplaceLibraryGroup200JSONResponse) VisitReplaceLibraryGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceLibraryGroupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReplaceLibraryGroupdefaultApplicationProblemPlusJSONResponse) VisitReplaceLibraryGroupResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6295,6 +6995,119 @@ func (response SetUserRoledefaultApplicationProblemPlusJSONResponse) VisitSetUse
 	return err
 }
 
+type ListRoleAssignmentsRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+type ListRoleAssignmentsResponseObject interface {
+	VisitListRoleAssignmentsResponse(w http.ResponseWriter) error
+}
+
+type ListRoleAssignments200JSONResponse RoleAssignments
+
+func (response ListRoleAssignments200JSONResponse) VisitListRoleAssignmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleAssignmentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRoleAssignmentsdefaultApplicationProblemPlusJSONResponse) VisitListRoleAssignmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoleAssignmentRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+	Body   *CreateRoleAssignmentJSONRequestBody
+}
+
+type CreateRoleAssignmentResponseObject interface {
+	VisitCreateRoleAssignmentResponse(w http.ResponseWriter) error
+}
+
+type CreateRoleAssignment201JSONResponse RoleAssignment
+
+func (response CreateRoleAssignment201JSONResponse) VisitCreateRoleAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoleAssignmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRoleAssignmentdefaultApplicationProblemPlusJSONResponse) VisitCreateRoleAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoleAssignmentRequestObject struct {
+	UserId       openapi_types.UUID `json:"userId"`
+	AssignmentId string             `json:"assignmentId"`
+}
+
+type DeleteRoleAssignmentResponseObject interface {
+	VisitDeleteRoleAssignmentResponse(w http.ResponseWriter) error
+}
+
+type DeleteRoleAssignment204Response struct {
+}
+
+func (response DeleteRoleAssignment204Response) VisitDeleteRoleAssignmentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRoleAssignmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteRoleAssignmentdefaultApplicationProblemPlusJSONResponse) VisitDeleteRoleAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LiveRequestObject struct {
 }
 
@@ -6488,6 +7301,21 @@ type StrictServerInterface interface {
 	// GetJob Get a job
 	// (GET /api/v1/jobs/{jobId})
 	GetJob(ctx context.Context, request GetJobRequestObject) (GetJobResponseObject, error)
+	// ListLibraryGroups List library groups
+	// (GET /api/v1/library-groups)
+	ListLibraryGroups(ctx context.Context, request ListLibraryGroupsRequestObject) (ListLibraryGroupsResponseObject, error)
+	// CreateLibraryGroup Create a library group
+	// (POST /api/v1/library-groups)
+	CreateLibraryGroup(ctx context.Context, request CreateLibraryGroupRequestObject) (CreateLibraryGroupResponseObject, error)
+	// DeleteLibraryGroup Delete a library group
+	// (DELETE /api/v1/library-groups/{groupId})
+	DeleteLibraryGroup(ctx context.Context, request DeleteLibraryGroupRequestObject) (DeleteLibraryGroupResponseObject, error)
+	// GetLibraryGroup Read a library group
+	// (GET /api/v1/library-groups/{groupId})
+	GetLibraryGroup(ctx context.Context, request GetLibraryGroupRequestObject) (GetLibraryGroupResponseObject, error)
+	// ReplaceLibraryGroup Rename a library group or change its root folders
+	// (PUT /api/v1/library-groups/{groupId})
+	ReplaceLibraryGroup(ctx context.Context, request ReplaceLibraryGroupRequestObject) (ReplaceLibraryGroupResponseObject, error)
 	// ConfirmLibraryAdoption Confirm an item and slot and register its files in place
 	// (POST /api/v1/library/adoption/confirm)
 	ConfirmLibraryAdoption(ctx context.Context, request ConfirmLibraryAdoptionRequestObject) (ConfirmLibraryAdoptionResponseObject, error)
@@ -6575,6 +7403,15 @@ type StrictServerInterface interface {
 	// SetUserRole Change a user's built-in role
 	// (PUT /api/v1/users/{userId}/role)
 	SetUserRole(ctx context.Context, request SetUserRoleRequestObject) (SetUserRoleResponseObject, error)
+	// ListRoleAssignments List a user's role assignments
+	// (GET /api/v1/users/{userId}/role-assignments)
+	ListRoleAssignments(ctx context.Context, request ListRoleAssignmentsRequestObject) (ListRoleAssignmentsResponseObject, error)
+	// CreateRoleAssignment Assign a role within a scope
+	// (POST /api/v1/users/{userId}/role-assignments)
+	CreateRoleAssignment(ctx context.Context, request CreateRoleAssignmentRequestObject) (CreateRoleAssignmentResponseObject, error)
+	// DeleteRoleAssignment Remove a role assignment
+	// (DELETE /api/v1/users/{userId}/role-assignments/{assignmentId})
+	DeleteRoleAssignment(ctx context.Context, request DeleteRoleAssignmentRequestObject) (DeleteRoleAssignmentResponseObject, error)
 	// Live Check service liveness
 	// (GET /livez)
 	Live(ctx context.Context, request LiveRequestObject) (LiveResponseObject, error)
@@ -7150,6 +7987,148 @@ func (sh *strictHandler) GetJob(w http.ResponseWriter, r *http.Request, jobId st
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetJobResponseObject); ok {
 		if err := validResponse.VisitGetJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLibraryGroups operation middleware
+func (sh *strictHandler) ListLibraryGroups(w http.ResponseWriter, r *http.Request) {
+	var request ListLibraryGroupsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLibraryGroups(ctx, request.(ListLibraryGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLibraryGroups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLibraryGroupsResponseObject); ok {
+		if err := validResponse.VisitListLibraryGroupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateLibraryGroup operation middleware
+func (sh *strictHandler) CreateLibraryGroup(w http.ResponseWriter, r *http.Request) {
+	var request CreateLibraryGroupRequestObject
+
+	var body CreateLibraryGroupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateLibraryGroup(ctx, request.(CreateLibraryGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateLibraryGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateLibraryGroupResponseObject); ok {
+		if err := validResponse.VisitCreateLibraryGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteLibraryGroup operation middleware
+func (sh *strictHandler) DeleteLibraryGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, params DeleteLibraryGroupParams) {
+	var request DeleteLibraryGroupRequestObject
+
+	request.GroupId = groupId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteLibraryGroup(ctx, request.(DeleteLibraryGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteLibraryGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteLibraryGroupResponseObject); ok {
+		if err := validResponse.VisitDeleteLibraryGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLibraryGroup operation middleware
+func (sh *strictHandler) GetLibraryGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID) {
+	var request GetLibraryGroupRequestObject
+
+	request.GroupId = groupId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLibraryGroup(ctx, request.(GetLibraryGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLibraryGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLibraryGroupResponseObject); ok {
+		if err := validResponse.VisitGetLibraryGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceLibraryGroup operation middleware
+func (sh *strictHandler) ReplaceLibraryGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, params ReplaceLibraryGroupParams) {
+	var request ReplaceLibraryGroupRequestObject
+
+	request.GroupId = groupId
+	request.Params = params
+
+	var body ReplaceLibraryGroupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceLibraryGroup(ctx, request.(ReplaceLibraryGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceLibraryGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceLibraryGroupResponseObject); ok {
+		if err := validResponse.VisitReplaceLibraryGroupResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7973,6 +8952,92 @@ func (sh *strictHandler) SetUserRole(w http.ResponseWriter, r *http.Request, use
 	}
 }
 
+// ListRoleAssignments operation middleware
+func (sh *strictHandler) ListRoleAssignments(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request ListRoleAssignmentsRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRoleAssignments(ctx, request.(ListRoleAssignmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoleAssignments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoleAssignmentsResponseObject); ok {
+		if err := validResponse.VisitListRoleAssignmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRoleAssignment operation middleware
+func (sh *strictHandler) CreateRoleAssignment(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request CreateRoleAssignmentRequestObject
+
+	request.UserId = userId
+
+	var body CreateRoleAssignmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRoleAssignment(ctx, request.(CreateRoleAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRoleAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRoleAssignmentResponseObject); ok {
+		if err := validResponse.VisitCreateRoleAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRoleAssignment operation middleware
+func (sh *strictHandler) DeleteRoleAssignment(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, assignmentId string) {
+	var request DeleteRoleAssignmentRequestObject
+
+	request.UserId = userId
+	request.AssignmentId = assignmentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteRoleAssignment(ctx, request.(DeleteRoleAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRoleAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRoleAssignmentResponseObject); ok {
+		if err := validResponse.VisitDeleteRoleAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Live operation middleware
 func (sh *strictHandler) Live(w http.ResponseWriter, r *http.Request) {
 	var request LiveRequestObject
@@ -8074,198 +9139,221 @@ func (sh *strictHandler) Ready(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"NVWaYnQyOhrdfbj7vwMA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

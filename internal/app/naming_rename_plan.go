@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -132,6 +133,15 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 		if collision {
 			blockRename(entry, gen.Collision)
 		}
+	}
+	// Collisions are judged against every file; the caller then sees only
+	// entries for movies in its library:read scope (IAM-064).
+	all, inScope, err := moviesInScope(ctx, app.store.Catalog, "library:read")
+	if err != nil {
+		return gen.RenamePlan{}, err
+	}
+	if !all {
+		plan.Entries = slices.DeleteFunc(plan.Entries, func(entry renamePlanEntry) bool { return !inScope[entry.MovieId] })
 	}
 	return plan, nil
 }

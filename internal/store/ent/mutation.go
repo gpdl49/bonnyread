@@ -24,6 +24,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
+	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -32,6 +34,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
@@ -67,6 +70,8 @@ const (
 	TypeExtraFile           = "ExtraFile"
 	TypeHealthIssue         = "HealthIssue"
 	TypeItem                = "Item"
+	TypeLibraryGroup        = "LibraryGroup"
+	TypeLibraryGroupMember  = "LibraryGroupMember"
 	TypeLoginChallenge      = "LoginChallenge"
 	TypeLoginThrottle       = "LoginThrottle"
 	TypeMediaFile           = "MediaFile"
@@ -74,6 +79,7 @@ const (
 	TypeNamingAssignment    = "NamingAssignment"
 	TypeNamingScheme        = "NamingScheme"
 	TypeOperation           = "Operation"
+	TypeRoleAssignment      = "RoleAssignment"
 	TypeRootFolder          = "RootFolder"
 	TypeRootFolderBootstrap = "RootFolderBootstrap"
 	TypeSearch              = "Search"
@@ -11903,6 +11909,1070 @@ func (m *ItemMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Item edge %s", name)
 }
 
+// LibraryGroupMutation represents an operation that mutates the LibraryGroup nodes in the graph.
+type LibraryGroupMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	name          *string
+	name_folded   *string
+	version       *int
+	addversion    *int
+	created_at    *time.Time
+	updated_at    *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*LibraryGroup, error)
+	predicates    []predicate.LibraryGroup
+}
+
+var _ ent.Mutation = (*LibraryGroupMutation)(nil)
+
+// librarygroupOption allows management of the mutation configuration using functional options.
+type librarygroupOption func(*LibraryGroupMutation)
+
+// newLibraryGroupMutation creates new mutation for the LibraryGroup entity.
+func newLibraryGroupMutation(c config, op Op, opts ...librarygroupOption) *LibraryGroupMutation {
+	m := &LibraryGroupMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLibraryGroup,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLibraryGroupID sets the ID field of the mutation.
+func withLibraryGroupID(id string) librarygroupOption {
+	return func(m *LibraryGroupMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LibraryGroup
+		)
+		m.oldValue = func(ctx context.Context) (*LibraryGroup, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LibraryGroup.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLibraryGroup sets the old LibraryGroup of the mutation.
+func withLibraryGroup(node *LibraryGroup) librarygroupOption {
+	return func(m *LibraryGroupMutation) {
+		m.oldValue = func(context.Context) (*LibraryGroup, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LibraryGroupMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LibraryGroupMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LibraryGroup entities.
+func (m *LibraryGroupMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LibraryGroupMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LibraryGroupMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LibraryGroup.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *LibraryGroupMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *LibraryGroupMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the LibraryGroup entity.
+// If the LibraryGroup object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryGroupMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *LibraryGroupMutation) ResetName() {
+	m.name = nil
+}
+
+// SetNameFolded sets the "name_folded" field.
+func (m *LibraryGroupMutation) SetNameFolded(s string) {
+	m.name_folded = &s
+}
+
+// NameFolded returns the value of the "name_folded" field in the mutation.
+func (m *LibraryGroupMutation) NameFolded() (r string, exists bool) {
+	v := m.name_folded
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNameFolded returns the old "name_folded" field's value of the LibraryGroup entity.
+// If the LibraryGroup object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryGroupMutation) OldNameFolded(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNameFolded is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNameFolded requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNameFolded: %w", err)
+	}
+	return oldValue.NameFolded, nil
+}
+
+// ResetNameFolded resets all changes to the "name_folded" field.
+func (m *LibraryGroupMutation) ResetNameFolded() {
+	m.name_folded = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *LibraryGroupMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *LibraryGroupMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the LibraryGroup entity.
+// If the LibraryGroup object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryGroupMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *LibraryGroupMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *LibraryGroupMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *LibraryGroupMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *LibraryGroupMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *LibraryGroupMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the LibraryGroup entity.
+// If the LibraryGroup object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryGroupMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *LibraryGroupMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *LibraryGroupMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *LibraryGroupMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the LibraryGroup entity.
+// If the LibraryGroup object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryGroupMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *LibraryGroupMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the LibraryGroupMutation builder.
+func (m *LibraryGroupMutation) Where(ps ...predicate.LibraryGroup) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LibraryGroupMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LibraryGroupMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LibraryGroup, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LibraryGroupMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LibraryGroupMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LibraryGroup).
+func (m *LibraryGroupMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LibraryGroupMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.name != nil {
+		fields = append(fields, librarygroup.FieldName)
+	}
+	if m.name_folded != nil {
+		fields = append(fields, librarygroup.FieldNameFolded)
+	}
+	if m.version != nil {
+		fields = append(fields, librarygroup.FieldVersion)
+	}
+	if m.created_at != nil {
+		fields = append(fields, librarygroup.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, librarygroup.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LibraryGroupMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case librarygroup.FieldName:
+		return m.Name()
+	case librarygroup.FieldNameFolded:
+		return m.NameFolded()
+	case librarygroup.FieldVersion:
+		return m.Version()
+	case librarygroup.FieldCreatedAt:
+		return m.CreatedAt()
+	case librarygroup.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LibraryGroupMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case librarygroup.FieldName:
+		return m.OldName(ctx)
+	case librarygroup.FieldNameFolded:
+		return m.OldNameFolded(ctx)
+	case librarygroup.FieldVersion:
+		return m.OldVersion(ctx)
+	case librarygroup.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case librarygroup.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown LibraryGroup field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LibraryGroupMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case librarygroup.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case librarygroup.FieldNameFolded:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNameFolded(v)
+		return nil
+	case librarygroup.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case librarygroup.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case librarygroup.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryGroup field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LibraryGroupMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, librarygroup.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LibraryGroupMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case librarygroup.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LibraryGroupMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case librarygroup.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryGroup numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LibraryGroupMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LibraryGroupMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LibraryGroupMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown LibraryGroup nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LibraryGroupMutation) ResetField(name string) error {
+	switch name {
+	case librarygroup.FieldName:
+		m.ResetName()
+		return nil
+	case librarygroup.FieldNameFolded:
+		m.ResetNameFolded()
+		return nil
+	case librarygroup.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case librarygroup.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case librarygroup.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryGroup field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LibraryGroupMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LibraryGroupMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LibraryGroupMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LibraryGroupMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LibraryGroupMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LibraryGroupMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LibraryGroupMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown LibraryGroup unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LibraryGroupMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown LibraryGroup edge %s", name)
+}
+
+// LibraryGroupMemberMutation represents an operation that mutates the LibraryGroupMember nodes in the graph.
+type LibraryGroupMemberMutation struct {
+	config
+	op                   Op
+	typ                  string
+	id                   *int
+	clearedFields        map[string]struct{}
+	library_group        *string
+	clearedlibrary_group bool
+	root_folder          *string
+	clearedroot_folder   bool
+	done                 bool
+	oldValue             func(context.Context) (*LibraryGroupMember, error)
+	predicates           []predicate.LibraryGroupMember
+}
+
+var _ ent.Mutation = (*LibraryGroupMemberMutation)(nil)
+
+// librarygroupmemberOption allows management of the mutation configuration using functional options.
+type librarygroupmemberOption func(*LibraryGroupMemberMutation)
+
+// newLibraryGroupMemberMutation creates new mutation for the LibraryGroupMember entity.
+func newLibraryGroupMemberMutation(c config, op Op, opts ...librarygroupmemberOption) *LibraryGroupMemberMutation {
+	m := &LibraryGroupMemberMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLibraryGroupMember,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLibraryGroupMemberID sets the ID field of the mutation.
+func withLibraryGroupMemberID(id int) librarygroupmemberOption {
+	return func(m *LibraryGroupMemberMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LibraryGroupMember
+		)
+		m.oldValue = func(ctx context.Context) (*LibraryGroupMember, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LibraryGroupMember.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLibraryGroupMember sets the old LibraryGroupMember of the mutation.
+func withLibraryGroupMember(node *LibraryGroupMember) librarygroupmemberOption {
+	return func(m *LibraryGroupMemberMutation) {
+		m.oldValue = func(context.Context) (*LibraryGroupMember, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LibraryGroupMemberMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LibraryGroupMemberMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LibraryGroupMemberMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LibraryGroupMemberMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LibraryGroupMember.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetLibraryGroupID sets the "library_group_id" field.
+func (m *LibraryGroupMemberMutation) SetLibraryGroupID(s string) {
+	m.library_group = &s
+}
+
+// LibraryGroupID returns the value of the "library_group_id" field in the mutation.
+func (m *LibraryGroupMemberMutation) LibraryGroupID() (r string, exists bool) {
+	v := m.library_group
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLibraryGroupID returns the old "library_group_id" field's value of the LibraryGroupMember entity.
+// If the LibraryGroupMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryGroupMemberMutation) OldLibraryGroupID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLibraryGroupID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLibraryGroupID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLibraryGroupID: %w", err)
+	}
+	return oldValue.LibraryGroupID, nil
+}
+
+// ResetLibraryGroupID resets all changes to the "library_group_id" field.
+func (m *LibraryGroupMemberMutation) ResetLibraryGroupID() {
+	m.library_group = nil
+}
+
+// SetRootFolderID sets the "root_folder_id" field.
+func (m *LibraryGroupMemberMutation) SetRootFolderID(s string) {
+	m.root_folder = &s
+}
+
+// RootFolderID returns the value of the "root_folder_id" field in the mutation.
+func (m *LibraryGroupMemberMutation) RootFolderID() (r string, exists bool) {
+	v := m.root_folder
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootFolderID returns the old "root_folder_id" field's value of the LibraryGroupMember entity.
+// If the LibraryGroupMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryGroupMemberMutation) OldRootFolderID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootFolderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootFolderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootFolderID: %w", err)
+	}
+	return oldValue.RootFolderID, nil
+}
+
+// ResetRootFolderID resets all changes to the "root_folder_id" field.
+func (m *LibraryGroupMemberMutation) ResetRootFolderID() {
+	m.root_folder = nil
+}
+
+// ClearLibraryGroup clears the "library_group" edge to the LibraryGroup entity.
+func (m *LibraryGroupMemberMutation) ClearLibraryGroup() {
+	m.clearedlibrary_group = true
+	m.clearedFields[librarygroupmember.FieldLibraryGroupID] = struct{}{}
+}
+
+// LibraryGroupCleared reports if the "library_group" edge to the LibraryGroup entity was cleared.
+func (m *LibraryGroupMemberMutation) LibraryGroupCleared() bool {
+	return m.clearedlibrary_group
+}
+
+// LibraryGroupIDs returns the "library_group" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// LibraryGroupID instead. It exists only for internal usage by the builders.
+func (m *LibraryGroupMemberMutation) LibraryGroupIDs() (ids []string) {
+	if id := m.library_group; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetLibraryGroup resets all changes to the "library_group" edge.
+func (m *LibraryGroupMemberMutation) ResetLibraryGroup() {
+	m.library_group = nil
+	m.clearedlibrary_group = false
+}
+
+// ClearRootFolder clears the "root_folder" edge to the RootFolder entity.
+func (m *LibraryGroupMemberMutation) ClearRootFolder() {
+	m.clearedroot_folder = true
+	m.clearedFields[librarygroupmember.FieldRootFolderID] = struct{}{}
+}
+
+// RootFolderCleared reports if the "root_folder" edge to the RootFolder entity was cleared.
+func (m *LibraryGroupMemberMutation) RootFolderCleared() bool {
+	return m.clearedroot_folder
+}
+
+// RootFolderIDs returns the "root_folder" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// RootFolderID instead. It exists only for internal usage by the builders.
+func (m *LibraryGroupMemberMutation) RootFolderIDs() (ids []string) {
+	if id := m.root_folder; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRootFolder resets all changes to the "root_folder" edge.
+func (m *LibraryGroupMemberMutation) ResetRootFolder() {
+	m.root_folder = nil
+	m.clearedroot_folder = false
+}
+
+// Where appends a list predicates to the LibraryGroupMemberMutation builder.
+func (m *LibraryGroupMemberMutation) Where(ps ...predicate.LibraryGroupMember) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LibraryGroupMemberMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LibraryGroupMemberMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LibraryGroupMember, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LibraryGroupMemberMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LibraryGroupMemberMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LibraryGroupMember).
+func (m *LibraryGroupMemberMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LibraryGroupMemberMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.library_group != nil {
+		fields = append(fields, librarygroupmember.FieldLibraryGroupID)
+	}
+	if m.root_folder != nil {
+		fields = append(fields, librarygroupmember.FieldRootFolderID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LibraryGroupMemberMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case librarygroupmember.FieldLibraryGroupID:
+		return m.LibraryGroupID()
+	case librarygroupmember.FieldRootFolderID:
+		return m.RootFolderID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LibraryGroupMemberMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case librarygroupmember.FieldLibraryGroupID:
+		return m.OldLibraryGroupID(ctx)
+	case librarygroupmember.FieldRootFolderID:
+		return m.OldRootFolderID(ctx)
+	}
+	return nil, fmt.Errorf("unknown LibraryGroupMember field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LibraryGroupMemberMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case librarygroupmember.FieldLibraryGroupID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLibraryGroupID(v)
+		return nil
+	case librarygroupmember.FieldRootFolderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootFolderID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryGroupMember field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LibraryGroupMemberMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LibraryGroupMemberMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LibraryGroupMemberMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown LibraryGroupMember numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LibraryGroupMemberMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LibraryGroupMemberMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LibraryGroupMemberMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown LibraryGroupMember nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LibraryGroupMemberMutation) ResetField(name string) error {
+	switch name {
+	case librarygroupmember.FieldLibraryGroupID:
+		m.ResetLibraryGroupID()
+		return nil
+	case librarygroupmember.FieldRootFolderID:
+		m.ResetRootFolderID()
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryGroupMember field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LibraryGroupMemberMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.library_group != nil {
+		edges = append(edges, librarygroupmember.EdgeLibraryGroup)
+	}
+	if m.root_folder != nil {
+		edges = append(edges, librarygroupmember.EdgeRootFolder)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LibraryGroupMemberMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case librarygroupmember.EdgeLibraryGroup:
+		if id := m.library_group; id != nil {
+			return []ent.Value{*id}
+		}
+	case librarygroupmember.EdgeRootFolder:
+		if id := m.root_folder; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LibraryGroupMemberMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LibraryGroupMemberMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LibraryGroupMemberMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedlibrary_group {
+		edges = append(edges, librarygroupmember.EdgeLibraryGroup)
+	}
+	if m.clearedroot_folder {
+		edges = append(edges, librarygroupmember.EdgeRootFolder)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LibraryGroupMemberMutation) EdgeCleared(name string) bool {
+	switch name {
+	case librarygroupmember.EdgeLibraryGroup:
+		return m.clearedlibrary_group
+	case librarygroupmember.EdgeRootFolder:
+		return m.clearedroot_folder
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LibraryGroupMemberMutation) ClearEdge(name string) error {
+	switch name {
+	case librarygroupmember.EdgeLibraryGroup:
+		m.ClearLibraryGroup()
+		return nil
+	case librarygroupmember.EdgeRootFolder:
+		m.ClearRootFolder()
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryGroupMember unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LibraryGroupMemberMutation) ResetEdge(name string) error {
+	switch name {
+	case librarygroupmember.EdgeLibraryGroup:
+		m.ResetLibraryGroup()
+		return nil
+	case librarygroupmember.EdgeRootFolder:
+		m.ResetRootFolder()
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryGroupMember edge %s", name)
+}
+
 // LoginChallengeMutation represents an operation that mutates the LoginChallenge nodes in the graph.
 type LoginChallengeMutation struct {
 	config
@@ -16417,6 +17487,877 @@ func (m *OperationMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *OperationMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Operation edge %s", name)
+}
+
+// RoleAssignmentMutation represents an operation that mutates the RoleAssignment nodes in the graph.
+type RoleAssignmentMutation struct {
+	config
+	op                   Op
+	typ                  string
+	id                   *int
+	user_id              *string
+	role                 *roleassignment.Role
+	source               *roleassignment.Source
+	kinds                *[]string
+	appendkinds          []string
+	adult                *bool
+	library_groups       *[]string
+	appendlibrary_groups []string
+	ownership            *roleassignment.Ownership
+	created_by           *string
+	created_at           *time.Time
+	clearedFields        map[string]struct{}
+	done                 bool
+	oldValue             func(context.Context) (*RoleAssignment, error)
+	predicates           []predicate.RoleAssignment
+}
+
+var _ ent.Mutation = (*RoleAssignmentMutation)(nil)
+
+// roleassignmentOption allows management of the mutation configuration using functional options.
+type roleassignmentOption func(*RoleAssignmentMutation)
+
+// newRoleAssignmentMutation creates new mutation for the RoleAssignment entity.
+func newRoleAssignmentMutation(c config, op Op, opts ...roleassignmentOption) *RoleAssignmentMutation {
+	m := &RoleAssignmentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRoleAssignment,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRoleAssignmentID sets the ID field of the mutation.
+func withRoleAssignmentID(id int) roleassignmentOption {
+	return func(m *RoleAssignmentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RoleAssignment
+		)
+		m.oldValue = func(ctx context.Context) (*RoleAssignment, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RoleAssignment.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRoleAssignment sets the old RoleAssignment of the mutation.
+func withRoleAssignment(node *RoleAssignment) roleassignmentOption {
+	return func(m *RoleAssignmentMutation) {
+		m.oldValue = func(context.Context) (*RoleAssignment, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RoleAssignmentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RoleAssignmentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RoleAssignmentMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RoleAssignmentMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RoleAssignment.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *RoleAssignmentMutation) SetUserID(s string) {
+	m.user_id = &s
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *RoleAssignmentMutation) UserID() (r string, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *RoleAssignmentMutation) ResetUserID() {
+	m.user_id = nil
+}
+
+// SetRole sets the "role" field.
+func (m *RoleAssignmentMutation) SetRole(r roleassignment.Role) {
+	m.role = &r
+}
+
+// Role returns the value of the "role" field in the mutation.
+func (m *RoleAssignmentMutation) Role() (r roleassignment.Role, exists bool) {
+	v := m.role
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRole returns the old "role" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldRole(ctx context.Context) (v roleassignment.Role, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRole is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRole requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRole: %w", err)
+	}
+	return oldValue.Role, nil
+}
+
+// ResetRole resets all changes to the "role" field.
+func (m *RoleAssignmentMutation) ResetRole() {
+	m.role = nil
+}
+
+// SetSource sets the "source" field.
+func (m *RoleAssignmentMutation) SetSource(r roleassignment.Source) {
+	m.source = &r
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *RoleAssignmentMutation) Source() (r roleassignment.Source, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldSource(ctx context.Context) (v roleassignment.Source, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *RoleAssignmentMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetKinds sets the "kinds" field.
+func (m *RoleAssignmentMutation) SetKinds(s []string) {
+	m.kinds = &s
+	m.appendkinds = nil
+}
+
+// Kinds returns the value of the "kinds" field in the mutation.
+func (m *RoleAssignmentMutation) Kinds() (r []string, exists bool) {
+	v := m.kinds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKinds returns the old "kinds" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldKinds(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKinds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKinds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKinds: %w", err)
+	}
+	return oldValue.Kinds, nil
+}
+
+// AppendKinds adds s to the "kinds" field.
+func (m *RoleAssignmentMutation) AppendKinds(s []string) {
+	m.appendkinds = append(m.appendkinds, s...)
+}
+
+// AppendedKinds returns the list of values that were appended to the "kinds" field in this mutation.
+func (m *RoleAssignmentMutation) AppendedKinds() ([]string, bool) {
+	if len(m.appendkinds) == 0 {
+		return nil, false
+	}
+	return m.appendkinds, true
+}
+
+// ClearKinds clears the value of the "kinds" field.
+func (m *RoleAssignmentMutation) ClearKinds() {
+	m.kinds = nil
+	m.appendkinds = nil
+	m.clearedFields[roleassignment.FieldKinds] = struct{}{}
+}
+
+// KindsCleared returns if the "kinds" field was cleared in this mutation.
+func (m *RoleAssignmentMutation) KindsCleared() bool {
+	_, ok := m.clearedFields[roleassignment.FieldKinds]
+	return ok
+}
+
+// ResetKinds resets all changes to the "kinds" field.
+func (m *RoleAssignmentMutation) ResetKinds() {
+	m.kinds = nil
+	m.appendkinds = nil
+	delete(m.clearedFields, roleassignment.FieldKinds)
+}
+
+// SetAdult sets the "adult" field.
+func (m *RoleAssignmentMutation) SetAdult(b bool) {
+	m.adult = &b
+}
+
+// Adult returns the value of the "adult" field in the mutation.
+func (m *RoleAssignmentMutation) Adult() (r bool, exists bool) {
+	v := m.adult
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAdult returns the old "adult" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldAdult(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAdult is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAdult requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAdult: %w", err)
+	}
+	return oldValue.Adult, nil
+}
+
+// ResetAdult resets all changes to the "adult" field.
+func (m *RoleAssignmentMutation) ResetAdult() {
+	m.adult = nil
+}
+
+// SetLibraryGroups sets the "library_groups" field.
+func (m *RoleAssignmentMutation) SetLibraryGroups(s []string) {
+	m.library_groups = &s
+	m.appendlibrary_groups = nil
+}
+
+// LibraryGroups returns the value of the "library_groups" field in the mutation.
+func (m *RoleAssignmentMutation) LibraryGroups() (r []string, exists bool) {
+	v := m.library_groups
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLibraryGroups returns the old "library_groups" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldLibraryGroups(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLibraryGroups is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLibraryGroups requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLibraryGroups: %w", err)
+	}
+	return oldValue.LibraryGroups, nil
+}
+
+// AppendLibraryGroups adds s to the "library_groups" field.
+func (m *RoleAssignmentMutation) AppendLibraryGroups(s []string) {
+	m.appendlibrary_groups = append(m.appendlibrary_groups, s...)
+}
+
+// AppendedLibraryGroups returns the list of values that were appended to the "library_groups" field in this mutation.
+func (m *RoleAssignmentMutation) AppendedLibraryGroups() ([]string, bool) {
+	if len(m.appendlibrary_groups) == 0 {
+		return nil, false
+	}
+	return m.appendlibrary_groups, true
+}
+
+// ClearLibraryGroups clears the value of the "library_groups" field.
+func (m *RoleAssignmentMutation) ClearLibraryGroups() {
+	m.library_groups = nil
+	m.appendlibrary_groups = nil
+	m.clearedFields[roleassignment.FieldLibraryGroups] = struct{}{}
+}
+
+// LibraryGroupsCleared returns if the "library_groups" field was cleared in this mutation.
+func (m *RoleAssignmentMutation) LibraryGroupsCleared() bool {
+	_, ok := m.clearedFields[roleassignment.FieldLibraryGroups]
+	return ok
+}
+
+// ResetLibraryGroups resets all changes to the "library_groups" field.
+func (m *RoleAssignmentMutation) ResetLibraryGroups() {
+	m.library_groups = nil
+	m.appendlibrary_groups = nil
+	delete(m.clearedFields, roleassignment.FieldLibraryGroups)
+}
+
+// SetOwnership sets the "ownership" field.
+func (m *RoleAssignmentMutation) SetOwnership(r roleassignment.Ownership) {
+	m.ownership = &r
+}
+
+// Ownership returns the value of the "ownership" field in the mutation.
+func (m *RoleAssignmentMutation) Ownership() (r roleassignment.Ownership, exists bool) {
+	v := m.ownership
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnership returns the old "ownership" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldOwnership(ctx context.Context) (v *roleassignment.Ownership, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnership is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnership requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnership: %w", err)
+	}
+	return oldValue.Ownership, nil
+}
+
+// ClearOwnership clears the value of the "ownership" field.
+func (m *RoleAssignmentMutation) ClearOwnership() {
+	m.ownership = nil
+	m.clearedFields[roleassignment.FieldOwnership] = struct{}{}
+}
+
+// OwnershipCleared returns if the "ownership" field was cleared in this mutation.
+func (m *RoleAssignmentMutation) OwnershipCleared() bool {
+	_, ok := m.clearedFields[roleassignment.FieldOwnership]
+	return ok
+}
+
+// ResetOwnership resets all changes to the "ownership" field.
+func (m *RoleAssignmentMutation) ResetOwnership() {
+	m.ownership = nil
+	delete(m.clearedFields, roleassignment.FieldOwnership)
+}
+
+// SetCreatedBy sets the "created_by" field.
+func (m *RoleAssignmentMutation) SetCreatedBy(s string) {
+	m.created_by = &s
+}
+
+// CreatedBy returns the value of the "created_by" field in the mutation.
+func (m *RoleAssignmentMutation) CreatedBy() (r string, exists bool) {
+	v := m.created_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedBy returns the old "created_by" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldCreatedBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedBy: %w", err)
+	}
+	return oldValue.CreatedBy, nil
+}
+
+// ClearCreatedBy clears the value of the "created_by" field.
+func (m *RoleAssignmentMutation) ClearCreatedBy() {
+	m.created_by = nil
+	m.clearedFields[roleassignment.FieldCreatedBy] = struct{}{}
+}
+
+// CreatedByCleared returns if the "created_by" field was cleared in this mutation.
+func (m *RoleAssignmentMutation) CreatedByCleared() bool {
+	_, ok := m.clearedFields[roleassignment.FieldCreatedBy]
+	return ok
+}
+
+// ResetCreatedBy resets all changes to the "created_by" field.
+func (m *RoleAssignmentMutation) ResetCreatedBy() {
+	m.created_by = nil
+	delete(m.clearedFields, roleassignment.FieldCreatedBy)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *RoleAssignmentMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *RoleAssignmentMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the RoleAssignment entity.
+// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleAssignmentMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *RoleAssignmentMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the RoleAssignmentMutation builder.
+func (m *RoleAssignmentMutation) Where(ps ...predicate.RoleAssignment) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RoleAssignmentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RoleAssignmentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RoleAssignment, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RoleAssignmentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RoleAssignmentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RoleAssignment).
+func (m *RoleAssignmentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RoleAssignmentMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.user_id != nil {
+		fields = append(fields, roleassignment.FieldUserID)
+	}
+	if m.role != nil {
+		fields = append(fields, roleassignment.FieldRole)
+	}
+	if m.source != nil {
+		fields = append(fields, roleassignment.FieldSource)
+	}
+	if m.kinds != nil {
+		fields = append(fields, roleassignment.FieldKinds)
+	}
+	if m.adult != nil {
+		fields = append(fields, roleassignment.FieldAdult)
+	}
+	if m.library_groups != nil {
+		fields = append(fields, roleassignment.FieldLibraryGroups)
+	}
+	if m.ownership != nil {
+		fields = append(fields, roleassignment.FieldOwnership)
+	}
+	if m.created_by != nil {
+		fields = append(fields, roleassignment.FieldCreatedBy)
+	}
+	if m.created_at != nil {
+		fields = append(fields, roleassignment.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RoleAssignmentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case roleassignment.FieldUserID:
+		return m.UserID()
+	case roleassignment.FieldRole:
+		return m.Role()
+	case roleassignment.FieldSource:
+		return m.Source()
+	case roleassignment.FieldKinds:
+		return m.Kinds()
+	case roleassignment.FieldAdult:
+		return m.Adult()
+	case roleassignment.FieldLibraryGroups:
+		return m.LibraryGroups()
+	case roleassignment.FieldOwnership:
+		return m.Ownership()
+	case roleassignment.FieldCreatedBy:
+		return m.CreatedBy()
+	case roleassignment.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RoleAssignmentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case roleassignment.FieldUserID:
+		return m.OldUserID(ctx)
+	case roleassignment.FieldRole:
+		return m.OldRole(ctx)
+	case roleassignment.FieldSource:
+		return m.OldSource(ctx)
+	case roleassignment.FieldKinds:
+		return m.OldKinds(ctx)
+	case roleassignment.FieldAdult:
+		return m.OldAdult(ctx)
+	case roleassignment.FieldLibraryGroups:
+		return m.OldLibraryGroups(ctx)
+	case roleassignment.FieldOwnership:
+		return m.OldOwnership(ctx)
+	case roleassignment.FieldCreatedBy:
+		return m.OldCreatedBy(ctx)
+	case roleassignment.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown RoleAssignment field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RoleAssignmentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case roleassignment.FieldUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case roleassignment.FieldRole:
+		v, ok := value.(roleassignment.Role)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRole(v)
+		return nil
+	case roleassignment.FieldSource:
+		v, ok := value.(roleassignment.Source)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case roleassignment.FieldKinds:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKinds(v)
+		return nil
+	case roleassignment.FieldAdult:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAdult(v)
+		return nil
+	case roleassignment.FieldLibraryGroups:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLibraryGroups(v)
+		return nil
+	case roleassignment.FieldOwnership:
+		v, ok := value.(roleassignment.Ownership)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnership(v)
+		return nil
+	case roleassignment.FieldCreatedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedBy(v)
+		return nil
+	case roleassignment.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RoleAssignment field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RoleAssignmentMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RoleAssignmentMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RoleAssignmentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown RoleAssignment numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RoleAssignmentMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(roleassignment.FieldKinds) {
+		fields = append(fields, roleassignment.FieldKinds)
+	}
+	if m.FieldCleared(roleassignment.FieldLibraryGroups) {
+		fields = append(fields, roleassignment.FieldLibraryGroups)
+	}
+	if m.FieldCleared(roleassignment.FieldOwnership) {
+		fields = append(fields, roleassignment.FieldOwnership)
+	}
+	if m.FieldCleared(roleassignment.FieldCreatedBy) {
+		fields = append(fields, roleassignment.FieldCreatedBy)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RoleAssignmentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RoleAssignmentMutation) ClearField(name string) error {
+	switch name {
+	case roleassignment.FieldKinds:
+		m.ClearKinds()
+		return nil
+	case roleassignment.FieldLibraryGroups:
+		m.ClearLibraryGroups()
+		return nil
+	case roleassignment.FieldOwnership:
+		m.ClearOwnership()
+		return nil
+	case roleassignment.FieldCreatedBy:
+		m.ClearCreatedBy()
+		return nil
+	}
+	return fmt.Errorf("unknown RoleAssignment nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RoleAssignmentMutation) ResetField(name string) error {
+	switch name {
+	case roleassignment.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case roleassignment.FieldRole:
+		m.ResetRole()
+		return nil
+	case roleassignment.FieldSource:
+		m.ResetSource()
+		return nil
+	case roleassignment.FieldKinds:
+		m.ResetKinds()
+		return nil
+	case roleassignment.FieldAdult:
+		m.ResetAdult()
+		return nil
+	case roleassignment.FieldLibraryGroups:
+		m.ResetLibraryGroups()
+		return nil
+	case roleassignment.FieldOwnership:
+		m.ResetOwnership()
+		return nil
+	case roleassignment.FieldCreatedBy:
+		m.ResetCreatedBy()
+		return nil
+	case roleassignment.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown RoleAssignment field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RoleAssignmentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RoleAssignmentMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RoleAssignmentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RoleAssignmentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RoleAssignmentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RoleAssignmentMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RoleAssignmentMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown RoleAssignment unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RoleAssignmentMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown RoleAssignment edge %s", name)
 }
 
 // RootFolderMutation represents an operation that mutates the RootFolder nodes in the graph.

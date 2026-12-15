@@ -192,6 +192,16 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 				if json.Unmarshal(event.Data, &target) != nil || target.UserID != info.principal.UserID {
 					continue
 				}
+			} else if scoped, ok := s.backend.(EventScope); ok {
+				// Events about rows outside the principal's scope are not
+				// delivered (IAM-064).
+				visible, err := scoped.EventVisible(s.ctx, info.principal, event)
+				if err != nil {
+					return nil
+				}
+				if !visible {
+					continue
+				}
 			}
 			var payload bytes.Buffer
 			if err := json.Compact(&payload, event.Data); err != nil {

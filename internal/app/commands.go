@@ -36,9 +36,20 @@ type workArgs struct {
 
 func (workArgs) Kind() string { return "first_live" }
 
+// Execute runs a workflow operation. Operations on movies check the
+// operation's permission against the movie's scope (IAM-060); a denial that
+// a transaction raised is recorded after it rolled back.
 func (app *App) Execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
+	reply, err := app.execute(ctx, call)
+	if err != nil {
+		return httpapi.Reply{}, app.recordScopeDenied(ctx, err)
+	}
+	return reply, nil
+}
+
+func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	switch call.Operation {
 	case "getMeta":
 		return response(200, map[string]any{
@@ -122,6 +133,18 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 		}
 		return httpapi.Reply{}, problem(503, "provider_unavailable", "The fixture metadata provider is unavailable")
 	}
+	// The monitored movie imports into the default movie root (IAM-064).
+	target := httpapi.Target{Kind: httpapi.KindMovie}
+	if root, err := defaultMovieRoot(ctx, tx.Catalog); err == nil {
+		if target, err = rootTarget(ctx, tx.Catalog, root.ID); err != nil {
+			return httpapi.Reply{}, err
+		}
+	} else if !ent.IsNotFound(err) {
+		return httpapi.Reply{}, err
+	}
+	if err := authorizeTarget(ctx, "library:create", target); err != nil {
+		return httpapi.Reply{}, err
+	}
 	prior, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
 	if err == nil {
 		if prior.MetadataID != input.ID {
@@ -151,6 +174,9 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
 	}
+	if err := authorizeMovie(ctx, tx.Catalog, "library:execute:search", item); err != nil {
+		return httpapi.Reply{}, err
+	}
 	if item.SlotPath != "" {
 		return httpapi.Reply{}, adoptedReadOnly()
 	}
@@ -175,6 +201,9 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	item, err := tx.Catalog.Movie.Get(ctx, search.MovieID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
+	}
+	if err := authorizeMovie(ctx, tx.Catalog, "library:execute:grab", item); err != nil {
+		return httpapi.Reply{}, err
 	}
 	if item.SlotPath != "" {
 		return httpapi.Reply{}, adoptedReadOnly()
@@ -223,6 +252,9 @@ func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error
 	movie, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Monitor the movie before reindexing")
+	}
+	if err := authorizeMovie(ctx, tx.Catalog, "library:execute:import", movie); err != nil {
+		return httpapi.Reply{}, err
 	}
 	job, err := app.enqueue(ctx, tx, workArgs{Action: "reindex", MovieID: movie.ID, Target: strconv.Itoa(movie.ID), Owner: app.server.OwnerName}, 0)
 	if err != nil {
@@ -370,8 +402,21 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	return response(200, jobBody(job))
 }
 
+// listItems lists the movies in the caller's library:read scope; the
+// cursor pages that filtered list (IAM-060).
 func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	movies, err := app.store.Catalog.Movie.Query().Order(ent.Asc("id")).All(ctx)
+	filter, none, err := movieScopeFilter(ctx, app.store.Catalog, httpapi.ScopeFilter(requestPrincipal(ctx), "library:read"))
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	query := app.store.Catalog.Movie.Query()
+	if filter != nil {
+		query.Where(filter)
+	}
+	var movies []*ent.Movie
+	if !none {
+		movies, err = query.Order(ent.Asc("id")).All(ctx)
+	}
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -398,8 +443,14 @@ func itemBody(movie *ent.Movie, files []*ent.MediaFile) map[string]any {
 	return map[string]any{"id": strconv.Itoa(movie.ID), "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.SlotPath == "", "files": paths}
 }
 
+// listDownloads lists downloads when movies are in the caller's
+// activity:read scope; activity is scoped by media kind only (IAM-062).
 func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	rows, err := app.store.Catalog.Download.Query().Order(ent.Asc("id")).All(ctx)
+	var rows []*ent.Download
+	var err error
+	if all, _ := httpapi.ScopeFilter(requestPrincipal(ctx), "activity:read").LibraryGroups(httpapi.KindMovie); all {
+		rows, err = app.store.Catalog.Download.Query().Order(ent.Asc("id")).All(ctx)
+	}
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -424,6 +475,13 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	search, err := app.store.Catalog.Search.Get(ctx, call.SearchID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
+	}
+	item, err := app.store.Catalog.Movie.Get(ctx, search.MovieID)
+	if err != nil {
+		return httpapi.Reply{}, notFound(err, "Search not found")
+	}
+	if err := authorizeMovie(ctx, app.store.Catalog, "library:execute:search", item); err != nil {
+		return httpapi.Reply{}, err
 	}
 	if time.Since(search.CreatedAt) > time.Hour {
 		return httpapi.Reply{}, problem(422, "search_expired", "Search results have expired")

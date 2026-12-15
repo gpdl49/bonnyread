@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -47,10 +48,23 @@ func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) 
 		RootId string `json:"rootId"`
 	}
 	result.Issues = []issue{}
+	// Only roots whose movies are in the caller's library:read scope are
+	// reported (IAM-064).
+	all, roots, err := rootsInScope(ctx, app.store.Catalog, httpapi.ScopeFilter(requestPrincipal(ctx), "library:read"))
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	visible := func(root string) bool { return all || slices.Contains(roots, root) }
 	for _, item := range scan.Issues {
+		if !visible(item.RootID) {
+			continue
+		}
 		result.Issues = append(result.Issues, issue{Code: item.Code, Path: item.Path, RootId: item.RootID})
 	}
 	for _, item := range scan.Candidates {
+		if !visible(item.RootID) {
+			continue
+		}
 		if adoptedPaths[item.RootID+"/"+item.Path] {
 			continue
 		}
@@ -125,6 +139,19 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 		return httpapi.Reply{}, staleAdoption()
 	}
 	candidate := scan.Candidates[index]
+	target, err := rootTarget(ctx, app.store.Catalog, candidate.RootID)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	// A candidate in a root outside the caller's scope is reported like an
+	// unknown one.
+	if err := authorizeTarget(ctx, "library:create", target); err != nil {
+		var p *httpapi.Problem
+		if errors.As(err, &p) && p.Status == 404 {
+			return httpapi.Reply{}, staleAdoption()
+		}
+		return httpapi.Reply{}, err
+	}
 	metadataID, aliases, err := adoptionIdentity(input, title, candidate)
 	if err != nil {
 		return httpapi.Reply{}, err

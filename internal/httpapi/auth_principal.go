@@ -22,8 +22,13 @@ type Principal struct {
 	Username string
 	Kind     string // human | service
 	Role     string
-	// Grants are the user's effective permission grants; "*" grants all.
+	// Grants are the user's effective permission grants, the union over
+	// Assignments regardless of scope; "*" grants all. The route authoriser
+	// checks them; Authorize and ScopeFilter apply each assignment's scope.
 	Grants []string
+	// Assignments are the user's role assignments with their scopes
+	// (IAM-063). Nil means Grants apply unscoped.
+	Assignments []Assignment
 	// Cap narrows Grants for API keys (IAM-054); nil means no cap.
 	Cap            []string
 	CredentialKind CredentialKind
@@ -37,8 +42,9 @@ type Principal struct {
 func (p Principal) Authenticated() bool { return p.UserID != "" }
 
 // Can reports whether the principal holds permission perm, a
-// resource:action[:facet] string. It is the single permission check used by
-// the route authoriser and by backend rules that depend on a permission.
+// resource:action[:facet] string, in at least one scope. The route
+// authoriser uses it before the target is known; operations on scoped rows
+// then call Authorize or ScopeFilter.
 func (p Principal) Can(perm string) bool {
 	return Allows(p.Grants, perm) && (p.Cap == nil || Allows(p.Cap, perm))
 }

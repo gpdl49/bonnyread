@@ -143,9 +143,12 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if principal, err := app.Authenticate(ctx, httpapi.CredentialSession, login.Token); err != nil || !principal.Authenticated() {
+	principal, err := app.Authenticate(ctx, httpapi.CredentialSession, login.Token)
+	if err != nil || !principal.Authenticated() {
 		t.Fatalf("session=%+v, %v", principal, err)
 	}
+	// Operations run as the Owner's request principal (IAM-060).
+	ctx = httpapi.WithPrincipal(ctx, principal)
 	grabbed := exec(httpapi.Call{Operation: "monitorMovie", MetadataID: "fixture:lantern-harbor"}, 201)
 	var movie struct{ ID string }
 	if err := json.Unmarshal(grabbed.Body, &movie); err != nil {
