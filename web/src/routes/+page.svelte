@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
+  import Backups from '$lib/backups/Backups.svelte';
   import HealthPanel from '$lib/health/HealthPanel.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import EnrolmentRequired from '$lib/security/EnrolmentRequired.svelte';
@@ -135,6 +136,7 @@
         <a href="#activity">Activity</a>
         <a href="#adoption">Adoption</a>
         <a href="#settings-preview">Settings preview</a>
+        {#if can(security.principal, 'system:manage')}<a href="#backups">Backups</a>{/if}
         {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a>{/if}
         <a href="#files">Library files</a>
         <a href="#jobs">Jobs</a>
@@ -391,6 +393,7 @@
           </section>
 
           {#if can(security.principal, 'indexer:read')}<Indexers principal={security.principal} />{/if}
+          {#if can(security.principal, 'system:manage')}<Backups />{/if}
           <section id="settings-preview" class="panel" aria-labelledby="settings-preview-title">
             <header class="panel-head">
               <h2 id="settings-preview-title">Settings preview</h2>
