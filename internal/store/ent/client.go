@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
@@ -54,6 +55,8 @@ type Client struct {
 	Event *EventClient
 	// ExtraFile is the client for interacting with the ExtraFile builders.
 	ExtraFile *ExtraFileClient
+	// HealthIssue is the client for interacting with the HealthIssue builders.
+	HealthIssue *HealthIssueClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
 	// MediaFile is the client for interacting with the MediaFile builders.
@@ -100,6 +103,7 @@ func (c *Client) init() {
 	c.Download = NewDownloadClient(c.config)
 	c.Event = NewEventClient(c.config)
 	c.ExtraFile = NewExtraFileClient(c.config)
+	c.HealthIssue = NewHealthIssueClient(c.config)
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
 	c.Movie = NewMovieClient(c.config)
@@ -212,6 +216,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Download:            NewDownloadClient(cfg),
 		Event:               NewEventClient(cfg),
 		ExtraFile:           NewExtraFileClient(cfg),
+		HealthIssue:         NewHealthIssueClient(cfg),
 		LoginChallenge:      NewLoginChallengeClient(cfg),
 		MediaFile:           NewMediaFileClient(cfg),
 		Movie:               NewMovieClient(cfg),
@@ -251,6 +256,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Download:            NewDownloadClient(cfg),
 		Event:               NewEventClient(cfg),
 		ExtraFile:           NewExtraFileClient(cfg),
+		HealthIssue:         NewHealthIssueClient(cfg),
 		LoginChallenge:      NewLoginChallengeClient(cfg),
 		MediaFile:           NewMediaFileClient(cfg),
 		Movie:               NewMovieClient(cfg),
@@ -295,10 +301,10 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIKey, c.AuditEvent, c.Download, c.Event, c.ExtraFile, c.LoginChallenge,
-		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme, c.Operation,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.Server, c.Session, c.Subject,
-		c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.APIKey, c.AuditEvent, c.Download, c.Event, c.ExtraFile, c.HealthIssue,
+		c.LoginChallenge, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
+		c.Operation, c.RootFolder, c.RootFolderBootstrap, c.Search, c.Server,
+		c.Session, c.Subject, c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -308,10 +314,10 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIKey, c.AuditEvent, c.Download, c.Event, c.ExtraFile, c.LoginChallenge,
-		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme, c.Operation,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.Server, c.Session, c.Subject,
-		c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.APIKey, c.AuditEvent, c.Download, c.Event, c.ExtraFile, c.HealthIssue,
+		c.LoginChallenge, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
+		c.Operation, c.RootFolder, c.RootFolderBootstrap, c.Search, c.Server,
+		c.Session, c.Subject, c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -330,6 +336,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Event.mutate(ctx, m)
 	case *ExtraFileMutation:
 		return c.ExtraFile.mutate(ctx, m)
+	case *HealthIssueMutation:
+		return c.HealthIssue.mutate(ctx, m)
 	case *LoginChallengeMutation:
 		return c.LoginChallenge.mutate(ctx, m)
 	case *MediaFileMutation:
@@ -1027,6 +1035,139 @@ func (c *ExtraFileClient) mutate(ctx context.Context, m *ExtraFileMutation) (Val
 		return (&ExtraFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ExtraFile mutation op: %q", m.Op())
+	}
+}
+
+// HealthIssueClient is a client for the HealthIssue schema.
+type HealthIssueClient struct {
+	config
+}
+
+// NewHealthIssueClient returns a client for the HealthIssue from the given config.
+func NewHealthIssueClient(c config) *HealthIssueClient {
+	return &HealthIssueClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `healthissue.Hooks(f(g(h())))`.
+func (c *HealthIssueClient) Use(hooks ...Hook) {
+	c.hooks.HealthIssue = append(c.hooks.HealthIssue, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `healthissue.Intercept(f(g(h())))`.
+func (c *HealthIssueClient) Intercept(interceptors ...Interceptor) {
+	c.inters.HealthIssue = append(c.inters.HealthIssue, interceptors...)
+}
+
+// Create returns a builder for creating a HealthIssue entity.
+func (c *HealthIssueClient) Create() *HealthIssueCreate {
+	mutation := newHealthIssueMutation(c.config, OpCreate)
+	return &HealthIssueCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of HealthIssue entities.
+func (c *HealthIssueClient) CreateBulk(builders ...*HealthIssueCreate) *HealthIssueCreateBulk {
+	return &HealthIssueCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *HealthIssueClient) MapCreateBulk(slice any, setFunc func(*HealthIssueCreate, int)) *HealthIssueCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &HealthIssueCreateBulk{err: fmt.Errorf("calling to HealthIssueClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*HealthIssueCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &HealthIssueCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for HealthIssue.
+func (c *HealthIssueClient) Update() *HealthIssueUpdate {
+	mutation := newHealthIssueMutation(c.config, OpUpdate)
+	return &HealthIssueUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *HealthIssueClient) UpdateOne(_m *HealthIssue) *HealthIssueUpdateOne {
+	mutation := newHealthIssueMutation(c.config, OpUpdateOne, withHealthIssue(_m))
+	return &HealthIssueUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *HealthIssueClient) UpdateOneID(id int) *HealthIssueUpdateOne {
+	mutation := newHealthIssueMutation(c.config, OpUpdateOne, withHealthIssueID(id))
+	return &HealthIssueUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for HealthIssue.
+func (c *HealthIssueClient) Delete() *HealthIssueDelete {
+	mutation := newHealthIssueMutation(c.config, OpDelete)
+	return &HealthIssueDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *HealthIssueClient) DeleteOne(_m *HealthIssue) *HealthIssueDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *HealthIssueClient) DeleteOneID(id int) *HealthIssueDeleteOne {
+	builder := c.Delete().Where(healthissue.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &HealthIssueDeleteOne{builder}
+}
+
+// Query returns a query builder for HealthIssue.
+func (c *HealthIssueClient) Query() *HealthIssueQuery {
+	return &HealthIssueQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeHealthIssue},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a HealthIssue entity by its id.
+func (c *HealthIssueClient) Get(ctx context.Context, id int) (*HealthIssue, error) {
+	return c.Query().Where(healthissue.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *HealthIssueClient) GetX(ctx context.Context, id int) *HealthIssue {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *HealthIssueClient) Hooks() []Hook {
+	return c.hooks.HealthIssue
+}
+
+// Interceptors returns the client interceptors.
+func (c *HealthIssueClient) Interceptors() []Interceptor {
+	return c.inters.HealthIssue
+}
+
+func (c *HealthIssueClient) mutate(ctx context.Context, m *HealthIssueMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&HealthIssueCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&HealthIssueUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&HealthIssueUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&HealthIssueDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown HealthIssue mutation op: %q", m.Op())
 	}
 }
 
@@ -3044,14 +3185,14 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIKey, AuditEvent, Download, Event, ExtraFile, LoginChallenge, MediaFile,
-		Movie, NamingAssignment, NamingScheme, Operation, RootFolder,
+		APIKey, AuditEvent, Download, Event, ExtraFile, HealthIssue, LoginChallenge,
+		MediaFile, Movie, NamingAssignment, NamingScheme, Operation, RootFolder,
 		RootFolderBootstrap, Search, Server, Session, Subject, TotpRecoveryCode,
 		TotpSecret, User []ent.Hook
 	}
 	inters struct {
-		APIKey, AuditEvent, Download, Event, ExtraFile, LoginChallenge, MediaFile,
-		Movie, NamingAssignment, NamingScheme, Operation, RootFolder,
+		APIKey, AuditEvent, Download, Event, ExtraFile, HealthIssue, LoginChallenge,
+		MediaFile, Movie, NamingAssignment, NamingScheme, Operation, RootFolder,
 		RootFolderBootstrap, Search, Server, Session, Subject, TotpRecoveryCode,
 		TotpSecret, User []ent.Interceptor
 	}

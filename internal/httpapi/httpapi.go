@@ -127,12 +127,20 @@ func (m *contractMux) HandleFunc(pattern string, handler func(http.ResponseWrite
 		return
 	}
 	route := &routers.Route{Spec: m.spec, Path: path, PathItem: item, Method: method, Operation: item.GetOperation(method)}
+	if _, err := operationPermission(route.Operation); err != nil {
+		m.err = errors.Join(m.err, err)
+		return
+	}
 	m.ServeMux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		m.validate(w, r, route, handler)
 	})
 }
 
 func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers.Route, next http.HandlerFunc) {
+	raw := w
+	recorder := &statusRecorder{ResponseWriter: w}
+	defer observe(recorder, r, route, time.Now())
+	w = recorder
 	if r.Method != route.Method {
 		w.Header().Set("Allow", route.Method)
 		writeError(w, r.Context(), &Problem{Status: 405, Code: "validation_failed", Detail: "Method is not allowed."})
@@ -179,7 +187,7 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 	if r.Body != nil && r.Body != http.NoBody {
 		defer r.Body.Close()
 		var err error
-		body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+		body, err = io.ReadAll(http.MaxBytesReader(raw, r.Body, maxBody))
 		if err != nil {
 			writeRequestValidation(w, ctx, err)
 			return

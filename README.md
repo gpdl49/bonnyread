@@ -97,6 +97,9 @@ For a manually provisioned test instance, set the following configuration.
 | `BONNYREAD_LISTEN` | Listen address, default `127.0.0.1:7979` |
 | `BONNYREAD_PUBLIC_ORIGIN` | Browser origin used for cookie and same-origin checks, default `http://127.0.0.1:7979` |
 | `BASE_URL` | Optional mount path under the browser origin |
+| `BONNYREAD_NODE_ID` | Node name on node-scoped health issues, default the host name |
+| `BONNYREAD_BACKUP_MAX_AGE` | Optional Go duration such as `192h`; enables a health warning when the newest `bonnyread-*.tar.zst` archive is older |
+| `BONNYREAD_BACKUP_DIR` | Directory the backup-age check reads, default `<state>/backups` |
 
 SQLite is locked to one writer process. To back up manually, stop the service
 and run `bonnyread backup /absolute/path/to/backups/` or

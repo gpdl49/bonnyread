@@ -59,6 +59,10 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	backupMaxAge, err := optionalDuration("BONNYREAD_BACKUP_MAX_AGE")
+	if err != nil {
+		return err
+	}
 	config := app.Config{
 		RadarrPreview: radarrPreview, SonarrPreview: sonarrPreview,
 		StateDir: stateDirectory(), DownloadDir: os.Getenv("BONNYREAD_DOWNLOAD_DIR"), LibraryDir: os.Getenv("BONNYREAD_LIBRARY_DIR"),
@@ -66,6 +70,7 @@ func run(ctx context.Context, args []string) error {
 		IndexerOrigin: os.Getenv("BONNYREAD_INDEXER_URL"), IndexerKey: indexerKey,
 		NZBFastOrigin: os.Getenv("BONNYREAD_NZBFAST_URL"), NZBFastKey: nzbKey,
 		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),
+		NodeID: nodeID(), BackupDir: os.Getenv("BONNYREAD_BACKUP_DIR"), BackupMaxAge: backupMaxAge,
 		ListenAddress: listen, PublicOrigin: publicOrigin,
 	}
 	if value := os.Getenv("BONNYREAD_AUDIT_RETENTION_DAYS"); value != "" {
@@ -92,6 +97,8 @@ func run(ctx context.Context, args []string) error {
 	}
 	surface := http.NewServeMux()
 	surface.Handle("/api/v1/", api)
+	surface.Handle("/metrics", api)
+	surface.Handle("/metrics/cluster", api)
 	surface.Handle("/livez", api)
 	surface.Handle("/readyz", api)
 	surface.Handle("/", browser)
@@ -128,6 +135,19 @@ func run(ctx context.Context, args []string) error {
 
 func stateDirectory() string {
 	return environment("BONNYREAD_STATE_DIR", "./state")
+}
+
+// optionalDuration reads a Go duration such as "192h"; unset means zero.
+func optionalDuration(name string) (time.Duration, error) {
+	value := os.Getenv(name)
+	if value == "" {
+		return 0, nil
+	}
+	duration, err := time.ParseDuration(value)
+	if err != nil || duration <= 0 {
+		return 0, fmt.Errorf("%s must be a positive duration such as 192h", name)
+	}
+	return duration, nil
 }
 
 func environment(name, fallback string) string {

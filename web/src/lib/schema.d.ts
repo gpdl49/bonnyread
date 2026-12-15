@@ -38,6 +38,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expose this node's process and HTTP metrics
+         * @description Prometheus text exposition (format 0.0.4) of Go runtime, process and HTTP request metrics. HTTP metrics are labelled by OpenAPI route template.
+         */
+        get: operations["getMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/metrics/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expose database-derived cluster gauges
+         * @description Prometheus text exposition of gauges computed from the database on demand and cached for 30 seconds, so every node returns the same values.
+         */
+        get: operations["getClusterMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -402,6 +442,26 @@ export interface paths {
         };
         /** Get a job */
         get: operations["getJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active health issues
+         * @description Domain health. It never affects `/readyz`.
+         */
+        get: operations["listHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -983,7 +1043,7 @@ export interface components {
             result?: Record<string, never>;
             error?: components["schemas"]["Problem"];
         };
-        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"];
+        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"] | components["schemas"]["HealthEvent"];
         /** @description Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset. */
         NamingEvent: {
             /**
@@ -1037,6 +1097,43 @@ export interface components {
              * @enum {string}
              */
             type: "reset";
+        };
+        HealthIssueList: {
+            issues: components["schemas"]["HealthIssue"][];
+        };
+        /** @enum {string} */
+        HealthSeverity: "info" | "warning" | "error";
+        /** @description One unresolved issue. Clients key on `code` and `args`; the issue has no message text to parse. */
+        HealthIssue: {
+            id: string;
+            checkId: string;
+            code: string;
+            severity: components["schemas"]["HealthSeverity"];
+            subject: string;
+            /** @description Present for node-scoped checks. */
+            nodeId?: string;
+            args: {
+                [key: string]: unknown;
+            };
+            /** Format: uri */
+            docsUrl?: string;
+            /** Format: date-time */
+            firstSeen: string;
+            /** Format: date-time */
+            lastSeen: string;
+        };
+        /** @description Published on the `health` topic when an issue is raised, changes severity (`health.failed`) or resolves (`health.restored`). */
+        HealthEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "health.failed" | "health.restored";
+            id: string;
+            checkId: string;
+            code: string;
+            severity: components["schemas"]["HealthSeverity"];
+            subject: string;
         };
         Problem: {
             /** Format: uri */
@@ -1304,6 +1401,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Prometheus text exposition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getClusterMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Prometheus text exposition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
             };
             default: components["responses"]["Problem"];
         };
@@ -1856,6 +1995,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unresolved health issues, most severe first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthIssueList"];
                 };
             };
             default: components["responses"]["Problem"];

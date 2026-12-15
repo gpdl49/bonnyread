@@ -1,8 +1,9 @@
 import { APIError, createAPI, describe, read, readPages, request, type Schema } from './api';
+import { HealthPanel, healthEventTypes } from './health/health.svelte';
 import { Naming, namingEventTypes } from './naming.svelte';
 
 export const fixtureId = 'fixture:lantern-harbor';
-const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', ...namingEventTypes];
+const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', ...namingEventTypes, ...healthEventTypes];
 const pageSize = 100;
 const jobLimit = 12;
 
@@ -29,6 +30,7 @@ export class Dashboard {
   settingsPreviewSource = $state<Schema['SettingsSource']>('radarr');
 
   readonly naming: Naming;
+  readonly health: HealthPanel;
   private readonly api;
   private source?: EventSource;
   private timer?: number;
@@ -43,6 +45,7 @@ export class Dashboard {
   constructor(private readonly base: string) {
     this.api = createAPI(base);
     this.naming = new Naming(base, () => this.signInRequired());
+    this.health = new HealthPanel(base, () => this.signInRequired());
   }
 
   async connect() {
@@ -61,6 +64,7 @@ export class Dashboard {
       this.session = 'ready';
       this.startUpdates();
       void this.refresh();
+      void this.health.refresh();
     } catch (error) {
       if (this.disposed) return;
       if (error instanceof APIError && error.status === 401) {
@@ -503,6 +507,7 @@ export class Dashboard {
     if (document.hidden) return;
     void this.refresh();
     this.naming.handleEvent();
+    this.health.handleEvent();
   };
 
   private onEvent = (message: MessageEvent<string>) => {
@@ -511,7 +516,14 @@ export class Dashboard {
       this.naming.handleEvent();
       return;
     }
-    if (message.type === 'reset') this.naming.handleEvent();
+    if (healthEventTypes.includes(message.type)) {
+      this.health.handleEvent();
+      return;
+    }
+    if (message.type === 'reset') {
+      this.naming.handleEvent();
+      this.health.handleEvent();
+    }
     try {
       const event: Schema['Event'] = JSON.parse(message.data);
       if (event.type === 'search.indexer_completed') {

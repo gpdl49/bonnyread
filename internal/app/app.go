@@ -45,6 +45,12 @@ type Config struct {
 	OwnerPasswordFile string
 	RadarrPreview     SettingsPreviewSource
 	SonarrPreview     SettingsPreviewSource
+	// NodeID labels node-scoped health issues.
+	NodeID string
+	// BackupMaxAge enables the backup-age health check for archives in
+	// BackupDir (default <state>/backups).
+	BackupDir    string
+	BackupMaxAge time.Duration
 	// ListenAddress and PublicOrigin decide whether the server is
 	// loopback-only (IAM-024). Empty values mean the 127.0.0.1 defaults.
 	ListenAddress string
@@ -64,6 +70,7 @@ type App struct {
 	rootMu          sync.RWMutex
 	server          *ent.Server
 	settingsPreview map[gen.SettingsSource]*settingspreview.Client
+	observability   *observability
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
 	auditRetentionDays int
@@ -150,15 +157,29 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
+	if err := app.setupHealth(config, workers); err != nil {
+		return err
+	}
 	app.addIdentityWorkers(workers)
 	if err := app.store.ConfigureQueue(workers); err != nil {
 		return err
 	}
+	app.scheduleHealth()
 	return app.scheduleIdentityJobs()
 }
 
-func (app *App) Start(ctx context.Context) error { return app.store.Queue.Start(ctx) }
-func (app *App) Stop(ctx context.Context) error  { return app.store.Queue.StopAndCancel(ctx) }
+func (app *App) Start(ctx context.Context) error {
+	if err := app.store.Queue.Start(ctx); err != nil {
+		return err
+	}
+	app.startHealth(ctx)
+	return nil
+}
+
+func (app *App) Stop(ctx context.Context) error {
+	app.stopHealth()
+	return app.store.Queue.StopAndCancel(ctx)
+}
 func (app *App) Close() error {
 	var err error
 	if app.files != nil {

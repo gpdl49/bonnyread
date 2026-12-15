@@ -1,0 +1,156 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"strconv"
+	"time"
+
+	dto "github.com/prometheus/client_model/go"
+	"github.com/riverqueue/river"
+
+	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/metrics"
+)
+
+var (
+	_ httpapi.HealthBackend         = (*App)(nil)
+	_ httpapi.ClusterMetricsBackend = (*App)(nil)
+)
+
+// triggerPoll is how often the health service reads new durable events.
+// The 5-second trigger debounce dominates the delay a check sees.
+const triggerPoll = time.Second
+
+// observability holds the health checks, the cluster gauge cache and the
+// trigger watcher's lifecycle.
+type observability struct {
+	health  *health.Service
+	cluster *metrics.Cluster
+	stop    context.CancelFunc
+	done    chan struct{}
+}
+
+// setupHealth registers the redaction set, the built-in checks, their
+// workers and schedules. It runs after the queue is configured.
+func (app *App) setupHealth(config Config, workers *river.Workers) error {
+	metrics.Secrets.Add(config.IndexerKey, config.NZBFastKey, config.RadarrPreview.Key, config.SonarrPreview.Key)
+	nodeID := config.NodeID
+	if nodeID == "" {
+		nodeID = "local"
+	}
+	roots := []health.Root{{Name: "download", Path: app.downloadDir, Writable: true}}
+	listRoots := func(ctx context.Context) ([]health.Root, error) {
+		rows, err := app.store.Catalog.RootFolder.Query().All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]health.Root, 0, len(rows))
+		for _, row := range rows {
+			out = append(out, health.Root{Name: "root_folder:" + row.ID, Path: row.Path, Writable: !row.ReadOnly})
+		}
+		return out, nil
+	}
+	checks := []health.Check{
+		health.StateCheck{Dir: config.StateDir, DB: app.store.State.DB},
+		health.RootsCheck{Roots: roots, List: listRoots},
+		health.JobsCheck{DB: app.store.State.DB},
+	}
+	if prober, ok := app.downloader.(interface{ CheckVersion(context.Context) error }); ok {
+		checks = append(checks, health.DownloadClientCheck{
+			Name: "nzbfast", Probe: prober.CheckVersion,
+			Settings: func(ctx context.Context) error { return app.downloader.Verify(ctx, app.downloadDir) },
+		})
+	}
+	if config.BackupMaxAge > 0 {
+		dir := config.BackupDir
+		if dir == "" {
+			dir = backup.BackupsDir(config.StateDir)
+		}
+		checks = append(checks, health.BackupCheck{Dir: dir, MaxAge: config.BackupMaxAge})
+	}
+	service, err := health.NewService(app.store, checks, health.Options{NodeID: nodeID, Scrub: metrics.Secrets.String})
+	if err != nil {
+		return err
+	}
+	service.RegisterWorkers(workers)
+	app.observability = &observability{
+		health: service,
+		cluster: &metrics.Cluster{
+			Checks: service.CheckIDs(), Queues: []string{river.QueueDefault},
+			Load: func(ctx context.Context) (metrics.Snapshot, error) {
+				return metrics.LoadSnapshot(ctx, app.store.Catalog, app.store.State.DB, time.Now())
+			},
+		},
+	}
+	return nil
+}
+
+// scheduleHealth adds the periodic health jobs to the configured queue.
+func (app *App) scheduleHealth() {
+	if app.observability != nil {
+		app.store.Queue.PeriodicJobs().AddMany(app.observability.health.PeriodicJobs())
+	}
+}
+
+// startHealth runs the trigger watcher until stopHealth or ctx ends.
+func (app *App) startHealth(ctx context.Context) {
+	obs := app.observability
+	if obs == nil || obs.stop != nil {
+		return
+	}
+	ctx, obs.stop = context.WithCancel(ctx)
+	obs.done = make(chan struct{})
+	go func() {
+		defer close(obs.done)
+		_ = obs.health.WatchEvents(ctx, triggerPoll)
+	}()
+}
+
+func (app *App) stopHealth() {
+	if obs := app.observability; obs != nil && obs.stop != nil {
+		obs.stop()
+		<-obs.done
+	}
+}
+
+func (app *App) ListHealthIssues(ctx context.Context) (gen.HealthIssueList, error) {
+	list := gen.HealthIssueList{Issues: []gen.HealthIssue{}}
+	if app.observability == nil {
+		return list, nil
+	}
+	rows, err := app.observability.health.ListActive(ctx)
+	if err != nil {
+		return list, err
+	}
+	for _, row := range rows {
+		issue := gen.HealthIssue{
+			Id: strconv.Itoa(row.ID), CheckId: row.CheckID, Code: row.Code, Subject: row.Subject,
+			Severity: gen.HealthSeverity(row.Severity), Args: map[string]any{},
+			FirstSeen: row.FirstSeen.UTC(), LastSeen: row.LastSeen.UTC(),
+		}
+		if row.NodeID != "" {
+			issue.NodeId = &row.NodeID
+		}
+		if row.DocsURL != "" {
+			issue.DocsUrl = &row.DocsURL
+		}
+		if len(row.Args) > 0 {
+			if err := json.Unmarshal(row.Args, &issue.Args); err != nil {
+				return list, err
+			}
+		}
+		list.Issues = append(list.Issues, issue)
+	}
+	return list, nil
+}
+
+func (app *App) ClusterMetrics(ctx context.Context) ([]*dto.MetricFamily, error) {
+	if app.observability == nil {
+		return nil, nil
+	}
+	return app.observability.cluster.Gather(ctx)
+}

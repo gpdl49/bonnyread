@@ -148,6 +148,41 @@ var (
 			},
 		},
 	}
+	// HealthIssuesColumns holds the columns for the "health_issues" table.
+	HealthIssuesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "check_id", Type: field.TypeString},
+		{Name: "code", Type: field.TypeString},
+		{Name: "subject", Type: field.TypeString},
+		{Name: "node_id", Type: field.TypeString, Default: ""},
+		{Name: "severity", Type: field.TypeEnum, Enums: []string{"info", "warning", "error"}},
+		{Name: "args", Type: field.TypeJSON, Nullable: true},
+		{Name: "docs_url", Type: field.TypeString, Default: ""},
+		{Name: "first_seen", Type: field.TypeTime},
+		{Name: "last_seen", Type: field.TypeTime},
+		{Name: "resolved_at", Type: field.TypeTime, Nullable: true},
+	}
+	// HealthIssuesTable holds the schema information for the "health_issues" table.
+	HealthIssuesTable = &schema.Table{
+		Name:       "health_issues",
+		Columns:    HealthIssuesColumns,
+		PrimaryKey: []*schema.Column{HealthIssuesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "healthissue_check_id_code_subject_node_id",
+				Unique:  true,
+				Columns: []*schema.Column{HealthIssuesColumns[1], HealthIssuesColumns[2], HealthIssuesColumns[3], HealthIssuesColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "resolved_at IS NULL",
+				},
+			},
+			{
+				Name:    "healthissue_resolved_at",
+				Unique:  false,
+				Columns: []*schema.Column{HealthIssuesColumns[10]},
+			},
+		},
+	}
 	// LoginChallengesColumns holds the columns for the "login_challenges" table.
 	LoginChallengesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -470,6 +505,7 @@ var (
 		DownloadsTable,
 		EventsTable,
 		ExtraFilesTable,
+		HealthIssuesTable,
 		LoginChallengesTable,
 		MediaFilesTable,
 		MoviesTable,

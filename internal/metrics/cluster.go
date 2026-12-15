@@ -1,0 +1,193 @@
+package metrics
+
+import (
+	"context"
+	"database/sql"
+	"sync"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
+
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+)
+
+// ClusterTTL is how long /metrics/cluster reuses one snapshot (PLT-097).
+const ClusterTTL = 30 * time.Second
+
+// Snapshot is one reading of the database-derived gauges.
+type Snapshot struct {
+	Movies     int
+	MediaFiles int
+	// Downloads counts downloads by phase.
+	Downloads map[string]int
+	// Jobs counts River jobs by queue and state.
+	Jobs map[JobKey]int
+	// OldestAvailable is the age of the oldest available job by queue.
+	OldestAvailable map[string]time.Duration
+	// HealthIssues counts unresolved issues by check and severity.
+	HealthIssues map[HealthKey]int
+}
+
+type JobKey struct{ Queue, State string }
+
+type HealthKey struct{ Check, Severity string }
+
+// JobStates are River's job states; each queue reports all of them.
+var JobStates = []string{"available", "cancelled", "completed", "discarded", "pending", "retryable", "running", "scheduled"}
+
+var downloadPhases = []download.Phase{
+	download.PhaseSubmitting, download.PhaseSubmissionUnknown, download.PhaseDownloading, download.PhaseDuplicateHeld,
+	download.PhaseImportBlocked, download.PhaseImporting, download.PhaseImported, download.PhaseFailed,
+}
+
+var healthSeverities = []string{"info", "warning", "error"}
+
+// Cluster serves cached database gauges. Load reads a fresh snapshot.
+type Cluster struct {
+	Load func(context.Context) (Snapshot, error)
+	// Checks are the registered health check IDs, so every check reports a
+	// zero series per severity.
+	Checks []string
+	// Queues always report, even without jobs.
+	Queues []string
+	TTL    time.Duration
+	Now    func() time.Time
+
+	mu       sync.Mutex
+	families []*dto.MetricFamily
+	expires  time.Time
+}
+
+// Gather returns the cached families, reloading after the TTL. Loads are
+// serialised so concurrent scrapes cost one set of queries.
+func (c *Cluster) Gather(ctx context.Context) ([]*dto.MetricFamily, error) {
+	now := time.Now
+	if c.Now != nil {
+		now = c.Now
+	}
+	ttl := c.TTL
+	if ttl == 0 {
+		ttl = ClusterTTL
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.families != nil && now().Before(c.expires) {
+		return c.families, nil
+	}
+	snapshot, err := c.Load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	families, err := c.render(snapshot)
+	if err != nil {
+		return nil, err
+	}
+	c.families, c.expires = families, now().Add(ttl)
+	return families, nil
+}
+
+func (c *Cluster) render(s Snapshot) ([]*dto.MetricFamily, error) {
+	registry := prometheus.NewRegistry()
+	gauge := func(name, help string, labels ...string) *prometheus.GaugeVec {
+		vec := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: name, Help: help}, labels)
+		registry.MustRegister(vec)
+		return vec
+	}
+	gauge("bonnyread_movies", "Movies in the library.").WithLabelValues().Set(float64(s.Movies))
+	gauge("bonnyread_media_files", "Media files registered in the library.").WithLabelValues().Set(float64(s.MediaFiles))
+	downloads := gauge("bonnyread_downloads", "Downloads by phase.", "phase")
+	for _, phase := range downloadPhases {
+		downloads.WithLabelValues(string(phase)).Set(float64(s.Downloads[string(phase)]))
+	}
+	queues := map[string]bool{}
+	for _, queue := range c.Queues {
+		queues[queue] = true
+	}
+	for key := range s.Jobs {
+		queues[key.Queue] = true
+	}
+	jobs := gauge("bonnyread_jobs", "River jobs by queue and state.", "queue", "state")
+	oldest := gauge("bonnyread_jobs_oldest_available_seconds", "Age of the oldest available job by queue.", "queue")
+	for queue := range queues {
+		for _, state := range JobStates {
+			jobs.WithLabelValues(queue, state).Set(float64(s.Jobs[JobKey{queue, state}]))
+		}
+		oldest.WithLabelValues(queue).Set(s.OldestAvailable[queue].Seconds())
+	}
+	issues := gauge("bonnyread_health_issues", "Unresolved health issues by check and severity.", "check", "severity")
+	checks := map[string]bool{}
+	for _, check := range c.Checks {
+		checks[check] = true
+	}
+	for key := range s.HealthIssues {
+		checks[key.Check] = true
+	}
+	for check := range checks {
+		for _, severity := range healthSeverities {
+			issues.WithLabelValues(check, severity).Set(float64(s.HealthIssues[HealthKey{check, severity}]))
+		}
+	}
+	return registry.Gather()
+}
+
+// LoadSnapshot reads the gauges from the catalog and River's job table.
+func LoadSnapshot(ctx context.Context, catalog *ent.Client, db *sql.DB, now time.Time) (Snapshot, error) {
+	s := Snapshot{
+		Downloads: map[string]int{}, Jobs: map[JobKey]int{},
+		OldestAvailable: map[string]time.Duration{}, HealthIssues: map[HealthKey]int{},
+	}
+	var err error
+	if s.Movies, err = catalog.Movie.Query().Count(ctx); err != nil {
+		return s, err
+	}
+	if s.MediaFiles, err = catalog.MediaFile.Query().Count(ctx); err != nil {
+		return s, err
+	}
+	var phases []struct {
+		Phase string `json:"phase"`
+		Count int    `json:"count"`
+	}
+	if err := catalog.Download.Query().GroupBy(download.FieldPhase).Aggregate(ent.Count()).Scan(ctx, &phases); err != nil {
+		return s, err
+	}
+	for _, row := range phases {
+		s.Downloads[row.Phase] = row.Count
+	}
+	var issues []struct {
+		Check    string `json:"check_id"`
+		Severity string `json:"severity"`
+		Count    int    `json:"count"`
+	}
+	if err := catalog.HealthIssue.Query().Where(healthissue.ResolvedAtIsNil()).
+		GroupBy(healthissue.FieldCheckID, healthissue.FieldSeverity).Aggregate(ent.Count()).Scan(ctx, &issues); err != nil {
+		return s, err
+	}
+	for _, row := range issues {
+		s.HealthIssues[HealthKey{row.Check, row.Severity}] = row.Count
+	}
+	// River stores timestamps as text in more than one layout; julianday()
+	// reads them all.
+	rows, err := db.QueryContext(ctx, `SELECT queue, state, count(*),
+		(julianday(?) - min(CASE WHEN state = 'available' THEN julianday(scheduled_at) END)) * 86400
+		FROM river_job GROUP BY queue, state`, now.UTC().Format("2006-01-02T15:04:05.000Z"))
+	if err != nil {
+		return s, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var queue, state string
+		var count int
+		var age sql.NullFloat64
+		if err := rows.Scan(&queue, &state, &count, &age); err != nil {
+			return s, err
+		}
+		s.Jobs[JobKey{queue, state}] = count
+		if age.Valid && age.Float64 > 0 {
+			s.OldestAvailable[queue] = time.Duration(age.Float64 * float64(time.Second)).Round(time.Millisecond)
+		}
+	}
+	return s, rows.Err()
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
@@ -50,6 +51,7 @@ const (
 	TypeDownload            = "Download"
 	TypeEvent               = "Event"
 	TypeExtraFile           = "ExtraFile"
+	TypeHealthIssue         = "HealthIssue"
 	TypeLoginChallenge      = "LoginChallenge"
 	TypeMediaFile           = "MediaFile"
 	TypeMovie               = "Movie"
@@ -4831,6 +4833,876 @@ func (m *ExtraFileMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *ExtraFileMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown ExtraFile edge %s", name)
+}
+
+// HealthIssueMutation represents an operation that mutates the HealthIssue nodes in the graph.
+type HealthIssueMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	check_id      *string
+	code          *string
+	subject       *string
+	node_id       *string
+	severity      *healthissue.Severity
+	args          *jsontext.Value
+	appendargs    jsontext.Value
+	docs_url      *string
+	first_seen    *time.Time
+	last_seen     *time.Time
+	resolved_at   *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*HealthIssue, error)
+	predicates    []predicate.HealthIssue
+}
+
+var _ ent.Mutation = (*HealthIssueMutation)(nil)
+
+// healthissueOption allows management of the mutation configuration using functional options.
+type healthissueOption func(*HealthIssueMutation)
+
+// newHealthIssueMutation creates new mutation for the HealthIssue entity.
+func newHealthIssueMutation(c config, op Op, opts ...healthissueOption) *HealthIssueMutation {
+	m := &HealthIssueMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeHealthIssue,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withHealthIssueID sets the ID field of the mutation.
+func withHealthIssueID(id int) healthissueOption {
+	return func(m *HealthIssueMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *HealthIssue
+		)
+		m.oldValue = func(ctx context.Context) (*HealthIssue, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().HealthIssue.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withHealthIssue sets the old HealthIssue of the mutation.
+func withHealthIssue(node *HealthIssue) healthissueOption {
+	return func(m *HealthIssueMutation) {
+		m.oldValue = func(context.Context) (*HealthIssue, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m HealthIssueMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m HealthIssueMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *HealthIssueMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *HealthIssueMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().HealthIssue.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCheckID sets the "check_id" field.
+func (m *HealthIssueMutation) SetCheckID(s string) {
+	m.check_id = &s
+}
+
+// CheckID returns the value of the "check_id" field in the mutation.
+func (m *HealthIssueMutation) CheckID() (r string, exists bool) {
+	v := m.check_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckID returns the old "check_id" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldCheckID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckID: %w", err)
+	}
+	return oldValue.CheckID, nil
+}
+
+// ResetCheckID resets all changes to the "check_id" field.
+func (m *HealthIssueMutation) ResetCheckID() {
+	m.check_id = nil
+}
+
+// SetCode sets the "code" field.
+func (m *HealthIssueMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *HealthIssueMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *HealthIssueMutation) ResetCode() {
+	m.code = nil
+}
+
+// SetSubject sets the "subject" field.
+func (m *HealthIssueMutation) SetSubject(s string) {
+	m.subject = &s
+}
+
+// Subject returns the value of the "subject" field in the mutation.
+func (m *HealthIssueMutation) Subject() (r string, exists bool) {
+	v := m.subject
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubject returns the old "subject" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldSubject(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubject is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubject requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubject: %w", err)
+	}
+	return oldValue.Subject, nil
+}
+
+// ResetSubject resets all changes to the "subject" field.
+func (m *HealthIssueMutation) ResetSubject() {
+	m.subject = nil
+}
+
+// SetNodeID sets the "node_id" field.
+func (m *HealthIssueMutation) SetNodeID(s string) {
+	m.node_id = &s
+}
+
+// NodeID returns the value of the "node_id" field in the mutation.
+func (m *HealthIssueMutation) NodeID() (r string, exists bool) {
+	v := m.node_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNodeID returns the old "node_id" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldNodeID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNodeID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNodeID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNodeID: %w", err)
+	}
+	return oldValue.NodeID, nil
+}
+
+// ResetNodeID resets all changes to the "node_id" field.
+func (m *HealthIssueMutation) ResetNodeID() {
+	m.node_id = nil
+}
+
+// SetSeverity sets the "severity" field.
+func (m *HealthIssueMutation) SetSeverity(h healthissue.Severity) {
+	m.severity = &h
+}
+
+// Severity returns the value of the "severity" field in the mutation.
+func (m *HealthIssueMutation) Severity() (r healthissue.Severity, exists bool) {
+	v := m.severity
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeverity returns the old "severity" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldSeverity(ctx context.Context) (v healthissue.Severity, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeverity is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeverity requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeverity: %w", err)
+	}
+	return oldValue.Severity, nil
+}
+
+// ResetSeverity resets all changes to the "severity" field.
+func (m *HealthIssueMutation) ResetSeverity() {
+	m.severity = nil
+}
+
+// SetArgs sets the "args" field.
+func (m *HealthIssueMutation) SetArgs(j jsontext.Value) {
+	m.args = &j
+	m.appendargs = nil
+}
+
+// Args returns the value of the "args" field in the mutation.
+func (m *HealthIssueMutation) Args() (r jsontext.Value, exists bool) {
+	v := m.args
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArgs returns the old "args" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldArgs(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArgs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArgs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArgs: %w", err)
+	}
+	return oldValue.Args, nil
+}
+
+// AppendArgs adds j to the "args" field.
+func (m *HealthIssueMutation) AppendArgs(j jsontext.Value) {
+	m.appendargs = append(m.appendargs, j...)
+}
+
+// AppendedArgs returns the list of values that were appended to the "args" field in this mutation.
+func (m *HealthIssueMutation) AppendedArgs() (jsontext.Value, bool) {
+	if len(m.appendargs) == 0 {
+		return nil, false
+	}
+	return m.appendargs, true
+}
+
+// ClearArgs clears the value of the "args" field.
+func (m *HealthIssueMutation) ClearArgs() {
+	m.args = nil
+	m.appendargs = nil
+	m.clearedFields[healthissue.FieldArgs] = struct{}{}
+}
+
+// ArgsCleared returns if the "args" field was cleared in this mutation.
+func (m *HealthIssueMutation) ArgsCleared() bool {
+	_, ok := m.clearedFields[healthissue.FieldArgs]
+	return ok
+}
+
+// ResetArgs resets all changes to the "args" field.
+func (m *HealthIssueMutation) ResetArgs() {
+	m.args = nil
+	m.appendargs = nil
+	delete(m.clearedFields, healthissue.FieldArgs)
+}
+
+// SetDocsURL sets the "docs_url" field.
+func (m *HealthIssueMutation) SetDocsURL(s string) {
+	m.docs_url = &s
+}
+
+// DocsURL returns the value of the "docs_url" field in the mutation.
+func (m *HealthIssueMutation) DocsURL() (r string, exists bool) {
+	v := m.docs_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDocsURL returns the old "docs_url" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldDocsURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDocsURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDocsURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDocsURL: %w", err)
+	}
+	return oldValue.DocsURL, nil
+}
+
+// ResetDocsURL resets all changes to the "docs_url" field.
+func (m *HealthIssueMutation) ResetDocsURL() {
+	m.docs_url = nil
+}
+
+// SetFirstSeen sets the "first_seen" field.
+func (m *HealthIssueMutation) SetFirstSeen(t time.Time) {
+	m.first_seen = &t
+}
+
+// FirstSeen returns the value of the "first_seen" field in the mutation.
+func (m *HealthIssueMutation) FirstSeen() (r time.Time, exists bool) {
+	v := m.first_seen
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFirstSeen returns the old "first_seen" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldFirstSeen(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFirstSeen is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFirstSeen requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFirstSeen: %w", err)
+	}
+	return oldValue.FirstSeen, nil
+}
+
+// ResetFirstSeen resets all changes to the "first_seen" field.
+func (m *HealthIssueMutation) ResetFirstSeen() {
+	m.first_seen = nil
+}
+
+// SetLastSeen sets the "last_seen" field.
+func (m *HealthIssueMutation) SetLastSeen(t time.Time) {
+	m.last_seen = &t
+}
+
+// LastSeen returns the value of the "last_seen" field in the mutation.
+func (m *HealthIssueMutation) LastSeen() (r time.Time, exists bool) {
+	v := m.last_seen
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSeen returns the old "last_seen" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldLastSeen(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSeen is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSeen requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSeen: %w", err)
+	}
+	return oldValue.LastSeen, nil
+}
+
+// ResetLastSeen resets all changes to the "last_seen" field.
+func (m *HealthIssueMutation) ResetLastSeen() {
+	m.last_seen = nil
+}
+
+// SetResolvedAt sets the "resolved_at" field.
+func (m *HealthIssueMutation) SetResolvedAt(t time.Time) {
+	m.resolved_at = &t
+}
+
+// ResolvedAt returns the value of the "resolved_at" field in the mutation.
+func (m *HealthIssueMutation) ResolvedAt() (r time.Time, exists bool) {
+	v := m.resolved_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResolvedAt returns the old "resolved_at" field's value of the HealthIssue entity.
+// If the HealthIssue object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HealthIssueMutation) OldResolvedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResolvedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResolvedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResolvedAt: %w", err)
+	}
+	return oldValue.ResolvedAt, nil
+}
+
+// ClearResolvedAt clears the value of the "resolved_at" field.
+func (m *HealthIssueMutation) ClearResolvedAt() {
+	m.resolved_at = nil
+	m.clearedFields[healthissue.FieldResolvedAt] = struct{}{}
+}
+
+// ResolvedAtCleared returns if the "resolved_at" field was cleared in this mutation.
+func (m *HealthIssueMutation) ResolvedAtCleared() bool {
+	_, ok := m.clearedFields[healthissue.FieldResolvedAt]
+	return ok
+}
+
+// ResetResolvedAt resets all changes to the "resolved_at" field.
+func (m *HealthIssueMutation) ResetResolvedAt() {
+	m.resolved_at = nil
+	delete(m.clearedFields, healthissue.FieldResolvedAt)
+}
+
+// Where appends a list predicates to the HealthIssueMutation builder.
+func (m *HealthIssueMutation) Where(ps ...predicate.HealthIssue) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the HealthIssueMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *HealthIssueMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.HealthIssue, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *HealthIssueMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *HealthIssueMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (HealthIssue).
+func (m *HealthIssueMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *HealthIssueMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.check_id != nil {
+		fields = append(fields, healthissue.FieldCheckID)
+	}
+	if m.code != nil {
+		fields = append(fields, healthissue.FieldCode)
+	}
+	if m.subject != nil {
+		fields = append(fields, healthissue.FieldSubject)
+	}
+	if m.node_id != nil {
+		fields = append(fields, healthissue.FieldNodeID)
+	}
+	if m.severity != nil {
+		fields = append(fields, healthissue.FieldSeverity)
+	}
+	if m.args != nil {
+		fields = append(fields, healthissue.FieldArgs)
+	}
+	if m.docs_url != nil {
+		fields = append(fields, healthissue.FieldDocsURL)
+	}
+	if m.first_seen != nil {
+		fields = append(fields, healthissue.FieldFirstSeen)
+	}
+	if m.last_seen != nil {
+		fields = append(fields, healthissue.FieldLastSeen)
+	}
+	if m.resolved_at != nil {
+		fields = append(fields, healthissue.FieldResolvedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *HealthIssueMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case healthissue.FieldCheckID:
+		return m.CheckID()
+	case healthissue.FieldCode:
+		return m.Code()
+	case healthissue.FieldSubject:
+		return m.Subject()
+	case healthissue.FieldNodeID:
+		return m.NodeID()
+	case healthissue.FieldSeverity:
+		return m.Severity()
+	case healthissue.FieldArgs:
+		return m.Args()
+	case healthissue.FieldDocsURL:
+		return m.DocsURL()
+	case healthissue.FieldFirstSeen:
+		return m.FirstSeen()
+	case healthissue.FieldLastSeen:
+		return m.LastSeen()
+	case healthissue.FieldResolvedAt:
+		return m.ResolvedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *HealthIssueMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case healthissue.FieldCheckID:
+		return m.OldCheckID(ctx)
+	case healthissue.FieldCode:
+		return m.OldCode(ctx)
+	case healthissue.FieldSubject:
+		return m.OldSubject(ctx)
+	case healthissue.FieldNodeID:
+		return m.OldNodeID(ctx)
+	case healthissue.FieldSeverity:
+		return m.OldSeverity(ctx)
+	case healthissue.FieldArgs:
+		return m.OldArgs(ctx)
+	case healthissue.FieldDocsURL:
+		return m.OldDocsURL(ctx)
+	case healthissue.FieldFirstSeen:
+		return m.OldFirstSeen(ctx)
+	case healthissue.FieldLastSeen:
+		return m.OldLastSeen(ctx)
+	case healthissue.FieldResolvedAt:
+		return m.OldResolvedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown HealthIssue field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *HealthIssueMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case healthissue.FieldCheckID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckID(v)
+		return nil
+	case healthissue.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
+		return nil
+	case healthissue.FieldSubject:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubject(v)
+		return nil
+	case healthissue.FieldNodeID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNodeID(v)
+		return nil
+	case healthissue.FieldSeverity:
+		v, ok := value.(healthissue.Severity)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeverity(v)
+		return nil
+	case healthissue.FieldArgs:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArgs(v)
+		return nil
+	case healthissue.FieldDocsURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDocsURL(v)
+		return nil
+	case healthissue.FieldFirstSeen:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFirstSeen(v)
+		return nil
+	case healthissue.FieldLastSeen:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSeen(v)
+		return nil
+	case healthissue.FieldResolvedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResolvedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown HealthIssue field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *HealthIssueMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *HealthIssueMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *HealthIssueMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown HealthIssue numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *HealthIssueMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(healthissue.FieldArgs) {
+		fields = append(fields, healthissue.FieldArgs)
+	}
+	if m.FieldCleared(healthissue.FieldResolvedAt) {
+		fields = append(fields, healthissue.FieldResolvedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *HealthIssueMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *HealthIssueMutation) ClearField(name string) error {
+	switch name {
+	case healthissue.FieldArgs:
+		m.ClearArgs()
+		return nil
+	case healthissue.FieldResolvedAt:
+		m.ClearResolvedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown HealthIssue nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *HealthIssueMutation) ResetField(name string) error {
+	switch name {
+	case healthissue.FieldCheckID:
+		m.ResetCheckID()
+		return nil
+	case healthissue.FieldCode:
+		m.ResetCode()
+		return nil
+	case healthissue.FieldSubject:
+		m.ResetSubject()
+		return nil
+	case healthissue.FieldNodeID:
+		m.ResetNodeID()
+		return nil
+	case healthissue.FieldSeverity:
+		m.ResetSeverity()
+		return nil
+	case healthissue.FieldArgs:
+		m.ResetArgs()
+		return nil
+	case healthissue.FieldDocsURL:
+		m.ResetDocsURL()
+		return nil
+	case healthissue.FieldFirstSeen:
+		m.ResetFirstSeen()
+		return nil
+	case healthissue.FieldLastSeen:
+		m.ResetLastSeen()
+		return nil
+	case healthissue.FieldResolvedAt:
+		m.ResetResolvedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown HealthIssue field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *HealthIssueMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *HealthIssueMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *HealthIssueMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *HealthIssueMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *HealthIssueMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *HealthIssueMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *HealthIssueMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown HealthIssue unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *HealthIssueMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown HealthIssue edge %s", name)
 }
 
 // LoginChallengeMutation represents an operation that mutates the LoginChallenge nodes in the graph.
