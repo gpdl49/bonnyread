@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 )
 
@@ -75,6 +76,13 @@ func (work attempt) search(ctx context.Context) error {
 	if movie.SlotPath != "" {
 		return river.JobCancel(adoptedReadOnly())
 	}
+	indexers, err := work.app.store.Catalog.Indexer.Query().WithState().Order(ent.Asc(indexer.FieldPriority, indexer.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	if len(indexers) > 0 || work.job.Args.Automatic {
+		return work.searchManaged(ctx, movie, indexers)
+	}
 	releases, err := work.app.acquisition.Search(ctx, acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year})
 	if err != nil {
 		return err
@@ -85,6 +93,7 @@ func (work attempt) search(ctx context.Context) error {
 		}
 		return tx.Publish(ctx, "searches", "search.indexer_completed", map[string]any{
 			"type": "search.indexer_completed", "searchId": work.job.Args.Target, "indexerId": IndexerID, "outcome": "success", "count": len(releases),
+			"_userId": work.job.Args.Requester,
 		})
 	})
 }
@@ -119,9 +128,20 @@ func (work attempt) submit(ctx context.Context, row *ent.Download) error {
 		}
 		return work.recordObservation(ctx, row, found)
 	}
-	nzb, err := work.app.acquisition.Fetch(ctx, row.NzbURL)
+	nzb, err := work.app.fetchIndexerNZB(ctx, row)
+	if errors.Is(err, errTorrentClientUnavailable) {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "protocol_unsupported"}, nil, "", 0)
+	}
 	if err != nil {
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "nzb_fetch_unavailable"}, nil, "submit", observationDelay)
+		delay := observationDelay
+		var upstream *acquisition.RequestError
+		if errors.As(err, &upstream) {
+			if upstream.Class == "auth" || upstream.Class == "definition" {
+				return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "nzb_fetch_unavailable"}, nil, "", 0)
+			}
+			delay = max(delay, time.Until(upstream.RetryAt))
+		}
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "nzb_fetch_unavailable"}, nil, "submit", delay)
 	}
 	row, err = work.consumeIntent(ctx, row)
 	if err != nil {

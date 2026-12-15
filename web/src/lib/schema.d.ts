@@ -710,6 +710,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/indexers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List managed indexers */
+        get: operations["listIndexers"];
+        put?: never;
+        /** Add an indexer */
+        post: operations["createIndexer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/indexers/{indexerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        /** Read an indexer */
+        get: operations["getIndexer"];
+        put?: never;
+        post?: never;
+        /** Delete an indexer */
+        delete: operations["deleteIndexer"];
+        options?: never;
+        head?: never;
+        /** Update an indexer */
+        patch: operations["updateIndexer"];
+        trace?: never;
+    };
+    "/api/v1/indexers/{indexerId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test an indexer and refresh capabilities */
+        post: operations["testIndexer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/naming/schemes": {
         parameters: {
             query?: never;
@@ -1134,6 +1192,8 @@ export interface components {
             id: string;
             title: string;
             accepted: boolean;
+            /** @enum {string} */
+            protocol: "usenet" | "torrent";
             slot: string;
             reasons: string[];
         };
@@ -1227,7 +1287,11 @@ export interface components {
             searchId: string;
             indexerId: string;
             /** @enum {string} */
-            outcome: "success" | "failed";
+            outcome: "success" | "failed" | "ok" | "skipped" | "error" | "budget_denied";
+            reason?: string;
+            errorClass?: string;
+            /** Format: date-time */
+            retryAt?: string;
             count: number;
         };
         /** @description The user's `principal_version` changed (roles, credentials, password or disabled state; IAM-016). Carries ids and versions only. A client whose user matches refetches `GET /api/v1/auth/me`, and returns to sign-in on 401. The server closes that principal's streams shortly afterwards. */
@@ -1294,7 +1358,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -1304,6 +1368,74 @@ export interface components {
             issues?: components["schemas"]["NamingIssue"][];
             /** @description Per-field mapping outcome; present with `naming_fields_manual`. */
             fields?: components["schemas"]["NamingFieldOutcome"][];
+        };
+        IndexerFields: {
+            name?: string;
+            driver?: components["schemas"]["IndexerDriver"];
+            baseUrl?: string;
+            enableInteractiveSearch?: boolean;
+            enableAutoSearch?: boolean;
+            enableRss?: boolean;
+            priority?: number;
+            /** @description Movie categories. An empty list disables the movie scope. */
+            movieCategories?: number[];
+            tags?: string[];
+            searchParameters?: components["schemas"]["IndexerSearchParameters"];
+            limits?: components["schemas"]["IndexerLimits"];
+            rssIntervalMinutes?: number;
+        };
+        /** @enum {string} */
+        IndexerDriver: "newznab" | "torznab";
+        /** @description Per-mode parameter overrides. An empty object uses the advertised capabilities. */
+        IndexerSearchParameters: {
+            movie?: ("q" | "year" | "imdbid" | "tmdbid")[];
+            search?: "q"[];
+        };
+        IndexerLimits: {
+            /** @description Zero is unlimited. */
+            queryLimit: number;
+            /** @enum {string} */
+            queryWindow: "hour" | "day";
+            /** @description Zero is unlimited. */
+            grabLimit: number;
+            /** @enum {string} */
+            grabWindow: "hour" | "day";
+            minIntervalSeconds: number;
+        };
+        IndexerCreate: components["schemas"]["IndexerFields"] & {
+            apiKey?: string | null;
+        };
+        IndexerUpdate: components["schemas"]["IndexerFields"] & {
+            /** @description Omit to keep the stored key or send null to clear it. */
+            apiKey?: string | null;
+        };
+        Indexer: components["schemas"]["IndexerFields"] & {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            apiKeySet: boolean;
+            /** @enum {string} */
+            protocol: "usenet" | "torrent";
+            capabilities?: components["schemas"]["IndexerCapabilities"];
+            /** Format: date-time */
+            capsFetchedAt?: string;
+        };
+        IndexerCategory: {
+            id: number;
+            name: string;
+            children?: components["schemas"]["IndexerCategory"][];
+        };
+        IndexerCapabilities: {
+            modes: {
+                [key: string]: string[];
+            };
+            categories: components["schemas"]["IndexerCategory"][];
+            maxPage: number;
+        };
+        IndexerList: {
+            items: components["schemas"]["Indexer"][];
+            nextCursor: string | null;
+            totalCount?: number;
         };
         NamingTemplates: {
             /** @description Movie folder template. File-scoped tokens are rejected (IMP-065). */
@@ -2189,7 +2321,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Stored release evaluations for the fixture indexer. */
+            /** @description Stored release evaluations, optionally filtered by indexer. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2216,7 +2348,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             202: components["responses"]["JobAccepted"];
-            /** @description The idempotent operation is in progress or the requested action conflicts with state. */
+            /** @description The operation conflicts with state or the release needs an unavailable download protocol. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2554,6 +2686,171 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listIndexers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                include?: "totalCount";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A cursor page ordered by priority and ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createIndexer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndexerCreate"];
+            };
+        };
+        responses: {
+            /** @description Indexer created. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indexer"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIndexer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Indexer settings and cached capabilities. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indexer"];
+                };
+            };
+            /** @description Indexer is unchanged. */
+            304: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteIndexer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The current ETag. Required by the server. */
+                "If-Match"?: string;
+            };
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateIndexer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The current ETag. Required by the server. */
+                "If-Match"?: string;
+            };
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["IndexerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated indexer. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indexer"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testIndexer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capabilities retrieved and stored. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indexer"];
+                };
             };
             default: components["responses"]["Problem"];
         };

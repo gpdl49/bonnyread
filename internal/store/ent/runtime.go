@@ -15,6 +15,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
@@ -338,6 +342,102 @@ func init() {
 	healthissueDescDocsURL := healthissueFields[6].Descriptor()
 	// healthissue.DefaultDocsURL holds the default value on creation for the docs_url field.
 	healthissue.DefaultDocsURL = healthissueDescDocsURL.Default.(string)
+	indexerFields := schema.Indexer{}.Fields()
+	_ = indexerFields
+	// indexerDescName is the schema descriptor for name field.
+	indexerDescName := indexerFields[1].Descriptor()
+	// indexer.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	indexer.NameValidator = indexerDescName.Validators[0].(func(string) error)
+	// indexerDescBaseURL is the schema descriptor for base_url field.
+	indexerDescBaseURL := indexerFields[3].Descriptor()
+	// indexer.BaseURLValidator is a validator for the "base_url" field. It is called by the builders before save.
+	indexer.BaseURLValidator = indexerDescBaseURL.Validators[0].(func(string) error)
+	// indexerDescAPIKey is the schema descriptor for api_key field.
+	indexerDescAPIKey := indexerFields[4].Descriptor()
+	// indexer.DefaultAPIKey holds the default value on creation for the api_key field.
+	indexer.DefaultAPIKey = indexerDescAPIKey.Default.(string)
+	// indexerDescEnableInteractiveSearch is the schema descriptor for enable_interactive_search field.
+	indexerDescEnableInteractiveSearch := indexerFields[5].Descriptor()
+	// indexer.DefaultEnableInteractiveSearch holds the default value on creation for the enable_interactive_search field.
+	indexer.DefaultEnableInteractiveSearch = indexerDescEnableInteractiveSearch.Default.(bool)
+	// indexerDescEnableAutoSearch is the schema descriptor for enable_auto_search field.
+	indexerDescEnableAutoSearch := indexerFields[6].Descriptor()
+	// indexer.DefaultEnableAutoSearch holds the default value on creation for the enable_auto_search field.
+	indexer.DefaultEnableAutoSearch = indexerDescEnableAutoSearch.Default.(bool)
+	// indexerDescEnableRss is the schema descriptor for enable_rss field.
+	indexerDescEnableRss := indexerFields[7].Descriptor()
+	// indexer.DefaultEnableRss holds the default value on creation for the enable_rss field.
+	indexer.DefaultEnableRss = indexerDescEnableRss.Default.(bool)
+	// indexerDescPriority is the schema descriptor for priority field.
+	indexerDescPriority := indexerFields[8].Descriptor()
+	// indexer.DefaultPriority holds the default value on creation for the priority field.
+	indexer.DefaultPriority = indexerDescPriority.Default.(int)
+	// indexer.PriorityValidator is a validator for the "priority" field. It is called by the builders before save.
+	indexer.PriorityValidator = func() func(int) error {
+		validators := indexerDescPriority.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(priority int) error {
+			for _, fn := range fns {
+				if err := fn(priority); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// indexerDescRssIntervalMinutes is the schema descriptor for rss_interval_minutes field.
+	indexerDescRssIntervalMinutes := indexerFields[13].Descriptor()
+	// indexer.DefaultRssIntervalMinutes holds the default value on creation for the rss_interval_minutes field.
+	indexer.DefaultRssIntervalMinutes = indexerDescRssIntervalMinutes.Default.(int)
+	// indexer.RssIntervalMinutesValidator is a validator for the "rss_interval_minutes" field. It is called by the builders before save.
+	indexer.RssIntervalMinutesValidator = indexerDescRssIntervalMinutes.Validators[0].(func(int) error)
+	// indexerDescVersion is the schema descriptor for version field.
+	indexerDescVersion := indexerFields[14].Descriptor()
+	// indexer.DefaultVersion holds the default value on creation for the version field.
+	indexer.DefaultVersion = indexerDescVersion.Default.(int)
+	// indexer.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	indexer.VersionValidator = indexerDescVersion.Validators[0].(func(int) error)
+	// indexerDescID is the schema descriptor for id field.
+	indexerDescID := indexerFields[0].Descriptor()
+	// indexer.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	indexer.IDValidator = indexerDescID.Validators[0].(func(string) error)
+	indexerdiscoveredreleaseFields := schema.IndexerDiscoveredRelease{}.Fields()
+	_ = indexerdiscoveredreleaseFields
+	// indexerdiscoveredreleaseDescDiscoveredAt is the schema descriptor for discovered_at field.
+	indexerdiscoveredreleaseDescDiscoveredAt := indexerdiscoveredreleaseFields[2].Descriptor()
+	// indexerdiscoveredrelease.DefaultDiscoveredAt holds the default value on creation for the discovered_at field.
+	indexerdiscoveredrelease.DefaultDiscoveredAt = indexerdiscoveredreleaseDescDiscoveredAt.Default.(func() time.Time)
+	indexerstateFields := schema.IndexerState{}.Fields()
+	_ = indexerstateFields
+	// indexerstateDescNextSlotMs is the schema descriptor for next_slot_ms field.
+	indexerstateDescNextSlotMs := indexerstateFields[4].Descriptor()
+	// indexerstate.DefaultNextSlotMs holds the default value on creation for the next_slot_ms field.
+	indexerstate.DefaultNextSlotMs = indexerstateDescNextSlotMs.Default.(int64)
+	// indexerstateDescCooldownMs is the schema descriptor for cooldown_ms field.
+	indexerstateDescCooldownMs := indexerstateFields[5].Descriptor()
+	// indexerstate.DefaultCooldownMs holds the default value on creation for the cooldown_ms field.
+	indexerstate.DefaultCooldownMs = indexerstateDescCooldownMs.Default.(int64)
+	// indexerstateDescRssGUID is the schema descriptor for rss_guid field.
+	indexerstateDescRssGUID := indexerstateFields[6].Descriptor()
+	// indexerstate.DefaultRssGUID holds the default value on creation for the rss_guid field.
+	indexerstate.DefaultRssGUID = indexerstateDescRssGUID.Default.(string)
+	// indexerstateDescRssGap is the schema descriptor for rss_gap field.
+	indexerstateDescRssGap := indexerstateFields[8].Descriptor()
+	// indexerstate.DefaultRssGap holds the default value on creation for the rss_gap field.
+	indexerstate.DefaultRssGap = indexerstateDescRssGap.Default.(bool)
+	indexerusageFields := schema.IndexerUsage{}.Fields()
+	_ = indexerusageFields
+	// indexerusageDescUsed is the schema descriptor for used field.
+	indexerusageDescUsed := indexerusageFields[4].Descriptor()
+	// indexerusage.DefaultUsed holds the default value on creation for the used field.
+	indexerusage.DefaultUsed = indexerusageDescUsed.Default.(int)
+	// indexerusageDescNonRssUsed is the schema descriptor for non_rss_used field.
+	indexerusageDescNonRssUsed := indexerusageFields[5].Descriptor()
+	// indexerusage.DefaultNonRssUsed holds the default value on creation for the non_rss_used field.
+	indexerusage.DefaultNonRssUsed = indexerusageDescNonRssUsed.Default.(int)
 	itemFields := schema.Item{}.Fields()
 	_ = itemFields
 	// itemDescCreatedAt is the schema descriptor for created_at field.

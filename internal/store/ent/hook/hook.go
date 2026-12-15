@@ -129,6 +129,78 @@ func (f HealthIssueFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.HealthIssueMutation", m)
 }
 
+// The IndexerFunc type is an adapter to allow the use of ordinary
+// function as Indexer mutator.
+type IndexerFunc func(context.Context, *ent.IndexerMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IndexerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IndexerMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerMutation", m)
+}
+
+// The IndexerDiscoveredReleaseFunc type is an adapter to allow the use of ordinary
+// function as IndexerDiscoveredRelease mutator.
+type IndexerDiscoveredReleaseFunc func(context.Context, *ent.IndexerDiscoveredReleaseMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IndexerDiscoveredReleaseFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IndexerDiscoveredReleaseMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerDiscoveredReleaseMutation", m)
+}
+
+// The IndexerScheduleFunc type is an adapter to allow the use of ordinary
+// function as IndexerSchedule mutator.
+type IndexerScheduleFunc func(context.Context, *ent.IndexerScheduleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IndexerScheduleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IndexerScheduleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerScheduleMutation", m)
+}
+
+// The IndexerSearchFunc type is an adapter to allow the use of ordinary
+// function as IndexerSearch mutator.
+type IndexerSearchFunc func(context.Context, *ent.IndexerSearchMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IndexerSearchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IndexerSearchMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerSearchMutation", m)
+}
+
+// The IndexerStateFunc type is an adapter to allow the use of ordinary
+// function as IndexerState mutator.
+type IndexerStateFunc func(context.Context, *ent.IndexerStateMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IndexerStateFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IndexerStateMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerStateMutation", m)
+}
+
+// The IndexerUsageFunc type is an adapter to allow the use of ordinary
+// function as IndexerUsage mutator.
+type IndexerUsageFunc func(context.Context, *ent.IndexerUsageMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IndexerUsageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IndexerUsageMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerUsageMutation", m)
+}
+
 // The ItemFunc type is an adapter to allow the use of ordinary
 // function as Item mutator.
 type ItemFunc func(context.Context, *ent.ItemMutation) (ent.Value, error)

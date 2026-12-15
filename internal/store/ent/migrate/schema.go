@@ -418,6 +418,185 @@ var (
 			},
 		},
 	}
+	// IndexersColumns holds the columns for the "indexers" table.
+	IndexersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "driver", Type: field.TypeEnum, Enums: []string{"newznab", "torznab"}},
+		{Name: "base_url", Type: field.TypeString},
+		{Name: "api_key", Type: field.TypeString, Default: ""},
+		{Name: "enable_interactive_search", Type: field.TypeBool, Default: true},
+		{Name: "enable_auto_search", Type: field.TypeBool, Default: true},
+		{Name: "enable_rss", Type: field.TypeBool, Default: false},
+		{Name: "priority", Type: field.TypeInt, Default: 25},
+		{Name: "movie_categories", Type: field.TypeJSON},
+		{Name: "tags", Type: field.TypeJSON},
+		{Name: "search_parameters", Type: field.TypeJSON},
+		{Name: "limits", Type: field.TypeJSON},
+		{Name: "rss_interval_minutes", Type: field.TypeInt, Default: 15},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// IndexersTable holds the schema information for the "indexers" table.
+	IndexersTable = &schema.Table{
+		Name:       "indexers",
+		Columns:    IndexersColumns,
+		PrimaryKey: []*schema.Column{IndexersColumns[0]},
+	}
+	// IndexerDiscoveredReleasesColumns holds the columns for the "indexer_discovered_releases" table.
+	IndexerDiscoveredReleasesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "release_key", Type: field.TypeString},
+		{Name: "discovered_at", Type: field.TypeTime},
+		{Name: "release", Type: field.TypeJSON},
+		{Name: "verdicts", Type: field.TypeJSON, Nullable: true},
+		{Name: "indexer_id", Type: field.TypeString},
+	}
+	// IndexerDiscoveredReleasesTable holds the schema information for the "indexer_discovered_releases" table.
+	IndexerDiscoveredReleasesTable = &schema.Table{
+		Name:       "indexer_discovered_releases",
+		Columns:    IndexerDiscoveredReleasesColumns,
+		PrimaryKey: []*schema.Column{IndexerDiscoveredReleasesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexer_discovered_releases_indexers_releases",
+				Columns:    []*schema.Column{IndexerDiscoveredReleasesColumns[5]},
+				RefColumns: []*schema.Column{IndexersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "indexerdiscoveredrelease_indexer_id_release_key",
+				Unique:  true,
+				Columns: []*schema.Column{IndexerDiscoveredReleasesColumns[5], IndexerDiscoveredReleasesColumns[1]},
+			},
+			{
+				Name:    "indexerdiscoveredrelease_discovered_at",
+				Unique:  false,
+				Columns: []*schema.Column{IndexerDiscoveredReleasesColumns[2]},
+			},
+		},
+	}
+	// IndexerSchedulesColumns holds the columns for the "indexer_schedules" table.
+	IndexerSchedulesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "next_at", Type: field.TypeTime},
+		{Name: "indexer_id", Type: field.TypeString, Unique: true},
+	}
+	// IndexerSchedulesTable holds the schema information for the "indexer_schedules" table.
+	IndexerSchedulesTable = &schema.Table{
+		Name:       "indexer_schedules",
+		Columns:    IndexerSchedulesColumns,
+		PrimaryKey: []*schema.Column{IndexerSchedulesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexer_schedules_indexers_schedule",
+				Columns:    []*schema.Column{IndexerSchedulesColumns[2]},
+				RefColumns: []*schema.Column{IndexersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "indexerschedule_next_at",
+				Unique:  false,
+				Columns: []*schema.Column{IndexerSchedulesColumns[1]},
+			},
+		},
+	}
+	// IndexerSearchesColumns holds the columns for the "indexer_searches" table.
+	IndexerSearchesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "search_id", Type: field.TypeString},
+		{Name: "releases", Type: field.TypeJSON},
+		{Name: "outcome", Type: field.TypeJSON},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "indexer_id", Type: field.TypeString},
+	}
+	// IndexerSearchesTable holds the schema information for the "indexer_searches" table.
+	IndexerSearchesTable = &schema.Table{
+		Name:       "indexer_searches",
+		Columns:    IndexerSearchesColumns,
+		PrimaryKey: []*schema.Column{IndexerSearchesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexer_searches_indexers_searches",
+				Columns:    []*schema.Column{IndexerSearchesColumns[5]},
+				RefColumns: []*schema.Column{IndexersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "indexersearch_search_id_indexer_id",
+				Unique:  true,
+				Columns: []*schema.Column{IndexerSearchesColumns[1], IndexerSearchesColumns[5]},
+			},
+			{
+				Name:    "indexersearch_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{IndexerSearchesColumns[4]},
+			},
+		},
+	}
+	// IndexerStatesColumns holds the columns for the "indexer_states" table.
+	IndexerStatesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "caps", Type: field.TypeJSON, Nullable: true},
+		{Name: "caps_fetched_at", Type: field.TypeTime, Nullable: true},
+		{Name: "facets", Type: field.TypeJSON, Nullable: true},
+		{Name: "next_slot_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "cooldown_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "rss_guid", Type: field.TypeString, Default: ""},
+		{Name: "rss_published_at", Type: field.TypeTime, Nullable: true},
+		{Name: "rss_gap", Type: field.TypeBool, Default: false},
+		{Name: "indexer_id", Type: field.TypeString, Unique: true},
+	}
+	// IndexerStatesTable holds the schema information for the "indexer_states" table.
+	IndexerStatesTable = &schema.Table{
+		Name:       "indexer_states",
+		Columns:    IndexerStatesColumns,
+		PrimaryKey: []*schema.Column{IndexerStatesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexer_states_indexers_state",
+				Columns:    []*schema.Column{IndexerStatesColumns[9]},
+				RefColumns: []*schema.Column{IndexersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// IndexerUsagesColumns holds the columns for the "indexer_usages" table.
+	IndexerUsagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "kind", Type: field.TypeString},
+		{Name: "window_seconds", Type: field.TypeInt64},
+		{Name: "bucket", Type: field.TypeInt64},
+		{Name: "used", Type: field.TypeInt, Default: 0},
+		{Name: "non_rss_used", Type: field.TypeInt, Default: 0},
+		{Name: "indexer_id", Type: field.TypeString},
+	}
+	// IndexerUsagesTable holds the schema information for the "indexer_usages" table.
+	IndexerUsagesTable = &schema.Table{
+		Name:       "indexer_usages",
+		Columns:    IndexerUsagesColumns,
+		PrimaryKey: []*schema.Column{IndexerUsagesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexer_usages_indexers_usage",
+				Columns:    []*schema.Column{IndexerUsagesColumns[6]},
+				RefColumns: []*schema.Column{IndexersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "indexerusage_indexer_id_kind_window_seconds_bucket",
+				Unique:  true,
+				Columns: []*schema.Column{IndexerUsagesColumns[6], IndexerUsagesColumns[1], IndexerUsagesColumns[2], IndexerUsagesColumns[3]},
+			},
+		},
+	}
 	// ItemsColumns holds the columns for the "items" table.
 	ItemsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -985,6 +1164,12 @@ var (
 		ExternalIdsTable,
 		ExtraFilesTable,
 		HealthIssuesTable,
+		IndexersTable,
+		IndexerDiscoveredReleasesTable,
+		IndexerSchedulesTable,
+		IndexerSearchesTable,
+		IndexerStatesTable,
+		IndexerUsagesTable,
 		ItemsTable,
 		LoginChallengesTable,
 		LoginThrottlesTable,
@@ -1037,6 +1222,11 @@ func init() {
 		"external_id_merge_target": "((state = 'merged' AND merged_into_value IS NOT NULL) OR (state <> 'merged' AND merged_into_value IS NULL))",
 		"external_id_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 	}
+	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
+	IndexerSchedulesTable.ForeignKeys[0].RefTable = IndexersTable
+	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
+	IndexerStatesTable.ForeignKeys[0].RefTable = IndexersTable
+	IndexerUsagesTable.ForeignKeys[0].RefTable = IndexersTable
 	ItemsTable.ForeignKeys[0].RefTable = EntitiesTable
 	ItemsTable.Annotation = &entsql.Annotation{}
 	ItemsTable.Annotation.Checks = map[string]string{
