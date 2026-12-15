@@ -677,6 +677,8 @@ func FuzzRender(f *testing.F) {
 	for i, template := range hostileTemplates {
 		f.Add(template, hostile[i%len(hostile)], hostile[(i*7)%len(hostile)], ".mkv", uint8(i))
 	}
+	f.Add("{Series Title} - S{season:00}E{episode:00} - {absolute:000} [{Episode Title}]", "Copper Dawn", "", ".mkv", uint8(0x20))
+	f.Add("{Series Title} - {absolute:0} - {Episode Title:12}", "Copper Dawn", "", ".mkv", uint8(0x30))
 	f.Fuzz(func(t *testing.T, template, value, customColon, extension string, mode uint8) {
 		options := Options{CustomColon: customColon}
 		options.Colon = []ColonMode{ColonSmart, ColonDelete, ColonDash, ColonSpaceDash, ColonSpaceDashSpace, ColonCustom}[mode%6]
@@ -689,6 +691,20 @@ func FuzzRender(f *testing.F) {
 		}
 		ctx := hostileContext(value, slot, options)
 		ctx.Extension = extension
+		validate := Validate
+		if mode&0x20 != 0 {
+			one, two := 1, 2
+			first := Episode{Season: 2, Number: 1, Absolute: &one, Title: value}
+			second := Episode{Season: 2, Number: 2, Absolute: &two, Title: value + " II"}
+			if mode&0x10 != 0 {
+				second.Absolute = nil
+			}
+			ctx.TV = &TV{Series: Series{Type: SeriesAnime, Title: value}, Episodes: []Episode{second, first}}
+			if slot == SlotFile {
+				slot, ctx.Slot = SlotFileAnime, SlotFileAnime
+			}
+			validate = ValidateTV
+		}
 		path, warnings := Render(template, ctx)
 		checkSafe(t, path, warnings)
 		if strings.Count(path, "/") > strings.Count(template, "/")+strings.Count(template, "\\") {
@@ -698,7 +714,7 @@ func FuzzRender(f *testing.F) {
 			t.Errorf("not deterministic")
 		}
 		// A template Validate accepts renders without template warnings.
-		if !HasErrors(Validate(template, slot)) {
+		if !HasErrors(validate(template, slot)) {
 			for _, w := range warnings {
 				switch w.Code {
 				case CodeUnknownToken, CodeStrayBrace, CodeFileTokenInContainer, CodeInvalidArgs:

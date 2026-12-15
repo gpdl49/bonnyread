@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Fetch the pinned Sonarr fixtures and print the path to disposable JSON."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+
+from sonarr_naming_extract import extract
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+UPSTREAM = "https://github.com/Sonarr/Sonarr.git"
+ORGANIZER = "src/NzbDrone.Core.Test/OrganizerTests/"
+SUITE = ORGANIZER + "FileNameBuilderTests/"
+
+
+def git(*args, cwd):
+    result = subprocess.run(["git", *args], cwd=cwd, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, check=False)
+    if result.returncode:
+        raise ValueError(f"git {args[0]} failed (status {result.returncode})")
+    return result.stdout
+
+
+def source_for(pin, explicit):
+    if explicit:
+        return str(Path(explicit).resolve(strict=True))
+    submodule = ROOT / "submodules" / "sonarr"
+    if (submodule / ".git").exists():
+        git("cat-file", "-e", pin + "^{commit}", cwd=submodule)
+        return str(submodule)
+    return UPSTREAM
+
+
+def verified_sources(manifest, source, scratch):
+    pin = manifest["commit"]
+    git("init", "--bare", "-q", cwd=scratch)
+    git("fetch", "-q", "--no-tags", "--depth=1", source, pin, cwd=scratch)
+    if git("rev-parse", "FETCH_HEAD", cwd=scratch).decode().strip() != pin:
+        raise ValueError("fetched Sonarr revision differs from the manifest pin")
+    paths = git("ls-tree", "-rz", "--name-only", pin, "--", SUITE, cwd=scratch)
+    actual = {name.decode() for name in paths.split(b"\0") if name}
+    recorded = {name for name in manifest["sha256"] if name.startswith(SUITE)}
+    if not actual or actual != recorded:
+        raise ValueError("the Sonarr fixture directory differs from the manifest")
+    verified = {}
+    for name, expected in manifest["sha256"].items():
+        content = git("show", f"{pin}:{name}", cwd=scratch)
+        if hashlib.sha256(content).hexdigest() != expected:
+            raise ValueError(f"source hash mismatch for {name}")
+        verified[name] = content.decode("utf-8-sig")
+    return verified
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--source", help="reuse a local Sonarr git repository containing the pin")
+    args = cli.parse_args()
+
+    manifest = json.loads((HERE / "sonarr-naming-manifest.json").read_text(encoding="utf-8"))
+    pending = json.loads((HERE / "sonarr-naming-pending.json").read_text(encoding="utf-8"))
+    # Use the operating-system temp directory even when TMPDIR points into the
+    # repository. git stores only the fetched objects, and gets removed first.
+    output = Path(tempfile.mkdtemp(prefix="bonnyread-sonarr-naming-", dir="/tmp"))
+    try:
+        with tempfile.TemporaryDirectory(dir=output) as scratch:
+            files = verified_sources(manifest, source_for(manifest["commit"], args.source), scratch)
+            result = extract(manifest, files, pending)
+        path = output / "cases.json"
+        path.write_text(json.dumps(result, ensure_ascii=False) + "\n", encoding="utf-8")
+    except BaseException:
+        shutil.rmtree(output)
+        raise
+    print(path)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError) as error:
+        print(f"Sonarr naming extraction failed: {error}", file=sys.stderr)
+        sys.exit(1)
