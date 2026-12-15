@@ -17,6 +17,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
+	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
@@ -41,6 +44,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
@@ -48,6 +53,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -69,6 +75,9 @@ const (
 	TypeAPIKey                   = "APIKey"
 	TypeAltTitle                 = "AltTitle"
 	TypeAuditEvent               = "AuditEvent"
+	TypeBlocklist                = "Blocklist"
+	TypeCustomFormat             = "CustomFormat"
+	TypeCustomFormatCondition    = "CustomFormatCondition"
 	TypeDownload                 = "Download"
 	TypeEntity                   = "Entity"
 	TypeEpisodeInfo              = "EpisodeInfo"
@@ -92,6 +101,8 @@ const (
 	TypeNamingAssignment         = "NamingAssignment"
 	TypeNamingScheme             = "NamingScheme"
 	TypeOperation                = "Operation"
+	TypeProfileScore             = "ProfileScore"
+	TypeQualityProfile           = "QualityProfile"
 	TypeRoleAssignment           = "RoleAssignment"
 	TypeRootFolder               = "RootFolder"
 	TypeRootFolderBootstrap      = "RootFolderBootstrap"
@@ -100,6 +111,7 @@ const (
 	TypeServer                   = "Server"
 	TypeSession                  = "Session"
 	TypeSlotDefinition           = "SlotDefinition"
+	TypeSlotProfile              = "SlotProfile"
 	TypeSubject                  = "Subject"
 	TypeTitle                    = "Title"
 	TypeTitleSlot                = "TitleSlot"
@@ -3462,6 +3474,2466 @@ func (m *AuditEventMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *AuditEventMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown AuditEvent edge %s", name)
+}
+
+// BlocklistMutation represents an operation that mutates the Blocklist nodes in the graph.
+type BlocklistMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int64
+	protocol      *blocklist.Protocol
+	indexer_id    *string
+	release_key   *string
+	title         *string
+	size_bytes    *int64
+	addsize_bytes *int64
+	reason        *string
+	movie_id      *int
+	addmovie_id   *int
+	download_id   *string
+	created_at    *time.Time
+	expires_at    *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*Blocklist, error)
+	predicates    []predicate.Blocklist
+}
+
+var _ ent.Mutation = (*BlocklistMutation)(nil)
+
+// blocklistOption allows management of the mutation configuration using functional options.
+type blocklistOption func(*BlocklistMutation)
+
+// newBlocklistMutation creates new mutation for the Blocklist entity.
+func newBlocklistMutation(c config, op Op, opts ...blocklistOption) *BlocklistMutation {
+	m := &BlocklistMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBlocklist,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBlocklistID sets the ID field of the mutation.
+func withBlocklistID(id int64) blocklistOption {
+	return func(m *BlocklistMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Blocklist
+		)
+		m.oldValue = func(ctx context.Context) (*Blocklist, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Blocklist.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBlocklist sets the old Blocklist of the mutation.
+func withBlocklist(node *Blocklist) blocklistOption {
+	return func(m *BlocklistMutation) {
+		m.oldValue = func(context.Context) (*Blocklist, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BlocklistMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BlocklistMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Blocklist entities.
+func (m *BlocklistMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BlocklistMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BlocklistMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Blocklist.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetProtocol sets the "protocol" field.
+func (m *BlocklistMutation) SetProtocol(b blocklist.Protocol) {
+	m.protocol = &b
+}
+
+// Protocol returns the value of the "protocol" field in the mutation.
+func (m *BlocklistMutation) Protocol() (r blocklist.Protocol, exists bool) {
+	v := m.protocol
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProtocol returns the old "protocol" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldProtocol(ctx context.Context) (v blocklist.Protocol, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProtocol is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProtocol requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProtocol: %w", err)
+	}
+	return oldValue.Protocol, nil
+}
+
+// ResetProtocol resets all changes to the "protocol" field.
+func (m *BlocklistMutation) ResetProtocol() {
+	m.protocol = nil
+}
+
+// SetIndexerID sets the "indexer_id" field.
+func (m *BlocklistMutation) SetIndexerID(s string) {
+	m.indexer_id = &s
+}
+
+// IndexerID returns the value of the "indexer_id" field in the mutation.
+func (m *BlocklistMutation) IndexerID() (r string, exists bool) {
+	v := m.indexer_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIndexerID returns the old "indexer_id" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldIndexerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIndexerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIndexerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIndexerID: %w", err)
+	}
+	return oldValue.IndexerID, nil
+}
+
+// ResetIndexerID resets all changes to the "indexer_id" field.
+func (m *BlocklistMutation) ResetIndexerID() {
+	m.indexer_id = nil
+}
+
+// SetReleaseKey sets the "release_key" field.
+func (m *BlocklistMutation) SetReleaseKey(s string) {
+	m.release_key = &s
+}
+
+// ReleaseKey returns the value of the "release_key" field in the mutation.
+func (m *BlocklistMutation) ReleaseKey() (r string, exists bool) {
+	v := m.release_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleaseKey returns the old "release_key" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldReleaseKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleaseKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleaseKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleaseKey: %w", err)
+	}
+	return oldValue.ReleaseKey, nil
+}
+
+// ResetReleaseKey resets all changes to the "release_key" field.
+func (m *BlocklistMutation) ResetReleaseKey() {
+	m.release_key = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *BlocklistMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *BlocklistMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *BlocklistMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (m *BlocklistMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *BlocklistMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldSizeBytes(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *BlocklistMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *BlocklistMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSizeBytes clears the value of the "size_bytes" field.
+func (m *BlocklistMutation) ClearSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+	m.clearedFields[blocklist.FieldSizeBytes] = struct{}{}
+}
+
+// SizeBytesCleared returns if the "size_bytes" field was cleared in this mutation.
+func (m *BlocklistMutation) SizeBytesCleared() bool {
+	_, ok := m.clearedFields[blocklist.FieldSizeBytes]
+	return ok
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *BlocklistMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+	delete(m.clearedFields, blocklist.FieldSizeBytes)
+}
+
+// SetReason sets the "reason" field.
+func (m *BlocklistMutation) SetReason(s string) {
+	m.reason = &s
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *BlocklistMutation) Reason() (r string, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *BlocklistMutation) ResetReason() {
+	m.reason = nil
+}
+
+// SetMovieID sets the "movie_id" field.
+func (m *BlocklistMutation) SetMovieID(i int) {
+	m.movie_id = &i
+	m.addmovie_id = nil
+}
+
+// MovieID returns the value of the "movie_id" field in the mutation.
+func (m *BlocklistMutation) MovieID() (r int, exists bool) {
+	v := m.movie_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMovieID returns the old "movie_id" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldMovieID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMovieID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+	}
+	return oldValue.MovieID, nil
+}
+
+// AddMovieID adds i to the "movie_id" field.
+func (m *BlocklistMutation) AddMovieID(i int) {
+	if m.addmovie_id != nil {
+		*m.addmovie_id += i
+	} else {
+		m.addmovie_id = &i
+	}
+}
+
+// AddedMovieID returns the value that was added to the "movie_id" field in this mutation.
+func (m *BlocklistMutation) AddedMovieID() (r int, exists bool) {
+	v := m.addmovie_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMovieID clears the value of the "movie_id" field.
+func (m *BlocklistMutation) ClearMovieID() {
+	m.movie_id = nil
+	m.addmovie_id = nil
+	m.clearedFields[blocklist.FieldMovieID] = struct{}{}
+}
+
+// MovieIDCleared returns if the "movie_id" field was cleared in this mutation.
+func (m *BlocklistMutation) MovieIDCleared() bool {
+	_, ok := m.clearedFields[blocklist.FieldMovieID]
+	return ok
+}
+
+// ResetMovieID resets all changes to the "movie_id" field.
+func (m *BlocklistMutation) ResetMovieID() {
+	m.movie_id = nil
+	m.addmovie_id = nil
+	delete(m.clearedFields, blocklist.FieldMovieID)
+}
+
+// SetDownloadID sets the "download_id" field.
+func (m *BlocklistMutation) SetDownloadID(s string) {
+	m.download_id = &s
+}
+
+// DownloadID returns the value of the "download_id" field in the mutation.
+func (m *BlocklistMutation) DownloadID() (r string, exists bool) {
+	v := m.download_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDownloadID returns the old "download_id" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldDownloadID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDownloadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDownloadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDownloadID: %w", err)
+	}
+	return oldValue.DownloadID, nil
+}
+
+// ClearDownloadID clears the value of the "download_id" field.
+func (m *BlocklistMutation) ClearDownloadID() {
+	m.download_id = nil
+	m.clearedFields[blocklist.FieldDownloadID] = struct{}{}
+}
+
+// DownloadIDCleared returns if the "download_id" field was cleared in this mutation.
+func (m *BlocklistMutation) DownloadIDCleared() bool {
+	_, ok := m.clearedFields[blocklist.FieldDownloadID]
+	return ok
+}
+
+// ResetDownloadID resets all changes to the "download_id" field.
+func (m *BlocklistMutation) ResetDownloadID() {
+	m.download_id = nil
+	delete(m.clearedFields, blocklist.FieldDownloadID)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *BlocklistMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *BlocklistMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *BlocklistMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *BlocklistMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *BlocklistMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (m *BlocklistMutation) ClearExpiresAt() {
+	m.expires_at = nil
+	m.clearedFields[blocklist.FieldExpiresAt] = struct{}{}
+}
+
+// ExpiresAtCleared returns if the "expires_at" field was cleared in this mutation.
+func (m *BlocklistMutation) ExpiresAtCleared() bool {
+	_, ok := m.clearedFields[blocklist.FieldExpiresAt]
+	return ok
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *BlocklistMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	delete(m.clearedFields, blocklist.FieldExpiresAt)
+}
+
+// Where appends a list predicates to the BlocklistMutation builder.
+func (m *BlocklistMutation) Where(ps ...predicate.Blocklist) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BlocklistMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BlocklistMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Blocklist, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BlocklistMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BlocklistMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Blocklist).
+func (m *BlocklistMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BlocklistMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.protocol != nil {
+		fields = append(fields, blocklist.FieldProtocol)
+	}
+	if m.indexer_id != nil {
+		fields = append(fields, blocklist.FieldIndexerID)
+	}
+	if m.release_key != nil {
+		fields = append(fields, blocklist.FieldReleaseKey)
+	}
+	if m.title != nil {
+		fields = append(fields, blocklist.FieldTitle)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, blocklist.FieldSizeBytes)
+	}
+	if m.reason != nil {
+		fields = append(fields, blocklist.FieldReason)
+	}
+	if m.movie_id != nil {
+		fields = append(fields, blocklist.FieldMovieID)
+	}
+	if m.download_id != nil {
+		fields = append(fields, blocklist.FieldDownloadID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, blocklist.FieldCreatedAt)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, blocklist.FieldExpiresAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BlocklistMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case blocklist.FieldProtocol:
+		return m.Protocol()
+	case blocklist.FieldIndexerID:
+		return m.IndexerID()
+	case blocklist.FieldReleaseKey:
+		return m.ReleaseKey()
+	case blocklist.FieldTitle:
+		return m.Title()
+	case blocklist.FieldSizeBytes:
+		return m.SizeBytes()
+	case blocklist.FieldReason:
+		return m.Reason()
+	case blocklist.FieldMovieID:
+		return m.MovieID()
+	case blocklist.FieldDownloadID:
+		return m.DownloadID()
+	case blocklist.FieldCreatedAt:
+		return m.CreatedAt()
+	case blocklist.FieldExpiresAt:
+		return m.ExpiresAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BlocklistMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case blocklist.FieldProtocol:
+		return m.OldProtocol(ctx)
+	case blocklist.FieldIndexerID:
+		return m.OldIndexerID(ctx)
+	case blocklist.FieldReleaseKey:
+		return m.OldReleaseKey(ctx)
+	case blocklist.FieldTitle:
+		return m.OldTitle(ctx)
+	case blocklist.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
+	case blocklist.FieldReason:
+		return m.OldReason(ctx)
+	case blocklist.FieldMovieID:
+		return m.OldMovieID(ctx)
+	case blocklist.FieldDownloadID:
+		return m.OldDownloadID(ctx)
+	case blocklist.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case blocklist.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Blocklist field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BlocklistMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case blocklist.FieldProtocol:
+		v, ok := value.(blocklist.Protocol)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProtocol(v)
+		return nil
+	case blocklist.FieldIndexerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIndexerID(v)
+		return nil
+	case blocklist.FieldReleaseKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleaseKey(v)
+		return nil
+	case blocklist.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case blocklist.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
+	case blocklist.FieldReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case blocklist.FieldMovieID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMovieID(v)
+		return nil
+	case blocklist.FieldDownloadID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDownloadID(v)
+		return nil
+	case blocklist.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case blocklist.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Blocklist field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BlocklistMutation) AddedFields() []string {
+	var fields []string
+	if m.addsize_bytes != nil {
+		fields = append(fields, blocklist.FieldSizeBytes)
+	}
+	if m.addmovie_id != nil {
+		fields = append(fields, blocklist.FieldMovieID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BlocklistMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case blocklist.FieldSizeBytes:
+		return m.AddedSizeBytes()
+	case blocklist.FieldMovieID:
+		return m.AddedMovieID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BlocklistMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case blocklist.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
+	case blocklist.FieldMovieID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMovieID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Blocklist numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BlocklistMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(blocklist.FieldSizeBytes) {
+		fields = append(fields, blocklist.FieldSizeBytes)
+	}
+	if m.FieldCleared(blocklist.FieldMovieID) {
+		fields = append(fields, blocklist.FieldMovieID)
+	}
+	if m.FieldCleared(blocklist.FieldDownloadID) {
+		fields = append(fields, blocklist.FieldDownloadID)
+	}
+	if m.FieldCleared(blocklist.FieldExpiresAt) {
+		fields = append(fields, blocklist.FieldExpiresAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BlocklistMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BlocklistMutation) ClearField(name string) error {
+	switch name {
+	case blocklist.FieldSizeBytes:
+		m.ClearSizeBytes()
+		return nil
+	case blocklist.FieldMovieID:
+		m.ClearMovieID()
+		return nil
+	case blocklist.FieldDownloadID:
+		m.ClearDownloadID()
+		return nil
+	case blocklist.FieldExpiresAt:
+		m.ClearExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Blocklist nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BlocklistMutation) ResetField(name string) error {
+	switch name {
+	case blocklist.FieldProtocol:
+		m.ResetProtocol()
+		return nil
+	case blocklist.FieldIndexerID:
+		m.ResetIndexerID()
+		return nil
+	case blocklist.FieldReleaseKey:
+		m.ResetReleaseKey()
+		return nil
+	case blocklist.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case blocklist.FieldSizeBytes:
+		m.ResetSizeBytes()
+		return nil
+	case blocklist.FieldReason:
+		m.ResetReason()
+		return nil
+	case blocklist.FieldMovieID:
+		m.ResetMovieID()
+		return nil
+	case blocklist.FieldDownloadID:
+		m.ResetDownloadID()
+		return nil
+	case blocklist.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case blocklist.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Blocklist field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BlocklistMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BlocklistMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BlocklistMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BlocklistMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BlocklistMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BlocklistMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BlocklistMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown Blocklist unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BlocklistMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown Blocklist edge %s", name)
+}
+
+// CustomFormatMutation represents an operation that mutates the CustomFormat nodes in the graph.
+type CustomFormatMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int64
+	created_at        *time.Time
+	updated_at        *time.Time
+	name              *string
+	description       *string
+	include_in_rename *bool
+	origin            *customformat.Origin
+	version           *int64
+	addversion        *int64
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*CustomFormat, error)
+	predicates        []predicate.CustomFormat
+}
+
+var _ ent.Mutation = (*CustomFormatMutation)(nil)
+
+// customformatOption allows management of the mutation configuration using functional options.
+type customformatOption func(*CustomFormatMutation)
+
+// newCustomFormatMutation creates new mutation for the CustomFormat entity.
+func newCustomFormatMutation(c config, op Op, opts ...customformatOption) *CustomFormatMutation {
+	m := &CustomFormatMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCustomFormat,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCustomFormatID sets the ID field of the mutation.
+func withCustomFormatID(id int64) customformatOption {
+	return func(m *CustomFormatMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CustomFormat
+		)
+		m.oldValue = func(ctx context.Context) (*CustomFormat, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CustomFormat.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCustomFormat sets the old CustomFormat of the mutation.
+func withCustomFormat(node *CustomFormat) customformatOption {
+	return func(m *CustomFormatMutation) {
+		m.oldValue = func(context.Context) (*CustomFormat, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CustomFormatMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CustomFormatMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of CustomFormat entities.
+func (m *CustomFormatMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CustomFormatMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CustomFormatMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CustomFormat.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *CustomFormatMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *CustomFormatMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the CustomFormat entity.
+// If the CustomFormat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *CustomFormatMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *CustomFormatMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *CustomFormatMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the CustomFormat entity.
+// If the CustomFormat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *CustomFormatMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetName sets the "name" field.
+func (m *CustomFormatMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *CustomFormatMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the CustomFormat entity.
+// If the CustomFormat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *CustomFormatMutation) ResetName() {
+	m.name = nil
+}
+
+// SetDescription sets the "description" field.
+func (m *CustomFormatMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *CustomFormatMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the CustomFormat entity.
+// If the CustomFormat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatMutation) OldDescription(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *CustomFormatMutation) ResetDescription() {
+	m.description = nil
+}
+
+// SetIncludeInRename sets the "include_in_rename" field.
+func (m *CustomFormatMutation) SetIncludeInRename(b bool) {
+	m.include_in_rename = &b
+}
+
+// IncludeInRename returns the value of the "include_in_rename" field in the mutation.
+func (m *CustomFormatMutation) IncludeInRename() (r bool, exists bool) {
+	v := m.include_in_rename
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIncludeInRename returns the old "include_in_rename" field's value of the CustomFormat entity.
+// If the CustomFormat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatMutation) OldIncludeInRename(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIncludeInRename is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIncludeInRename requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIncludeInRename: %w", err)
+	}
+	return oldValue.IncludeInRename, nil
+}
+
+// ResetIncludeInRename resets all changes to the "include_in_rename" field.
+func (m *CustomFormatMutation) ResetIncludeInRename() {
+	m.include_in_rename = nil
+}
+
+// SetOrigin sets the "origin" field.
+func (m *CustomFormatMutation) SetOrigin(c customformat.Origin) {
+	m.origin = &c
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *CustomFormatMutation) Origin() (r customformat.Origin, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the CustomFormat entity.
+// If the CustomFormat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatMutation) OldOrigin(ctx context.Context) (v customformat.Origin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *CustomFormatMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *CustomFormatMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *CustomFormatMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the CustomFormat entity.
+// If the CustomFormat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *CustomFormatMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *CustomFormatMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *CustomFormatMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the CustomFormatMutation builder.
+func (m *CustomFormatMutation) Where(ps ...predicate.CustomFormat) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CustomFormatMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CustomFormatMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CustomFormat, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CustomFormatMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CustomFormatMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CustomFormat).
+func (m *CustomFormatMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CustomFormatMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.created_at != nil {
+		fields = append(fields, customformat.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, customformat.FieldUpdatedAt)
+	}
+	if m.name != nil {
+		fields = append(fields, customformat.FieldName)
+	}
+	if m.description != nil {
+		fields = append(fields, customformat.FieldDescription)
+	}
+	if m.include_in_rename != nil {
+		fields = append(fields, customformat.FieldIncludeInRename)
+	}
+	if m.origin != nil {
+		fields = append(fields, customformat.FieldOrigin)
+	}
+	if m.version != nil {
+		fields = append(fields, customformat.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CustomFormatMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case customformat.FieldCreatedAt:
+		return m.CreatedAt()
+	case customformat.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case customformat.FieldName:
+		return m.Name()
+	case customformat.FieldDescription:
+		return m.Description()
+	case customformat.FieldIncludeInRename:
+		return m.IncludeInRename()
+	case customformat.FieldOrigin:
+		return m.Origin()
+	case customformat.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CustomFormatMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case customformat.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case customformat.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case customformat.FieldName:
+		return m.OldName(ctx)
+	case customformat.FieldDescription:
+		return m.OldDescription(ctx)
+	case customformat.FieldIncludeInRename:
+		return m.OldIncludeInRename(ctx)
+	case customformat.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case customformat.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown CustomFormat field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CustomFormatMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case customformat.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case customformat.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case customformat.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case customformat.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
+		return nil
+	case customformat.FieldIncludeInRename:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIncludeInRename(v)
+		return nil
+	case customformat.FieldOrigin:
+		v, ok := value.(customformat.Origin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case customformat.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CustomFormat field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CustomFormatMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, customformat.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CustomFormatMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case customformat.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CustomFormatMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case customformat.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CustomFormat numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CustomFormatMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CustomFormatMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CustomFormatMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown CustomFormat nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CustomFormatMutation) ResetField(name string) error {
+	switch name {
+	case customformat.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case customformat.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case customformat.FieldName:
+		m.ResetName()
+		return nil
+	case customformat.FieldDescription:
+		m.ResetDescription()
+		return nil
+	case customformat.FieldIncludeInRename:
+		m.ResetIncludeInRename()
+		return nil
+	case customformat.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case customformat.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown CustomFormat field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CustomFormatMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CustomFormatMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CustomFormatMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CustomFormatMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CustomFormatMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CustomFormatMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CustomFormatMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown CustomFormat unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CustomFormatMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown CustomFormat edge %s", name)
+}
+
+// CustomFormatConditionMutation represents an operation that mutates the CustomFormatCondition nodes in the graph.
+type CustomFormatConditionMutation struct {
+	config
+	op                   Op
+	typ                  string
+	id                   *int64
+	position             *int
+	addposition          *int
+	name                 *string
+	_type                *string
+	domain               *string
+	negate               *bool
+	required             *bool
+	payload              *model.ConditionPayload
+	clearedFields        map[string]struct{}
+	custom_format        *int64
+	clearedcustom_format bool
+	done                 bool
+	oldValue             func(context.Context) (*CustomFormatCondition, error)
+	predicates           []predicate.CustomFormatCondition
+}
+
+var _ ent.Mutation = (*CustomFormatConditionMutation)(nil)
+
+// customformatconditionOption allows management of the mutation configuration using functional options.
+type customformatconditionOption func(*CustomFormatConditionMutation)
+
+// newCustomFormatConditionMutation creates new mutation for the CustomFormatCondition entity.
+func newCustomFormatConditionMutation(c config, op Op, opts ...customformatconditionOption) *CustomFormatConditionMutation {
+	m := &CustomFormatConditionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCustomFormatCondition,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCustomFormatConditionID sets the ID field of the mutation.
+func withCustomFormatConditionID(id int64) customformatconditionOption {
+	return func(m *CustomFormatConditionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CustomFormatCondition
+		)
+		m.oldValue = func(ctx context.Context) (*CustomFormatCondition, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CustomFormatCondition.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCustomFormatCondition sets the old CustomFormatCondition of the mutation.
+func withCustomFormatCondition(node *CustomFormatCondition) customformatconditionOption {
+	return func(m *CustomFormatConditionMutation) {
+		m.oldValue = func(context.Context) (*CustomFormatCondition, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CustomFormatConditionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CustomFormatConditionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of CustomFormatCondition entities.
+func (m *CustomFormatConditionMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CustomFormatConditionMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CustomFormatConditionMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CustomFormatCondition.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCustomFormatID sets the "custom_format_id" field.
+func (m *CustomFormatConditionMutation) SetCustomFormatID(i int64) {
+	m.custom_format = &i
+}
+
+// CustomFormatID returns the value of the "custom_format_id" field in the mutation.
+func (m *CustomFormatConditionMutation) CustomFormatID() (r int64, exists bool) {
+	v := m.custom_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCustomFormatID returns the old "custom_format_id" field's value of the CustomFormatCondition entity.
+// If the CustomFormatCondition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatConditionMutation) OldCustomFormatID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCustomFormatID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCustomFormatID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCustomFormatID: %w", err)
+	}
+	return oldValue.CustomFormatID, nil
+}
+
+// ResetCustomFormatID resets all changes to the "custom_format_id" field.
+func (m *CustomFormatConditionMutation) ResetCustomFormatID() {
+	m.custom_format = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *CustomFormatConditionMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *CustomFormatConditionMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the CustomFormatCondition entity.
+// If the CustomFormatCondition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatConditionMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *CustomFormatConditionMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *CustomFormatConditionMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *CustomFormatConditionMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetName sets the "name" field.
+func (m *CustomFormatConditionMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *CustomFormatConditionMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the CustomFormatCondition entity.
+// If the CustomFormatCondition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatConditionMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *CustomFormatConditionMutation) ResetName() {
+	m.name = nil
+}
+
+// SetType sets the "type" field.
+func (m *CustomFormatConditionMutation) SetType(s string) {
+	m._type = &s
+}
+
+// GetType returns the value of the "type" field in the mutation.
+func (m *CustomFormatConditionMutation) GetType() (r string, exists bool) {
+	v := m._type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldType returns the old "type" field's value of the CustomFormatCondition entity.
+// If the CustomFormatCondition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatConditionMutation) OldType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldType: %w", err)
+	}
+	return oldValue.Type, nil
+}
+
+// ResetType resets all changes to the "type" field.
+func (m *CustomFormatConditionMutation) ResetType() {
+	m._type = nil
+}
+
+// SetDomain sets the "domain" field.
+func (m *CustomFormatConditionMutation) SetDomain(s string) {
+	m.domain = &s
+}
+
+// Domain returns the value of the "domain" field in the mutation.
+func (m *CustomFormatConditionMutation) Domain() (r string, exists bool) {
+	v := m.domain
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDomain returns the old "domain" field's value of the CustomFormatCondition entity.
+// If the CustomFormatCondition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatConditionMutation) OldDomain(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDomain is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDomain requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDomain: %w", err)
+	}
+	return oldValue.Domain, nil
+}
+
+// ResetDomain resets all changes to the "domain" field.
+func (m *CustomFormatConditionMutation) ResetDomain() {
+	m.domain = nil
+}
+
+// SetNegate sets the "negate" field.
+func (m *CustomFormatConditionMutation) SetNegate(b bool) {
+	m.negate = &b
+}
+
+// Negate returns the value of the "negate" field in the mutation.
+func (m *CustomFormatConditionMutation) Negate() (r bool, exists bool) {
+	v := m.negate
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNegate returns the old "negate" field's value of the CustomFormatCondition entity.
+// If the CustomFormatCondition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatConditionMutation) OldNegate(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNegate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNegate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNegate: %w", err)
+	}
+	return oldValue.Negate, nil
+}
+
+// ResetNegate resets all changes to the "negate" field.
+func (m *CustomFormatConditionMutation) ResetNegate() {
+	m.negate = nil
+}
+
+// SetRequired sets the "required" field.
+func (m *CustomFormatConditionMutation) SetRequired(b bool) {
+	m.required = &b
+}
+
+// Required returns the value of the "required" field in the mutation.
+func (m *CustomFormatConditionMutation) Required() (r bool, exists bool) {
+	v := m.required
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequired returns the old "required" field's value of the CustomFormatCondition entity.
+// If the CustomFormatCondition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatConditionMutation) OldRequired(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequired is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequired requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequired: %w", err)
+	}
+	return oldValue.Required, nil
+}
+
+// ResetRequired resets all changes to the "required" field.
+func (m *CustomFormatConditionMutation) ResetRequired() {
+	m.required = nil
+}
+
+// SetPayload sets the "payload" field.
+func (m *CustomFormatConditionMutation) SetPayload(mp model.ConditionPayload) {
+	m.payload = &mp
+}
+
+// Payload returns the value of the "payload" field in the mutation.
+func (m *CustomFormatConditionMutation) Payload() (r model.ConditionPayload, exists bool) {
+	v := m.payload
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPayload returns the old "payload" field's value of the CustomFormatCondition entity.
+// If the CustomFormatCondition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatConditionMutation) OldPayload(ctx context.Context) (v model.ConditionPayload, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPayload requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPayload: %w", err)
+	}
+	return oldValue.Payload, nil
+}
+
+// ResetPayload resets all changes to the "payload" field.
+func (m *CustomFormatConditionMutation) ResetPayload() {
+	m.payload = nil
+}
+
+// ClearCustomFormat clears the "custom_format" edge to the CustomFormat entity.
+func (m *CustomFormatConditionMutation) ClearCustomFormat() {
+	m.clearedcustom_format = true
+	m.clearedFields[customformatcondition.FieldCustomFormatID] = struct{}{}
+}
+
+// CustomFormatCleared reports if the "custom_format" edge to the CustomFormat entity was cleared.
+func (m *CustomFormatConditionMutation) CustomFormatCleared() bool {
+	return m.clearedcustom_format
+}
+
+// CustomFormatIDs returns the "custom_format" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CustomFormatID instead. It exists only for internal usage by the builders.
+func (m *CustomFormatConditionMutation) CustomFormatIDs() (ids []int64) {
+	if id := m.custom_format; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCustomFormat resets all changes to the "custom_format" edge.
+func (m *CustomFormatConditionMutation) ResetCustomFormat() {
+	m.custom_format = nil
+	m.clearedcustom_format = false
+}
+
+// Where appends a list predicates to the CustomFormatConditionMutation builder.
+func (m *CustomFormatConditionMutation) Where(ps ...predicate.CustomFormatCondition) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CustomFormatConditionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CustomFormatConditionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CustomFormatCondition, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CustomFormatConditionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CustomFormatConditionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CustomFormatCondition).
+func (m *CustomFormatConditionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CustomFormatConditionMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.custom_format != nil {
+		fields = append(fields, customformatcondition.FieldCustomFormatID)
+	}
+	if m.position != nil {
+		fields = append(fields, customformatcondition.FieldPosition)
+	}
+	if m.name != nil {
+		fields = append(fields, customformatcondition.FieldName)
+	}
+	if m._type != nil {
+		fields = append(fields, customformatcondition.FieldType)
+	}
+	if m.domain != nil {
+		fields = append(fields, customformatcondition.FieldDomain)
+	}
+	if m.negate != nil {
+		fields = append(fields, customformatcondition.FieldNegate)
+	}
+	if m.required != nil {
+		fields = append(fields, customformatcondition.FieldRequired)
+	}
+	if m.payload != nil {
+		fields = append(fields, customformatcondition.FieldPayload)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CustomFormatConditionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case customformatcondition.FieldCustomFormatID:
+		return m.CustomFormatID()
+	case customformatcondition.FieldPosition:
+		return m.Position()
+	case customformatcondition.FieldName:
+		return m.Name()
+	case customformatcondition.FieldType:
+		return m.GetType()
+	case customformatcondition.FieldDomain:
+		return m.Domain()
+	case customformatcondition.FieldNegate:
+		return m.Negate()
+	case customformatcondition.FieldRequired:
+		return m.Required()
+	case customformatcondition.FieldPayload:
+		return m.Payload()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CustomFormatConditionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case customformatcondition.FieldCustomFormatID:
+		return m.OldCustomFormatID(ctx)
+	case customformatcondition.FieldPosition:
+		return m.OldPosition(ctx)
+	case customformatcondition.FieldName:
+		return m.OldName(ctx)
+	case customformatcondition.FieldType:
+		return m.OldType(ctx)
+	case customformatcondition.FieldDomain:
+		return m.OldDomain(ctx)
+	case customformatcondition.FieldNegate:
+		return m.OldNegate(ctx)
+	case customformatcondition.FieldRequired:
+		return m.OldRequired(ctx)
+	case customformatcondition.FieldPayload:
+		return m.OldPayload(ctx)
+	}
+	return nil, fmt.Errorf("unknown CustomFormatCondition field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CustomFormatConditionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case customformatcondition.FieldCustomFormatID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCustomFormatID(v)
+		return nil
+	case customformatcondition.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case customformatcondition.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case customformatcondition.FieldType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetType(v)
+		return nil
+	case customformatcondition.FieldDomain:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDomain(v)
+		return nil
+	case customformatcondition.FieldNegate:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNegate(v)
+		return nil
+	case customformatcondition.FieldRequired:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequired(v)
+		return nil
+	case customformatcondition.FieldPayload:
+		v, ok := value.(model.ConditionPayload)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPayload(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CustomFormatCondition field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CustomFormatConditionMutation) AddedFields() []string {
+	var fields []string
+	if m.addposition != nil {
+		fields = append(fields, customformatcondition.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CustomFormatConditionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case customformatcondition.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CustomFormatConditionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case customformatcondition.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CustomFormatCondition numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CustomFormatConditionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CustomFormatConditionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CustomFormatConditionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown CustomFormatCondition nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CustomFormatConditionMutation) ResetField(name string) error {
+	switch name {
+	case customformatcondition.FieldCustomFormatID:
+		m.ResetCustomFormatID()
+		return nil
+	case customformatcondition.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case customformatcondition.FieldName:
+		m.ResetName()
+		return nil
+	case customformatcondition.FieldType:
+		m.ResetType()
+		return nil
+	case customformatcondition.FieldDomain:
+		m.ResetDomain()
+		return nil
+	case customformatcondition.FieldNegate:
+		m.ResetNegate()
+		return nil
+	case customformatcondition.FieldRequired:
+		m.ResetRequired()
+		return nil
+	case customformatcondition.FieldPayload:
+		m.ResetPayload()
+		return nil
+	}
+	return fmt.Errorf("unknown CustomFormatCondition field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CustomFormatConditionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.custom_format != nil {
+		edges = append(edges, customformatcondition.EdgeCustomFormat)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CustomFormatConditionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case customformatcondition.EdgeCustomFormat:
+		if id := m.custom_format; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CustomFormatConditionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CustomFormatConditionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CustomFormatConditionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedcustom_format {
+		edges = append(edges, customformatcondition.EdgeCustomFormat)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CustomFormatConditionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case customformatcondition.EdgeCustomFormat:
+		return m.clearedcustom_format
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CustomFormatConditionMutation) ClearEdge(name string) error {
+	switch name {
+	case customformatcondition.EdgeCustomFormat:
+		m.ClearCustomFormat()
+		return nil
+	}
+	return fmt.Errorf("unknown CustomFormatCondition unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CustomFormatConditionMutation) ResetEdge(name string) error {
+	switch name {
+	case customformatcondition.EdgeCustomFormat:
+		m.ResetCustomFormat()
+		return nil
+	}
+	return fmt.Errorf("unknown CustomFormatCondition edge %s", name)
 }
 
 // DownloadMutation represents an operation that mutates the Download nodes in the graph.
@@ -22456,6 +24928,1875 @@ func (m *OperationMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Operation edge %s", name)
 }
 
+// ProfileScoreMutation represents an operation that mutates the ProfileScore nodes in the graph.
+type ProfileScoreMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *int64
+	domain                 *string
+	score                  *int
+	addscore               *int
+	clearedFields          map[string]struct{}
+	quality_profile        *int64
+	clearedquality_profile bool
+	custom_format          *int64
+	clearedcustom_format   bool
+	done                   bool
+	oldValue               func(context.Context) (*ProfileScore, error)
+	predicates             []predicate.ProfileScore
+}
+
+var _ ent.Mutation = (*ProfileScoreMutation)(nil)
+
+// profilescoreOption allows management of the mutation configuration using functional options.
+type profilescoreOption func(*ProfileScoreMutation)
+
+// newProfileScoreMutation creates new mutation for the ProfileScore entity.
+func newProfileScoreMutation(c config, op Op, opts ...profilescoreOption) *ProfileScoreMutation {
+	m := &ProfileScoreMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeProfileScore,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withProfileScoreID sets the ID field of the mutation.
+func withProfileScoreID(id int64) profilescoreOption {
+	return func(m *ProfileScoreMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ProfileScore
+		)
+		m.oldValue = func(ctx context.Context) (*ProfileScore, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ProfileScore.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withProfileScore sets the old ProfileScore of the mutation.
+func withProfileScore(node *ProfileScore) profilescoreOption {
+	return func(m *ProfileScoreMutation) {
+		m.oldValue = func(context.Context) (*ProfileScore, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ProfileScoreMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ProfileScoreMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ProfileScore entities.
+func (m *ProfileScoreMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ProfileScoreMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ProfileScoreMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ProfileScore.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetQualityProfileID sets the "quality_profile_id" field.
+func (m *ProfileScoreMutation) SetQualityProfileID(i int64) {
+	m.quality_profile = &i
+}
+
+// QualityProfileID returns the value of the "quality_profile_id" field in the mutation.
+func (m *ProfileScoreMutation) QualityProfileID() (r int64, exists bool) {
+	v := m.quality_profile
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQualityProfileID returns the old "quality_profile_id" field's value of the ProfileScore entity.
+// If the ProfileScore object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProfileScoreMutation) OldQualityProfileID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQualityProfileID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQualityProfileID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQualityProfileID: %w", err)
+	}
+	return oldValue.QualityProfileID, nil
+}
+
+// ResetQualityProfileID resets all changes to the "quality_profile_id" field.
+func (m *ProfileScoreMutation) ResetQualityProfileID() {
+	m.quality_profile = nil
+}
+
+// SetCustomFormatID sets the "custom_format_id" field.
+func (m *ProfileScoreMutation) SetCustomFormatID(i int64) {
+	m.custom_format = &i
+}
+
+// CustomFormatID returns the value of the "custom_format_id" field in the mutation.
+func (m *ProfileScoreMutation) CustomFormatID() (r int64, exists bool) {
+	v := m.custom_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCustomFormatID returns the old "custom_format_id" field's value of the ProfileScore entity.
+// If the ProfileScore object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProfileScoreMutation) OldCustomFormatID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCustomFormatID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCustomFormatID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCustomFormatID: %w", err)
+	}
+	return oldValue.CustomFormatID, nil
+}
+
+// ResetCustomFormatID resets all changes to the "custom_format_id" field.
+func (m *ProfileScoreMutation) ResetCustomFormatID() {
+	m.custom_format = nil
+}
+
+// SetDomain sets the "domain" field.
+func (m *ProfileScoreMutation) SetDomain(s string) {
+	m.domain = &s
+}
+
+// Domain returns the value of the "domain" field in the mutation.
+func (m *ProfileScoreMutation) Domain() (r string, exists bool) {
+	v := m.domain
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDomain returns the old "domain" field's value of the ProfileScore entity.
+// If the ProfileScore object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProfileScoreMutation) OldDomain(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDomain is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDomain requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDomain: %w", err)
+	}
+	return oldValue.Domain, nil
+}
+
+// ResetDomain resets all changes to the "domain" field.
+func (m *ProfileScoreMutation) ResetDomain() {
+	m.domain = nil
+}
+
+// SetScore sets the "score" field.
+func (m *ProfileScoreMutation) SetScore(i int) {
+	m.score = &i
+	m.addscore = nil
+}
+
+// Score returns the value of the "score" field in the mutation.
+func (m *ProfileScoreMutation) Score() (r int, exists bool) {
+	v := m.score
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScore returns the old "score" field's value of the ProfileScore entity.
+// If the ProfileScore object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProfileScoreMutation) OldScore(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScore: %w", err)
+	}
+	return oldValue.Score, nil
+}
+
+// AddScore adds i to the "score" field.
+func (m *ProfileScoreMutation) AddScore(i int) {
+	if m.addscore != nil {
+		*m.addscore += i
+	} else {
+		m.addscore = &i
+	}
+}
+
+// AddedScore returns the value that was added to the "score" field in this mutation.
+func (m *ProfileScoreMutation) AddedScore() (r int, exists bool) {
+	v := m.addscore
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetScore resets all changes to the "score" field.
+func (m *ProfileScoreMutation) ResetScore() {
+	m.score = nil
+	m.addscore = nil
+}
+
+// ClearQualityProfile clears the "quality_profile" edge to the QualityProfile entity.
+func (m *ProfileScoreMutation) ClearQualityProfile() {
+	m.clearedquality_profile = true
+	m.clearedFields[profilescore.FieldQualityProfileID] = struct{}{}
+}
+
+// QualityProfileCleared reports if the "quality_profile" edge to the QualityProfile entity was cleared.
+func (m *ProfileScoreMutation) QualityProfileCleared() bool {
+	return m.clearedquality_profile
+}
+
+// QualityProfileIDs returns the "quality_profile" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// QualityProfileID instead. It exists only for internal usage by the builders.
+func (m *ProfileScoreMutation) QualityProfileIDs() (ids []int64) {
+	if id := m.quality_profile; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetQualityProfile resets all changes to the "quality_profile" edge.
+func (m *ProfileScoreMutation) ResetQualityProfile() {
+	m.quality_profile = nil
+	m.clearedquality_profile = false
+}
+
+// ClearCustomFormat clears the "custom_format" edge to the CustomFormat entity.
+func (m *ProfileScoreMutation) ClearCustomFormat() {
+	m.clearedcustom_format = true
+	m.clearedFields[profilescore.FieldCustomFormatID] = struct{}{}
+}
+
+// CustomFormatCleared reports if the "custom_format" edge to the CustomFormat entity was cleared.
+func (m *ProfileScoreMutation) CustomFormatCleared() bool {
+	return m.clearedcustom_format
+}
+
+// CustomFormatIDs returns the "custom_format" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CustomFormatID instead. It exists only for internal usage by the builders.
+func (m *ProfileScoreMutation) CustomFormatIDs() (ids []int64) {
+	if id := m.custom_format; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCustomFormat resets all changes to the "custom_format" edge.
+func (m *ProfileScoreMutation) ResetCustomFormat() {
+	m.custom_format = nil
+	m.clearedcustom_format = false
+}
+
+// Where appends a list predicates to the ProfileScoreMutation builder.
+func (m *ProfileScoreMutation) Where(ps ...predicate.ProfileScore) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ProfileScoreMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ProfileScoreMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ProfileScore, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ProfileScoreMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ProfileScoreMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ProfileScore).
+func (m *ProfileScoreMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ProfileScoreMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.quality_profile != nil {
+		fields = append(fields, profilescore.FieldQualityProfileID)
+	}
+	if m.custom_format != nil {
+		fields = append(fields, profilescore.FieldCustomFormatID)
+	}
+	if m.domain != nil {
+		fields = append(fields, profilescore.FieldDomain)
+	}
+	if m.score != nil {
+		fields = append(fields, profilescore.FieldScore)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ProfileScoreMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case profilescore.FieldQualityProfileID:
+		return m.QualityProfileID()
+	case profilescore.FieldCustomFormatID:
+		return m.CustomFormatID()
+	case profilescore.FieldDomain:
+		return m.Domain()
+	case profilescore.FieldScore:
+		return m.Score()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ProfileScoreMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case profilescore.FieldQualityProfileID:
+		return m.OldQualityProfileID(ctx)
+	case profilescore.FieldCustomFormatID:
+		return m.OldCustomFormatID(ctx)
+	case profilescore.FieldDomain:
+		return m.OldDomain(ctx)
+	case profilescore.FieldScore:
+		return m.OldScore(ctx)
+	}
+	return nil, fmt.Errorf("unknown ProfileScore field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProfileScoreMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case profilescore.FieldQualityProfileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQualityProfileID(v)
+		return nil
+	case profilescore.FieldCustomFormatID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCustomFormatID(v)
+		return nil
+	case profilescore.FieldDomain:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDomain(v)
+		return nil
+	case profilescore.FieldScore:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScore(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProfileScore field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ProfileScoreMutation) AddedFields() []string {
+	var fields []string
+	if m.addscore != nil {
+		fields = append(fields, profilescore.FieldScore)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ProfileScoreMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case profilescore.FieldScore:
+		return m.AddedScore()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProfileScoreMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case profilescore.FieldScore:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddScore(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProfileScore numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ProfileScoreMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ProfileScoreMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ProfileScoreMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ProfileScore nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ProfileScoreMutation) ResetField(name string) error {
+	switch name {
+	case profilescore.FieldQualityProfileID:
+		m.ResetQualityProfileID()
+		return nil
+	case profilescore.FieldCustomFormatID:
+		m.ResetCustomFormatID()
+		return nil
+	case profilescore.FieldDomain:
+		m.ResetDomain()
+		return nil
+	case profilescore.FieldScore:
+		m.ResetScore()
+		return nil
+	}
+	return fmt.Errorf("unknown ProfileScore field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ProfileScoreMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.quality_profile != nil {
+		edges = append(edges, profilescore.EdgeQualityProfile)
+	}
+	if m.custom_format != nil {
+		edges = append(edges, profilescore.EdgeCustomFormat)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ProfileScoreMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case profilescore.EdgeQualityProfile:
+		if id := m.quality_profile; id != nil {
+			return []ent.Value{*id}
+		}
+	case profilescore.EdgeCustomFormat:
+		if id := m.custom_format; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ProfileScoreMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ProfileScoreMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ProfileScoreMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedquality_profile {
+		edges = append(edges, profilescore.EdgeQualityProfile)
+	}
+	if m.clearedcustom_format {
+		edges = append(edges, profilescore.EdgeCustomFormat)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ProfileScoreMutation) EdgeCleared(name string) bool {
+	switch name {
+	case profilescore.EdgeQualityProfile:
+		return m.clearedquality_profile
+	case profilescore.EdgeCustomFormat:
+		return m.clearedcustom_format
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ProfileScoreMutation) ClearEdge(name string) error {
+	switch name {
+	case profilescore.EdgeQualityProfile:
+		m.ClearQualityProfile()
+		return nil
+	case profilescore.EdgeCustomFormat:
+		m.ClearCustomFormat()
+		return nil
+	}
+	return fmt.Errorf("unknown ProfileScore unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ProfileScoreMutation) ResetEdge(name string) error {
+	switch name {
+	case profilescore.EdgeQualityProfile:
+		m.ResetQualityProfile()
+		return nil
+	case profilescore.EdgeCustomFormat:
+		m.ResetCustomFormat()
+		return nil
+	}
+	return fmt.Errorf("unknown ProfileScore edge %s", name)
+}
+
+// QualityProfileMutation represents an operation that mutates the QualityProfile nodes in the graph.
+type QualityProfileMutation struct {
+	config
+	op                         Op
+	typ                        string
+	id                         *int64
+	created_at                 *time.Time
+	updated_at                 *time.Time
+	name                       *string
+	description                *string
+	media_kind                 *qualityprofile.MediaKind
+	family                     *qualityprofile.Family
+	origin                     *qualityprofile.Origin
+	items                      *[]model.QualityProfileItem
+	appenditems                []model.QualityProfileItem
+	cutoff                     *string
+	upgrades_allowed           *bool
+	min_cf_score               *int
+	addmin_cf_score            *int
+	upgrade_until_score        *int
+	addupgrade_until_score     *int
+	upgrade_score_increment    *int
+	addupgrade_score_increment *int
+	language                   *string
+	version                    *int64
+	addversion                 *int64
+	clearedFields              map[string]struct{}
+	done                       bool
+	oldValue                   func(context.Context) (*QualityProfile, error)
+	predicates                 []predicate.QualityProfile
+}
+
+var _ ent.Mutation = (*QualityProfileMutation)(nil)
+
+// qualityprofileOption allows management of the mutation configuration using functional options.
+type qualityprofileOption func(*QualityProfileMutation)
+
+// newQualityProfileMutation creates new mutation for the QualityProfile entity.
+func newQualityProfileMutation(c config, op Op, opts ...qualityprofileOption) *QualityProfileMutation {
+	m := &QualityProfileMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeQualityProfile,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withQualityProfileID sets the ID field of the mutation.
+func withQualityProfileID(id int64) qualityprofileOption {
+	return func(m *QualityProfileMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *QualityProfile
+		)
+		m.oldValue = func(ctx context.Context) (*QualityProfile, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().QualityProfile.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withQualityProfile sets the old QualityProfile of the mutation.
+func withQualityProfile(node *QualityProfile) qualityprofileOption {
+	return func(m *QualityProfileMutation) {
+		m.oldValue = func(context.Context) (*QualityProfile, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m QualityProfileMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m QualityProfileMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of QualityProfile entities.
+func (m *QualityProfileMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *QualityProfileMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *QualityProfileMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().QualityProfile.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *QualityProfileMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *QualityProfileMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *QualityProfileMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *QualityProfileMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *QualityProfileMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *QualityProfileMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetName sets the "name" field.
+func (m *QualityProfileMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *QualityProfileMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *QualityProfileMutation) ResetName() {
+	m.name = nil
+}
+
+// SetDescription sets the "description" field.
+func (m *QualityProfileMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *QualityProfileMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldDescription(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *QualityProfileMutation) ResetDescription() {
+	m.description = nil
+}
+
+// SetMediaKind sets the "media_kind" field.
+func (m *QualityProfileMutation) SetMediaKind(qk qualityprofile.MediaKind) {
+	m.media_kind = &qk
+}
+
+// MediaKind returns the value of the "media_kind" field in the mutation.
+func (m *QualityProfileMutation) MediaKind() (r qualityprofile.MediaKind, exists bool) {
+	v := m.media_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaKind returns the old "media_kind" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldMediaKind(ctx context.Context) (v qualityprofile.MediaKind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaKind: %w", err)
+	}
+	return oldValue.MediaKind, nil
+}
+
+// ResetMediaKind resets all changes to the "media_kind" field.
+func (m *QualityProfileMutation) ResetMediaKind() {
+	m.media_kind = nil
+}
+
+// SetFamily sets the "family" field.
+func (m *QualityProfileMutation) SetFamily(q qualityprofile.Family) {
+	m.family = &q
+}
+
+// Family returns the value of the "family" field in the mutation.
+func (m *QualityProfileMutation) Family() (r qualityprofile.Family, exists bool) {
+	v := m.family
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFamily returns the old "family" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldFamily(ctx context.Context) (v qualityprofile.Family, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFamily is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFamily requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFamily: %w", err)
+	}
+	return oldValue.Family, nil
+}
+
+// ResetFamily resets all changes to the "family" field.
+func (m *QualityProfileMutation) ResetFamily() {
+	m.family = nil
+}
+
+// SetOrigin sets the "origin" field.
+func (m *QualityProfileMutation) SetOrigin(q qualityprofile.Origin) {
+	m.origin = &q
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *QualityProfileMutation) Origin() (r qualityprofile.Origin, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldOrigin(ctx context.Context) (v qualityprofile.Origin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *QualityProfileMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetItems sets the "items" field.
+func (m *QualityProfileMutation) SetItems(mpi []model.QualityProfileItem) {
+	m.items = &mpi
+	m.appenditems = nil
+}
+
+// Items returns the value of the "items" field in the mutation.
+func (m *QualityProfileMutation) Items() (r []model.QualityProfileItem, exists bool) {
+	v := m.items
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItems returns the old "items" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldItems(ctx context.Context) (v []model.QualityProfileItem, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItems is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItems requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItems: %w", err)
+	}
+	return oldValue.Items, nil
+}
+
+// AppendItems adds mpi to the "items" field.
+func (m *QualityProfileMutation) AppendItems(mpi []model.QualityProfileItem) {
+	m.appenditems = append(m.appenditems, mpi...)
+}
+
+// AppendedItems returns the list of values that were appended to the "items" field in this mutation.
+func (m *QualityProfileMutation) AppendedItems() ([]model.QualityProfileItem, bool) {
+	if len(m.appenditems) == 0 {
+		return nil, false
+	}
+	return m.appenditems, true
+}
+
+// ResetItems resets all changes to the "items" field.
+func (m *QualityProfileMutation) ResetItems() {
+	m.items = nil
+	m.appenditems = nil
+}
+
+// SetCutoff sets the "cutoff" field.
+func (m *QualityProfileMutation) SetCutoff(s string) {
+	m.cutoff = &s
+}
+
+// Cutoff returns the value of the "cutoff" field in the mutation.
+func (m *QualityProfileMutation) Cutoff() (r string, exists bool) {
+	v := m.cutoff
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCutoff returns the old "cutoff" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldCutoff(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCutoff is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCutoff requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCutoff: %w", err)
+	}
+	return oldValue.Cutoff, nil
+}
+
+// ResetCutoff resets all changes to the "cutoff" field.
+func (m *QualityProfileMutation) ResetCutoff() {
+	m.cutoff = nil
+}
+
+// SetUpgradesAllowed sets the "upgrades_allowed" field.
+func (m *QualityProfileMutation) SetUpgradesAllowed(b bool) {
+	m.upgrades_allowed = &b
+}
+
+// UpgradesAllowed returns the value of the "upgrades_allowed" field in the mutation.
+func (m *QualityProfileMutation) UpgradesAllowed() (r bool, exists bool) {
+	v := m.upgrades_allowed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpgradesAllowed returns the old "upgrades_allowed" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldUpgradesAllowed(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpgradesAllowed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpgradesAllowed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpgradesAllowed: %w", err)
+	}
+	return oldValue.UpgradesAllowed, nil
+}
+
+// ResetUpgradesAllowed resets all changes to the "upgrades_allowed" field.
+func (m *QualityProfileMutation) ResetUpgradesAllowed() {
+	m.upgrades_allowed = nil
+}
+
+// SetMinCfScore sets the "min_cf_score" field.
+func (m *QualityProfileMutation) SetMinCfScore(i int) {
+	m.min_cf_score = &i
+	m.addmin_cf_score = nil
+}
+
+// MinCfScore returns the value of the "min_cf_score" field in the mutation.
+func (m *QualityProfileMutation) MinCfScore() (r int, exists bool) {
+	v := m.min_cf_score
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMinCfScore returns the old "min_cf_score" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldMinCfScore(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMinCfScore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMinCfScore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMinCfScore: %w", err)
+	}
+	return oldValue.MinCfScore, nil
+}
+
+// AddMinCfScore adds i to the "min_cf_score" field.
+func (m *QualityProfileMutation) AddMinCfScore(i int) {
+	if m.addmin_cf_score != nil {
+		*m.addmin_cf_score += i
+	} else {
+		m.addmin_cf_score = &i
+	}
+}
+
+// AddedMinCfScore returns the value that was added to the "min_cf_score" field in this mutation.
+func (m *QualityProfileMutation) AddedMinCfScore() (r int, exists bool) {
+	v := m.addmin_cf_score
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMinCfScore resets all changes to the "min_cf_score" field.
+func (m *QualityProfileMutation) ResetMinCfScore() {
+	m.min_cf_score = nil
+	m.addmin_cf_score = nil
+}
+
+// SetUpgradeUntilScore sets the "upgrade_until_score" field.
+func (m *QualityProfileMutation) SetUpgradeUntilScore(i int) {
+	m.upgrade_until_score = &i
+	m.addupgrade_until_score = nil
+}
+
+// UpgradeUntilScore returns the value of the "upgrade_until_score" field in the mutation.
+func (m *QualityProfileMutation) UpgradeUntilScore() (r int, exists bool) {
+	v := m.upgrade_until_score
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpgradeUntilScore returns the old "upgrade_until_score" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldUpgradeUntilScore(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpgradeUntilScore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpgradeUntilScore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpgradeUntilScore: %w", err)
+	}
+	return oldValue.UpgradeUntilScore, nil
+}
+
+// AddUpgradeUntilScore adds i to the "upgrade_until_score" field.
+func (m *QualityProfileMutation) AddUpgradeUntilScore(i int) {
+	if m.addupgrade_until_score != nil {
+		*m.addupgrade_until_score += i
+	} else {
+		m.addupgrade_until_score = &i
+	}
+}
+
+// AddedUpgradeUntilScore returns the value that was added to the "upgrade_until_score" field in this mutation.
+func (m *QualityProfileMutation) AddedUpgradeUntilScore() (r int, exists bool) {
+	v := m.addupgrade_until_score
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpgradeUntilScore resets all changes to the "upgrade_until_score" field.
+func (m *QualityProfileMutation) ResetUpgradeUntilScore() {
+	m.upgrade_until_score = nil
+	m.addupgrade_until_score = nil
+}
+
+// SetUpgradeScoreIncrement sets the "upgrade_score_increment" field.
+func (m *QualityProfileMutation) SetUpgradeScoreIncrement(i int) {
+	m.upgrade_score_increment = &i
+	m.addupgrade_score_increment = nil
+}
+
+// UpgradeScoreIncrement returns the value of the "upgrade_score_increment" field in the mutation.
+func (m *QualityProfileMutation) UpgradeScoreIncrement() (r int, exists bool) {
+	v := m.upgrade_score_increment
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpgradeScoreIncrement returns the old "upgrade_score_increment" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldUpgradeScoreIncrement(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpgradeScoreIncrement is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpgradeScoreIncrement requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpgradeScoreIncrement: %w", err)
+	}
+	return oldValue.UpgradeScoreIncrement, nil
+}
+
+// AddUpgradeScoreIncrement adds i to the "upgrade_score_increment" field.
+func (m *QualityProfileMutation) AddUpgradeScoreIncrement(i int) {
+	if m.addupgrade_score_increment != nil {
+		*m.addupgrade_score_increment += i
+	} else {
+		m.addupgrade_score_increment = &i
+	}
+}
+
+// AddedUpgradeScoreIncrement returns the value that was added to the "upgrade_score_increment" field in this mutation.
+func (m *QualityProfileMutation) AddedUpgradeScoreIncrement() (r int, exists bool) {
+	v := m.addupgrade_score_increment
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpgradeScoreIncrement resets all changes to the "upgrade_score_increment" field.
+func (m *QualityProfileMutation) ResetUpgradeScoreIncrement() {
+	m.upgrade_score_increment = nil
+	m.addupgrade_score_increment = nil
+}
+
+// SetLanguage sets the "language" field.
+func (m *QualityProfileMutation) SetLanguage(s string) {
+	m.language = &s
+}
+
+// Language returns the value of the "language" field in the mutation.
+func (m *QualityProfileMutation) Language() (r string, exists bool) {
+	v := m.language
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLanguage returns the old "language" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldLanguage(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLanguage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLanguage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLanguage: %w", err)
+	}
+	return oldValue.Language, nil
+}
+
+// ResetLanguage resets all changes to the "language" field.
+func (m *QualityProfileMutation) ResetLanguage() {
+	m.language = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *QualityProfileMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *QualityProfileMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *QualityProfileMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *QualityProfileMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *QualityProfileMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the QualityProfileMutation builder.
+func (m *QualityProfileMutation) Where(ps ...predicate.QualityProfile) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the QualityProfileMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *QualityProfileMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.QualityProfile, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *QualityProfileMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *QualityProfileMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (QualityProfile).
+func (m *QualityProfileMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *QualityProfileMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.created_at != nil {
+		fields = append(fields, qualityprofile.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, qualityprofile.FieldUpdatedAt)
+	}
+	if m.name != nil {
+		fields = append(fields, qualityprofile.FieldName)
+	}
+	if m.description != nil {
+		fields = append(fields, qualityprofile.FieldDescription)
+	}
+	if m.media_kind != nil {
+		fields = append(fields, qualityprofile.FieldMediaKind)
+	}
+	if m.family != nil {
+		fields = append(fields, qualityprofile.FieldFamily)
+	}
+	if m.origin != nil {
+		fields = append(fields, qualityprofile.FieldOrigin)
+	}
+	if m.items != nil {
+		fields = append(fields, qualityprofile.FieldItems)
+	}
+	if m.cutoff != nil {
+		fields = append(fields, qualityprofile.FieldCutoff)
+	}
+	if m.upgrades_allowed != nil {
+		fields = append(fields, qualityprofile.FieldUpgradesAllowed)
+	}
+	if m.min_cf_score != nil {
+		fields = append(fields, qualityprofile.FieldMinCfScore)
+	}
+	if m.upgrade_until_score != nil {
+		fields = append(fields, qualityprofile.FieldUpgradeUntilScore)
+	}
+	if m.upgrade_score_increment != nil {
+		fields = append(fields, qualityprofile.FieldUpgradeScoreIncrement)
+	}
+	if m.language != nil {
+		fields = append(fields, qualityprofile.FieldLanguage)
+	}
+	if m.version != nil {
+		fields = append(fields, qualityprofile.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *QualityProfileMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case qualityprofile.FieldCreatedAt:
+		return m.CreatedAt()
+	case qualityprofile.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case qualityprofile.FieldName:
+		return m.Name()
+	case qualityprofile.FieldDescription:
+		return m.Description()
+	case qualityprofile.FieldMediaKind:
+		return m.MediaKind()
+	case qualityprofile.FieldFamily:
+		return m.Family()
+	case qualityprofile.FieldOrigin:
+		return m.Origin()
+	case qualityprofile.FieldItems:
+		return m.Items()
+	case qualityprofile.FieldCutoff:
+		return m.Cutoff()
+	case qualityprofile.FieldUpgradesAllowed:
+		return m.UpgradesAllowed()
+	case qualityprofile.FieldMinCfScore:
+		return m.MinCfScore()
+	case qualityprofile.FieldUpgradeUntilScore:
+		return m.UpgradeUntilScore()
+	case qualityprofile.FieldUpgradeScoreIncrement:
+		return m.UpgradeScoreIncrement()
+	case qualityprofile.FieldLanguage:
+		return m.Language()
+	case qualityprofile.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *QualityProfileMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case qualityprofile.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case qualityprofile.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case qualityprofile.FieldName:
+		return m.OldName(ctx)
+	case qualityprofile.FieldDescription:
+		return m.OldDescription(ctx)
+	case qualityprofile.FieldMediaKind:
+		return m.OldMediaKind(ctx)
+	case qualityprofile.FieldFamily:
+		return m.OldFamily(ctx)
+	case qualityprofile.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case qualityprofile.FieldItems:
+		return m.OldItems(ctx)
+	case qualityprofile.FieldCutoff:
+		return m.OldCutoff(ctx)
+	case qualityprofile.FieldUpgradesAllowed:
+		return m.OldUpgradesAllowed(ctx)
+	case qualityprofile.FieldMinCfScore:
+		return m.OldMinCfScore(ctx)
+	case qualityprofile.FieldUpgradeUntilScore:
+		return m.OldUpgradeUntilScore(ctx)
+	case qualityprofile.FieldUpgradeScoreIncrement:
+		return m.OldUpgradeScoreIncrement(ctx)
+	case qualityprofile.FieldLanguage:
+		return m.OldLanguage(ctx)
+	case qualityprofile.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown QualityProfile field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *QualityProfileMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case qualityprofile.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case qualityprofile.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case qualityprofile.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case qualityprofile.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
+		return nil
+	case qualityprofile.FieldMediaKind:
+		v, ok := value.(qualityprofile.MediaKind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaKind(v)
+		return nil
+	case qualityprofile.FieldFamily:
+		v, ok := value.(qualityprofile.Family)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFamily(v)
+		return nil
+	case qualityprofile.FieldOrigin:
+		v, ok := value.(qualityprofile.Origin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case qualityprofile.FieldItems:
+		v, ok := value.([]model.QualityProfileItem)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItems(v)
+		return nil
+	case qualityprofile.FieldCutoff:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCutoff(v)
+		return nil
+	case qualityprofile.FieldUpgradesAllowed:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpgradesAllowed(v)
+		return nil
+	case qualityprofile.FieldMinCfScore:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMinCfScore(v)
+		return nil
+	case qualityprofile.FieldUpgradeUntilScore:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpgradeUntilScore(v)
+		return nil
+	case qualityprofile.FieldUpgradeScoreIncrement:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpgradeScoreIncrement(v)
+		return nil
+	case qualityprofile.FieldLanguage:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLanguage(v)
+		return nil
+	case qualityprofile.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown QualityProfile field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *QualityProfileMutation) AddedFields() []string {
+	var fields []string
+	if m.addmin_cf_score != nil {
+		fields = append(fields, qualityprofile.FieldMinCfScore)
+	}
+	if m.addupgrade_until_score != nil {
+		fields = append(fields, qualityprofile.FieldUpgradeUntilScore)
+	}
+	if m.addupgrade_score_increment != nil {
+		fields = append(fields, qualityprofile.FieldUpgradeScoreIncrement)
+	}
+	if m.addversion != nil {
+		fields = append(fields, qualityprofile.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *QualityProfileMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case qualityprofile.FieldMinCfScore:
+		return m.AddedMinCfScore()
+	case qualityprofile.FieldUpgradeUntilScore:
+		return m.AddedUpgradeUntilScore()
+	case qualityprofile.FieldUpgradeScoreIncrement:
+		return m.AddedUpgradeScoreIncrement()
+	case qualityprofile.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *QualityProfileMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case qualityprofile.FieldMinCfScore:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMinCfScore(v)
+		return nil
+	case qualityprofile.FieldUpgradeUntilScore:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpgradeUntilScore(v)
+		return nil
+	case qualityprofile.FieldUpgradeScoreIncrement:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpgradeScoreIncrement(v)
+		return nil
+	case qualityprofile.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown QualityProfile numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *QualityProfileMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *QualityProfileMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *QualityProfileMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown QualityProfile nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *QualityProfileMutation) ResetField(name string) error {
+	switch name {
+	case qualityprofile.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case qualityprofile.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case qualityprofile.FieldName:
+		m.ResetName()
+		return nil
+	case qualityprofile.FieldDescription:
+		m.ResetDescription()
+		return nil
+	case qualityprofile.FieldMediaKind:
+		m.ResetMediaKind()
+		return nil
+	case qualityprofile.FieldFamily:
+		m.ResetFamily()
+		return nil
+	case qualityprofile.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case qualityprofile.FieldItems:
+		m.ResetItems()
+		return nil
+	case qualityprofile.FieldCutoff:
+		m.ResetCutoff()
+		return nil
+	case qualityprofile.FieldUpgradesAllowed:
+		m.ResetUpgradesAllowed()
+		return nil
+	case qualityprofile.FieldMinCfScore:
+		m.ResetMinCfScore()
+		return nil
+	case qualityprofile.FieldUpgradeUntilScore:
+		m.ResetUpgradeUntilScore()
+		return nil
+	case qualityprofile.FieldUpgradeScoreIncrement:
+		m.ResetUpgradeScoreIncrement()
+		return nil
+	case qualityprofile.FieldLanguage:
+		m.ResetLanguage()
+		return nil
+	case qualityprofile.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown QualityProfile field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *QualityProfileMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *QualityProfileMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *QualityProfileMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *QualityProfileMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *QualityProfileMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *QualityProfileMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *QualityProfileMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown QualityProfile unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *QualityProfileMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown QualityProfile edge %s", name)
+}
+
 // RoleAssignmentMutation represents an operation that mutates the RoleAssignment nodes in the graph.
 type RoleAssignmentMutation struct {
 	config
@@ -27847,6 +32188,605 @@ func (m *SlotDefinitionMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *SlotDefinitionMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown SlotDefinition edge %s", name)
+}
+
+// SlotProfileMutation represents an operation that mutates the SlotProfile nodes in the graph.
+type SlotProfileMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *int
+	created_at             *time.Time
+	updated_at             *time.Time
+	media_kind             *slotprofile.MediaKind
+	slot                   *string
+	clearedFields          map[string]struct{}
+	quality_profile        *int64
+	clearedquality_profile bool
+	done                   bool
+	oldValue               func(context.Context) (*SlotProfile, error)
+	predicates             []predicate.SlotProfile
+}
+
+var _ ent.Mutation = (*SlotProfileMutation)(nil)
+
+// slotprofileOption allows management of the mutation configuration using functional options.
+type slotprofileOption func(*SlotProfileMutation)
+
+// newSlotProfileMutation creates new mutation for the SlotProfile entity.
+func newSlotProfileMutation(c config, op Op, opts ...slotprofileOption) *SlotProfileMutation {
+	m := &SlotProfileMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSlotProfile,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSlotProfileID sets the ID field of the mutation.
+func withSlotProfileID(id int) slotprofileOption {
+	return func(m *SlotProfileMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SlotProfile
+		)
+		m.oldValue = func(ctx context.Context) (*SlotProfile, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SlotProfile.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSlotProfile sets the old SlotProfile of the mutation.
+func withSlotProfile(node *SlotProfile) slotprofileOption {
+	return func(m *SlotProfileMutation) {
+		m.oldValue = func(context.Context) (*SlotProfile, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SlotProfileMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SlotProfileMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SlotProfileMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SlotProfileMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SlotProfile.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SlotProfileMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SlotProfileMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SlotProfile entity.
+// If the SlotProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SlotProfileMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SlotProfileMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *SlotProfileMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *SlotProfileMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the SlotProfile entity.
+// If the SlotProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SlotProfileMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *SlotProfileMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetMediaKind sets the "media_kind" field.
+func (m *SlotProfileMutation) SetMediaKind(sk slotprofile.MediaKind) {
+	m.media_kind = &sk
+}
+
+// MediaKind returns the value of the "media_kind" field in the mutation.
+func (m *SlotProfileMutation) MediaKind() (r slotprofile.MediaKind, exists bool) {
+	v := m.media_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaKind returns the old "media_kind" field's value of the SlotProfile entity.
+// If the SlotProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SlotProfileMutation) OldMediaKind(ctx context.Context) (v slotprofile.MediaKind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaKind: %w", err)
+	}
+	return oldValue.MediaKind, nil
+}
+
+// ResetMediaKind resets all changes to the "media_kind" field.
+func (m *SlotProfileMutation) ResetMediaKind() {
+	m.media_kind = nil
+}
+
+// SetSlot sets the "slot" field.
+func (m *SlotProfileMutation) SetSlot(s string) {
+	m.slot = &s
+}
+
+// Slot returns the value of the "slot" field in the mutation.
+func (m *SlotProfileMutation) Slot() (r string, exists bool) {
+	v := m.slot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlot returns the old "slot" field's value of the SlotProfile entity.
+// If the SlotProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SlotProfileMutation) OldSlot(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlot is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlot requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlot: %w", err)
+	}
+	return oldValue.Slot, nil
+}
+
+// ResetSlot resets all changes to the "slot" field.
+func (m *SlotProfileMutation) ResetSlot() {
+	m.slot = nil
+}
+
+// SetQualityProfileID sets the "quality_profile_id" field.
+func (m *SlotProfileMutation) SetQualityProfileID(i int64) {
+	m.quality_profile = &i
+}
+
+// QualityProfileID returns the value of the "quality_profile_id" field in the mutation.
+func (m *SlotProfileMutation) QualityProfileID() (r int64, exists bool) {
+	v := m.quality_profile
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQualityProfileID returns the old "quality_profile_id" field's value of the SlotProfile entity.
+// If the SlotProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SlotProfileMutation) OldQualityProfileID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQualityProfileID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQualityProfileID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQualityProfileID: %w", err)
+	}
+	return oldValue.QualityProfileID, nil
+}
+
+// ResetQualityProfileID resets all changes to the "quality_profile_id" field.
+func (m *SlotProfileMutation) ResetQualityProfileID() {
+	m.quality_profile = nil
+}
+
+// ClearQualityProfile clears the "quality_profile" edge to the QualityProfile entity.
+func (m *SlotProfileMutation) ClearQualityProfile() {
+	m.clearedquality_profile = true
+	m.clearedFields[slotprofile.FieldQualityProfileID] = struct{}{}
+}
+
+// QualityProfileCleared reports if the "quality_profile" edge to the QualityProfile entity was cleared.
+func (m *SlotProfileMutation) QualityProfileCleared() bool {
+	return m.clearedquality_profile
+}
+
+// QualityProfileIDs returns the "quality_profile" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// QualityProfileID instead. It exists only for internal usage by the builders.
+func (m *SlotProfileMutation) QualityProfileIDs() (ids []int64) {
+	if id := m.quality_profile; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetQualityProfile resets all changes to the "quality_profile" edge.
+func (m *SlotProfileMutation) ResetQualityProfile() {
+	m.quality_profile = nil
+	m.clearedquality_profile = false
+}
+
+// Where appends a list predicates to the SlotProfileMutation builder.
+func (m *SlotProfileMutation) Where(ps ...predicate.SlotProfile) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SlotProfileMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SlotProfileMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SlotProfile, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SlotProfileMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SlotProfileMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SlotProfile).
+func (m *SlotProfileMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SlotProfileMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.created_at != nil {
+		fields = append(fields, slotprofile.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, slotprofile.FieldUpdatedAt)
+	}
+	if m.media_kind != nil {
+		fields = append(fields, slotprofile.FieldMediaKind)
+	}
+	if m.slot != nil {
+		fields = append(fields, slotprofile.FieldSlot)
+	}
+	if m.quality_profile != nil {
+		fields = append(fields, slotprofile.FieldQualityProfileID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SlotProfileMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case slotprofile.FieldCreatedAt:
+		return m.CreatedAt()
+	case slotprofile.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case slotprofile.FieldMediaKind:
+		return m.MediaKind()
+	case slotprofile.FieldSlot:
+		return m.Slot()
+	case slotprofile.FieldQualityProfileID:
+		return m.QualityProfileID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SlotProfileMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case slotprofile.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case slotprofile.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case slotprofile.FieldMediaKind:
+		return m.OldMediaKind(ctx)
+	case slotprofile.FieldSlot:
+		return m.OldSlot(ctx)
+	case slotprofile.FieldQualityProfileID:
+		return m.OldQualityProfileID(ctx)
+	}
+	return nil, fmt.Errorf("unknown SlotProfile field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SlotProfileMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case slotprofile.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case slotprofile.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case slotprofile.FieldMediaKind:
+		v, ok := value.(slotprofile.MediaKind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaKind(v)
+		return nil
+	case slotprofile.FieldSlot:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlot(v)
+		return nil
+	case slotprofile.FieldQualityProfileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQualityProfileID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SlotProfile field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SlotProfileMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SlotProfileMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SlotProfileMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown SlotProfile numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SlotProfileMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SlotProfileMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SlotProfileMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown SlotProfile nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SlotProfileMutation) ResetField(name string) error {
+	switch name {
+	case slotprofile.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case slotprofile.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case slotprofile.FieldMediaKind:
+		m.ResetMediaKind()
+		return nil
+	case slotprofile.FieldSlot:
+		m.ResetSlot()
+		return nil
+	case slotprofile.FieldQualityProfileID:
+		m.ResetQualityProfileID()
+		return nil
+	}
+	return fmt.Errorf("unknown SlotProfile field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SlotProfileMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.quality_profile != nil {
+		edges = append(edges, slotprofile.EdgeQualityProfile)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SlotProfileMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case slotprofile.EdgeQualityProfile:
+		if id := m.quality_profile; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SlotProfileMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SlotProfileMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SlotProfileMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedquality_profile {
+		edges = append(edges, slotprofile.EdgeQualityProfile)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SlotProfileMutation) EdgeCleared(name string) bool {
+	switch name {
+	case slotprofile.EdgeQualityProfile:
+		return m.clearedquality_profile
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SlotProfileMutation) ClearEdge(name string) error {
+	switch name {
+	case slotprofile.EdgeQualityProfile:
+		m.ClearQualityProfile()
+		return nil
+	}
+	return fmt.Errorf("unknown SlotProfile unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SlotProfileMutation) ResetEdge(name string) error {
+	switch name {
+	case slotprofile.EdgeQualityProfile:
+		m.ResetQualityProfile()
+		return nil
+	}
+	return fmt.Errorf("unknown SlotProfile edge %s", name)
 }
 
 // SubjectMutation represents an operation that mutates the Subject nodes in the graph.

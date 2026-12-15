@@ -204,9 +204,11 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 		len(releases.Items) != 2 || releases.Items[0].ID == releases.Items[1].ID {
 		t.Fatalf("provider releases shared an identity: %+v, %v", releases, err)
 	}
-	torrent := releases.Items[0]
-	if !strings.HasPrefix(torrent.ID, "managed:"+second.Id.String()) {
-		t.Fatal("the higher-priority Torznab provider was not listed first")
+	// Accepted releases are ranked first (EVL-100); the rejected torrent
+	// from the higher-priority Torznab provider follows.
+	torrent := releases.Items[1]
+	if !releases.Items[0].Accepted || releases.Items[0].Evaluation == nil || !strings.HasPrefix(torrent.ID, "managed:"+second.Id.String()) {
+		t.Fatalf("accepted release was not ranked ahead of the rejected torrent: %+v", releases.Items)
 	}
 	assertTorrentVerdict(t, torrent)
 	verifyTorrentGrabRejected(t, ctx, app, search.SearchID, second.Id.String(), torrent.ID)

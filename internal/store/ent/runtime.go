@@ -8,6 +8,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
+	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
@@ -29,6 +32,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
@@ -37,6 +42,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -131,6 +137,88 @@ func init() {
 	auditeventDescID := auditeventFields[0].Descriptor()
 	// auditevent.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	auditevent.IDValidator = auditeventDescID.Validators[0].(func(string) error)
+	blocklistFields := schema.Blocklist{}.Fields()
+	_ = blocklistFields
+	// blocklistDescIndexerID is the schema descriptor for indexer_id field.
+	blocklistDescIndexerID := blocklistFields[2].Descriptor()
+	// blocklist.DefaultIndexerID holds the default value on creation for the indexer_id field.
+	blocklist.DefaultIndexerID = blocklistDescIndexerID.Default.(string)
+	// blocklistDescReleaseKey is the schema descriptor for release_key field.
+	blocklistDescReleaseKey := blocklistFields[3].Descriptor()
+	// blocklist.ReleaseKeyValidator is a validator for the "release_key" field. It is called by the builders before save.
+	blocklist.ReleaseKeyValidator = blocklistDescReleaseKey.Validators[0].(func(string) error)
+	// blocklistDescTitle is the schema descriptor for title field.
+	blocklistDescTitle := blocklistFields[4].Descriptor()
+	// blocklist.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	blocklist.TitleValidator = blocklistDescTitle.Validators[0].(func(string) error)
+	// blocklistDescSizeBytes is the schema descriptor for size_bytes field.
+	blocklistDescSizeBytes := blocklistFields[5].Descriptor()
+	// blocklist.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
+	blocklist.SizeBytesValidator = blocklistDescSizeBytes.Validators[0].(func(int64) error)
+	// blocklistDescReason is the schema descriptor for reason field.
+	blocklistDescReason := blocklistFields[6].Descriptor()
+	// blocklist.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
+	blocklist.ReasonValidator = blocklistDescReason.Validators[0].(func(string) error)
+	// blocklistDescCreatedAt is the schema descriptor for created_at field.
+	blocklistDescCreatedAt := blocklistFields[9].Descriptor()
+	// blocklist.DefaultCreatedAt holds the default value on creation for the created_at field.
+	blocklist.DefaultCreatedAt = blocklistDescCreatedAt.Default.(func() time.Time)
+	customformatFields := schema.CustomFormat{}.Fields()
+	_ = customformatFields
+	// customformatDescCreatedAt is the schema descriptor for created_at field.
+	customformatDescCreatedAt := customformatFields[0].Descriptor()
+	// customformat.DefaultCreatedAt holds the default value on creation for the created_at field.
+	customformat.DefaultCreatedAt = customformatDescCreatedAt.Default.(func() time.Time)
+	// customformatDescUpdatedAt is the schema descriptor for updated_at field.
+	customformatDescUpdatedAt := customformatFields[1].Descriptor()
+	// customformat.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	customformat.DefaultUpdatedAt = customformatDescUpdatedAt.Default.(func() time.Time)
+	// customformat.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	customformat.UpdateDefaultUpdatedAt = customformatDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// customformatDescName is the schema descriptor for name field.
+	customformatDescName := customformatFields[3].Descriptor()
+	// customformat.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	customformat.NameValidator = customformatDescName.Validators[0].(func(string) error)
+	// customformatDescDescription is the schema descriptor for description field.
+	customformatDescDescription := customformatFields[4].Descriptor()
+	// customformat.DefaultDescription holds the default value on creation for the description field.
+	customformat.DefaultDescription = customformatDescDescription.Default.(string)
+	// customformatDescIncludeInRename is the schema descriptor for include_in_rename field.
+	customformatDescIncludeInRename := customformatFields[5].Descriptor()
+	// customformat.DefaultIncludeInRename holds the default value on creation for the include_in_rename field.
+	customformat.DefaultIncludeInRename = customformatDescIncludeInRename.Default.(bool)
+	// customformatDescVersion is the schema descriptor for version field.
+	customformatDescVersion := customformatFields[7].Descriptor()
+	// customformat.DefaultVersion holds the default value on creation for the version field.
+	customformat.DefaultVersion = customformatDescVersion.Default.(int64)
+	// customformat.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	customformat.VersionValidator = customformatDescVersion.Validators[0].(func(int64) error)
+	customformatconditionFields := schema.CustomFormatCondition{}.Fields()
+	_ = customformatconditionFields
+	// customformatconditionDescPosition is the schema descriptor for position field.
+	customformatconditionDescPosition := customformatconditionFields[2].Descriptor()
+	// customformatcondition.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	customformatcondition.PositionValidator = customformatconditionDescPosition.Validators[0].(func(int) error)
+	// customformatconditionDescName is the schema descriptor for name field.
+	customformatconditionDescName := customformatconditionFields[3].Descriptor()
+	// customformatcondition.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	customformatcondition.NameValidator = customformatconditionDescName.Validators[0].(func(string) error)
+	// customformatconditionDescType is the schema descriptor for type field.
+	customformatconditionDescType := customformatconditionFields[4].Descriptor()
+	// customformatcondition.TypeValidator is a validator for the "type" field. It is called by the builders before save.
+	customformatcondition.TypeValidator = customformatconditionDescType.Validators[0].(func(string) error)
+	// customformatconditionDescDomain is the schema descriptor for domain field.
+	customformatconditionDescDomain := customformatconditionFields[5].Descriptor()
+	// customformatcondition.DefaultDomain holds the default value on creation for the domain field.
+	customformatcondition.DefaultDomain = customformatconditionDescDomain.Default.(string)
+	// customformatconditionDescNegate is the schema descriptor for negate field.
+	customformatconditionDescNegate := customformatconditionFields[6].Descriptor()
+	// customformatcondition.DefaultNegate holds the default value on creation for the negate field.
+	customformatcondition.DefaultNegate = customformatconditionDescNegate.Default.(bool)
+	// customformatconditionDescRequired is the schema descriptor for required field.
+	customformatconditionDescRequired := customformatconditionFields[7].Descriptor()
+	// customformatcondition.DefaultRequired holds the default value on creation for the required field.
+	customformatcondition.DefaultRequired = customformatconditionDescRequired.Default.(bool)
 	downloadFields := schema.Download{}.Fields()
 	_ = downloadFields
 	// downloadDescMovieID is the schema descriptor for movie_id field.
@@ -695,6 +783,64 @@ func init() {
 			return nil
 		}
 	}()
+	profilescoreFields := schema.ProfileScore{}.Fields()
+	_ = profilescoreFields
+	// profilescoreDescDomain is the schema descriptor for domain field.
+	profilescoreDescDomain := profilescoreFields[3].Descriptor()
+	// profilescore.DefaultDomain holds the default value on creation for the domain field.
+	profilescore.DefaultDomain = profilescoreDescDomain.Default.(string)
+	qualityprofileFields := schema.QualityProfile{}.Fields()
+	_ = qualityprofileFields
+	// qualityprofileDescCreatedAt is the schema descriptor for created_at field.
+	qualityprofileDescCreatedAt := qualityprofileFields[0].Descriptor()
+	// qualityprofile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	qualityprofile.DefaultCreatedAt = qualityprofileDescCreatedAt.Default.(func() time.Time)
+	// qualityprofileDescUpdatedAt is the schema descriptor for updated_at field.
+	qualityprofileDescUpdatedAt := qualityprofileFields[1].Descriptor()
+	// qualityprofile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	qualityprofile.DefaultUpdatedAt = qualityprofileDescUpdatedAt.Default.(func() time.Time)
+	// qualityprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	qualityprofile.UpdateDefaultUpdatedAt = qualityprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// qualityprofileDescName is the schema descriptor for name field.
+	qualityprofileDescName := qualityprofileFields[3].Descriptor()
+	// qualityprofile.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	qualityprofile.NameValidator = qualityprofileDescName.Validators[0].(func(string) error)
+	// qualityprofileDescDescription is the schema descriptor for description field.
+	qualityprofileDescDescription := qualityprofileFields[4].Descriptor()
+	// qualityprofile.DefaultDescription holds the default value on creation for the description field.
+	qualityprofile.DefaultDescription = qualityprofileDescDescription.Default.(string)
+	// qualityprofileDescCutoff is the schema descriptor for cutoff field.
+	qualityprofileDescCutoff := qualityprofileFields[9].Descriptor()
+	// qualityprofile.CutoffValidator is a validator for the "cutoff" field. It is called by the builders before save.
+	qualityprofile.CutoffValidator = qualityprofileDescCutoff.Validators[0].(func(string) error)
+	// qualityprofileDescUpgradesAllowed is the schema descriptor for upgrades_allowed field.
+	qualityprofileDescUpgradesAllowed := qualityprofileFields[10].Descriptor()
+	// qualityprofile.DefaultUpgradesAllowed holds the default value on creation for the upgrades_allowed field.
+	qualityprofile.DefaultUpgradesAllowed = qualityprofileDescUpgradesAllowed.Default.(bool)
+	// qualityprofileDescMinCfScore is the schema descriptor for min_cf_score field.
+	qualityprofileDescMinCfScore := qualityprofileFields[11].Descriptor()
+	// qualityprofile.DefaultMinCfScore holds the default value on creation for the min_cf_score field.
+	qualityprofile.DefaultMinCfScore = qualityprofileDescMinCfScore.Default.(int)
+	// qualityprofileDescUpgradeUntilScore is the schema descriptor for upgrade_until_score field.
+	qualityprofileDescUpgradeUntilScore := qualityprofileFields[12].Descriptor()
+	// qualityprofile.DefaultUpgradeUntilScore holds the default value on creation for the upgrade_until_score field.
+	qualityprofile.DefaultUpgradeUntilScore = qualityprofileDescUpgradeUntilScore.Default.(int)
+	// qualityprofileDescUpgradeScoreIncrement is the schema descriptor for upgrade_score_increment field.
+	qualityprofileDescUpgradeScoreIncrement := qualityprofileFields[13].Descriptor()
+	// qualityprofile.DefaultUpgradeScoreIncrement holds the default value on creation for the upgrade_score_increment field.
+	qualityprofile.DefaultUpgradeScoreIncrement = qualityprofileDescUpgradeScoreIncrement.Default.(int)
+	// qualityprofile.UpgradeScoreIncrementValidator is a validator for the "upgrade_score_increment" field. It is called by the builders before save.
+	qualityprofile.UpgradeScoreIncrementValidator = qualityprofileDescUpgradeScoreIncrement.Validators[0].(func(int) error)
+	// qualityprofileDescLanguage is the schema descriptor for language field.
+	qualityprofileDescLanguage := qualityprofileFields[14].Descriptor()
+	// qualityprofile.DefaultLanguage holds the default value on creation for the language field.
+	qualityprofile.DefaultLanguage = qualityprofileDescLanguage.Default.(string)
+	// qualityprofileDescVersion is the schema descriptor for version field.
+	qualityprofileDescVersion := qualityprofileFields[15].Descriptor()
+	// qualityprofile.DefaultVersion holds the default value on creation for the version field.
+	qualityprofile.DefaultVersion = qualityprofileDescVersion.Default.(int64)
+	// qualityprofile.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	qualityprofile.VersionValidator = qualityprofileDescVersion.Validators[0].(func(int64) error)
 	roleassignmentFields := schema.RoleAssignment{}.Fields()
 	_ = roleassignmentFields
 	// roleassignmentDescUserID is the schema descriptor for user_id field.
@@ -849,6 +995,22 @@ func init() {
 	slotdefinitionDescID := slotdefinitionFields[2].Descriptor()
 	// slotdefinition.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	slotdefinition.IDValidator = slotdefinitionDescID.Validators[0].(func(string) error)
+	slotprofileFields := schema.SlotProfile{}.Fields()
+	_ = slotprofileFields
+	// slotprofileDescCreatedAt is the schema descriptor for created_at field.
+	slotprofileDescCreatedAt := slotprofileFields[0].Descriptor()
+	// slotprofile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	slotprofile.DefaultCreatedAt = slotprofileDescCreatedAt.Default.(func() time.Time)
+	// slotprofileDescUpdatedAt is the schema descriptor for updated_at field.
+	slotprofileDescUpdatedAt := slotprofileFields[1].Descriptor()
+	// slotprofile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	slotprofile.DefaultUpdatedAt = slotprofileDescUpdatedAt.Default.(func() time.Time)
+	// slotprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	slotprofile.UpdateDefaultUpdatedAt = slotprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// slotprofileDescSlot is the schema descriptor for slot field.
+	slotprofileDescSlot := slotprofileFields[3].Descriptor()
+	// slotprofile.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
+	slotprofile.SlotValidator = slotprofileDescSlot.Validators[0].(func(string) error)
 	subjectFields := schema.Subject{}.Fields()
 	_ = subjectFields
 	// subjectDescGeneration is the schema descriptor for generation field.

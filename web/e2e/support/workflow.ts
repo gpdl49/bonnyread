@@ -28,9 +28,9 @@ export async function monitorSearchAndGrab(page: Page, stack: Stack) {
   await expect(rejected.locator('.reasons code').first()).toBeVisible();
   const acceptReasons = await accepted.locator('.reasons code').allTextContents();
   const rejectReasons = await rejected.locator('.reasons code').allTextContents();
-  expect(acceptReasons).toContain('profile_quality_allowed');
-  expect(rejectReasons).toContain('resolution_not_allowed');
-  expect(acceptReasons).not.toContain('resolution_not_allowed');
+  expect(acceptReasons).toContain('Fill');
+  expect(rejectReasons).toContain('QualityNotAllowed');
+  expect(acceptReasons).not.toContain('QualityNotAllowed');
   await expect(rejected.getByRole('button')).toHaveCount(0);
   await expectAccessible(page, 'dashboard with release evaluations');
 

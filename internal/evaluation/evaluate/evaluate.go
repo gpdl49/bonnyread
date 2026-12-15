@@ -1,0 +1,433 @@
+// Package evaluate runs the movie decision pipeline of 04-evaluation §2 for
+// one release against one slot target: intake, parse, match, facts and item
+// gates, then stage 5a (profile gates), 5b (incumbents and upgrade) and the
+// rank key. It is pure: profiles, incumbents and the blocklist arrive in the
+// caller's snapshot, and nothing here reads the database (EVL-002).
+//
+// Not implemented yet, and reported as outstanding: size definitions and
+// runtime (SizeOutOfRange, UnknownRuntime), free space, stage 5c timing
+// (delay profiles and availability holds), persisted PendingGrab holds and
+// the grab transaction.
+package evaluate
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/evaluation/customformat"
+	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
+	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+)
+
+// Mode is the evaluation context.
+type Mode string
+
+const (
+	// Interactive is a user's search: explain mode, monitoring ignored.
+	Interactive Mode = "interactive"
+	// Automatic is a scheduled search for wanted movies.
+	Automatic Mode = "automatic"
+	// RSS is feed evaluation: not a targeted search (EVL-070).
+	RSS Mode = "rss"
+)
+
+// Release is the part of an acquisition Release (ACQ-060) evaluation reads.
+type Release struct {
+	// ID identifies the release within the indexer; the blocklist and the
+	// rank tie-break use it.
+	ID              string
+	Title           string
+	IndexerID       string
+	Protocol        string // usenet or torrent
+	Size            int64  // bytes; 0 when unknown
+	PublishedAt     time.Time
+	IndexerPriority int
+	Seeders         int // -1 when unknown
+	Leechers        int // -1 when unknown
+	// Languages are indexer-declared languages; nil when not declared.
+	Languages []string
+}
+
+// IncumbentKind distinguishes a present file from a non-terminal grab
+// (EVL-061).
+type IncumbentKind string
+
+const (
+	File     IncumbentKind = "File"
+	InFlight IncumbentKind = "InFlight"
+)
+
+// Incumbent is one holder of the movie slot (EVL-061).
+type Incumbent struct {
+	Kind IncumbentKind
+	// ID is the media file or download id, for explanations.
+	ID      string
+	Name    string // the release title or file name the facts come from
+	Quality QualityModel
+	Group   string
+	AddedAt time.Time // zero when not known
+	Facts   cond.Facts
+}
+
+// NewIncumbent parses name into an incumbent. The first slice keeps no
+// stored facts digest on MediaFile (EVL-061), so the facts are recomputed
+// from the imported release title or the file name.
+func NewIncumbent(kind IncumbentKind, id, name string, addedAt time.Time, item facts.Item) Incumbent {
+	incumbent := Incumbent{Kind: kind, ID: id, Name: name, AddedAt: addedAt,
+		Quality: QualityModel{Quality: quality.Unknown, Revision: Revision{Version: 1}}}
+	parsed, err := movie.Parse(name)
+	if err != nil {
+		incumbent.Facts = cond.Facts{Title: name}
+		return incumbent
+	}
+	incumbent.Facts = facts.FromMovie(name, parsed, cond.Facts{}, item)
+	incumbent.Quality = qualityModel(parsed.Attributes)
+	incumbent.Group = parsed.Attributes.Group
+	return incumbent
+}
+
+// Block is a blocklist hit (EVL-058).
+type Block struct {
+	ID     int64
+	Reason string
+}
+
+// Target is one movie slot with its snapshot state.
+type Target struct {
+	MovieTitle string
+	MovieYear  int
+	Item       facts.Item
+	Monitored  bool
+	Incumbents []Incumbent
+	// Blocklisted looks up the release identity; nil means no blocklist.
+	Blocklisted func(Release) (Block, bool)
+	// Imported reports whether the same release identity was already
+	// imported for the slot (AlreadyImported); nil means never.
+	Imported func(Release) bool
+}
+
+// Options configure one evaluation.
+type Options struct {
+	Mode    Mode
+	Explain bool // add pass findings (EVL-098)
+	Propers Propers
+	// PreferTorrent is the delay policy's preferred protocol; Usenet is
+	// preferred when no delay profile exists.
+	PreferTorrent bool
+	Now           time.Time
+}
+
+// Verdict is a decision's verdict.
+type Verdict string
+
+const (
+	Accept Verdict = "accept"
+	Reject Verdict = "reject"
+)
+
+// FormatScore is a matched custom format and the slot's score for it.
+type FormatScore struct {
+	Name  string `json:"name"`
+	Score int    `json:"score"`
+}
+
+// Decision is a candidate's verdict with its findings and rank key.
+type Decision struct {
+	Verdict  Verdict
+	Findings []Finding
+	Quality  QualityModel
+	Group    string
+	Score    int
+	Formats  []FormatScore
+	Key      rank.Key
+}
+
+// Reasons returns the codes of the non-pass findings; for an accepted
+// release, its gain code (Fill or Upgrade) followed by any non-blocking
+// unknown codes.
+func (d Decision) Reasons() []string {
+	var reasons []string
+	for _, f := range d.Findings {
+		if f.Outcome != Pass || (d.Verdict == Accept && (f.Code == Fill || f.Code == Upgrade)) {
+			if !slices.Contains(reasons, string(f.Code)) {
+				reasons = append(reasons, string(f.Code))
+			}
+		}
+	}
+	if reasons == nil {
+		reasons = []string{}
+	}
+	return reasons
+}
+
+type run struct {
+	c        *Compiled
+	opt      Options
+	findings []Finding
+	rejected bool
+}
+
+func (r *run) add(stage Stage, code Code, outcome Outcome, params map[string]any) {
+	// The gain finding is kept on the hot path: it is the accepted
+	// candidate's reason.
+	if outcome == Pass && !r.opt.Explain && code != Fill && code != Upgrade {
+		return
+	}
+	if outcome == Fail {
+		r.rejected = true
+	}
+	r.findings = append(r.findings, Finding{Stage: stage, Code: code, Outcome: outcome, Params: params})
+}
+
+func (r *run) check(stage Stage, code Code, failed bool, params map[string]any) {
+	outcome := Pass
+	if failed {
+		outcome = Fail
+	}
+	r.add(stage, code, outcome, params)
+}
+
+func (r *run) decision(d Decision) Decision {
+	d.Findings = r.findings
+	d.Verdict = Accept
+	if r.rejected {
+		d.Verdict = Reject
+	}
+	return d
+}
+
+func qualityModel(attrs movie.Attributes) QualityModel {
+	return QualityModel{
+		Quality:  quality.Derive(attrs.Source, attrs.Resolution, attrs.Modifier),
+		Revision: Revision{Version: attrs.Revision.Version, Real: attrs.Revision.Real, IsRepack: attrs.Revision.IsRepack},
+	}
+}
+
+// Evaluate runs the pipeline. Stages 0 to 2 exit early: a release that is
+// obfuscated, unparseable or for another movie gets only those findings
+// (EVL-097). Every later check runs and is reported.
+func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target, opt Options) Decision {
+	if opt.Now.IsZero() {
+		opt.Now = time.Now()
+	}
+	if opt.Propers == "" {
+		opt.Propers = PreferAndUpgrade
+	}
+	r := &run{c: c, opt: opt}
+	d := Decision{Quality: QualityModel{Quality: quality.Unknown}}
+
+	// Stages 0 and 1: intake and parse.
+	parsed, err := movie.Parse(release.Title)
+	if err != nil {
+		r.add(StageParse, Unparseable, Fail, map[string]any{"kinds": []string{"movie"}})
+		return r.decision(d)
+	}
+	attrs := parsed.Attributes
+	r.check(StageIntake, Obfuscated, attrs.Obfuscated, nil)
+	r.check(StageIntake, Sample, attrs.Extra, nil)
+	if r.rejected {
+		return r.decision(d)
+	}
+	if parsed.Title == "" || parsed.Year == 0 {
+		r.add(StageParse, Unparseable, Fail, map[string]any{"kinds": []string{"movie"}})
+		return r.decision(d)
+	}
+
+	// Stage 2: match. Episodic structure is not a movie.
+	r.check(StageMatch, NotWantedKind, attrs.Episodic, map[string]any{"kind": "movie"})
+	if !r.rejected {
+		matched := parsed.Year == target.MovieYear && normalized(parsed.Title) == normalized(target.MovieTitle)
+		code := SearchMismatch
+		if opt.Mode == RSS {
+			code = UnknownTitle
+		}
+		r.check(StageMatch, code, !matched, map[string]any{"title": parsed.Title, "year": parsed.Year})
+	}
+	if r.rejected {
+		return r.decision(d)
+	}
+
+	// Stage 3: facts and item gates.
+	base := cond.Facts{Protocol: cond.Is(release.Protocol), IndexerID: cond.Is(release.IndexerID)}
+	if release.Size > 0 {
+		base.Size = cond.Is(release.Size)
+	}
+	if release.Seeders >= 0 {
+		base.Seeders = cond.Is(release.Seeders)
+	}
+	if release.Leechers >= 0 {
+		base.Leechers = cond.Is(release.Leechers)
+	}
+	if release.Languages != nil {
+		base.Languages = cond.Is(release.Languages)
+	}
+	if !release.PublishedAt.IsZero() {
+		base.Age = cond.Is(opt.Now.Sub(release.PublishedAt))
+	}
+	f := facts.FromMovie(release.Title, parsed, base, target.Item)
+	d.Quality, d.Group = qualityModel(attrs), attrs.Group
+
+	if target.Blocklisted != nil {
+		block, hit := target.Blocklisted(release)
+		var params map[string]any
+		if hit {
+			params = map[string]any{"blocklistId": block.ID, "reason": block.Reason}
+		}
+		r.check(StageItem, Blocklisted, hit, params)
+	}
+	if opt.Mode != Interactive {
+		r.check(StageItem, NotMonitored, !target.Monitored, nil)
+	}
+	if target.Imported != nil {
+		r.check(StageItem, AlreadyImported, target.Imported(release), nil)
+	}
+
+	// Stage 5a: profile gates. The CF match set is computed once (EVL-053).
+	r.add(StageProfile, QualityFamilyMismatch, Pass, map[string]any{"family": string(quality.Video)})
+	r.check(StageProfile, QualityNotAllowed, !c.Allowed(d.Quality.Quality), map[string]any{"quality": d.Quality.Quality})
+	r.check(StageProfile, RawDisk, d.Quality.Quality == "BR-DISK" && !c.Allowed("BR-DISK"), nil)
+	c.languageGate(r, f)
+	d.Score, d.Formats = c.score(ctx, &f)
+	params := map[string]any{"score": d.Score, "minimum": c.MinFormatScore}
+	if dominant := dominantNegative(d.Formats); dominant != "" && d.Score < c.MinFormatScore {
+		params["format"] = dominant
+	}
+	r.check(StageProfile, CFBelowMinimum, d.Score < c.MinFormatScore, params)
+	if release.Size <= 0 {
+		// EVL-045: an unknown size skips the size gate.
+		r.add(StageProfile, SizeUnknown, UnknownState, nil)
+	}
+
+	// Stage 5b: the candidate must beat every holder (EVL-063).
+	c.incumbents(ctx, r, d, target, opt)
+
+	revision := d.Quality.Revision
+	if opt.Propers == DoNotPrefer {
+		revision = Revision{}
+	}
+	d.Key = rank.Build(rank.Release{
+		ID: release.ID, Torrent: release.Protocol == "torrent", PreferTorrent: opt.PreferTorrent,
+		IndexerPriority: release.IndexerPriority, Seeders: release.Seeders, Leechers: release.Leechers,
+		PublishedAt: release.PublishedAt, Size: release.Size,
+	}, c.QualityIndex(d.Quality.Quality), revision.Real, revision.Version, d.Score, opt.Now)
+	return r.decision(d)
+}
+
+// languageGate is the PCD profile language gate (EVL-054). A release whose
+// language is not known, or an "original" gate without a known original
+// language, is reported Unknown and does not block: Radarr substitutes the
+// movie's original language, which the first slice does not store.
+func (c *Compiled) languageGate(r *run, f cond.Facts) {
+	wanted := strings.ToLower(strings.TrimSpace(c.Language))
+	if wanted == "" || wanted == "any" {
+		r.add(StageProfile, LanguageNotWanted, Pass, map[string]any{"wanted": "any"})
+		return
+	}
+	if wanted == "original" {
+		if !f.OriginalLanguage.Known || f.OriginalLanguage.Value == "" {
+			r.add(StageProfile, LanguageNotWanted, UnknownState, map[string]any{"wanted": "original", "fact": "original_language"})
+			return
+		}
+		wanted = strings.ToLower(f.OriginalLanguage.Value)
+	}
+	languages := f.Languages.Value
+	if !f.Languages.Known || len(languages) == 0 || (len(languages) == 1 && languages[0] == "Unknown") {
+		r.add(StageProfile, LanguageNotWanted, UnknownState, map[string]any{"wanted": wanted, "fact": "languages"})
+		return
+	}
+	found := slices.ContainsFunc(languages, func(l string) bool { return strings.EqualFold(l, wanted) })
+	r.check(StageProfile, LanguageNotWanted, !found, map[string]any{"wanted": wanted, "got": languages})
+}
+
+func (c *Compiled) score(ctx context.Context, f *cond.Facts) (int, []FormatScore) {
+	if c.formats == nil {
+		return 0, []FormatScore{}
+	}
+	result := c.formats.Evaluate(ctx, cond.NewInput(f), false)
+	formats := make([]FormatScore, 0, len(result.Matched))
+	for _, name := range result.Matched {
+		formats = append(formats, FormatScore{Name: name, Score: c.Scores[name]})
+	}
+	return customformat.Score(result, c.Scores), formats
+}
+
+func dominantNegative(formats []FormatScore) string {
+	name, lowest := "", 0
+	for _, f := range formats {
+		if f.Score < lowest {
+			name, lowest = f.Name, f.Score
+		}
+	}
+	return name
+}
+
+func (c *Compiled) incumbents(ctx context.Context, r *run, d Decision, target Target, opt Options) {
+	if len(target.Incumbents) == 0 {
+		r.add(StageIncumbent, Fill, Pass, nil)
+		return
+	}
+	failed := false
+	for _, holder := range target.Incumbents {
+		facts := holder.Facts
+		holderScore, _ := c.score(ctx, &facts)
+		params := map[string]any{
+			"incumbent": string(holder.Kind), "id": holder.ID, "quality": holder.Quality.Quality,
+			"score": holderScore, "candidateScore": d.Score,
+		}
+		reject := func(code Code) {
+			failed = true
+			r.add(StageIncumbent, code, Fail, params)
+		}
+		if !c.CutoffNotMet(holder.Quality, holderScore, &d.Quality) {
+			reject(CutoffMet)
+			continue
+		}
+		if code := c.Upgrade(holder.Quality, holderScore, d.Quality, d.Score, opt.Propers); code != "" {
+			reject(code)
+			continue
+		}
+		if holder.Kind == File {
+			if code := c.propers(holder, d, opt); code != "" {
+				reject(code)
+				continue
+			}
+		}
+	}
+	if !failed {
+		r.add(StageIncumbent, Upgrade, Pass, map[string]any{"incumbents": len(target.Incumbents)})
+	}
+}
+
+// propers applies the repack same-group rule (EVL-069) and the proper rules
+// (EVL-070) to a revision upgrade of a file.
+func (c *Compiled) propers(file Incumbent, d Decision, opt Options) Code {
+	if opt.Propers == DoNotPrefer || !IsRevisionUpgrade(file.Quality, d.Quality) {
+		return ""
+	}
+	if opt.Propers == DoNotUpgrade {
+		return PropersDisabled
+	}
+	if d.Quality.Revision.IsRepack {
+		switch {
+		case strings.TrimSpace(file.Group) == "" || strings.TrimSpace(d.Group) == "":
+			return RepackGroupUnknown
+		case !strings.EqualFold(file.Group, d.Group):
+			return RepackGroupMismatch
+		}
+	}
+	if opt.Mode == RSS && !file.AddedAt.IsZero() && file.AddedAt.Before(opt.Now.AddDate(0, 0, -7)) {
+		return ProperForOldFile
+	}
+	return ""
+}
+
+func normalized(name string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return r == '.' || r == ' ' || r == '_' || r == '-'
+	}), " ")
+}

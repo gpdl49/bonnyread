@@ -997,6 +997,197 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/qualities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List canonical movie qualities
+         * @description The canonical video qualities a movie profile can order, worst first (EVL-031, EVL-032). Profile items name these ids.
+         */
+        get: operations["listQualities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quality-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List quality profiles */
+        get: operations["listQualityProfiles"];
+        put?: never;
+        /**
+         * Create a local quality profile
+         * @description Stores a local profile in the shape PCD materialises (PRF data model). A taken name returns 409 `conflict`; an invalid quality, cutoff or format reference returns 422 `invalid_profile`.
+         */
+        post: operations["createQualityProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quality-profiles/{profileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: number;
+            };
+            cookie?: never;
+        };
+        /** Read a quality profile */
+        get: operations["getQualityProfile"];
+        /**
+         * Replace a quality profile
+         * @description Evaluations after the commit use the new version (EVL-051).
+         */
+        put: operations["replaceQualityProfile"];
+        post?: never;
+        /**
+         * Delete a quality profile
+         * @description A profile linked to a slot returns 409 `profile_in_use`.
+         */
+        delete: operations["deleteQualityProfile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List custom formats */
+        get: operations["listCustomFormats"];
+        put?: never;
+        /**
+         * Create a local custom format
+         * @description Conditions compile with the shared condition engine (EVL-037). A condition that does not compile returns 422 `invalid_custom_format` with the condition name in the detail.
+         */
+        post: operations["createCustomFormat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-formats/{formatId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formatId: number;
+            };
+            cookie?: never;
+        };
+        /** Read a custom format */
+        get: operations["getCustomFormat"];
+        /** Replace a custom format */
+        put: operations["replaceCustomFormat"];
+        post?: never;
+        /**
+         * Delete a custom format
+         * @description Deleting a format removes its scores from every profile.
+         */
+        delete: operations["deleteCustomFormat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List movie slot profile links
+         * @description The quality profile each movie slot evaluates releases with (PRF-084).
+         */
+        get: operations["listSlotProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot-profiles/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: "480p" | "720p" | "1080p" | "2160p";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Link a movie slot to a quality profile */
+        put: operations["replaceSlotProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List blocklisted releases
+         * @description Releases evaluation rejects with `Blocklisted` (EVL-058). Matching is global by release identity; the movie is shown for context only.
+         */
+        get: operations["listBlocklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocklist/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a blocklist entry */
+        delete: operations["deleteBlocklistEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1355,6 +1546,7 @@ export interface components {
             protocol: "usenet" | "torrent";
             slot: string;
             reasons: string[];
+            evaluation?: components["schemas"]["ReleaseEvaluation"];
         };
         Downloads: {
             items: components["schemas"]["Download"][];
@@ -1517,7 +1709,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -1772,6 +1964,178 @@ export interface components {
                 /** @enum {string} */
                 reason?: "adopted_read_only" | "collision" | "empty_path" | "invalid_scheme";
             }[];
+        };
+        Quality: {
+            /** @description Canonical quality id, for example WEBDL-1080p. */
+            id: string;
+            source: string;
+            resolution: number;
+            modifier: string;
+        };
+        Qualities: {
+            items: components["schemas"]["Quality"][];
+        };
+        /** @description One quality, or a group whose qualities rank equal for upgrades (EVL-052). */
+        QualityProfileItem: {
+            /** @description The quality id, or the group name. */
+            name: string;
+            qualities: string[];
+            allowed: boolean;
+        };
+        FormatScore: {
+            /** Format: int64 */
+            formatId: number;
+            score: number;
+        };
+        QualityProfileInput: {
+            name: string;
+            description?: string;
+            /** @description Ordered worst first, as the Arr profile item lists are. */
+            items: components["schemas"]["QualityProfileItem"][];
+            /** @description Name of an allowed item. */
+            cutoff: string;
+            upgradesAllowed: boolean;
+            minFormatScore: number;
+            upgradeUntilScore: number;
+            upgradeScoreIncrement: number;
+            /** @description Language gate: an ISO 639 code, `original` or `any`. Empty is `any`. */
+            language?: string;
+            formatScores: components["schemas"]["FormatScore"][];
+        };
+        QualityProfile: components["schemas"]["QualityProfileInput"] & {
+            /** Format: int64 */
+            id: number;
+            version: number;
+            /**
+             * @description Local until PCD linking materialises upstream profiles (07-profiles.md).
+             * @enum {string}
+             */
+            origin: "local";
+            /** @description Always `movie` in this release. */
+            mediaKind: string;
+            /** @enum {string} */
+            family: "video";
+            /** @description Movie slots linked to this profile. */
+            slots: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        QualityProfiles: {
+            items: components["schemas"]["QualityProfile"][];
+        };
+        /** @enum {string} */
+        CustomFormatConditionType: "release_title" | "release_group" | "edition" | "source" | "resolution" | "quality_modifier" | "quality" | "language" | "indexer_flag" | "codec" | "hdr" | "audio" | "container" | "size" | "year" | "indexer" | "protocol";
+        /** @description One condition (EVL-038). Text types read `patterns` (.NET regular expressions), enumerated types and `language`, `indexer_flag`, `indexer` read `values`, range types read `min` and `max` (size in bytes, `min` exclusive). */
+        CustomFormatCondition: {
+            name: string;
+            type: components["schemas"]["CustomFormatConditionType"];
+            negate: boolean;
+            required: boolean;
+            patterns?: string[];
+            values?: string[];
+            except?: boolean;
+            /** Format: double */
+            min?: number;
+            /** Format: double */
+            max?: number;
+        };
+        CustomFormatInput: {
+            name: string;
+            description?: string;
+            includeInRename: boolean;
+            conditions: components["schemas"]["CustomFormatCondition"][];
+        };
+        CustomFormat: components["schemas"]["CustomFormatInput"] & {
+            /** Format: int64 */
+            id: number;
+            version: number;
+            /** @enum {string} */
+            origin: "local";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CustomFormats: {
+            items: components["schemas"]["CustomFormat"][];
+        };
+        SlotProfileInput: {
+            /** Format: int64 */
+            profileId: number;
+        };
+        SlotProfile: {
+            slot: string;
+            /** Format: int64 */
+            profileId: number;
+            profileName: string;
+        };
+        SlotProfiles: {
+            items: components["schemas"]["SlotProfile"][];
+        };
+        BlocklistEntry: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            indexerId?: string;
+            releaseKey: string;
+            /** @enum {string} */
+            protocol: "usenet" | "torrent";
+            /** Format: int64 */
+            sizeBytes?: number;
+            /** @description Download failure detail that blocklisted the release, for example add_rejected. */
+            reason: string;
+            itemId?: string;
+            downloadId?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        BlocklistPage: {
+            items: components["schemas"]["BlocklistEntry"][];
+            nextCursor: string | null;
+        };
+        /** @description One typed check (EVL-097). Parameters carry values, never rendered text (EVL-099). */
+        EvaluationFinding: {
+            /** @enum {string} */
+            stage: "intake" | "parse" | "match" | "item" | "profile" | "incumbent" | "timing" | "selection";
+            /** @description Stable reason code of EVL-111. */
+            code: string;
+            /** @enum {string} */
+            outcome: "pass" | "fail" | "unknown" | "defer";
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        ReleaseEvaluation: {
+            /** @enum {string} */
+            verdict: "accept" | "reject";
+            /** @description Position among accepted releases of the search, best first. */
+            rank?: number;
+            /** @description The winner and the first rank key that differs (EVL-100). */
+            lostTo?: {
+                releaseId: string;
+                /** @enum {string} */
+                key: "quality" | "revision" | "score" | "protocol" | "indexer_priority" | "peers" | "age" | "size" | "release_id";
+            };
+            quality: string;
+            revision?: {
+                version: number;
+                real: number;
+            };
+            score: number;
+            /** @description Matched custom formats and the slot's score for each. */
+            formats: {
+                name: string;
+                score: number;
+            }[];
+            findings: components["schemas"]["EvaluationFinding"][];
+            /** Format: int64 */
+            profileId: number;
+            profileName: string;
+            profileVersion: number;
         };
     };
     responses: {
@@ -3446,6 +3810,368 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RenamePlan"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listQualities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canonical qualities, worst first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Qualities"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listQualityProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quality profiles ordered by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityProfiles"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createQualityProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QualityProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Created quality profile. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getQualityProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quality profile. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceQualityProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                profileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QualityProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Updated quality profile. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteQualityProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                profileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted quality profile. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listCustomFormats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Custom formats ordered by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFormats"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createCustomFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomFormatInput"];
+            };
+        };
+        responses: {
+            /** @description Created custom format. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFormat"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getCustomFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formatId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The custom format. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFormat"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceCustomFormat: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                formatId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomFormatInput"];
+            };
+        };
+        responses: {
+            /** @description Updated custom format. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFormat"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteCustomFormat: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                formatId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted custom format. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSlotProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Slot links ordered by slot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotProfiles"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceSlotProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: "480p" | "720p" | "1080p" | "2160p";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotProfileInput"];
+            };
+        };
+        responses: {
+            /** @description The slot link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listBlocklist: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocklist entries, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocklistPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteBlocklistEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed entry; the release can be grabbed again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

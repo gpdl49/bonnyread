@@ -45,6 +45,42 @@ func (f AuditEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AuditEventMutation", m)
 }
 
+// The BlocklistFunc type is an adapter to allow the use of ordinary
+// function as Blocklist mutator.
+type BlocklistFunc func(context.Context, *ent.BlocklistMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BlocklistFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BlocklistMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BlocklistMutation", m)
+}
+
+// The CustomFormatFunc type is an adapter to allow the use of ordinary
+// function as CustomFormat mutator.
+type CustomFormatFunc func(context.Context, *ent.CustomFormatMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CustomFormatFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CustomFormatMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CustomFormatMutation", m)
+}
+
+// The CustomFormatConditionFunc type is an adapter to allow the use of ordinary
+// function as CustomFormatCondition mutator.
+type CustomFormatConditionFunc func(context.Context, *ent.CustomFormatConditionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CustomFormatConditionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CustomFormatConditionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CustomFormatConditionMutation", m)
+}
+
 // The DownloadFunc type is an adapter to allow the use of ordinary
 // function as Download mutator.
 type DownloadFunc func(context.Context, *ent.DownloadMutation) (ent.Value, error)
@@ -321,6 +357,30 @@ func (f OperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OperationMutation", m)
 }
 
+// The ProfileScoreFunc type is an adapter to allow the use of ordinary
+// function as ProfileScore mutator.
+type ProfileScoreFunc func(context.Context, *ent.ProfileScoreMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProfileScoreFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProfileScoreMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProfileScoreMutation", m)
+}
+
+// The QualityProfileFunc type is an adapter to allow the use of ordinary
+// function as QualityProfile mutator.
+type QualityProfileFunc func(context.Context, *ent.QualityProfileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f QualityProfileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.QualityProfileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QualityProfileMutation", m)
+}
+
 // The RoleAssignmentFunc type is an adapter to allow the use of ordinary
 // function as RoleAssignment mutator.
 type RoleAssignmentFunc func(context.Context, *ent.RoleAssignmentMutation) (ent.Value, error)
@@ -415,6 +475,18 @@ func (f SlotDefinitionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SlotDefinitionMutation", m)
+}
+
+// The SlotProfileFunc type is an adapter to allow the use of ordinary
+// function as SlotProfile mutator.
+type SlotProfileFunc func(context.Context, *ent.SlotProfileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SlotProfileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SlotProfileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SlotProfileMutation", m)
 }
 
 // The SubjectFunc type is an adapter to allow the use of ordinary

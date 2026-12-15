@@ -18,6 +18,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
+	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
@@ -41,6 +44,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
@@ -49,6 +54,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -70,6 +76,12 @@ type Client struct {
 	AltTitle *AltTitleClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// Blocklist is the client for interacting with the Blocklist builders.
+	Blocklist *BlocklistClient
+	// CustomFormat is the client for interacting with the CustomFormat builders.
+	CustomFormat *CustomFormatClient
+	// CustomFormatCondition is the client for interacting with the CustomFormatCondition builders.
+	CustomFormatCondition *CustomFormatConditionClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
 	// Entity is the client for interacting with the Entity builders.
@@ -116,6 +128,10 @@ type Client struct {
 	NamingScheme *NamingSchemeClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// ProfileScore is the client for interacting with the ProfileScore builders.
+	ProfileScore *ProfileScoreClient
+	// QualityProfile is the client for interacting with the QualityProfile builders.
+	QualityProfile *QualityProfileClient
 	// RoleAssignment is the client for interacting with the RoleAssignment builders.
 	RoleAssignment *RoleAssignmentClient
 	// RootFolder is the client for interacting with the RootFolder builders.
@@ -132,6 +148,8 @@ type Client struct {
 	Session *SessionClient
 	// SlotDefinition is the client for interacting with the SlotDefinition builders.
 	SlotDefinition *SlotDefinitionClient
+	// SlotProfile is the client for interacting with the SlotProfile builders.
+	SlotProfile *SlotProfileClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
 	// Title is the client for interacting with the Title builders.
@@ -158,6 +176,9 @@ func (c *Client) init() {
 	c.APIKey = NewAPIKeyClient(c.config)
 	c.AltTitle = NewAltTitleClient(c.config)
 	c.AuditEvent = NewAuditEventClient(c.config)
+	c.Blocklist = NewBlocklistClient(c.config)
+	c.CustomFormat = NewCustomFormatClient(c.config)
+	c.CustomFormatCondition = NewCustomFormatConditionClient(c.config)
 	c.Download = NewDownloadClient(c.config)
 	c.Entity = NewEntityClient(c.config)
 	c.EpisodeInfo = NewEpisodeInfoClient(c.config)
@@ -181,6 +202,8 @@ func (c *Client) init() {
 	c.NamingAssignment = NewNamingAssignmentClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.Operation = NewOperationClient(c.config)
+	c.ProfileScore = NewProfileScoreClient(c.config)
+	c.QualityProfile = NewQualityProfileClient(c.config)
 	c.RoleAssignment = NewRoleAssignmentClient(c.config)
 	c.RootFolder = NewRootFolderClient(c.config)
 	c.RootFolderBootstrap = NewRootFolderBootstrapClient(c.config)
@@ -189,6 +212,7 @@ func (c *Client) init() {
 	c.Server = NewServerClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.SlotDefinition = NewSlotDefinitionClient(c.config)
+	c.SlotProfile = NewSlotProfileClient(c.config)
 	c.Subject = NewSubjectClient(c.config)
 	c.Title = NewTitleClient(c.config)
 	c.TitleSlot = NewTitleSlotClient(c.config)
@@ -290,6 +314,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		APIKey:                   NewAPIKeyClient(cfg),
 		AltTitle:                 NewAltTitleClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
+		Blocklist:                NewBlocklistClient(cfg),
+		CustomFormat:             NewCustomFormatClient(cfg),
+		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
 		Download:                 NewDownloadClient(cfg),
 		Entity:                   NewEntityClient(cfg),
 		EpisodeInfo:              NewEpisodeInfoClient(cfg),
@@ -313,6 +340,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		NamingAssignment:         NewNamingAssignmentClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Operation:                NewOperationClient(cfg),
+		ProfileScore:             NewProfileScoreClient(cfg),
+		QualityProfile:           NewQualityProfileClient(cfg),
 		RoleAssignment:           NewRoleAssignmentClient(cfg),
 		RootFolder:               NewRootFolderClient(cfg),
 		RootFolderBootstrap:      NewRootFolderBootstrapClient(cfg),
@@ -321,6 +350,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Server:                   NewServerClient(cfg),
 		Session:                  NewSessionClient(cfg),
 		SlotDefinition:           NewSlotDefinitionClient(cfg),
+		SlotProfile:              NewSlotProfileClient(cfg),
 		Subject:                  NewSubjectClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
@@ -349,6 +379,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		APIKey:                   NewAPIKeyClient(cfg),
 		AltTitle:                 NewAltTitleClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
+		Blocklist:                NewBlocklistClient(cfg),
+		CustomFormat:             NewCustomFormatClient(cfg),
+		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
 		Download:                 NewDownloadClient(cfg),
 		Entity:                   NewEntityClient(cfg),
 		EpisodeInfo:              NewEpisodeInfoClient(cfg),
@@ -372,6 +405,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		NamingAssignment:         NewNamingAssignmentClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Operation:                NewOperationClient(cfg),
+		ProfileScore:             NewProfileScoreClient(cfg),
+		QualityProfile:           NewQualityProfileClient(cfg),
 		RoleAssignment:           NewRoleAssignmentClient(cfg),
 		RootFolder:               NewRootFolderClient(cfg),
 		RootFolderBootstrap:      NewRootFolderBootstrapClient(cfg),
@@ -380,6 +415,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Server:                   NewServerClient(cfg),
 		Session:                  NewSessionClient(cfg),
 		SlotDefinition:           NewSlotDefinitionClient(cfg),
+		SlotProfile:              NewSlotProfileClient(cfg),
 		Subject:                  NewSubjectClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
@@ -415,14 +451,16 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIKey, c.AltTitle, c.AuditEvent, c.Download, c.Entity, c.EpisodeInfo,
-		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
+		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CustomFormat,
+		c.CustomFormatCondition, c.Download, c.Entity, c.EpisodeInfo, c.Event,
+		c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
 		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
 		c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.Operation, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.Subject, c.Title,
-		c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.Operation, c.ProfileScore, c.QualityProfile, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Subject, c.Title, c.TitleSlot,
+		c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -432,14 +470,16 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIKey, c.AltTitle, c.AuditEvent, c.Download, c.Entity, c.EpisodeInfo,
-		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
+		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CustomFormat,
+		c.CustomFormatCondition, c.Download, c.Entity, c.EpisodeInfo, c.Event,
+		c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
 		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
 		c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.Operation, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.Subject, c.Title,
-		c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.Operation, c.ProfileScore, c.QualityProfile, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Subject, c.Title, c.TitleSlot,
+		c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -454,6 +494,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AltTitle.mutate(ctx, m)
 	case *AuditEventMutation:
 		return c.AuditEvent.mutate(ctx, m)
+	case *BlocklistMutation:
+		return c.Blocklist.mutate(ctx, m)
+	case *CustomFormatMutation:
+		return c.CustomFormat.mutate(ctx, m)
+	case *CustomFormatConditionMutation:
+		return c.CustomFormatCondition.mutate(ctx, m)
 	case *DownloadMutation:
 		return c.Download.mutate(ctx, m)
 	case *EntityMutation:
@@ -500,6 +546,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.NamingScheme.mutate(ctx, m)
 	case *OperationMutation:
 		return c.Operation.mutate(ctx, m)
+	case *ProfileScoreMutation:
+		return c.ProfileScore.mutate(ctx, m)
+	case *QualityProfileMutation:
+		return c.QualityProfile.mutate(ctx, m)
 	case *RoleAssignmentMutation:
 		return c.RoleAssignment.mutate(ctx, m)
 	case *RootFolderMutation:
@@ -516,6 +566,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Session.mutate(ctx, m)
 	case *SlotDefinitionMutation:
 		return c.SlotDefinition.mutate(ctx, m)
+	case *SlotProfileMutation:
+		return c.SlotProfile.mutate(ctx, m)
 	case *SubjectMutation:
 		return c.Subject.mutate(ctx, m)
 	case *TitleMutation:
@@ -961,6 +1013,421 @@ func (c *AuditEventClient) mutate(ctx context.Context, m *AuditEventMutation) (V
 		return (&AuditEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AuditEvent mutation op: %q", m.Op())
+	}
+}
+
+// BlocklistClient is a client for the Blocklist schema.
+type BlocklistClient struct {
+	config
+}
+
+// NewBlocklistClient returns a client for the Blocklist from the given config.
+func NewBlocklistClient(c config) *BlocklistClient {
+	return &BlocklistClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `blocklist.Hooks(f(g(h())))`.
+func (c *BlocklistClient) Use(hooks ...Hook) {
+	c.hooks.Blocklist = append(c.hooks.Blocklist, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `blocklist.Intercept(f(g(h())))`.
+func (c *BlocklistClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Blocklist = append(c.inters.Blocklist, interceptors...)
+}
+
+// Create returns a builder for creating a Blocklist entity.
+func (c *BlocklistClient) Create() *BlocklistCreate {
+	mutation := newBlocklistMutation(c.config, OpCreate)
+	return &BlocklistCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Blocklist entities.
+func (c *BlocklistClient) CreateBulk(builders ...*BlocklistCreate) *BlocklistCreateBulk {
+	return &BlocklistCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BlocklistClient) MapCreateBulk(slice any, setFunc func(*BlocklistCreate, int)) *BlocklistCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BlocklistCreateBulk{err: fmt.Errorf("calling to BlocklistClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BlocklistCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BlocklistCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Blocklist.
+func (c *BlocklistClient) Update() *BlocklistUpdate {
+	mutation := newBlocklistMutation(c.config, OpUpdate)
+	return &BlocklistUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BlocklistClient) UpdateOne(_m *Blocklist) *BlocklistUpdateOne {
+	mutation := newBlocklistMutation(c.config, OpUpdateOne, withBlocklist(_m))
+	return &BlocklistUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BlocklistClient) UpdateOneID(id int64) *BlocklistUpdateOne {
+	mutation := newBlocklistMutation(c.config, OpUpdateOne, withBlocklistID(id))
+	return &BlocklistUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Blocklist.
+func (c *BlocklistClient) Delete() *BlocklistDelete {
+	mutation := newBlocklistMutation(c.config, OpDelete)
+	return &BlocklistDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BlocklistClient) DeleteOne(_m *Blocklist) *BlocklistDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BlocklistClient) DeleteOneID(id int64) *BlocklistDeleteOne {
+	builder := c.Delete().Where(blocklist.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BlocklistDeleteOne{builder}
+}
+
+// Query returns a query builder for Blocklist.
+func (c *BlocklistClient) Query() *BlocklistQuery {
+	return &BlocklistQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBlocklist},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Blocklist entity by its id.
+func (c *BlocklistClient) Get(ctx context.Context, id int64) (*Blocklist, error) {
+	return c.Query().Where(blocklist.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BlocklistClient) GetX(ctx context.Context, id int64) *Blocklist {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *BlocklistClient) Hooks() []Hook {
+	return c.hooks.Blocklist
+}
+
+// Interceptors returns the client interceptors.
+func (c *BlocklistClient) Interceptors() []Interceptor {
+	return c.inters.Blocklist
+}
+
+func (c *BlocklistClient) mutate(ctx context.Context, m *BlocklistMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BlocklistCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BlocklistUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BlocklistUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BlocklistDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Blocklist mutation op: %q", m.Op())
+	}
+}
+
+// CustomFormatClient is a client for the CustomFormat schema.
+type CustomFormatClient struct {
+	config
+}
+
+// NewCustomFormatClient returns a client for the CustomFormat from the given config.
+func NewCustomFormatClient(c config) *CustomFormatClient {
+	return &CustomFormatClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `customformat.Hooks(f(g(h())))`.
+func (c *CustomFormatClient) Use(hooks ...Hook) {
+	c.hooks.CustomFormat = append(c.hooks.CustomFormat, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `customformat.Intercept(f(g(h())))`.
+func (c *CustomFormatClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CustomFormat = append(c.inters.CustomFormat, interceptors...)
+}
+
+// Create returns a builder for creating a CustomFormat entity.
+func (c *CustomFormatClient) Create() *CustomFormatCreate {
+	mutation := newCustomFormatMutation(c.config, OpCreate)
+	return &CustomFormatCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CustomFormat entities.
+func (c *CustomFormatClient) CreateBulk(builders ...*CustomFormatCreate) *CustomFormatCreateBulk {
+	return &CustomFormatCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CustomFormatClient) MapCreateBulk(slice any, setFunc func(*CustomFormatCreate, int)) *CustomFormatCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CustomFormatCreateBulk{err: fmt.Errorf("calling to CustomFormatClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CustomFormatCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CustomFormatCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CustomFormat.
+func (c *CustomFormatClient) Update() *CustomFormatUpdate {
+	mutation := newCustomFormatMutation(c.config, OpUpdate)
+	return &CustomFormatUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CustomFormatClient) UpdateOne(_m *CustomFormat) *CustomFormatUpdateOne {
+	mutation := newCustomFormatMutation(c.config, OpUpdateOne, withCustomFormat(_m))
+	return &CustomFormatUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CustomFormatClient) UpdateOneID(id int64) *CustomFormatUpdateOne {
+	mutation := newCustomFormatMutation(c.config, OpUpdateOne, withCustomFormatID(id))
+	return &CustomFormatUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CustomFormat.
+func (c *CustomFormatClient) Delete() *CustomFormatDelete {
+	mutation := newCustomFormatMutation(c.config, OpDelete)
+	return &CustomFormatDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CustomFormatClient) DeleteOne(_m *CustomFormat) *CustomFormatDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CustomFormatClient) DeleteOneID(id int64) *CustomFormatDeleteOne {
+	builder := c.Delete().Where(customformat.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CustomFormatDeleteOne{builder}
+}
+
+// Query returns a query builder for CustomFormat.
+func (c *CustomFormatClient) Query() *CustomFormatQuery {
+	return &CustomFormatQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCustomFormat},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CustomFormat entity by its id.
+func (c *CustomFormatClient) Get(ctx context.Context, id int64) (*CustomFormat, error) {
+	return c.Query().Where(customformat.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CustomFormatClient) GetX(ctx context.Context, id int64) *CustomFormat {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CustomFormatClient) Hooks() []Hook {
+	return c.hooks.CustomFormat
+}
+
+// Interceptors returns the client interceptors.
+func (c *CustomFormatClient) Interceptors() []Interceptor {
+	return c.inters.CustomFormat
+}
+
+func (c *CustomFormatClient) mutate(ctx context.Context, m *CustomFormatMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CustomFormatCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CustomFormatUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CustomFormatUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CustomFormatDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CustomFormat mutation op: %q", m.Op())
+	}
+}
+
+// CustomFormatConditionClient is a client for the CustomFormatCondition schema.
+type CustomFormatConditionClient struct {
+	config
+}
+
+// NewCustomFormatConditionClient returns a client for the CustomFormatCondition from the given config.
+func NewCustomFormatConditionClient(c config) *CustomFormatConditionClient {
+	return &CustomFormatConditionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `customformatcondition.Hooks(f(g(h())))`.
+func (c *CustomFormatConditionClient) Use(hooks ...Hook) {
+	c.hooks.CustomFormatCondition = append(c.hooks.CustomFormatCondition, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `customformatcondition.Intercept(f(g(h())))`.
+func (c *CustomFormatConditionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CustomFormatCondition = append(c.inters.CustomFormatCondition, interceptors...)
+}
+
+// Create returns a builder for creating a CustomFormatCondition entity.
+func (c *CustomFormatConditionClient) Create() *CustomFormatConditionCreate {
+	mutation := newCustomFormatConditionMutation(c.config, OpCreate)
+	return &CustomFormatConditionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CustomFormatCondition entities.
+func (c *CustomFormatConditionClient) CreateBulk(builders ...*CustomFormatConditionCreate) *CustomFormatConditionCreateBulk {
+	return &CustomFormatConditionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CustomFormatConditionClient) MapCreateBulk(slice any, setFunc func(*CustomFormatConditionCreate, int)) *CustomFormatConditionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CustomFormatConditionCreateBulk{err: fmt.Errorf("calling to CustomFormatConditionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CustomFormatConditionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CustomFormatConditionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CustomFormatCondition.
+func (c *CustomFormatConditionClient) Update() *CustomFormatConditionUpdate {
+	mutation := newCustomFormatConditionMutation(c.config, OpUpdate)
+	return &CustomFormatConditionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CustomFormatConditionClient) UpdateOne(_m *CustomFormatCondition) *CustomFormatConditionUpdateOne {
+	mutation := newCustomFormatConditionMutation(c.config, OpUpdateOne, withCustomFormatCondition(_m))
+	return &CustomFormatConditionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CustomFormatConditionClient) UpdateOneID(id int64) *CustomFormatConditionUpdateOne {
+	mutation := newCustomFormatConditionMutation(c.config, OpUpdateOne, withCustomFormatConditionID(id))
+	return &CustomFormatConditionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CustomFormatCondition.
+func (c *CustomFormatConditionClient) Delete() *CustomFormatConditionDelete {
+	mutation := newCustomFormatConditionMutation(c.config, OpDelete)
+	return &CustomFormatConditionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CustomFormatConditionClient) DeleteOne(_m *CustomFormatCondition) *CustomFormatConditionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CustomFormatConditionClient) DeleteOneID(id int64) *CustomFormatConditionDeleteOne {
+	builder := c.Delete().Where(customformatcondition.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CustomFormatConditionDeleteOne{builder}
+}
+
+// Query returns a query builder for CustomFormatCondition.
+func (c *CustomFormatConditionClient) Query() *CustomFormatConditionQuery {
+	return &CustomFormatConditionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCustomFormatCondition},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CustomFormatCondition entity by its id.
+func (c *CustomFormatConditionClient) Get(ctx context.Context, id int64) (*CustomFormatCondition, error) {
+	return c.Query().Where(customformatcondition.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CustomFormatConditionClient) GetX(ctx context.Context, id int64) *CustomFormatCondition {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryCustomFormat queries the custom_format edge of a CustomFormatCondition.
+func (c *CustomFormatConditionClient) QueryCustomFormat(_m *CustomFormatCondition) *CustomFormatQuery {
+	query := (&CustomFormatClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(customformatcondition.Table, customformatcondition.FieldID, id),
+			sqlgraph.To(customformat.Table, customformat.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, customformatcondition.CustomFormatTable, customformatcondition.CustomFormatColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CustomFormatConditionClient) Hooks() []Hook {
+	return c.hooks.CustomFormatCondition
+}
+
+// Interceptors returns the client interceptors.
+func (c *CustomFormatConditionClient) Interceptors() []Interceptor {
+	return c.inters.CustomFormatCondition
+}
+
+func (c *CustomFormatConditionClient) mutate(ctx context.Context, m *CustomFormatConditionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CustomFormatConditionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CustomFormatConditionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CustomFormatConditionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CustomFormatConditionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CustomFormatCondition mutation op: %q", m.Op())
 	}
 }
 
@@ -4359,6 +4826,304 @@ func (c *OperationClient) mutate(ctx context.Context, m *OperationMutation) (Val
 	}
 }
 
+// ProfileScoreClient is a client for the ProfileScore schema.
+type ProfileScoreClient struct {
+	config
+}
+
+// NewProfileScoreClient returns a client for the ProfileScore from the given config.
+func NewProfileScoreClient(c config) *ProfileScoreClient {
+	return &ProfileScoreClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `profilescore.Hooks(f(g(h())))`.
+func (c *ProfileScoreClient) Use(hooks ...Hook) {
+	c.hooks.ProfileScore = append(c.hooks.ProfileScore, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `profilescore.Intercept(f(g(h())))`.
+func (c *ProfileScoreClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProfileScore = append(c.inters.ProfileScore, interceptors...)
+}
+
+// Create returns a builder for creating a ProfileScore entity.
+func (c *ProfileScoreClient) Create() *ProfileScoreCreate {
+	mutation := newProfileScoreMutation(c.config, OpCreate)
+	return &ProfileScoreCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProfileScore entities.
+func (c *ProfileScoreClient) CreateBulk(builders ...*ProfileScoreCreate) *ProfileScoreCreateBulk {
+	return &ProfileScoreCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProfileScoreClient) MapCreateBulk(slice any, setFunc func(*ProfileScoreCreate, int)) *ProfileScoreCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProfileScoreCreateBulk{err: fmt.Errorf("calling to ProfileScoreClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProfileScoreCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProfileScoreCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProfileScore.
+func (c *ProfileScoreClient) Update() *ProfileScoreUpdate {
+	mutation := newProfileScoreMutation(c.config, OpUpdate)
+	return &ProfileScoreUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProfileScoreClient) UpdateOne(_m *ProfileScore) *ProfileScoreUpdateOne {
+	mutation := newProfileScoreMutation(c.config, OpUpdateOne, withProfileScore(_m))
+	return &ProfileScoreUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProfileScoreClient) UpdateOneID(id int64) *ProfileScoreUpdateOne {
+	mutation := newProfileScoreMutation(c.config, OpUpdateOne, withProfileScoreID(id))
+	return &ProfileScoreUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProfileScore.
+func (c *ProfileScoreClient) Delete() *ProfileScoreDelete {
+	mutation := newProfileScoreMutation(c.config, OpDelete)
+	return &ProfileScoreDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProfileScoreClient) DeleteOne(_m *ProfileScore) *ProfileScoreDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProfileScoreClient) DeleteOneID(id int64) *ProfileScoreDeleteOne {
+	builder := c.Delete().Where(profilescore.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProfileScoreDeleteOne{builder}
+}
+
+// Query returns a query builder for ProfileScore.
+func (c *ProfileScoreClient) Query() *ProfileScoreQuery {
+	return &ProfileScoreQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProfileScore},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProfileScore entity by its id.
+func (c *ProfileScoreClient) Get(ctx context.Context, id int64) (*ProfileScore, error) {
+	return c.Query().Where(profilescore.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProfileScoreClient) GetX(ctx context.Context, id int64) *ProfileScore {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryQualityProfile queries the quality_profile edge of a ProfileScore.
+func (c *ProfileScoreClient) QueryQualityProfile(_m *ProfileScore) *QualityProfileQuery {
+	query := (&QualityProfileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(profilescore.Table, profilescore.FieldID, id),
+			sqlgraph.To(qualityprofile.Table, qualityprofile.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, profilescore.QualityProfileTable, profilescore.QualityProfileColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCustomFormat queries the custom_format edge of a ProfileScore.
+func (c *ProfileScoreClient) QueryCustomFormat(_m *ProfileScore) *CustomFormatQuery {
+	query := (&CustomFormatClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(profilescore.Table, profilescore.FieldID, id),
+			sqlgraph.To(customformat.Table, customformat.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, profilescore.CustomFormatTable, profilescore.CustomFormatColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ProfileScoreClient) Hooks() []Hook {
+	return c.hooks.ProfileScore
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProfileScoreClient) Interceptors() []Interceptor {
+	return c.inters.ProfileScore
+}
+
+func (c *ProfileScoreClient) mutate(ctx context.Context, m *ProfileScoreMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProfileScoreCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProfileScoreUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProfileScoreUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProfileScoreDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProfileScore mutation op: %q", m.Op())
+	}
+}
+
+// QualityProfileClient is a client for the QualityProfile schema.
+type QualityProfileClient struct {
+	config
+}
+
+// NewQualityProfileClient returns a client for the QualityProfile from the given config.
+func NewQualityProfileClient(c config) *QualityProfileClient {
+	return &QualityProfileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `qualityprofile.Hooks(f(g(h())))`.
+func (c *QualityProfileClient) Use(hooks ...Hook) {
+	c.hooks.QualityProfile = append(c.hooks.QualityProfile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `qualityprofile.Intercept(f(g(h())))`.
+func (c *QualityProfileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.QualityProfile = append(c.inters.QualityProfile, interceptors...)
+}
+
+// Create returns a builder for creating a QualityProfile entity.
+func (c *QualityProfileClient) Create() *QualityProfileCreate {
+	mutation := newQualityProfileMutation(c.config, OpCreate)
+	return &QualityProfileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of QualityProfile entities.
+func (c *QualityProfileClient) CreateBulk(builders ...*QualityProfileCreate) *QualityProfileCreateBulk {
+	return &QualityProfileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *QualityProfileClient) MapCreateBulk(slice any, setFunc func(*QualityProfileCreate, int)) *QualityProfileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &QualityProfileCreateBulk{err: fmt.Errorf("calling to QualityProfileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*QualityProfileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &QualityProfileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for QualityProfile.
+func (c *QualityProfileClient) Update() *QualityProfileUpdate {
+	mutation := newQualityProfileMutation(c.config, OpUpdate)
+	return &QualityProfileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *QualityProfileClient) UpdateOne(_m *QualityProfile) *QualityProfileUpdateOne {
+	mutation := newQualityProfileMutation(c.config, OpUpdateOne, withQualityProfile(_m))
+	return &QualityProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *QualityProfileClient) UpdateOneID(id int64) *QualityProfileUpdateOne {
+	mutation := newQualityProfileMutation(c.config, OpUpdateOne, withQualityProfileID(id))
+	return &QualityProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for QualityProfile.
+func (c *QualityProfileClient) Delete() *QualityProfileDelete {
+	mutation := newQualityProfileMutation(c.config, OpDelete)
+	return &QualityProfileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *QualityProfileClient) DeleteOne(_m *QualityProfile) *QualityProfileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *QualityProfileClient) DeleteOneID(id int64) *QualityProfileDeleteOne {
+	builder := c.Delete().Where(qualityprofile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &QualityProfileDeleteOne{builder}
+}
+
+// Query returns a query builder for QualityProfile.
+func (c *QualityProfileClient) Query() *QualityProfileQuery {
+	return &QualityProfileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeQualityProfile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a QualityProfile entity by its id.
+func (c *QualityProfileClient) Get(ctx context.Context, id int64) (*QualityProfile, error) {
+	return c.Query().Where(qualityprofile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *QualityProfileClient) GetX(ctx context.Context, id int64) *QualityProfile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *QualityProfileClient) Hooks() []Hook {
+	return c.hooks.QualityProfile
+}
+
+// Interceptors returns the client interceptors.
+func (c *QualityProfileClient) Interceptors() []Interceptor {
+	return c.inters.QualityProfile
+}
+
+func (c *QualityProfileClient) mutate(ctx context.Context, m *QualityProfileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&QualityProfileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&QualityProfileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&QualityProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&QualityProfileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown QualityProfile mutation op: %q", m.Op())
+	}
+}
+
 // RoleAssignmentClient is a client for the RoleAssignment schema.
 type RoleAssignmentClient struct {
 	config
@@ -5455,6 +6220,155 @@ func (c *SlotDefinitionClient) mutate(ctx context.Context, m *SlotDefinitionMuta
 	}
 }
 
+// SlotProfileClient is a client for the SlotProfile schema.
+type SlotProfileClient struct {
+	config
+}
+
+// NewSlotProfileClient returns a client for the SlotProfile from the given config.
+func NewSlotProfileClient(c config) *SlotProfileClient {
+	return &SlotProfileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `slotprofile.Hooks(f(g(h())))`.
+func (c *SlotProfileClient) Use(hooks ...Hook) {
+	c.hooks.SlotProfile = append(c.hooks.SlotProfile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `slotprofile.Intercept(f(g(h())))`.
+func (c *SlotProfileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SlotProfile = append(c.inters.SlotProfile, interceptors...)
+}
+
+// Create returns a builder for creating a SlotProfile entity.
+func (c *SlotProfileClient) Create() *SlotProfileCreate {
+	mutation := newSlotProfileMutation(c.config, OpCreate)
+	return &SlotProfileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SlotProfile entities.
+func (c *SlotProfileClient) CreateBulk(builders ...*SlotProfileCreate) *SlotProfileCreateBulk {
+	return &SlotProfileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SlotProfileClient) MapCreateBulk(slice any, setFunc func(*SlotProfileCreate, int)) *SlotProfileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SlotProfileCreateBulk{err: fmt.Errorf("calling to SlotProfileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SlotProfileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SlotProfileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SlotProfile.
+func (c *SlotProfileClient) Update() *SlotProfileUpdate {
+	mutation := newSlotProfileMutation(c.config, OpUpdate)
+	return &SlotProfileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SlotProfileClient) UpdateOne(_m *SlotProfile) *SlotProfileUpdateOne {
+	mutation := newSlotProfileMutation(c.config, OpUpdateOne, withSlotProfile(_m))
+	return &SlotProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SlotProfileClient) UpdateOneID(id int) *SlotProfileUpdateOne {
+	mutation := newSlotProfileMutation(c.config, OpUpdateOne, withSlotProfileID(id))
+	return &SlotProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SlotProfile.
+func (c *SlotProfileClient) Delete() *SlotProfileDelete {
+	mutation := newSlotProfileMutation(c.config, OpDelete)
+	return &SlotProfileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SlotProfileClient) DeleteOne(_m *SlotProfile) *SlotProfileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SlotProfileClient) DeleteOneID(id int) *SlotProfileDeleteOne {
+	builder := c.Delete().Where(slotprofile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SlotProfileDeleteOne{builder}
+}
+
+// Query returns a query builder for SlotProfile.
+func (c *SlotProfileClient) Query() *SlotProfileQuery {
+	return &SlotProfileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSlotProfile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SlotProfile entity by its id.
+func (c *SlotProfileClient) Get(ctx context.Context, id int) (*SlotProfile, error) {
+	return c.Query().Where(slotprofile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SlotProfileClient) GetX(ctx context.Context, id int) *SlotProfile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryQualityProfile queries the quality_profile edge of a SlotProfile.
+func (c *SlotProfileClient) QueryQualityProfile(_m *SlotProfile) *QualityProfileQuery {
+	query := (&QualityProfileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(slotprofile.Table, slotprofile.FieldID, id),
+			sqlgraph.To(qualityprofile.Table, qualityprofile.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, slotprofile.QualityProfileTable, slotprofile.QualityProfileColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SlotProfileClient) Hooks() []Hook {
+	return c.hooks.SlotProfile
+}
+
+// Interceptors returns the client interceptors.
+func (c *SlotProfileClient) Interceptors() []Interceptor {
+	return c.inters.SlotProfile
+}
+
+func (c *SlotProfileClient) mutate(ctx context.Context, m *SlotProfileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SlotProfileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SlotProfileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SlotProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SlotProfileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SlotProfile mutation op: %q", m.Op())
+	}
+}
+
 // SubjectClient is a client for the Subject schema.
 type SubjectClient struct {
 	config
@@ -6352,22 +7266,26 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIKey, AltTitle, AuditEvent, Download, Entity, EpisodeInfo, Event, ExternalID,
-		ExtraFile, HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
-		IndexerSearch, IndexerState, IndexerUsage, Item, LibraryGroup,
-		LibraryGroupMember, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingAssignment, NamingScheme, Operation, RoleAssignment, RootFolder,
-		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
-		Subject, Title, TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Hook
+		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
+		Download, Entity, EpisodeInfo, Event, ExternalID, ExtraFile, HealthIssue,
+		Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
+		IndexerState, IndexerUsage, Item, LibraryGroup, LibraryGroupMember,
+		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
+		NamingScheme, Operation, ProfileScore, QualityProfile, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Subject, Title, TitleSlot, TotpRecoveryCode,
+		TotpSecret, User []ent.Hook
 	}
 	inters struct {
-		APIKey, AltTitle, AuditEvent, Download, Entity, EpisodeInfo, Event, ExternalID,
-		ExtraFile, HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
-		IndexerSearch, IndexerState, IndexerUsage, Item, LibraryGroup,
-		LibraryGroupMember, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingAssignment, NamingScheme, Operation, RoleAssignment, RootFolder,
-		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
-		Subject, Title, TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Interceptor
+		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
+		Download, Entity, EpisodeInfo, Event, ExternalID, ExtraFile, HealthIssue,
+		Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
+		IndexerState, IndexerUsage, Item, LibraryGroup, LibraryGroupMember,
+		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
+		NamingScheme, Operation, ProfileScore, QualityProfile, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Subject, Title, TitleSlot, TotpRecoveryCode,
+		TotpSecret, User []ent.Interceptor
 	}
 )
 

@@ -5,6 +5,8 @@
   import Indexers from '$lib/indexers/Indexers.svelte';
   import HealthPanel from '$lib/health/HealthPanel.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
+  import ProfilesPage from '$lib/profiles/ProfilesPage.svelte';
+  import ReleaseEvaluation from '$lib/profiles/ReleaseEvaluation.svelte';
   import EnrolmentRequired from '$lib/security/EnrolmentRequired.svelte';
   import LibraryGroupsPanel from '$lib/security/LibraryGroupsPanel.svelte';
   import AuditPanel from '$lib/security/AuditPanel.svelte';
@@ -31,7 +33,8 @@
     else void dashboard.refresh();
   });
   let hash = $state('');
-  const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' : 'dashboard');
+  const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' :
+    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : 'dashboard');
   let heading = $state<HTMLHeadingElement>();
   let username = $state('');
   let password = $state('');
@@ -92,7 +95,8 @@
     hash = location.hash;
     if (before === view) return;
     await tick();
-    const target = hash && !hash.startsWith('#naming') ? document.getElementById(hash.slice(1)) : undefined;
+    const target = hash && !hash.startsWith('#naming') && !hash.startsWith('#profiles')
+      ? document.getElementById(hash.slice(1)) : undefined;
     if (target) target.scrollIntoView();
     else heading?.focus();
   }
@@ -114,7 +118,7 @@
 </script>
 
 <svelte:head>
-  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : 'Movie operations'}</title>
+  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : 'Movie operations'}</title>
   <meta name="description" content="Bonnyread movie workflow dashboard" />
 </svelte:head>
 
@@ -143,6 +147,9 @@
         {#if can(security.principal, 'media_management:read')}<a href="#library-groups">Library groups</a>{/if}
         {#if can(security.principal, 'audit:read')}<a href="#audit">Audit log</a>{/if}
         <a href="#naming" aria-current={view === 'naming' ? 'page' : undefined}>Naming</a>
+        {#if can(security.principal, 'profile:read')}
+          <a href="#profiles" aria-current={view === 'profiles' ? 'page' : undefined}>Profiles</a>
+        {/if}
       </nav>
       <div class="server">
         <strong>{dashboard.meta?.name}</strong>
@@ -156,6 +163,9 @@
           {#if view === 'naming'}
             <h1 bind:this={heading} tabindex="-1">Naming schemes</h1>
             <p>How imported movies are named in the library</p>
+          {:else if view === 'profiles'}
+            <h1 bind:this={heading} tabindex="-1">Profiles</h1>
+            <p>How releases are scored, ranked and accepted for each movie slot</p>
           {:else}
             <h1 bind:this={heading} tabindex="-1">Movie operations</h1>
             <p>Movie acquisition and library adoption</p>
@@ -193,6 +203,9 @@
 
       {#if view === 'naming'}
         <NamingPage naming={dashboard.naming} />
+      {:else if view === 'profiles'}
+        <ProfilesPage principal={security.principal} unauthenticated={() => void dashboard.refresh()}
+          loadPrincipal={() => security.load(false)} />
       {:else}
       <HealthPanel panel={dashboard.health} />
       <div class="dashboard-grid">
@@ -238,9 +251,15 @@
                         <span class="pill" data-tone={release.accepted ? 'good' : 'neutral'}>
                           {release.accepted ? 'Accepted' : 'Rejected'}
                         </span>
+                        {#if release.evaluation?.rank}
+                          <span class="pill rank" data-tone="good">Rank #{release.evaluation.rank}</span>
+                        {/if}
                         <span class="subtle">{release.slot}</span>
                       </div>
                       <strong>{release.title}</strong>
+                      {#if release.evaluation}
+                        <ReleaseEvaluation evaluation={release.evaluation} releases={dashboard.releases} />
+                      {/if}
                       {#if release.reasons.length}
                         <ul class="reasons">
                           {#each release.reasons as reason}<li><code>{reason}</code></li>{/each}
