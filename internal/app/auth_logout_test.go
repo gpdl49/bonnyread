@@ -124,8 +124,8 @@ func TestLogoutRevokesOnlyItsSession(t *testing.T) {
 	expectStatus(send("GET", "items", "", first, ""), 401, "unauthenticated")
 	expectStatus(send("GET", "events", "", first, ""), 401, "unauthenticated")
 	expectStatus(send("POST", "auth/logout", "", first, origin), 401, "unauthenticated")
-	if ok, err := core.Authenticate(ctx, first.Value); err != nil || ok {
-		t.Fatalf("revoked cookie authenticated: %t %v", ok, err)
+	if principal, err := core.Authenticate(ctx, httpapi.CredentialSession, first.Value); err != nil || principal.Authenticated() {
+		t.Fatalf("revoked cookie authenticated: %+v %v", principal, err)
 	}
 	if err := core.Logout(ctx, first.Value); err != nil {
 		t.Fatalf("repeated backend logout: %v", err)

@@ -64,8 +64,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in with the configured Owner account */
+        /**
+         * Sign in with a username and password
+         * @description Returns 204 with the session cookie when no second step is needed. When the user has TOTP enrolled, returns 200 `{step: totp, challenge}` without a cookie; the client completes the sign-in at `POST /api/v1/auth/login/totp`. When TOTP is mandatory for the user (IAM-024) and not enrolled, returns 200 `{step: enrol-totp}` with a session cookie that only reaches operations marked `x-allowed-before-totp` until enrolment is confirmed.
+         */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a sign-in with a TOTP code or a recovery code
+         * @description Send exactly one of `code` and `recoveryCode`. A code is accepted for the current 30-second step and one step either side, and never twice. A recovery code is single-use. A challenge expires after five minutes or five failed attempts. Failures return 401 `invalid_credentials`.
+         */
+        post: operations["loginTotp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -86,6 +109,191 @@ export interface paths {
          * @description Revokes the session that authenticated the request and clears its cookie. Other sessions stay valid. Repeating the request with the revoked cookie returns 401 `unauthenticated`; the server state does not change. The same-origin check for unsafe cookie requests applies.
          */
         post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Describe the signed-in principal and its sign-in security state */
+        get: operations["getPrincipal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/enrolment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start TOTP enrolment
+         * @description Creates a new pending TOTP secret for the caller and returns it once with its `otpauth://` URI. Starting again replaces a pending secret. A user who already has TOTP enrolled gets 409 `conflict`.
+         */
+        post: operations["startTotpEnrolment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/enrolment/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm TOTP enrolment with a current code
+         * @description Enables TOTP and returns ten recovery codes once. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong code returns 422 `validation_failed`.
+         */
+        post: operations["confirmTotpEnrolment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable TOTP with a current code or a recovery code
+         * @description Removes the TOTP secret and all recovery codes and bumps `principal_version`. Returns 409 `totp_required` when TOTP is mandatory for the caller (IAM-024).
+         */
+        post: operations["disableTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the recovery codes
+         * @description Requires a current TOTP code. Earlier recovery codes stop working.
+         */
+        post: operations["regenerateRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List API keys
+         * @description Lists the caller's own keys. With `credential:read` it also lists other users' keys, including service accounts' keys; an Admin does not see Owners' keys. Secrets are never returned.
+         */
+        get: operations["listApiKeys"];
+        put?: never;
+        /**
+         * Create an API key
+         * @description Send `preset` or `permissions`. The permission list must be a subset of the caller's effective permissions. With `serviceAccount: true` the key belongs to a new service account (requires `user:create`) whose permissions are the list; otherwise it belongs to the caller. Human-owned keys expire after one year by default and cannot be `neverExpires`. The secret is returned only in this response and is presented as `Authorization: Bearer <secret>` or `X-Api-Key: <secret>`.
+         */
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an API key
+         * @description Users may revoke their own keys. Other keys require `credential:delete`; an Admin cannot revoke an Owner's key. Revoking an unknown or already revoked key the caller may see returns 204. A revoked key is answered with 401 `credential_revoked`.
+         */
+        delete: operations["revokeApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a user's built-in role
+         * @description Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Bumps the user's `principal_version` and records `role.assigned` in the same transaction.
+         */
+        put: operations["setUserRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audit events
+         * @description Newest first. Filters combine with AND; the cursor is bound to the filters.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -547,6 +755,143 @@ export interface components {
             username: string;
             password: string;
         };
+        LoginStep: {
+            /** @enum {string} */
+            step: "totp" | "enrol-totp";
+            /** @description Present with `totp`. Single-use, valid five minutes; it grants nothing else. */
+            challenge?: string;
+        };
+        LoginTotp: {
+            challenge: string;
+            code?: string;
+            recoveryCode?: string;
+        };
+        TotpCode: {
+            code: string;
+        };
+        TotpProof: {
+            code?: string;
+            recoveryCode?: string;
+        };
+        TotpEnrolment: {
+            /** @description Base32 TOTP secret for manual entry. */
+            secret: string;
+            otpauthUri: string;
+            /** @enum {string} */
+            algorithm: "SHA1";
+            /** @enum {integer} */
+            digits: 6;
+            /** @enum {integer} */
+            period: 30;
+        };
+        RecoveryCodes: {
+            recoveryCodes: string[];
+        };
+        /** @enum {string} */
+        Role: "owner" | "admin" | "manager" | "member" | "requester" | "viewer" | "service";
+        RoleInput: {
+            role: components["schemas"]["Role"];
+        };
+        UserSummary: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            /** @enum {string} */
+            kind: "human" | "service";
+            role: components["schemas"]["Role"];
+        };
+        Principal: {
+            user: components["schemas"]["UserSummary"];
+            /** @enum {string} */
+            credentialKind: "session" | "api_key";
+            /** @description Effective permission grants; `*` grants everything. */
+            permissions: string[];
+            /** @description The server listens and is published only on loopback addresses (IAM-024). */
+            loopbackOnly: boolean;
+            totp: {
+                enrolled: boolean;
+                /** @description TOTP is mandatory for this user (Owner or Admin on a server that is not loopback-only). */
+                required: boolean;
+                /** @description TOTP is mandatory and not enrolled; only enrolment and sign-out are allowed. */
+                enrolmentRequired: boolean;
+                recoveryCodesRemaining: number;
+            };
+        };
+        /**
+         * @description `metrics` grants `metrics:read`; `automation` grants `library:read`, `library:execute`, `activity:read`, `request:create` (IAM-074).
+         * @enum {string}
+         */
+        ApiKeyPreset: "metrics" | "automation";
+        ApiKeyInput: {
+            name: string;
+            preset?: components["schemas"]["ApiKeyPreset"];
+            permissions?: string[];
+            /** @default false */
+            serviceAccount: boolean;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** @default false */
+            neverExpires: boolean;
+        };
+        ApiKey: {
+            id: string;
+            name: string;
+            /** @description First four characters of the secret. */
+            hint: string;
+            permissions: string[];
+            owner: components["schemas"]["UserSummary"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        ApiKeys: {
+            items: components["schemas"]["ApiKey"][];
+        };
+        ApiKeyCreated: {
+            apiKey: components["schemas"]["ApiKey"];
+            /** @description The full key `brk_<id>_<secret>`. Returned only here. */
+            secret: string;
+        };
+        AuditEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            actor: {
+                /** Format: uuid */
+                userId?: string;
+                username?: string;
+                credentialId?: string;
+                /** @enum {string} */
+                credentialKind?: "session" | "api_key";
+                system?: string;
+            };
+            action: string;
+            operationId?: string;
+            target?: {
+                type: string;
+                id?: string;
+                name?: string;
+            };
+            diff?: {
+                [key: string]: unknown;
+            };
+            ip?: string;
+            userAgent?: string;
+            requestId: string;
+            outcome: components["schemas"]["AuditOutcome"];
+        };
+        /** @enum {string} */
+        AuditOutcome: "ok" | "denied" | "error";
+        AuditEvents: {
+            items: components["schemas"]["AuditEvent"][];
+            nextCursor: string | null;
+        };
         MonitorMovie: {
             metadataId: string;
         };
@@ -701,7 +1046,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -997,6 +1342,40 @@ export interface operations {
             };
         };
         responses: {
+            /** @description A second sign-in step is required. */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStep"];
+                };
+            };
+            /** @description Signed in. Sets the HttpOnly session cookie. */
+            204: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    loginTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginTotp"];
+            };
+        };
+        responses: {
             /** @description Signed in. Sets the HttpOnly session cookie. */
             204: {
                 headers: {
@@ -1024,6 +1403,244 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPrincipal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The principal, its effective permissions and TOTP state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Principal"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    startTotpEnrolment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending enrolment. Confirm it with a current code. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnrolment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmTotpEnrolment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpCode"];
+            };
+        };
+        responses: {
+            /** @description TOTP is enabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    disableTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpProof"];
+            };
+        };
+        responses: {
+            /** @description TOTP is disabled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpCode"];
+            };
+        };
+        responses: {
+            /** @description The new recovery codes, shown once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listApiKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Keys, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeys"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyInput"];
+            };
+        };
+        responses: {
+            /** @description Created key with its secret, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyCreated"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setUserRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleInput"];
+            };
+        };
+        responses: {
+            /** @description The updated user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummary"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                actor?: string;
+                action?: string;
+                outcome?: components["schemas"]["AuditOutcome"];
+                after?: string;
+                before?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of audit events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEvents"];
+                };
             };
             default: components["responses"]["Problem"];
         };

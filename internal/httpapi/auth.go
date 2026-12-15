@@ -42,7 +42,9 @@ func (s *server) guard(next http.Handler, mux *http.ServeMux) http.Handler {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace:
 		default:
-			if !s.sameOrigin(r) {
+			// Header credentials cannot be sent cross-origin without CORS, and
+			// they make the request ignore cookies (IAM-009).
+			if !headerCredential(r) && !s.sameOrigin(r) {
 				writeError(w, ctx, &Problem{Status: 403, Code: "csrf_rejected", Detail: "Unsafe requests must come from the configured origin."})
 				return
 			}
@@ -148,19 +150,77 @@ func (s *server) sameOrigin(r *http.Request) bool {
 	return err == nil && origin == s.origin
 }
 
-func (s *server) authenticate(r *http.Request) (string, error) {
+func headerCredential(r *http.Request) bool {
+	return len(r.Header.Values("Authorization")) > 0 || len(r.Header.Values("X-Api-Key")) > 0
+}
+
+// authenticate resolves the request credential. A request with an
+// Authorization or X-Api-Key header is authenticated by that header alone and
+// its cookies are ignored; otherwise the session cookie is used (F4 step 1).
+func (s *server) authenticate(r *http.Request) (Principal, string, error) {
+	unauthenticated := &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."}
+	if headerCredential(r) {
+		authorization, keys := r.Header.Values("Authorization"), r.Header.Values("X-Api-Key")
+		if len(authorization)+len(keys) != 1 {
+			return Principal{}, "", &Problem{Status: 400, Code: "ambiguous_credentials", Detail: "Send exactly one credential header."}
+		}
+		secret := ""
+		if len(keys) == 1 {
+			secret = strings.TrimSpace(keys[0])
+		} else if scheme, value, ok := strings.Cut(authorization[0], " "); ok && strings.EqualFold(scheme, "Bearer") {
+			secret = strings.TrimSpace(value)
+		}
+		if !strings.HasPrefix(secret, "brk_") {
+			return Principal{}, "", unauthenticated
+		}
+		return s.resolve(r.Context(), CredentialAPIKey, secret, unauthenticated)
+	}
 	cookies := r.CookiesNamed(sessionCookie)
 	if len(cookies) == 1 && cookies[0].Value != "" {
-		token := cookies[0].Value
-		ok, err := s.backend.Authenticate(r.Context(), token)
-		if err != nil {
-			return "", err
+		return s.resolve(r.Context(), CredentialSession, cookies[0].Value, unauthenticated)
+	}
+	return Principal{}, "", unauthenticated
+}
+
+func (s *server) resolve(ctx context.Context, kind CredentialKind, secret string, unauthenticated error) (Principal, string, error) {
+	principal, err := s.backend.Authenticate(ctx, kind, secret)
+	if err != nil {
+		var p *Problem
+		if errors.As(err, &p) && p != nil && p.Status == 401 {
+			return Principal{}, "", p
 		}
-		if ok {
-			return token, nil
+		return Principal{}, "", err
+	}
+	if !principal.Authenticated() || principal.CredentialKind != kind {
+		return Principal{}, "", unauthenticated
+	}
+	return principal, secret, nil
+}
+
+// authorize applies the operation's declared x-permission and identity
+// extensions to the principal. It is the only permission check on routes
+// (IAM-007, IAM-060, API-031).
+func (s *server) authorize(ctx context.Context, operation string, permission string, extensions map[string]any, principal Principal) error {
+	if principal.TOTPEnrolmentRequired && extensions["x-allowed-before-totp"] != true {
+		return &Problem{Status: 403, Code: "totp_enrolment_required", Detail: "Set up two-step verification before using this server."}
+	}
+	if extensions["x-session-only"] == true && principal.CredentialKind != CredentialSession {
+		return s.deny(ctx, operation, permission, "This operation requires a browser session.")
+	}
+	if permission == "authenticated" || principal.Can(permission) {
+		return nil
+	}
+	return s.deny(ctx, operation, permission, "The credential does not grant this operation.")
+}
+
+// deny records a denied request (IAM-091) and returns 403 forbidden.
+func (s *server) deny(ctx context.Context, operation, permission, detail string) error {
+	if auditor, ok := s.backend.(IdentityBackend); ok {
+		if err := auditor.AuditDenied(ctx, operation, permission); err != nil {
+			slog.WarnContext(ctx, "Could not record denied request", "error", err)
 		}
 	}
-	return "", &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session is required."}
+	return &Problem{Status: 403, Code: "forbidden", Detail: detail}
 }
 
 func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginResponseObject, error) {
@@ -170,28 +230,70 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 	}
 	session, err := s.backend.Login(ctx, req.Body.Username, deref(req.Body.Password))
 	if err != nil {
-		var p *Problem
-		if errors.As(err, &p) && p != nil && p.Status == 401 {
-			return nil, &Problem{Status: 401, Code: "invalid_credentials", Detail: "The username or password is invalid."}
+		return nil, invalidCredentials(err)
+	}
+	if session.Step == LoginStepTOTP {
+		if session.Challenge == "" || session.Token != "" {
+			return nil, errors.New("backend returned an invalid TOTP challenge")
 		}
+		return gen.Login200JSONResponse{Body: gen.LoginStep{Step: gen.Totp, Challenge: &session.Challenge}}, nil
+	}
+	value, err := s.sessionCookie(ctx, session)
+	if err != nil {
 		return nil, err
 	}
+	if session.Step == LoginStepEnrolTOTP {
+		return gen.Login200JSONResponse{Body: gen.LoginStep{Step: gen.EnrolTotp}, Headers: gen.Login200ResponseHeaders{SetCookie: &value}}, nil
+	}
+	return gen.Login204Response{Headers: gen.Login204ResponseHeaders{SetCookie: &value}}, nil
+}
+
+// LoginTotp completes a sign-in with a TOTP or recovery code. The same
+// process-local admission limit as password sign-in applies (IAM-058).
+func (s *server) LoginTotp(ctx context.Context, req gen.LoginTotpRequestObject) (gen.LoginTotpResponseObject, error) {
+	info, _ := ctx.Value(requestInfoKey).(requestInfo)
+	if retry := s.logins.admit(time.Now(), info.peer); retry > 0 {
+		return loginTotpThrottled{loginThrottled{ctx: ctx, retry: retry}}, nil
+	}
+	code, recovery := deref(req.Body.Code), deref(req.Body.RecoveryCode)
+	if (code == "") == (recovery == "") {
+		return nil, &Problem{Status: 400, Code: "validation_failed", Detail: "Send either a code or a recovery code."}
+	}
+	session, err := s.backend.LoginTOTP(ctx, deref(req.Body.Challenge), code, recovery)
+	if err != nil {
+		return nil, invalidCredentials(err)
+	}
+	value, err := s.sessionCookie(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	return gen.LoginTotp204Response{Headers: gen.LoginTotp204ResponseHeaders{SetCookie: &value}}, nil
+}
+
+func invalidCredentials(err error) error {
+	var p *Problem
+	if errors.As(err, &p) && p != nil && p.Status == 401 {
+		return &Problem{Status: 401, Code: "invalid_credentials", Detail: "The username or password is invalid."}
+	}
+	return err
+}
+
+func (s *server) sessionCookie(ctx context.Context, session LoginSession) (string, error) {
 	cookie := &http.Cookie{
 		Name: sessionCookie, Value: session.Token, Path: mountPath(ctx) + "/", Expires: session.ExpiresAt.UTC(),
 		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
 	}
 	if cookie.Value == "" || !cookie.Expires.After(time.Now()) || cookie.Valid() != nil {
-		return nil, errors.New("backend returned an invalid login session")
+		return "", errors.New("backend returned an invalid login session")
 	}
-	value := cookie.String()
-	return gen.Login204Response{Headers: gen.Login204ResponseHeaders{SetCookie: &value}}, nil
+	return cookie.String(), nil
 }
 
 // Logout revokes the session that authenticated the request, closes its event
 // streams on this process and expires the cookie with the attributes Login set.
 func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.LogoutResponseObject, error) {
 	info, _ := ctx.Value(requestInfoKey).(requestInfo)
-	if info.token == "" {
+	if info.token == "" || info.principal.CredentialKind != CredentialSession {
 		return nil, &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session is required."}
 	}
 	if err := s.backend.Logout(ctx, info.token); err != nil {
@@ -261,6 +363,12 @@ func (l *loginLimiter) admit(now time.Time, peer string) time.Duration {
 type loginThrottled struct {
 	ctx   context.Context
 	retry time.Duration
+}
+
+type loginTotpThrottled struct{ loginThrottled }
+
+func (l loginTotpThrottled) VisitLoginTotpResponse(w http.ResponseWriter) error {
+	return l.VisitLoginResponse(w)
 }
 
 func (l loginThrottled) VisitLoginResponse(w http.ResponseWriter) error {

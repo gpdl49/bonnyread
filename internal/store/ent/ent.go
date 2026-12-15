@@ -12,9 +12,12 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
@@ -26,6 +29,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
+	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
+	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -86,9 +92,12 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			apikey.Table:              apikey.ValidColumn,
+			auditevent.Table:          auditevent.ValidColumn,
 			download.Table:            download.ValidColumn,
 			event.Table:               event.ValidColumn,
 			extrafile.Table:           extrafile.ValidColumn,
+			loginchallenge.Table:      loginchallenge.ValidColumn,
 			mediafile.Table:           mediafile.ValidColumn,
 			movie.Table:               movie.ValidColumn,
 			namingassignment.Table:    namingassignment.ValidColumn,
@@ -100,6 +109,9 @@ func checkColumn(t, c string) error {
 			server.Table:              server.ValidColumn,
 			session.Table:             session.ValidColumn,
 			subject.Table:             subject.ValidColumn,
+			totprecoverycode.Table:    totprecoverycode.ValidColumn,
+			totpsecret.Table:          totpsecret.ValidColumn,
+			user.Table:                user.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

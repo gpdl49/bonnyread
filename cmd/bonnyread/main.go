@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -37,6 +38,7 @@ func run(ctx context.Context, args []string) error {
 	}
 
 	publicOrigin := environment("BONNYREAD_PUBLIC_ORIGIN", "http://127.0.0.1:7979")
+	listen := environment("BONNYREAD_LISTEN", "127.0.0.1:7979")
 	base, err := basePath(os.Getenv("BASE_URL"))
 	if err != nil {
 		return err
@@ -64,6 +66,14 @@ func run(ctx context.Context, args []string) error {
 		IndexerOrigin: os.Getenv("BONNYREAD_INDEXER_URL"), IndexerKey: indexerKey,
 		NZBFastOrigin: os.Getenv("BONNYREAD_NZBFAST_URL"), NZBFastKey: nzbKey,
 		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),
+		ListenAddress: listen, PublicOrigin: publicOrigin,
+	}
+	if value := os.Getenv("BONNYREAD_AUDIT_RETENTION_DAYS"); value != "" {
+		days, err := strconv.Atoi(value)
+		if err != nil {
+			return errors.New("BONNYREAD_AUDIT_RETENTION_DAYS must be a whole number of days")
+		}
+		config.AuditRetentionDays = days
 	}
 	setup, cancelSetup := context.WithTimeout(ctx, 25*time.Second)
 	core, err := app.Open(setup, config)
@@ -97,7 +107,7 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	server := &http.Server{
-		Addr: environment("BONNYREAD_LISTEN", "127.0.0.1:7979"), Handler: handler,
+		Addr: listen, Handler: handler,
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 	}
 	done := make(chan error, 1)

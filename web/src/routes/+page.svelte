@@ -3,6 +3,10 @@
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
+  import EnrolmentRequired from '$lib/security/EnrolmentRequired.svelte';
+  import SecuritySection from '$lib/security/SecuritySection.svelte';
+  import TotpSignIn from '$lib/security/TotpSignIn.svelte';
+  import { Security, SignIn } from '$lib/security/security.svelte';
   import type { Schema } from '$lib/api';
   import {
     adoptionMatchLabels,
@@ -14,6 +18,12 @@
   import './dashboard.css';
 
   const dashboard = new Dashboard(base);
+  const signIn = new SignIn(base, () => dashboard.connect());
+  // A 401 in the security section: the dashboard refresh confirms it and returns to sign-in.
+  const security = new Security(base, () => {
+    if (signIn.step === 'enrol') void signIn.ended();
+    else void dashboard.refresh();
+  });
   let hash = $state('');
   const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' : 'dashboard');
   let heading = $state<HTMLHeadingElement>();
@@ -24,6 +34,8 @@
   const libraryFiles = $derived(dashboard.items.flatMap((item) => item.files.map((file) => ({ item, file }))));
   const jobs = $derived(dashboard.jobIds.flatMap((id) => dashboard.jobs.filter((job) => job.id === id)));
   const busy = $derived(Boolean(dashboard.busy));
+  const authError = $derived(signIn.error || dashboard.actionError);
+  const authNotice = $derived(signIn.notice || dashboard.notice);
   const canSignIn = $derived(dashboard.meta?.setupComplete && dashboard.meta.signInMethods.includes('password'));
   const adoptionCandidates = $derived(dashboard.adoptionScan?.candidates ?? []);
   const adoptionIssues = $derived(dashboard.adoptionScan?.issues ?? []);
@@ -79,9 +91,14 @@
     else heading?.focus();
   }
 
+  // A session that may only enrol TOTP (IAM-024) cannot load the dashboard.
+  async function connect() {
+    if (!(await signIn.resume())) await dashboard.connect();
+  }
+
   onMount(() => {
     hash = location.hash;
-    void dashboard.connect();
+    void connect();
     window.addEventListener('hashchange', syncView);
     return () => {
       window.removeEventListener('hashchange', syncView);
@@ -113,6 +130,7 @@
         <a href="#settings-preview">Settings preview</a>
         <a href="#files">Library files</a>
         <a href="#jobs">Jobs</a>
+        <a href="#security">Security</a>
         <a href="#naming" aria-current={view === 'naming' ? 'page' : undefined}>Naming</a>
       </nav>
       <div class="server">
@@ -501,6 +519,8 @@
               <p class="empty">Grab and reindex jobs will appear here.</p>
             {/if}
           </section>
+
+          <SecuritySection {security} />
         </div>
       </div>
       {/if}
@@ -510,34 +530,41 @@
   <main class="auth">
     <div class="auth-card">
       <div class="brand">{@render brand()}</div>
-      {#if dashboard.session === 'loading'}
+      {#if signIn.step === 'enrol'}
+        <EnrolmentRequired {security} {signIn} />
+      {:else if signIn.step === 'totp'}
+        <TotpSignIn {signIn} />
+      {:else if dashboard.session === 'loading'}
         <h1>Connecting</h1>
         <p role="status">Checking the server and your session…</p>
       {:else if dashboard.session === 'unavailable'}
         <h1>Connection unavailable</h1>
         <p class="banner error" role="alert">{dashboard.actionError}</p>
-        <button class="button primary" onclick={() => dashboard.connect()}>Try again</button>
+        <button class="button primary" onclick={() => connect()}>Try again</button>
       {:else}
         <h1>Owner sign-in</h1>
         {#if canSignIn}
           <p>Sign in to manage the Lantern Harbor fixture library.</p>
-          {#if dashboard.actionError}
-            <p class="banner error" role="alert">{dashboard.actionError}</p>
-          {:else if dashboard.notice}
-            <p class="banner" role="status">{dashboard.notice}</p>
+          {#if authError}
+            <p class="banner error" role="alert">{authError}</p>
+          {:else if authNotice}
+            <p class="banner" role="status">{authNotice}</p>
           {/if}
           <form onsubmit={(event) => {
             event.preventDefault();
             const credentials = password;
             password = '';
-            void dashboard.login(username, credentials);
+            dashboard.actionError = '';
+            dashboard.notice = '';
+            void signIn.login(username, credentials);
           }}>
             <label for="username">Username</label>
-            <input id="username" bind:value={username} autocomplete="username" maxlength="128" required disabled={busy} />
+            <input id="username" bind:value={username} autocomplete="username" maxlength="128" required
+              disabled={busy || signIn.busy} />
             <label for="password">Password</label>
             <input id="password" type="password" bind:value={password} autocomplete="current-password"
-              maxlength="1024" required disabled={busy} />
-            <button class="button primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+              maxlength="1024" required disabled={busy || signIn.busy} />
+            <button class="button primary" disabled={busy || signIn.busy}>{busy || signIn.busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
         {:else}
           <p role="status">{dashboard.meta?.setupComplete ? 'Password sign-in is unavailable on this server.' :
