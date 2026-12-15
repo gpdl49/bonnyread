@@ -202,7 +202,8 @@ func qualityReal(m Movie) string {
 }
 
 // titlePrefix is Radarr's TitlePrefixRegex: a leading article, the title, and
-// any trailing parenthesised groups.
+// any trailing parenthesised groups. Adapted from Radarr's FileNameBuilder
+// (GPL-3.0); see NOTICE.arr.md.
 var titlePrefix = regexp.MustCompile(`(?i)^(The|An|A) (.*?)((?: *\([^)]+\))*)$`)
 
 // titleThe moves a leading article behind the title: "The Flash (2010)"
@@ -256,6 +257,8 @@ func removeDiacritics(text string) string {
 	}, norm.NFD.String(text))))
 }
 
+// The edition ordinal and acronym patterns are adapted from Radarr's
+// FileNameBuilder (GPL-3.0); see NOTICE.arr.md.
 var (
 	editionOrdinal = regexp.MustCompile(`(?i)(?:\b|_)\d{1,3}(?:st|th|rd|nd|mm)(?:\b|_)`)
 	editionAcronym = regexp.MustCompile(`(?i)(?:\b|_)(?:IMAX|3D|SDR|HDR|DV)(?:\b|_)`)
