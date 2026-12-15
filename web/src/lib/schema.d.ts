@@ -1898,7 +1898,7 @@ export interface components {
             filter?: components["schemas"]["NotificationFilter"];
         };
         NotificationFilter: {
-            mediaKinds?: ("tv" | "movie" | "music" | "book" | "adult" | "comic")[];
+            mediaKinds?: "movie"[];
             tags?: string[];
             slots?: string[];
             minSeverity?: components["schemas"]["NotificationSeverity"];

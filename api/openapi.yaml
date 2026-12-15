@@ -3972,19 +3972,9 @@ components:
           items:
             type: string
             enum:
-              - tv
               - movie
-              - music
-              - book
-              - adult
-              - comic
             x-enum-varnames:
-              - NotificationKindTV
               - NotificationKindMovie
-              - NotificationKindMusic
-              - NotificationKindBook
-              - NotificationKindAdult
-              - NotificationKindComic
         tags:
           type: array
           maxItems: 50
@@ -4317,7 +4307,7 @@ components:
           const: bonnyread.event/1
         id:
           type: string
-          pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+          pattern: ^[0-7][0-9A-HJKMNP-TW-ZV]{25}$
         type:
           type: string
         time:

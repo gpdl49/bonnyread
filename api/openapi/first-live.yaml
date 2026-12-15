@@ -2874,8 +2874,8 @@ components:
           uniqueItems: true
           items:
             type: string
-            enum: [tv, movie, music, book, adult, comic]
-            x-enum-varnames: [NotificationKindTV, NotificationKindMovie, NotificationKindMusic, NotificationKindBook, NotificationKindAdult, NotificationKindComic]
+            enum: [movie]
+            x-enum-varnames: [NotificationKindMovie]
         tags:
           type: array
           maxItems: 50
@@ -3045,7 +3045,7 @@ components:
       required: [specversion, id, type, time, instance, actor, subject, data]
       properties:
         specversion: {type: string, const: bonnyread.event/1}
-        id: {type: string, pattern: '^[0-7][0-9A-HJKMNP-TV-Z]{25}$'}
+        id: {type: string, pattern: '^[0-7][0-9A-HJKMNP-TW-ZV]{25}$'}
         type: {type: string}
         time: {type: string, format: date-time}
         instance:

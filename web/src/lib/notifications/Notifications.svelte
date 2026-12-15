@@ -268,7 +268,7 @@
               <details>
                 <summary>Subscription filters</summary>
                 <div class="fields">
-                  <label>Media kinds <input bind:value={sub.kinds} placeholder="movie, tv" /></label>
+                  <label>Media kinds <input bind:value={sub.kinds} placeholder="movie" /></label>
                   <label>Tags <input bind:value={sub.tags} placeholder="Comma-separated tags" /></label>
                   <label>Slots <input bind:value={sub.slots} placeholder="Comma-separated slots" /></label>
                   <label>Minimum event severity
