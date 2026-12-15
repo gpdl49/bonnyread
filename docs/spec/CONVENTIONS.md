@@ -24,7 +24,7 @@ Where a design doc says something that a decision or open-issues outcome has sin
 ## Normative language
 
 - Use **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** in the sense of RFC 2119, in bold.
-- Every normative statement is a numbered requirement: `**PREFIX-NNN** (MUST) Text.` Numbers are three digits, sequential within the file, and never reused.
+- Every normative statement is a numbered requirement: `**PREFIX-NNN** (MUST) Text.` Numbers are three digits, sequential within the file, and never reused. A block may sit out of numeric order when readability needs it (for example next to the section it extends); such a block **MUST** carry a one-line note at its start that states the placement and names the numeric neighbour it would otherwise follow.
 - Prefixes by file:
 
 | File | Prefix |
