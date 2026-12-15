@@ -218,10 +218,16 @@ func TestAuthenticationAndOrigin(t *testing.T) {
 	}
 }
 
+// TestLoginAndThrottle checks the session cookie and that a backend's
+// Throttled error (the database-backed IAM-058 limiter) becomes 429
+// login_throttled with Retry-After, while failures leak nothing.
 func TestLoginAndThrottle(t *testing.T) {
 	var attempts int
 	h := handlerFor(t, &fakeBackend{login: func(_ context.Context, user, password string) (LoginSession, error) {
 		attempts++
+		if attempts > 30 {
+			return LoginSession{}, Throttled(1500 * time.Millisecond)
+		}
 		if user != "owner" || password != "correct" {
 			return LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "private login detail"}
 		}
@@ -253,8 +259,8 @@ func TestLoginAndThrottle(t *testing.T) {
 	}
 	w = login("correct")
 	checkProblem(t, w, 429, "login_throttled")
-	if attempts != 30 || w.Header().Get("Retry-After") == "" {
-		t.Fatalf("throttle did not guard backend: %d %v", attempts, w.Header())
+	if attempts != 31 || w.Header().Get("Retry-After") != "2" || w.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("throttled response: %d %v", attempts, w.Header())
 	}
 }
 

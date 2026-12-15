@@ -16,18 +16,30 @@ type Tx struct {
 	config
 	// APIKey is the client for interacting with the APIKey builders.
 	APIKey *APIKeyClient
+	// AltTitle is the client for interacting with the AltTitle builders.
+	AltTitle *AltTitleClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// Entity is the client for interacting with the Entity builders.
+	Entity *EntityClient
+	// EpisodeInfo is the client for interacting with the EpisodeInfo builders.
+	EpisodeInfo *EpisodeInfoClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
+	// ExternalID is the client for interacting with the ExternalID builders.
+	ExternalID *ExternalIDClient
 	// ExtraFile is the client for interacting with the ExtraFile builders.
 	ExtraFile *ExtraFileClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// Item is the client for interacting with the Item builders.
+	Item *ItemClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
+	// LoginThrottle is the client for interacting with the LoginThrottle builders.
+	LoginThrottle *LoginThrottleClient
 	// MediaFile is the client for interacting with the MediaFile builders.
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
@@ -44,12 +56,20 @@ type Tx struct {
 	RootFolderBootstrap *RootFolderBootstrapClient
 	// Search is the client for interacting with the Search builders.
 	Search *SearchClient
+	// SeriesInfo is the client for interacting with the SeriesInfo builders.
+	SeriesInfo *SeriesInfoClient
 	// Server is the client for interacting with the Server builders.
 	Server *ServerClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
+	// SlotDefinition is the client for interacting with the SlotDefinition builders.
+	SlotDefinition *SlotDefinitionClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
+	// Title is the client for interacting with the Title builders.
+	Title *TitleClient
+	// TitleSlot is the client for interacting with the TitleSlot builders.
+	TitleSlot *TitleSlotClient
 	// TotpRecoveryCode is the client for interacting with the TotpRecoveryCode builders.
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
@@ -188,12 +208,18 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.APIKey = NewAPIKeyClient(tx.config)
+	tx.AltTitle = NewAltTitleClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
+	tx.Entity = NewEntityClient(tx.config)
+	tx.EpisodeInfo = NewEpisodeInfoClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
+	tx.ExternalID = NewExternalIDClient(tx.config)
 	tx.ExtraFile = NewExtraFileClient(tx.config)
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
+	tx.Item = NewItemClient(tx.config)
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
+	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)
 	tx.Movie = NewMovieClient(tx.config)
 	tx.NamingAssignment = NewNamingAssignmentClient(tx.config)
@@ -202,9 +228,13 @@ func (tx *Tx) init() {
 	tx.RootFolder = NewRootFolderClient(tx.config)
 	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
 	tx.Search = NewSearchClient(tx.config)
+	tx.SeriesInfo = NewSeriesInfoClient(tx.config)
 	tx.Server = NewServerClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
+	tx.SlotDefinition = NewSlotDefinitionClient(tx.config)
 	tx.Subject = NewSubjectClient(tx.config)
+	tx.Title = NewTitleClient(tx.config)
+	tx.TitleSlot = NewTitleSlotClient(tx.config)
 	tx.TotpRecoveryCode = NewTotpRecoveryCodeClient(tx.config)
 	tx.TotpSecret = NewTotpSecretClient(tx.config)
 	tx.User = NewUserClient(tx.config)

@@ -5,13 +5,19 @@ package ent
 import (
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
+	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
@@ -20,9 +26,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -72,6 +82,34 @@ func init() {
 	apikeyDescID := apikeyFields[0].Descriptor()
 	// apikey.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	apikey.IDValidator = apikeyDescID.Validators[0].(func(string) error)
+	alttitleFields := schema.AltTitle{}.Fields()
+	_ = alttitleFields
+	// alttitleDescCreatedAt is the schema descriptor for created_at field.
+	alttitleDescCreatedAt := alttitleFields[0].Descriptor()
+	// alttitle.DefaultCreatedAt holds the default value on creation for the created_at field.
+	alttitle.DefaultCreatedAt = alttitleDescCreatedAt.Default.(func() time.Time)
+	// alttitleDescUpdatedAt is the schema descriptor for updated_at field.
+	alttitleDescUpdatedAt := alttitleFields[1].Descriptor()
+	// alttitle.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	alttitle.DefaultUpdatedAt = alttitleDescUpdatedAt.Default.(func() time.Time)
+	// alttitle.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	alttitle.UpdateDefaultUpdatedAt = alttitleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// alttitleDescTitle is the schema descriptor for title field.
+	alttitleDescTitle := alttitleFields[3].Descriptor()
+	// alttitle.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	alttitle.TitleValidator = alttitleDescTitle.Validators[0].(func(string) error)
+	// alttitleDescCleanTitle is the schema descriptor for clean_title field.
+	alttitleDescCleanTitle := alttitleFields[4].Descriptor()
+	// alttitle.CleanTitleValidator is a validator for the "clean_title" field. It is called by the builders before save.
+	alttitle.CleanTitleValidator = alttitleDescCleanTitle.Validators[0].(func(string) error)
+	// alttitleDescLanguage is the schema descriptor for language field.
+	alttitleDescLanguage := alttitleFields[5].Descriptor()
+	// alttitle.LanguageValidator is a validator for the "language" field. It is called by the builders before save.
+	alttitle.LanguageValidator = alttitleDescLanguage.Validators[0].(func(string) error)
+	// alttitleDescSeasonScope is the schema descriptor for season_scope field.
+	alttitleDescSeasonScope := alttitleFields[8].Descriptor()
+	// alttitle.SeasonScopeValidator is a validator for the "season_scope" field. It is called by the builders before save.
+	alttitle.SeasonScopeValidator = alttitleDescSeasonScope.Validators[0].(func(int) error)
 	auditeventFields := schema.AuditEvent{}.Fields()
 	_ = auditeventFields
 	// auditeventDescAt is the schema descriptor for at field.
@@ -126,6 +164,94 @@ func init() {
 	downloadDescID := downloadFields[0].Descriptor()
 	// download.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	download.IDValidator = downloadDescID.Validators[0].(func(string) error)
+	entityFields := schema.Entity{}.Fields()
+	_ = entityFields
+	// entityDescCreatedAt is the schema descriptor for created_at field.
+	entityDescCreatedAt := entityFields[0].Descriptor()
+	// entity.DefaultCreatedAt holds the default value on creation for the created_at field.
+	entity.DefaultCreatedAt = entityDescCreatedAt.Default.(func() time.Time)
+	// entityDescUpdatedAt is the schema descriptor for updated_at field.
+	entityDescUpdatedAt := entityFields[1].Descriptor()
+	// entity.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	entity.DefaultUpdatedAt = entityDescUpdatedAt.Default.(func() time.Time)
+	// entity.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	entity.UpdateDefaultUpdatedAt = entityDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// entityDescTitle is the schema descriptor for title field.
+	entityDescTitle := entityFields[4].Descriptor()
+	// entity.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	entity.TitleValidator = entityDescTitle.Validators[0].(func(string) error)
+	// entityDescSortTitle is the schema descriptor for sort_title field.
+	entityDescSortTitle := entityFields[5].Descriptor()
+	// entity.SortTitleValidator is a validator for the "sort_title" field. It is called by the builders before save.
+	entity.SortTitleValidator = entityDescSortTitle.Validators[0].(func(string) error)
+	// entityDescCleanTitle is the schema descriptor for clean_title field.
+	entityDescCleanTitle := entityFields[6].Descriptor()
+	// entity.CleanTitleValidator is a validator for the "clean_title" field. It is called by the builders before save.
+	entity.CleanTitleValidator = entityDescCleanTitle.Validators[0].(func(string) error)
+	// entityDescYear is the schema descriptor for year field.
+	entityDescYear := entityFields[8].Descriptor()
+	// entity.YearValidator is a validator for the "year" field. It is called by the builders before save.
+	entity.YearValidator = entityDescYear.Validators[0].(func(int) error)
+	// entityDescNumber is the schema descriptor for number field.
+	entityDescNumber := entityFields[9].Descriptor()
+	// entity.NumberValidator is a validator for the "number" field. It is called by the builders before save.
+	entity.NumberValidator = entityDescNumber.Validators[0].(func(int) error)
+	episodeinfoFields := schema.EpisodeInfo{}.Fields()
+	_ = episodeinfoFields
+	// episodeinfoDescCreatedAt is the schema descriptor for created_at field.
+	episodeinfoDescCreatedAt := episodeinfoFields[0].Descriptor()
+	// episodeinfo.DefaultCreatedAt holds the default value on creation for the created_at field.
+	episodeinfo.DefaultCreatedAt = episodeinfoDescCreatedAt.Default.(func() time.Time)
+	// episodeinfoDescUpdatedAt is the schema descriptor for updated_at field.
+	episodeinfoDescUpdatedAt := episodeinfoFields[1].Descriptor()
+	// episodeinfo.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	episodeinfo.DefaultUpdatedAt = episodeinfoDescUpdatedAt.Default.(func() time.Time)
+	// episodeinfo.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	episodeinfo.UpdateDefaultUpdatedAt = episodeinfoDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// episodeinfoDescSeasonNumber is the schema descriptor for season_number field.
+	episodeinfoDescSeasonNumber := episodeinfoFields[4].Descriptor()
+	// episodeinfo.SeasonNumberValidator is a validator for the "season_number" field. It is called by the builders before save.
+	episodeinfo.SeasonNumberValidator = episodeinfoDescSeasonNumber.Validators[0].(func(int) error)
+	// episodeinfoDescEpisodeNumber is the schema descriptor for episode_number field.
+	episodeinfoDescEpisodeNumber := episodeinfoFields[5].Descriptor()
+	// episodeinfo.EpisodeNumberValidator is a validator for the "episode_number" field. It is called by the builders before save.
+	episodeinfo.EpisodeNumberValidator = episodeinfoDescEpisodeNumber.Validators[0].(func(int) error)
+	// episodeinfoDescAbsoluteNumber is the schema descriptor for absolute_number field.
+	episodeinfoDescAbsoluteNumber := episodeinfoFields[6].Descriptor()
+	// episodeinfo.AbsoluteNumberValidator is a validator for the "absolute_number" field. It is called by the builders before save.
+	episodeinfo.AbsoluteNumberValidator = episodeinfoDescAbsoluteNumber.Validators[0].(func(int) error)
+	// episodeinfoDescSceneSeason is the schema descriptor for scene_season field.
+	episodeinfoDescSceneSeason := episodeinfoFields[7].Descriptor()
+	// episodeinfo.SceneSeasonValidator is a validator for the "scene_season" field. It is called by the builders before save.
+	episodeinfo.SceneSeasonValidator = episodeinfoDescSceneSeason.Validators[0].(func(int) error)
+	// episodeinfoDescSceneEpisode is the schema descriptor for scene_episode field.
+	episodeinfoDescSceneEpisode := episodeinfoFields[8].Descriptor()
+	// episodeinfo.SceneEpisodeValidator is a validator for the "scene_episode" field. It is called by the builders before save.
+	episodeinfo.SceneEpisodeValidator = episodeinfoDescSceneEpisode.Validators[0].(func(int) error)
+	// episodeinfoDescSceneAbsolute is the schema descriptor for scene_absolute field.
+	episodeinfoDescSceneAbsolute := episodeinfoFields[9].Descriptor()
+	// episodeinfo.SceneAbsoluteValidator is a validator for the "scene_absolute" field. It is called by the builders before save.
+	episodeinfo.SceneAbsoluteValidator = episodeinfoDescSceneAbsolute.Validators[0].(func(int) error)
+	// episodeinfoDescUnverifiedScene is the schema descriptor for unverified_scene field.
+	episodeinfoDescUnverifiedScene := episodeinfoFields[10].Descriptor()
+	// episodeinfo.DefaultUnverifiedScene holds the default value on creation for the unverified_scene field.
+	episodeinfo.DefaultUnverifiedScene = episodeinfoDescUnverifiedScene.Default.(bool)
+	// episodeinfoDescAiredBeforeSeason is the schema descriptor for aired_before_season field.
+	episodeinfoDescAiredBeforeSeason := episodeinfoFields[11].Descriptor()
+	// episodeinfo.AiredBeforeSeasonValidator is a validator for the "aired_before_season" field. It is called by the builders before save.
+	episodeinfo.AiredBeforeSeasonValidator = episodeinfoDescAiredBeforeSeason.Validators[0].(func(int) error)
+	// episodeinfoDescAiredBeforeEpisode is the schema descriptor for aired_before_episode field.
+	episodeinfoDescAiredBeforeEpisode := episodeinfoFields[12].Descriptor()
+	// episodeinfo.AiredBeforeEpisodeValidator is a validator for the "aired_before_episode" field. It is called by the builders before save.
+	episodeinfo.AiredBeforeEpisodeValidator = episodeinfoDescAiredBeforeEpisode.Validators[0].(func(int) error)
+	// episodeinfoDescAiredAfterSeason is the schema descriptor for aired_after_season field.
+	episodeinfoDescAiredAfterSeason := episodeinfoFields[13].Descriptor()
+	// episodeinfo.AiredAfterSeasonValidator is a validator for the "aired_after_season" field. It is called by the builders before save.
+	episodeinfo.AiredAfterSeasonValidator = episodeinfoDescAiredAfterSeason.Validators[0].(func(int) error)
+	// episodeinfoDescAirDate is the schema descriptor for air_date field.
+	episodeinfoDescAirDate := episodeinfoFields[14].Descriptor()
+	// episodeinfo.AirDateValidator is a validator for the "air_date" field. It is called by the builders before save.
+	episodeinfo.AirDateValidator = episodeinfoDescAirDate.Validators[0].(func(string) error)
 	eventFields := schema.Event{}.Fields()
 	_ = eventFields
 	// eventDescType is the schema descriptor for type field.
@@ -140,6 +266,34 @@ func init() {
 	eventDescCreatedAt := eventFields[3].Descriptor()
 	// event.DefaultCreatedAt holds the default value on creation for the created_at field.
 	event.DefaultCreatedAt = eventDescCreatedAt.Default.(func() time.Time)
+	externalidFields := schema.ExternalID{}.Fields()
+	_ = externalidFields
+	// externalidDescCreatedAt is the schema descriptor for created_at field.
+	externalidDescCreatedAt := externalidFields[0].Descriptor()
+	// externalid.DefaultCreatedAt holds the default value on creation for the created_at field.
+	externalid.DefaultCreatedAt = externalidDescCreatedAt.Default.(func() time.Time)
+	// externalidDescUpdatedAt is the schema descriptor for updated_at field.
+	externalidDescUpdatedAt := externalidFields[1].Descriptor()
+	// externalid.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	externalid.DefaultUpdatedAt = externalidDescUpdatedAt.Default.(func() time.Time)
+	// externalid.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	externalid.UpdateDefaultUpdatedAt = externalidDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// externalidDescProvider is the schema descriptor for provider field.
+	externalidDescProvider := externalidFields[3].Descriptor()
+	// externalid.ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
+	externalid.ProviderValidator = externalidDescProvider.Validators[0].(func(string) error)
+	// externalidDescNamespace is the schema descriptor for namespace field.
+	externalidDescNamespace := externalidFields[4].Descriptor()
+	// externalid.NamespaceValidator is a validator for the "namespace" field. It is called by the builders before save.
+	externalid.NamespaceValidator = externalidDescNamespace.Validators[0].(func(string) error)
+	// externalidDescValue is the schema descriptor for value field.
+	externalidDescValue := externalidFields[5].Descriptor()
+	// externalid.ValueValidator is a validator for the "value" field. It is called by the builders before save.
+	externalid.ValueValidator = externalidDescValue.Validators[0].(func(string) error)
+	// externalidDescMergedIntoValue is the schema descriptor for merged_into_value field.
+	externalidDescMergedIntoValue := externalidFields[7].Descriptor()
+	// externalid.MergedIntoValueValidator is a validator for the "merged_into_value" field. It is called by the builders before save.
+	externalid.MergedIntoValueValidator = externalidDescMergedIntoValue.Validators[0].(func(string) error)
 	extrafileFields := schema.ExtraFile{}.Fields()
 	_ = extrafileFields
 	// extrafileDescMediaFileID is the schema descriptor for media_file_id field.
@@ -184,6 +338,30 @@ func init() {
 	healthissueDescDocsURL := healthissueFields[6].Descriptor()
 	// healthissue.DefaultDocsURL holds the default value on creation for the docs_url field.
 	healthissue.DefaultDocsURL = healthissueDescDocsURL.Default.(string)
+	itemFields := schema.Item{}.Fields()
+	_ = itemFields
+	// itemDescCreatedAt is the schema descriptor for created_at field.
+	itemDescCreatedAt := itemFields[0].Descriptor()
+	// item.DefaultCreatedAt holds the default value on creation for the created_at field.
+	item.DefaultCreatedAt = itemDescCreatedAt.Default.(func() time.Time)
+	// itemDescUpdatedAt is the schema descriptor for updated_at field.
+	itemDescUpdatedAt := itemFields[1].Descriptor()
+	// item.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	item.DefaultUpdatedAt = itemDescUpdatedAt.Default.(func() time.Time)
+	// item.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	item.UpdateDefaultUpdatedAt = itemDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// itemDescTitle is the schema descriptor for title field.
+	itemDescTitle := itemFields[4].Descriptor()
+	// item.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	item.TitleValidator = itemDescTitle.Validators[0].(func(string) error)
+	// itemDescCleanTitle is the schema descriptor for clean_title field.
+	itemDescCleanTitle := itemFields[5].Descriptor()
+	// item.CleanTitleValidator is a validator for the "clean_title" field. It is called by the builders before save.
+	item.CleanTitleValidator = itemDescCleanTitle.Validators[0].(func(string) error)
+	// itemDescRuntimeMin is the schema descriptor for runtime_min field.
+	itemDescRuntimeMin := itemFields[8].Descriptor()
+	// item.RuntimeMinValidator is a validator for the "runtime_min" field. It is called by the builders before save.
+	item.RuntimeMinValidator = itemDescRuntimeMin.Validators[0].(func(int) error)
 	loginchallengeFields := schema.LoginChallenge{}.Fields()
 	_ = loginchallengeFields
 	// loginchallengeDescUserID is the schema descriptor for user_id field.
@@ -198,6 +376,18 @@ func init() {
 	loginchallengeDescID := loginchallengeFields[0].Descriptor()
 	// loginchallenge.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	loginchallenge.IDValidator = loginchallengeDescID.Validators[0].(func(string) error)
+	loginthrottleFields := schema.LoginThrottle{}.Fields()
+	_ = loginthrottleFields
+	// loginthrottleDescFailures is the schema descriptor for failures field.
+	loginthrottleDescFailures := loginthrottleFields[1].Descriptor()
+	// loginthrottle.DefaultFailures holds the default value on creation for the failures field.
+	loginthrottle.DefaultFailures = loginthrottleDescFailures.Default.(int)
+	// loginthrottle.FailuresValidator is a validator for the "failures" field. It is called by the builders before save.
+	loginthrottle.FailuresValidator = loginthrottleDescFailures.Validators[0].(func(int) error)
+	// loginthrottleDescID is the schema descriptor for id field.
+	loginthrottleDescID := loginthrottleFields[0].Descriptor()
+	// loginthrottle.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	loginthrottle.IDValidator = loginthrottleDescID.Validators[0].(func(string) error)
 	mediafileFields := schema.MediaFile{}.Fields()
 	_ = mediafileFields
 	// mediafileDescMovieID is the schema descriptor for movie_id field.
@@ -390,6 +580,18 @@ func init() {
 	searchDescID := searchFields[0].Descriptor()
 	// search.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	search.IDValidator = searchDescID.Validators[0].(func(string) error)
+	seriesinfoFields := schema.SeriesInfo{}.Fields()
+	_ = seriesinfoFields
+	// seriesinfoDescCreatedAt is the schema descriptor for created_at field.
+	seriesinfoDescCreatedAt := seriesinfoFields[0].Descriptor()
+	// seriesinfo.DefaultCreatedAt holds the default value on creation for the created_at field.
+	seriesinfo.DefaultCreatedAt = seriesinfoDescCreatedAt.Default.(func() time.Time)
+	// seriesinfoDescUpdatedAt is the schema descriptor for updated_at field.
+	seriesinfoDescUpdatedAt := seriesinfoFields[1].Descriptor()
+	// seriesinfo.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	seriesinfo.DefaultUpdatedAt = seriesinfoDescUpdatedAt.Default.(func() time.Time)
+	// seriesinfo.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	seriesinfo.UpdateDefaultUpdatedAt = seriesinfoDescUpdatedAt.UpdateDefault.(func() time.Time)
 	serverFields := schema.Server{}.Fields()
 	_ = serverFields
 	// serverDescInstanceID is the schema descriptor for instance_id field.
@@ -422,6 +624,48 @@ func init() {
 	sessionDescID := sessionFields[0].Descriptor()
 	// session.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	session.IDValidator = sessionDescID.Validators[0].(func(string) error)
+	slotdefinitionFields := schema.SlotDefinition{}.Fields()
+	_ = slotdefinitionFields
+	// slotdefinitionDescCreatedAt is the schema descriptor for created_at field.
+	slotdefinitionDescCreatedAt := slotdefinitionFields[0].Descriptor()
+	// slotdefinition.DefaultCreatedAt holds the default value on creation for the created_at field.
+	slotdefinition.DefaultCreatedAt = slotdefinitionDescCreatedAt.Default.(func() time.Time)
+	// slotdefinitionDescUpdatedAt is the schema descriptor for updated_at field.
+	slotdefinitionDescUpdatedAt := slotdefinitionFields[1].Descriptor()
+	// slotdefinition.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	slotdefinition.DefaultUpdatedAt = slotdefinitionDescUpdatedAt.Default.(func() time.Time)
+	// slotdefinition.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	slotdefinition.UpdateDefaultUpdatedAt = slotdefinitionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// slotdefinitionDescName is the schema descriptor for name field.
+	slotdefinitionDescName := slotdefinitionFields[4].Descriptor()
+	// slotdefinition.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	slotdefinition.NameValidator = slotdefinitionDescName.Validators[0].(func(string) error)
+	// slotdefinitionDescPosition is the schema descriptor for position field.
+	slotdefinitionDescPosition := slotdefinitionFields[5].Descriptor()
+	// slotdefinition.DefaultPosition holds the default value on creation for the position field.
+	slotdefinition.DefaultPosition = slotdefinitionDescPosition.Default.(int)
+	// slotdefinition.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	slotdefinition.PositionValidator = slotdefinitionDescPosition.Validators[0].(func(int) error)
+	// slotdefinitionDescScoreDomain is the schema descriptor for score_domain field.
+	slotdefinitionDescScoreDomain := slotdefinitionFields[7].Descriptor()
+	// slotdefinition.ScoreDomainValidator is a validator for the "score_domain" field. It is called by the builders before save.
+	slotdefinition.ScoreDomainValidator = slotdefinitionDescScoreDomain.Validators[0].(func(string) error)
+	// slotdefinitionDescDiscriminator is the schema descriptor for discriminator field.
+	slotdefinitionDescDiscriminator := slotdefinitionFields[8].Descriptor()
+	// slotdefinition.DiscriminatorValidator is a validator for the "discriminator" field. It is called by the builders before save.
+	slotdefinition.DiscriminatorValidator = slotdefinitionDescDiscriminator.Validators[0].(func(string) error)
+	// slotdefinitionDescDefaultForRequests is the schema descriptor for default_for_requests field.
+	slotdefinitionDescDefaultForRequests := slotdefinitionFields[9].Descriptor()
+	// slotdefinition.DefaultDefaultForRequests holds the default value on creation for the default_for_requests field.
+	slotdefinition.DefaultDefaultForRequests = slotdefinitionDescDefaultForRequests.Default.(bool)
+	// slotdefinitionDescPreferIndexerFlags is the schema descriptor for prefer_indexer_flags field.
+	slotdefinitionDescPreferIndexerFlags := slotdefinitionFields[10].Descriptor()
+	// slotdefinition.DefaultPreferIndexerFlags holds the default value on creation for the prefer_indexer_flags field.
+	slotdefinition.DefaultPreferIndexerFlags = slotdefinitionDescPreferIndexerFlags.Default.(bool)
+	// slotdefinitionDescID is the schema descriptor for id field.
+	slotdefinitionDescID := slotdefinitionFields[2].Descriptor()
+	// slotdefinition.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	slotdefinition.IDValidator = slotdefinitionDescID.Validators[0].(func(string) error)
 	subjectFields := schema.Subject{}.Fields()
 	_ = subjectFields
 	// subjectDescGeneration is the schema descriptor for generation field.
@@ -440,6 +684,62 @@ func init() {
 	subjectDescID := subjectFields[0].Descriptor()
 	// subject.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	subject.IDValidator = subjectDescID.Validators[0].(func(string) error)
+	titleFields := schema.Title{}.Fields()
+	_ = titleFields
+	// titleDescCreatedAt is the schema descriptor for created_at field.
+	titleDescCreatedAt := titleFields[0].Descriptor()
+	// title.DefaultCreatedAt holds the default value on creation for the created_at field.
+	title.DefaultCreatedAt = titleDescCreatedAt.Default.(func() time.Time)
+	// titleDescUpdatedAt is the schema descriptor for updated_at field.
+	titleDescUpdatedAt := titleFields[1].Descriptor()
+	// title.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	title.DefaultUpdatedAt = titleDescUpdatedAt.Default.(func() time.Time)
+	// title.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	title.UpdateDefaultUpdatedAt = titleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// titleDescIncludeSpecials is the schema descriptor for include_specials field.
+	titleDescIncludeSpecials := titleFields[7].Descriptor()
+	// title.DefaultIncludeSpecials holds the default value on creation for the include_specials field.
+	title.DefaultIncludeSpecials = titleDescIncludeSpecials.Default.(bool)
+	titleslotFields := schema.TitleSlot{}.Fields()
+	_ = titleslotFields
+	// titleslotDescCreatedAt is the schema descriptor for created_at field.
+	titleslotDescCreatedAt := titleslotFields[0].Descriptor()
+	// titleslot.DefaultCreatedAt holds the default value on creation for the created_at field.
+	titleslot.DefaultCreatedAt = titleslotDescCreatedAt.Default.(func() time.Time)
+	// titleslotDescUpdatedAt is the schema descriptor for updated_at field.
+	titleslotDescUpdatedAt := titleslotFields[1].Descriptor()
+	// titleslot.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	titleslot.DefaultUpdatedAt = titleslotDescUpdatedAt.Default.(func() time.Time)
+	// titleslot.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	titleslot.UpdateDefaultUpdatedAt = titleslotDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// titleslotDescSlotDefinitionID is the schema descriptor for slot_definition_id field.
+	titleslotDescSlotDefinitionID := titleslotFields[4].Descriptor()
+	// titleslot.SlotDefinitionIDValidator is a validator for the "slot_definition_id" field. It is called by the builders before save.
+	titleslot.SlotDefinitionIDValidator = titleslotDescSlotDefinitionID.Validators[0].(func(string) error)
+	// titleslotDescRootFolderID is the schema descriptor for root_folder_id field.
+	titleslotDescRootFolderID := titleslotFields[5].Descriptor()
+	// titleslot.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
+	titleslot.RootFolderIDValidator = titleslotDescRootFolderID.Validators[0].(func(string) error)
+	// titleslotDescPath is the schema descriptor for path field.
+	titleslotDescPath := titleslotFields[6].Descriptor()
+	// titleslot.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	titleslot.PathValidator = titleslotDescPath.Validators[0].(func(string) error)
+	// titleslotDescQualityProfileID is the schema descriptor for quality_profile_id field.
+	titleslotDescQualityProfileID := titleslotFields[7].Descriptor()
+	// titleslot.QualityProfileIDValidator is a validator for the "quality_profile_id" field. It is called by the builders before save.
+	titleslot.QualityProfileIDValidator = titleslotDescQualityProfileID.Validators[0].(func(int64) error)
+	// titleslotDescDelayProfileOverrideID is the schema descriptor for delay_profile_override_id field.
+	titleslotDescDelayProfileOverrideID := titleslotFields[8].Descriptor()
+	// titleslot.DelayProfileOverrideIDValidator is a validator for the "delay_profile_override_id" field. It is called by the builders before save.
+	titleslot.DelayProfileOverrideIDValidator = titleslotDescDelayProfileOverrideID.Validators[0].(func(int64) error)
+	// titleslotDescNamingSchemeID is the schema descriptor for naming_scheme_id field.
+	titleslotDescNamingSchemeID := titleslotFields[9].Descriptor()
+	// titleslot.NamingSchemeIDValidator is a validator for the "naming_scheme_id" field. It is called by the builders before save.
+	titleslot.NamingSchemeIDValidator = titleslotDescNamingSchemeID.Validators[0].(func(string) error)
+	// titleslotDescMonitored is the schema descriptor for monitored field.
+	titleslotDescMonitored := titleslotFields[10].Descriptor()
+	// titleslot.DefaultMonitored holds the default value on creation for the monitored field.
+	titleslot.DefaultMonitored = titleslotDescMonitored.Default.(bool)
 	totprecoverycodeFields := schema.TotpRecoveryCode{}.Fields()
 	_ = totprecoverycodeFields
 	// totprecoverycodeDescUserID is the schema descriptor for user_id field.

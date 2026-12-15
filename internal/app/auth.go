@@ -185,7 +185,20 @@ func randomToken() (string, error) {
 
 // Login verifies a password (F1). A user with TOTP gets a challenge; a user
 // who must enrol TOTP (IAM-024) gets a session limited to enrolment.
+//
+// The limiter (IAM-058) is checked first for the IP, the username and the
+// pair; the keys do not depend on whether the user exists. An unknown user
+// is verified against a dummy hash and fails through the same transaction as
+// a wrong password, so responses and timing match (IAM-059).
 func (app *App) Login(ctx context.Context, name, password string) (httpapi.LoginSession, error) {
+	keys := throttleKeys(httpapi.RequestMetaFrom(ctx).IP, name)
+	retry, err := throttleRetry(ctx, app.store.Catalog, keys, app.now().UTC())
+	if err != nil {
+		return httpapi.LoginSession{}, err
+	}
+	if retry > 0 {
+		return httpapi.LoginSession{}, throttled(retry)
+	}
 	candidate, err := app.store.Catalog.User.Query().
 		Where(user.UsernameFoldedEQ(foldUsername(name)), user.KindEQ(user.KindHuman)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
@@ -200,7 +213,11 @@ func (app *App) Login(ctx context.Context, name, password string) (httpapi.Login
 		return httpapi.LoginSession{}, err
 	}
 	if candidate == nil || candidate.PasswordHash == "" || candidate.Disabled || !ok {
-		return httpapi.LoginSession{}, app.loginDenied(ctx, candidate, "password")
+		weight := 1
+		if candidate == nil && suspiciousNames[foldUsername(name)] {
+			weight = suspiciousNameWeight
+		}
+		return httpapi.LoginSession{}, app.loginDenied(ctx, candidate, "password", keys, weight)
 	}
 	var result httpapi.LoginSession
 	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
@@ -231,6 +248,9 @@ func (app *App) Login(ctx context.Context, name, password string) (httpapi.Login
 				SetPrincipalVersion(u.PrincipalVersion).SetExpiresAt(app.now().UTC().Add(challengeLifetime)).Exec(ctx)
 		}
 		if result, err = startSession(ctx, tx.Catalog, log, u, "password"); err != nil {
+			return err
+		}
+		if err := throttleClear(ctx, tx.Catalog, keys); err != nil {
 			return err
 		}
 		if app.totpRequired(u) {
@@ -266,11 +286,14 @@ func startSession(ctx context.Context, client *ent.Client, log *auditLog, u *ent
 	return httpapi.LoginSession{Token: token, ExpiresAt: expires}, nil
 }
 
-// loginDenied records a failed sign-in and returns the generic 401 (F1 step
-// 6). An unknown username is not recorded, so a password typed into the
-// username field does not reach the audit log.
-func (app *App) loginDenied(ctx context.Context, u *ent.User, method string) error {
-	err := app.transact(ctx, func(_ *store.Tx, log *auditLog) error {
+// loginDenied counts the failure for the throttle keys and records it, then
+// returns the generic 401 (F1 step 6). An unknown username is not recorded,
+// so a password typed into the username field does not reach the audit log.
+func (app *App) loginDenied(ctx context.Context, u *ent.User, method string, keys []throttleKey, weight int) error {
+	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+		if err := throttleFail(ctx, tx.Catalog, keys, weight, app.now().UTC()); err != nil {
+			return err
+		}
 		record := auditRecord{targetType: "user"}
 		if u != nil {
 			record = userTarget(u)
@@ -286,23 +309,35 @@ func (app *App) loginDenied(ctx context.Context, u *ent.User, method string) err
 
 // LoginTOTP completes a challenge with a TOTP code or a recovery code (F1
 // step 3). Failed attempts are counted and recorded; the fifth failure ends
-// the challenge.
+// the challenge. The sign-in limiter (IAM-058) covers these checks: an
+// unknown challenge counts against the IP, a wrong code against the IP, the
+// user and the pair.
 func (app *App) LoginTOTP(ctx context.Context, challenge, code, recoveryCode string) (httpapi.LoginSession, error) {
 	var result httpapi.LoginSession
 	failed := false
+	ip := httpapi.RequestMetaFrom(ctx).IP
+	var retry time.Duration
 	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
 		now := app.now().UTC()
+		var err error
+		if retry, err = throttleRetry(ctx, tx.Catalog, ipThrottleKeys(ip), now); err != nil || retry > 0 {
+			return err
+		}
 		pending, err := tx.Catalog.LoginChallenge.Query().
 			Where(loginchallenge.IDEQ(tokenHash(challenge)), loginchallenge.ExpiresAtGT(now)).Only(ctx)
 		if ent.IsNotFound(err) {
 			failed = true
-			return nil
+			return throttleFail(ctx, tx.Catalog, ipThrottleKeys(ip), 1, now)
 		}
 		if err != nil {
 			return err
 		}
 		u, err := tx.Catalog.User.Get(ctx, pending.UserID)
 		if err != nil {
+			return err
+		}
+		keys := throttleKeys(ip, u.Username)
+		if retry, err = throttleRetry(ctx, tx.Catalog, keys, now); err != nil || retry > 0 {
 			return err
 		}
 		if u.Disabled || u.PrincipalVersion != pending.PrincipalVersion {
@@ -330,6 +365,9 @@ func (app *App) LoginTOTP(ctx context.Context, challenge, code, recoveryCode str
 			if err != nil {
 				return err
 			}
+			if err := throttleFail(ctx, tx.Catalog, keys, 1, now); err != nil {
+				return err
+			}
 			record := userTarget(u)
 			record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeDenied, map[string]any{"method": method}
 			return log.record(record)
@@ -345,10 +383,15 @@ func (app *App) LoginTOTP(ctx context.Context, challenge, code, recoveryCode str
 				return err
 			}
 		}
-		result, err = startSession(ctx, tx.Catalog, log, u, method)
-		return err
+		if result, err = startSession(ctx, tx.Catalog, log, u, method); err != nil {
+			return err
+		}
+		return throttleClear(ctx, tx.Catalog, keys)
 	})
-	if err == nil && failed {
+	switch {
+	case err == nil && retry > 0:
+		return httpapi.LoginSession{}, throttled(retry)
+	case err == nil && failed:
 		err = problem(401, "invalid_credentials", "Invalid code")
 	}
 	return result, err

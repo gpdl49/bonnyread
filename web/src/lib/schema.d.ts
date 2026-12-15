@@ -252,6 +252,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change your own password
+         * @description Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-keys": {
         parameters: {
             query?: never;
@@ -293,6 +313,96 @@ export interface paths {
          * @description Users may revoke their own keys. Other keys require `credential:delete`; an Admin cannot revoke an Owner's key. Revoking an unknown or already revoked key the caller may see returns 204. A revoked key is answered with 401 `credential_revoked`.
          */
         delete: operations["revokeApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List users
+         * @description Human users and service accounts, ordered by username.
+         */
+        get: operations["listUsers"];
+        put?: never;
+        /**
+         * Create a human user
+         * @description Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead.
+         */
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable a user
+         * @description Disables the user, revokes all its sessions and API keys and bumps its `principal_version` in one transaction (IAM-015). Its open event streams receive `principal.changed` and close. Disabling the last enabled Owner returns 409 `last_owner` (IAM-014); an Admin may not disable an Owner (IAM-073); you may not disable yourself. Disabling a disabled user returns it unchanged.
+         */
+        post: operations["disableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable a disabled user
+         * @description Allows the user to sign in again and bumps its `principal_version`. Credentials revoked by disabling stay revoked. An Admin may not enable an Owner (IAM-073).
+         */
+        post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set another user's password
+         * @description Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one.
+         */
+        put: operations["setUserPassword"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -852,6 +962,35 @@ export interface components {
         RoleInput: {
             role: components["schemas"]["Role"];
         };
+        User: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            /** @enum {string} */
+            kind: "human" | "service";
+            role: components["schemas"]["Role"];
+            disabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastLoginAt: string | null;
+        };
+        Users: {
+            items: components["schemas"]["User"][];
+        };
+        UserInput: {
+            /** @description Unique after Unicode NFKC case folding (IAM-013). */
+            username: string;
+            password: string;
+            role: components["schemas"]["Role"];
+        };
+        PasswordInput: {
+            password: string;
+        };
+        PasswordChange: {
+            currentPassword: string;
+            newPassword: string;
+        };
         UserSummary: {
             /** Format: uuid */
             id: string;
@@ -1043,7 +1182,7 @@ export interface components {
             result?: Record<string, never>;
             error?: components["schemas"]["Problem"];
         };
-        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"] | components["schemas"]["HealthEvent"];
+        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"] | components["schemas"]["HealthEvent"] | components["schemas"]["PrincipalChangedEvent"];
         /** @description Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset. */
         NamingEvent: {
             /**
@@ -1090,6 +1229,18 @@ export interface components {
             /** @enum {string} */
             outcome: "success" | "failed";
             count: number;
+        };
+        /** @description The user's `principal_version` changed (roles, credentials, password or disabled state; IAM-016). Carries ids and versions only. A client whose user matches refetches `GET /api/v1/auth/me`, and returns to sign-in on 401. The server closes that principal's streams shortly afterwards. */
+        PrincipalChangedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "principal.changed";
+            /** Format: uuid */
+            userId: string;
+            /** Format: int64 */
+            principalVersion: number;
         };
         ResetEvent: {
             /**
@@ -1661,6 +1812,29 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description The password is changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listApiKeys: {
         parameters: {
             query?: never;
@@ -1728,6 +1902,123 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All users. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Users"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserInput"];
+            };
+        };
+        responses: {
+            /** @description The new user. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    disableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The disabled user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    enableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enabled user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setUserPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordInput"];
+            };
+        };
+        responses: {
+            /** @description The password is set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     setUserRole: {
         parameters: {
             query?: never;
@@ -1762,6 +2053,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 actor?: string;
                 action?: string;
+                /** @description The target's id, for example a user id. */
+                target?: string;
                 outcome?: components["schemas"]["AuditOutcome"];
                 after?: string;
                 before?: string;

@@ -858,11 +858,11 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: IMP-064, IMP-099; DOM-043; design/import.md I14.
 - Used by: 02-domain-model.md, 06-import.md.
 
-**OPN-141** (MUST) Source of the local air date. `EpisodeInfo.air_date` stores the structure authority's local first-air date unchanged (TVDB `aired`; TMDb `air_date` in the fallback). It is the date used for `{Air Date}`, the daily parse index and daily search. `Item.release_at` remains the UTC instant used for availability and scheduling.
+**OPN-141** (MUST) Source of the local air date. `EpisodeInfo.air_date` stores the structure authority's local first-air date unchanged (TVDB `EpisodeBaseRecord.aired`; TMDb `air_date` in the fallback). It is the date used for `{Air Date}`, the daily parse index and daily search. `Item.release_at` remains the UTC instant used for availability and scheduling (`08-metadata.md` MET-014 defines how TVDB `aired` and `airsTime` combine).
 - Question: is a separate stored local date right, or should the local date be derived?
-- Positions: (a) store the published local date (proposed; Sonarr keeps `AirDate` and `AirDateUtc` apart, and the stored date matches what scene releases of daily shows carry); (b) store a series time zone (`SeriesInfo.air_time_zone`) and derive the local date from `release_at`, which needs a time-zone mapping that MET-014 leaves unspecified (TVDB documents air times as US Eastern for US series, otherwise the time of the country's capital or most populous city) and can be off by one around time-zone changes; (c) render the UTC date of `release_at`, which gives the wrong date for late-evening broadcasts west of UTC (rejected).
+- Positions: (a) store the published local date (proposed; Sonarr keeps `AirDate` and `AirDateUtc` apart, and the stored date matches what scene releases of daily shows carry); (b) store a series time zone (`SeriesInfo.air_time_zone`) and derive the local date from `release_at` (rejected for v1; MET-014 derives `release_at` from the published local date using TVDB's documented zone rule, and can be off by one around DST); (c) render the UTC date of `release_at`, which gives the wrong date for late-evening broadcasts west of UTC (rejected).
 - Phase: P1.
-- Source: IMP-098; DOM-014; MET-014; Sonarr `Tv/Episode.cs`, `MetadataSource/SkyHook/SkyHookProxy.cs`.
+- Source: IMP-098; DOM-014; MET-014; TVDB v4 OpenAPI `docs/swagger.yml` at `ebb7cad70824a6702e2f322b0b2d7e7491ea6108`; Sonarr `Tv/Episode.cs`, `MetadataSource/SkyHook/SkyHookProxy.cs` at `a8a82905e7cebad06a8414d84124cd13899abb89`.
 - Used by: 02-domain-model.md, 03-acquisition.md, 04-evaluation.md, 06-import.md, 08-metadata.md.
 
 ### 11. Review and closure

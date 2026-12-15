@@ -18,7 +18,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -155,22 +154,6 @@ func (app *App) totpRequired(u *ent.User) bool {
 	return !app.loopbackOnly && u.Kind == user.KindHuman && (u.Role == user.RoleOwner || u.Role == user.RoleAdmin)
 }
 
-// bumpPrincipal increments the user's principal_version (IAM-016) and keeps
-// the acting session, if it belongs to the user, on the new version. Other
-// sessions and the user's API keys are refused from their next request.
-func bumpPrincipal(ctx context.Context, client *ent.Client, u *ent.User) (*ent.User, error) {
-	updated, err := client.User.UpdateOne(u).AddPrincipalVersion(1).SetUpdatedAt(time.Now().UTC()).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	meta := httpapi.RequestMetaFrom(ctx)
-	if meta.Principal.CredentialKind == httpapi.CredentialSession && meta.Principal.UserID == u.ID {
-		err = client.Session.Update().Where(session.IDEQ(meta.Principal.CredentialID), session.UserIDEQ(u.ID)).
-			SetPrincipalVersion(updated.PrincipalVersion).Exec(ctx)
-	}
-	return updated, err
-}
-
 // currentUser loads the request principal's user inside a transaction.
 func currentUser(ctx context.Context, client *ent.Client) (*ent.User, error) {
 	principal := httpapi.RequestMetaFrom(ctx).Principal
@@ -257,7 +240,7 @@ func (app *App) ConfirmTOTPEnrolment(ctx context.Context, code string) ([]string
 		if codes, err = replaceRecoveryCodes(ctx, tx.Catalog, u.ID); err != nil {
 			return err
 		}
-		if _, err := bumpPrincipal(ctx, tx.Catalog, u); err != nil {
+		if _, err := bumpPrincipal(ctx, log, u); err != nil {
 			return err
 		}
 		record := userTarget(u)
@@ -308,7 +291,7 @@ func (app *App) DisableTOTP(ctx context.Context, code, recoveryCode string) erro
 		if _, err := tx.Catalog.TotpRecoveryCode.Delete().Where(totprecoverycode.UserIDEQ(u.ID)).Exec(ctx); err != nil {
 			return err
 		}
-		if _, err := bumpPrincipal(ctx, tx.Catalog, u); err != nil {
+		if _, err := bumpPrincipal(ctx, log, u); err != nil {
 			return err
 		}
 		if recoveryCode != "" {

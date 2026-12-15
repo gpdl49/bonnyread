@@ -9,14 +9,26 @@ import (
 // APIKey is the predicate function for apikey builders.
 type APIKey func(*sql.Selector)
 
+// AltTitle is the predicate function for alttitle builders.
+type AltTitle func(*sql.Selector)
+
 // AuditEvent is the predicate function for auditevent builders.
 type AuditEvent func(*sql.Selector)
 
 // Download is the predicate function for download builders.
 type Download func(*sql.Selector)
 
+// Entity is the predicate function for entity builders.
+type Entity func(*sql.Selector)
+
+// EpisodeInfo is the predicate function for episodeinfo builders.
+type EpisodeInfo func(*sql.Selector)
+
 // Event is the predicate function for event builders.
 type Event func(*sql.Selector)
+
+// ExternalID is the predicate function for externalid builders.
+type ExternalID func(*sql.Selector)
 
 // ExtraFile is the predicate function for extrafile builders.
 type ExtraFile func(*sql.Selector)
@@ -24,8 +36,14 @@ type ExtraFile func(*sql.Selector)
 // HealthIssue is the predicate function for healthissue builders.
 type HealthIssue func(*sql.Selector)
 
+// Item is the predicate function for item builders.
+type Item func(*sql.Selector)
+
 // LoginChallenge is the predicate function for loginchallenge builders.
 type LoginChallenge func(*sql.Selector)
+
+// LoginThrottle is the predicate function for loginthrottle builders.
+type LoginThrottle func(*sql.Selector)
 
 // MediaFile is the predicate function for mediafile builders.
 type MediaFile func(*sql.Selector)
@@ -51,14 +69,26 @@ type RootFolderBootstrap func(*sql.Selector)
 // Search is the predicate function for search builders.
 type Search func(*sql.Selector)
 
+// SeriesInfo is the predicate function for seriesinfo builders.
+type SeriesInfo func(*sql.Selector)
+
 // Server is the predicate function for server builders.
 type Server func(*sql.Selector)
 
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)
 
+// SlotDefinition is the predicate function for slotdefinition builders.
+type SlotDefinition func(*sql.Selector)
+
 // Subject is the predicate function for subject builders.
 type Subject func(*sql.Selector)
+
+// Title is the predicate function for title builders.
+type Title func(*sql.Selector)
+
+// TitleSlot is the predicate function for titleslot builders.
+type TitleSlot func(*sql.Selector)
 
 // TotpRecoveryCode is the predicate function for totprecoverycode builders.
 type TotpRecoveryCode func(*sql.Selector)

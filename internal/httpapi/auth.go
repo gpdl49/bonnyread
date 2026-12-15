@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -223,11 +222,9 @@ func (s *server) deny(ctx context.Context, operation, permission, detail string)
 	return &Problem{Status: 403, Code: "forbidden", Detail: detail}
 }
 
+// Login delegates throttling to the backend, which keeps the IAM-058
+// counters in the database and returns a Throttled error while refusing.
 func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginResponseObject, error) {
-	info, _ := ctx.Value(requestInfoKey).(requestInfo)
-	if retry := s.logins.admit(time.Now(), info.peer); retry > 0 {
-		return loginThrottled{ctx: ctx, retry: retry}, nil
-	}
 	session, err := s.backend.Login(ctx, req.Body.Username, deref(req.Body.Password))
 	if err != nil {
 		return nil, invalidCredentials(err)
@@ -248,13 +245,9 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 	return gen.Login204Response{Headers: gen.Login204ResponseHeaders{SetCookie: &value}}, nil
 }
 
-// LoginTotp completes a sign-in with a TOTP or recovery code. The same
-// process-local admission limit as password sign-in applies (IAM-058).
+// LoginTotp completes a sign-in with a TOTP or recovery code. The backend
+// applies the same login throttling as password sign-in (IAM-058).
 func (s *server) LoginTotp(ctx context.Context, req gen.LoginTotpRequestObject) (gen.LoginTotpResponseObject, error) {
-	info, _ := ctx.Value(requestInfoKey).(requestInfo)
-	if retry := s.logins.admit(time.Now(), info.peer); retry > 0 {
-		return loginTotpThrottled{loginThrottled{ctx: ctx, retry: retry}}, nil
-	}
 	code, recovery := deref(req.Body.Code), deref(req.Body.RecoveryCode)
 	if (code == "") == (recovery == "") {
 		return nil, &Problem{Status: 400, Code: "validation_failed", Detail: "Send either a code or a recovery code."}
@@ -335,40 +328,9 @@ func peerIP(remoteAddr string) string {
 	return "unknown"
 }
 
-const loginWindow = 15 * time.Minute
-
-type loginLimiter struct {
-	mu     sync.Mutex
-	until  time.Time
-	total  int
-	byPeer map[string]int
-}
-
-func (l *loginLimiter) admit(now time.Time, peer string) time.Duration {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if !now.Before(l.until) {
-		l.until = now.Add(loginWindow)
-		l.total = 0
-		l.byPeer = make(map[string]int)
-	}
-	if l.total >= 120 || l.byPeer[peer] >= 30 {
-		return l.until.Sub(now)
-	}
-	l.total++
-	l.byPeer[peer]++
-	return 0
-}
-
 type loginThrottled struct {
 	ctx   context.Context
 	retry time.Duration
-}
-
-type loginTotpThrottled struct{ loginThrottled }
-
-func (l loginTotpThrottled) VisitLoginTotpResponse(w http.ResponseWriter) error {
-	return l.VisitLoginResponse(w)
 }
 
 func (l loginThrottled) VisitLoginResponse(w http.ResponseWriter) error {

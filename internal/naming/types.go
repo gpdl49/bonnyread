@@ -3,12 +3,17 @@ package naming
 // MaxComponentBytes is the longest path component Render produces.
 const MaxComponentBytes = 255
 
-// Slot is a template slot of the movie naming scheme (IMP-064).
+// Slot is a template slot of a naming scheme (IMP-064).
 type Slot string
 
 const (
-	SlotContainerFolder Slot = "container_folder"
-	SlotFile            Slot = "file"
+	SlotContainerFolder   Slot = "container_folder"
+	SlotFile              Slot = "file"
+	SlotFileStandard      Slot = "file.standard"
+	SlotFileDaily         Slot = "file.daily"
+	SlotFileAnime         Slot = "file.anime"
+	SlotSubFolderSeason   Slot = "sub_folder.season"
+	SlotSubFolderSpecials Slot = "sub_folder.specials"
 )
 
 // ColonMode says what replaces ":" (IMP-062).
@@ -41,6 +46,7 @@ type Options struct {
 	Colon       ColonMode
 	CustomColon string
 	Illegal     IllegalMode
+	RangeStyle  RangeStyle
 }
 
 // Movie holds the values movie tokens read. Zero values mean "unknown".
@@ -90,6 +96,8 @@ type Context struct {
 	Slot    Slot
 	Options Options
 	Movie   Movie
+	// TV selects the TV token set and supplies its naming values.
+	TV *TV
 	// Extension is appended to the last component of a file template and
 	// counts towards its 255 bytes. It is a dot followed by 1 to 16 ASCII
 	// letters or digits, or empty. It is ignored for container templates.
@@ -128,6 +136,7 @@ const (
 	CodeControlCharacter Code = "control_character"
 
 	// Reported by ValidateOptions only.
+	CodeUnknownRangeStyle  Code = "unknown_range_style"
 	CodeUnknownColonMode   Code = "unknown_colon_mode"
 	CodeUnknownIllegalMode Code = "unknown_illegal_mode"
 	CodeInvalidCustomColon Code = "invalid_custom_colon"
@@ -169,6 +178,7 @@ type Scope string
 
 const (
 	ScopeContainer Scope = "container"
+	ScopeSeason    Scope = "season"
 	ScopeFile      Scope = "file"
 )
 
@@ -215,10 +225,11 @@ type TokenDef struct {
 	Truncatable bool
 	// Required tokens warn (missing_value) when their value is empty.
 	Required bool
-	// Identity tokens are the movie title tokens Validate wants in a template.
+	// Identity tokens are the title tokens validation wants in a template.
 	Identity bool
 
-	// value returns the value for a valid argument, or for "" when the token
-	// has none.
-	value func(m Movie, arg string) string
+	// value reads the token's naming value with its validated arguments.
+	value func(Context, tokenArgs) string
+	// episodeTitle is set for the two TV title-list tokens.
+	episodeTitle func([]Episode) ([]string, string)
 }

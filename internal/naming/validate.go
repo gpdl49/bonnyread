@@ -20,6 +20,15 @@ var issueOrder = []Code{
 // by offset, then by code. An unknown slot is reported and then checked as
 // SlotFile.
 func Validate(template string, slot Slot) []Issue {
+	return validate(template, slot, false)
+}
+
+// ValidateTV checks a TV template against its slot and TV token set.
+func ValidateTV(template string, slot Slot) []Issue {
+	return validate(template, slot, true)
+}
+
+func validate(template string, slot Slot, tv bool) []Issue {
 	var issues []Issue
 	report := func(code Code, severity Severity, offset int, token string) {
 		issues = append(issues, Issue{Code: code, Severity: severity, Offset: offset, Token: token})
@@ -27,7 +36,9 @@ func Validate(template string, slot Slot) []Issue {
 	if strings.TrimSpace(template) == "" {
 		report(CodeEmptyTemplate, SeverityError, 0, "")
 	}
-	if slot != SlotContainerFolder && slot != SlotFile {
+	knownSlot := slot == SlotContainerFolder || (!tv && slot == SlotFile) ||
+		(tv && (isSubFolder(slot) || slot == SlotFileStandard || slot == SlotFileDaily || slot == SlotFileAnime))
+	if !knownSlot {
 		report(CodeUnknownSlot, SeverityError, 0, "")
 	}
 	if len(issues) > 0 && issues[0].Code == CodeEmptyTemplate {
@@ -35,6 +46,7 @@ func Validate(template string, slot Slot) []Issue {
 	}
 
 	identity, year, original := false, false, false
+	season, episode, airDate, absolute := false, false, false, false
 	// A component made only of literal text that cleans to nothing is "",
 	// ".", "..", ":" or the like: Render would drop it.
 	componentStart, literalOnly := 0, true
@@ -73,19 +85,27 @@ func Validate(template string, slot Slot) []Issue {
 			}
 		case segToken:
 			literalOnly = false
-			def := lookup(seg.name)
+			def := lookupToken(seg.name, tv)
 			if def == nil {
 				report(CodeUnknownToken, SeverityError, seg.offset, seg.text)
 				continue
 			}
 			identity = identity || def.Identity
-			if def.Scope == ScopeFile && slot == SlotContainerFolder {
+			if !allowsScope(slot, def.Scope) {
 				report(CodeFileTokenInContainer, SeverityError, seg.offset, seg.text)
 			}
 			if _, ok := parseArgs(def, seg.args, seg.hasArgs); !ok {
 				report(CodeInvalidArgs, SeverityError, seg.offset, seg.text)
 			}
 			switch def.Name {
+			case "Season":
+				season = true
+			case "Episode":
+				episode = true
+			case "Air Date":
+				airDate = true
+			case "Absolute":
+				absolute = absolute || plainNumberToken(seg, "absolute")
 			case "Release Year":
 				year = true
 			case "Original Title", "Original Filename":
@@ -94,15 +114,31 @@ func Validate(template string, slot Slot) []Issue {
 		}
 	}
 	endComponent()
-	// Radarr's rule: a folder needs a movie title; a file needs a title and
-	// the year, or the original release name.
-	switch file := slot == SlotFile; {
-	case slot != SlotContainerFolder && !file:
-		// An unknown slot has no rule to check.
-	case !identity && !(file && original):
-		report(CodeMissingIdentity, SeverityError, 0, "")
-	case file && !year && !original:
-		report(CodeMissingYear, SeverityError, 0, "")
+	if knownSlot && tv {
+		numbered := season && episode || original
+		switch slot {
+		case SlotSubFolderSeason:
+			identity = season
+		case SlotSubFolderSpecials:
+			identity = true
+		case SlotFileStandard:
+			identity = numbered
+		case SlotFileDaily:
+			identity = numbered || airDate
+		case SlotFileAnime:
+			identity = numbered || absolute
+		}
+		if !identity {
+			report(CodeMissingIdentity, SeverityError, 0, "")
+		}
+	}
+	if knownSlot && !tv {
+		file := slot == SlotFile
+		if !identity && !(file && original) {
+			report(CodeMissingIdentity, SeverityError, 0, "")
+		} else if file && !year && !original {
+			report(CodeMissingYear, SeverityError, 0, "")
+		}
 	}
 
 	sort.SliceStable(issues, func(i, j int) bool {
@@ -137,6 +173,11 @@ func ValidateOptions(options Options) []Issue {
 	case "", IllegalReplace, IllegalDelete:
 	default:
 		issues = append(issues, Issue{Code: CodeUnknownIllegalMode, Severity: SeverityError})
+	}
+	switch options.RangeStyle {
+	case "", RangeExtend, RangeDuplicate, RangeRepeat, RangeScene, RangeEndpoints, RangePrefixed:
+	default:
+		issues = append(issues, Issue{Code: CodeUnknownRangeStyle, Severity: SeverityError})
 	}
 	return issues
 }
