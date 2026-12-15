@@ -45,6 +45,8 @@ type Target struct {
 	Kind          string
 	LibraryGroups []string
 	OwnerID       string
+	// RequiresUnscopedOwner is set for operations that grant host execution.
+	RequiresUnscopedOwner bool
 }
 
 // scopeDimensions lists which scope dimensions apply to each scoped resource
@@ -72,6 +74,14 @@ func (p Principal) assignments() []Assignment {
 		return p.Assignments
 	}
 	return []Assignment{{Grants: p.Grants, Adult: true}}
+}
+
+// HasUnscopedOwnerAssignment checks for a single Owner assignment with the
+// full default scope. A wildcard grant or a displayed role is insufficient.
+func (p Principal) HasUnscopedOwnerAssignment() bool {
+	return p.Authenticated() && slices.ContainsFunc(p.Assignments, func(a Assignment) bool {
+		return a.Role == "owner" && a.Adult && len(a.Kinds) == 0 && len(a.LibraryGroups) == 0 && a.Ownership == ""
+	})
 }
 
 // grants reports whether the assignment, narrowed by the credential cap,
@@ -128,6 +138,9 @@ func (a Assignment) contains(resource string, t Target, userID string) bool {
 // absent ones (IAM-064, API-021).
 func Authorize(p Principal, perm string, t *Target) error {
 	resource, _, _ := splitPermission(perm)
+	if t != nil && t.RequiresUnscopedOwner && !p.HasUnscopedOwnerAssignment() {
+		return &Problem{Status: 403, Code: "forbidden", Detail: "This operation requires an unscoped Owner assignment."}
+	}
 	if t == nil || !Scoped(perm) {
 		if p.Can(perm) {
 			return nil

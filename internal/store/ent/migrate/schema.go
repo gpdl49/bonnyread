@@ -930,6 +930,118 @@ var (
 			},
 		},
 	}
+	// NotificationDeliveriesColumns holds the columns for the "notification_deliveries" table.
+	NotificationDeliveriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "event_id", Type: field.TypeString},
+		{Name: "event_type", Type: field.TypeString},
+		{Name: "delivery_id", Type: field.TypeString, Unique: true},
+		{Name: "test", Type: field.TypeBool, Default: false},
+		{Name: "attempt", Type: field.TypeInt, Default: 0},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"queued", "retrying", "sent", "failed", "dropped", "skipped"}, Default: "queued"},
+		{Name: "http_status", Type: field.TypeInt, Nullable: true},
+		{Name: "error", Type: field.TypeString, Default: ""},
+		{Name: "output", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "target_id", Type: field.TypeString},
+	}
+	// NotificationDeliveriesTable holds the schema information for the "notification_deliveries" table.
+	NotificationDeliveriesTable = &schema.Table{
+		Name:       "notification_deliveries",
+		Columns:    NotificationDeliveriesColumns,
+		PrimaryKey: []*schema.Column{NotificationDeliveriesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "notification_deliveries_notification_targets_deliveries",
+				Columns:    []*schema.Column{NotificationDeliveriesColumns[12]},
+				RefColumns: []*schema.Column{NotificationTargetsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "notificationdelivery_target_id_event_id",
+				Unique:  true,
+				Columns: []*schema.Column{NotificationDeliveriesColumns[12], NotificationDeliveriesColumns[1]},
+			},
+			{
+				Name:    "notificationdelivery_target_id_finished_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{NotificationDeliveriesColumns[12], NotificationDeliveriesColumns[11], NotificationDeliveriesColumns[0]},
+			},
+		},
+	}
+	// NotificationJobFailuresColumns holds the columns for the "notification_job_failures" table.
+	NotificationJobFailuresColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "finalized_at", Type: field.TypeTime},
+	}
+	// NotificationJobFailuresTable holds the schema information for the "notification_job_failures" table.
+	NotificationJobFailuresTable = &schema.Table{
+		Name:       "notification_job_failures",
+		Columns:    NotificationJobFailuresColumns,
+		PrimaryKey: []*schema.Column{NotificationJobFailuresColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "notificationjobfailure_finalized_at",
+				Unique:  false,
+				Columns: []*schema.Column{NotificationJobFailuresColumns[1]},
+			},
+		},
+	}
+	// NotificationSubscriptionsColumns holds the columns for the "notification_subscriptions" table.
+	NotificationSubscriptionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "event_pattern", Type: field.TypeString},
+		{Name: "filter", Type: field.TypeJSON},
+		{Name: "target_id", Type: field.TypeString},
+	}
+	// NotificationSubscriptionsTable holds the schema information for the "notification_subscriptions" table.
+	NotificationSubscriptionsTable = &schema.Table{
+		Name:       "notification_subscriptions",
+		Columns:    NotificationSubscriptionsColumns,
+		PrimaryKey: []*schema.Column{NotificationSubscriptionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "notification_subscriptions_notification_targets_subscriptions",
+				Columns:    []*schema.Column{NotificationSubscriptionsColumns[3]},
+				RefColumns: []*schema.Column{NotificationTargetsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "notificationsubscription_target_id",
+				Unique:  false,
+				Columns: []*schema.Column{NotificationSubscriptionsColumns[3]},
+			},
+		},
+	}
+	// NotificationTargetsColumns holds the columns for the "notification_targets" table.
+	NotificationTargetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager"}},
+		{Name: "owner_user_id", Type: field.TypeString, Default: ""},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "urls", Type: field.TypeJSON},
+		{Name: "signing_secret", Type: field.TypeString, Default: ""},
+		{Name: "script_path", Type: field.TypeString, Default: ""},
+		{Name: "script_args", Type: field.TypeJSON},
+		{Name: "script_timeout", Type: field.TypeInt, Default: 60},
+		{Name: "min_severity", Type: field.TypeEnum, Enums: []string{"info", "warning", "error"}, Default: "warning"},
+		{Name: "failures", Type: field.TypeInt, Default: 0},
+		{Name: "disabled_until", Type: field.TypeTime, Nullable: true},
+		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// NotificationTargetsTable holds the schema information for the "notification_targets" table.
+	NotificationTargetsTable = &schema.Table{
+		Name:       "notification_targets",
+		Columns:    NotificationTargetsColumns,
+		PrimaryKey: []*schema.Column{NotificationTargetsColumns[0]},
+	}
 	// OperationsColumns holds the columns for the "operations" table.
 	OperationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 255},
@@ -1451,6 +1563,10 @@ var (
 		MoviesTable,
 		NamingAssignmentsTable,
 		NamingSchemesTable,
+		NotificationDeliveriesTable,
+		NotificationJobFailuresTable,
+		NotificationSubscriptionsTable,
+		NotificationTargetsTable,
 		OperationsTable,
 		ProfileScoresTable,
 		QualityProfilesTable,
@@ -1513,6 +1629,8 @@ func init() {
 	}
 	LibraryGroupMembersTable.ForeignKeys[0].RefTable = LibraryGroupsTable
 	LibraryGroupMembersTable.ForeignKeys[1].RefTable = RootFoldersTable
+	NotificationDeliveriesTable.ForeignKeys[0].RefTable = NotificationTargetsTable
+	NotificationSubscriptionsTable.ForeignKeys[0].RefTable = NotificationTargetsTable
 	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	ProfileScoresTable.ForeignKeys[1].RefTable = CustomFormatsTable
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable

@@ -31,6 +31,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
@@ -751,6 +755,94 @@ func init() {
 	namingschemeDescID := namingschemeFields[0].Descriptor()
 	// namingscheme.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	namingscheme.IDValidator = namingschemeDescID.Validators[0].(func(string) error)
+	notificationdeliveryFields := schema.NotificationDelivery{}.Fields()
+	_ = notificationdeliveryFields
+	// notificationdeliveryDescEventID is the schema descriptor for event_id field.
+	notificationdeliveryDescEventID := notificationdeliveryFields[1].Descriptor()
+	// notificationdelivery.EventIDValidator is a validator for the "event_id" field. It is called by the builders before save.
+	notificationdelivery.EventIDValidator = notificationdeliveryDescEventID.Validators[0].(func(string) error)
+	// notificationdeliveryDescEventType is the schema descriptor for event_type field.
+	notificationdeliveryDescEventType := notificationdeliveryFields[2].Descriptor()
+	// notificationdelivery.EventTypeValidator is a validator for the "event_type" field. It is called by the builders before save.
+	notificationdelivery.EventTypeValidator = notificationdeliveryDescEventType.Validators[0].(func(string) error)
+	// notificationdeliveryDescDeliveryID is the schema descriptor for delivery_id field.
+	notificationdeliveryDescDeliveryID := notificationdeliveryFields[3].Descriptor()
+	// notificationdelivery.DeliveryIDValidator is a validator for the "delivery_id" field. It is called by the builders before save.
+	notificationdelivery.DeliveryIDValidator = notificationdeliveryDescDeliveryID.Validators[0].(func(string) error)
+	// notificationdeliveryDescTest is the schema descriptor for test field.
+	notificationdeliveryDescTest := notificationdeliveryFields[4].Descriptor()
+	// notificationdelivery.DefaultTest holds the default value on creation for the test field.
+	notificationdelivery.DefaultTest = notificationdeliveryDescTest.Default.(bool)
+	// notificationdeliveryDescAttempt is the schema descriptor for attempt field.
+	notificationdeliveryDescAttempt := notificationdeliveryFields[5].Descriptor()
+	// notificationdelivery.DefaultAttempt holds the default value on creation for the attempt field.
+	notificationdelivery.DefaultAttempt = notificationdeliveryDescAttempt.Default.(int)
+	// notificationdeliveryDescError is the schema descriptor for error field.
+	notificationdeliveryDescError := notificationdeliveryFields[8].Descriptor()
+	// notificationdelivery.DefaultError holds the default value on creation for the error field.
+	notificationdelivery.DefaultError = notificationdeliveryDescError.Default.(string)
+	// notificationdeliveryDescOutput is the schema descriptor for output field.
+	notificationdeliveryDescOutput := notificationdeliveryFields[9].Descriptor()
+	// notificationdelivery.DefaultOutput holds the default value on creation for the output field.
+	notificationdelivery.DefaultOutput = notificationdeliveryDescOutput.Default.(string)
+	// notificationdeliveryDescUpdatedAt is the schema descriptor for updated_at field.
+	notificationdeliveryDescUpdatedAt := notificationdeliveryFields[10].Descriptor()
+	// notificationdelivery.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	notificationdelivery.DefaultUpdatedAt = notificationdeliveryDescUpdatedAt.Default.(func() time.Time)
+	notificationjobfailureFields := schema.NotificationJobFailure{}.Fields()
+	_ = notificationjobfailureFields
+	// notificationjobfailureDescID is the schema descriptor for id field.
+	notificationjobfailureDescID := notificationjobfailureFields[0].Descriptor()
+	// notificationjobfailure.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	notificationjobfailure.IDValidator = notificationjobfailureDescID.Validators[0].(func(int64) error)
+	notificationsubscriptionFields := schema.NotificationSubscription{}.Fields()
+	_ = notificationsubscriptionFields
+	// notificationsubscriptionDescEventPattern is the schema descriptor for event_pattern field.
+	notificationsubscriptionDescEventPattern := notificationsubscriptionFields[1].Descriptor()
+	// notificationsubscription.EventPatternValidator is a validator for the "event_pattern" field. It is called by the builders before save.
+	notificationsubscription.EventPatternValidator = notificationsubscriptionDescEventPattern.Validators[0].(func(string) error)
+	notificationtargetFields := schema.NotificationTarget{}.Fields()
+	_ = notificationtargetFields
+	// notificationtargetDescName is the schema descriptor for name field.
+	notificationtargetDescName := notificationtargetFields[1].Descriptor()
+	// notificationtarget.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	notificationtarget.NameValidator = notificationtargetDescName.Validators[0].(func(string) error)
+	// notificationtargetDescOwnerUserID is the schema descriptor for owner_user_id field.
+	notificationtargetDescOwnerUserID := notificationtargetFields[3].Descriptor()
+	// notificationtarget.DefaultOwnerUserID holds the default value on creation for the owner_user_id field.
+	notificationtarget.DefaultOwnerUserID = notificationtargetDescOwnerUserID.Default.(string)
+	// notificationtargetDescEnabled is the schema descriptor for enabled field.
+	notificationtargetDescEnabled := notificationtargetFields[4].Descriptor()
+	// notificationtarget.DefaultEnabled holds the default value on creation for the enabled field.
+	notificationtarget.DefaultEnabled = notificationtargetDescEnabled.Default.(bool)
+	// notificationtargetDescSigningSecret is the schema descriptor for signing_secret field.
+	notificationtargetDescSigningSecret := notificationtargetFields[6].Descriptor()
+	// notificationtarget.DefaultSigningSecret holds the default value on creation for the signing_secret field.
+	notificationtarget.DefaultSigningSecret = notificationtargetDescSigningSecret.Default.(string)
+	// notificationtargetDescScriptPath is the schema descriptor for script_path field.
+	notificationtargetDescScriptPath := notificationtargetFields[7].Descriptor()
+	// notificationtarget.DefaultScriptPath holds the default value on creation for the script_path field.
+	notificationtarget.DefaultScriptPath = notificationtargetDescScriptPath.Default.(string)
+	// notificationtargetDescScriptTimeout is the schema descriptor for script_timeout field.
+	notificationtargetDescScriptTimeout := notificationtargetFields[9].Descriptor()
+	// notificationtarget.DefaultScriptTimeout holds the default value on creation for the script_timeout field.
+	notificationtarget.DefaultScriptTimeout = notificationtargetDescScriptTimeout.Default.(int)
+	// notificationtargetDescFailures is the schema descriptor for failures field.
+	notificationtargetDescFailures := notificationtargetFields[11].Descriptor()
+	// notificationtarget.DefaultFailures holds the default value on creation for the failures field.
+	notificationtarget.DefaultFailures = notificationtargetDescFailures.Default.(int)
+	// notificationtargetDescLastError is the schema descriptor for last_error field.
+	notificationtargetDescLastError := notificationtargetFields[13].Descriptor()
+	// notificationtarget.DefaultLastError holds the default value on creation for the last_error field.
+	notificationtarget.DefaultLastError = notificationtargetDescLastError.Default.(string)
+	// notificationtargetDescVersion is the schema descriptor for version field.
+	notificationtargetDescVersion := notificationtargetFields[14].Descriptor()
+	// notificationtarget.DefaultVersion holds the default value on creation for the version field.
+	notificationtarget.DefaultVersion = notificationtargetDescVersion.Default.(int)
+	// notificationtargetDescID is the schema descriptor for id field.
+	notificationtargetDescID := notificationtargetFields[0].Descriptor()
+	// notificationtarget.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	notificationtarget.IDValidator = notificationtargetDescID.Validators[0].(func(string) error)
 	operationFields := schema.Operation{}.Fields()
 	_ = operationFields
 	// operationDescRequestHash is the schema descriptor for request_hash field.

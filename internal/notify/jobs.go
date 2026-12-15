@@ -1,0 +1,299 @@
+package notify
+
+import (
+	"context"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riversqlite"
+)
+
+type routeArgs struct {
+	Event  contract.Envelope `json:"event"`
+	Source contract.Source   `json:"source"`
+}
+
+func (routeArgs) Kind() string { return "event:notify.route" }
+
+type deliverArgs struct {
+	ID    int       `json:"id" river:"unique"`
+	Route routeArgs `json:"route"`
+}
+
+func (deliverArgs) Kind() string { return "notify.deliver" }
+
+type routeWorker struct {
+	river.WorkerDefaults[routeArgs]
+	service *Service
+}
+
+func complete[T river.JobArgs](ctx context.Context, s *Service, job *river.Job[T], work func(*store.Tx) error) error {
+	return s.db.Transact(ctx, func(tx *store.Tx) error {
+		if err := s.db.CheckAttempt(ctx, tx, job.JobRow); err != nil {
+			return err
+		}
+		if work != nil {
+			if err := work(tx); err != nil {
+				return err
+			}
+		}
+		_, err := river.JobCompleteTx[*riversqlite.Driver](ctx, tx.SQL, job)
+		return err
+	})
+}
+
+func (w *routeWorker) Work(ctx context.Context, job *river.Job[routeArgs]) error {
+	s := w.service
+	if !s.now().Before(job.Args.Event.Time.Add(maxAge)) {
+		return complete(ctx, s, job, nil)
+	}
+	return complete(ctx, s, job, func(tx *store.Tx) error {
+		targets, err := tx.Catalog.NotificationTarget.Query().
+			Where(notificationtarget.Enabled(true), notificationtarget.ImplNEQ(notificationtarget.ImplAlertmanager)).
+			WithSubscriptions().All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, target := range targets {
+			match, err := s.matches(ctx, tx.Catalog, target, job.Args)
+			if err != nil {
+				return err
+			}
+			if match {
+				if err := s.enqueue(ctx, tx, target, job.Args); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Service) matches(ctx context.Context, catalog *ent.Client, target *ent.NotificationTarget, args routeArgs) (bool, error) {
+	if !target.Enabled || target.ID == args.Source.SuppressTarget {
+		return false, nil
+	}
+	match := slices.ContainsFunc(target.Edges.Subscriptions, func(sub *ent.NotificationSubscription) bool {
+		return contract.MatchPattern(sub.EventPattern, args.Event.Type) && sub.Filter.Matches(args.Source, target.OwnerUserID)
+	})
+	if !match || target.OwnerUserID == "" {
+		return match, nil
+	}
+	kind, ok := contract.Lookup(args.Event.Type)
+	if !ok || s.CanReceive == nil || (kind.Admin && args.Event.Actor.Type == "user" && args.Event.Actor.ID == target.OwnerUserID) {
+		return false, nil
+	}
+	return s.CanReceive(ctx, catalog, target.OwnerUserID, kind, args.Source)
+}
+
+func newDeliveryID() (string, error) {
+	id, err := uuid.NewV7()
+	return id.String(), err
+}
+
+func createDelivery(ctx context.Context, catalog *ent.Client, target, id string, event contract.Envelope, test bool, now time.Time) (*ent.NotificationDelivery, error) {
+	return catalog.NotificationDelivery.Create().SetTargetID(target).SetEventID(event.ID).
+		SetEventType(event.Type).SetDeliveryID(id).SetTest(test).SetUpdatedAt(now).Save(ctx)
+}
+
+func (s *Service) enqueue(ctx context.Context, tx *store.Tx, target *ent.NotificationTarget, args routeArgs) error {
+	exists, err := tx.Catalog.NotificationDelivery.Query().
+		Where(notificationdelivery.TargetID(target.ID), notificationdelivery.EventID(args.Event.ID)).Exist(ctx)
+	if err != nil || exists {
+		return err
+	}
+	id, err := newDeliveryID()
+	if err != nil {
+		return err
+	}
+	row, err := createDelivery(ctx, tx.Catalog, target.ID, id, args.Event, false, s.now().UTC())
+	if err != nil {
+		return err
+	}
+	queue := Queue
+	if target.Impl == notificationtarget.ImplScript {
+		queue = ScriptQueue
+	}
+	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, deliverArgs{ID: row.ID, Route: args}, &river.InsertOpts{
+		Queue: queue, UniqueOpts: river.UniqueOpts{ByArgs: true},
+	})
+	return err
+}
+
+var targetBackoff = [...]time.Duration{
+	0, time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour,
+	3 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour,
+}
+
+type deliverWorker struct {
+	river.WorkerDefaults[deliverArgs]
+	service *Service
+}
+
+func (*deliverWorker) Timeout(job *river.Job[deliverArgs]) time.Duration {
+	if job.Queue == ScriptQueue {
+		return 70 * time.Second
+	}
+	return 20 * time.Second
+}
+
+func (w *deliverWorker) Work(ctx context.Context, job *river.Job[deliverArgs]) error {
+	s := w.service
+	row, err := s.db.Catalog.NotificationDelivery.Get(ctx, job.Args.ID)
+	if ent.IsNotFound(err) || (err == nil && row.FinishedAt != nil) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	unlock, err := s.LockTarget(ctx, row.TargetID)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	target, err := getTarget(ctx, s.db.Catalog, row.TargetID)
+	if ent.IsNotFound(err) {
+		return nil // cascade deleted this delivery
+	}
+	if err != nil {
+		return err
+	}
+	now := s.now().UTC()
+	deadline := job.Args.Route.Event.Time.Add(maxAge)
+	allowed := target.Enabled
+	if target.Impl != notificationtarget.ImplAlertmanager {
+		allowed, err = s.matches(ctx, s.db.Catalog, target, job.Args.Route)
+		if err != nil {
+			return err
+		}
+	}
+	var result outcome
+	var issue string
+	switch {
+	case !allowed:
+		result = outcome{status: notificationdelivery.StatusSkipped, failure: "target_unavailable"}
+	case !now.Before(deadline):
+		result = outcome{status: notificationdelivery.StatusDropped, failure: "delivery_expired"}
+		issue = "platform.target_backoff"
+	case target.DisabledUntil != nil && now.Before(*target.DisabledUntil):
+		return river.JobSnooze(min(target.DisabledUntil.Sub(now), deadline.Sub(now)))
+	default:
+		result, err = s.send(ctx, target, row.DeliveryID, job.Args.Route.Event, false)
+		if result.failure == "scripts_disabled" {
+			issue = "platform.notification_scripts_disabled"
+		}
+		if err != nil {
+			return err
+		}
+	}
+
+	var snooze time.Duration
+	if result.status == notificationdelivery.StatusRetrying {
+		failures := min(target.Failures+1, math.MaxInt32)
+		until := now.Add(targetBackoff[min(failures, len(targetBackoff)-1)])
+		snooze = min(until.Sub(now), deadline.Sub(now))
+		err = s.db.Transact(ctx, func(tx *store.Tx) error {
+			if err := s.db.CheckAttempt(ctx, tx, job.JobRow); err != nil {
+				return err
+			}
+			return s.record(ctx, tx, target, row, result, issue, now, &until)
+		})
+		if err != nil {
+			return err
+		}
+		return river.JobSnooze(snooze)
+	}
+	return complete(ctx, s, job, func(tx *store.Tx) error {
+		return s.record(ctx, tx, target, row, result, issue, now, nil)
+	})
+}
+
+func getTarget(ctx context.Context, catalog *ent.Client, id string) (*ent.NotificationTarget, error) {
+	return catalog.NotificationTarget.Query().Where(notificationtarget.ID(id)).WithSubscriptions().Only(ctx)
+}
+
+func (s *Service) record(ctx context.Context, tx *store.Tx, target *ent.NotificationTarget, row *ent.NotificationDelivery, result outcome, issue string, now time.Time, retryAt *time.Time) error {
+	update := tx.Catalog.NotificationDelivery.UpdateOneID(row.ID).
+		SetStatus(result.status).SetError(result.failure).SetUpdatedAt(now)
+	if result.attempted {
+		update.AddAttempt(1).SetOutput(result.output)
+	}
+	if result.httpStatus != 0 {
+		update.SetHTTPStatus(result.httpStatus)
+	}
+	if retryAt == nil {
+		update.SetFinishedAt(now)
+	}
+	if err := update.Exec(ctx); err != nil {
+		if ent.IsNotFound(err) {
+			return nil // a concurrent delete removed the target and history
+		}
+		return err
+	}
+	if !row.Test || result.gone {
+		change := tx.Catalog.NotificationTarget.Update().Where(notificationtarget.ID(target.ID), notificationtarget.Version(target.Version)).
+			AddVersion(1)
+		switch {
+		case result.gone:
+			change.SetEnabled(false).SetLastError(result.failure).ClearDisabledUntil()
+			issue = "platform.notification_target_gone"
+		case retryAt != nil:
+			change.AddFailures(1).SetDisabledUntil(*retryAt).SetLastError(result.failure)
+		case result.status == notificationdelivery.StatusSent:
+			change.Where(notificationtarget.Or(notificationtarget.FailuresGT(0),
+				notificationtarget.DisabledUntilNotNil(), notificationtarget.LastErrorNEQ(""))).
+				SetFailures(0).ClearDisabledUntil().SetLastError("")
+		case issue != "":
+			change.SetLastError(result.failure)
+		}
+		if result.gone || retryAt != nil || result.status == notificationdelivery.StatusSent || issue != "" {
+			changed, err := change.Save(ctx)
+			if err != nil {
+				return err
+			}
+			if changed != 0 && (issue != "" || result.status == notificationdelivery.StatusSent) {
+				if err := s.targetIssue(ctx, tx, target.ID, issue, now); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if retryAt != nil {
+		return nil
+	}
+	return pruneHistory(ctx, tx.Catalog, target.ID, now)
+}
+
+func RecentFinishedDeliveries(ctx context.Context, catalog *ent.Client, target string) ([]int, error) {
+	return catalog.NotificationDelivery.Query().
+		Where(notificationdelivery.TargetID(target), notificationdelivery.FinishedAtNotNil()).
+		Order(ent.Desc(notificationdelivery.FieldFinishedAt, notificationdelivery.FieldID)).
+		Limit(50).IDs(ctx)
+}
+
+func pruneHistory(ctx context.Context, catalog *ent.Client, target string, now time.Time) error {
+	keep, err := RecentFinishedDeliveries(ctx, catalog, target)
+	if err != nil || len(keep) < 50 {
+		return err
+	}
+	// Keep deduplication markers for the maximum age of a routable event,
+	// even when more than 50 newer deliveries have displaced the history.
+	_, err = catalog.NotificationDelivery.Delete().Where(notificationdelivery.TargetID(target),
+		notificationdelivery.FinishedAtLT(now.Add(-maxAge)), notificationdelivery.IDNotIn(keep...)).Exec(ctx)
+	return err
+}
+
+func (s *Service) RegisterWorkers(workers *river.Workers) {
+	river.AddWorker(workers, &routeWorker{service: s})
+	river.AddWorker(workers, &deliverWorker{service: s})
+	river.AddWorker(workers, &alertsWorker{service: s})
+}

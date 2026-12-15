@@ -40,6 +40,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
@@ -146,6 +150,10 @@ func checkColumn(t, c string) error {
 			movie.Table:                    movie.ValidColumn,
 			namingassignment.Table:         namingassignment.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
+			notificationdelivery.Table:     notificationdelivery.ValidColumn,
+			notificationjobfailure.Table:   notificationjobfailure.ValidColumn,
+			notificationsubscription.Table: notificationsubscription.ValidColumn,
+			notificationtarget.Table:       notificationtarget.ValidColumn,
 			operation.Table:                operation.ValidColumn,
 			profilescore.Table:             profilescore.ValidColumn,
 			qualityprofile.Table:           qualityprofile.ValidColumn,

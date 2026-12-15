@@ -1,0 +1,148 @@
+// Package contract contains the notification payload and subscription types.
+package contract
+
+import (
+	"crypto/rand"
+	"encoding/base32"
+	"encoding/json"
+	"slices"
+	"strings"
+	"time"
+)
+
+const Version = "bonnyread.event/1"
+
+const (
+	Grabbed           = "download.grabbed"
+	DownloadFailed    = "download.failed"
+	ManualInteraction = "download.manual_interaction_required"
+	FileImported      = "file.imported"
+	DownloadImported  = "download.imported"
+	HealthFailed      = "health.failed"
+	HealthRestored    = "health.restored"
+	JobFailed         = "job.failed"
+	Test              = "notification.test"
+)
+
+type EventType struct {
+	ID          string `json:"id"`
+	Description string `json:"description"`
+	DataSchema  string `json:"dataSchema"`
+	Permission  string `json:"-"`
+	Admin       bool   `json:"-"`
+}
+
+var Types = []EventType{
+	{Grabbed, "A release was grabbed.", "NotificationDownloadData", "activity:read", false},
+	{DownloadFailed, "A download failed.", "NotificationDownloadData", "activity:read", false},
+	{ManualInteraction, "A download needs manual intervention.", "NotificationDownloadData", "activity:read", false},
+	{FileImported, "A media file was imported.", "NotificationImportData", "library:read", false},
+	{DownloadImported, "A download was imported.", "NotificationDownloadData", "activity:read", false},
+	{HealthFailed, "A health issue opened or changed severity.", "NotificationHealthData", "system:read:health", true},
+	{HealthRestored, "A health issue resolved.", "NotificationHealthData", "system:read:health", true},
+	{JobFailed, "A workflow job exhausted its attempts.", "NotificationJobData", "system:read:jobs", true},
+}
+
+func Lookup(kind string) (EventType, bool) {
+	for _, eventType := range Types {
+		if eventType.ID == kind {
+			return eventType, true
+		}
+	}
+	return EventType{}, false
+}
+
+type Instance struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+type Actor struct {
+	Type string `json:"type"`
+	ID   string `json:"id"`
+}
+
+type Subject struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+	Slot string `json:"slot,omitempty"`
+}
+
+type Envelope struct {
+	SpecVersion string          `json:"specversion"`
+	ID          string          `json:"id"`
+	Type        string          `json:"type"`
+	Time        time.Time       `json:"time"`
+	Instance    Instance        `json:"instance"`
+	Actor       Actor           `json:"actor"`
+	Subject     Subject         `json:"subject"`
+	Data        json.RawMessage `json:"data"`
+}
+
+// Source also contains routing information that does not go over the wire.
+type Source struct {
+	Actor          Actor           `json:"actor"`
+	Subject        Subject         `json:"subject"`
+	Data           json.RawMessage `json:"data"`
+	OwnerID        string          `json:"ownerId,omitempty"`
+	Tags           []string        `json:"tags,omitempty"`
+	Severity       string          `json:"severity,omitempty"`
+	SuppressTarget string          `json:"suppressTarget,omitempty"`
+}
+
+var crockford = base32.NewEncoding("0123456789ABCDEFGHJKMNPQRSTVWXYZ").WithPadding(base32.NoPadding)
+
+func NewEnvelope(kind string, instance Instance, source Source, now time.Time) Envelope {
+	var raw [16]byte
+	ms := now.UnixMilli()
+	for i := 5; i >= 0; i-- {
+		raw[i] = byte(ms)
+		ms >>= 8
+	}
+	rand.Read(raw[6:])
+	const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	id := string([]byte{alphabet[raw[0]>>5], alphabet[raw[0]&31]}) + crockford.EncodeToString(raw[1:])
+	return Envelope{Version, id, kind, now.UTC(), instance, source.Actor, source.Subject, source.Data}
+}
+
+type Filter struct {
+	MediaKinds  []string `json:"mediaKinds,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	Slots       []string `json:"slots,omitempty"`
+	MinSeverity string   `json:"minSeverity,omitempty"`
+	OwnOnly     bool     `json:"ownOnly,omitempty"`
+}
+
+func SeverityRank(value string) int {
+	switch value {
+	case "info":
+		return 1
+	case "warning":
+		return 2
+	case "error":
+		return 3
+	default:
+		return 0
+	}
+}
+
+// MatchPattern accepts exact IDs, a dotted namespace followed by .* and *.
+// job.failed is opt-in and must be selected by its exact ID.
+func MatchPattern(pattern, kind string) bool {
+	if pattern == kind {
+		return true
+	}
+	if kind == JobFailed {
+		return false
+	}
+	prefix, wildcard := strings.CutSuffix(pattern, ".*")
+	return pattern == "*" || (wildcard && strings.HasPrefix(kind, prefix+"."))
+}
+
+func (f Filter) Matches(s Source, owner string) bool {
+	return (len(f.MediaKinds) == 0 || slices.Contains(f.MediaKinds, s.Subject.Kind)) &&
+		(len(f.Tags) == 0 || slices.ContainsFunc(f.Tags, func(tag string) bool { return slices.Contains(s.Tags, tag) })) &&
+		(len(f.Slots) == 0 || slices.Contains(f.Slots, s.Subject.Slot)) &&
+		SeverityRank(s.Severity) >= SeverityRank(f.MinSeverity) &&
+		(!f.OwnOnly || (owner != "" && owner == s.OwnerID))
+}

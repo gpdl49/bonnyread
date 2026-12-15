@@ -260,6 +260,8 @@ _Source: id §3.4. `request:update` own/any is derived from the design's "reques
 
 **IAM-075** (MUST) A custom role's permissions **MUST** be a subset of the creating Owner's permissions and **MUST NOT** include `auth_settings:manage`, `role:*` or the ability to assign Owner.
 
+**IAM-076** (MUST) Creating, updating, deleting or testing a script notification target **MUST** require an unscoped Owner assignment in addition to the corresponding `notification` permission. The authoriser **MUST** return 403 and audit any denial (IAM-091). Reading a target requires `notification:read`. Script settings and delivery output follow PLT-085.
+
 ### Request quotas
 
 **IAM-080** (MUST) Quotas are per media kind: `limit` units per rolling `days`. The unit is the `Intent.quota_units` value stored at request creation by `02-domain-model.md` DOM-070 (TV: requested seasons, all seasons for a whole-series request; movie: 1; music: albums; book: books; adult: items; comic: volumes); this file does not redefine it. [OPN-118] _Source: id §3.4 (Seerr `User.getQuota`)._

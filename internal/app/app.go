@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/settingspreview"
@@ -56,8 +57,10 @@ type Config struct {
 	BackupUploadMaxBytes int64
 	// ListenAddress and PublicOrigin decide whether the server is
 	// loopback-only (IAM-024). Empty values mean the 127.0.0.1 defaults.
-	ListenAddress string
-	PublicOrigin  string
+	ListenAddress  string
+	PublicOrigin   string
+	MountPath      string
+	DisableScripts bool
 	// AuditRetentionDays defaults to 180 and may not be below 7 (IAM-092).
 	AuditRetentionDays int
 }
@@ -75,6 +78,7 @@ type App struct {
 	server          *ent.Server
 	settingsPreview map[gen.SettingsSource]*settingspreview.Client
 	observability   *observability
+	notifications   *notify.Service
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
 	auditRetentionDays int
@@ -172,15 +176,19 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
+	app.setupNotifications(config)
+	app.notifications.RegisterWorkers(workers)
 	if err := app.setupHealth(config, workers); err != nil {
 		return err
 	}
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
-	if err := app.store.ConfigureQueue(workers); err != nil {
+	if err := app.store.ConfigureQueue(workers, notify.Queue, notify.ScriptQueue); err != nil {
 		return err
 	}
+	app.store.OnPublish = app.notifications.OnPublish
+	app.notifications.Schedule()
 	app.scheduleHealth()
 	app.scheduleIndexerJobs()
 	app.scheduleBackups()
@@ -200,6 +208,9 @@ func (app *App) Stop(ctx context.Context) error {
 	return app.store.Queue.StopAndCancel(ctx)
 }
 func (app *App) Close() error {
+	if app.notifications != nil {
+		app.notifications.Close()
+	}
 	var err error
 	if app.files != nil {
 		err = app.files.Close()

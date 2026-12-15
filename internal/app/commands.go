@@ -18,6 +18,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
@@ -261,7 +262,11 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
 		return httpapi.Reply{}, err
 	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: search.MovieID, Target: row.ID, Owner: app.server.OwnerName}, 0)
+	requester := requestPrincipal(ctx).UserID
+	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
+		return httpapi.Reply{}, err
+	}
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: search.MovieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester}, 0)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}

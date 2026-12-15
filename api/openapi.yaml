@@ -1910,6 +1910,261 @@ paths:
           description: Backup validated and staged.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/notification-event-types:
+    get:
+      operationId: listNotificationEventTypes
+      summary: List available notification events
+      x-permission: notification:read
+      responses:
+        '200':
+          description: The events this build publishes. Subscribe explicitly to job.failed to receive it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationEventTypeList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/notification-targets:
+    get:
+      operationId: listNotificationTargets
+      summary: List notification connections
+      x-permission: notification:read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum:
+              - totalCount
+            x-enum-varnames:
+              - NotificationTargetsTotalCount
+      responses:
+        '200':
+          description: A cursor page of notification connections.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTargetList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createNotificationTarget
+      summary: Add a notification connection
+      description: Creating a script connection also requires an unscoped Owner assignment.
+      x-permission: notification:create
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationTargetCreate'
+      responses:
+        '201':
+          description: Notification connection created.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Location:
+              schema:
+                type: string
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTarget'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/notification-targets/{targetId}:
+    parameters:
+      - name: targetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getNotificationTarget
+      summary: Read a notification connection
+      x-permission: notification:read
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notification settings and secret presence.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTarget'
+        '304':
+          description: Notification connection is unchanged.
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateNotificationTarget
+      summary: Update a notification connection
+      description: Updating a script connection also requires an unscoped Owner assignment.
+      x-permission: notification:update
+      parameters:
+        - name: If-Match
+          in: header
+          description: The current settings ETag. Required by the server.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/NotificationTargetUpdate'
+      responses:
+        '200':
+          description: Updated notification connection.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTarget'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteNotificationTarget
+      summary: Delete a notification connection
+      description: Deleting a script connection also requires an unscoped Owner assignment.
+      x-permission: notification:delete
+      parameters:
+        - name: If-Match
+          in: header
+          description: The current settings ETag. Required by the server.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Notification connection deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/notification-targets/{targetId}/test:
+    parameters:
+      - name: targetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: testNotificationTarget
+      summary: Send a test notification synchronously
+      description: Testing a script connection also requires an unscoped Owner assignment.
+      x-permission: notification:execute
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The recorded result of one test send, including receiver failure.
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDelivery'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/notification-targets/{targetId}/deliveries:
+    parameters:
+      - name: targetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listNotificationDeliveries
+      summary: List recent delivery results
+      x-permission: notification:read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum:
+              - totalCount
+            x-enum-varnames:
+              - NotificationDeliveriesTotalCount
+      responses:
+        '200':
+          description: A cursor page of delivery results, ordered by descending delivery sequence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDeliveryList'
+        default:
+          $ref: '#/components/responses/Problem'
+webhooks:
+  notificationEvent:
+    post:
+      operationId: receiveNotificationEvent
+      summary: Receive a Bonnyread webhook
+      description: |
+        Bonnyread posts the same canonical JSON envelope on each retry. A receiver should deduplicate by X-Bonnyread-Delivery.
+        When signing is configured, verify the HMAC over the ASCII timestamp, a dot, and the exact request body.
+        Reject timestamps older than five minutes. Respond with 2xx on success or 410 to disable the connection.
+      x-permission: notification:read
+      parameters:
+        - name: X-Bonnyread-Event
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Bonnyread-Delivery
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Bonnyread-Signature
+          in: header
+          description: t=<unix seconds>,v1=<hex HMAC-SHA256>
+          schema:
+            type: string
+        - name: X-Bonnyread-Test
+          in: header
+          schema:
+            type: boolean
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationEnvelope'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
 components:
   securitySchemes:
     session:
@@ -4737,3 +4992,532 @@ components:
           type: string
         profileVersion:
           type: integer
+    NotificationSeverity:
+      type: string
+      enum:
+        - info
+        - warning
+        - error
+      x-enum-varnames:
+        - NotificationSeverityInfo
+        - NotificationSeverityWarning
+        - NotificationSeverityError
+    NotificationSubscription:
+      type: object
+      additionalProperties: false
+      required:
+        - eventPattern
+      properties:
+        eventPattern:
+          type: string
+          maxLength: 100
+          pattern: ^(\*|[a-z][a-z_0-9]*(\.[a-z][a-z_0-9]*)*(\.[a-z][a-z_0-9]*|\.\*))$
+          description: An exact event type, a dotted prefix followed by .*, or *. job.failed must be named explicitly.
+        filter:
+          $ref: '#/components/schemas/NotificationFilter'
+    NotificationFilter:
+      type: object
+      additionalProperties: false
+      properties:
+        mediaKinds:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - movie
+            x-enum-varnames:
+              - NotificationKindMovie
+        tags:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        slots:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        minSeverity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        ownOnly:
+          type: boolean
+          description: Deliver only events owned by this connection's owner.
+    NotificationDriver:
+      type: string
+      enum:
+        - webhook
+        - script
+        - alertmanager
+    NotificationTargetCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - driver
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        driver:
+          $ref: '#/components/schemas/NotificationDriver'
+        ownerUserId:
+          type: string
+          format: uuid
+          description: Omit for a system connection.
+        enabled:
+          type: boolean
+        urls:
+          type: array
+          writeOnly: true
+          description: One webhook endpoint or one to eight Alertmanager base URLs. Paths can contain credentials.
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 2048
+        signingSecret:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          minLength: 32
+          maxLength: 1024
+          description: A webhook HMAC secret. Omit to generate 32 random bytes, use an agreed shared value for verification, or send null to disable signing.
+        scriptPath:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Absolute path to an executable on the server.
+        scriptArguments:
+          type: array
+          writeOnly: true
+          maxItems: 32
+          items:
+            type: string
+            maxLength: 1024
+        scriptTimeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 60
+        minimumSeverity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        subscriptions:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/NotificationSubscription'
+    NotificationTargetUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        enabled:
+          type: boolean
+        urls:
+          type: array
+          writeOnly: true
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 2048
+        signingSecret:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          minLength: 32
+          maxLength: 1024
+          description: Omit to keep the existing secret, send a new value to replace it, or send null to disable signing.
+        scriptPath:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        scriptArguments:
+          type: array
+          writeOnly: true
+          maxItems: 32
+          items:
+            type: string
+            maxLength: 1024
+        scriptTimeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 60
+        minimumSeverity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        subscriptions:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/NotificationSubscription'
+    NotificationTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - driver
+        - enabled
+        - version
+        - urlsSet
+        - signingSecretSet
+        - scriptArgumentsSet
+        - subscriptions
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        driver:
+          $ref: '#/components/schemas/NotificationDriver'
+        ownerUserId:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        urlsSet:
+          type: boolean
+        signingSecretSet:
+          type: boolean
+        scriptPath:
+          type: string
+          description: Returned only to a caller with an unscoped Owner assignment.
+        scriptArgumentsSet:
+          type: boolean
+        scriptTimeoutSeconds:
+          type: integer
+        minimumSeverity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        disabledUntil:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+        subscriptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationSubscription'
+    NotificationTargetList:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTarget'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+        totalCount:
+          type: integer
+    NotificationDelivery:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - eventId
+        - eventType
+        - attempt
+        - status
+        - test
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+        eventType:
+          type: string
+        attempt:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum:
+            - queued
+            - retrying
+            - sent
+            - failed
+            - dropped
+            - skipped
+        test:
+          type: boolean
+        httpStatus:
+          type: integer
+        error:
+          type: string
+        output:
+          type: string
+          maxLength: 65536
+          description: Script output is returned only to a caller with an unscoped Owner assignment.
+        updatedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+    NotificationDeliveryList:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationDelivery'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+        totalCount:
+          type: integer
+    NotificationEventTypeList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationEventType'
+    NotificationEventType:
+      type: object
+      required:
+        - id
+        - version
+        - description
+        - audience
+        - dataSchema
+      properties:
+        id:
+          type: string
+          enum:
+            - download.grabbed
+            - download.failed
+            - download.manual_interaction_required
+            - file.imported
+            - download.imported
+            - health.failed
+            - health.restored
+            - job.failed
+          x-enum-varnames:
+            - NotificationEventGrabbed
+            - NotificationEventDownloadFailed
+            - NotificationEventManualInteraction
+            - NotificationEventFileImported
+            - NotificationEventDownloadImported
+            - NotificationEventHealthFailed
+            - NotificationEventHealthRestored
+            - NotificationEventJobFailed
+        version:
+          type: string
+          const: bonnyread.event/1
+        description:
+          type: string
+        dataSchema:
+          type: string
+          description: A JSON Pointer fragment in this OpenAPI document.
+        audience:
+          type: string
+          enum:
+            - media
+            - admin
+    NotificationEnvelope:
+      type: object
+      required:
+        - specversion
+        - id
+        - type
+        - time
+        - instance
+        - actor
+        - subject
+        - data
+      properties:
+        specversion:
+          type: string
+          const: bonnyread.event/1
+        id:
+          type: string
+          pattern: ^[0-7][0-9A-HJKMNP-TW-ZV]{25}$
+        type:
+          type: string
+        time:
+          type: string
+          format: date-time
+        instance:
+          type: object
+          required:
+            - name
+            - url
+          properties:
+            name:
+              type: string
+            url:
+              type: string
+              format: uri
+        actor:
+          type: object
+          required:
+            - type
+            - id
+          properties:
+            type:
+              type: string
+              enum:
+                - user
+                - system
+                - schedule
+            id:
+              type: string
+        subject:
+          type: object
+          required:
+            - kind
+            - id
+          properties:
+            kind:
+              type: string
+            id:
+              type: string
+            slot:
+              type: string
+        data:
+          anyOf:
+            - $ref: '#/components/schemas/NotificationDownloadData'
+            - $ref: '#/components/schemas/NotificationImportData'
+            - $ref: '#/components/schemas/NotificationHealthData'
+            - $ref: '#/components/schemas/NotificationJobData'
+            - $ref: '#/components/schemas/NotificationTestData'
+    NotificationDownloadData:
+      type: object
+      required:
+        - downloadId
+        - releaseTitle
+        - targets
+      properties:
+        downloadId:
+          type: string
+          format: uuid
+        releaseTitle:
+          type: string
+        reason:
+          type: string
+        targets:
+          type: array
+          items:
+            type: object
+            required:
+              - itemId
+              - slot
+            properties:
+              itemId:
+                type: string
+              slot:
+                type: string
+        actions:
+          type: array
+          items:
+            type: string
+    NotificationImportData:
+      allOf:
+        - $ref: '#/components/schemas/NotificationDownloadData'
+        - type: object
+          required:
+            - file
+            - source
+            - sourcePath
+            - transferMethod
+          properties:
+            file:
+              type: object
+              required:
+                - id
+                - rootId
+                - path
+                - sizeBytes
+              properties:
+                id:
+                  type: string
+                rootId:
+                  type: string
+                path:
+                  type: string
+                sizeBytes:
+                  type: integer
+            source:
+              type: string
+            sourcePath:
+              type: string
+            inode:
+              type: string
+            transferMethod:
+              type: string
+    NotificationHealthData:
+      type: object
+      required:
+        - id
+        - type
+        - checkId
+        - code
+        - severity
+        - subject
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+            - health.failed
+            - health.restored
+          x-enum-varnames:
+            - NotificationHealthFailed
+            - NotificationHealthRestored
+        checkId:
+          type: string
+        code:
+          type: string
+        severity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        subject:
+          type: string
+    NotificationJobData:
+      type: object
+      required:
+        - jobId
+        - action
+        - attempts
+      properties:
+        jobId:
+          type: string
+        action:
+          type: string
+        attempts:
+          type: integer
+    NotificationTestData:
+      type: object
+      maxProperties: 0

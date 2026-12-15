@@ -26,6 +26,8 @@ type Store struct {
 	State   *storage.SQLite
 	Catalog *ent.Client
 	Queue   *river.Client[*sql.Tx]
+	// OnPublish participates in the caller's outbox transaction. Set before workers start.
+	OnPublish func(context.Context, *Tx, *ent.Event) error
 }
 
 func Open(ctx context.Context, directory string) (*Store, error) {
@@ -47,14 +49,18 @@ func OpenWithBackups(ctx context.Context, directory string, options BackupOption
 	}, nil
 }
 
-// ConfigureQueue uses one worker slot per instance. In combination with the
-// state-directory lock this excludes overlap between River's finalizers on
-// this SQLite deployment, even if the rescue service expires an attempt.
-func (store *Store) ConfigureQueue(workers *river.Workers) error {
+// ConfigureQueue uses one worker slot per queue. The default queue and the
+// state-directory lock serialize workflows on this SQLite deployment.
+// River checks each worker's timeout before rescuing a running job.
+func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string) error {
+	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}}
+	for _, name := range extraQueues {
+		queues[name] = river.QueueConfig{MaxWorkers: 1}
+	}
 	var err error
 	store.Queue, err = river.NewClient(riversqlite.New(store.State.DB), &river.Config{
 		Workers:              workers,
-		Queues:               map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}},
+		Queues:               queues,
 		JobTimeout:           30 * time.Second,
 		RescueStuckJobsAfter: 45 * time.Second,
 		FetchPollInterval:    500 * time.Millisecond,
@@ -76,8 +82,9 @@ func (driver transactionDriver) Tx(context.Context) (dialect.Tx, error) {
 func (transactionDriver) Close() error { return nil }
 
 type Tx struct {
-	SQL     *sql.Tx
-	Catalog *ent.Client
+	SQL       *sql.Tx
+	Catalog   *ent.Client
+	onPublish func(context.Context, *Tx, *ent.Event) error
 }
 
 func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
@@ -87,7 +94,7 @@ func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
 	}
 	defer tx.Rollback()
 	driver := transactionDriver{entsql.NewDriver(dialect.SQLite, entsql.Conn{ExecQuerier: tx})}
-	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver))}); err != nil {
+	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver)), onPublish: store.OnPublish}); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -186,5 +193,13 @@ func (tx *Tx) Publish(ctx context.Context, topic, kind string, payload any) erro
 	if err != nil {
 		return err
 	}
-	return tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body).Exec(ctx)
+	create := tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body)
+	if tx.onPublish == nil {
+		return create.Exec(ctx)
+	}
+	row, err := create.Save(ctx)
+	if err != nil {
+		return err
+	}
+	return tx.onPublish(ctx, tx, row)
 }

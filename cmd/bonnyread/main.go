@@ -74,7 +74,14 @@ func run(ctx context.Context, args []string) error {
 		NZBFastOrigin: os.Getenv("BONNYREAD_NZBFAST_URL"), NZBFastKey: nzbKey,
 		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),
 		NodeID: nodeID(), BackupDir: os.Getenv("BONNYREAD_BACKUP_DIR"), BackupMaxAge: backupMaxAge,
-		ListenAddress: listen, PublicOrigin: publicOrigin,
+		ListenAddress: listen, PublicOrigin: publicOrigin, MountPath: base,
+	}
+	if value := os.Getenv("ALLOW_SCRIPTS"); value != "" {
+		allow, err := strconv.ParseBool(value)
+		if err != nil {
+			return errors.New("ALLOW_SCRIPTS must be true or false")
+		}
+		config.DisableScripts = !allow
 	}
 	if err := configureBackups(&config); err != nil {
 		return err
