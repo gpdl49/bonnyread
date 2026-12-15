@@ -23,7 +23,8 @@ corpus with `LoadCorpus`, and pass the corpus and a `ParseFunc` adapter to
 `Evaluate`. The callback receives the title and hints. A report's
 `Conforms()` is the strict review gate, allowing valid expected differences.
 See [the D8 comparison](evaluation.md) for the runnable candidates and
-measured results.
+measured results. The runtime parser is the only maintained movie parser.
+The evaluator's frozen D8 candidates score TV corpora only.
 
 ## Fixture format
 

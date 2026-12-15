@@ -3,6 +3,9 @@
 `rules.go` contains a limited Go/regexp2 adaptation dated 2026-12-14.
 Bonnyread selects and combines rules from the following pinned sources, with
 simplified branches and Go-side projection into its corpus vocabulary.
+`cascade.go` and `attributes.go` apply these rules. The adaptation is frozen
+with the D8 comparison and runs only for TV corpora. The maintained movie
+parser, with its own notice, is in `internal/releaseparser/movie`.
 
 - Sonarr at `a8a82905e7cebad06a8414d84124cd13899abb89`.
   Copyright (C) 2014–2017 Mark McDowall, Keivan Beigi, Taloth Saldono and contributors.

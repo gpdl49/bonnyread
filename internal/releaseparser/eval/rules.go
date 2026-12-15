@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // Adapted Arr parser expressions. See NOTICE.arr.md for source revisions.
+//
+// These rules are frozen with the D8 comparison and run only for the TV
+// corpora. The structure.* movie rules remain reachable from unhinted TV
+// entries. Movie corpora use the runtime parser in internal/releaseparser/movie,
+// which is the only maintained movie parser.
 package main
 
 var evalPatterns = []patternSpec{

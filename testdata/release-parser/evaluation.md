@@ -30,6 +30,26 @@ RDM-013 has a measured partial result under the existing fallback.
 - `runtime-movie` runs the movie parser called by acquisition and projects its
   typed results onto the movie corpus axes. [Runtime rules and notices](../../internal/releaseparser/movie/NOTICE.arr.md)
 
+### Maintained path
+
+The runtime parser in `internal/releaseparser/movie` is the only maintained
+movie parser. The evaluator scores movie corpora only through
+`releaseparser.MovieFacts`, the adapter used for `runtime-movie`. The three D8
+candidates are frozen and score TV corpora only. Their movie rows below
+(stock rls, Arr cascade and rls hybrid on the synthetic and Radarr movie
+corpora) are recorded evidence. Revision
+`d8d47d09a6bbb042828b96645ee4413b0e2ec3d5` is the last to score movie corpora
+with them, and it reproduces the recorded Radarr aggregates byte for byte
+(see [Reproduce](#reproduce)).
+
+The cascade's movie rules (`structure.parenthesized_year`, `structure.edition`,
+`structure.imdb`, `structure.tmdb` and the movie branch in `cascade.go`) are
+marked frozen rather than deleted. Unhinted Sonarr entries without TV
+numbering fall through to them, so removing them would change the frozen TV
+results. Kept this way, the change leaves no unreachable code. Deleting only
+the movie scoring loop removes the duplicate movie path from the maintained
+evaluation.
+
 One untimed pass and one timed pass per candidate and corpus, in corpus order.
 Samples cover the adapter call, including regex matching, tokenization where
 applicable, and Go projection. Compilation, source loading, fixture reading
@@ -190,20 +210,49 @@ The first and second exports matched byte for byte. Keep exported corpora and
 any `-details` output in the disposable directory. Compare reproduced
 agreement and engine inventory against the committed PR #6 Arr aggregates
 with jq. Timing samples vary by run. The synthetic corpus has gained cases
-since PR #6.
+since PR #6. The current evaluator runs the D8 candidates on TV corpora only,
+so compare the Sonarr aggregates here:
 
 ```fish
 jq '{engines, corpora} |
     .engines |= map(select(.implementation != "runtime-movie")) |
-    .corpora[].implementations |= map(select(.name != "runtime-movie")) |
+    .corpora |= map(select(.id == "sonarr-parsertests")) |
     del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
     "$eval_run/arr-comparison.json" > "$eval_run/reproduced.json"
 jq '{engines, corpora} |
-    .corpora |= map(select(.id == "sonarr-parsertests" or .id == "radarr-parsertests")) |
+    .corpora |= map(select(.id == "sonarr-parsertests")) |
     del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
     ../../../testdata/release-parser/arr-results.json > "$eval_run/recorded.json"
 diff -u "$eval_run/recorded.json" "$eval_run/reproduced.json"
 ```
+
+To reproduce the frozen D8 movie rows, run the historical evaluator from a
+disposable extract of `d8d47d09a6bbb042828b96645ee4413b0e2ec3d5`. Start
+from the Bonnyread root:
+
+```fish
+mkdir "$eval_run/d8"
+git archive d8d47d09a6bbb042828b96645ee4413b0e2ec3d5 | tar -x -C "$eval_run/d8"
+set bonnyread_root (pwd)
+cd "$eval_run/d8/internal/releaseparser/eval"
+GOMAXPROCS=1 go run . \
+    -provenance ../../../testdata/release-parser/arr-provenance.json \
+    -files "$eval_run/first/sonarr-tv.json,$eval_run/first/radarr-movie.json" \
+    > "$eval_run/arr-comparison-d8.json"
+jq '{engines, corpora} |
+    .engines |= map(select(.implementation != "runtime-movie")) |
+    .corpora[].implementations |= map(select(.name != "runtime-movie")) |
+    del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
+    "$eval_run/arr-comparison-d8.json" > "$eval_run/reproduced-d8.json"
+jq '{engines, corpora} |
+    .corpora |= map(select(.id == "sonarr-parsertests" or .id == "radarr-parsertests")) |
+    del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
+    "$bonnyread_root/testdata/release-parser/arr-results.json" > "$eval_run/recorded-d8.json"
+diff -u "$eval_run/recorded-d8.json" "$eval_run/reproduced-d8.json"
+cd "$bonnyread_root"
+```
+
+On 2026-12-15 both diffs were empty against the same local export.
 
 To reproduce the parity rows, run from `internal/releaseparser/eval` with
 the export already present in `$eval_run/first`:
@@ -246,6 +295,57 @@ on any field fails the test even if a different case improves. A new parse
 error, unsupported observation, or invalid observation also fails. To raise
 a floor, review the new counts and remove the resolved mismatch IDs using
 the evaluator's `-details` output in a private disposable directory.
+
+## Match timeout under the race detector
+
+Each runtime rule has a 250 ms regexp2 match timeout. `./scripts/check`
+runs the `FuzzMovieParse` seeds under `go test -race`. Under concurrent load,
+long separator-heavy seeds sometimes failed with `ErrMatchTimeout`. The
+largest single match came from the end-anchored `dashGroup` release-group
+rule on the repost seed (`Title.2024.1080p.WEB-DL.x264`, then `-RP` 1,300
+times, then `-OTHER`). A forward scan retries the group and its lookbehind at
+every dash. The group holds at most one dash and must reach the end of the
+input, so a match can start only at one of the last two dashes. The parser
+now starts the same expression at the second-to-last dash. The lookbehind still
+sees the whole input. `FuzzDashGroupStart` and `TestDashGroupStartMatchesFullScan`
+compare the result with the full scan.
+
+| `dashGroup` on the repost seed | Before (full scan) | After |
+| --- | ---: | ---: |
+| `go test -bench`, 5 runs | 2.57–2.75 ms | 1.06–1.08 µs |
+| `go test -race -bench -benchtime=10x`, 3 runs | 77.0–80.7 ms | 29.3–30.6 µs |
+| Worst single match inside `Parse` under `-race` (3 probe runs before, 2 after) | 79.6–305.1 ms | 42.8–44.7 µs |
+| Whole `Parse` under `-race` | 222–252 ms | 149–151 ms |
+
+The remaining heavy rules (`sourceRule`, `languageName`, `edition` and
+`trackerLanguage`) are already linear. Each needs about 3 ms on a 4 KiB seed
+without the race detector and about 30 times as long with it. On the
+committed seeds, probe runs measured up to 108 ms per match, with one 366 ms
+outlier while other jobs shared the machine. An uncommitted probe of 4 KiB of
+alternating letters and spaces reached 200 ms in `trackerLanguage`. With 14 CPU-bound processes on the 10-core host, 10
+runs of 3 race-enabled seed passes each had six seed failures before
+the change (four seeds), three with only the `dashGroup` change (the `[[a`
+and `.Extended.Cut` seeds), and none with the race-only budget below.
+Race-instrumented builds therefore scale the match budget by 10
+(`timeout_race.go`). Only `./scripts/check` builds with `-race`. Production
+builds keep 250 ms, which `TestProductionMatchTimeout` asserts. Exponential
+backtracking still exceeds the scaled budget. All measurements were taken on
+2026-12-15 on the Apple M1 Pro host above with Go 1.27.4.
+
+```fish
+GOMAXPROCS=1 go test ./internal/releaseparser/movie -run='^$' \
+    -bench=BenchmarkDashGroupRepostSeed -count=5 -cpu=1
+GOMAXPROCS=1 go test -race ./internal/releaseparser/movie -run='^$' \
+    -bench=BenchmarkDashGroupRepostSeed -count=3 -cpu=1 -benchtime=10x
+go test ./internal/releaseparser/movie -run='^$' \
+    -fuzz=FuzzDashGroupStart -fuzztime=90s -parallel=4
+```
+
+The probe and load runs used temporary instrumentation that is not
+committed. Runtime parses of all 1,619 synthetic and local Arr titles and
+the fuzz seeds were byte-identical before and after the change.
+
+## CI scope
 
 The required `./scripts/check` gate exercises the runtime against the
 checked-in synthetic movie corpus. The optional Radarr floor uses local files.
