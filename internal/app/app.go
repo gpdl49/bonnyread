@@ -162,10 +162,12 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	app.addIdentityWorkers(workers)
+	app.addIndexerWorkers(workers)
 	if err := app.store.ConfigureQueue(workers); err != nil {
 		return err
 	}
 	app.scheduleHealth()
+	app.scheduleIndexerJobs()
 	return app.scheduleIdentityJobs()
 }
 

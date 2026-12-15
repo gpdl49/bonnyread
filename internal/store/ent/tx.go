@@ -34,6 +34,18 @@ type Tx struct {
 	ExtraFile *ExtraFileClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// Indexer is the client for interacting with the Indexer builders.
+	Indexer *IndexerClient
+	// IndexerDiscoveredRelease is the client for interacting with the IndexerDiscoveredRelease builders.
+	IndexerDiscoveredRelease *IndexerDiscoveredReleaseClient
+	// IndexerSchedule is the client for interacting with the IndexerSchedule builders.
+	IndexerSchedule *IndexerScheduleClient
+	// IndexerSearch is the client for interacting with the IndexerSearch builders.
+	IndexerSearch *IndexerSearchClient
+	// IndexerState is the client for interacting with the IndexerState builders.
+	IndexerState *IndexerStateClient
+	// IndexerUsage is the client for interacting with the IndexerUsage builders.
+	IndexerUsage *IndexerUsageClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
 	// LibraryGroup is the client for interacting with the LibraryGroup builders.
@@ -223,6 +235,12 @@ func (tx *Tx) init() {
 	tx.ExternalID = NewExternalIDClient(tx.config)
 	tx.ExtraFile = NewExtraFileClient(tx.config)
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
+	tx.Indexer = NewIndexerClient(tx.config)
+	tx.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(tx.config)
+	tx.IndexerSchedule = NewIndexerScheduleClient(tx.config)
+	tx.IndexerSearch = NewIndexerSearchClient(tx.config)
+	tx.IndexerState = NewIndexerStateClient(tx.config)
+	tx.IndexerUsage = NewIndexerUsageClient(tx.config)
 	tx.Item = NewItemClient(tx.config)
 	tx.LibraryGroup = NewLibraryGroupClient(tx.config)
 	tx.LibraryGroupMember = NewLibraryGroupMemberClient(tx.config)

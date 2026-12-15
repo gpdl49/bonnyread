@@ -59,6 +59,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		health.RootsCheck{Roots: roots, List: listRoots},
 		health.JobsCheck{DB: app.store.State.DB},
 		health.CredentialExpiryCheck{List: app.expiringServiceKeys},
+		indexerHealthCheck{app: app},
 	}
 	if prober, ok := app.downloader.(interface{ CheckVersion(context.Context) error }); ok {
 		checks = append(checks, health.DownloadClientCheck{

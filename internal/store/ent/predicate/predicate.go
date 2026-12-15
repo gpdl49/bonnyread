@@ -36,6 +36,24 @@ type ExtraFile func(*sql.Selector)
 // HealthIssue is the predicate function for healthissue builders.
 type HealthIssue func(*sql.Selector)
 
+// Indexer is the predicate function for indexer builders.
+type Indexer func(*sql.Selector)
+
+// IndexerDiscoveredRelease is the predicate function for indexerdiscoveredrelease builders.
+type IndexerDiscoveredRelease func(*sql.Selector)
+
+// IndexerSchedule is the predicate function for indexerschedule builders.
+type IndexerSchedule func(*sql.Selector)
+
+// IndexerSearch is the predicate function for indexersearch builders.
+type IndexerSearch func(*sql.Selector)
+
+// IndexerState is the predicate function for indexerstate builders.
+type IndexerState func(*sql.Selector)
+
+// IndexerUsage is the predicate function for indexerusage builders.
+type IndexerUsage func(*sql.Selector)
+
 // Item is the predicate function for item builders.
 type Item func(*sql.Selector)
 

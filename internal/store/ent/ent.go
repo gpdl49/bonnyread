@@ -22,6 +22,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
@@ -106,40 +112,46 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			apikey.Table:              apikey.ValidColumn,
-			alttitle.Table:            alttitle.ValidColumn,
-			auditevent.Table:          auditevent.ValidColumn,
-			download.Table:            download.ValidColumn,
-			entity.Table:              entity.ValidColumn,
-			episodeinfo.Table:         episodeinfo.ValidColumn,
-			event.Table:               event.ValidColumn,
-			externalid.Table:          externalid.ValidColumn,
-			extrafile.Table:           extrafile.ValidColumn,
-			healthissue.Table:         healthissue.ValidColumn,
-			item.Table:                item.ValidColumn,
-			librarygroup.Table:        librarygroup.ValidColumn,
-			librarygroupmember.Table:  librarygroupmember.ValidColumn,
-			loginchallenge.Table:      loginchallenge.ValidColumn,
-			loginthrottle.Table:       loginthrottle.ValidColumn,
-			mediafile.Table:           mediafile.ValidColumn,
-			movie.Table:               movie.ValidColumn,
-			namingassignment.Table:    namingassignment.ValidColumn,
-			namingscheme.Table:        namingscheme.ValidColumn,
-			operation.Table:           operation.ValidColumn,
-			roleassignment.Table:      roleassignment.ValidColumn,
-			rootfolder.Table:          rootfolder.ValidColumn,
-			rootfolderbootstrap.Table: rootfolderbootstrap.ValidColumn,
-			search.Table:              search.ValidColumn,
-			seriesinfo.Table:          seriesinfo.ValidColumn,
-			server.Table:              server.ValidColumn,
-			session.Table:             session.ValidColumn,
-			slotdefinition.Table:      slotdefinition.ValidColumn,
-			subject.Table:             subject.ValidColumn,
-			title.Table:               title.ValidColumn,
-			titleslot.Table:           titleslot.ValidColumn,
-			totprecoverycode.Table:    totprecoverycode.ValidColumn,
-			totpsecret.Table:          totpsecret.ValidColumn,
-			user.Table:                user.ValidColumn,
+			apikey.Table:                   apikey.ValidColumn,
+			alttitle.Table:                 alttitle.ValidColumn,
+			auditevent.Table:               auditevent.ValidColumn,
+			download.Table:                 download.ValidColumn,
+			entity.Table:                   entity.ValidColumn,
+			episodeinfo.Table:              episodeinfo.ValidColumn,
+			event.Table:                    event.ValidColumn,
+			externalid.Table:               externalid.ValidColumn,
+			extrafile.Table:                extrafile.ValidColumn,
+			healthissue.Table:              healthissue.ValidColumn,
+			indexer.Table:                  indexer.ValidColumn,
+			indexerdiscoveredrelease.Table: indexerdiscoveredrelease.ValidColumn,
+			indexerschedule.Table:          indexerschedule.ValidColumn,
+			indexersearch.Table:            indexersearch.ValidColumn,
+			indexerstate.Table:             indexerstate.ValidColumn,
+			indexerusage.Table:             indexerusage.ValidColumn,
+			item.Table:                     item.ValidColumn,
+			librarygroup.Table:             librarygroup.ValidColumn,
+			librarygroupmember.Table:       librarygroupmember.ValidColumn,
+			loginchallenge.Table:           loginchallenge.ValidColumn,
+			loginthrottle.Table:            loginthrottle.ValidColumn,
+			mediafile.Table:                mediafile.ValidColumn,
+			movie.Table:                    movie.ValidColumn,
+			namingassignment.Table:         namingassignment.ValidColumn,
+			namingscheme.Table:             namingscheme.ValidColumn,
+			operation.Table:                operation.ValidColumn,
+			roleassignment.Table:           roleassignment.ValidColumn,
+			rootfolder.Table:               rootfolder.ValidColumn,
+			rootfolderbootstrap.Table:      rootfolderbootstrap.ValidColumn,
+			search.Table:                   search.ValidColumn,
+			seriesinfo.Table:               seriesinfo.ValidColumn,
+			server.Table:                   server.ValidColumn,
+			session.Table:                  session.ValidColumn,
+			slotdefinition.Table:           slotdefinition.ValidColumn,
+			subject.Table:                  subject.ValidColumn,
+			title.Table:                    title.ValidColumn,
+			titleslot.Table:                titleslot.ValidColumn,
+			totprecoverycode.Table:         totprecoverycode.ValidColumn,
+			totpsecret.Table:               totpsecret.ValidColumn,
+			user.Table:                     user.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

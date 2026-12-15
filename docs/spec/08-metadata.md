@@ -88,6 +88,16 @@ _Source: D3, D3a, D3d; design/metadata-and-subtitles.md §A2._
 
 **MET-014** (MUST) The TV Assembler **MUST** take from TVDB: series identity, seasons, episodes in default order, absolute numbers (TVDB "absolute" season type), air dates, specials placement (`airsBeforeSeason`, `airsBeforeEpisode`, `airsAfterSeason`), aliases and translations. Each episode's TVDB air date (`EpisodeBaseRecord.aired`, a local calendar date) **MUST** be stored unchanged as `EpisodeInfo.air_date` (`02-domain-model.md` DOM-014). `Item.release_at` **MUST** be the UTC instant of first broadcast: parse `aired` as a calendar date (`yyyy-MM-dd`), combine it with `SeriesExtendedRecord.airsTime` (or `00:00` when `airsTime` is empty), and interpret that wall-clock time in the time zone TVDB documents on `SeriesBaseRecord` / `SeriesExtendedRecord` (US series: US Eastern; non-US: the show country's capital or most populous city; streaming: official release time). When `aired` is null, `release_at` **MUST** be null. In the TMDb fallback (`MET-018`), `release_at` **SHOULD** use TMDb's episode air date and time with the same separation from `air_date`. Naming, daily parsing and daily search read `air_date`, not `release_at`. [OPN-141] _Source: TVDB v4 OpenAPI `EpisodeBaseRecord.aired`, `SeriesExtendedRecord.airsTime`, specials fields and series airs-time notes in `github.com/thetvdb/v4-api` `docs/swagger.yml` at `ebb7cad70824a6702e2f322b0b2d7e7491ea6108`; Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89` (`Tv/Episode.cs`; `MetadataSource/SkyHook/SkyHookProxy.cs` stores SkyHook's `AirDate` and `AirDateUtc` without client-side zone conversion); `06-import.md` IMP-098._
 
+The country lookup uses IANA tzdb 2026f's public-domain `zone.tab`. The
+Bonnyread table keeps one zone per mapped ISO 3166-1 country code. Where the
+source lists several zones, Bonnyread selects the capital or largest city's
+zone, with `America/New_York` for US Eastern time. The catalog input accepts
+alpha-2 and alpha-3 country codes, and an explicit IANA zone for a known
+streaming release. An unknown zone or nonexistent local time returns an error.
+When a wall-clock time occurs twice at the end of daylight saving, the
+conversion uses the earlier instant. [IANA source table](https://data.iana.org/time-zones/tzdb-2026f/zone.tab)
+and [public-domain notice](https://data.iana.org/time-zones/tzdb-2026f/LICENSE).
+
 **MET-015** (MUST) The TV Assembler **MUST** take from TMDb only posters, fanart, logos, TMDb rating, certification and `external_ids` (IMDb, and TVDB as a cross-check). The image preference **MUST** be a setting, defaulting to TMDb then TVDB. _Source: design/metadata-and-subtitles.md §A4._
 
 **MET-016** (MUST) The TVDB client **MUST** authenticate with the project key and, when the administrator supplies one, the user's subscriber PIN (`/login {apikey, pin}`). The bearer token **MUST** be cached in the credential store and refreshed on 401. _Source: D3a; verification/metadata-services.md E1, F1._

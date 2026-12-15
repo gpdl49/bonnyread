@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -31,6 +32,8 @@ type workArgs struct {
 	MovieID    int    `json:"movieId"`
 	Target     string `json:"target"`
 	Owner      string `json:"owner"`
+	Requester  string `json:"requester,omitempty"`
+	Automatic  bool   `json:"automatic,omitempty"`
 	AfterJobID int64  `json:"afterJobId,omitempty"`
 }
 
@@ -187,7 +190,7 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetMovieID(id).Exec(ctx); err != nil {
 		return httpapi.Reply{}, err
 	}
-	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", MovieID: id, Target: searchID.String(), Owner: app.server.OwnerName}, 0); err != nil {
+	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", MovieID: id, Target: searchID.String(), Owner: app.server.OwnerName, Requester: httpapi.RequestMetaFrom(ctx).Principal.UserID}, 0); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(202, map[string]string{"searchId": searchID.String()})
@@ -211,14 +214,23 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if time.Since(search.CreatedAt) > time.Hour {
 		return httpapi.Reply{}, problem(422, "search_expired", "Start a new search before grabbing a release")
 	}
-	if search.State != "succeeded" {
+	releases := search.Releases
+	if id := managedResultIndexer(resultID); id != "" {
+		releases, err = managedSearchResults(ctx, tx.Catalog, search.ID, id)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+	} else if search.State != "succeeded" {
 		return httpapi.Reply{}, problem(409, "conflict", "Search results are unavailable")
 	}
-	index := slices.IndexFunc(search.Releases, func(release model.Release) bool { return release.ID == resultID })
+	index := slices.IndexFunc(releases, func(release model.Release) bool { return release.ID == resultID })
 	if index < 0 {
 		return httpapi.Reply{}, problem(404, "not_found", "Release not found")
 	}
-	candidate := search.Releases[index]
+	candidate := releases[index]
+	if candidate.Protocol == model.ProtocolTorrent {
+		return httpapi.Reply{}, problem(http.StatusConflict, "protocol_unsupported", "A torrent download client is required for this release.")
+	}
 	if !candidate.Accepted {
 		return httpapi.Reply{}, problem(422, "release_rejected", "The configured profile rejected this release")
 	}
@@ -470,7 +482,13 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 
 func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	if call.IndexerID != "" && call.IndexerID != IndexerID {
-		return httpapi.Reply{}, problem(404, "not_found", "Indexer not found")
+		exists, err := app.store.Catalog.Indexer.Query().Where(indexer.IDEQ(call.IndexerID)).Exist(ctx)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		if !exists {
+			return httpapi.Reply{}, problem(404, "not_found", "Indexer not found")
+		}
 	}
 	search, err := app.store.Catalog.Search.Get(ctx, call.SearchID)
 	if err != nil {
@@ -486,10 +504,25 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	if time.Since(search.CreatedAt) > time.Hour {
 		return httpapi.Reply{}, problem(422, "search_expired", "Search results have expired")
 	}
-	bodies := make([]map[string]any, 0, len(search.Releases))
-	for _, release := range search.Releases {
+	var releases []model.Release
+	if call.IndexerID != IndexerID {
+		releases, err = managedSearchResults(ctx, app.store.Catalog, call.SearchID, call.IndexerID)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+	}
+	if call.IndexerID == "" || call.IndexerID == IndexerID {
+		releases = append(releases, search.Releases...)
+	}
+	bodies := make([]map[string]any, 0, len(releases))
+	for _, release := range releases {
+		protocol := release.Protocol
+		if protocol == "" {
+			protocol = model.ProtocolUsenet
+		}
 		bodies = append(bodies, map[string]any{
-			"id": release.ID, "title": release.Title, "accepted": release.Accepted, "reasons": release.Reasons, "slot": Slot,
+			"id": release.ID, "title": release.Title, "accepted": release.Accepted, "reasons": release.Reasons,
+			"slot": Slot, "protocol": protocol,
 		})
 	}
 	return page(call, "search:"+call.SearchID+":"+call.IndexerID, bodies)

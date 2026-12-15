@@ -66,13 +66,14 @@ def main():
 
     manifest = json.loads((HERE / "sonarr-naming-manifest.json").read_text(encoding="utf-8"))
     pending = json.loads((HERE / "sonarr-naming-pending.json").read_text(encoding="utf-8"))
+    exceptions = json.loads((HERE / "sonarr-naming-exceptions.json").read_text(encoding="utf-8"))
     # Use the operating-system temp directory even when TMPDIR points into the
     # repository. git stores only the fetched objects, and gets removed first.
     output = Path(tempfile.mkdtemp(prefix="bonnyread-sonarr-naming-", dir="/tmp"))
     try:
         with tempfile.TemporaryDirectory(dir=output) as scratch:
             files = verified_sources(manifest, source_for(manifest["commit"], args.source), scratch)
-            result = extract(manifest, files, pending)
+            result = extract(manifest, files, pending, exceptions)
         path = output / "cases.json"
         path.write_text(json.dumps(result, ensure_ascii=False) + "\n", encoding="utf-8")
     except BaseException:

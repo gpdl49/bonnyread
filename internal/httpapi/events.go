@@ -203,6 +203,20 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 					continue
 				}
 			}
+			if event.Type == "search.indexer_completed" {
+				var body map[string]json.RawMessage
+				var userID string
+				if json.Unmarshal(event.Data, &body) != nil {
+					return nil
+				}
+				if target, ok := body["_userId"]; ok {
+					if json.Unmarshal(target, &userID) != nil || (userID != "" && userID != info.principal.UserID) {
+						continue
+					}
+					delete(body, "_userId")
+					event.Data, _ = json.Marshal(body)
+				}
+			}
 			var payload bytes.Buffer
 			if err := json.Compact(&payload, event.Data); err != nil {
 				return nil

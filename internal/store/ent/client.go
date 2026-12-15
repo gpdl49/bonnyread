@@ -25,6 +25,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
@@ -78,6 +84,18 @@ type Client struct {
 	ExtraFile *ExtraFileClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// Indexer is the client for interacting with the Indexer builders.
+	Indexer *IndexerClient
+	// IndexerDiscoveredRelease is the client for interacting with the IndexerDiscoveredRelease builders.
+	IndexerDiscoveredRelease *IndexerDiscoveredReleaseClient
+	// IndexerSchedule is the client for interacting with the IndexerSchedule builders.
+	IndexerSchedule *IndexerScheduleClient
+	// IndexerSearch is the client for interacting with the IndexerSearch builders.
+	IndexerSearch *IndexerSearchClient
+	// IndexerState is the client for interacting with the IndexerState builders.
+	IndexerState *IndexerStateClient
+	// IndexerUsage is the client for interacting with the IndexerUsage builders.
+	IndexerUsage *IndexerUsageClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
 	// LibraryGroup is the client for interacting with the LibraryGroup builders.
@@ -147,6 +165,12 @@ func (c *Client) init() {
 	c.ExternalID = NewExternalIDClient(c.config)
 	c.ExtraFile = NewExtraFileClient(c.config)
 	c.HealthIssue = NewHealthIssueClient(c.config)
+	c.Indexer = NewIndexerClient(c.config)
+	c.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(c.config)
+	c.IndexerSchedule = NewIndexerScheduleClient(c.config)
+	c.IndexerSearch = NewIndexerSearchClient(c.config)
+	c.IndexerState = NewIndexerStateClient(c.config)
+	c.IndexerUsage = NewIndexerUsageClient(c.config)
 	c.Item = NewItemClient(c.config)
 	c.LibraryGroup = NewLibraryGroupClient(c.config)
 	c.LibraryGroupMember = NewLibraryGroupMemberClient(c.config)
@@ -261,42 +285,48 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:                 ctx,
-		config:              cfg,
-		APIKey:              NewAPIKeyClient(cfg),
-		AltTitle:            NewAltTitleClient(cfg),
-		AuditEvent:          NewAuditEventClient(cfg),
-		Download:            NewDownloadClient(cfg),
-		Entity:              NewEntityClient(cfg),
-		EpisodeInfo:         NewEpisodeInfoClient(cfg),
-		Event:               NewEventClient(cfg),
-		ExternalID:          NewExternalIDClient(cfg),
-		ExtraFile:           NewExtraFileClient(cfg),
-		HealthIssue:         NewHealthIssueClient(cfg),
-		Item:                NewItemClient(cfg),
-		LibraryGroup:        NewLibraryGroupClient(cfg),
-		LibraryGroupMember:  NewLibraryGroupMemberClient(cfg),
-		LoginChallenge:      NewLoginChallengeClient(cfg),
-		LoginThrottle:       NewLoginThrottleClient(cfg),
-		MediaFile:           NewMediaFileClient(cfg),
-		Movie:               NewMovieClient(cfg),
-		NamingAssignment:    NewNamingAssignmentClient(cfg),
-		NamingScheme:        NewNamingSchemeClient(cfg),
-		Operation:           NewOperationClient(cfg),
-		RoleAssignment:      NewRoleAssignmentClient(cfg),
-		RootFolder:          NewRootFolderClient(cfg),
-		RootFolderBootstrap: NewRootFolderBootstrapClient(cfg),
-		Search:              NewSearchClient(cfg),
-		SeriesInfo:          NewSeriesInfoClient(cfg),
-		Server:              NewServerClient(cfg),
-		Session:             NewSessionClient(cfg),
-		SlotDefinition:      NewSlotDefinitionClient(cfg),
-		Subject:             NewSubjectClient(cfg),
-		Title:               NewTitleClient(cfg),
-		TitleSlot:           NewTitleSlotClient(cfg),
-		TotpRecoveryCode:    NewTotpRecoveryCodeClient(cfg),
-		TotpSecret:          NewTotpSecretClient(cfg),
-		User:                NewUserClient(cfg),
+		ctx:                      ctx,
+		config:                   cfg,
+		APIKey:                   NewAPIKeyClient(cfg),
+		AltTitle:                 NewAltTitleClient(cfg),
+		AuditEvent:               NewAuditEventClient(cfg),
+		Download:                 NewDownloadClient(cfg),
+		Entity:                   NewEntityClient(cfg),
+		EpisodeInfo:              NewEpisodeInfoClient(cfg),
+		Event:                    NewEventClient(cfg),
+		ExternalID:               NewExternalIDClient(cfg),
+		ExtraFile:                NewExtraFileClient(cfg),
+		HealthIssue:              NewHealthIssueClient(cfg),
+		Indexer:                  NewIndexerClient(cfg),
+		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
+		IndexerSchedule:          NewIndexerScheduleClient(cfg),
+		IndexerSearch:            NewIndexerSearchClient(cfg),
+		IndexerState:             NewIndexerStateClient(cfg),
+		IndexerUsage:             NewIndexerUsageClient(cfg),
+		Item:                     NewItemClient(cfg),
+		LibraryGroup:             NewLibraryGroupClient(cfg),
+		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
+		LoginChallenge:           NewLoginChallengeClient(cfg),
+		LoginThrottle:            NewLoginThrottleClient(cfg),
+		MediaFile:                NewMediaFileClient(cfg),
+		Movie:                    NewMovieClient(cfg),
+		NamingAssignment:         NewNamingAssignmentClient(cfg),
+		NamingScheme:             NewNamingSchemeClient(cfg),
+		Operation:                NewOperationClient(cfg),
+		RoleAssignment:           NewRoleAssignmentClient(cfg),
+		RootFolder:               NewRootFolderClient(cfg),
+		RootFolderBootstrap:      NewRootFolderBootstrapClient(cfg),
+		Search:                   NewSearchClient(cfg),
+		SeriesInfo:               NewSeriesInfoClient(cfg),
+		Server:                   NewServerClient(cfg),
+		Session:                  NewSessionClient(cfg),
+		SlotDefinition:           NewSlotDefinitionClient(cfg),
+		Subject:                  NewSubjectClient(cfg),
+		Title:                    NewTitleClient(cfg),
+		TitleSlot:                NewTitleSlotClient(cfg),
+		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
+		TotpSecret:               NewTotpSecretClient(cfg),
+		User:                     NewUserClient(cfg),
 	}, nil
 }
 
@@ -314,42 +344,48 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:                 ctx,
-		config:              cfg,
-		APIKey:              NewAPIKeyClient(cfg),
-		AltTitle:            NewAltTitleClient(cfg),
-		AuditEvent:          NewAuditEventClient(cfg),
-		Download:            NewDownloadClient(cfg),
-		Entity:              NewEntityClient(cfg),
-		EpisodeInfo:         NewEpisodeInfoClient(cfg),
-		Event:               NewEventClient(cfg),
-		ExternalID:          NewExternalIDClient(cfg),
-		ExtraFile:           NewExtraFileClient(cfg),
-		HealthIssue:         NewHealthIssueClient(cfg),
-		Item:                NewItemClient(cfg),
-		LibraryGroup:        NewLibraryGroupClient(cfg),
-		LibraryGroupMember:  NewLibraryGroupMemberClient(cfg),
-		LoginChallenge:      NewLoginChallengeClient(cfg),
-		LoginThrottle:       NewLoginThrottleClient(cfg),
-		MediaFile:           NewMediaFileClient(cfg),
-		Movie:               NewMovieClient(cfg),
-		NamingAssignment:    NewNamingAssignmentClient(cfg),
-		NamingScheme:        NewNamingSchemeClient(cfg),
-		Operation:           NewOperationClient(cfg),
-		RoleAssignment:      NewRoleAssignmentClient(cfg),
-		RootFolder:          NewRootFolderClient(cfg),
-		RootFolderBootstrap: NewRootFolderBootstrapClient(cfg),
-		Search:              NewSearchClient(cfg),
-		SeriesInfo:          NewSeriesInfoClient(cfg),
-		Server:              NewServerClient(cfg),
-		Session:             NewSessionClient(cfg),
-		SlotDefinition:      NewSlotDefinitionClient(cfg),
-		Subject:             NewSubjectClient(cfg),
-		Title:               NewTitleClient(cfg),
-		TitleSlot:           NewTitleSlotClient(cfg),
-		TotpRecoveryCode:    NewTotpRecoveryCodeClient(cfg),
-		TotpSecret:          NewTotpSecretClient(cfg),
-		User:                NewUserClient(cfg),
+		ctx:                      ctx,
+		config:                   cfg,
+		APIKey:                   NewAPIKeyClient(cfg),
+		AltTitle:                 NewAltTitleClient(cfg),
+		AuditEvent:               NewAuditEventClient(cfg),
+		Download:                 NewDownloadClient(cfg),
+		Entity:                   NewEntityClient(cfg),
+		EpisodeInfo:              NewEpisodeInfoClient(cfg),
+		Event:                    NewEventClient(cfg),
+		ExternalID:               NewExternalIDClient(cfg),
+		ExtraFile:                NewExtraFileClient(cfg),
+		HealthIssue:              NewHealthIssueClient(cfg),
+		Indexer:                  NewIndexerClient(cfg),
+		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
+		IndexerSchedule:          NewIndexerScheduleClient(cfg),
+		IndexerSearch:            NewIndexerSearchClient(cfg),
+		IndexerState:             NewIndexerStateClient(cfg),
+		IndexerUsage:             NewIndexerUsageClient(cfg),
+		Item:                     NewItemClient(cfg),
+		LibraryGroup:             NewLibraryGroupClient(cfg),
+		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
+		LoginChallenge:           NewLoginChallengeClient(cfg),
+		LoginThrottle:            NewLoginThrottleClient(cfg),
+		MediaFile:                NewMediaFileClient(cfg),
+		Movie:                    NewMovieClient(cfg),
+		NamingAssignment:         NewNamingAssignmentClient(cfg),
+		NamingScheme:             NewNamingSchemeClient(cfg),
+		Operation:                NewOperationClient(cfg),
+		RoleAssignment:           NewRoleAssignmentClient(cfg),
+		RootFolder:               NewRootFolderClient(cfg),
+		RootFolderBootstrap:      NewRootFolderBootstrapClient(cfg),
+		Search:                   NewSearchClient(cfg),
+		SeriesInfo:               NewSeriesInfoClient(cfg),
+		Server:                   NewServerClient(cfg),
+		Session:                  NewSessionClient(cfg),
+		SlotDefinition:           NewSlotDefinitionClient(cfg),
+		Subject:                  NewSubjectClient(cfg),
+		Title:                    NewTitleClient(cfg),
+		TitleSlot:                NewTitleSlotClient(cfg),
+		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
+		TotpSecret:               NewTotpSecretClient(cfg),
+		User:                     NewUserClient(cfg),
 	}, nil
 }
 
@@ -380,12 +416,13 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Download, c.Entity, c.EpisodeInfo,
-		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Item, c.LibraryGroup,
-		c.LibraryGroupMember, c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie,
-		c.NamingAssignment, c.NamingScheme, c.Operation, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.Subject, c.Title, c.TitleSlot,
-		c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
+		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
+		c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember, c.LoginChallenge,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
+		c.Operation, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.Subject, c.Title,
+		c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -396,12 +433,13 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Download, c.Entity, c.EpisodeInfo,
-		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Item, c.LibraryGroup,
-		c.LibraryGroupMember, c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie,
-		c.NamingAssignment, c.NamingScheme, c.Operation, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.Subject, c.Title, c.TitleSlot,
-		c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
+		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
+		c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember, c.LoginChallenge,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
+		c.Operation, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.Subject, c.Title,
+		c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -430,6 +468,18 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ExtraFile.mutate(ctx, m)
 	case *HealthIssueMutation:
 		return c.HealthIssue.mutate(ctx, m)
+	case *IndexerMutation:
+		return c.Indexer.mutate(ctx, m)
+	case *IndexerDiscoveredReleaseMutation:
+		return c.IndexerDiscoveredRelease.mutate(ctx, m)
+	case *IndexerScheduleMutation:
+		return c.IndexerSchedule.mutate(ctx, m)
+	case *IndexerSearchMutation:
+		return c.IndexerSearch.mutate(ctx, m)
+	case *IndexerStateMutation:
+		return c.IndexerState.mutate(ctx, m)
+	case *IndexerUsageMutation:
+		return c.IndexerUsage.mutate(ctx, m)
 	case *ItemMutation:
 		return c.Item.mutate(ctx, m)
 	case *LibraryGroupMutation:
@@ -1954,6 +2004,964 @@ func (c *HealthIssueClient) mutate(ctx context.Context, m *HealthIssueMutation) 
 		return (&HealthIssueDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown HealthIssue mutation op: %q", m.Op())
+	}
+}
+
+// IndexerClient is a client for the Indexer schema.
+type IndexerClient struct {
+	config
+}
+
+// NewIndexerClient returns a client for the Indexer from the given config.
+func NewIndexerClient(c config) *IndexerClient {
+	return &IndexerClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `indexer.Hooks(f(g(h())))`.
+func (c *IndexerClient) Use(hooks ...Hook) {
+	c.hooks.Indexer = append(c.hooks.Indexer, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `indexer.Intercept(f(g(h())))`.
+func (c *IndexerClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Indexer = append(c.inters.Indexer, interceptors...)
+}
+
+// Create returns a builder for creating a Indexer entity.
+func (c *IndexerClient) Create() *IndexerCreate {
+	mutation := newIndexerMutation(c.config, OpCreate)
+	return &IndexerCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Indexer entities.
+func (c *IndexerClient) CreateBulk(builders ...*IndexerCreate) *IndexerCreateBulk {
+	return &IndexerCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IndexerClient) MapCreateBulk(slice any, setFunc func(*IndexerCreate, int)) *IndexerCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IndexerCreateBulk{err: fmt.Errorf("calling to IndexerClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IndexerCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IndexerCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Indexer.
+func (c *IndexerClient) Update() *IndexerUpdate {
+	mutation := newIndexerMutation(c.config, OpUpdate)
+	return &IndexerUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IndexerClient) UpdateOne(_m *Indexer) *IndexerUpdateOne {
+	mutation := newIndexerMutation(c.config, OpUpdateOne, withIndexer(_m))
+	return &IndexerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IndexerClient) UpdateOneID(id string) *IndexerUpdateOne {
+	mutation := newIndexerMutation(c.config, OpUpdateOne, withIndexerID(id))
+	return &IndexerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Indexer.
+func (c *IndexerClient) Delete() *IndexerDelete {
+	mutation := newIndexerMutation(c.config, OpDelete)
+	return &IndexerDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IndexerClient) DeleteOne(_m *Indexer) *IndexerDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IndexerClient) DeleteOneID(id string) *IndexerDeleteOne {
+	builder := c.Delete().Where(indexer.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IndexerDeleteOne{builder}
+}
+
+// Query returns a query builder for Indexer.
+func (c *IndexerClient) Query() *IndexerQuery {
+	return &IndexerQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIndexer},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Indexer entity by its id.
+func (c *IndexerClient) Get(ctx context.Context, id string) (*Indexer, error) {
+	return c.Query().Where(indexer.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IndexerClient) GetX(ctx context.Context, id string) *Indexer {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryState queries the state edge of a Indexer.
+func (c *IndexerClient) QueryState(_m *Indexer) *IndexerStateQuery {
+	query := (&IndexerStateClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, id),
+			sqlgraph.To(indexerstate.Table, indexerstate.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, indexer.StateTable, indexer.StateColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySchedule queries the schedule edge of a Indexer.
+func (c *IndexerClient) QuerySchedule(_m *Indexer) *IndexerScheduleQuery {
+	query := (&IndexerScheduleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, id),
+			sqlgraph.To(indexerschedule.Table, indexerschedule.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, indexer.ScheduleTable, indexer.ScheduleColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUsage queries the usage edge of a Indexer.
+func (c *IndexerClient) QueryUsage(_m *Indexer) *IndexerUsageQuery {
+	query := (&IndexerUsageClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, id),
+			sqlgraph.To(indexerusage.Table, indexerusage.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, indexer.UsageTable, indexer.UsageColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryReleases queries the releases edge of a Indexer.
+func (c *IndexerClient) QueryReleases(_m *Indexer) *IndexerDiscoveredReleaseQuery {
+	query := (&IndexerDiscoveredReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, id),
+			sqlgraph.To(indexerdiscoveredrelease.Table, indexerdiscoveredrelease.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, indexer.ReleasesTable, indexer.ReleasesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySearches queries the searches edge of a Indexer.
+func (c *IndexerClient) QuerySearches(_m *Indexer) *IndexerSearchQuery {
+	query := (&IndexerSearchClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, id),
+			sqlgraph.To(indexersearch.Table, indexersearch.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, indexer.SearchesTable, indexer.SearchesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IndexerClient) Hooks() []Hook {
+	return c.hooks.Indexer
+}
+
+// Interceptors returns the client interceptors.
+func (c *IndexerClient) Interceptors() []Interceptor {
+	return c.inters.Indexer
+}
+
+func (c *IndexerClient) mutate(ctx context.Context, m *IndexerMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IndexerCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IndexerUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IndexerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IndexerDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Indexer mutation op: %q", m.Op())
+	}
+}
+
+// IndexerDiscoveredReleaseClient is a client for the IndexerDiscoveredRelease schema.
+type IndexerDiscoveredReleaseClient struct {
+	config
+}
+
+// NewIndexerDiscoveredReleaseClient returns a client for the IndexerDiscoveredRelease from the given config.
+func NewIndexerDiscoveredReleaseClient(c config) *IndexerDiscoveredReleaseClient {
+	return &IndexerDiscoveredReleaseClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `indexerdiscoveredrelease.Hooks(f(g(h())))`.
+func (c *IndexerDiscoveredReleaseClient) Use(hooks ...Hook) {
+	c.hooks.IndexerDiscoveredRelease = append(c.hooks.IndexerDiscoveredRelease, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `indexerdiscoveredrelease.Intercept(f(g(h())))`.
+func (c *IndexerDiscoveredReleaseClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IndexerDiscoveredRelease = append(c.inters.IndexerDiscoveredRelease, interceptors...)
+}
+
+// Create returns a builder for creating a IndexerDiscoveredRelease entity.
+func (c *IndexerDiscoveredReleaseClient) Create() *IndexerDiscoveredReleaseCreate {
+	mutation := newIndexerDiscoveredReleaseMutation(c.config, OpCreate)
+	return &IndexerDiscoveredReleaseCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IndexerDiscoveredRelease entities.
+func (c *IndexerDiscoveredReleaseClient) CreateBulk(builders ...*IndexerDiscoveredReleaseCreate) *IndexerDiscoveredReleaseCreateBulk {
+	return &IndexerDiscoveredReleaseCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IndexerDiscoveredReleaseClient) MapCreateBulk(slice any, setFunc func(*IndexerDiscoveredReleaseCreate, int)) *IndexerDiscoveredReleaseCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IndexerDiscoveredReleaseCreateBulk{err: fmt.Errorf("calling to IndexerDiscoveredReleaseClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IndexerDiscoveredReleaseCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IndexerDiscoveredReleaseCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IndexerDiscoveredRelease.
+func (c *IndexerDiscoveredReleaseClient) Update() *IndexerDiscoveredReleaseUpdate {
+	mutation := newIndexerDiscoveredReleaseMutation(c.config, OpUpdate)
+	return &IndexerDiscoveredReleaseUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IndexerDiscoveredReleaseClient) UpdateOne(_m *IndexerDiscoveredRelease) *IndexerDiscoveredReleaseUpdateOne {
+	mutation := newIndexerDiscoveredReleaseMutation(c.config, OpUpdateOne, withIndexerDiscoveredRelease(_m))
+	return &IndexerDiscoveredReleaseUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IndexerDiscoveredReleaseClient) UpdateOneID(id int) *IndexerDiscoveredReleaseUpdateOne {
+	mutation := newIndexerDiscoveredReleaseMutation(c.config, OpUpdateOne, withIndexerDiscoveredReleaseID(id))
+	return &IndexerDiscoveredReleaseUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IndexerDiscoveredRelease.
+func (c *IndexerDiscoveredReleaseClient) Delete() *IndexerDiscoveredReleaseDelete {
+	mutation := newIndexerDiscoveredReleaseMutation(c.config, OpDelete)
+	return &IndexerDiscoveredReleaseDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IndexerDiscoveredReleaseClient) DeleteOne(_m *IndexerDiscoveredRelease) *IndexerDiscoveredReleaseDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IndexerDiscoveredReleaseClient) DeleteOneID(id int) *IndexerDiscoveredReleaseDeleteOne {
+	builder := c.Delete().Where(indexerdiscoveredrelease.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IndexerDiscoveredReleaseDeleteOne{builder}
+}
+
+// Query returns a query builder for IndexerDiscoveredRelease.
+func (c *IndexerDiscoveredReleaseClient) Query() *IndexerDiscoveredReleaseQuery {
+	return &IndexerDiscoveredReleaseQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIndexerDiscoveredRelease},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IndexerDiscoveredRelease entity by its id.
+func (c *IndexerDiscoveredReleaseClient) Get(ctx context.Context, id int) (*IndexerDiscoveredRelease, error) {
+	return c.Query().Where(indexerdiscoveredrelease.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IndexerDiscoveredReleaseClient) GetX(ctx context.Context, id int) *IndexerDiscoveredRelease {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryIndexer queries the indexer edge of a IndexerDiscoveredRelease.
+func (c *IndexerDiscoveredReleaseClient) QueryIndexer(_m *IndexerDiscoveredRelease) *IndexerQuery {
+	query := (&IndexerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexerdiscoveredrelease.Table, indexerdiscoveredrelease.FieldID, id),
+			sqlgraph.To(indexer.Table, indexer.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, indexerdiscoveredrelease.IndexerTable, indexerdiscoveredrelease.IndexerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IndexerDiscoveredReleaseClient) Hooks() []Hook {
+	return c.hooks.IndexerDiscoveredRelease
+}
+
+// Interceptors returns the client interceptors.
+func (c *IndexerDiscoveredReleaseClient) Interceptors() []Interceptor {
+	return c.inters.IndexerDiscoveredRelease
+}
+
+func (c *IndexerDiscoveredReleaseClient) mutate(ctx context.Context, m *IndexerDiscoveredReleaseMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IndexerDiscoveredReleaseCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IndexerDiscoveredReleaseUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IndexerDiscoveredReleaseUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IndexerDiscoveredReleaseDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IndexerDiscoveredRelease mutation op: %q", m.Op())
+	}
+}
+
+// IndexerScheduleClient is a client for the IndexerSchedule schema.
+type IndexerScheduleClient struct {
+	config
+}
+
+// NewIndexerScheduleClient returns a client for the IndexerSchedule from the given config.
+func NewIndexerScheduleClient(c config) *IndexerScheduleClient {
+	return &IndexerScheduleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `indexerschedule.Hooks(f(g(h())))`.
+func (c *IndexerScheduleClient) Use(hooks ...Hook) {
+	c.hooks.IndexerSchedule = append(c.hooks.IndexerSchedule, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `indexerschedule.Intercept(f(g(h())))`.
+func (c *IndexerScheduleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IndexerSchedule = append(c.inters.IndexerSchedule, interceptors...)
+}
+
+// Create returns a builder for creating a IndexerSchedule entity.
+func (c *IndexerScheduleClient) Create() *IndexerScheduleCreate {
+	mutation := newIndexerScheduleMutation(c.config, OpCreate)
+	return &IndexerScheduleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IndexerSchedule entities.
+func (c *IndexerScheduleClient) CreateBulk(builders ...*IndexerScheduleCreate) *IndexerScheduleCreateBulk {
+	return &IndexerScheduleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IndexerScheduleClient) MapCreateBulk(slice any, setFunc func(*IndexerScheduleCreate, int)) *IndexerScheduleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IndexerScheduleCreateBulk{err: fmt.Errorf("calling to IndexerScheduleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IndexerScheduleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IndexerScheduleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IndexerSchedule.
+func (c *IndexerScheduleClient) Update() *IndexerScheduleUpdate {
+	mutation := newIndexerScheduleMutation(c.config, OpUpdate)
+	return &IndexerScheduleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IndexerScheduleClient) UpdateOne(_m *IndexerSchedule) *IndexerScheduleUpdateOne {
+	mutation := newIndexerScheduleMutation(c.config, OpUpdateOne, withIndexerSchedule(_m))
+	return &IndexerScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IndexerScheduleClient) UpdateOneID(id int) *IndexerScheduleUpdateOne {
+	mutation := newIndexerScheduleMutation(c.config, OpUpdateOne, withIndexerScheduleID(id))
+	return &IndexerScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IndexerSchedule.
+func (c *IndexerScheduleClient) Delete() *IndexerScheduleDelete {
+	mutation := newIndexerScheduleMutation(c.config, OpDelete)
+	return &IndexerScheduleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IndexerScheduleClient) DeleteOne(_m *IndexerSchedule) *IndexerScheduleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IndexerScheduleClient) DeleteOneID(id int) *IndexerScheduleDeleteOne {
+	builder := c.Delete().Where(indexerschedule.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IndexerScheduleDeleteOne{builder}
+}
+
+// Query returns a query builder for IndexerSchedule.
+func (c *IndexerScheduleClient) Query() *IndexerScheduleQuery {
+	return &IndexerScheduleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIndexerSchedule},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IndexerSchedule entity by its id.
+func (c *IndexerScheduleClient) Get(ctx context.Context, id int) (*IndexerSchedule, error) {
+	return c.Query().Where(indexerschedule.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IndexerScheduleClient) GetX(ctx context.Context, id int) *IndexerSchedule {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryIndexer queries the indexer edge of a IndexerSchedule.
+func (c *IndexerScheduleClient) QueryIndexer(_m *IndexerSchedule) *IndexerQuery {
+	query := (&IndexerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexerschedule.Table, indexerschedule.FieldID, id),
+			sqlgraph.To(indexer.Table, indexer.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, indexerschedule.IndexerTable, indexerschedule.IndexerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IndexerScheduleClient) Hooks() []Hook {
+	return c.hooks.IndexerSchedule
+}
+
+// Interceptors returns the client interceptors.
+func (c *IndexerScheduleClient) Interceptors() []Interceptor {
+	return c.inters.IndexerSchedule
+}
+
+func (c *IndexerScheduleClient) mutate(ctx context.Context, m *IndexerScheduleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IndexerScheduleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IndexerScheduleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IndexerScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IndexerScheduleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IndexerSchedule mutation op: %q", m.Op())
+	}
+}
+
+// IndexerSearchClient is a client for the IndexerSearch schema.
+type IndexerSearchClient struct {
+	config
+}
+
+// NewIndexerSearchClient returns a client for the IndexerSearch from the given config.
+func NewIndexerSearchClient(c config) *IndexerSearchClient {
+	return &IndexerSearchClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `indexersearch.Hooks(f(g(h())))`.
+func (c *IndexerSearchClient) Use(hooks ...Hook) {
+	c.hooks.IndexerSearch = append(c.hooks.IndexerSearch, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `indexersearch.Intercept(f(g(h())))`.
+func (c *IndexerSearchClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IndexerSearch = append(c.inters.IndexerSearch, interceptors...)
+}
+
+// Create returns a builder for creating a IndexerSearch entity.
+func (c *IndexerSearchClient) Create() *IndexerSearchCreate {
+	mutation := newIndexerSearchMutation(c.config, OpCreate)
+	return &IndexerSearchCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IndexerSearch entities.
+func (c *IndexerSearchClient) CreateBulk(builders ...*IndexerSearchCreate) *IndexerSearchCreateBulk {
+	return &IndexerSearchCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IndexerSearchClient) MapCreateBulk(slice any, setFunc func(*IndexerSearchCreate, int)) *IndexerSearchCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IndexerSearchCreateBulk{err: fmt.Errorf("calling to IndexerSearchClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IndexerSearchCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IndexerSearchCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IndexerSearch.
+func (c *IndexerSearchClient) Update() *IndexerSearchUpdate {
+	mutation := newIndexerSearchMutation(c.config, OpUpdate)
+	return &IndexerSearchUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IndexerSearchClient) UpdateOne(_m *IndexerSearch) *IndexerSearchUpdateOne {
+	mutation := newIndexerSearchMutation(c.config, OpUpdateOne, withIndexerSearch(_m))
+	return &IndexerSearchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IndexerSearchClient) UpdateOneID(id int) *IndexerSearchUpdateOne {
+	mutation := newIndexerSearchMutation(c.config, OpUpdateOne, withIndexerSearchID(id))
+	return &IndexerSearchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IndexerSearch.
+func (c *IndexerSearchClient) Delete() *IndexerSearchDelete {
+	mutation := newIndexerSearchMutation(c.config, OpDelete)
+	return &IndexerSearchDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IndexerSearchClient) DeleteOne(_m *IndexerSearch) *IndexerSearchDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IndexerSearchClient) DeleteOneID(id int) *IndexerSearchDeleteOne {
+	builder := c.Delete().Where(indexersearch.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IndexerSearchDeleteOne{builder}
+}
+
+// Query returns a query builder for IndexerSearch.
+func (c *IndexerSearchClient) Query() *IndexerSearchQuery {
+	return &IndexerSearchQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIndexerSearch},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IndexerSearch entity by its id.
+func (c *IndexerSearchClient) Get(ctx context.Context, id int) (*IndexerSearch, error) {
+	return c.Query().Where(indexersearch.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IndexerSearchClient) GetX(ctx context.Context, id int) *IndexerSearch {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryIndexer queries the indexer edge of a IndexerSearch.
+func (c *IndexerSearchClient) QueryIndexer(_m *IndexerSearch) *IndexerQuery {
+	query := (&IndexerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexersearch.Table, indexersearch.FieldID, id),
+			sqlgraph.To(indexer.Table, indexer.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, indexersearch.IndexerTable, indexersearch.IndexerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IndexerSearchClient) Hooks() []Hook {
+	return c.hooks.IndexerSearch
+}
+
+// Interceptors returns the client interceptors.
+func (c *IndexerSearchClient) Interceptors() []Interceptor {
+	return c.inters.IndexerSearch
+}
+
+func (c *IndexerSearchClient) mutate(ctx context.Context, m *IndexerSearchMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IndexerSearchCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IndexerSearchUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IndexerSearchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IndexerSearchDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IndexerSearch mutation op: %q", m.Op())
+	}
+}
+
+// IndexerStateClient is a client for the IndexerState schema.
+type IndexerStateClient struct {
+	config
+}
+
+// NewIndexerStateClient returns a client for the IndexerState from the given config.
+func NewIndexerStateClient(c config) *IndexerStateClient {
+	return &IndexerStateClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `indexerstate.Hooks(f(g(h())))`.
+func (c *IndexerStateClient) Use(hooks ...Hook) {
+	c.hooks.IndexerState = append(c.hooks.IndexerState, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `indexerstate.Intercept(f(g(h())))`.
+func (c *IndexerStateClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IndexerState = append(c.inters.IndexerState, interceptors...)
+}
+
+// Create returns a builder for creating a IndexerState entity.
+func (c *IndexerStateClient) Create() *IndexerStateCreate {
+	mutation := newIndexerStateMutation(c.config, OpCreate)
+	return &IndexerStateCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IndexerState entities.
+func (c *IndexerStateClient) CreateBulk(builders ...*IndexerStateCreate) *IndexerStateCreateBulk {
+	return &IndexerStateCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IndexerStateClient) MapCreateBulk(slice any, setFunc func(*IndexerStateCreate, int)) *IndexerStateCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IndexerStateCreateBulk{err: fmt.Errorf("calling to IndexerStateClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IndexerStateCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IndexerStateCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IndexerState.
+func (c *IndexerStateClient) Update() *IndexerStateUpdate {
+	mutation := newIndexerStateMutation(c.config, OpUpdate)
+	return &IndexerStateUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IndexerStateClient) UpdateOne(_m *IndexerState) *IndexerStateUpdateOne {
+	mutation := newIndexerStateMutation(c.config, OpUpdateOne, withIndexerState(_m))
+	return &IndexerStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IndexerStateClient) UpdateOneID(id int) *IndexerStateUpdateOne {
+	mutation := newIndexerStateMutation(c.config, OpUpdateOne, withIndexerStateID(id))
+	return &IndexerStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IndexerState.
+func (c *IndexerStateClient) Delete() *IndexerStateDelete {
+	mutation := newIndexerStateMutation(c.config, OpDelete)
+	return &IndexerStateDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IndexerStateClient) DeleteOne(_m *IndexerState) *IndexerStateDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IndexerStateClient) DeleteOneID(id int) *IndexerStateDeleteOne {
+	builder := c.Delete().Where(indexerstate.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IndexerStateDeleteOne{builder}
+}
+
+// Query returns a query builder for IndexerState.
+func (c *IndexerStateClient) Query() *IndexerStateQuery {
+	return &IndexerStateQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIndexerState},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IndexerState entity by its id.
+func (c *IndexerStateClient) Get(ctx context.Context, id int) (*IndexerState, error) {
+	return c.Query().Where(indexerstate.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IndexerStateClient) GetX(ctx context.Context, id int) *IndexerState {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryIndexer queries the indexer edge of a IndexerState.
+func (c *IndexerStateClient) QueryIndexer(_m *IndexerState) *IndexerQuery {
+	query := (&IndexerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexerstate.Table, indexerstate.FieldID, id),
+			sqlgraph.To(indexer.Table, indexer.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, indexerstate.IndexerTable, indexerstate.IndexerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IndexerStateClient) Hooks() []Hook {
+	return c.hooks.IndexerState
+}
+
+// Interceptors returns the client interceptors.
+func (c *IndexerStateClient) Interceptors() []Interceptor {
+	return c.inters.IndexerState
+}
+
+func (c *IndexerStateClient) mutate(ctx context.Context, m *IndexerStateMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IndexerStateCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IndexerStateUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IndexerStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IndexerStateDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IndexerState mutation op: %q", m.Op())
+	}
+}
+
+// IndexerUsageClient is a client for the IndexerUsage schema.
+type IndexerUsageClient struct {
+	config
+}
+
+// NewIndexerUsageClient returns a client for the IndexerUsage from the given config.
+func NewIndexerUsageClient(c config) *IndexerUsageClient {
+	return &IndexerUsageClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `indexerusage.Hooks(f(g(h())))`.
+func (c *IndexerUsageClient) Use(hooks ...Hook) {
+	c.hooks.IndexerUsage = append(c.hooks.IndexerUsage, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `indexerusage.Intercept(f(g(h())))`.
+func (c *IndexerUsageClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IndexerUsage = append(c.inters.IndexerUsage, interceptors...)
+}
+
+// Create returns a builder for creating a IndexerUsage entity.
+func (c *IndexerUsageClient) Create() *IndexerUsageCreate {
+	mutation := newIndexerUsageMutation(c.config, OpCreate)
+	return &IndexerUsageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IndexerUsage entities.
+func (c *IndexerUsageClient) CreateBulk(builders ...*IndexerUsageCreate) *IndexerUsageCreateBulk {
+	return &IndexerUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IndexerUsageClient) MapCreateBulk(slice any, setFunc func(*IndexerUsageCreate, int)) *IndexerUsageCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IndexerUsageCreateBulk{err: fmt.Errorf("calling to IndexerUsageClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IndexerUsageCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IndexerUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IndexerUsage.
+func (c *IndexerUsageClient) Update() *IndexerUsageUpdate {
+	mutation := newIndexerUsageMutation(c.config, OpUpdate)
+	return &IndexerUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IndexerUsageClient) UpdateOne(_m *IndexerUsage) *IndexerUsageUpdateOne {
+	mutation := newIndexerUsageMutation(c.config, OpUpdateOne, withIndexerUsage(_m))
+	return &IndexerUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IndexerUsageClient) UpdateOneID(id int) *IndexerUsageUpdateOne {
+	mutation := newIndexerUsageMutation(c.config, OpUpdateOne, withIndexerUsageID(id))
+	return &IndexerUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IndexerUsage.
+func (c *IndexerUsageClient) Delete() *IndexerUsageDelete {
+	mutation := newIndexerUsageMutation(c.config, OpDelete)
+	return &IndexerUsageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IndexerUsageClient) DeleteOne(_m *IndexerUsage) *IndexerUsageDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IndexerUsageClient) DeleteOneID(id int) *IndexerUsageDeleteOne {
+	builder := c.Delete().Where(indexerusage.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IndexerUsageDeleteOne{builder}
+}
+
+// Query returns a query builder for IndexerUsage.
+func (c *IndexerUsageClient) Query() *IndexerUsageQuery {
+	return &IndexerUsageQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIndexerUsage},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IndexerUsage entity by its id.
+func (c *IndexerUsageClient) Get(ctx context.Context, id int) (*IndexerUsage, error) {
+	return c.Query().Where(indexerusage.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IndexerUsageClient) GetX(ctx context.Context, id int) *IndexerUsage {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryIndexer queries the indexer edge of a IndexerUsage.
+func (c *IndexerUsageClient) QueryIndexer(_m *IndexerUsage) *IndexerQuery {
+	query := (&IndexerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexerusage.Table, indexerusage.FieldID, id),
+			sqlgraph.To(indexer.Table, indexer.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, indexerusage.IndexerTable, indexerusage.IndexerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IndexerUsageClient) Hooks() []Hook {
+	return c.hooks.IndexerUsage
+}
+
+// Interceptors returns the client interceptors.
+func (c *IndexerUsageClient) Interceptors() []Interceptor {
+	return c.inters.IndexerUsage
+}
+
+func (c *IndexerUsageClient) mutate(ctx context.Context, m *IndexerUsageMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IndexerUsageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IndexerUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IndexerUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IndexerUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IndexerUsage mutation op: %q", m.Op())
 	}
 }
 
@@ -5345,19 +6353,21 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 type (
 	hooks struct {
 		APIKey, AltTitle, AuditEvent, Download, Entity, EpisodeInfo, Event, ExternalID,
-		ExtraFile, HealthIssue, Item, LibraryGroup, LibraryGroupMember, LoginChallenge,
-		LoginThrottle, MediaFile, Movie, NamingAssignment, NamingScheme, Operation,
-		RoleAssignment, RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server,
-		Session, SlotDefinition, Subject, Title, TitleSlot, TotpRecoveryCode,
-		TotpSecret, User []ent.Hook
+		ExtraFile, HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
+		IndexerSearch, IndexerState, IndexerUsage, Item, LibraryGroup,
+		LibraryGroupMember, LoginChallenge, LoginThrottle, MediaFile, Movie,
+		NamingAssignment, NamingScheme, Operation, RoleAssignment, RootFolder,
+		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
+		Subject, Title, TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Download, Entity, EpisodeInfo, Event, ExternalID,
-		ExtraFile, HealthIssue, Item, LibraryGroup, LibraryGroupMember, LoginChallenge,
-		LoginThrottle, MediaFile, Movie, NamingAssignment, NamingScheme, Operation,
-		RoleAssignment, RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server,
-		Session, SlotDefinition, Subject, Title, TitleSlot, TotpRecoveryCode,
-		TotpSecret, User []ent.Interceptor
+		ExtraFile, HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
+		IndexerSearch, IndexerState, IndexerUsage, Item, LibraryGroup,
+		LibraryGroupMember, LoginChallenge, LoginThrottle, MediaFile, Movie,
+		NamingAssignment, NamingScheme, Operation, RoleAssignment, RootFolder,
+		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
+		Subject, Title, TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Interceptor
 	}
 )
 

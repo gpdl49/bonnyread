@@ -1,4 +1,4 @@
-// Package acquisition talks to the controlled metadata and Newznab provider.
+// Package acquisition queries release providers and evaluates movie releases.
 package acquisition
 
 import (
@@ -82,14 +82,22 @@ func (client *Client) CatalogMovie(ctx context.Context) (Movie, error) {
 
 var ErrNotFound = errors.New("fixture metadata ID not found")
 
-func (client *Client) Search(ctx context.Context, movie Movie) ([]model.Release, error) {
+func (client *Client) MovieProfile(ctx context.Context) (Profile, error) {
 	profileData, err := client.get(ctx, client.base.JoinPath("profiles", "movies"))
 	if err != nil {
-		return nil, err
+		return Profile{}, err
 	}
 	var profile Profile
 	if err := json.Unmarshal(profileData, &profile); err != nil || profile.Name == "" || len(profile.AllowedResolutions) == 0 || len(profile.AllowedSources) == 0 {
-		return nil, errors.New("invalid fixture release profile")
+		return Profile{}, errors.New("invalid fixture release profile")
+	}
+	return profile, nil
+}
+
+func (client *Client) Search(ctx context.Context, movie Movie) ([]model.Release, error) {
+	profile, err := client.MovieProfile(ctx)
+	if err != nil {
+		return nil, err
 	}
 	path := client.base.JoinPath("api")
 	path.RawQuery = url.Values{"t": {"movie"}, "q": {movie.Title}, "year": {strconv.Itoa(movie.Year)}, "apikey": {client.key}}.Encode()
@@ -128,7 +136,7 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]model.Release,
 			accepted = false
 			reasons = append(reasons, "untrusted_nzb_origin")
 		}
-		release := model.Release{ID: item.ID, Title: item.Title, Accepted: accepted, Reasons: reasons}
+		release := model.Release{ID: item.ID, Title: item.Title, Protocol: model.ProtocolUsenet, Accepted: accepted, Reasons: reasons}
 		if nzb != nil {
 			q := nzb.Query()
 			q.Del("apikey")
@@ -202,6 +210,13 @@ func (client *Client) Fetch(ctx context.Context, raw string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := validateNZB(data); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+func validateNZB(data []byte) error {
 	var nzb struct {
 		XMLName xml.Name `xml:"nzb"`
 		Files   []struct {
@@ -209,14 +224,14 @@ func (client *Client) Fetch(ctx context.Context, raw string) ([]byte, error) {
 		} `xml:"file"`
 	}
 	if err := xml.Unmarshal(data, &nzb); err != nil || len(nzb.Files) == 0 || nzb.XMLName.Space != "http://www.newzbin.com/DTD/2003/nzb" {
-		return nil, errors.New("fixture provider returned invalid NZB")
+		return errors.New("fixture provider returned invalid NZB")
 	}
 	for _, file := range nzb.Files {
 		if len(file.Segments) == 0 {
-			return nil, errors.New("fixture NZB has a file without segments")
+			return errors.New("fixture NZB has a file without segments")
 		}
 	}
-	return data, nil
+	return nil
 }
 
 func (client *Client) get(ctx context.Context, path *url.URL) ([]byte, error) {
