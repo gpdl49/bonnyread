@@ -39,7 +39,8 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 			}
 		}
 		group := match.GroupByName("group")
-		if rule != codecDashGroup && (m.find(invalidGroup, group.Runes()) != nil || m.find(qualityBoundary, group.Runes()) != nil || m.find(compactResolution, group.Runes()) != nil) {
+		if rule != codecDashGroup && (m.find(invalidGroup, group.Runes()) != nil ||
+			m.find(qualityBoundary, group.Runes()) != nil || m.find(compactDiscQuality, group.Runes()) != nil) {
 			continue
 		}
 		// Keep the metadata on either side of a recognized group, including

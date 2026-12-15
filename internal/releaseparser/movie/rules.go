@@ -61,6 +61,8 @@ var (
 
 var (
 	sourceRule = compile(`\b(?:(?<bluray>UHD2?BD|HD[-_. ]?DVD|M?Blu[-_. ]?Ray(?:(?:480|720|1080|2160)p)?|BDMux|BDISO|BD25|BD50|BD(?!$))|(?<webdl>WEB[-_. ]?DL(?:mux)?|Amazon[HS]D|iTunesHD|MaxdomeHD|NetflixU?HD|WebHD|HBOMaxHD|DisneyHD|(?:AMZN|ATVP|NF|DP)[. -]WEB[. -](?!Rip))|(?<webrip>WEB[-_. ]?Rip|WEBMux)|(?<hdtv>[HSP]D[-_. ]?TV|DSR|TVRip)|(?<bdrip>BDRip|BRRip|BDLight|UHDBDRip)|(?<dvd>DVD(?:[-_. ]?Rip|-?[R59])?|NTSC|PAL|xvidvd)|(?<screener>DVDSCR(?:EENER)?|SCR(?:EENER)?)|(?<telesync>TS[-_. ]|TELESYNCH?|(?:HD[-_. ]?)?TSRip|HD[-_. ]?TS|PDVD)|(?<telecine>TC|TELECINE|HD[-_. ]?TC)|(?<cam>CAMRip|(?:NEW)?CAM|HD[-_. ]?CAM(?:Rip)?|HQCAM)|(?<workprint>WORKPRINT|WP)|(?<regional>R[0-9]|REGIONAL))\b`)
+	// Keep compact disc tags in the quality suffix when a group rule matches them.
+	compactDiscQuality = compile(`^(?:BD|M?Blu[-. ]?Ray)(?:2160|1080|720|480)p$`)
 	// Acquisition-style shorthand (for example BD2160p) complements QualityParser.
 	compactResolution = compile(`(?<!\d)(?<resolution>2160|1080|720|480)p(?!\w)`)
 	resolutionRule    = compile(`\b(?:(?<r360>360p)|(?<r480>480[pi]|640x480|848x480)|(?<r540>540p)|(?<r576>576p)|(?<r720>720p|1280x720|960p)|(?<r1080>1080[pi]|1920x1080|1440p|FHD|4kto1080p)|(?<r2160>2160p|3840x2160|4k[-_. ](?:UHD|HEVC|BD|H\.?265)|(?:UHD|HEVC|BD|H\.?265)[-_. ]4k)|(?<r4320>4320p))\b`)

@@ -177,6 +177,7 @@ func TestParseMovieGroupBeforeTrailingAnnotation(t *testing.T) {
 		{"-MARSH_English", "MARSH", 0},
 		{"-MARSH.English", "MARSH", 0},
 		{".-Blu-wren.mkv", "Blu-wren", 0},
+		{"-REED1080p", "REED1080p", 0},
 		{" [Amber Finch]", "", 0},
 		{" [tmdb-92173]", "", 92173},
 		{"-[YTS.MX]", "YTS.MX", 0},

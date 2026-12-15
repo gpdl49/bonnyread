@@ -694,6 +694,141 @@
         "source": "bluray",
         "group": "YIFY"
       }
+    },
+    {
+      "id": "parity-yearless-dsr",
+      "title": "Fern Cartography DSR x264",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Fern Cartography DSR",
+        "year": null
+      },
+      "attributes": {
+        "source": "hdtv",
+        "resolution": 480
+      }
+    },
+    {
+      "id": "parity-yearless-uhd",
+      "title": "[Copper Prism] Saltglass.Shore.UHD.BluRay.REMUX",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Saltglass Shore UHD",
+        "year": null
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 2160,
+        "modifier": "remux"
+      }
+    },
+    {
+      "id": "parity-compact-disc-group",
+      "title": "Pewter.Lock.2021 [BD2160p]",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "title": "Pewter Lock",
+        "year": 2021
+      },
+      "attributes": {
+        "resolution": 2160,
+        "group": null
+      }
+    },
+    {
+      "id": "parity-compact-bluray-source",
+      "title": "[CinderDock] Frosted Basin [BluRay1080p]",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "attributes": {
+        "source": "bluray",
+        "resolution": 1080,
+        "group": "CinderDock"
+      }
+    },
+    {
+      "id": "parity-website-after-group",
+      "title": "Brass.Orchard.2021.HDTV.XviD-MARSH[www.meadow.example]",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "attributes": {
+        "group": "MARSH"
+      }
+    },
+    {
+      "id": "parity-tracker-chain-after-group",
+      "title": "Silver.Weir.2020.HDTV.x264-REED [eztv]-[eztv.example]",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "attributes": {
+        "group": "REED"
+      }
+    },
+    {
+      "id": "parity-english-after-group",
+      "title": "Thistle.Mill.2022.720p.WEBRip.x264-PEBBLE_English",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "attributes": {
+        "group": "PEBBLE",
+        "language": [
+          "en"
+        ]
+      }
+    },
+    {
+      "id": "parity-blu-hyphen-group",
+      "title": "Moss.Lantern.2021.1080p.BluRay.x264.-Blu-wren.mkv",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "attributes": {
+        "group": "Blu-wren",
+        "source": "bluray"
+      }
+    },
+    {
+      "id": "parity-multiword-bracket",
+      "title": "Porcelain Field (2024) [2160p REMUX] [Amber Finch]",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "attributes": {
+        "group": null
+      }
+    },
+    {
+      "id": "parity-tmdb-bracket",
+      "title": "Sable.Causeway.2023.1080p.BluRay.x264 [tmdbid-734815263]",
+      "source": "bonnyread-parity-synthetic",
+      "hints": {
+        "search_kind": "movie"
+      },
+      "structure": {
+        "tmdb_id": 734815263
+      },
+      "attributes": {
+        "group": null
+      }
     }
   ]
 }
