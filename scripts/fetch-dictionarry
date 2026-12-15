@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Fetch the pinned Dictionarry sources and print the path to a disposable copy.
+
+The sources are listed in dictionarry-manifest.json: the Dictionarry PCD
+database (v2), its schema, and the v1 YAML database that carries the
+custom-format tests. Each is fetched at its pinned commit, every file under
+the recorded paths is checked against the manifest's SHA-256 and the run
+fails closed on any difference (D24). Nothing is written inside the
+repository.
+
+--update-manifest records the current hashes at the manifest's pins instead
+of verifying them. Use it only when deliberately moving a pin, and review the
+diff.
+"""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+MANIFEST = HERE / "dictionarry-manifest.json"
+
+
+def git(*args, cwd, stdin=None):
+    result = subprocess.run(["git", *args], cwd=cwd, input=stdin, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, check=False)
+    if result.returncode:
+        raise ValueError(f"git {args[0]} failed (status {result.returncode})")
+    return result.stdout
+
+
+def blobs(scratch, commit, prefixes):
+    """Return {path: content} for every blob under prefixes at commit."""
+    listing = git("ls-tree", "-rz", "--full-tree", commit, "--", *prefixes, cwd=scratch)
+    entries = []
+    for record in listing.split(b"\0"):
+        if not record:
+            continue
+        meta, path = record.split(b"\t", 1)
+        mode, kind, oid = meta.split(b" ")
+        name = path.decode("utf-8")
+        pure = PurePosixPath(name)
+        if kind != b"blob" or mode not in (b"100644", b"100755") or pure.is_absolute() or ".." in pure.parts:
+            raise ValueError(f"unexpected tree entry {name!r}")
+        entries.append((name, oid.decode()))
+    if not entries:
+        raise ValueError("no files at the recorded paths")
+    batch = git("cat-file", "--batch", cwd=scratch, stdin=b"".join(oid.encode() + b"\n" for _, oid in entries))
+    files, offset = {}, 0
+    for name, oid in entries:
+        header_end = batch.index(b"\n", offset)
+        got_oid, kind, size = batch[offset:header_end].split(b" ")
+        if got_oid.decode() != oid or kind != b"blob":
+            raise ValueError(f"object mismatch for {name!r}")
+        start = header_end + 1
+        end = start + int(size)
+        files[name] = batch[start:end]
+        offset = end + 1
+    return files
+
+
+def fetch(source, scratch):
+    commit = source["commit"]
+    git("init", "--bare", "-q", cwd=scratch)
+    git("fetch", "-q", "--no-tags", "--depth=1", source["repository"], commit, cwd=scratch)
+    if git("rev-parse", "FETCH_HEAD", cwd=scratch).decode().strip() != commit:
+        raise ValueError("fetched revision differs from the manifest pin")
+    return blobs(scratch, commit, source["paths"])
+
+
+def verify(name, source, files):
+    recorded = source["sha256"]
+    if set(files) != set(recorded):
+        raise ValueError(f"{name}: the file list differs from the manifest")
+    for path, content in files.items():
+        if hashlib.sha256(content).hexdigest() != recorded[path]:
+            raise ValueError(f"{name}: source hash mismatch for {path}")
+
+
+def output_root():
+    # Keep fetched data out of the worktree even when TMPDIR points into it.
+    base = Path(tempfile.gettempdir()).resolve()
+    if base == ROOT or ROOT in base.parents:
+        base = Path("/tmp")
+    return Path(tempfile.mkdtemp(prefix="bonnyread-dictionarry-", dir=base))
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    cli.add_argument("--update-manifest", action="store_true",
+                     help="rewrite the manifest hashes at the current pins instead of verifying")
+    args = cli.parse_args()
+
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    output = output_root()
+    try:
+        pins = {}
+        for name, source in manifest["sources"].items():
+            with tempfile.TemporaryDirectory(dir=output) as scratch:
+                files = fetch(source, scratch)
+            if args.update_manifest:
+                source["sha256"] = {path: hashlib.sha256(files[path]).hexdigest() for path in sorted(files)}
+                continue
+            verify(name, source, files)
+            for path, content in files.items():
+                target = output / name / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+            pins[name] = source["commit"]
+        if args.update_manifest:
+            MANIFEST.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            shutil.rmtree(output)
+            print(MANIFEST)
+            return
+        (output / "pins.json").write_text(json.dumps(pins, indent=2) + "\n", encoding="utf-8")
+    except BaseException:
+        shutil.rmtree(output, ignore_errors=True)
+        raise
+    print(output)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError) as error:
+        print(f"Dictionarry fetch failed: {error}", file=sys.stderr)
+        sys.exit(1)

@@ -35,6 +35,7 @@
     "src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/TruncatedSeriesTitleFixture.cs": "f383bb6bdb845789050ef8dda7fdc66e755b49d020715e6a7d1a62c228748fc8",
     "src/NzbDrone.Core.Test/OrganizerTests/GetSeasonFolderFixture.cs": "8fbae4455349db1ec7a8a5650ea10d87bf4ba505a5d70a6c4f0bbb84e51a78b8",
     "src/NzbDrone.Core.Test/OrganizerTests/GetSeriesFolderFixture.cs": "2c65abae390567987380a8a8793a45d2c940569418924b96a476c1b1fb22ebbc",
+    "src/NzbDrone.Core/Organizer/FileNameBuilder.cs": "d532b5b1f2f56c9623feb02f0fcafeff1a492853c73e651d18b2e03676056449",
     "src/NzbDrone.Core/Organizer/NamingConfig.cs": "002c306acb439666138cb36b26adea88f4061989958a5bc10dd3725a20469424",
     "src/NzbDrone.Core/Parser/IsoLanguages.cs": "260fbbefe795bed937225c9e92dce0221ce6908120c8e521b981f9304c62aac6",
     "src/NzbDrone.Core/Qualities/Quality.cs": "8ee20b2e04bbb898621a4e7d6786d0fcecf557341b7937ab62c1f0c9896cf621"

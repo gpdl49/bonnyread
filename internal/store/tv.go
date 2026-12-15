@@ -110,6 +110,7 @@ type TVEpisodeInput struct {
 	AbsoluteNumber     *int
 	AirDate            *string
 	ReleaseAt          *time.Time
+	TVDBAiring         *TVDBAiring
 	RuntimeMin         *int
 	SceneSeason        *int
 	SceneEpisode       *int
@@ -122,6 +123,16 @@ type TVEpisodeInput struct {
 }
 
 func (store *Store) CreateTVEpisode(ctx context.Context, input TVEpisodeInput) (*ent.EpisodeInfo, error) {
+	if input.TVDBAiring != nil {
+		if input.ReleaseAt != nil {
+			return nil, errors.New("TV episode has both a release instant and a TVDB airing schedule")
+		}
+		releaseAt, err := input.TVDBAiring.releaseAt(input.AirDate)
+		if err != nil {
+			return nil, err
+		}
+		input.ReleaseAt = releaseAt
+	}
 	var episode *ent.EpisodeInfo
 	err := store.Transact(ctx, func(tx *Tx) error {
 		season, err := tx.Catalog.Entity.Query().Where(entity.IDEQ(input.SeasonID), entity.KindEQ(entity.KindSeason),

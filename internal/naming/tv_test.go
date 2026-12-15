@@ -146,6 +146,29 @@ func TestTVCommonAndSeriesTokens(t *testing.T) {
 	}
 }
 
+func TestTVFileUsesSuppliedProbeAndOriginalFilename(t *testing.T) {
+	tv := TV{
+		Series:   Series{Type: SeriesStandard},
+		Episodes: []Episode{{Season: 2, Number: 7}},
+		File: EpisodeFile{
+			OriginalFilename: "night-shift",
+			MediaInfo: &MediaInfo{
+				VideoCodec: "AV1", VideoDynamicRange: "HDR", AudioCodec: "Opus",
+				AudioLanguages:    []string{"en", "en"},
+				SubtitleLanguages: []string{"und", "sv", "fi", "sv"},
+			},
+		},
+	}
+	templates := TVTemplates{
+		FileStandard: "S{season:00}E{episode:00} {Original Title} {MediaInfo VideoDynamicRange} {MediaInfo Full} {MediaInfo SubtitleLanguages:FI+SV}{-Release Group}",
+	}
+	got, warnings := RenderTVFile(templates, tv, Options{}, ".mkv")
+	const want = "S02E07 night-shift HDR AV1 Opus [SV+FI] [FI+SV].mkv"
+	if got != want || len(warnings) != 0 {
+		t.Errorf("TV file = %q (%v), want %q", got, warnings, want)
+	}
+}
+
 func TestValidateTVSlots(t *testing.T) {
 	for _, test := range []struct {
 		slot      Slot
