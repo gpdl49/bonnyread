@@ -15,12 +15,17 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
@@ -30,9 +35,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -47,16 +56,26 @@ type Client struct {
 	Schema *migrate.Schema
 	// APIKey is the client for interacting with the APIKey builders.
 	APIKey *APIKeyClient
+	// AltTitle is the client for interacting with the AltTitle builders.
+	AltTitle *AltTitleClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// Entity is the client for interacting with the Entity builders.
+	Entity *EntityClient
+	// EpisodeInfo is the client for interacting with the EpisodeInfo builders.
+	EpisodeInfo *EpisodeInfoClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
+	// ExternalID is the client for interacting with the ExternalID builders.
+	ExternalID *ExternalIDClient
 	// ExtraFile is the client for interacting with the ExtraFile builders.
 	ExtraFile *ExtraFileClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// Item is the client for interacting with the Item builders.
+	Item *ItemClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
 	// MediaFile is the client for interacting with the MediaFile builders.
@@ -75,12 +94,20 @@ type Client struct {
 	RootFolderBootstrap *RootFolderBootstrapClient
 	// Search is the client for interacting with the Search builders.
 	Search *SearchClient
+	// SeriesInfo is the client for interacting with the SeriesInfo builders.
+	SeriesInfo *SeriesInfoClient
 	// Server is the client for interacting with the Server builders.
 	Server *ServerClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
+	// SlotDefinition is the client for interacting with the SlotDefinition builders.
+	SlotDefinition *SlotDefinitionClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
+	// Title is the client for interacting with the Title builders.
+	Title *TitleClient
+	// TitleSlot is the client for interacting with the TitleSlot builders.
+	TitleSlot *TitleSlotClient
 	// TotpRecoveryCode is the client for interacting with the TotpRecoveryCode builders.
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
@@ -99,11 +126,16 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.APIKey = NewAPIKeyClient(c.config)
+	c.AltTitle = NewAltTitleClient(c.config)
 	c.AuditEvent = NewAuditEventClient(c.config)
 	c.Download = NewDownloadClient(c.config)
+	c.Entity = NewEntityClient(c.config)
+	c.EpisodeInfo = NewEpisodeInfoClient(c.config)
 	c.Event = NewEventClient(c.config)
+	c.ExternalID = NewExternalIDClient(c.config)
 	c.ExtraFile = NewExtraFileClient(c.config)
 	c.HealthIssue = NewHealthIssueClient(c.config)
+	c.Item = NewItemClient(c.config)
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
 	c.Movie = NewMovieClient(c.config)
@@ -113,9 +145,13 @@ func (c *Client) init() {
 	c.RootFolder = NewRootFolderClient(c.config)
 	c.RootFolderBootstrap = NewRootFolderBootstrapClient(c.config)
 	c.Search = NewSearchClient(c.config)
+	c.SeriesInfo = NewSeriesInfoClient(c.config)
 	c.Server = NewServerClient(c.config)
 	c.Session = NewSessionClient(c.config)
+	c.SlotDefinition = NewSlotDefinitionClient(c.config)
 	c.Subject = NewSubjectClient(c.config)
+	c.Title = NewTitleClient(c.config)
+	c.TitleSlot = NewTitleSlotClient(c.config)
 	c.TotpRecoveryCode = NewTotpRecoveryCodeClient(c.config)
 	c.TotpSecret = NewTotpSecretClient(c.config)
 	c.User = NewUserClient(c.config)
@@ -212,11 +248,16 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:                 ctx,
 		config:              cfg,
 		APIKey:              NewAPIKeyClient(cfg),
+		AltTitle:            NewAltTitleClient(cfg),
 		AuditEvent:          NewAuditEventClient(cfg),
 		Download:            NewDownloadClient(cfg),
+		Entity:              NewEntityClient(cfg),
+		EpisodeInfo:         NewEpisodeInfoClient(cfg),
 		Event:               NewEventClient(cfg),
+		ExternalID:          NewExternalIDClient(cfg),
 		ExtraFile:           NewExtraFileClient(cfg),
 		HealthIssue:         NewHealthIssueClient(cfg),
+		Item:                NewItemClient(cfg),
 		LoginChallenge:      NewLoginChallengeClient(cfg),
 		MediaFile:           NewMediaFileClient(cfg),
 		Movie:               NewMovieClient(cfg),
@@ -226,9 +267,13 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		RootFolder:          NewRootFolderClient(cfg),
 		RootFolderBootstrap: NewRootFolderBootstrapClient(cfg),
 		Search:              NewSearchClient(cfg),
+		SeriesInfo:          NewSeriesInfoClient(cfg),
 		Server:              NewServerClient(cfg),
 		Session:             NewSessionClient(cfg),
+		SlotDefinition:      NewSlotDefinitionClient(cfg),
 		Subject:             NewSubjectClient(cfg),
+		Title:               NewTitleClient(cfg),
+		TitleSlot:           NewTitleSlotClient(cfg),
 		TotpRecoveryCode:    NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:          NewTotpSecretClient(cfg),
 		User:                NewUserClient(cfg),
@@ -252,11 +297,16 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:                 ctx,
 		config:              cfg,
 		APIKey:              NewAPIKeyClient(cfg),
+		AltTitle:            NewAltTitleClient(cfg),
 		AuditEvent:          NewAuditEventClient(cfg),
 		Download:            NewDownloadClient(cfg),
+		Entity:              NewEntityClient(cfg),
+		EpisodeInfo:         NewEpisodeInfoClient(cfg),
 		Event:               NewEventClient(cfg),
+		ExternalID:          NewExternalIDClient(cfg),
 		ExtraFile:           NewExtraFileClient(cfg),
 		HealthIssue:         NewHealthIssueClient(cfg),
+		Item:                NewItemClient(cfg),
 		LoginChallenge:      NewLoginChallengeClient(cfg),
 		MediaFile:           NewMediaFileClient(cfg),
 		Movie:               NewMovieClient(cfg),
@@ -266,9 +316,13 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		RootFolder:          NewRootFolderClient(cfg),
 		RootFolderBootstrap: NewRootFolderBootstrapClient(cfg),
 		Search:              NewSearchClient(cfg),
+		SeriesInfo:          NewSeriesInfoClient(cfg),
 		Server:              NewServerClient(cfg),
 		Session:             NewSessionClient(cfg),
+		SlotDefinition:      NewSlotDefinitionClient(cfg),
 		Subject:             NewSubjectClient(cfg),
+		Title:               NewTitleClient(cfg),
+		TitleSlot:           NewTitleSlotClient(cfg),
 		TotpRecoveryCode:    NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:          NewTotpSecretClient(cfg),
 		User:                NewUserClient(cfg),
@@ -301,10 +355,12 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIKey, c.AuditEvent, c.Download, c.Event, c.ExtraFile, c.HealthIssue,
-		c.LoginChallenge, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.Operation, c.RootFolder, c.RootFolderBootstrap, c.Search, c.Server,
-		c.Session, c.Subject, c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.APIKey, c.AltTitle, c.AuditEvent, c.Download, c.Entity, c.EpisodeInfo,
+		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Item, c.LoginChallenge,
+		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme, c.Operation,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.Subject, c.Title, c.TitleSlot,
+		c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -314,10 +370,12 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIKey, c.AuditEvent, c.Download, c.Event, c.ExtraFile, c.HealthIssue,
-		c.LoginChallenge, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.Operation, c.RootFolder, c.RootFolderBootstrap, c.Search, c.Server,
-		c.Session, c.Subject, c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.APIKey, c.AltTitle, c.AuditEvent, c.Download, c.Entity, c.EpisodeInfo,
+		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Item, c.LoginChallenge,
+		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme, c.Operation,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.Subject, c.Title, c.TitleSlot,
+		c.TotpRecoveryCode, c.TotpSecret, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -328,16 +386,26 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *APIKeyMutation:
 		return c.APIKey.mutate(ctx, m)
+	case *AltTitleMutation:
+		return c.AltTitle.mutate(ctx, m)
 	case *AuditEventMutation:
 		return c.AuditEvent.mutate(ctx, m)
 	case *DownloadMutation:
 		return c.Download.mutate(ctx, m)
+	case *EntityMutation:
+		return c.Entity.mutate(ctx, m)
+	case *EpisodeInfoMutation:
+		return c.EpisodeInfo.mutate(ctx, m)
 	case *EventMutation:
 		return c.Event.mutate(ctx, m)
+	case *ExternalIDMutation:
+		return c.ExternalID.mutate(ctx, m)
 	case *ExtraFileMutation:
 		return c.ExtraFile.mutate(ctx, m)
 	case *HealthIssueMutation:
 		return c.HealthIssue.mutate(ctx, m)
+	case *ItemMutation:
+		return c.Item.mutate(ctx, m)
 	case *LoginChallengeMutation:
 		return c.LoginChallenge.mutate(ctx, m)
 	case *MediaFileMutation:
@@ -356,12 +424,20 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.RootFolderBootstrap.mutate(ctx, m)
 	case *SearchMutation:
 		return c.Search.mutate(ctx, m)
+	case *SeriesInfoMutation:
+		return c.SeriesInfo.mutate(ctx, m)
 	case *ServerMutation:
 		return c.Server.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
+	case *SlotDefinitionMutation:
+		return c.SlotDefinition.mutate(ctx, m)
 	case *SubjectMutation:
 		return c.Subject.mutate(ctx, m)
+	case *TitleMutation:
+		return c.Title.mutate(ctx, m)
+	case *TitleSlotMutation:
+		return c.TitleSlot.mutate(ctx, m)
 	case *TotpRecoveryCodeMutation:
 		return c.TotpRecoveryCode.mutate(ctx, m)
 	case *TotpSecretMutation:
@@ -503,6 +579,171 @@ func (c *APIKeyClient) mutate(ctx context.Context, m *APIKeyMutation) (Value, er
 		return (&APIKeyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown APIKey mutation op: %q", m.Op())
+	}
+}
+
+// AltTitleClient is a client for the AltTitle schema.
+type AltTitleClient struct {
+	config
+}
+
+// NewAltTitleClient returns a client for the AltTitle from the given config.
+func NewAltTitleClient(c config) *AltTitleClient {
+	return &AltTitleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `alttitle.Hooks(f(g(h())))`.
+func (c *AltTitleClient) Use(hooks ...Hook) {
+	c.hooks.AltTitle = append(c.hooks.AltTitle, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `alttitle.Intercept(f(g(h())))`.
+func (c *AltTitleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AltTitle = append(c.inters.AltTitle, interceptors...)
+}
+
+// Create returns a builder for creating a AltTitle entity.
+func (c *AltTitleClient) Create() *AltTitleCreate {
+	mutation := newAltTitleMutation(c.config, OpCreate)
+	return &AltTitleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AltTitle entities.
+func (c *AltTitleClient) CreateBulk(builders ...*AltTitleCreate) *AltTitleCreateBulk {
+	return &AltTitleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AltTitleClient) MapCreateBulk(slice any, setFunc func(*AltTitleCreate, int)) *AltTitleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AltTitleCreateBulk{err: fmt.Errorf("calling to AltTitleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AltTitleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AltTitleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AltTitle.
+func (c *AltTitleClient) Update() *AltTitleUpdate {
+	mutation := newAltTitleMutation(c.config, OpUpdate)
+	return &AltTitleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AltTitleClient) UpdateOne(_m *AltTitle) *AltTitleUpdateOne {
+	mutation := newAltTitleMutation(c.config, OpUpdateOne, withAltTitle(_m))
+	return &AltTitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AltTitleClient) UpdateOneID(id int64) *AltTitleUpdateOne {
+	mutation := newAltTitleMutation(c.config, OpUpdateOne, withAltTitleID(id))
+	return &AltTitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AltTitle.
+func (c *AltTitleClient) Delete() *AltTitleDelete {
+	mutation := newAltTitleMutation(c.config, OpDelete)
+	return &AltTitleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AltTitleClient) DeleteOne(_m *AltTitle) *AltTitleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AltTitleClient) DeleteOneID(id int64) *AltTitleDeleteOne {
+	builder := c.Delete().Where(alttitle.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AltTitleDeleteOne{builder}
+}
+
+// Query returns a query builder for AltTitle.
+func (c *AltTitleClient) Query() *AltTitleQuery {
+	return &AltTitleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAltTitle},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AltTitle entity by its id.
+func (c *AltTitleClient) Get(ctx context.Context, id int64) (*AltTitle, error) {
+	return c.Query().Where(alttitle.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AltTitleClient) GetX(ctx context.Context, id int64) *AltTitle {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEntity queries the entity edge of a AltTitle.
+func (c *AltTitleClient) QueryEntity(_m *AltTitle) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(alttitle.Table, alttitle.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, alttitle.EntityTable, alttitle.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a AltTitle.
+func (c *AltTitleClient) QueryItem(_m *AltTitle) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(alttitle.Table, alttitle.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, alttitle.ItemTable, alttitle.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AltTitleClient) Hooks() []Hook {
+	return c.hooks.AltTitle
+}
+
+// Interceptors returns the client interceptors.
+func (c *AltTitleClient) Interceptors() []Interceptor {
+	return c.inters.AltTitle
+}
+
+func (c *AltTitleClient) mutate(ctx context.Context, m *AltTitleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AltTitleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AltTitleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AltTitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AltTitleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AltTitle mutation op: %q", m.Op())
 	}
 }
 
@@ -772,6 +1013,352 @@ func (c *DownloadClient) mutate(ctx context.Context, m *DownloadMutation) (Value
 	}
 }
 
+// EntityClient is a client for the Entity schema.
+type EntityClient struct {
+	config
+}
+
+// NewEntityClient returns a client for the Entity from the given config.
+func NewEntityClient(c config) *EntityClient {
+	return &EntityClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `entity.Hooks(f(g(h())))`.
+func (c *EntityClient) Use(hooks ...Hook) {
+	c.hooks.Entity = append(c.hooks.Entity, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `entity.Intercept(f(g(h())))`.
+func (c *EntityClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Entity = append(c.inters.Entity, interceptors...)
+}
+
+// Create returns a builder for creating a Entity entity.
+func (c *EntityClient) Create() *EntityCreate {
+	mutation := newEntityMutation(c.config, OpCreate)
+	return &EntityCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Entity entities.
+func (c *EntityClient) CreateBulk(builders ...*EntityCreate) *EntityCreateBulk {
+	return &EntityCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EntityClient) MapCreateBulk(slice any, setFunc func(*EntityCreate, int)) *EntityCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EntityCreateBulk{err: fmt.Errorf("calling to EntityClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EntityCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EntityCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Entity.
+func (c *EntityClient) Update() *EntityUpdate {
+	mutation := newEntityMutation(c.config, OpUpdate)
+	return &EntityUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EntityClient) UpdateOne(_m *Entity) *EntityUpdateOne {
+	mutation := newEntityMutation(c.config, OpUpdateOne, withEntity(_m))
+	return &EntityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EntityClient) UpdateOneID(id int64) *EntityUpdateOne {
+	mutation := newEntityMutation(c.config, OpUpdateOne, withEntityID(id))
+	return &EntityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Entity.
+func (c *EntityClient) Delete() *EntityDelete {
+	mutation := newEntityMutation(c.config, OpDelete)
+	return &EntityDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EntityClient) DeleteOne(_m *Entity) *EntityDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EntityClient) DeleteOneID(id int64) *EntityDeleteOne {
+	builder := c.Delete().Where(entity.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EntityDeleteOne{builder}
+}
+
+// Query returns a query builder for Entity.
+func (c *EntityClient) Query() *EntityQuery {
+	return &EntityQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEntity},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Entity entity by its id.
+func (c *EntityClient) Get(ctx context.Context, id int64) (*Entity, error) {
+	return c.Query().Where(entity.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EntityClient) GetX(ctx context.Context, id int64) *Entity {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySeriesInfo queries the series_info edge of a Entity.
+func (c *EntityClient) QuerySeriesInfo(_m *Entity) *SeriesInfoQuery {
+	query := (&SeriesInfoClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entity.Table, entity.FieldID, id),
+			sqlgraph.To(seriesinfo.Table, seriesinfo.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, entity.SeriesInfoTable, entity.SeriesInfoColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryParent queries the parent edge of a Entity.
+func (c *EntityClient) QueryParent(_m *Entity) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entity.Table, entity.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, entity.ParentTable, entity.ParentColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryChildren queries the children edge of a Entity.
+func (c *EntityClient) QueryChildren(_m *Entity) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entity.Table, entity.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, entity.ChildrenTable, entity.ChildrenColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EntityClient) Hooks() []Hook {
+	return c.hooks.Entity
+}
+
+// Interceptors returns the client interceptors.
+func (c *EntityClient) Interceptors() []Interceptor {
+	return c.inters.Entity
+}
+
+func (c *EntityClient) mutate(ctx context.Context, m *EntityMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EntityCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EntityUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EntityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EntityDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Entity mutation op: %q", m.Op())
+	}
+}
+
+// EpisodeInfoClient is a client for the EpisodeInfo schema.
+type EpisodeInfoClient struct {
+	config
+}
+
+// NewEpisodeInfoClient returns a client for the EpisodeInfo from the given config.
+func NewEpisodeInfoClient(c config) *EpisodeInfoClient {
+	return &EpisodeInfoClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `episodeinfo.Hooks(f(g(h())))`.
+func (c *EpisodeInfoClient) Use(hooks ...Hook) {
+	c.hooks.EpisodeInfo = append(c.hooks.EpisodeInfo, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `episodeinfo.Intercept(f(g(h())))`.
+func (c *EpisodeInfoClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EpisodeInfo = append(c.inters.EpisodeInfo, interceptors...)
+}
+
+// Create returns a builder for creating a EpisodeInfo entity.
+func (c *EpisodeInfoClient) Create() *EpisodeInfoCreate {
+	mutation := newEpisodeInfoMutation(c.config, OpCreate)
+	return &EpisodeInfoCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EpisodeInfo entities.
+func (c *EpisodeInfoClient) CreateBulk(builders ...*EpisodeInfoCreate) *EpisodeInfoCreateBulk {
+	return &EpisodeInfoCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EpisodeInfoClient) MapCreateBulk(slice any, setFunc func(*EpisodeInfoCreate, int)) *EpisodeInfoCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EpisodeInfoCreateBulk{err: fmt.Errorf("calling to EpisodeInfoClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EpisodeInfoCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EpisodeInfoCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EpisodeInfo.
+func (c *EpisodeInfoClient) Update() *EpisodeInfoUpdate {
+	mutation := newEpisodeInfoMutation(c.config, OpUpdate)
+	return &EpisodeInfoUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EpisodeInfoClient) UpdateOne(_m *EpisodeInfo) *EpisodeInfoUpdateOne {
+	mutation := newEpisodeInfoMutation(c.config, OpUpdateOne, withEpisodeInfo(_m))
+	return &EpisodeInfoUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EpisodeInfoClient) UpdateOneID(id int64) *EpisodeInfoUpdateOne {
+	mutation := newEpisodeInfoMutation(c.config, OpUpdateOne, withEpisodeInfoID(id))
+	return &EpisodeInfoUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EpisodeInfo.
+func (c *EpisodeInfoClient) Delete() *EpisodeInfoDelete {
+	mutation := newEpisodeInfoMutation(c.config, OpDelete)
+	return &EpisodeInfoDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EpisodeInfoClient) DeleteOne(_m *EpisodeInfo) *EpisodeInfoDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EpisodeInfoClient) DeleteOneID(id int64) *EpisodeInfoDeleteOne {
+	builder := c.Delete().Where(episodeinfo.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EpisodeInfoDeleteOne{builder}
+}
+
+// Query returns a query builder for EpisodeInfo.
+func (c *EpisodeInfoClient) Query() *EpisodeInfoQuery {
+	return &EpisodeInfoQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEpisodeInfo},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EpisodeInfo entity by its id.
+func (c *EpisodeInfoClient) Get(ctx context.Context, id int64) (*EpisodeInfo, error) {
+	return c.Query().Where(episodeinfo.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EpisodeInfoClient) GetX(ctx context.Context, id int64) *EpisodeInfo {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryItem queries the item edge of a EpisodeInfo.
+func (c *EpisodeInfoClient) QueryItem(_m *EpisodeInfo) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(episodeinfo.Table, episodeinfo.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, episodeinfo.ItemTable, episodeinfo.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySeason queries the season edge of a EpisodeInfo.
+func (c *EpisodeInfoClient) QuerySeason(_m *EpisodeInfo) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(episodeinfo.Table, episodeinfo.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, episodeinfo.SeasonTable, episodeinfo.SeasonColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EpisodeInfoClient) Hooks() []Hook {
+	return c.hooks.EpisodeInfo
+}
+
+// Interceptors returns the client interceptors.
+func (c *EpisodeInfoClient) Interceptors() []Interceptor {
+	return c.inters.EpisodeInfo
+}
+
+func (c *EpisodeInfoClient) mutate(ctx context.Context, m *EpisodeInfoMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EpisodeInfoCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EpisodeInfoUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EpisodeInfoUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EpisodeInfoDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EpisodeInfo mutation op: %q", m.Op())
+	}
+}
+
 // EventClient is a client for the Event schema.
 type EventClient struct {
 	config
@@ -902,6 +1489,171 @@ func (c *EventClient) mutate(ctx context.Context, m *EventMutation) (Value, erro
 		return (&EventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Event mutation op: %q", m.Op())
+	}
+}
+
+// ExternalIDClient is a client for the ExternalID schema.
+type ExternalIDClient struct {
+	config
+}
+
+// NewExternalIDClient returns a client for the ExternalID from the given config.
+func NewExternalIDClient(c config) *ExternalIDClient {
+	return &ExternalIDClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `externalid.Hooks(f(g(h())))`.
+func (c *ExternalIDClient) Use(hooks ...Hook) {
+	c.hooks.ExternalID = append(c.hooks.ExternalID, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `externalid.Intercept(f(g(h())))`.
+func (c *ExternalIDClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ExternalID = append(c.inters.ExternalID, interceptors...)
+}
+
+// Create returns a builder for creating a ExternalID entity.
+func (c *ExternalIDClient) Create() *ExternalIDCreate {
+	mutation := newExternalIDMutation(c.config, OpCreate)
+	return &ExternalIDCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ExternalID entities.
+func (c *ExternalIDClient) CreateBulk(builders ...*ExternalIDCreate) *ExternalIDCreateBulk {
+	return &ExternalIDCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ExternalIDClient) MapCreateBulk(slice any, setFunc func(*ExternalIDCreate, int)) *ExternalIDCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ExternalIDCreateBulk{err: fmt.Errorf("calling to ExternalIDClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ExternalIDCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ExternalIDCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ExternalID.
+func (c *ExternalIDClient) Update() *ExternalIDUpdate {
+	mutation := newExternalIDMutation(c.config, OpUpdate)
+	return &ExternalIDUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ExternalIDClient) UpdateOne(_m *ExternalID) *ExternalIDUpdateOne {
+	mutation := newExternalIDMutation(c.config, OpUpdateOne, withExternalID(_m))
+	return &ExternalIDUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ExternalIDClient) UpdateOneID(id int64) *ExternalIDUpdateOne {
+	mutation := newExternalIDMutation(c.config, OpUpdateOne, withExternalIDID(id))
+	return &ExternalIDUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ExternalID.
+func (c *ExternalIDClient) Delete() *ExternalIDDelete {
+	mutation := newExternalIDMutation(c.config, OpDelete)
+	return &ExternalIDDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ExternalIDClient) DeleteOne(_m *ExternalID) *ExternalIDDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ExternalIDClient) DeleteOneID(id int64) *ExternalIDDeleteOne {
+	builder := c.Delete().Where(externalid.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ExternalIDDeleteOne{builder}
+}
+
+// Query returns a query builder for ExternalID.
+func (c *ExternalIDClient) Query() *ExternalIDQuery {
+	return &ExternalIDQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeExternalID},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ExternalID entity by its id.
+func (c *ExternalIDClient) Get(ctx context.Context, id int64) (*ExternalID, error) {
+	return c.Query().Where(externalid.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ExternalIDClient) GetX(ctx context.Context, id int64) *ExternalID {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEntity queries the entity edge of a ExternalID.
+func (c *ExternalIDClient) QueryEntity(_m *ExternalID) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(externalid.Table, externalid.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, externalid.EntityTable, externalid.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a ExternalID.
+func (c *ExternalIDClient) QueryItem(_m *ExternalID) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(externalid.Table, externalid.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, externalid.ItemTable, externalid.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ExternalIDClient) Hooks() []Hook {
+	return c.hooks.ExternalID
+}
+
+// Interceptors returns the client interceptors.
+func (c *ExternalIDClient) Interceptors() []Interceptor {
+	return c.inters.ExternalID
+}
+
+func (c *ExternalIDClient) mutate(ctx context.Context, m *ExternalIDMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ExternalIDCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ExternalIDUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ExternalIDUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ExternalIDDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ExternalID mutation op: %q", m.Op())
 	}
 }
 
@@ -1168,6 +1920,171 @@ func (c *HealthIssueClient) mutate(ctx context.Context, m *HealthIssueMutation) 
 		return (&HealthIssueDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown HealthIssue mutation op: %q", m.Op())
+	}
+}
+
+// ItemClient is a client for the Item schema.
+type ItemClient struct {
+	config
+}
+
+// NewItemClient returns a client for the Item from the given config.
+func NewItemClient(c config) *ItemClient {
+	return &ItemClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `item.Hooks(f(g(h())))`.
+func (c *ItemClient) Use(hooks ...Hook) {
+	c.hooks.Item = append(c.hooks.Item, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `item.Intercept(f(g(h())))`.
+func (c *ItemClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Item = append(c.inters.Item, interceptors...)
+}
+
+// Create returns a builder for creating a Item entity.
+func (c *ItemClient) Create() *ItemCreate {
+	mutation := newItemMutation(c.config, OpCreate)
+	return &ItemCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Item entities.
+func (c *ItemClient) CreateBulk(builders ...*ItemCreate) *ItemCreateBulk {
+	return &ItemCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ItemClient) MapCreateBulk(slice any, setFunc func(*ItemCreate, int)) *ItemCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ItemCreateBulk{err: fmt.Errorf("calling to ItemClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ItemCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ItemCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Item.
+func (c *ItemClient) Update() *ItemUpdate {
+	mutation := newItemMutation(c.config, OpUpdate)
+	return &ItemUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ItemClient) UpdateOne(_m *Item) *ItemUpdateOne {
+	mutation := newItemMutation(c.config, OpUpdateOne, withItem(_m))
+	return &ItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ItemClient) UpdateOneID(id int64) *ItemUpdateOne {
+	mutation := newItemMutation(c.config, OpUpdateOne, withItemID(id))
+	return &ItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Item.
+func (c *ItemClient) Delete() *ItemDelete {
+	mutation := newItemMutation(c.config, OpDelete)
+	return &ItemDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ItemClient) DeleteOne(_m *Item) *ItemDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ItemClient) DeleteOneID(id int64) *ItemDeleteOne {
+	builder := c.Delete().Where(item.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ItemDeleteOne{builder}
+}
+
+// Query returns a query builder for Item.
+func (c *ItemClient) Query() *ItemQuery {
+	return &ItemQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeItem},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Item entity by its id.
+func (c *ItemClient) Get(ctx context.Context, id int64) (*Item, error) {
+	return c.Query().Where(item.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ItemClient) GetX(ctx context.Context, id int64) *Item {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEpisodeInfo queries the episode_info edge of a Item.
+func (c *ItemClient) QueryEpisodeInfo(_m *Item) *EpisodeInfoQuery {
+	query := (&EpisodeInfoClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(item.Table, item.FieldID, id),
+			sqlgraph.To(episodeinfo.Table, episodeinfo.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, item.EpisodeInfoTable, item.EpisodeInfoColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryContainer queries the container edge of a Item.
+func (c *ItemClient) QueryContainer(_m *Item) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(item.Table, item.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, item.ContainerTable, item.ContainerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ItemClient) Hooks() []Hook {
+	return c.hooks.Item
+}
+
+// Interceptors returns the client interceptors.
+func (c *ItemClient) Interceptors() []Interceptor {
+	return c.inters.Item
+}
+
+func (c *ItemClient) mutate(ctx context.Context, m *ItemMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ItemCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ItemUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ItemDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Item mutation op: %q", m.Op())
 	}
 }
 
@@ -2384,6 +3301,155 @@ func (c *SearchClient) mutate(ctx context.Context, m *SearchMutation) (Value, er
 	}
 }
 
+// SeriesInfoClient is a client for the SeriesInfo schema.
+type SeriesInfoClient struct {
+	config
+}
+
+// NewSeriesInfoClient returns a client for the SeriesInfo from the given config.
+func NewSeriesInfoClient(c config) *SeriesInfoClient {
+	return &SeriesInfoClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `seriesinfo.Hooks(f(g(h())))`.
+func (c *SeriesInfoClient) Use(hooks ...Hook) {
+	c.hooks.SeriesInfo = append(c.hooks.SeriesInfo, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `seriesinfo.Intercept(f(g(h())))`.
+func (c *SeriesInfoClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SeriesInfo = append(c.inters.SeriesInfo, interceptors...)
+}
+
+// Create returns a builder for creating a SeriesInfo entity.
+func (c *SeriesInfoClient) Create() *SeriesInfoCreate {
+	mutation := newSeriesInfoMutation(c.config, OpCreate)
+	return &SeriesInfoCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SeriesInfo entities.
+func (c *SeriesInfoClient) CreateBulk(builders ...*SeriesInfoCreate) *SeriesInfoCreateBulk {
+	return &SeriesInfoCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SeriesInfoClient) MapCreateBulk(slice any, setFunc func(*SeriesInfoCreate, int)) *SeriesInfoCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SeriesInfoCreateBulk{err: fmt.Errorf("calling to SeriesInfoClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SeriesInfoCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SeriesInfoCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SeriesInfo.
+func (c *SeriesInfoClient) Update() *SeriesInfoUpdate {
+	mutation := newSeriesInfoMutation(c.config, OpUpdate)
+	return &SeriesInfoUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SeriesInfoClient) UpdateOne(_m *SeriesInfo) *SeriesInfoUpdateOne {
+	mutation := newSeriesInfoMutation(c.config, OpUpdateOne, withSeriesInfo(_m))
+	return &SeriesInfoUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SeriesInfoClient) UpdateOneID(id int64) *SeriesInfoUpdateOne {
+	mutation := newSeriesInfoMutation(c.config, OpUpdateOne, withSeriesInfoID(id))
+	return &SeriesInfoUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SeriesInfo.
+func (c *SeriesInfoClient) Delete() *SeriesInfoDelete {
+	mutation := newSeriesInfoMutation(c.config, OpDelete)
+	return &SeriesInfoDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SeriesInfoClient) DeleteOne(_m *SeriesInfo) *SeriesInfoDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SeriesInfoClient) DeleteOneID(id int64) *SeriesInfoDeleteOne {
+	builder := c.Delete().Where(seriesinfo.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SeriesInfoDeleteOne{builder}
+}
+
+// Query returns a query builder for SeriesInfo.
+func (c *SeriesInfoClient) Query() *SeriesInfoQuery {
+	return &SeriesInfoQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSeriesInfo},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SeriesInfo entity by its id.
+func (c *SeriesInfoClient) Get(ctx context.Context, id int64) (*SeriesInfo, error) {
+	return c.Query().Where(seriesinfo.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SeriesInfoClient) GetX(ctx context.Context, id int64) *SeriesInfo {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEntity queries the entity edge of a SeriesInfo.
+func (c *SeriesInfoClient) QueryEntity(_m *SeriesInfo) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(seriesinfo.Table, seriesinfo.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, seriesinfo.EntityTable, seriesinfo.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SeriesInfoClient) Hooks() []Hook {
+	return c.hooks.SeriesInfo
+}
+
+// Interceptors returns the client interceptors.
+func (c *SeriesInfoClient) Interceptors() []Interceptor {
+	return c.inters.SeriesInfo
+}
+
+func (c *SeriesInfoClient) mutate(ctx context.Context, m *SeriesInfoMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SeriesInfoCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SeriesInfoUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SeriesInfoUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SeriesInfoDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SeriesInfo mutation op: %q", m.Op())
+	}
+}
+
 // ServerClient is a client for the Server schema.
 type ServerClient struct {
 	config
@@ -2650,6 +3716,139 @@ func (c *SessionClient) mutate(ctx context.Context, m *SessionMutation) (Value, 
 	}
 }
 
+// SlotDefinitionClient is a client for the SlotDefinition schema.
+type SlotDefinitionClient struct {
+	config
+}
+
+// NewSlotDefinitionClient returns a client for the SlotDefinition from the given config.
+func NewSlotDefinitionClient(c config) *SlotDefinitionClient {
+	return &SlotDefinitionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `slotdefinition.Hooks(f(g(h())))`.
+func (c *SlotDefinitionClient) Use(hooks ...Hook) {
+	c.hooks.SlotDefinition = append(c.hooks.SlotDefinition, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `slotdefinition.Intercept(f(g(h())))`.
+func (c *SlotDefinitionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SlotDefinition = append(c.inters.SlotDefinition, interceptors...)
+}
+
+// Create returns a builder for creating a SlotDefinition entity.
+func (c *SlotDefinitionClient) Create() *SlotDefinitionCreate {
+	mutation := newSlotDefinitionMutation(c.config, OpCreate)
+	return &SlotDefinitionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SlotDefinition entities.
+func (c *SlotDefinitionClient) CreateBulk(builders ...*SlotDefinitionCreate) *SlotDefinitionCreateBulk {
+	return &SlotDefinitionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SlotDefinitionClient) MapCreateBulk(slice any, setFunc func(*SlotDefinitionCreate, int)) *SlotDefinitionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SlotDefinitionCreateBulk{err: fmt.Errorf("calling to SlotDefinitionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SlotDefinitionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SlotDefinitionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SlotDefinition.
+func (c *SlotDefinitionClient) Update() *SlotDefinitionUpdate {
+	mutation := newSlotDefinitionMutation(c.config, OpUpdate)
+	return &SlotDefinitionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SlotDefinitionClient) UpdateOne(_m *SlotDefinition) *SlotDefinitionUpdateOne {
+	mutation := newSlotDefinitionMutation(c.config, OpUpdateOne, withSlotDefinition(_m))
+	return &SlotDefinitionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SlotDefinitionClient) UpdateOneID(id string) *SlotDefinitionUpdateOne {
+	mutation := newSlotDefinitionMutation(c.config, OpUpdateOne, withSlotDefinitionID(id))
+	return &SlotDefinitionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SlotDefinition.
+func (c *SlotDefinitionClient) Delete() *SlotDefinitionDelete {
+	mutation := newSlotDefinitionMutation(c.config, OpDelete)
+	return &SlotDefinitionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SlotDefinitionClient) DeleteOne(_m *SlotDefinition) *SlotDefinitionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SlotDefinitionClient) DeleteOneID(id string) *SlotDefinitionDeleteOne {
+	builder := c.Delete().Where(slotdefinition.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SlotDefinitionDeleteOne{builder}
+}
+
+// Query returns a query builder for SlotDefinition.
+func (c *SlotDefinitionClient) Query() *SlotDefinitionQuery {
+	return &SlotDefinitionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSlotDefinition},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SlotDefinition entity by its id.
+func (c *SlotDefinitionClient) Get(ctx context.Context, id string) (*SlotDefinition, error) {
+	return c.Query().Where(slotdefinition.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SlotDefinitionClient) GetX(ctx context.Context, id string) *SlotDefinition {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SlotDefinitionClient) Hooks() []Hook {
+	return c.hooks.SlotDefinition
+}
+
+// Interceptors returns the client interceptors.
+func (c *SlotDefinitionClient) Interceptors() []Interceptor {
+	return c.inters.SlotDefinition
+}
+
+func (c *SlotDefinitionClient) mutate(ctx context.Context, m *SlotDefinitionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SlotDefinitionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SlotDefinitionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SlotDefinitionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SlotDefinitionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SlotDefinition mutation op: %q", m.Op())
+	}
+}
+
 // SubjectClient is a client for the Subject schema.
 type SubjectClient struct {
 	config
@@ -2780,6 +3979,368 @@ func (c *SubjectClient) mutate(ctx context.Context, m *SubjectMutation) (Value, 
 		return (&SubjectDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Subject mutation op: %q", m.Op())
+	}
+}
+
+// TitleClient is a client for the Title schema.
+type TitleClient struct {
+	config
+}
+
+// NewTitleClient returns a client for the Title from the given config.
+func NewTitleClient(c config) *TitleClient {
+	return &TitleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `title.Hooks(f(g(h())))`.
+func (c *TitleClient) Use(hooks ...Hook) {
+	c.hooks.Title = append(c.hooks.Title, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `title.Intercept(f(g(h())))`.
+func (c *TitleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Title = append(c.inters.Title, interceptors...)
+}
+
+// Create returns a builder for creating a Title entity.
+func (c *TitleClient) Create() *TitleCreate {
+	mutation := newTitleMutation(c.config, OpCreate)
+	return &TitleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Title entities.
+func (c *TitleClient) CreateBulk(builders ...*TitleCreate) *TitleCreateBulk {
+	return &TitleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TitleClient) MapCreateBulk(slice any, setFunc func(*TitleCreate, int)) *TitleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TitleCreateBulk{err: fmt.Errorf("calling to TitleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TitleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TitleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Title.
+func (c *TitleClient) Update() *TitleUpdate {
+	mutation := newTitleMutation(c.config, OpUpdate)
+	return &TitleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TitleClient) UpdateOne(_m *Title) *TitleUpdateOne {
+	mutation := newTitleMutation(c.config, OpUpdateOne, withTitle(_m))
+	return &TitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TitleClient) UpdateOneID(id int64) *TitleUpdateOne {
+	mutation := newTitleMutation(c.config, OpUpdateOne, withTitleID(id))
+	return &TitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Title.
+func (c *TitleClient) Delete() *TitleDelete {
+	mutation := newTitleMutation(c.config, OpDelete)
+	return &TitleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TitleClient) DeleteOne(_m *Title) *TitleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TitleClient) DeleteOneID(id int64) *TitleDeleteOne {
+	builder := c.Delete().Where(title.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TitleDeleteOne{builder}
+}
+
+// Query returns a query builder for Title.
+func (c *TitleClient) Query() *TitleQuery {
+	return &TitleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTitle},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Title entity by its id.
+func (c *TitleClient) Get(ctx context.Context, id int64) (*Title, error) {
+	return c.Query().Where(title.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TitleClient) GetX(ctx context.Context, id int64) *Title {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEntity queries the entity edge of a Title.
+func (c *TitleClient) QueryEntity(_m *Title) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(title.Table, title.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, title.EntityTable, title.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a Title.
+func (c *TitleClient) QueryItem(_m *Title) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(title.Table, title.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, title.ItemTable, title.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TitleClient) Hooks() []Hook {
+	return c.hooks.Title
+}
+
+// Interceptors returns the client interceptors.
+func (c *TitleClient) Interceptors() []Interceptor {
+	return c.inters.Title
+}
+
+func (c *TitleClient) mutate(ctx context.Context, m *TitleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TitleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TitleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TitleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Title mutation op: %q", m.Op())
+	}
+}
+
+// TitleSlotClient is a client for the TitleSlot schema.
+type TitleSlotClient struct {
+	config
+}
+
+// NewTitleSlotClient returns a client for the TitleSlot from the given config.
+func NewTitleSlotClient(c config) *TitleSlotClient {
+	return &TitleSlotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `titleslot.Hooks(f(g(h())))`.
+func (c *TitleSlotClient) Use(hooks ...Hook) {
+	c.hooks.TitleSlot = append(c.hooks.TitleSlot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `titleslot.Intercept(f(g(h())))`.
+func (c *TitleSlotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TitleSlot = append(c.inters.TitleSlot, interceptors...)
+}
+
+// Create returns a builder for creating a TitleSlot entity.
+func (c *TitleSlotClient) Create() *TitleSlotCreate {
+	mutation := newTitleSlotMutation(c.config, OpCreate)
+	return &TitleSlotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TitleSlot entities.
+func (c *TitleSlotClient) CreateBulk(builders ...*TitleSlotCreate) *TitleSlotCreateBulk {
+	return &TitleSlotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TitleSlotClient) MapCreateBulk(slice any, setFunc func(*TitleSlotCreate, int)) *TitleSlotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TitleSlotCreateBulk{err: fmt.Errorf("calling to TitleSlotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TitleSlotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TitleSlotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TitleSlot.
+func (c *TitleSlotClient) Update() *TitleSlotUpdate {
+	mutation := newTitleSlotMutation(c.config, OpUpdate)
+	return &TitleSlotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TitleSlotClient) UpdateOne(_m *TitleSlot) *TitleSlotUpdateOne {
+	mutation := newTitleSlotMutation(c.config, OpUpdateOne, withTitleSlot(_m))
+	return &TitleSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TitleSlotClient) UpdateOneID(id int64) *TitleSlotUpdateOne {
+	mutation := newTitleSlotMutation(c.config, OpUpdateOne, withTitleSlotID(id))
+	return &TitleSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TitleSlot.
+func (c *TitleSlotClient) Delete() *TitleSlotDelete {
+	mutation := newTitleSlotMutation(c.config, OpDelete)
+	return &TitleSlotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TitleSlotClient) DeleteOne(_m *TitleSlot) *TitleSlotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TitleSlotClient) DeleteOneID(id int64) *TitleSlotDeleteOne {
+	builder := c.Delete().Where(titleslot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TitleSlotDeleteOne{builder}
+}
+
+// Query returns a query builder for TitleSlot.
+func (c *TitleSlotClient) Query() *TitleSlotQuery {
+	return &TitleSlotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTitleSlot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TitleSlot entity by its id.
+func (c *TitleSlotClient) Get(ctx context.Context, id int64) (*TitleSlot, error) {
+	return c.Query().Where(titleslot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TitleSlotClient) GetX(ctx context.Context, id int64) *TitleSlot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTitle queries the title edge of a TitleSlot.
+func (c *TitleSlotClient) QueryTitle(_m *TitleSlot) *TitleQuery {
+	query := (&TitleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(titleslot.Table, titleslot.FieldID, id),
+			sqlgraph.To(title.Table, title.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, titleslot.TitleTable, titleslot.TitleColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a TitleSlot.
+func (c *TitleSlotClient) QuerySlotDefinition(_m *TitleSlot) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(titleslot.Table, titleslot.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, titleslot.SlotDefinitionTable, titleslot.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRootFolder queries the root_folder edge of a TitleSlot.
+func (c *TitleSlotClient) QueryRootFolder(_m *TitleSlot) *RootFolderQuery {
+	query := (&RootFolderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(titleslot.Table, titleslot.FieldID, id),
+			sqlgraph.To(rootfolder.Table, rootfolder.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, titleslot.RootFolderTable, titleslot.RootFolderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryNamingScheme queries the naming_scheme edge of a TitleSlot.
+func (c *TitleSlotClient) QueryNamingScheme(_m *TitleSlot) *NamingSchemeQuery {
+	query := (&NamingSchemeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(titleslot.Table, titleslot.FieldID, id),
+			sqlgraph.To(namingscheme.Table, namingscheme.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, titleslot.NamingSchemeTable, titleslot.NamingSchemeColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TitleSlotClient) Hooks() []Hook {
+	return c.hooks.TitleSlot
+}
+
+// Interceptors returns the client interceptors.
+func (c *TitleSlotClient) Interceptors() []Interceptor {
+	return c.inters.TitleSlot
+}
+
+func (c *TitleSlotClient) mutate(ctx context.Context, m *TitleSlotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TitleSlotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TitleSlotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TitleSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TitleSlotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TitleSlot mutation op: %q", m.Op())
 	}
 }
 
@@ -3185,16 +4746,18 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIKey, AuditEvent, Download, Event, ExtraFile, HealthIssue, LoginChallenge,
-		MediaFile, Movie, NamingAssignment, NamingScheme, Operation, RootFolder,
-		RootFolderBootstrap, Search, Server, Session, Subject, TotpRecoveryCode,
-		TotpSecret, User []ent.Hook
+		APIKey, AltTitle, AuditEvent, Download, Entity, EpisodeInfo, Event, ExternalID,
+		ExtraFile, HealthIssue, Item, LoginChallenge, MediaFile, Movie,
+		NamingAssignment, NamingScheme, Operation, RootFolder, RootFolderBootstrap,
+		Search, SeriesInfo, Server, Session, SlotDefinition, Subject, Title, TitleSlot,
+		TotpRecoveryCode, TotpSecret, User []ent.Hook
 	}
 	inters struct {
-		APIKey, AuditEvent, Download, Event, ExtraFile, HealthIssue, LoginChallenge,
-		MediaFile, Movie, NamingAssignment, NamingScheme, Operation, RootFolder,
-		RootFolderBootstrap, Search, Server, Session, Subject, TotpRecoveryCode,
-		TotpSecret, User []ent.Interceptor
+		APIKey, AltTitle, AuditEvent, Download, Entity, EpisodeInfo, Event, ExternalID,
+		ExtraFile, HealthIssue, Item, LoginChallenge, MediaFile, Movie,
+		NamingAssignment, NamingScheme, Operation, RootFolder, RootFolderBootstrap,
+		Search, SeriesInfo, Server, Session, SlotDefinition, Subject, Title, TitleSlot,
+		TotpRecoveryCode, TotpSecret, User []ent.Interceptor
 	}
 )
 

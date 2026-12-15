@@ -37,6 +37,57 @@ var (
 			},
 		},
 	}
+	// AltTitlesColumns holds the columns for the "alt_titles" table.
+	AltTitlesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "title", Type: field.TypeString},
+		{Name: "clean_title", Type: field.TypeString},
+		{Name: "language", Type: field.TypeString, Nullable: true},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"metadata", "scene_mapping", "xem", "user"}},
+		{Name: "usage", Type: field.TypeEnum, Enums: []string{"display", "search", "parse", "all"}},
+		{Name: "season_scope", Type: field.TypeInt, Nullable: true},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// AltTitlesTable holds the schema information for the "alt_titles" table.
+	AltTitlesTable = &schema.Table{
+		Name:       "alt_titles",
+		Columns:    AltTitlesColumns,
+		PrimaryKey: []*schema.Column{AltTitlesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "alt_titles_entities_entity",
+				Columns:    []*schema.Column{AltTitlesColumns[9]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "alt_titles_items_item",
+				Columns:    []*schema.Column{AltTitlesColumns[10]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "alttitle_clean_title",
+				Unique:  false,
+				Columns: []*schema.Column{AltTitlesColumns[4]},
+			},
+			{
+				Name:    "alttitle_entity_id_season_scope",
+				Unique:  false,
+				Columns: []*schema.Column{AltTitlesColumns[9], AltTitlesColumns[8]},
+			},
+			{
+				Name:    "alttitle_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{AltTitlesColumns[10]},
+			},
+		},
+	}
 	// AuditEventsColumns holds the columns for the "audit_events" table.
 	AuditEventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -110,6 +161,123 @@ var (
 			},
 		},
 	}
+	// EntitiesColumns holds the columns for the "entities" table.
+	EntitiesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "season", "artist", "author", "comic_volume", "studio", "network", "performer", "person", "movie_collection", "book_series", "label", "publisher"}},
+		{Name: "title", Type: field.TypeString},
+		{Name: "sort_title", Type: field.TypeString},
+		{Name: "clean_title", Type: field.TypeString},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"continuing", "ended", "upcoming", "active", "inactive", "unknown"}, Default: "unknown"},
+		{Name: "year", Type: field.TypeInt, Nullable: true},
+		{Name: "number", Type: field.TypeInt, Nullable: true},
+		{Name: "attrs", Type: field.TypeJSON, Nullable: true},
+		{Name: "catalog_state", Type: field.TypeEnum, Enums: []string{"stub", "complete", "tombstoned"}, Default: "stub"},
+		{Name: "refreshed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "parent_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// EntitiesTable holds the schema information for the "entities" table.
+	EntitiesTable = &schema.Table{
+		Name:       "entities",
+		Columns:    EntitiesColumns,
+		PrimaryKey: []*schema.Column{EntitiesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "entities_entities_children",
+				Columns:    []*schema.Column{EntitiesColumns[13]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "entity_kind_clean_title",
+				Unique:  false,
+				Columns: []*schema.Column{EntitiesColumns[3], EntitiesColumns[6]},
+			},
+			{
+				Name:    "entity_parent_id_number",
+				Unique:  false,
+				Columns: []*schema.Column{EntitiesColumns[13], EntitiesColumns[9]},
+			},
+			{
+				Name:    "entity_season_number",
+				Unique:  true,
+				Columns: []*schema.Column{EntitiesColumns[13], EntitiesColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "kind = 'season'",
+				},
+			},
+		},
+	}
+	// EpisodeInfosColumns holds the columns for the "episode_infos" table.
+	EpisodeInfosColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "season_number", Type: field.TypeInt},
+		{Name: "episode_number", Type: field.TypeInt},
+		{Name: "absolute_number", Type: field.TypeInt, Nullable: true},
+		{Name: "scene_season", Type: field.TypeInt, Nullable: true},
+		{Name: "scene_episode", Type: field.TypeInt, Nullable: true},
+		{Name: "scene_absolute", Type: field.TypeInt, Nullable: true},
+		{Name: "unverified_scene", Type: field.TypeBool, Default: false},
+		{Name: "aired_before_season", Type: field.TypeInt, Nullable: true},
+		{Name: "aired_before_episode", Type: field.TypeInt, Nullable: true},
+		{Name: "aired_after_season", Type: field.TypeInt, Nullable: true},
+		{Name: "air_date", Type: field.TypeString, Nullable: true},
+		{Name: "finale", Type: field.TypeEnum, Nullable: true, Enums: []string{"series", "season", "midseason"}},
+		{Name: "season_id", Type: field.TypeInt64},
+	}
+	// EpisodeInfosTable holds the schema information for the "episode_infos" table.
+	EpisodeInfosTable = &schema.Table{
+		Name:       "episode_infos",
+		Columns:    EpisodeInfosColumns,
+		PrimaryKey: []*schema.Column{EpisodeInfosColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "episode_infos_entities_season",
+				Columns:    []*schema.Column{EpisodeInfosColumns[15]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "episode_infos_items_episode_info",
+				Columns:    []*schema.Column{EpisodeInfosColumns[0]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "episodeinfo_season_id_episode_number",
+				Unique:  true,
+				Columns: []*schema.Column{EpisodeInfosColumns[15], EpisodeInfosColumns[4]},
+			},
+			{
+				Name:    "episodeinfo_season_number_episode_number",
+				Unique:  false,
+				Columns: []*schema.Column{EpisodeInfosColumns[3], EpisodeInfosColumns[4]},
+			},
+			{
+				Name:    "episodeinfo_absolute_number",
+				Unique:  false,
+				Columns: []*schema.Column{EpisodeInfosColumns[5]},
+			},
+			{
+				Name:    "episodeinfo_scene_season_scene_episode",
+				Unique:  false,
+				Columns: []*schema.Column{EpisodeInfosColumns[6], EpisodeInfosColumns[7]},
+			},
+			{
+				Name:    "episodeinfo_air_date",
+				Unique:  false,
+				Columns: []*schema.Column{EpisodeInfosColumns[13]},
+			},
+		},
+	}
 	// EventsColumns holds the columns for the "events" table.
 	EventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -123,6 +291,73 @@ var (
 		Name:       "events",
 		Columns:    EventsColumns,
 		PrimaryKey: []*schema.Column{EventsColumns[0]},
+	}
+	// ExternalIdsColumns holds the columns for the "external_ids" table.
+	ExternalIdsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "provider", Type: field.TypeString},
+		{Name: "namespace", Type: field.TypeString},
+		{Name: "value", Type: field.TypeString},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"active", "merged", "deleted"}, Default: "active"},
+		{Name: "merged_into_value", Type: field.TypeString, Nullable: true},
+		{Name: "confirmed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// ExternalIdsTable holds the schema information for the "external_ids" table.
+	ExternalIdsTable = &schema.Table{
+		Name:       "external_ids",
+		Columns:    ExternalIdsColumns,
+		PrimaryKey: []*schema.Column{ExternalIdsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "external_ids_entities_entity",
+				Columns:    []*schema.Column{ExternalIdsColumns[9]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "external_ids_items_item",
+				Columns:    []*schema.Column{ExternalIdsColumns[10]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "externalid_provider_namespace_value",
+				Unique:  true,
+				Columns: []*schema.Column{ExternalIdsColumns[3], ExternalIdsColumns[4], ExternalIdsColumns[5]},
+			},
+			{
+				Name:    "externalid_entity_id_provider_namespace",
+				Unique:  true,
+				Columns: []*schema.Column{ExternalIdsColumns[9], ExternalIdsColumns[3], ExternalIdsColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "state = 'active' AND entity_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "externalid_item_id_provider_namespace",
+				Unique:  true,
+				Columns: []*schema.Column{ExternalIdsColumns[10], ExternalIdsColumns[3], ExternalIdsColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "state = 'active' AND item_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "externalid_entity_id",
+				Unique:  false,
+				Columns: []*schema.Column{ExternalIdsColumns[9]},
+			},
+			{
+				Name:    "externalid_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{ExternalIdsColumns[10]},
+			},
+		},
 	}
 	// ExtraFilesColumns holds the columns for the "extra_files" table.
 	ExtraFilesColumns = []*schema.Column{
@@ -180,6 +415,52 @@ var (
 				Name:    "healthissue_resolved_at",
 				Unique:  false,
 				Columns: []*schema.Column{HealthIssuesColumns[10]},
+			},
+		},
+	}
+	// ItemsColumns holds the columns for the "items" table.
+	ItemsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"episode", "movie", "album", "book", "scene", "adult_movie", "issue"}},
+		{Name: "title", Type: field.TypeString},
+		{Name: "clean_title", Type: field.TypeString},
+		{Name: "release_at", Type: field.TypeTime, Nullable: true},
+		{Name: "release_precision", Type: field.TypeEnum, Enums: []string{"instant", "day", "month", "year", "unknown"}, Default: "unknown"},
+		{Name: "runtime_min", Type: field.TypeInt, Nullable: true},
+		{Name: "sort_key", Type: field.TypeFloat64},
+		{Name: "catalog_state", Type: field.TypeEnum, Enums: []string{"stub", "complete", "tombstoned"}, Default: "stub"},
+		{Name: "container_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// ItemsTable holds the schema information for the "items" table.
+	ItemsTable = &schema.Table{
+		Name:       "items",
+		Columns:    ItemsColumns,
+		PrimaryKey: []*schema.Column{ItemsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "items_entities_container",
+				Columns:    []*schema.Column{ItemsColumns[11]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "item_container_id_sort_key",
+				Unique:  false,
+				Columns: []*schema.Column{ItemsColumns[11], ItemsColumns[9]},
+			},
+			{
+				Name:    "item_kind_release_at",
+				Unique:  false,
+				Columns: []*schema.Column{ItemsColumns[3], ItemsColumns[6]},
+			},
+			{
+				Name:    "item_kind_clean_title",
+				Unique:  false,
+				Columns: []*schema.Column{ItemsColumns[3], ItemsColumns[5]},
 			},
 		},
 	}
@@ -392,6 +673,28 @@ var (
 		Columns:    SearchesColumns,
 		PrimaryKey: []*schema.Column{SearchesColumns[0]},
 	}
+	// SeriesInfosColumns holds the columns for the "series_infos" table.
+	SeriesInfosColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "original_language", Type: field.TypeString, Nullable: true},
+		{Name: "suggested_series_type", Type: field.TypeEnum, Enums: []string{"standard", "daily", "anime"}, Default: "standard"},
+	}
+	// SeriesInfosTable holds the schema information for the "series_infos" table.
+	SeriesInfosTable = &schema.Table{
+		Name:       "series_infos",
+		Columns:    SeriesInfosColumns,
+		PrimaryKey: []*schema.Column{SeriesInfosColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "series_infos_entities_series_info",
+				Columns:    []*schema.Column{SeriesInfosColumns[0]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// ServersColumns holds the columns for the "servers" table.
 	ServersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -427,6 +730,42 @@ var (
 			},
 		},
 	}
+	// SlotDefinitionsColumns holds the columns for the "slot_definitions" table.
+	SlotDefinitionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "name", Type: field.TypeString},
+		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "quality_family", Type: field.TypeEnum, Enums: []string{"video", "audio", "text", "archive"}},
+		{Name: "score_domain", Type: field.TypeString},
+		{Name: "discriminator", Type: field.TypeString},
+		{Name: "default_for_requests", Type: field.TypeBool, Default: false},
+		{Name: "prefer_indexer_flags", Type: field.TypeBool, Default: false},
+		{Name: "season_folder", Type: field.TypeBool, Nullable: true},
+	}
+	// SlotDefinitionsTable holds the schema information for the "slot_definitions" table.
+	SlotDefinitionsTable = &schema.Table{
+		Name:       "slot_definitions",
+		Columns:    SlotDefinitionsColumns,
+		PrimaryKey: []*schema.Column{SlotDefinitionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "slotdefinition_media_kind_name",
+				Unique:  true,
+				Columns: []*schema.Column{SlotDefinitionsColumns[3], SlotDefinitionsColumns[4]},
+			},
+			{
+				Name:    "slotdefinition_media_kind",
+				Unique:  true,
+				Columns: []*schema.Column{SlotDefinitionsColumns[3]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "default_for_requests",
+				},
+			},
+		},
+	}
 	// SubjectsColumns holds the columns for the "subjects" table.
 	SubjectsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -439,6 +778,122 @@ var (
 		Name:       "subjects",
 		Columns:    SubjectsColumns,
 		PrimaryKey: []*schema.Column{SubjectsColumns[0]},
+	}
+	// TitlesColumns holds the columns for the "titles" table.
+	TitlesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "movie", "artist", "author", "comic_volume", "scene", "adult_movie"}},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "series_type", Type: field.TypeEnum, Nullable: true, Enums: []string{"standard", "daily", "anime"}},
+		{Name: "use_scene_numbering", Type: field.TypeBool, Nullable: true},
+		{Name: "include_specials", Type: field.TypeBool, Default: false},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// TitlesTable holds the schema information for the "titles" table.
+	TitlesTable = &schema.Table{
+		Name:       "titles",
+		Columns:    TitlesColumns,
+		PrimaryKey: []*schema.Column{TitlesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "titles_entities_entity",
+				Columns:    []*schema.Column{TitlesColumns[8]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "titles_items_item",
+				Columns:    []*schema.Column{TitlesColumns[9]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "title_entity_id",
+				Unique:  true,
+				Columns: []*schema.Column{TitlesColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "entity_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "title_item_id",
+				Unique:  true,
+				Columns: []*schema.Column{TitlesColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "item_id IS NOT NULL",
+				},
+			},
+		},
+	}
+	// TitleSlotsColumns holds the columns for the "title_slots" table.
+	TitleSlotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "path", Type: field.TypeString},
+		{Name: "quality_profile_id", Type: field.TypeInt64},
+		{Name: "delay_profile_override_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "monitored", Type: field.TypeBool, Default: true},
+		{Name: "season_folder", Type: field.TypeBool, Nullable: true},
+		{Name: "pack_policy_override", Type: field.TypeJSON, Nullable: true},
+		{Name: "title_id", Type: field.TypeInt64},
+		{Name: "slot_definition_id", Type: field.TypeString},
+		{Name: "root_folder_id", Type: field.TypeString},
+		{Name: "naming_scheme_id", Type: field.TypeString, Nullable: true},
+	}
+	// TitleSlotsTable holds the schema information for the "title_slots" table.
+	TitleSlotsTable = &schema.Table{
+		Name:       "title_slots",
+		Columns:    TitleSlotsColumns,
+		PrimaryKey: []*schema.Column{TitleSlotsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "title_slots_titles_title",
+				Columns:    []*schema.Column{TitleSlotsColumns[9]},
+				RefColumns: []*schema.Column{TitlesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "title_slots_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{TitleSlotsColumns[10]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "title_slots_root_folders_root_folder",
+				Columns:    []*schema.Column{TitleSlotsColumns[11]},
+				RefColumns: []*schema.Column{RootFoldersColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "title_slots_naming_schemes_naming_scheme",
+				Columns:    []*schema.Column{TitleSlotsColumns[12]},
+				RefColumns: []*schema.Column{NamingSchemesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "titleslot_title_id_slot_definition_id",
+				Unique:  true,
+				Columns: []*schema.Column{TitleSlotsColumns[9], TitleSlotsColumns[10]},
+			},
+			{
+				Name:    "titleslot_slot_definition_id",
+				Unique:  false,
+				Columns: []*schema.Column{TitleSlotsColumns[10]},
+			},
+			{
+				Name:    "titleslot_root_folder_id",
+				Unique:  false,
+				Columns: []*schema.Column{TitleSlotsColumns[11]},
+			},
+		},
 	}
 	// TotpRecoveryCodesColumns holds the columns for the "totp_recovery_codes" table.
 	TotpRecoveryCodesColumns = []*schema.Column{
@@ -501,11 +956,16 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APIKeysTable,
+		AltTitlesTable,
 		AuditEventsTable,
 		DownloadsTable,
+		EntitiesTable,
+		EpisodeInfosTable,
 		EventsTable,
+		ExternalIdsTable,
 		ExtraFilesTable,
 		HealthIssuesTable,
+		ItemsTable,
 		LoginChallengesTable,
 		MediaFilesTable,
 		MoviesTable,
@@ -515,9 +975,13 @@ var (
 		RootFoldersTable,
 		RootFolderBootstrapsTable,
 		SearchesTable,
+		SeriesInfosTable,
 		ServersTable,
 		SessionsTable,
+		SlotDefinitionsTable,
 		SubjectsTable,
+		TitlesTable,
+		TitleSlotsTable,
 		TotpRecoveryCodesTable,
 		TotpSecretsTable,
 		UsersTable,
@@ -525,5 +989,49 @@ var (
 )
 
 func init() {
+	AltTitlesTable.ForeignKeys[0].RefTable = EntitiesTable
+	AltTitlesTable.ForeignKeys[1].RefTable = ItemsTable
+	AltTitlesTable.Annotation = &entsql.Annotation{}
+	AltTitlesTable.Annotation.Checks = map[string]string{
+		"alt_title_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
+		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
+	}
+	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable
+	EntitiesTable.Annotation = &entsql.Annotation{}
+	EntitiesTable.Annotation.Checks = map[string]string{
+		"entity_season_parent_and_number": "kind <> 'season' OR (parent_id IS NOT NULL AND number IS NOT NULL AND number >= 0)",
+		"entity_series_has_no_parent":     "kind <> 'series' OR parent_id IS NULL",
+	}
+	EpisodeInfosTable.ForeignKeys[0].RefTable = EntitiesTable
+	EpisodeInfosTable.ForeignKeys[1].RefTable = ItemsTable
+	EpisodeInfosTable.Annotation = &entsql.Annotation{}
+	EpisodeInfosTable.Annotation.Checks = map[string]string{
+		"episode_default_numbers":    "season_number >= 0 AND episode_number >= 0",
+		"episode_specials_placement": "season_number = 0 OR (aired_before_season IS NULL AND aired_before_episode IS NULL AND aired_after_season IS NULL)",
+	}
+	ExternalIdsTable.ForeignKeys[0].RefTable = EntitiesTable
+	ExternalIdsTable.ForeignKeys[1].RefTable = ItemsTable
+	ExternalIdsTable.Annotation = &entsql.Annotation{}
+	ExternalIdsTable.Annotation.Checks = map[string]string{
+		"external_id_merge_target": "((state = 'merged' AND merged_into_value IS NOT NULL) OR (state <> 'merged' AND merged_into_value IS NULL))",
+		"external_id_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
+	}
+	ItemsTable.ForeignKeys[0].RefTable = EntitiesTable
+	ItemsTable.Annotation = &entsql.Annotation{}
+	ItemsTable.Annotation.Checks = map[string]string{
+		"item_container_by_kind": "((kind IN ('movie', 'adult_movie') AND container_id IS NULL) OR (kind NOT IN ('movie', 'adult_movie') AND container_id IS NOT NULL))",
+	}
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable
+	SeriesInfosTable.ForeignKeys[0].RefTable = EntitiesTable
+	TitlesTable.ForeignKeys[0].RefTable = EntitiesTable
+	TitlesTable.ForeignKeys[1].RefTable = ItemsTable
+	TitlesTable.Annotation = &entsql.Annotation{}
+	TitlesTable.Annotation.Checks = map[string]string{
+		"title_owner":   "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
+		"title_tv_kind": "((kind = 'series' AND media_kind = 'tv' AND entity_id IS NOT NULL AND series_type IS NOT NULL) OR (kind <> 'series' AND media_kind <> 'tv' AND series_type IS NULL AND use_scene_numbering IS NULL AND NOT include_specials))",
+	}
+	TitleSlotsTable.ForeignKeys[0].RefTable = TitlesTable
+	TitleSlotsTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
+	TitleSlotsTable.ForeignKeys[2].RefTable = RootFoldersTable
+	TitleSlotsTable.ForeignKeys[3].RefTable = NamingSchemesTable
 }
