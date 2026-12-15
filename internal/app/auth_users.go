@@ -194,6 +194,9 @@ func (app *App) SetUserRole(ctx context.Context, userID string, role gen.Role) (
 			result, err = userSummary(u)
 			return err
 		}
+		if err := checkServiceScope(ctx, tx.Catalog, actor, u, spec); err != nil {
+			return err
+		}
 		// Every manual assignment is replaced; one that is privileged needs an
 		// Owner (IAM-073) and one that makes the user an Owner must leave
 		// another Owner (IAM-014).
@@ -617,6 +620,9 @@ func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, 
 	if err != nil {
 		return nil, err
 	}
+	if err := publishPrincipalChanged(ctx, log, updated); err != nil {
+		return nil, err
+	}
 	keep := ""
 	meta := httpapi.RequestMetaFrom(ctx)
 	if meta.Principal.CredentialKind == httpapi.CredentialSession && meta.Principal.UserID == u.ID {
@@ -630,16 +636,50 @@ func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, 
 	if err != nil {
 		return nil, err
 	}
-	id, err := uuid.Parse(u.ID)
+	log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, stale) })
+	return updated, nil
+}
+
+// bumpRights increments the user's principal_version after a change to its
+// role assignments (IAM-016) without signing it out: per F2 step 5 its
+// sessions, API keys and pending sign-in challenges that were valid at the
+// old version are carried to the new one, so they keep working with the new
+// rights from their next request. Credentials already stale stay stale. The
+// permission cache misses on the new version, and `principal.changed` closes
+// the user's open event streams (API-062). Disabling a user still revokes
+// everything (IAM-015).
+func bumpRights(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, error) {
+	client := log.client
+	before := u.PrincipalVersion
+	updated, err := client.User.UpdateOne(u).AddPrincipalVersion(1).SetUpdatedAt(time.Now().UTC()).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	event := gen.PrincipalChangedEvent{Type: "principal.changed", UserId: openapi_types.UUID(id), PrincipalVersion: updated.PrincipalVersion}
-	if err := log.tx.Publish(ctx, "system", "principal.changed", event); err != nil {
+	after := updated.PrincipalVersion
+	if err := client.Session.Update().Where(session.UserIDEQ(u.ID), session.PrincipalVersionEQ(before)).
+		SetPrincipalVersion(after).Exec(ctx); err != nil {
 		return nil, err
 	}
-	log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, stale) })
-	return updated, nil
+	if err := client.APIKey.Update().Where(apikey.UserIDEQ(u.ID), apikey.PrincipalVersionEQ(before), apikey.RevokedAtIsNil()).
+		SetPrincipalVersion(after).Exec(ctx); err != nil {
+		return nil, err
+	}
+	if err := client.LoginChallenge.Update().Where(loginchallenge.UserIDEQ(u.ID), loginchallenge.PrincipalVersionEQ(before)).
+		SetPrincipalVersion(after).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return updated, publishPrincipalChanged(ctx, log, updated)
+}
+
+// publishPrincipalChanged publishes `principal.changed` (ids and versions
+// only) in the transaction of the bump.
+func publishPrincipalChanged(ctx context.Context, log *auditLog, u *ent.User) error {
+	id, err := uuid.Parse(u.ID)
+	if err != nil {
+		return err
+	}
+	event := gen.PrincipalChangedEvent{Type: "principal.changed", UserId: openapi_types.UUID(id), PrincipalVersion: u.PrincipalVersion}
+	return log.tx.Publish(ctx, "system", "principal.changed", event)
 }
 
 func deref(value *string) string {

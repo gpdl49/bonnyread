@@ -353,14 +353,15 @@ func (app *App) ListRoleAssignments(ctx context.Context, userID string) ([]gen.R
 	return assignmentBodies(rows), err
 }
 
-// changedPrincipal syncs u's role, bumps its principal_version (IAM-016) and
-// drops its cached permissions after the commit.
+// changedPrincipal syncs u's role, bumps its principal_version (IAM-016)
+// without revoking its credentials (F2 step 5, bumpRights) and drops its
+// cached permissions after the commit.
 func (app *App) changedPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, error) {
 	u, err := syncUserRole(ctx, log.client, u)
 	if err != nil {
 		return nil, err
 	}
-	if u, err = bumpPrincipal(ctx, log, u); err != nil {
+	if u, err = bumpRights(ctx, log, u); err != nil {
 		return nil, err
 	}
 	id := u.ID
@@ -368,8 +369,36 @@ func (app *App) changedPrincipal(ctx context.Context, log *auditLog, u *ent.User
 	return u, nil
 }
 
+// checkServiceScope applies IAM-074 to an assignment of service account u:
+// the actor must hold each of the account's permissions in one assignment
+// whose scope contains the whole of spec, so the account never gets more
+// than the actor could do itself. The actor's assignments are read in the
+// transaction. Human users are not checked.
+func checkServiceScope(ctx context.Context, client *ent.Client, actor, u *ent.User, spec assignmentSpec) error {
+	if u.Kind != user.KindService {
+		return nil
+	}
+	rows, err := loadAssignments(ctx, client, actor.ID)
+	if err != nil {
+		return err
+	}
+	assignments, grants := scopedAssignments(actor, rows)
+	principal := httpapi.Principal{UserID: actor.ID, Grants: grants, Assignments: assignments}
+	scope := httpapi.Assignment{Kinds: spec.kinds, Adult: spec.adult, LibraryGroups: spec.groups}
+	if spec.ownership != nil {
+		scope.Ownership = string(*spec.ownership)
+	}
+	for _, perm := range u.Permissions {
+		if !principal.CanWithin(perm, scope) {
+			return &deniedError{detail: "This assignment would give " + u.Username + " " + perm + " beyond your own scope."}
+		}
+	}
+	return nil
+}
+
 // CreateRoleAssignment adds a manual assignment (IAM-063). Only an Owner may
-// assign Owner or Admin or change an Owner (IAM-073).
+// assign Owner or Admin or change an Owner (IAM-073). A service account's
+// assignment must lie within the actor's own scope (IAM-074).
 func (app *App) CreateRoleAssignment(ctx context.Context, userID string, input gen.RoleAssignmentInput) (gen.RoleAssignment, error) {
 	spec, err := assignmentSpecFrom(input)
 	if err != nil {
@@ -388,6 +417,9 @@ func (app *App) CreateRoleAssignment(ctx context.Context, userID string, input g
 			return &deniedError{detail: "Only an Owner may assign Owner or Admin."}
 		}
 		if err := checkActsOn(actor, u); err != nil {
+			return err
+		}
+		if err := checkServiceScope(ctx, tx.Catalog, actor, u, spec); err != nil {
 			return err
 		}
 		if len(spec.groups) > 0 {
@@ -420,7 +452,8 @@ func (app *App) CreateRoleAssignment(ctx context.Context, userID string, input g
 }
 
 // DeleteRoleAssignment removes a manual assignment, keeping one Owner
-// (IAM-014) and at least one assignment per user.
+// (IAM-014) and at least one assignment per human user. A service account
+// may lose its last assignment, which leaves it with no scope (IAM-071).
 func (app *App) DeleteRoleAssignment(ctx context.Context, userID, assignmentID string) error {
 	id, err := strconv.Atoi(assignmentID)
 	if err != nil || id <= 0 {
@@ -449,7 +482,7 @@ func (app *App) DeleteRoleAssignment(ctx context.Context, userID, assignmentID s
 		if err := checkActsOn(actor, u); err != nil {
 			return err
 		}
-		if len(rows) == 1 {
+		if len(rows) == 1 && u.Kind == user.KindHuman {
 			return problem(422, "validation_failed", "A user keeps at least one role assignment; disable the user instead.")
 		}
 		if row.Role == roleassignment.RoleOwner {

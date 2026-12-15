@@ -367,8 +367,8 @@ func TestRoleAssignmentRulesAuditAndPrincipalVersion(t *testing.T) {
 	if after, _ := records[len(records)-1].Diff["after"].(map[string]any); after["assignmentId"] != scopedRow.ID || after["role"] != "member" {
 		t.Fatalf("role.assigned diff: %v", records[len(records)-1].Diff)
 	}
-	// The target's other session now fails with credential_revoked.
-	f.expect(f.call("GET", "/api/v1/items", "", target), 401, "credential_revoked")
+	// The target's other session keeps working (F2 step 5).
+	f.expect(f.call("GET", "/api/v1/items", "", target), 200, "")
 	// The displayed role is the highest assignment.
 	u, err := f.core.store.Catalog.User.Get(ctx, userID)
 	if err != nil || u.Role != user.RoleMember {
@@ -619,27 +619,161 @@ func TestServiceAccountKeyExpiryHealthIssue(t *testing.T) {
 	}
 }
 
-func TestScopedCreatorCannotMintUnscopedServiceAccount(t *testing.T) {
+// TestServiceAccountScopeWithinCreator: a new service account has no scope,
+// and an assignment given to it must lie within the assigning user's own
+// scope (IAM-071, IAM-074).
+func TestServiceAccountScopeWithinCreator(t *testing.T) {
 	f := openScopeFixture(t)
-	_, admin := f.scopedUser("scoped-admin", fmt.Sprintf(`{"role":"admin","libraryGroupIds":[%q]}`, f.groups["A"]))
-	f.expect(f.call("POST", "/api/v1/api-keys", `{"name":"bot","permissions":["library:read"],"serviceAccount":true}`, admin), 422, "validation_failed")
+	adminID, admin := f.scopedUser("scoped-admin", fmt.Sprintf(`{"role":"admin","libraryGroupIds":[%q]}`, f.groups["A"]))
+	_ = adminID
+	// A scoped Admin may create a service account with a scoped permission:
+	// it starts with no assignment and its key is authorised for nothing.
+	w := f.call("POST", "/api/v1/api-keys", `{"name":"bot","permissions":["library:read"],"serviceAccount":true}`, admin)
+	f.expect(w, 201, "")
+	bot := decode[struct {
+		Secret string
+		ApiKey struct{ Owner struct{ Id string } }
+	}](t, w)
+	account := bot.ApiKey.Owner.Id
+	if rows := f.assignments(account); len(rows) != 0 {
+		t.Fatalf("new service account assignments %+v", rows)
+	}
+	keyTitles := func(secret string) (int, []string) {
+		t.Helper()
+		w := f.call("GET", "/api/v1/items?limit=50", "", nil, "X-Api-Key", secret)
+		if w.Code != 200 {
+			return w.Code, nil
+		}
+		var titles []string
+		for _, item := range decode[struct{ Items []struct{ Title string } }](t, w).Items {
+			titles = append(titles, item.Title)
+		}
+		return 200, titles
+	}
+	if code, _ := keyTitles(bot.Secret); code != 403 {
+		t.Fatalf("unassigned service key: %d", code)
+	}
+	// The Admin cannot give it more than its own scope; each denial is audited.
+	denied := len(f.audit("user:update"))
+	for _, body := range []string{
+		`{"role":"service"}`,
+		fmt.Sprintf(`{"role":"service","libraryGroupIds":[%q,%q]}`, f.groups["A"], f.groups["B"]),
+		fmt.Sprintf(`{"role":"service","libraryGroupIds":[%q],"adult":true}`, f.groups["A"]),
+	} {
+		f.expect(f.call("POST", "/api/v1/users/"+account+"/role-assignments", body, admin), 403, "forbidden")
+	}
+	f.expect(f.call("PUT", "/api/v1/users/"+account+"/role", `{"role":"service"}`, admin), 403, "forbidden")
+	if got := f.audit("user:update"); len(got) != denied+4 {
+		t.Fatalf("denied service assignments audited %d times, want 4", len(got)-denied)
+	}
+	// Within the Admin's scope is fine, and the key now sees only group A.
+	scopedRow := f.assign(account, fmt.Sprintf(`{"role":"service","kinds":["movie"],"libraryGroupIds":[%q]}`, f.groups["A"]), admin)
+	if code, titles := keyTitles(bot.Secret); code != 200 || !slices.Equal(titles, []string{"Alpha One", "Alpha Two"}) {
+		t.Fatalf("scoped service key: %d %v", code, titles)
+	}
+	// Removing its last assignment returns it to no scope.
+	f.expect(f.call("DELETE", "/api/v1/users/"+account+"/role-assignments/"+scopedRow.ID, "", admin), 204, "")
+	if code, _ := keyTitles(bot.Secret); code != 403 {
+		t.Fatalf("service key after unassignment: %d", code)
+	}
+	// The Owner may give it every library group.
+	f.assign(account, `{"role":"service"}`, f.owner)
+	if code, titles := keyTitles(bot.Secret); code != 200 || len(titles) != 5 {
+		t.Fatalf("unscoped service key: %d %v", code, titles)
+	}
+
 	// Unscoped resources and the admin's own scoped keys are fine.
 	f.expect(f.call("POST", "/api/v1/api-keys", `{"name":"scraper","preset":"metrics","serviceAccount":true}`, admin), 201, "")
-	w := f.call("POST", "/api/v1/api-keys", `{"name":"mine","permissions":["library:read"]}`, admin)
+	w = f.call("POST", "/api/v1/api-keys", `{"name":"mine","permissions":["library:read"]}`, admin)
 	f.expect(w, 201, "")
-	secret := decode[struct{ Secret string }](t, w).Secret
 	// The admin's own key resolves through the admin's scoped assignment.
-	r := httptest.NewRequest("GET", "/api/v1/items?limit=50", nil)
-	r.RemoteAddr = "127.0.9.1:50000"
-	r.Header.Set("X-Api-Key", secret)
-	rec := httptest.NewRecorder()
-	f.handler.ServeHTTP(rec, r)
-	f.expect(rec, 200, "")
-	var titles []string
-	for _, item := range decode[struct{ Items []struct{ Title string } }](t, rec).Items {
-		titles = append(titles, item.Title)
+	if code, titles := keyTitles(decode[struct{ Secret string }](t, w).Secret); code != 200 || !slices.Equal(titles, []string{"Alpha One", "Alpha Two"}) {
+		t.Fatalf("scoped key sees %d %v", code, titles)
 	}
-	if !slices.Equal(titles, []string{"Alpha One", "Alpha Two"}) {
-		t.Fatalf("scoped key sees %v", titles)
+}
+
+// TestAssignmentChangeKeepsSessionsWithNewRights: per F2 step 5 an
+// assignment change does not sign the user out. Its session and API key keep
+// working with the narrower or wider rights from the next request, and its
+// open event stream gets `principal.changed` and closes. Credentials already
+// stale stay stale, and disabling the user still revokes everything.
+func TestAssignmentChangeKeepsSessionsWithNewRights(t *testing.T) {
+	f := openScopeFixture(t)
+	userID, initial := f.newUser("live-viewer", "viewer")
+	session := f.loginAs("live-viewer")
+	w := f.call("POST", "/api/v1/api-keys", `{"name":"live key","permissions":["library:read"]}`, session)
+	f.expect(w, 201, "")
+	key := decode[struct{ Secret string }](t, w).Secret
+	all := f.titles(f.owner, 50)
+	if got := f.titles(session, 50); !slices.Equal(got, all) {
+		t.Fatalf("unscoped viewer sees %v, want %v", got, all)
 	}
+	keyTitles := func() []string {
+		t.Helper()
+		w := f.call("GET", "/api/v1/items?limit=50", "", nil, "X-Api-Key", key)
+		f.expect(w, 200, "")
+		var titles []string
+		for _, item := range decode[struct{ Items []struct{ Title string } }](t, w).Items {
+			titles = append(titles, item.Title)
+		}
+		return titles
+	}
+	permissions := func() []string {
+		t.Helper()
+		w := f.call("GET", "/api/v1/auth/me", "", session)
+		f.expect(w, 200, "")
+		return decode[struct{ Permissions []string }](t, w).Permissions
+	}
+
+	// Narrower: limit the Viewer to group A. Its stream closes on the first
+	// change; the session and key then see only group A at once.
+	lines := openEventStream(t, f.handler, session)
+	started := time.Now()
+	f.assign(userID, fmt.Sprintf(`{"role":"viewer","libraryGroupIds":[%q]}`, f.groups["A"]), f.owner)
+	f.expect(f.call("DELETE", "/api/v1/users/"+userID+"/role-assignments/"+initial, "", f.owner), 204, "")
+	alpha := []string{"Alpha One", "Alpha Two"}
+	if got := f.titles(session, 1); !slices.Equal(got, alpha) {
+		t.Fatalf("narrowed session sees %v", got)
+	}
+	if got := keyTitles(); !slices.Equal(got, alpha) {
+		t.Fatalf("narrowed key sees %v", got)
+	}
+	expectStreamClosedByPrincipalChanged(t, lines, userID, started)
+
+	// Wider: an unscoped Member assignment. The same session gains Member
+	// rights and every row; the key stays capped at library:read.
+	lines = openEventStream(t, f.handler, session)
+	started = time.Now()
+	if slices.Contains(permissions(), "library:execute:search") {
+		t.Fatal("viewer already holds library:execute:search")
+	}
+	f.assign(userID, `{"role":"member"}`, f.owner)
+	if !slices.Contains(permissions(), "library:execute:search") {
+		t.Fatalf("widened session permissions %v", permissions())
+	}
+	if got := f.titles(session, 2); !slices.Equal(got, all) {
+		t.Fatalf("widened session sees %v", got)
+	}
+	if got := keyTitles(); !slices.Equal(got, all) {
+		t.Fatalf("widened key sees %v", got)
+	}
+	expectStreamClosedByPrincipalChanged(t, lines, userID, started)
+
+	// A credential made stale by a password reset stays stale after a later
+	// assignment change.
+	f.expect(f.call("PUT", "/api/v1/users/"+userID+"/password", fmt.Sprintf(`{"password":%q}`, identityPassword+"-new"), f.owner), 204, "")
+	f.expect(f.call("GET", "/api/v1/items", "", nil, "X-Api-Key", key), 401, "credential_revoked")
+	f.assign(userID, `{"role":"requester"}`, f.owner)
+	f.expect(f.call("GET", "/api/v1/items", "", nil, "X-Api-Key", key), 401, "credential_revoked")
+	f.expect(f.call("GET", "/api/v1/items", "", session), 401, "")
+
+	// Disabling still revokes everything (IAM-015).
+	w = f.call("POST", "/api/v1/auth/login", loginBody("live-viewer", identityPassword+"-new"), nil)
+	if len(w.Result().Cookies()) != 1 {
+		t.Fatalf("login with the new password: %d %s", w.Code, w.Body)
+	}
+	fresh := w.Result().Cookies()[0]
+	f.expect(f.call("GET", "/api/v1/items", "", fresh), 200, "")
+	f.expect(f.call("POST", "/api/v1/users/"+userID+"/disable", "", f.owner), 200, "")
+	f.expect(f.call("GET", "/api/v1/items", "", fresh), 401, "")
 }

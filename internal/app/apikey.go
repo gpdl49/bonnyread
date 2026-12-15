@@ -127,15 +127,12 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 			return gen.ApiKeyCreated{}, problem(422, "validation_failed", "A key cannot grant "+perm+", which you do not hold.")
 		}
 	}
+	// A new service account starts with no role assignment and so no scope
+	// (IAM-071 "Default scope: none"): its key can do nothing until someone
+	// with user:update assigns it a scope, which must lie within their own
+	// (IAM-074, CreateRoleAssignment). A key of the caller's own resolves
+	// through the caller's scoped assignments.
 	service := input.ServiceAccount != nil && *input.ServiceAccount
-	// A service account gets an unscoped assignment, so its creator must
-	// hold each scoped permission unscoped (IAM-074). A key of the caller's
-	// own resolves through the caller's scoped assignments instead.
-	for _, perm := range permissions {
-		if service && !principal.CanEverywhere(perm) {
-			return gen.ApiKeyCreated{}, problem(422, "validation_failed", "A service account cannot get "+perm+", which you hold only within a scope.")
-		}
-	}
 	never := input.NeverExpires != nil && *input.NeverExpires
 	now := time.Now().UTC()
 	var expires *time.Time
@@ -201,7 +198,8 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 }
 
 // createServiceAccount adds a service user named after the key (IAM-010,
-// IAM-074) and records `user.created`.
+// IAM-074) and records `user.created`. It has no role assignment, so it is
+// authorised for nothing until one is added (IAM-071 "Default scope").
 func createServiceAccount(ctx context.Context, client *ent.Client, log *auditLog, creator *ent.User, name string, permissions []string) (*ent.User, error) {
 	folded := foldUsername(name)
 	taken, err := client.User.Query().Where(user.UsernameFoldedEQ(folded)).Exist(ctx)
@@ -220,12 +218,9 @@ func createServiceAccount(ctx context.Context, client *ent.Client, log *auditLog
 	if err != nil {
 		return nil, err
 	}
-	if _, err := createAssignment(ctx, log, account, defaultAssignment(user.RoleService), creator.ID, false); err != nil {
-		return nil, err
-	}
 	record := userTarget(account)
 	record.action, record.outcome = "user.created", auditevent.OutcomeOk
-	record.diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions}}
+	record.diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions, "assignments": []any{}}}
 	return account, log.record(record)
 }
 

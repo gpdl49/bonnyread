@@ -27,6 +27,27 @@ func (_u *LoginChallengeUpdate) Where(ps ...predicate.LoginChallenge) *LoginChal
 	return _u
 }
 
+// SetPrincipalVersion sets the "principal_version" field.
+func (_u *LoginChallengeUpdate) SetPrincipalVersion(v int64) *LoginChallengeUpdate {
+	_u.mutation.ResetPrincipalVersion()
+	_u.mutation.SetPrincipalVersion(v)
+	return _u
+}
+
+// SetNillablePrincipalVersion sets the "principal_version" field if the given value is not nil.
+func (_u *LoginChallengeUpdate) SetNillablePrincipalVersion(v *int64) *LoginChallengeUpdate {
+	if v != nil {
+		_u.SetPrincipalVersion(*v)
+	}
+	return _u
+}
+
+// AddPrincipalVersion adds value to the "principal_version" field.
+func (_u *LoginChallengeUpdate) AddPrincipalVersion(v int64) *LoginChallengeUpdate {
+	_u.mutation.AddPrincipalVersion(v)
+	return _u
+}
+
 // SetAttempts sets the "attempts" field.
 func (_u *LoginChallengeUpdate) SetAttempts(v int) *LoginChallengeUpdate {
 	_u.mutation.ResetAttempts()
@@ -89,6 +110,12 @@ func (_u *LoginChallengeUpdate) sqlSave(ctx context.Context) (_node int, err err
 			}
 		}
 	}
+	if value, ok := _u.mutation.PrincipalVersion(); ok {
+		_spec.SetField(loginchallenge.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPrincipalVersion(); ok {
+		_spec.AddField(loginchallenge.FieldPrincipalVersion, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Attempts(); ok {
 		_spec.SetField(loginchallenge.FieldAttempts, field.TypeInt, value)
 	}
@@ -113,6 +140,27 @@ type LoginChallengeUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *LoginChallengeMutation
+}
+
+// SetPrincipalVersion sets the "principal_version" field.
+func (_u *LoginChallengeUpdateOne) SetPrincipalVersion(v int64) *LoginChallengeUpdateOne {
+	_u.mutation.ResetPrincipalVersion()
+	_u.mutation.SetPrincipalVersion(v)
+	return _u
+}
+
+// SetNillablePrincipalVersion sets the "principal_version" field if the given value is not nil.
+func (_u *LoginChallengeUpdateOne) SetNillablePrincipalVersion(v *int64) *LoginChallengeUpdateOne {
+	if v != nil {
+		_u.SetPrincipalVersion(*v)
+	}
+	return _u
+}
+
+// AddPrincipalVersion adds value to the "principal_version" field.
+func (_u *LoginChallengeUpdateOne) AddPrincipalVersion(v int64) *LoginChallengeUpdateOne {
+	_u.mutation.AddPrincipalVersion(v)
+	return _u
 }
 
 // SetAttempts sets the "attempts" field.
@@ -206,6 +254,12 @@ func (_u *LoginChallengeUpdateOne) sqlSave(ctx context.Context) (_node *LoginCha
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.PrincipalVersion(); ok {
+		_spec.SetField(loginchallenge.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPrincipalVersion(); ok {
+		_spec.AddField(loginchallenge.FieldPrincipalVersion, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Attempts(); ok {
 		_spec.SetField(loginchallenge.FieldAttempts, field.TypeInt, value)

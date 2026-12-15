@@ -158,23 +158,52 @@ func TestScopeFilterLibraryGroups(t *testing.T) {
 	}
 }
 
-func TestCanEverywhere(t *testing.T) {
+func TestCanWithin(t *testing.T) {
+	everywhere := Assignment{}
 	scopedOnly := scoped(viewerGrants, Assignment{Grants: viewerGrants, LibraryGroups: []string{"A"}})
-	if scopedOnly.CanEverywhere("library:read") || !scopedOnly.Can("library:read") {
+	if scopedOnly.CanWithin("library:read", everywhere) || !scopedOnly.Can("library:read") {
 		t.Fatal("group-scoped grant counted as unscoped")
 	}
-	if scoped(viewerGrants, Assignment{Grants: viewerGrants, Kinds: []string{KindMovie}}).CanEverywhere("library:read") {
-		t.Fatal("kind-scoped grant counted as unscoped")
+	if !scopedOnly.CanWithin("library:read", Assignment{LibraryGroups: []string{"A"}, Kinds: []string{KindMovie}}) {
+		t.Fatal("a narrower scope inside the grant was refused")
+	}
+	if scopedOnly.CanWithin("library:read", Assignment{LibraryGroups: []string{"A", "B"}}) {
+		t.Fatal("a scope reaching outside the grant's groups was accepted")
+	}
+	kindOnly := scoped(viewerGrants, Assignment{Grants: viewerGrants, Kinds: []string{KindMovie}})
+	if kindOnly.CanWithin("library:read", everywhere) || kindOnly.CanWithin("library:read", Assignment{Kinds: []string{KindMovie, KindMusic}}) {
+		t.Fatal("kind-scoped grant covered other kinds")
+	}
+	// Adult content needs an adult grant (IAM-066).
+	nonAdult := scoped(viewerGrants, Assignment{Grants: viewerGrants})
+	if !nonAdult.CanWithin("library:read", everywhere) || nonAdult.CanWithin("library:read", Assignment{Adult: true}) {
+		t.Fatal("adult scope not limited by the grant")
+	}
+	// Ownership: an own-only grant covers only own-only scopes.
+	own := scoped(viewerGrants, Assignment{Grants: viewerGrants, Ownership: OwnershipOwn})
+	if own.CanWithin("request:read", everywhere) || !own.CanWithin("request:read", Assignment{Ownership: OwnershipOwn}) {
+		t.Fatal("ownership not compared")
+	}
+	// Dimensions that do not apply to the resource are ignored: issues have no
+	// library group.
+	if !scopedOnly.CanWithin("issue:read", everywhere) {
+		t.Fatal("library-group limit applied to issues")
 	}
 	mixed := scoped([]string{"library:read", "metrics:read"},
 		Assignment{Grants: []string{"library:read"}, LibraryGroups: []string{"A"}},
 		Assignment{Grants: []string{"library:read", "metrics:read"}})
-	if !mixed.CanEverywhere("library:read") || !mixed.CanEverywhere("metrics:read") {
+	if !mixed.CanWithin("library:read", everywhere) || !mixed.CanWithin("metrics:read", everywhere) {
 		t.Fatal("unscoped assignment not found")
 	}
 	// Unscoped resources need only the grant.
 	admin := scoped([]string{"user:create"}, Assignment{Grants: []string{"user:create"}, LibraryGroups: []string{"A"}})
-	if !admin.CanEverywhere("user:create") {
+	if !admin.CanWithin("user:create", everywhere) {
 		t.Fatal("unscoped resource ignores the assignment scope")
+	}
+	// The credential cap still applies.
+	capped := scoped(viewerGrants, Assignment{Grants: viewerGrants})
+	capped.Cap = []string{"discover:read"}
+	if capped.CanWithin("library:read", Assignment{LibraryGroups: []string{"A"}}) {
+		t.Fatal("cap ignored")
 	}
 }

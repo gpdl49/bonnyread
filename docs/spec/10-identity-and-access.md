@@ -12,7 +12,7 @@ This file specifies who can use a bonnyread server and what they may do. It cove
 | Credential | A secret presented on a request. Kinds: `session` (browser cookie), `device` (native app), `api_key` (automation). All resolve through the same authoriser. |
 | Device credential | A credential issued to a native app by pairing or by a native sign-in. Named after the device, sliding lifetime, revocable (A15). |
 | Permission | A pair `resource:action`, optionally with a facet: `resource:action:facet` (for example `library:execute:search`). |
-| Scope | A narrowing attached to a role assignment. Three dimensions: **media kind**, **library group**, **ownership** (`own`/`any`). |
+| Scope | A narrowing attached to a role assignment. Three dimensions: **media kind**, **library group**, **ownership** (`own`/`any`). An empty kind list means every kind except `adult`; adult content is a separate per-assignment flag (IAM-065, IAM-066). |
 | Library group | A named set of RootFolders (RootFolder is owned by `02-domain-model.md`). The design calls this scope dimension "library". |
 | Role | A named set of permissions. Seven built-in roles; custom roles may be cloned from them. |
 | Role assignment | `(user, role, scope, source)`. Source is `manual`, `oidc_group`, `forward_auth_group` or `media_server_default`. |
@@ -196,15 +196,15 @@ A grant without a facet includes all facets.
 | `metrics` | `/metrics`, `/metrics/cluster` | no |
 | `audit` | audit log | no |
 
-**IAM-063** (MUST) A scope is attached to a role assignment, not to a permission. A principal has permission *p* on target *t* if any of its assignments grants *p* and that assignment's scope contains *t* (kinds ∋ t.kind; library groups empty-or-∋ t.libraryGroup; ownership `any`, or `own` and t.ownerId = user). Unscoped resources ignore scope. Effective permissions are therefore the union over assignments, each with its own scope.
+**IAM-063** (MUST) A scope is attached to a role assignment, not to a permission. A principal has permission *p* on target *t* if any of its assignments grants *p* and that assignment's scope contains *t* (t.kind = `adult` and the `adult` flag set, or t.kind ≠ `adult` and kinds empty-or-∋ t.kind; library groups empty-or-∋ t.libraryGroup; ownership `any`, or `own` and t.ownerId = user). Unscoped resources ignore scope. Effective permissions are therefore the union over assignments, each with its own scope.
 
 **IAM-064** (MUST) Every scoped row carries its media kind and library group (derived from its RootFolder), so the same scope check applies to lists, reads, writes and SSE events. A scoped resource outside the caller's scope is reported as 404, not 403 (API-021).
 
-**IAM-065** (MUST) Media kinds in scope are `tv`, `movie`, `music`, `book`, `adult`, `comic` (the SlotDefinition kind enum, `02-domain-model.md`).
+**IAM-065** (MUST) Media kinds in scope are `tv`, `movie`, `music`, `book`, `adult`, `comic` (the SlotDefinition kind enum, `02-domain-model.md`). An assignment stores the non-adult kinds as a list, where an empty list means every kind except `adult`, and stores `adult` as a separate flag (IAM-066). An unscoped assignment therefore names no kind, so kinds a build has not released never appear in stored scopes, API listings or defaults (RDM-003).
 
 ### Adult content
 
-**IAM-066** (MUST) Adult content is opt-in per user. No built-in role's default scope includes kind `adult` except Owner's. Adding `adult` to an assignment is an explicit action requiring `user:update`, audited as `scope.adult_granted`. Media-server and OIDC default scopes **MUST NOT** include `adult` unless the rule or policy names it explicitly.
+**IAM-066** (MUST) Adult content is opt-in per user. No built-in role's default scope includes kind `adult` except Owner's. Setting an assignment's `adult` flag is an explicit action requiring `user:update`, audited as `scope.adult_granted`. Media-server and OIDC default scopes **MUST NOT** include `adult` unless the rule or policy names it explicitly.
 
 **IAM-067** (MUST) Adult Titles, Items, discovery results, search results, calendar entries, activity rows, requests, issues and SSE events are filtered by the scope check on the server. Hiding adult content is never a UI-only concern.
 
@@ -322,7 +322,8 @@ Role { id; name unique; builtin bool; cloned_from -> Role?; permissions []string
 RoleAssignment {
   edges: user -> User; role -> Role; source_provider -> OIDCProvider?; source_rule -> GroupMappingRule?
   source enum(manual, oidc_group, forward_auth_group, media_server_default)
-  kinds []enum(tv, movie, music, book, adult, comic); library_groups []uuid (empty = all)
+  kinds []enum(tv, movie, music, book, comic) (empty = all except adult); adult bool (default false; IAM-065)
+  library_groups []uuid (empty = all)
   ownership enum(own, any)?  // applies to request and issue
   unique (user_id, role_id, source, source_rule_id)
 }

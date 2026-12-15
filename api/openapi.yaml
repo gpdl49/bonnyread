@@ -278,7 +278,7 @@ paths:
     post:
       operationId: createApiKey
       summary: Create an API key
-      description: 'Send `preset` or `permissions`. The permission list must be a subset of the caller''s effective permissions. With `serviceAccount: true` the key belongs to a new service account (requires `user:create`) whose permissions are the list; otherwise it belongs to the caller. Human-owned keys expire after one year by default and cannot be `neverExpires`. The secret is returned only in this response and is presented as `Authorization: Bearer <secret>` or `X-Api-Key: <secret>`.'
+      description: 'Send `preset` or `permissions`. The permission list must be a subset of the caller''s effective permissions. With `serviceAccount: true` the key belongs to a new service account (requires `user:create`) whose permissions are the list; otherwise it belongs to the caller. A new service account has no role assignment and so no scope (IAM-071): its key is authorised for nothing until a user with `user:update` adds a Service assignment (`apiKey.owner.id` names the account), which must lie within that user''s own scope (IAM-074). Human-owned keys expire after one year by default and cannot be `neverExpires`. The secret is returned only in this response and is presented as `Authorization: Bearer <secret>` or `X-Api-Key: <secret>`.'
       x-permission: authenticated
       x-session-only: true
       requestBody:
@@ -433,7 +433,7 @@ paths:
     put:
       operationId: setUserRole
       summary: Change a user's built-in role
-      description: Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Replaces the user's `manual` role assignments with one unscoped assignment of the role (every library group and every non-adult kind; Owner includes adult). Bumps the user's `principal_version` and records `role.assigned` in the same transaction.
+      description: Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Replaces the user's `manual` role assignments with one unscoped assignment of the role (every library group and every non-adult kind; Owner includes adult). For a service account, the caller must hold each of the account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction. The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
       x-permission: user:update
       x-session-only: true
       requestBody:
@@ -476,7 +476,7 @@ paths:
     post:
       operationId: createRoleAssignment
       summary: Assign a role within a scope
-      description: Adds a `manual` assignment. Only an Owner may assign Owner or Admin or change an Owner (IAM-073). Owner assignments are always unscoped. Including adult content is an explicit opt-in recorded as `scope.adult_granted` (IAM-066). An identical assignment returns 409 `conflict`; an unknown library group returns 422. Bumps the user's `principal_version` and records `role.assigned` in the same transaction (IAM-016).
+      description: Adds a `manual` assignment. Only an Owner may assign Owner or Admin or change an Owner (IAM-073). Owner assignments are always unscoped. Including adult content is an explicit opt-in recorded as `scope.adult_granted` (IAM-066). An identical assignment returns 409 `conflict`; an unknown library group returns 422. For a service account, the caller must hold each of the account's permissions within the whole scope of the assignment (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction (IAM-016). The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
       x-permission: user:update
       x-session-only: true
       requestBody:
@@ -511,7 +511,7 @@ paths:
     delete:
       operationId: deleteRoleAssignment
       summary: Remove a role assignment
-      description: Removes a `manual` assignment and records `role.unassigned`. Removing the last Owner assignment returns 409 `last_owner`; a user keeps at least one assignment (disable the user instead). Only an Owner may remove Owner or Admin assignments or change an Owner (IAM-073).
+      description: Removes a `manual` assignment and records `role.unassigned`. Removing the last Owner assignment returns 409 `last_owner`; a human user keeps at least one assignment (disable the user instead), while a service account may lose its last one and is then authorised for nothing. Only an Owner may remove Owner or Admin assignments or change an Owner (IAM-073). Bumps `principal_version` like adding one; sessions and API keys stay valid with the remaining rights.
       x-permission: user:update
       x-session-only: true
       responses:
@@ -2608,7 +2608,7 @@ components:
           minimum: 0
     PrincipalChangedEvent:
       type: object
-      description: The user's `principal_version` changed (roles, credentials, password or disabled state; IAM-016). Carries ids and versions only. A client whose user matches refetches `GET /api/v1/auth/me`, and returns to sign-in on 401. The server closes that principal's streams shortly afterwards.
+      description: The user's `principal_version` changed (roles, credentials, password or disabled state; IAM-016). Carries ids and versions only. A client whose user matches refetches `GET /api/v1/auth/me`, and returns to sign-in on 401. The server closes that principal's streams shortly afterwards. After a role or assignment change the credential stays valid, so the refetch returns the new permissions.
       required:
         - type
         - userId

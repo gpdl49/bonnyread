@@ -20,8 +20,9 @@ func (APIKey) Fields() []ent.Field {
 		field.Bytes("secret_hash").NotEmpty().Sensitive().Immutable(),
 		field.String("hint").NotEmpty().Immutable(),
 		field.Strings("permissions").Immutable(),
-		// The owner's principal_version at creation; an older value is refused.
-		field.Int64("principal_version").Immutable(),
+		// The owner's principal_version the key is valid at; an older value
+		// is refused. Assignment changes carry valid keys forward (F2 step 5).
+		field.Int64("principal_version"),
 		field.String("created_by").Optional().Immutable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("last_used_at").Optional().Nillable(),

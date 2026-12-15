@@ -151,19 +151,50 @@ func Authorize(p Principal, perm string, t *Target) error {
 	return &Problem{Status: 404, Code: "not_found", Detail: "Not found."}
 }
 
-// CanEverywhere reports whether the principal holds perm in an assignment
-// without a kind, library-group or ownership limit, so it may hand perm to
-// a new unscoped principal such as a service account (IAM-074).
-func (p Principal) CanEverywhere(perm string) bool {
+// CanWithin reports whether the principal holds perm in one assignment whose
+// scope contains all of scope s, on the dimensions that apply to perm's
+// resource, so it may hand perm within s to another principal such as a
+// service account without exceeding its own scope (IAM-074). Unscoped
+// resources need only the grant. A scope covered only by the union of
+// several assignments is not accepted.
+func (p Principal) CanWithin(perm string, s Assignment) bool {
 	if !Scoped(perm) {
 		return p.Can(perm)
 	}
+	resource, _, _ := splitPermission(perm)
 	for _, a := range p.assignments() {
-		if p.grants(a, perm) && len(a.Kinds) == 0 && len(a.LibraryGroups) == 0 && a.Ownership != OwnershipOwn {
+		if p.grants(a, perm) && a.covers(resource, s) {
 			return true
 		}
 	}
 	return false
+}
+
+// covers reports whether every target of resource in scope s is also in a's
+// scope.
+func (a Assignment) covers(resource string, s Assignment) bool {
+	dims := scopeDimensions[resource]
+	subset := func(outer, inner []string) bool {
+		if len(outer) == 0 {
+			return true
+		}
+		if len(inner) == 0 {
+			return false
+		}
+		for _, value := range inner {
+			if !slices.Contains(outer, value) {
+				return false
+			}
+		}
+		return true
+	}
+	if dims.kind && (!subset(a.Kinds, s.Kinds) || (s.Adult && !a.Adult)) {
+		return false
+	}
+	if dims.group && !subset(a.LibraryGroups, s.LibraryGroups) {
+		return false
+	}
+	return !dims.owner || a.Ownership != OwnershipOwn || s.Ownership == OwnershipOwn
 }
 
 // Scope is the result of ScopeFilter: the scopes in which the principal
