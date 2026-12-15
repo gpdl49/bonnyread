@@ -69,6 +69,11 @@ func (lib *Library) Scan(ctx context.Context) (Result, error) {
 			result.issue(config.id, ".", "root_unavailable")
 			continue
 		}
+		if err := config.checkMarker(root); err != nil {
+			root.Close()
+			result.issue(config.id, ".", "platform.root_unavailable")
+			continue
+		}
 		err = result.scanDirectory(ctx, config, root, ".", blocked)
 		root.Close()
 		if err != nil {
@@ -300,6 +305,9 @@ func (lib *Library) Current(ctx context.Context, candidate Candidate) bool {
 		return false
 	}
 	defer func() { root.Close() }()
+	if config.checkMarker(root) != nil {
+		return false
+	}
 	path := filepath.FromSlash(candidate.Path)
 	if !filepath.IsLocal(path) || filepath.Clean(path) != path || path == "." {
 		return false

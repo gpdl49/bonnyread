@@ -19,33 +19,31 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metrics"
 )
 
-// observedBackend adds the authoriser, health and cluster metrics.
+// observedBackend adds health and cluster metrics. Its session principal
+// holds grants, so tests can withhold or grant exactly one permission.
 type observedBackend struct {
 	*fakeBackend
-	deny    bool
 	mu      sync.Mutex
-	granted []string
+	grants  []string
 	issues  gen.HealthIssueList
 	cluster []*dto.MetricFamily
 }
 
-func (b *observedBackend) Authorize(_ context.Context, credential Credential, permission string) error {
+func (b *observedBackend) Authenticate(ctx context.Context, kind CredentialKind, token string) (Principal, error) {
+	principal, err := b.fakeBackend.Authenticate(ctx, kind, token)
+	if err != nil || !principal.Authenticated() {
+		return principal, err
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if credential.Kind != CredentialSession || credential.Value != "session-token" {
-		return &Problem{Status: 401, Code: "unauthenticated", Detail: "bad credential"}
-	}
-	b.granted = append(b.granted, permission)
-	if b.deny {
-		return &Problem{Status: 403, Code: "forbidden", Detail: "denied"}
-	}
-	return nil
+	principal.Grants = slices.Clone(b.grants)
+	return principal, nil
 }
 
-func (b *observedBackend) permissions() []string {
+func (b *observedBackend) setGrants(grants ...string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return slices.Clone(b.granted)
+	b.grants = grants
 }
 
 func (b *observedBackend) ListHealthIssues(context.Context) (gen.HealthIssueList, error) {
@@ -57,7 +55,7 @@ func (b *observedBackend) ClusterMetrics(context.Context) ([]*dto.MetricFamily, 
 }
 
 func newObserved() *observedBackend {
-	return &observedBackend{fakeBackend: &fakeBackend{execute: func(_ context.Context, call Call) (Reply, error) {
+	return &observedBackend{grants: []string{"*"}, fakeBackend: &fakeBackend{execute: func(_ context.Context, call Call) (Reply, error) {
 		return Reply{Status: 200, Body: json.RawMessage(`{"items":[],"nextCursor":null}`)}, nil
 	}}}
 }
@@ -78,60 +76,23 @@ func TestMetricsAndHealthRequirePermission(t *testing.T) {
 			stale.Header.Del("Cookie")
 			stale.AddCookie(&http.Cookie{Name: sessionCookie, Value: "expired"})
 			checkProblem(t, serve(h, stale), 401, "unauthenticated")
-			if got := b.permissions(); len(got) != 0 {
-				t.Fatalf("authoriser ran before authentication: %v", got)
-			}
 
-			b.deny = true
+			// Every other read permission, but not this operation's.
+			b.setGrants("library:read", "system:read:jobs", "activity:read", "audit:read")
+			if tc.permission == "metrics:read" {
+				b.setGrants("library:read", "system:read:health", "activity:read")
+			}
 			checkProblem(t, serve(h, request("GET", tc.path, "")), 403, "forbidden")
-			b.deny = false
+			b.setGrants(tc.permission)
 			w := serve(h, request("GET", tc.path, ""))
 			if w.Code != 200 {
 				t.Fatalf("status %d: %s", w.Code, w.Body)
-			}
-			if got := b.permissions(); len(got) != 2 || got[0] != tc.permission || got[1] != tc.permission {
-				t.Fatalf("permissions checked %v, want %q", got, tc.permission)
 			}
 			if strings.HasPrefix(tc.path, "/metrics") && w.Header().Get("Content-Type") != metrics.ContentType {
 				t.Fatalf("content type %q", w.Header().Get("Content-Type"))
 			}
 		})
 	}
-}
-
-func TestEveryOperationIsAuthorizedWithItsContractPermission(t *testing.T) {
-	b := newObserved()
-	b.deny = true
-	h := handlerFor(t, b)
-	executed := false
-	b.execute = func(context.Context, Call) (Reply, error) {
-		executed = true
-		return Reply{}, nil
-	}
-	checkProblem(t, serve(h, request("GET", "/api/v1/items", "")), 403, "forbidden")
-	checkProblem(t, serve(h, request("GET", "/api/v1/jobs/7", "")), 403, "forbidden")
-	if executed {
-		t.Fatal("handler ran after authorisation denied")
-	}
-	if got := b.permissions(); !slices.Equal(got, []string{"library:read", "system:read:jobs"}) {
-		t.Fatalf("permissions %v", got)
-	}
-	if w := serve(h, request("GET", "/livez", "")); w.Code != 204 {
-		t.Fatalf("public operation status %d", w.Code)
-	}
-	if got := b.permissions(); len(got) != 2 {
-		t.Fatalf("public operation consulted the authoriser: %v", got)
-	}
-}
-
-func TestBackendWithoutAuthorizerTreatsSessionsAsOwner(t *testing.T) {
-	h := handlerFor(t, &fakeBackend{})
-	w := serve(h, request("GET", "/metrics", ""))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "go_goroutines") {
-		t.Fatalf("status %d: %.200s", w.Code, w.Body)
-	}
-	checkProblem(t, serve(h, request("GET", "/api/v1/health", "")), 501, "not_implemented")
-	checkProblem(t, serve(h, request("GET", "/metrics/cluster", "")), 501, "not_implemented")
 }
 
 func TestListHealth(t *testing.T) {

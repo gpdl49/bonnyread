@@ -28,8 +28,16 @@ type fakeBackend struct {
 	revoked  atomic.Bool
 }
 
-func (b *fakeBackend) Authenticate(_ context.Context, token string) (bool, error) {
-	return token == "session-token" && !b.revoked.Load(), nil
+func (b *fakeBackend) Authenticate(_ context.Context, kind CredentialKind, token string) (Principal, error) {
+	if kind != CredentialSession || token != "session-token" || b.revoked.Load() {
+		return Principal{}, nil
+	}
+	return Principal{UserID: "owner", Username: "owner", Kind: "human", Role: "owner", Grants: []string{"*"},
+		CredentialKind: CredentialSession, CredentialID: "session"}, nil
+}
+
+func (b *fakeBackend) LoginTOTP(context.Context, string, string, string) (LoginSession, error) {
+	return LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
 }
 
 func (b *fakeBackend) Login(ctx context.Context, user, password string) (LoginSession, error) {

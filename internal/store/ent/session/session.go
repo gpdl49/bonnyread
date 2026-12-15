@@ -3,6 +3,8 @@
 package session
 
 import (
+	"time"
+
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -13,6 +15,12 @@ const (
 	FieldID = "id"
 	// FieldExpiresAt holds the string denoting the expires_at field in the database.
 	FieldExpiresAt = "expires_at"
+	// FieldUserID holds the string denoting the user_id field in the database.
+	FieldUserID = "user_id"
+	// FieldPrincipalVersion holds the string denoting the principal_version field in the database.
+	FieldPrincipalVersion = "principal_version"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "created_at"
 	// Table holds the table name of the session in the database.
 	Table = "sessions"
 )
@@ -21,6 +29,9 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldExpiresAt,
+	FieldUserID,
+	FieldPrincipalVersion,
+	FieldCreatedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -34,6 +45,10 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultPrincipalVersion holds the default value on creation for the "principal_version" field.
+	DefaultPrincipalVersion int64
+	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
+	DefaultCreatedAt func() time.Time
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -49,4 +64,19 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByExpiresAt orders the results by the expires_at field.
 func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldExpiresAt, opts...).ToFunc()
+}
+
+// ByUserID orders the results by the user_id field.
+func ByUserID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUserID, opts...).ToFunc()
+}
+
+// ByPrincipalVersion orders the results by the principal_version field.
+func ByPrincipalVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPrincipalVersion, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
 }

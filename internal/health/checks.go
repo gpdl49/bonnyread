@@ -111,22 +111,32 @@ func (c StateCheck) Run(ctx context.Context) ([]Issue, error) {
 // access and, when writable, enough free space (DLD-025). It does not read
 // the .bonnyread-root marker.
 type RootsCheck struct {
-	Roots        []Root
+	Roots []Root
+	// List, when set, adds roots read at run time (the RootFolder catalog).
+	List         func(context.Context) ([]Root, error)
 	MinFreeBytes uint64
 }
 
 func (RootsCheck) ID() string              { return "roots" }
 func (RootsCheck) Scope() Scope            { return ScopeNode }
-func (RootsCheck) Triggers() []string      { return []string{"resource.changed"} }
+func (RootsCheck) Triggers() []string      { return []string{"resource.changed", "root_folder"} }
 func (RootsCheck) Interval() time.Duration { return 5 * time.Minute }
 
-func (c RootsCheck) Run(context.Context) ([]Issue, error) {
+func (c RootsCheck) Run(ctx context.Context) ([]Issue, error) {
+	roots := c.Roots
+	if c.List != nil {
+		listed, err := c.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		roots = append(append([]Root(nil), roots...), listed...)
+	}
 	minimum := c.MinFreeBytes
 	if minimum == 0 {
 		minimum = defaultRootMinFree
 	}
 	var issues []Issue
-	for _, root := range c.Roots {
+	for _, root := range roots {
 		if root.Path == "" {
 			continue
 		}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -212,6 +213,7 @@ func TestNamingSchemesHTTP(t *testing.T) {
 		{Type: gen.SchemeDeleted, SchemeId: scheme.Id, Version: 2},
 	}
 	rows, err := core.EventsAfter(t.Context(), 0, 100)
+	rows = slices.DeleteFunc(rows, func(row httpapi.Event) bool { return row.Topic == "root_folders" })
 	if err != nil || len(rows) != len(wantEvents) {
 		t.Fatalf("outbox count = %d, err %v", len(rows), err)
 	}

@@ -24,6 +24,8 @@ import (
 )
 
 func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) {
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
 	scan, err := app.adoption.Scan(ctx)
 	if err != nil {
 		return httpapi.Reply{}, problem(503, "source_unavailable", "The adoption roots could not be inspected safely")
@@ -105,6 +107,8 @@ func resolveAdoptionProposal(candidate *gen.LibraryAdoptionCandidate, catalog ac
 }
 
 func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAdoptionConfirmation) (httpapi.Reply, error) {
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
 	if input == nil || input.Year < 1880 || input.Year > 2100 || !libraryadoption.ValidSlot(input.Slot) {
 		return httpapi.Reply{}, problem(422, "validation_failed", "Choose a supported movie slot and release year")
 	}
@@ -236,11 +240,16 @@ func itemResponse(ctx context.Context, catalog *ent.Client, item *ent.Movie, fil
 
 func catalogItemBody(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []*ent.MediaFile) (map[string]any, error) {
 	body := itemBody(item, files)
+	paths := body["files"].([]map[string]any)
 	if item.SlotPath == "" {
+		for index, file := range files {
+			if file.RootID != "" {
+				paths[index]["rootId"] = file.RootID
+			}
+		}
 		return body, nil
 	}
 	body["slotPath"] = item.SlotPath
-	paths := body["files"].([]map[string]any)
 	for index, file := range files {
 		extras, err := catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(file.ID)).Order(ent.Asc("path")).All(ctx)
 		if err != nil {

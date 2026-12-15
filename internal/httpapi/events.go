@@ -177,7 +177,7 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			}
 			switch event.Type {
 			case "resource.changed", "job", "search.indexer_completed",
-				"scheme.created", "scheme.updated", "scheme.deleted", "assignment.updated",
+				"scheme.created", "scheme.updated", "scheme.deleted", "assignment.updated", "root_folder",
 				"health.failed", "health.restored":
 			default:
 				continue
@@ -198,7 +198,7 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			case <-revoked:
 				return nil
 			case <-heartbeat.C:
-				if !s.heartbeatFrame(info.token, send) {
+				if !s.heartbeatFrame(info, send) {
 					return nil
 				}
 			default:
@@ -214,7 +214,7 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			case <-poll.C:
 				waiting = false
 			case <-heartbeat.C:
-				if !s.heartbeatFrame(info.token, send) {
+				if !s.heartbeatFrame(info, send) {
 					return nil
 				}
 			}
@@ -223,7 +223,10 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 	return nil
 }
 
-func (s eventStream) heartbeatFrame(token string, send func(string, ...any) bool) bool {
-	ok, err := s.backend.Authenticate(s.ctx, token)
-	return err == nil && ok && send(": heartbeat\n\n")
+// heartbeatFrame re-resolves the stream's credential, so a revoked session or
+// key, or a principal_version bump, ends the stream at the next heartbeat.
+func (s eventStream) heartbeatFrame(info requestInfo, send func(string, ...any) bool) bool {
+	principal, err := s.backend.Authenticate(s.ctx, info.principal.CredentialKind, info.token)
+	return err == nil && principal.Authenticated() && principal.UserID == info.principal.UserID &&
+		!principal.TOTPEnrolmentRequired && send(": heartbeat\n\n")
 }

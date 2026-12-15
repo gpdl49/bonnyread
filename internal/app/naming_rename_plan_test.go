@@ -104,6 +104,10 @@ func TestNamingRenamePlan(t *testing.T) {
 	if _, err := core.SetNamingAssignment(ctx, gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err != nil {
 		t.Fatal(err)
 	}
+	eventCount, err := core.store.Catalog.Event.Query().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	send := namingRequest(t, core, config)
 	plan := namingBody[gen.RenamePlan](t, send("GET", "naming/rename-plan", nil, "", 200))
 	if plan.SchemeId != scheme.Id || len(plan.Entries) != len(want) {
@@ -126,7 +130,7 @@ func TestNamingRenamePlan(t *testing.T) {
 	if !reflect.DeepEqual(before, snapshot()) {
 		t.Fatal("rename plan changed the read-only fixture root")
 	}
-	if n, err := core.store.Catalog.Event.Query().Count(ctx); err != nil || n != 2 {
+	if n, err := core.store.Catalog.Event.Query().Count(ctx); err != nil || n != eventCount {
 		t.Fatalf("rename plan wrote events: %d, %v", n, err)
 	}
 

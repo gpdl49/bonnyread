@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -318,5 +319,23 @@ func TestBackupCheck(t *testing.T) {
 	defer os.Chmod(dir, 0o700)
 	if got := codes(run(t, check)); !slices.Equal(got, []string{CodeBackupUnavailable + "@backup"}) {
 		t.Fatalf("unreadable directory: %v", got)
+	}
+}
+
+func TestRootsCheckListsCatalogRootsAtRunTime(t *testing.T) {
+	base := t.TempDir()
+	static := Root{Name: "download", Path: base, Writable: true}
+	listed := []Root{{Name: "root_folder:gone", Path: filepath.Join(base, "gone"), Writable: true}}
+	check := RootsCheck{Roots: []Root{static}, MinFreeBytes: 1, List: func(context.Context) ([]Root, error) { return listed, nil }}
+	if got := run(t, check); !slices.Equal(codes(got), []string{CodeRootMissing + "@root_folder:gone"}) {
+		t.Fatalf("listed roots: %v", codes(got))
+	}
+	listed = nil
+	if got := run(t, check); len(got) != 0 {
+		t.Fatalf("a root removed from the catalog still reports: %v", codes(got))
+	}
+	failing := RootsCheck{List: func(context.Context) ([]Root, error) { return nil, errors.New("catalog down") }}
+	if _, err := failing.Run(t.Context()); err == nil {
+		t.Fatal("a catalog error must fail the run")
 	}
 }

@@ -78,7 +78,7 @@ func TestHealthAndMetricsEndToEnd(t *testing.T) {
 		}
 	}
 
-	if err := os.Remove(filepath.Join(base, "library")); err != nil {
+	if err := os.RemoveAll(filepath.Join(base, "library")); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range core.observability.health.CheckIDs() {
@@ -97,7 +97,7 @@ func TestHealthAndMetricsEndToEnd(t *testing.T) {
 		found[issue.Code] = issue
 	}
 	library, unreachable := found[health.CodeRootMissing], found[health.CodeClientUnreachable]
-	if library.Subject != "library" || library.NodeId == nil || *library.NodeId != "node-test" || library.Severity != gen.HealthError {
+	if !strings.HasPrefix(library.Subject, "root_folder:") || library.NodeId == nil || *library.NodeId != "node-test" || library.Severity != gen.HealthError {
 		t.Fatalf("library issue %+v in %s", library, w.Body)
 	}
 	if unreachable.CheckId != "download_client" || unreachable.NodeId != nil || unreachable.DocsUrl == nil {

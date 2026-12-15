@@ -27,6 +27,47 @@ func (_u *SessionUpdate) Where(ps ...predicate.Session) *SessionUpdate {
 	return _u
 }
 
+// SetUserID sets the "user_id" field.
+func (_u *SessionUpdate) SetUserID(v string) *SessionUpdate {
+	_u.mutation.SetUserID(v)
+	return _u
+}
+
+// SetNillableUserID sets the "user_id" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillableUserID(v *string) *SessionUpdate {
+	if v != nil {
+		_u.SetUserID(*v)
+	}
+	return _u
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (_u *SessionUpdate) ClearUserID() *SessionUpdate {
+	_u.mutation.ClearUserID()
+	return _u
+}
+
+// SetPrincipalVersion sets the "principal_version" field.
+func (_u *SessionUpdate) SetPrincipalVersion(v int64) *SessionUpdate {
+	_u.mutation.ResetPrincipalVersion()
+	_u.mutation.SetPrincipalVersion(v)
+	return _u
+}
+
+// SetNillablePrincipalVersion sets the "principal_version" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillablePrincipalVersion(v *int64) *SessionUpdate {
+	if v != nil {
+		_u.SetPrincipalVersion(*v)
+	}
+	return _u
+}
+
+// AddPrincipalVersion adds value to the "principal_version" field.
+func (_u *SessionUpdate) AddPrincipalVersion(v int64) *SessionUpdate {
+	_u.mutation.AddPrincipalVersion(v)
+	return _u
+}
+
 // Mutation returns the SessionMutation object of the builder.
 func (_u *SessionUpdate) Mutation() *SessionMutation {
 	return _u.mutation
@@ -68,6 +109,21 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.UserID(); ok {
+		_spec.SetField(session.FieldUserID, field.TypeString, value)
+	}
+	if _u.mutation.UserIDCleared() {
+		_spec.ClearField(session.FieldUserID, field.TypeString)
+	}
+	if value, ok := _u.mutation.PrincipalVersion(); ok {
+		_spec.SetField(session.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPrincipalVersion(); ok {
+		_spec.AddField(session.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if _u.mutation.CreatedAtCleared() {
+		_spec.ClearField(session.FieldCreatedAt, field.TypeTime)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{session.Label}
@@ -86,6 +142,47 @@ type SessionUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *SessionMutation
+}
+
+// SetUserID sets the "user_id" field.
+func (_u *SessionUpdateOne) SetUserID(v string) *SessionUpdateOne {
+	_u.mutation.SetUserID(v)
+	return _u
+}
+
+// SetNillableUserID sets the "user_id" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillableUserID(v *string) *SessionUpdateOne {
+	if v != nil {
+		_u.SetUserID(*v)
+	}
+	return _u
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (_u *SessionUpdateOne) ClearUserID() *SessionUpdateOne {
+	_u.mutation.ClearUserID()
+	return _u
+}
+
+// SetPrincipalVersion sets the "principal_version" field.
+func (_u *SessionUpdateOne) SetPrincipalVersion(v int64) *SessionUpdateOne {
+	_u.mutation.ResetPrincipalVersion()
+	_u.mutation.SetPrincipalVersion(v)
+	return _u
+}
+
+// SetNillablePrincipalVersion sets the "principal_version" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillablePrincipalVersion(v *int64) *SessionUpdateOne {
+	if v != nil {
+		_u.SetPrincipalVersion(*v)
+	}
+	return _u
+}
+
+// AddPrincipalVersion adds value to the "principal_version" field.
+func (_u *SessionUpdateOne) AddPrincipalVersion(v int64) *SessionUpdateOne {
+	_u.mutation.AddPrincipalVersion(v)
+	return _u
 }
 
 // Mutation returns the SessionMutation object of the builder.
@@ -158,6 +255,21 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UserID(); ok {
+		_spec.SetField(session.FieldUserID, field.TypeString, value)
+	}
+	if _u.mutation.UserIDCleared() {
+		_spec.ClearField(session.FieldUserID, field.TypeString)
+	}
+	if value, ok := _u.mutation.PrincipalVersion(); ok {
+		_spec.SetField(session.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPrincipalVersion(); ok {
+		_spec.AddField(session.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if _u.mutation.CreatedAtCleared() {
+		_spec.ClearField(session.FieldCreatedAt, field.TypeTime)
 	}
 	_node = &Session{config: _u.config}
 	_spec.Assign = _node.assignValues

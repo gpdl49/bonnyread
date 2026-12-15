@@ -1,0 +1,35 @@
+/* Security section and sign-in steps. Builds on the dashboard tokens and classes in routes/dashboard.css. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.security-part { padding: 14px 18px 18px; border-top: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
+.security-part h3 { margin: 0; font-size: .95rem; letter-spacing: -.02em; }
+.security-part h4, .recovery-codes h2 { margin: 0; font-size: .88rem; }
+.security-part p, .field-hint { color: var(--muted); font-size: .82rem; line-height: 1.5; }
+.security-part label { margin: 0; }
+.security .facts { margin: 0; }
+.security .records { margin: 0 -18px; }
+.security select { font: inherit; border: 1px solid #b9c8c3; width: 100%; min-height: 39px; padding: 8px 10px; border-radius: 6px; background: white; color: #1c292d; }
+.security-form, .totp-setup, .recovery-codes, .new-secret { display: grid; gap: 8px; min-width: 0; }
+.security-form h4 { margin-top: 6px; }
+.new-secret { padding: 12px; border: 1px solid #b9d8c9; border-radius: 8px; background: #f3f9f6; }
+.security-message { margin: 0 18px 12px; padding: 9px 12px; border: 1px solid #b9d8c9; border-radius: 6px; background: #e7f3ed; color: #244e40; font-size: .84rem; }
+.security-message.error { border-color: #eccbb9; background: #fff0e8; color: #772f18; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.key-actions { margin-top: 12px; }
+.confirm-text { flex-basis: 100%; font-size: .82rem; color: #772f18; }
+.danger { border-color: #e2b9a4; background: #fff; color: #8a3417; }
+.danger:hover:not(:disabled) { background: #fff0e8; }
+.mono { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: .8rem; }
+.security .check { display: flex; align-items: center; gap: 8px; font-weight: 620; }
+.security .check input { width: auto; min-height: 0; margin: 0; }
+.field-hint { display: block; }
+.code-field { display: grid; gap: 4px; margin-bottom: 12px; }
+.code-field label { margin: 0; }
+.link-button { justify-self: start; border: 0; padding: 0; background: none; color: var(--green); font-size: .82rem; font-weight: 650; text-decoration: underline; }
+.recovery-codes ol { margin: 0; padding-left: 2em; columns: 2; font-size: .9rem; }
+.recovery-codes code { font-size: .85rem; }
+.auth .code-field input { margin-bottom: 0; }
+.auth form .link-button { width: auto; margin: 4px 0 0; }
+.auth .totp-setup, .auth .recovery-codes { margin-top: 18px; }
+.auth .totp-setup label { margin-bottom: 0; }
+.auth .totp-setup form { margin-top: 6px; }
+.auth .form-actions button { width: auto; }

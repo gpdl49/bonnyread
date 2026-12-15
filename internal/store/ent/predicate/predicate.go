@@ -6,6 +6,12 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// APIKey is the predicate function for apikey builders.
+type APIKey func(*sql.Selector)
+
+// AuditEvent is the predicate function for auditevent builders.
+type AuditEvent func(*sql.Selector)
+
 // Download is the predicate function for download builders.
 type Download func(*sql.Selector)
 
@@ -17,6 +23,9 @@ type ExtraFile func(*sql.Selector)
 
 // HealthIssue is the predicate function for healthissue builders.
 type HealthIssue func(*sql.Selector)
+
+// LoginChallenge is the predicate function for loginchallenge builders.
+type LoginChallenge func(*sql.Selector)
 
 // MediaFile is the predicate function for mediafile builders.
 type MediaFile func(*sql.Selector)
@@ -33,6 +42,12 @@ type NamingScheme func(*sql.Selector)
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)
 
+// RootFolder is the predicate function for rootfolder builders.
+type RootFolder func(*sql.Selector)
+
+// RootFolderBootstrap is the predicate function for rootfolderbootstrap builders.
+type RootFolderBootstrap func(*sql.Selector)
+
 // Search is the predicate function for search builders.
 type Search func(*sql.Selector)
 
@@ -44,3 +59,12 @@ type Session func(*sql.Selector)
 
 // Subject is the predicate function for subject builders.
 type Subject func(*sql.Selector)
+
+// TotpRecoveryCode is the predicate function for totprecoverycode builders.
+type TotpRecoveryCode func(*sql.Selector)
+
+// TotpSecret is the predicate function for totpsecret builders.
+type TotpSecret func(*sql.Selector)
+
+// User is the predicate function for user builders.
+type User func(*sql.Selector)

@@ -26,6 +26,63 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ApiKeyPreset.
+const (
+	Automation ApiKeyPreset = "automation"
+	Metrics    ApiKeyPreset = "metrics"
+)
+
+// Valid indicates whether the value is a known member of the ApiKeyPreset enum.
+func (e ApiKeyPreset) Valid() bool {
+	switch e {
+	case Automation:
+		return true
+	case Metrics:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditEventActorCredentialKind.
+const (
+	AuditEventActorCredentialKindApiKey  AuditEventActorCredentialKind = "api_key"
+	AuditEventActorCredentialKindSession AuditEventActorCredentialKind = "session"
+)
+
+// Valid indicates whether the value is a known member of the AuditEventActorCredentialKind enum.
+func (e AuditEventActorCredentialKind) Valid() bool {
+	switch e {
+	case AuditEventActorCredentialKindApiKey:
+		return true
+	case AuditEventActorCredentialKindSession:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditOutcome.
+const (
+	AuditOutcomeDenied AuditOutcome = "denied"
+	AuditOutcomeError  AuditOutcome = "error"
+	AuditOutcomeOk     AuditOutcome = "ok"
+)
+
+// Valid indicates whether the value is a known member of the AuditOutcome enum.
+func (e AuditOutcome) Valid() bool {
+	switch e {
+	case AuditOutcomeDenied:
+		return true
+	case AuditOutcomeError:
+		return true
+	case AuditOutcomeOk:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DownloadPhase.
 const (
 	DownloadPhaseDownloading       DownloadPhase = "downloading"
@@ -242,6 +299,24 @@ func (e LibraryExtraKind) Valid() bool {
 	case Nfo:
 		return true
 	case Subtitle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoginStepStep.
+const (
+	EnrolTotp LoginStepStep = "enrol-totp"
+	Totp      LoginStepStep = "totp"
+)
+
+// Valid indicates whether the value is a known member of the LoginStepStep enum.
+func (e LoginStepStep) Valid() bool {
+	switch e {
+	case EnrolTotp:
+		return true
+	case Totp:
 		return true
 	default:
 		return false
@@ -494,9 +569,30 @@ func (e NamingSchemeKind) Valid() bool {
 	}
 }
 
+// Defines values for PrincipalCredentialKind.
+const (
+	PrincipalCredentialKindApiKey  PrincipalCredentialKind = "api_key"
+	PrincipalCredentialKindSession PrincipalCredentialKind = "session"
+)
+
+// Valid indicates whether the value is a known member of the PrincipalCredentialKind enum.
+func (e PrincipalCredentialKind) Valid() bool {
+	switch e {
+	case PrincipalCredentialKindApiKey:
+		return true
+	case PrincipalCredentialKindSession:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProblemCode.
 const (
+	AmbiguousCredentials    ProblemCode = "ambiguous_credentials"
 	Conflict                ProblemCode = "conflict"
+	CredentialExpired       ProblemCode = "credential_expired"
+	CredentialRevoked       ProblemCode = "credential_revoked"
 	CsrfRejected            ProblemCode = "csrf_rejected"
 	CursorMismatch          ProblemCode = "cursor_mismatch"
 	Forbidden               ProblemCode = "forbidden"
@@ -505,6 +601,7 @@ const (
 	InternalError           ProblemCode = "internal_error"
 	InvalidCredentials      ProblemCode = "invalid_credentials"
 	InvalidNamingScheme     ProblemCode = "invalid_naming_scheme"
+	LastOwner               ProblemCode = "last_owner"
 	LoginThrottled          ProblemCode = "login_throttled"
 	MethodNotAllowed        ProblemCode = "method_not_allowed"
 	NamingFieldsManual      ProblemCode = "naming_fields_manual"
@@ -516,10 +613,15 @@ const (
 	QueryCredentialRejected ProblemCode = "query_credential_rejected"
 	RateLimited             ProblemCode = "rate_limited"
 	ReleaseRejected         ProblemCode = "release_rejected"
+	RootFolderInUse         ProblemCode = "root_folder_in_use"
+	RootKindMismatch        ProblemCode = "root_kind_mismatch"
+	RootMarkerExists        ProblemCode = "root_marker_exists"
 	SearchExpired           ProblemCode = "search_expired"
 	SourceUnavailable       ProblemCode = "source_unavailable"
 	StaleCandidate          ProblemCode = "stale_candidate"
 	TitleExists             ProblemCode = "title_exists"
+	TotpEnrolmentRequired   ProblemCode = "totp_enrolment_required"
+	TotpRequired            ProblemCode = "totp_required"
 	Unauthenticated         ProblemCode = "unauthenticated"
 	UnsupportedVersion      ProblemCode = "unsupported_version"
 	UpstreamAuthFailed      ProblemCode = "upstream_auth_failed"
@@ -529,7 +631,13 @@ const (
 // Valid indicates whether the value is a known member of the ProblemCode enum.
 func (e ProblemCode) Valid() bool {
 	switch e {
+	case AmbiguousCredentials:
+		return true
 	case Conflict:
+		return true
+	case CredentialExpired:
+		return true
+	case CredentialRevoked:
 		return true
 	case CsrfRejected:
 		return true
@@ -546,6 +654,8 @@ func (e ProblemCode) Valid() bool {
 	case InvalidCredentials:
 		return true
 	case InvalidNamingScheme:
+		return true
+	case LastOwner:
 		return true
 	case LoginThrottled:
 		return true
@@ -569,6 +679,12 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case ReleaseRejected:
 		return true
+	case RootFolderInUse:
+		return true
+	case RootKindMismatch:
+		return true
+	case RootMarkerExists:
+		return true
 	case SearchExpired:
 		return true
 	case SourceUnavailable:
@@ -576,6 +692,10 @@ func (e ProblemCode) Valid() bool {
 	case StaleCandidate:
 		return true
 	case TitleExists:
+		return true
+	case TotpEnrolmentRequired:
+		return true
+	case TotpRequired:
 		return true
 	case Unauthenticated:
 		return true
@@ -701,6 +821,174 @@ func (e ResourceChangedEventType) Valid() bool {
 	}
 }
 
+// Defines values for Role.
+const (
+	RoleAdmin     Role = "admin"
+	RoleManager   Role = "manager"
+	RoleMember    Role = "member"
+	RoleOwner     Role = "owner"
+	RoleRequester Role = "requester"
+	RoleService   Role = "service"
+	RoleViewer    Role = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the Role enum.
+func (e Role) Valid() bool {
+	switch e {
+	case RoleAdmin:
+		return true
+	case RoleManager:
+		return true
+	case RoleMember:
+		return true
+	case RoleOwner:
+		return true
+	case RoleRequester:
+		return true
+	case RoleService:
+		return true
+	case RoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderCreateInputKind.
+const (
+	RootFolderCreateMovie RootFolderCreateInputKind = "movie"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderCreateInputKind enum.
+func (e RootFolderCreateInputKind) Valid() bool {
+	switch e {
+	case RootFolderCreateMovie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderEventAction.
+const (
+	RootFolderCreated RootFolderEventAction = "created"
+	RootFolderDeleted RootFolderEventAction = "deleted"
+	RootFolderUpdated RootFolderEventAction = "updated"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderEventAction enum.
+func (e RootFolderEventAction) Valid() bool {
+	switch e {
+	case RootFolderCreated:
+		return true
+	case RootFolderDeleted:
+		return true
+	case RootFolderUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderEventKind.
+const (
+	RootFolderEventMovie RootFolderEventKind = "movie"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderEventKind enum.
+func (e RootFolderEventKind) Valid() bool {
+	switch e {
+	case RootFolderEventMovie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderEventType.
+const (
+	RootFolderEventChange RootFolderEventType = "root_folder"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderEventType enum.
+func (e RootFolderEventType) Valid() bool {
+	switch e {
+	case RootFolderEventChange:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderIssueCode.
+const (
+	PlatformRootUnavailable RootFolderIssueCode = "platform.root_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderIssueCode enum.
+func (e RootFolderIssueCode) Valid() bool {
+	switch e {
+	case PlatformRootUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderIssueReason.
+const (
+	MarkerMismatch  RootFolderIssueReason = "marker_mismatch"
+	MissingMarker   RootFolderIssueReason = "missing_marker"
+	RootNotWritable RootFolderIssueReason = "root_not_writable"
+	RootUnavailable RootFolderIssueReason = "root_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderIssueReason enum.
+func (e RootFolderIssueReason) Valid() bool {
+	switch e {
+	case MarkerMismatch:
+		return true
+	case MissingMarker:
+		return true
+	case RootNotWritable:
+		return true
+	case RootUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderResourceImportOptionsMethod.
+const (
+	Copy RootFolderResourceImportOptionsMethod = "copy"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderResourceImportOptionsMethod enum.
+func (e RootFolderResourceImportOptionsMethod) Valid() bool {
+	switch e {
+	case Copy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RootFolderResourceKind.
+const (
+	RootFolderMovie RootFolderResourceKind = "movie"
+)
+
+// Valid indicates whether the value is a known member of the RootFolderResourceKind enum.
+func (e RootFolderResourceKind) Valid() bool {
+	switch e {
+	case RootFolderMovie:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SettingsPreviewFieldStatus.
 const (
 	Manual      SettingsPreviewFieldStatus = "manual"
@@ -739,6 +1027,149 @@ func (e SettingsSource) Valid() bool {
 		return false
 	}
 }
+
+// Defines values for TotpEnrolmentAlgorithm.
+const (
+	SHA1 TotpEnrolmentAlgorithm = "SHA1"
+)
+
+// Valid indicates whether the value is a known member of the TotpEnrolmentAlgorithm enum.
+func (e TotpEnrolmentAlgorithm) Valid() bool {
+	switch e {
+	case SHA1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TotpEnrolmentDigits.
+const (
+	N6 TotpEnrolmentDigits = 6
+)
+
+// Valid indicates whether the value is a known member of the TotpEnrolmentDigits enum.
+func (e TotpEnrolmentDigits) Valid() bool {
+	switch e {
+	case N6:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TotpEnrolmentPeriod.
+const (
+	N30 TotpEnrolmentPeriod = 30
+)
+
+// Valid indicates whether the value is a known member of the TotpEnrolmentPeriod enum.
+func (e TotpEnrolmentPeriod) Valid() bool {
+	switch e {
+	case N30:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserSummaryKind.
+const (
+	UserSummaryKindHuman   UserSummaryKind = "human"
+	UserSummaryKindService UserSummaryKind = "service"
+)
+
+// Valid indicates whether the value is a known member of the UserSummaryKind enum.
+func (e UserSummaryKind) Valid() bool {
+	switch e {
+	case UserSummaryKindHuman:
+		return true
+	case UserSummaryKindService:
+		return true
+	default:
+		return false
+	}
+}
+
+// ApiKey defines model for ApiKey.
+type ApiKey struct {
+	CreatedAt time.Time                    `json:"createdAt"`
+	ExpiresAt nullable.Nullable[time.Time] `json:"expiresAt"`
+
+	// Hint First four characters of the secret.
+	Hint        string                       `json:"hint"`
+	Id          string                       `json:"id"`
+	LastUsedAt  nullable.Nullable[time.Time] `json:"lastUsedAt"`
+	Name        string                       `json:"name"`
+	Owner       UserSummary                  `json:"owner"`
+	Permissions []string                     `json:"permissions"`
+	RevokedAt   nullable.Nullable[time.Time] `json:"revokedAt"`
+}
+
+// ApiKeyCreated defines model for ApiKeyCreated.
+type ApiKeyCreated struct {
+	ApiKey ApiKey `json:"apiKey"`
+
+	// Secret The full key `brk_<id>_<secret>`. Returned only here.
+	Secret string `json:"secret"`
+}
+
+// ApiKeyInput defines model for ApiKeyInput.
+type ApiKeyInput struct {
+	ExpiresAt    *time.Time `json:"expiresAt,omitempty"`
+	Name         string     `json:"name"`
+	NeverExpires *bool      `json:"neverExpires,omitempty"`
+	Permissions  *[]string  `json:"permissions,omitempty"`
+
+	// Preset `metrics` grants `metrics:read`; `automation` grants `library:read`, `library:execute`, `activity:read`, `request:create` (IAM-074).
+	Preset         *ApiKeyPreset `json:"preset,omitempty"`
+	ServiceAccount *bool         `json:"serviceAccount,omitempty"`
+}
+
+// ApiKeyPreset `metrics` grants `metrics:read`; `automation` grants `library:read`, `library:execute`, `activity:read`, `request:create` (IAM-074).
+type ApiKeyPreset string
+
+// ApiKeys defines model for ApiKeys.
+type ApiKeys struct {
+	Items []ApiKey `json:"items"`
+}
+
+// AuditEvent defines model for AuditEvent.
+type AuditEvent struct {
+	Action string `json:"action"`
+	Actor  struct {
+		CredentialId   *string                        `json:"credentialId,omitempty"`
+		CredentialKind *AuditEventActorCredentialKind `json:"credentialKind,omitempty"`
+		System         *string                        `json:"system,omitempty"`
+		UserId         *openapi_types.UUID            `json:"userId,omitempty"`
+		Username       *string                        `json:"username,omitempty"`
+	} `json:"actor"`
+	At          time.Time          `json:"at"`
+	Diff        *map[string]any    `json:"diff,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+	Ip          *string            `json:"ip,omitempty"`
+	OperationId *string            `json:"operationId,omitempty"`
+	Outcome     AuditOutcome       `json:"outcome"`
+	RequestId   string             `json:"requestId"`
+	Target      *struct {
+		Id   *string `json:"id,omitempty"`
+		Name *string `json:"name,omitempty"`
+		Type string  `json:"type"`
+	} `json:"target,omitempty"`
+	UserAgent *string `json:"userAgent,omitempty"`
+}
+
+// AuditEventActorCredentialKind defines model for AuditEvent.Actor.CredentialKind.
+type AuditEventActorCredentialKind string
+
+// AuditEvents defines model for AuditEvents.
+type AuditEvents struct {
+	Items      []AuditEvent              `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+}
+
+// AuditOutcome defines model for AuditOutcome.
+type AuditOutcome string
 
 // Download defines model for Download.
 type Download struct {
@@ -950,6 +1381,23 @@ type Login struct {
 	Username string  `json:"username"`
 }
 
+// LoginStep defines model for LoginStep.
+type LoginStep struct {
+	// Challenge Present with `totp`. Single-use, valid five minutes; it grants nothing else.
+	Challenge *string       `json:"challenge,omitempty"`
+	Step      LoginStepStep `json:"step"`
+}
+
+// LoginStepStep defines model for LoginStep.Step.
+type LoginStepStep string
+
+// LoginTotp defines model for LoginTotp.
+type LoginTotp struct {
+	Challenge    *string `json:"challenge,omitempty"`
+	Code         *string `json:"code,omitempty"`
+	RecoveryCode *string `json:"recoveryCode,omitempty"`
+}
+
 // MediaFile defines model for MediaFile.
 type MediaFile struct {
 	Extras *[]LibraryExtra `json:"extras,omitempty"`
@@ -1143,6 +1591,31 @@ type NamingTemplates struct {
 	File string `json:"file"`
 }
 
+// Principal defines model for Principal.
+type Principal struct {
+	CredentialKind PrincipalCredentialKind `json:"credentialKind"`
+
+	// LoopbackOnly The server listens and is published only on loopback addresses (IAM-024).
+	LoopbackOnly bool `json:"loopbackOnly"`
+
+	// Permissions Effective permission grants; `*` grants everything.
+	Permissions []string `json:"permissions"`
+	Totp        struct {
+		Enrolled bool `json:"enrolled"`
+
+		// EnrolmentRequired TOTP is mandatory and not enrolled; only enrolment and sign-out are allowed.
+		EnrolmentRequired      bool `json:"enrolmentRequired"`
+		RecoveryCodesRemaining int  `json:"recoveryCodesRemaining"`
+
+		// Required TOTP is mandatory for this user (Owner or Admin on a server that is not loopback-only).
+		Required bool `json:"required"`
+	} `json:"totp"`
+	User UserSummary `json:"user"`
+}
+
+// PrincipalCredentialKind defines model for Principal.CredentialKind.
+type PrincipalCredentialKind string
+
 // Problem defines model for Problem.
 type Problem struct {
 	Code   ProblemCode `json:"code"`
@@ -1166,6 +1639,11 @@ type Problem struct {
 
 // ProblemCode defines model for Problem.Code.
 type ProblemCode string
+
+// RecoveryCodes defines model for RecoveryCodes.
+type RecoveryCodes struct {
+	RecoveryCodes []string `json:"recoveryCodes"`
+}
 
 // ReleaseResult defines model for ReleaseResult.
 type ReleaseResult struct {
@@ -1223,6 +1701,102 @@ type ResourceChangedEventResource string
 // ResourceChangedEventType defines model for ResourceChangedEvent.Type.
 type ResourceChangedEventType string
 
+// Role defines model for Role.
+type Role string
+
+// RoleInput defines model for RoleInput.
+type RoleInput struct {
+	Role Role `json:"role"`
+}
+
+// RootFolderCreateInput defines model for RootFolderCreateInput.
+type RootFolderCreateInput struct {
+	DefaultNamingSchemeId nullable.Nullable[string] `json:"defaultNamingSchemeId,omitempty"`
+	Kind                  RootFolderCreateInputKind `json:"kind"`
+	Path                  string                    `json:"path"`
+
+	// ReadOnly After marker creation, the root is used for read-only adoption.
+	ReadOnly *bool `json:"readOnly,omitempty"`
+}
+
+// RootFolderCreateInputKind defines model for RootFolderCreateInput.Kind.
+type RootFolderCreateInputKind string
+
+// RootFolderEvent Published on the root_folders topic.
+type RootFolderEvent struct {
+	Action  RootFolderEventAction `json:"action"`
+	Id      string                `json:"id"`
+	Kind    RootFolderEventKind   `json:"kind"`
+	Type    RootFolderEventType   `json:"type"`
+	Version int                   `json:"version"`
+}
+
+// RootFolderEventAction defines model for RootFolderEvent.Action.
+type RootFolderEventAction string
+
+// RootFolderEventKind defines model for RootFolderEvent.Kind.
+type RootFolderEventKind string
+
+// RootFolderEventType defines model for RootFolderEvent.Type.
+type RootFolderEventType string
+
+// RootFolderIssue defines model for RootFolderIssue.
+type RootFolderIssue struct {
+	Code   RootFolderIssueCode   `json:"code"`
+	Reason RootFolderIssueReason `json:"reason"`
+}
+
+// RootFolderIssueCode defines model for RootFolderIssue.Code.
+type RootFolderIssueCode string
+
+// RootFolderIssueReason defines model for RootFolderIssue.Reason.
+type RootFolderIssueReason string
+
+// RootFolderResource defines model for RootFolderResource.
+type RootFolderResource struct {
+	AddDefaults struct {
+		AutoAdd bool `json:"autoAdd"`
+	} `json:"addDefaults"`
+	DefaultImport bool `json:"defaultImport"`
+
+	// DefaultNamingSchemeId Null selects the built-in movie naming scheme.
+	DefaultNamingSchemeId nullable.Nullable[string] `json:"defaultNamingSchemeId"`
+
+	// FreeBytes Available space reported by the verified root filesystem.
+	FreeBytes     *int64 `json:"freeBytes,omitempty"`
+	Id            string `json:"id"`
+	ImportOptions struct {
+		Method     RootFolderResourceImportOptionsMethod `json:"method"`
+		VerifyHash bool                                  `json:"verifyHash"`
+	} `json:"importOptions"`
+	Issues   []RootFolderIssue      `json:"issues"`
+	Kind     RootFolderResourceKind `json:"kind"`
+	Marker   openapi_types.UUID     `json:"marker"`
+	Path     string                 `json:"path"`
+	ReadOnly bool                   `json:"readOnly"`
+
+	// SlotDefinitionId SlotDefinition is unavailable in this slice.
+	SlotDefinitionId nullable.Nullable[any] `json:"slotDefinitionId"`
+	Version          int                    `json:"version"`
+}
+
+// RootFolderResourceImportOptionsMethod defines model for RootFolderResource.ImportOptions.Method.
+type RootFolderResourceImportOptionsMethod string
+
+// RootFolderResourceKind defines model for RootFolderResource.Kind.
+type RootFolderResourceKind string
+
+// RootFolderUpdateInput defines model for RootFolderUpdateInput.
+type RootFolderUpdateInput struct {
+	DefaultNamingSchemeId nullable.Nullable[string] `json:"defaultNamingSchemeId,omitempty"`
+	Path                  *string                   `json:"path,omitempty"`
+}
+
+// RootFolders defines model for RootFolders.
+type RootFolders struct {
+	Roots []RootFolderResource `json:"roots"`
+}
+
 // SearchAccepted defines model for SearchAccepted.
 type SearchAccepted struct {
 	SearchId openapi_types.UUID `json:"searchId"`
@@ -1266,6 +1840,48 @@ type SettingsPreviewFieldStatus string
 // SettingsSource defines model for SettingsSource.
 type SettingsSource string
 
+// TotpCode defines model for TotpCode.
+type TotpCode struct {
+	Code *string `json:"code,omitempty"`
+}
+
+// TotpEnrolment defines model for TotpEnrolment.
+type TotpEnrolment struct {
+	Algorithm  TotpEnrolmentAlgorithm `json:"algorithm"`
+	Digits     TotpEnrolmentDigits    `json:"digits"`
+	OtpauthUri string                 `json:"otpauthUri"`
+	Period     TotpEnrolmentPeriod    `json:"period"`
+
+	// Secret Base32 TOTP secret for manual entry.
+	Secret string `json:"secret"`
+}
+
+// TotpEnrolmentAlgorithm defines model for TotpEnrolment.Algorithm.
+type TotpEnrolmentAlgorithm string
+
+// TotpEnrolmentDigits defines model for TotpEnrolment.Digits.
+type TotpEnrolmentDigits int
+
+// TotpEnrolmentPeriod defines model for TotpEnrolment.Period.
+type TotpEnrolmentPeriod int
+
+// TotpProof defines model for TotpProof.
+type TotpProof struct {
+	Code         *string `json:"code,omitempty"`
+	RecoveryCode *string `json:"recoveryCode,omitempty"`
+}
+
+// UserSummary defines model for UserSummary.
+type UserSummary struct {
+	Id       openapi_types.UUID `json:"id"`
+	Kind     UserSummaryKind    `json:"kind"`
+	Role     Role               `json:"role"`
+	Username string             `json:"username"`
+}
+
+// UserSummaryKind defines model for UserSummary.Kind.
+type UserSummaryKind string
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -1288,6 +1904,17 @@ type JobAccepted = Job
 type ListDownloadsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAuditEventsParams defines parameters for ListAuditEvents.
+type ListAuditEventsParams struct {
+	Limit   *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor  *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Actor   *openapi_types.UUID `form:"actor,omitempty" json:"actor,omitempty"`
+	Action  *string             `form:"action,omitempty" json:"action,omitempty"`
+	Outcome *AuditOutcome       `form:"outcome,omitempty" json:"outcome,omitempty"`
+	After   *time.Time          `form:"after,omitempty" json:"after,omitempty"`
+	Before  *time.Time          `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // StreamEventsParams defines parameters for StreamEvents.
@@ -1317,6 +1944,16 @@ type ReplaceNamingSchemeParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// DeleteRootFolderParams defines parameters for DeleteRootFolder.
+type DeleteRootFolderParams struct {
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ReplaceRootFolderParams defines parameters for ReplaceRootFolder.
+type ReplaceRootFolderParams struct {
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // CreateSearchParams defines parameters for CreateSearch.
 type CreateSearchParams struct {
 	IdempotencyKey RequiredIdempotencyKey `json:"Idempotency-Key"`
@@ -1334,8 +1971,23 @@ type GrabReleaseParams struct {
 	IdempotencyKey RequiredIdempotencyKey `json:"Idempotency-Key"`
 }
 
+// CreateApiKeyJSONRequestBody defines body for CreateApiKey for application/json ContentType.
+type CreateApiKeyJSONRequestBody = ApiKeyInput
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = Login
+
+// LoginTotpJSONRequestBody defines body for LoginTotp for application/json ContentType.
+type LoginTotpJSONRequestBody = LoginTotp
+
+// DisableTotpJSONRequestBody defines body for DisableTotp for application/json ContentType.
+type DisableTotpJSONRequestBody = TotpProof
+
+// ConfirmTotpEnrolmentJSONRequestBody defines body for ConfirmTotpEnrolment for application/json ContentType.
+type ConfirmTotpEnrolmentJSONRequestBody = TotpCode
+
+// RegenerateRecoveryCodesJSONRequestBody defines body for RegenerateRecoveryCodes for application/json ContentType.
+type RegenerateRecoveryCodesJSONRequestBody = TotpCode
 
 // MonitorMovieJSONRequestBody defines body for MonitorMovie for application/json ContentType.
 type MonitorMovieJSONRequestBody = MonitorMovie
@@ -1358,8 +2010,17 @@ type CreateNamingSchemeFromSettingsPreviewJSONRequestBody = NamingSchemeFromPrev
 // ReplaceNamingSchemeJSONRequestBody defines body for ReplaceNamingScheme for application/json ContentType.
 type ReplaceNamingSchemeJSONRequestBody = NamingSchemeInput
 
+// CreateRootFolderJSONRequestBody defines body for CreateRootFolder for application/json ContentType.
+type CreateRootFolderJSONRequestBody = RootFolderCreateInput
+
+// ReplaceRootFolderJSONRequestBody defines body for ReplaceRootFolder for application/json ContentType.
+type ReplaceRootFolderJSONRequestBody = RootFolderUpdateInput
+
 // CreateSearchJSONRequestBody defines body for CreateSearch for application/json ContentType.
 type CreateSearchJSONRequestBody = ItemTarget
+
+// SetUserRoleJSONRequestBody defines body for SetUserRole for application/json ContentType.
+type SetUserRoleJSONRequestBody = RoleInput
 
 // AsResourceChangedEvent returns the union data inside the Event as a ResourceChangedEvent
 func (t Event) AsResourceChangedEvent() (ResourceChangedEvent, error) {
@@ -1491,6 +2152,32 @@ func (t *Event) MergeNamingEvent(v NamingEvent) error {
 	return err
 }
 
+// AsRootFolderEvent returns the union data inside the Event as a RootFolderEvent
+func (t Event) AsRootFolderEvent() (RootFolderEvent, error) {
+	var body RootFolderEvent
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRootFolderEvent overwrites any union data inside the Event as the provided RootFolderEvent
+func (t *Event) FromRootFolderEvent(v RootFolderEvent) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRootFolderEvent performs a merge with any union data inside the Event, using the provided RootFolderEvent
+func (t *Event) MergeRootFolderEvent(v RootFolderEvent) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 // AsHealthEvent returns the union data inside the Event as a HealthEvent
 func (t Event) AsHealthEvent() (HealthEvent, error) {
 	var body HealthEvent
@@ -1543,6 +2230,8 @@ func (t Event) ValueByDiscriminator() (any, error) {
 		return t.AsResetEvent()
 	case "resource.changed":
 		return t.AsResourceChangedEvent()
+	case "root_folder":
+		return t.AsRootFolderEvent()
 	case "scheme.created":
 		return t.AsNamingEvent()
 	case "scheme.deleted":
@@ -1571,12 +2260,42 @@ type ServerInterface interface {
 	// ListDownloads List downloads
 	// (GET /api/v1/activity)
 	ListDownloads(w http.ResponseWriter, r *http.Request, params ListDownloadsParams)
-	// Login Sign in with the configured Owner account
+	// ListApiKeys List API keys
+	// (GET /api/v1/api-keys)
+	ListApiKeys(w http.ResponseWriter, r *http.Request)
+	// CreateApiKey Create an API key
+	// (POST /api/v1/api-keys)
+	CreateApiKey(w http.ResponseWriter, r *http.Request)
+	// RevokeApiKey Revoke an API key
+	// (DELETE /api/v1/api-keys/{keyId})
+	RevokeApiKey(w http.ResponseWriter, r *http.Request, keyId string)
+	// ListAuditEvents List audit events
+	// (GET /api/v1/audit-events)
+	ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams)
+	// Login Sign in with a username and password
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
+	// LoginTotp Complete a sign-in with a TOTP code or a recovery code
+	// (POST /api/v1/auth/login/totp)
+	LoginTotp(w http.ResponseWriter, r *http.Request)
 	// Logout Sign out of the current browser session
 	// (POST /api/v1/auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request)
+	// GetPrincipal Describe the signed-in principal and its sign-in security state
+	// (GET /api/v1/auth/me)
+	GetPrincipal(w http.ResponseWriter, r *http.Request)
+	// DisableTotp Disable TOTP with a current code or a recovery code
+	// (POST /api/v1/auth/totp/disable)
+	DisableTotp(w http.ResponseWriter, r *http.Request)
+	// StartTotpEnrolment Start TOTP enrolment
+	// (POST /api/v1/auth/totp/enrolment)
+	StartTotpEnrolment(w http.ResponseWriter, r *http.Request)
+	// ConfirmTotpEnrolment Confirm TOTP enrolment with a current code
+	// (POST /api/v1/auth/totp/enrolment/confirm)
+	ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Request)
+	// RegenerateRecoveryCodes Replace the recovery codes
+	// (POST /api/v1/auth/totp/recovery-codes)
+	RegenerateRecoveryCodes(w http.ResponseWriter, r *http.Request)
 	// StreamEvents Stream live and replayed changes
 	// (GET /api/v1/events)
 	StreamEvents(w http.ResponseWriter, r *http.Request, params StreamEventsParams)
@@ -1634,6 +2353,21 @@ type ServerInterface interface {
 	// ReplaceNamingScheme Replace a stored naming scheme
 	// (PUT /api/v1/naming/schemes/{schemeId})
 	ReplaceNamingScheme(w http.ResponseWriter, r *http.Request, schemeId string, params ReplaceNamingSchemeParams)
+	// ListRootFolders List movie root folders
+	// (GET /api/v1/root-folders)
+	ListRootFolders(w http.ResponseWriter, r *http.Request)
+	// CreateRootFolder Create a movie root folder
+	// (POST /api/v1/root-folders)
+	CreateRootFolder(w http.ResponseWriter, r *http.Request)
+	// DeleteRootFolder Delete a movie root folder
+	// (DELETE /api/v1/root-folders/{rootId})
+	DeleteRootFolder(w http.ResponseWriter, r *http.Request, rootId string, params DeleteRootFolderParams)
+	// GetRootFolder Read a movie root folder
+	// (GET /api/v1/root-folders/{rootId})
+	GetRootFolder(w http.ResponseWriter, r *http.Request, rootId string)
+	// ReplaceRootFolder Update a movie root folder
+	// (PUT /api/v1/root-folders/{rootId})
+	ReplaceRootFolder(w http.ResponseWriter, r *http.Request, rootId string, params ReplaceRootFolderParams)
 	// CreateSearch Start a Newznab search
 	// (POST /api/v1/searches)
 	CreateSearch(w http.ResponseWriter, r *http.Request, params CreateSearchParams)
@@ -1646,6 +2380,9 @@ type ServerInterface interface {
 	// PreviewSettings Preview settings from a configured Radarr or Sonarr origin
 	// (GET /api/v1/settings/preview/{source})
 	PreviewSettings(w http.ResponseWriter, r *http.Request, source SettingsSource)
+	// SetUserRole Change a user's built-in role
+	// (PUT /api/v1/users/{userId}/role)
+	SetUserRole(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// Live Check service liveness
 	// (GET /livez)
 	Live(w http.ResponseWriter, r *http.Request)
@@ -1715,6 +2452,171 @@ func (siw *ServerInterfaceWrapper) ListDownloads(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListApiKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListApiKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListApiKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateApiKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateApiKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateApiKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeApiKey operation middleware
+func (siw *ServerInterfaceWrapper) RevokeApiKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "keyId" -------------
+	var keyId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "keyId", r.PathValue("keyId"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeApiKey(w, r, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAuditEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListAuditEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAuditEventsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "actor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "outcome" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "outcome", r.URL.Query(), &params.Outcome, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "outcome"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outcome", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAuditEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
 
@@ -1729,11 +2631,95 @@ func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// LoginTotp operation middleware
+func (siw *ServerInterfaceWrapper) LoginTotp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoginTotp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Logout operation middleware
 func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Logout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPrincipal operation middleware
+func (siw *ServerInterfaceWrapper) GetPrincipal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPrincipal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableTotp operation middleware
+func (siw *ServerInterfaceWrapper) DisableTotp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableTotp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartTotpEnrolment operation middleware
+func (siw *ServerInterfaceWrapper) StartTotpEnrolment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartTotpEnrolment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmTotpEnrolment operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmTotpEnrolment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegenerateRecoveryCodes operation middleware
+func (siw *ServerInterfaceWrapper) RegenerateRecoveryCodes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegenerateRecoveryCodes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2215,6 +3201,168 @@ func (siw *ServerInterfaceWrapper) ReplaceNamingScheme(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListRootFolders operation middleware
+func (siw *ServerInterfaceWrapper) ListRootFolders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRootFolders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) CreateRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRootFolder(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rootId" -------------
+	var rootId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootId", r.PathValue("rootId"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteRootFolderParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRootFolder(w, r, rootId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) GetRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rootId" -------------
+	var rootId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootId", r.PathValue("rootId"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRootFolder(w, r, rootId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceRootFolder operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceRootFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rootId" -------------
+	var rootId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootId", r.PathValue("rootId"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceRootFolderParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceRootFolder(w, r, rootId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateSearch operation middleware
 func (siw *ServerInterfaceWrapper) CreateSearch(w http.ResponseWriter, r *http.Request) {
 
@@ -2417,6 +3565,32 @@ func (siw *ServerInterfaceWrapper) PreviewSettings(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// SetUserRole operation middleware
+func (siw *ServerInterfaceWrapper) SetUserRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetUserRole(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Live operation middleware
 func (siw *ServerInterfaceWrapper) Live(w http.ResponseWriter, r *http.Request) {
 
@@ -2599,7 +3773,18 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics/cluster", wrapper.GetClusterMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/meta", wrapper.GetMeta)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login", wrapper.Login)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login/totp", wrapper.LoginTotp)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/me", wrapper.GetPrincipal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/totp/enrolment", wrapper.StartTotpEnrolment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/totp/enrolment/confirm", wrapper.ConfirmTotpEnrolment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/totp/disable", wrapper.DisableTotp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/totp/recovery-codes", wrapper.RegenerateRecoveryCodes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/api-keys", wrapper.ListApiKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/api-keys", wrapper.CreateApiKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/api-keys/{keyId}", wrapper.RevokeApiKey)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/users/{userId}/role", wrapper.SetUserRole)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit-events", wrapper.ListAuditEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/items", wrapper.ListItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/items", wrapper.MonitorMovie)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/searches", wrapper.CreateSearch)
@@ -2613,6 +3798,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library/adoption/scan", wrapper.ScanLibraryAdoption)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/library/adoption/confirm", wrapper.ConfirmLibraryAdoption)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/preview/{source}", wrapper.PreviewSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/root-folders", wrapper.ListRootFolders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/root-folders", wrapper.CreateRootFolder)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.DeleteRootFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.GetRootFolder)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/root-folders/{rootId}", wrapper.ReplaceRootFolder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.ListNamingSchemes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes", wrapper.CreateNamingScheme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/naming/schemes/from-settings-preview", wrapper.CreateNamingSchemeFromSettingsPreview)
@@ -2678,12 +3868,191 @@ func (response ListDownloadsdefaultApplicationProblemPlusJSONResponse) VisitList
 	return err
 }
 
+type ListApiKeysRequestObject struct {
+}
+
+type ListApiKeysResponseObject interface {
+	VisitListApiKeysResponse(w http.ResponseWriter) error
+}
+
+type ListApiKeys200JSONResponse ApiKeys
+
+func (response ListApiKeys200JSONResponse) VisitListApiKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApiKeysdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListApiKeysdefaultApplicationProblemPlusJSONResponse) VisitListApiKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApiKeyRequestObject struct {
+	Body *CreateApiKeyJSONRequestBody
+}
+
+type CreateApiKeyResponseObject interface {
+	VisitCreateApiKeyResponse(w http.ResponseWriter) error
+}
+
+type CreateApiKey201JSONResponse ApiKeyCreated
+
+func (response CreateApiKey201JSONResponse) VisitCreateApiKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApiKeydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateApiKeydefaultApplicationProblemPlusJSONResponse) VisitCreateApiKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeApiKeyRequestObject struct {
+	KeyId string `json:"keyId"`
+}
+
+type RevokeApiKeyResponseObject interface {
+	VisitRevokeApiKeyResponse(w http.ResponseWriter) error
+}
+
+type RevokeApiKey204Response struct {
+}
+
+func (response RevokeApiKey204Response) VisitRevokeApiKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeApiKeydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeApiKeydefaultApplicationProblemPlusJSONResponse) VisitRevokeApiKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditEventsRequestObject struct {
+	Params ListAuditEventsParams
+}
+
+type ListAuditEventsResponseObject interface {
+	VisitListAuditEventsResponse(w http.ResponseWriter) error
+}
+
+type ListAuditEvents200JSONResponse AuditEvents
+
+func (response ListAuditEvents200JSONResponse) VisitListAuditEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditEventsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAuditEventsdefaultApplicationProblemPlusJSONResponse) VisitListAuditEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LoginRequestObject struct {
 	Body *LoginJSONRequestBody
 }
 
 type LoginResponseObject interface {
 	VisitLoginResponse(w http.ResponseWriter) error
+}
+
+type Login200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type Login200JSONResponse struct {
+	Body    LoginStep
+	Headers Login200ResponseHeaders
+}
+
+func (response Login200JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type Login204ResponseHeaders struct {
@@ -2714,6 +4083,53 @@ type LogindefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response LogindefaultApplicationProblemPlusJSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginTotpRequestObject struct {
+	Body *LoginTotpJSONRequestBody
+}
+
+type LoginTotpResponseObject interface {
+	VisitLoginTotpResponse(w http.ResponseWriter) error
+}
+
+type LoginTotp204ResponseHeaders struct {
+	SetCookie *string
+}
+
+type LoginTotp204Response struct {
+	Headers LoginTotp204ResponseHeaders
+}
+
+func (response LoginTotp204Response) VisitLoginTotpResponse(w http.ResponseWriter) error {
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type LoginTotpdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response LoginTotpdefaultApplicationProblemPlusJSONResponse) VisitLoginTotpResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2760,6 +4176,193 @@ type LogoutdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response LogoutdefaultApplicationProblemPlusJSONResponse) VisitLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPrincipalRequestObject struct {
+}
+
+type GetPrincipalResponseObject interface {
+	VisitGetPrincipalResponse(w http.ResponseWriter) error
+}
+
+type GetPrincipal200JSONResponse Principal
+
+func (response GetPrincipal200JSONResponse) VisitGetPrincipalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPrincipaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPrincipaldefaultApplicationProblemPlusJSONResponse) VisitGetPrincipalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTotpRequestObject struct {
+	Body *DisableTotpJSONRequestBody
+}
+
+type DisableTotpResponseObject interface {
+	VisitDisableTotpResponse(w http.ResponseWriter) error
+}
+
+type DisableTotp204Response struct {
+}
+
+func (response DisableTotp204Response) VisitDisableTotpResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DisableTotpdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DisableTotpdefaultApplicationProblemPlusJSONResponse) VisitDisableTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTotpEnrolmentRequestObject struct {
+}
+
+type StartTotpEnrolmentResponseObject interface {
+	VisitStartTotpEnrolmentResponse(w http.ResponseWriter) error
+}
+
+type StartTotpEnrolment201JSONResponse TotpEnrolment
+
+func (response StartTotpEnrolment201JSONResponse) VisitStartTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTotpEnrolmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StartTotpEnrolmentdefaultApplicationProblemPlusJSONResponse) VisitStartTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmTotpEnrolmentRequestObject struct {
+	Body *ConfirmTotpEnrolmentJSONRequestBody
+}
+
+type ConfirmTotpEnrolmentResponseObject interface {
+	VisitConfirmTotpEnrolmentResponse(w http.ResponseWriter) error
+}
+
+type ConfirmTotpEnrolment200JSONResponse RecoveryCodes
+
+func (response ConfirmTotpEnrolment200JSONResponse) VisitConfirmTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmTotpEnrolmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConfirmTotpEnrolmentdefaultApplicationProblemPlusJSONResponse) VisitConfirmTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegenerateRecoveryCodesRequestObject struct {
+	Body *RegenerateRecoveryCodesJSONRequestBody
+}
+
+type RegenerateRecoveryCodesResponseObject interface {
+	VisitRegenerateRecoveryCodesResponse(w http.ResponseWriter) error
+}
+
+type RegenerateRecoveryCodes200JSONResponse RecoveryCodes
+
+func (response RegenerateRecoveryCodes200JSONResponse) VisitRegenerateRecoveryCodesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegenerateRecoveryCodesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RegenerateRecoveryCodesdefaultApplicationProblemPlusJSONResponse) VisitRegenerateRecoveryCodesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3664,6 +5267,245 @@ func (response ReplaceNamingSchemedefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type ListRootFoldersRequestObject struct {
+}
+
+type ListRootFoldersResponseObject interface {
+	VisitListRootFoldersResponse(w http.ResponseWriter) error
+}
+
+type ListRootFolders200JSONResponse RootFolders
+
+func (response ListRootFolders200JSONResponse) VisitListRootFoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRootFoldersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRootFoldersdefaultApplicationProblemPlusJSONResponse) VisitListRootFoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRootFolderRequestObject struct {
+	Body *CreateRootFolderJSONRequestBody
+}
+
+type CreateRootFolderResponseObject interface {
+	VisitCreateRootFolderResponse(w http.ResponseWriter) error
+}
+
+type CreateRootFolder201ResponseHeaders struct {
+	ETag *string
+}
+
+type CreateRootFolder201JSONResponse struct {
+	Body    RootFolderResource
+	Headers CreateRootFolder201ResponseHeaders
+}
+
+func (response CreateRootFolder201JSONResponse) VisitCreateRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRootFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRootFolderdefaultApplicationProblemPlusJSONResponse) VisitCreateRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRootFolderRequestObject struct {
+	RootId string `json:"rootId"`
+	Params DeleteRootFolderParams
+}
+
+type DeleteRootFolderResponseObject interface {
+	VisitDeleteRootFolderResponse(w http.ResponseWriter) error
+}
+
+type DeleteRootFolder204Response struct {
+}
+
+func (response DeleteRootFolder204Response) VisitDeleteRootFolderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRootFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteRootFolderdefaultApplicationProblemPlusJSONResponse) VisitDeleteRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRootFolderRequestObject struct {
+	RootId string `json:"rootId"`
+}
+
+type GetRootFolderResponseObject interface {
+	VisitGetRootFolderResponse(w http.ResponseWriter) error
+}
+
+type GetRootFolder200ResponseHeaders struct {
+	ETag *string
+}
+
+type GetRootFolder200JSONResponse struct {
+	Body    RootFolderResource
+	Headers GetRootFolder200ResponseHeaders
+}
+
+func (response GetRootFolder200JSONResponse) VisitGetRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRootFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetRootFolderdefaultApplicationProblemPlusJSONResponse) VisitGetRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRootFolderRequestObject struct {
+	RootId string `json:"rootId"`
+	Params ReplaceRootFolderParams
+	Body   *ReplaceRootFolderJSONRequestBody
+}
+
+type ReplaceRootFolderResponseObject interface {
+	VisitReplaceRootFolderResponse(w http.ResponseWriter) error
+}
+
+type ReplaceRootFolder200ResponseHeaders struct {
+	ETag *string
+}
+
+type ReplaceRootFolder200JSONResponse struct {
+	Body    RootFolderResource
+	Headers ReplaceRootFolder200ResponseHeaders
+}
+
+func (response ReplaceRootFolder200JSONResponse) VisitReplaceRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRootFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReplaceRootFolderdefaultApplicationProblemPlusJSONResponse) VisitReplaceRootFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateSearchRequestObject struct {
 	Params CreateSearchParams
 	Body   *CreateSearchJSONRequestBody
@@ -3912,6 +5754,46 @@ func (response PreviewSettingsdefaultApplicationProblemPlusJSONResponse) VisitPr
 	return err
 }
 
+type SetUserRoleRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+	Body   *SetUserRoleJSONRequestBody
+}
+
+type SetUserRoleResponseObject interface {
+	VisitSetUserRoleResponse(w http.ResponseWriter) error
+}
+
+type SetUserRole200JSONResponse UserSummary
+
+func (response SetUserRole200JSONResponse) VisitSetUserRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetUserRoledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetUserRoledefaultApplicationProblemPlusJSONResponse) VisitSetUserRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LiveRequestObject struct {
 }
 
@@ -4051,12 +5933,42 @@ type StrictServerInterface interface {
 	// ListDownloads List downloads
 	// (GET /api/v1/activity)
 	ListDownloads(ctx context.Context, request ListDownloadsRequestObject) (ListDownloadsResponseObject, error)
-	// Login Sign in with the configured Owner account
+	// ListApiKeys List API keys
+	// (GET /api/v1/api-keys)
+	ListApiKeys(ctx context.Context, request ListApiKeysRequestObject) (ListApiKeysResponseObject, error)
+	// CreateApiKey Create an API key
+	// (POST /api/v1/api-keys)
+	CreateApiKey(ctx context.Context, request CreateApiKeyRequestObject) (CreateApiKeyResponseObject, error)
+	// RevokeApiKey Revoke an API key
+	// (DELETE /api/v1/api-keys/{keyId})
+	RevokeApiKey(ctx context.Context, request RevokeApiKeyRequestObject) (RevokeApiKeyResponseObject, error)
+	// ListAuditEvents List audit events
+	// (GET /api/v1/audit-events)
+	ListAuditEvents(ctx context.Context, request ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error)
+	// Login Sign in with a username and password
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
+	// LoginTotp Complete a sign-in with a TOTP code or a recovery code
+	// (POST /api/v1/auth/login/totp)
+	LoginTotp(ctx context.Context, request LoginTotpRequestObject) (LoginTotpResponseObject, error)
 	// Logout Sign out of the current browser session
 	// (POST /api/v1/auth/logout)
 	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// GetPrincipal Describe the signed-in principal and its sign-in security state
+	// (GET /api/v1/auth/me)
+	GetPrincipal(ctx context.Context, request GetPrincipalRequestObject) (GetPrincipalResponseObject, error)
+	// DisableTotp Disable TOTP with a current code or a recovery code
+	// (POST /api/v1/auth/totp/disable)
+	DisableTotp(ctx context.Context, request DisableTotpRequestObject) (DisableTotpResponseObject, error)
+	// StartTotpEnrolment Start TOTP enrolment
+	// (POST /api/v1/auth/totp/enrolment)
+	StartTotpEnrolment(ctx context.Context, request StartTotpEnrolmentRequestObject) (StartTotpEnrolmentResponseObject, error)
+	// ConfirmTotpEnrolment Confirm TOTP enrolment with a current code
+	// (POST /api/v1/auth/totp/enrolment/confirm)
+	ConfirmTotpEnrolment(ctx context.Context, request ConfirmTotpEnrolmentRequestObject) (ConfirmTotpEnrolmentResponseObject, error)
+	// RegenerateRecoveryCodes Replace the recovery codes
+	// (POST /api/v1/auth/totp/recovery-codes)
+	RegenerateRecoveryCodes(ctx context.Context, request RegenerateRecoveryCodesRequestObject) (RegenerateRecoveryCodesResponseObject, error)
 	// StreamEvents Stream live and replayed changes
 	// (GET /api/v1/events)
 	StreamEvents(ctx context.Context, request StreamEventsRequestObject) (StreamEventsResponseObject, error)
@@ -4114,6 +6026,21 @@ type StrictServerInterface interface {
 	// ReplaceNamingScheme Replace a stored naming scheme
 	// (PUT /api/v1/naming/schemes/{schemeId})
 	ReplaceNamingScheme(ctx context.Context, request ReplaceNamingSchemeRequestObject) (ReplaceNamingSchemeResponseObject, error)
+	// ListRootFolders List movie root folders
+	// (GET /api/v1/root-folders)
+	ListRootFolders(ctx context.Context, request ListRootFoldersRequestObject) (ListRootFoldersResponseObject, error)
+	// CreateRootFolder Create a movie root folder
+	// (POST /api/v1/root-folders)
+	CreateRootFolder(ctx context.Context, request CreateRootFolderRequestObject) (CreateRootFolderResponseObject, error)
+	// DeleteRootFolder Delete a movie root folder
+	// (DELETE /api/v1/root-folders/{rootId})
+	DeleteRootFolder(ctx context.Context, request DeleteRootFolderRequestObject) (DeleteRootFolderResponseObject, error)
+	// GetRootFolder Read a movie root folder
+	// (GET /api/v1/root-folders/{rootId})
+	GetRootFolder(ctx context.Context, request GetRootFolderRequestObject) (GetRootFolderResponseObject, error)
+	// ReplaceRootFolder Update a movie root folder
+	// (PUT /api/v1/root-folders/{rootId})
+	ReplaceRootFolder(ctx context.Context, request ReplaceRootFolderRequestObject) (ReplaceRootFolderResponseObject, error)
 	// CreateSearch Start a Newznab search
 	// (POST /api/v1/searches)
 	CreateSearch(ctx context.Context, request CreateSearchRequestObject) (CreateSearchResponseObject, error)
@@ -4126,6 +6053,9 @@ type StrictServerInterface interface {
 	// PreviewSettings Preview settings from a configured Radarr or Sonarr origin
 	// (GET /api/v1/settings/preview/{source})
 	PreviewSettings(ctx context.Context, request PreviewSettingsRequestObject) (PreviewSettingsResponseObject, error)
+	// SetUserRole Change a user's built-in role
+	// (PUT /api/v1/users/{userId}/role)
+	SetUserRole(ctx context.Context, request SetUserRoleRequestObject) (SetUserRoleResponseObject, error)
 	// Live Check service liveness
 	// (GET /livez)
 	Live(ctx context.Context, request LiveRequestObject) (LiveResponseObject, error)
@@ -4208,6 +6138,113 @@ func (sh *strictHandler) ListDownloads(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// ListApiKeys operation middleware
+func (sh *strictHandler) ListApiKeys(w http.ResponseWriter, r *http.Request) {
+	var request ListApiKeysRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListApiKeys(ctx, request.(ListApiKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListApiKeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListApiKeysResponseObject); ok {
+		if err := validResponse.VisitListApiKeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateApiKey operation middleware
+func (sh *strictHandler) CreateApiKey(w http.ResponseWriter, r *http.Request) {
+	var request CreateApiKeyRequestObject
+
+	var body CreateApiKeyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateApiKey(ctx, request.(CreateApiKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateApiKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateApiKeyResponseObject); ok {
+		if err := validResponse.VisitCreateApiKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeApiKey operation middleware
+func (sh *strictHandler) RevokeApiKey(w http.ResponseWriter, r *http.Request, keyId string) {
+	var request RevokeApiKeyRequestObject
+
+	request.KeyId = keyId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeApiKey(ctx, request.(RevokeApiKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeApiKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeApiKeyResponseObject); ok {
+		if err := validResponse.VisitRevokeApiKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAuditEvents operation middleware
+func (sh *strictHandler) ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams) {
+	var request ListAuditEventsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAuditEvents(ctx, request.(ListAuditEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAuditEvents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAuditEventsResponseObject); ok {
+		if err := validResponse.VisitListAuditEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Login operation middleware
 func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var request LoginRequestObject
@@ -4239,6 +6276,37 @@ func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// LoginTotp operation middleware
+func (sh *strictHandler) LoginTotp(w http.ResponseWriter, r *http.Request) {
+	var request LoginTotpRequestObject
+
+	var body LoginTotpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoginTotp(ctx, request.(LoginTotpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoginTotp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoginTotpResponseObject); ok {
+		if err := validResponse.VisitLoginTotpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Logout operation middleware
 func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	var request LogoutRequestObject
@@ -4256,6 +6324,147 @@ func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LogoutResponseObject); ok {
 		if err := validResponse.VisitLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPrincipal operation middleware
+func (sh *strictHandler) GetPrincipal(w http.ResponseWriter, r *http.Request) {
+	var request GetPrincipalRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPrincipal(ctx, request.(GetPrincipalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPrincipal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPrincipalResponseObject); ok {
+		if err := validResponse.VisitGetPrincipalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableTotp operation middleware
+func (sh *strictHandler) DisableTotp(w http.ResponseWriter, r *http.Request) {
+	var request DisableTotpRequestObject
+
+	var body DisableTotpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisableTotp(ctx, request.(DisableTotpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableTotp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableTotpResponseObject); ok {
+		if err := validResponse.VisitDisableTotpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartTotpEnrolment operation middleware
+func (sh *strictHandler) StartTotpEnrolment(w http.ResponseWriter, r *http.Request) {
+	var request StartTotpEnrolmentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartTotpEnrolment(ctx, request.(StartTotpEnrolmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartTotpEnrolment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartTotpEnrolmentResponseObject); ok {
+		if err := validResponse.VisitStartTotpEnrolmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmTotpEnrolment operation middleware
+func (sh *strictHandler) ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmTotpEnrolmentRequestObject
+
+	var body ConfirmTotpEnrolmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmTotpEnrolment(ctx, request.(ConfirmTotpEnrolmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmTotpEnrolment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmTotpEnrolmentResponseObject); ok {
+		if err := validResponse.VisitConfirmTotpEnrolmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegenerateRecoveryCodes operation middleware
+func (sh *strictHandler) RegenerateRecoveryCodes(w http.ResponseWriter, r *http.Request) {
+	var request RegenerateRecoveryCodesRequestObject
+
+	var body RegenerateRecoveryCodesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RegenerateRecoveryCodes(ctx, request.(RegenerateRecoveryCodesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegenerateRecoveryCodes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegenerateRecoveryCodesResponseObject); ok {
+		if err := validResponse.VisitRegenerateRecoveryCodesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4785,6 +6994,148 @@ func (sh *strictHandler) ReplaceNamingScheme(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ListRootFolders operation middleware
+func (sh *strictHandler) ListRootFolders(w http.ResponseWriter, r *http.Request) {
+	var request ListRootFoldersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRootFolders(ctx, request.(ListRootFoldersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRootFolders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRootFoldersResponseObject); ok {
+		if err := validResponse.VisitListRootFoldersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRootFolder operation middleware
+func (sh *strictHandler) CreateRootFolder(w http.ResponseWriter, r *http.Request) {
+	var request CreateRootFolderRequestObject
+
+	var body CreateRootFolderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRootFolder(ctx, request.(CreateRootFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRootFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRootFolderResponseObject); ok {
+		if err := validResponse.VisitCreateRootFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRootFolder operation middleware
+func (sh *strictHandler) DeleteRootFolder(w http.ResponseWriter, r *http.Request, rootId string, params DeleteRootFolderParams) {
+	var request DeleteRootFolderRequestObject
+
+	request.RootId = rootId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteRootFolder(ctx, request.(DeleteRootFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRootFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRootFolderResponseObject); ok {
+		if err := validResponse.VisitDeleteRootFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRootFolder operation middleware
+func (sh *strictHandler) GetRootFolder(w http.ResponseWriter, r *http.Request, rootId string) {
+	var request GetRootFolderRequestObject
+
+	request.RootId = rootId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRootFolder(ctx, request.(GetRootFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRootFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRootFolderResponseObject); ok {
+		if err := validResponse.VisitGetRootFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceRootFolder operation middleware
+func (sh *strictHandler) ReplaceRootFolder(w http.ResponseWriter, r *http.Request, rootId string, params ReplaceRootFolderParams) {
+	var request ReplaceRootFolderRequestObject
+
+	request.RootId = rootId
+	request.Params = params
+
+	var body ReplaceRootFolderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceRootFolder(ctx, request.(ReplaceRootFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceRootFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceRootFolderResponseObject); ok {
+		if err := validResponse.VisitReplaceRootFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateSearch operation middleware
 func (sh *strictHandler) CreateSearch(w http.ResponseWriter, r *http.Request, params CreateSearchParams) {
 	var request CreateSearchRequestObject
@@ -4899,6 +7250,39 @@ func (sh *strictHandler) PreviewSettings(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// SetUserRole operation middleware
+func (sh *strictHandler) SetUserRole(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request SetUserRoleRequestObject
+
+	request.UserId = userId
+
+	var body SetUserRoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetUserRole(ctx, request.(SetUserRoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetUserRole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetUserRoleResponseObject); ok {
+		if err := validResponse.VisitSetUserRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Live operation middleware
 func (sh *strictHandler) Live(w http.ResponseWriter, r *http.Request) {
 	var request LiveRequestObject
@@ -5000,121 +7384,182 @@ func (sh *strictHandler) Ready(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7H19c9s2+uBXwfB2ZttZSna8aad1/0qddOu9psnE2d2byeZkiHwkoSEBFgBtqx3fZ78BHoAESVCibDmd",
-	"/c3+kYklgnh53l+h35NMlJXgwLVKzn9PKippCRqk/XRRSyWk+Yvx5Dz5tQa5TdKE0xKS8yTDp2misg2U",
-	"1AwrGf8J+FpvkvNnaaK3lRmntGR8ndzfp8llDmUlNPBs+79h20y8AZqDbGcOhs3MuM4S9M4vcfbVV2lv",
-	"yYpqDdLM+X8/kNn/+/iXPyXRfaxeU51txjewmuGANJHwa80k5Mm5ljWM7OTr5+nes//ESqbHYFnYh+Hs",
-	"OaxoXejk/KvT1CzFyro0H07tSvipXYdxDWuQdqF3bscPBvakIz8U+PdmflUJrsDS2N/F8kWWQaXNeoYc",
-	"uQZu4USrqmAZ1Uzwk1+U4Oa7dit/krBKzpP/ddIS8Ak+VSd/F0tcKQeVSVaZKZLz5GUt6bIAcivkJwL8",
-	"1xpqyOdJ6kBit9NAQ8/eQVXQLW6rXdedZylEAZQjZgXu0jweh90AEPdp8laKZQHljoNXOOIvhwHAzxsB",
-	"gqEOUJpkoi5ywoUmSyBmigK0gYZ5w01jVnkpbnkhqAVCJUUFUjNEXFYw4Poyj5zNrKkpK5COw9WvdIOB",
-	"VSFuiQSqBCeZyGE+JBaDmSK/2LUQs1+vhCypTs6TumZ5bB6moRyZodpQBeYJcMNTHxJVL0umtXmc4gel",
-	"mOCLmn/i4pYnaZI7oOCQvEZ0wcLsNkkTVlZC6sWyENknaL/A0fi3/XpFWQF58jGyXwkFUAXvmS4guusb",
-	"kMqRXHN4xvXXz5O98qEl0Q+JhZYDTm9VD5kGme2i7Y7F8hfItNmQJxQ1pBQzf/ePXbTrJ0rum1WolHRr",
-	"PnO4061SwqcfPFTShNdFkXwcnNGu2nk5doBXN479cmYotmScalynpFVlFjCsqRRb8xK4ntdVTq3Qih/j",
-	"Z1oyvsZJrYQp9GbuMD7yyo92UO8VCUoLOfWlX8Ryh1D0oyQo0GPj3pmHwUhRywzm2Yby9fgu3rlxFzjM",
-	"v24fwzyTMB1U7p0cCjj0nYNQooDKbDNnPIc7kItGBI69fYkDL/w4nOc+9cS+/Rn1qSWs+zQRHN6skvMP",
-	"u6k9Crj7dK9+mzZwbM979wR62tAQpPvGhpR6//E+TcIvBpribb0smNpATgQnegPkGhnimmhRsYzcboAT",
-	"yglTqgbCFJGUKchTgpSqiIIbkExvyRfXHe67/pIISQxhFzeg2qee0a6/nCcNUr2u20D2aUR/GN21QzUN",
-	"vvb72icHETpXfvS91UVWWMVmxS9aJdY5ckSafIyZqKHUtE9TVBD++O6wwRnaTcVEKh7h0mBoiOA3HEjN",
-	"HR5yxOOcoLJX5BNsDeKvzYLXhPKcXFO5VtffWVpApG+oIlyQEpSiayAa7jTRglRUKhji0Lxu/89zZrZA",
-	"i7fBc7TWBid4EOJzkal/yKJrmEgWs0tWTCp9BdBV5EaKzTQrIUknk1VBD52Iixwu8yFi3kpQwDVZCUnM",
-	"mJnKRAU5sbBQUTPtKWg6ZqlMIcQUMR3CNoDOHjL9iSkdMWDMo+kWTDDf0IjpHwunHt/WVQBaz9yMr0SS",
-	"JrdUcjR8QMqOVdNYRHcz887shkpOS3OED/60OAV++FczkRPJOJ1xlKMKZOgLiBq/bkzP06HpmSZO147w",
-	"k6h1JsqeKZ5loNRuWxkV+eU0R8DLyUxwg+lxK2CifGwWD0/XniV1oInh91JDOQTlihUHkNpryBn9gRUQ",
-	"s5ZHJEUpOHMm5dCdTRNViLiKMQ/eUr2JPtSjnsoWaGCt7/ZEtPM87DtuK+GGUweeMXC+p3INelzKr2ih",
-	"II24J0g9+0I4fa/iMh/dyaPdIDPJ53aBTNxkyNtovL/Q0zWLe+X7bZQgUFhNjWAYlHNrCO7dwRAMozxQ",
-	"SbGWoCJYymopnYwbCjBnagzf8sbF0ICIGwn3EehroWkxwimDwRKUjQ5GllSaSv1AcClNdUcCY5AsSRNZ",
-	"c+5DIlkGkIchjDTJKM+gGBPRuuHLHkvkO43ZqRZqjJanzdEqCX/2NCD4kJKbQwTEE8K6Q6cjzDWiPccc",
-	"hSfCRU8DmpDBIc4Abit2wp/YUlK5fZELa0peUJ6z3J2he2K405JOl4Vu4lfmrXFF13MvKvprDSTzmyAs",
-	"B67ZioEkS1Hz3LgKxpeQcMPgFnJiVIv1NJhWpARNc6pp1NwtffLAYwbuNEhOi0WrxRaCF4ZqaLlk61rU",
-	"KkmTmts3RxDjlxwxj9rHanjaC8FXBctMjJH4zZDLl8qe0ECeaiENMEi2EUIBWUlRzl3sT+1gwhbIlVP9",
-	"3YVfixsGCDozgEgoqGY3YKBr4JgJvmLrWkJOJNB8ZqBCpBA6CljzYOT4iv0G3281qI5UG4Q8o3bnqEmz",
-	"32rZNXFMlrgTOHCF2x61blyiyfHEFMYyMDUAcAHgA2ydhh0u80E+5+s9Oaw+hQYvPzv7Zu/LHgmHpM0C",
-	"DB241QZ/PnN29qybOvvmm/0YDaEVR98EbF1llEfMDD/1wVJwKF5jEnHosfY9tpHgRTVm4Y/yZg9ofQ6w",
-	"K41r6BG/OIBPustJ7qiGoTMlZAYR5XBVLy02SUnlJyP67TjCuJVZVppxWoYpqcBB2gA1B78sK8rklNl/",
-	"vDQRx6uXP05c4BPjeS8h5WkPvXZW0jVEdUhB+bp2FurIpvwQoukaY2W51QZWVTQ7+45AWemtC7MubUDI",
-	"xoM0ocRvaEQ5croecy5HqKuHfEc5Fg7thFH0izU7VAZWVKlbIQcy7PRsjzhKk1vJNLwxit0GDO/TpFYg",
-	"MZF+oEDsHbmZJ233Fztw6/A/tVEV1/fvAv1uCCbQ7wVO+Pm1u02gdOJjNseaGAjboEySJm5zC/coahhL",
-	"ytUKZGcmvqgKmsH+eHlE37uNxdGoI+KKVuyfbV53yFmMY3j8xe5xnh4HDxTIGx9+2xspU6Drygf+RkJF",
-	"bM0v+WvQG5F3Cc/DL0LL4xbmzeiZerBuzuHO2r6ahjCMQ6y/7f5Jo+jCCJQ1dg+UNo+wmXqnDmaK7RFT",
-	"cS+aBHVEQKxWkBnmvbLp0ljsH58QvaGaIKuQWoEidKVBkpdvXs9Onz/H5FltXolnA8anhwIyDTnBLBTB",
-	"kanVLHVR2JSDkSrLmhV6xvh8d7AiE92klxEwi5UocpD7GRbfDnabRgA0BdCXvKoPjTmGIOoZxBNDemr/",
-	"FidnVrkd7jKrc/KDkOR6WOlwnZJrv6pLyTm2u/bO9dbO14Cxwe+1RSjj56XhoGvi3iPPHGFRQ1Kgh0m7",
-	"EE57c569aoNBWcCgtiCN1XPEJFUgmQ4orvFxpZbAdhXQIM5+YFDkb9pMSBccbVlVNFpUd2SvKVsBZ0DV",
-	"tEhSX1MI+cRUUbCl136yzndu3uC7l+0SnbhfXw7Y+ipFKoy+EBxIVJ1tiMnq2gnnllqMsTPfH6HywTkH",
-	"h3EIN+noiQ7RDpivzIlDkGeCa8o4yB9QCGG+IkkTdNnUSP5qmOHDGHmb4tsrzfr50PHzv3FbOTBwIArB",
-	"L2qlRRkzCq2RVPqs8b+T838n6DrY916L3JZoZPb9eZKGMu+bWALBvxXCBLnWkDFV1tSqaAaLwYeF/dN8",
-	"VVJrBOKqUdCzooA1LforSTxPkvo1Y+9K8HZWFxj/Mse2MMTgm2RrZqJxjWtlIPEJKk1qngPqOwnmT+uI",
-	"GrqJuYV9Lxuc5dOCqnuccQKw+X191VjNfRu02mVbZrTStZyQXQjeQRD8KNRIXnFgv0uaUykXykmJhZMS",
-	"E3T6uMXdnN3O9NgUfyhKIpasosaY3BV/GfGuhNCzJoRqxnT8cEMqGsqqoBpIJUVem6gFF6RWtqzWvBC3",
-	"yAYgxh3aZIGmhVjHDfTR8KiTS90T7jXwJ6aC+4E23HwTUGrWPjio5JDc4mcvobhq6QOFpWhF7H4i8vLY",
-	"bN7hduKb75vhAwg2T2Kqp39WtHaHNOqMtrjv94C0cCxN07cM+x6AMyGjVN2Pk9kpooQ86hE/FFNIk29d",
-	"Ie2UlztS91G4ThNnqh4C+4dZsDYy4MJwTt94okijRDbFxEVy+0GKMpDGB3AXte0iztBUnV4ZN35IrZEQ",
-	"3ZSenRAWdop9p7rE8FKkqgeK/FD10vEFYlqm4dv9czkej3uRSeo3uPd8D/B1HwL79I+XoY7eHyJKI/pe",
-	"tQ8OoACPtT16zU8+vq/3IVQOMvu7Ds1Y/tc+bWyTOTFOm68b1eITcEWoBCLhF4z/fHH5+u3s9Ouvvuw5",
-	"AxiEjzhaRcTSNos0a35n8hIFVRuioKLSnBUz0i1wo2sdIgJG3LsY2IPOrrif6ZVWzWmtN8C1bSHCOsIb",
-	"WrB8kUmwURVaqCRNMiVXCw8/s7KQS5bnwJM04TbsVXMsjMVKgKYOAe6Y0mYG1jb6LUxcu61isevZdPKi",
-	"KSIJR3+C7UJCrewDA9qF7Ve0HwuTgVnojRRa45uVFDcsB7moOb2hrDCmqXXDpBJyUTLlM962BzI4Zng8",
-	"14oUfoWllgu4qxjWAtaV0hJouTAQbHdec1VX2GS1aOPCqLF7e1KaFrBoco0B8DECsWjko/uMYnLRRFQ6",
-	"wxYYTXJAgExw5LN2a6WNOS8MvmhRiFv7pfnEjD1aAvcU4MpJRup6d0cl7EsPyv0G5W2DZ5Wwu5qQvHMD",
-	"mxptP+t+cz0N9GQvZglyZp8R14xFXIXtd6Ry5eq3TG/IdQxP151Cl8frXcaVpjyLw6l1JLsnwKlJy2rY",
-	"xKD6B4gS4KEnGHdMmyjhMI827u35QOvuboZ49NM7c27loJuwAeOOGoF3KAbeNdWOMVNwLNk8UleHPacH",
-	"uq4HlxDtKm9utt1uZkc9yTsb6nlbxMpIgGvJdhd6YD3raOF26RPKl3mcLKxXNfbQrCUU5G+j4YxXbegC",
-	"0W9CX64tliy3GNpYWC0tJPGUv8PjQ2iF6pOaahjIFxJo7kvuMlEUzIn9dolAuOMK8WDsIIxec9/7mLZR",
-	"N3eI/RGpELwtLNMOWnpg3BnDjvsAU+pywjyXo5o4tTXNfwNa6peOovs7SRCMLDXsfYzwuK9za6LsTYJn",
-	"V85mlPsj9QIayqCte1LZ7KAzNn2yJm0nSZudu0JcB5jdLveVNZrCGxZ6fsn05pk+Pfk3x5dFsf3oVoiu",
-	"EvjMPRE+VTUaOT7Qte/NZ22N41bwAc+tDbZfJDQjJ1fphaHkKads413Tizs8kbe2uwPxzkLAKFwj+rKF",
-	"TVdXvTD2eMGU8U69Y0FevL0cD6o32b/uRP/wL9vn9vUmPW4sQBPdvKFFDdbgY7aJ2W9rROlZ4KiLxlEa",
-	"qcaZkAEOfKM9jRpDYWb2HEnlUs40+w1ykjNlLkzBw+3P2AbEh5Dcqfd6BDVIFpm3BTd/RFWygqw2edEg",
-	"PqNAeYJk5iCZEJ8YtPfiLAXnW2tW+JEtM1TM3JRjb1exvZgDqHwvxa0CaQnIhLSt4ic0+7VmyvqEaVMu",
-	"R109b2pLKlQvMz5vzMbz5Hu/o4A5zpPT+dn8FCNmwGnFkvPkr/Nn81OXMLFnPaEVO7l5dmJUxo1LNTs8",
-	"Y3MAE9zogMQwQHuTR9q5D2rkJoN2yAlecXSf7h3o5O39x95lQGenp0e7BKg9RuwqIP/QAt1VOjmXUs3R",
-	"wXYx5fgqzbaDu3bSRNVlSeU2OU9MIzHJA0jezSqQ7ioZQ0IOE+cOn3ezppoJ0xoum9FULibnyYrd6VoC",
-	"nqdBaa03J4Uvg62EimHVPkb2A6W/F/n2aGDGCtz7Lne74tgebp9HpIeNlxDG5+QKNLar/Kh1ZWpsieM7",
-	"gpzZu6jpCvTswj6I3s/UuWbpYbh0IiM5//AxxKzZsinktu56rwT2zS0HSWiGTb8DpFem8ipLYugTtQ7x",
-	"16+vuBGfAKHjgWJL9DqhQ/vYodiSdVYAlcq14VgQkjd6A9LPoYxXtsWQxJy8gwqo9hrKz9OcUto95G4m",
-	"IkHXkivy/PQZue7FMN0lDViladbQQHIBylaPo7k8J+/NCFrCDKsD8HYBKytrrugK2oXsRhSxJAo2iDug",
-	"bgO9A8hN1HpOXtk4Yheobk17aAO2pniDai3ZstagPjsZdglP1JqIFdIdupBk6XRNq6b6siZETof64MZf",
-	"/BfVBmjIvMJBA2UQvU3uJ6r0zL4xu3zZudAuvB3udPbtyNV88evxbGGiSnZdp7ZflWi403jiGR5supBz",
-	"l9YM9cjV1SvizD1LNLm7Yk4ZquUZmB68OXlJNSUueaCI4EDshKQCSSRkQvZvobug2QZmF4JrKYruNr3/",
-	"ycUsM6NiQEz+z8x4fMXs+3q1AunurorNEXn7GJSKEClMEYsRRNLdpOeYP6IOnZLbpw07mg+vtAmIt6/i",
-	"S8o4wVFzcqkJByOPqK1OVeT6xCy2/e06IlGY0ngTRvKEBkr/2pEIef2jvR8Hz+GCxikphdJ4xZFp2pFK",
-	"H81ooVi621lviDC1VRpKi69zHNoRLI3POmplXjr3+z/YwsQjRNBmdFtzaQXa/qkvh/S2wtHw5Qq4cJnH",
-	"sFY6Yj2WYfPDoQjrXUKK+Di+Fdpp0JhkjD47KhnEqABT4y0duOY/I/4Dk9GE/Y9BCw4ChBLnJhDvQIzQ",
-	"A0ZRH+N6/CKW6uT3X8TyMr8f5fU16L/bGwaejA2n3PaKkYVjwPlvYDog8dKEHTLRwAa76IY2k8tGONvG",
-	"wm/nrbsDUyfAgUPRiY8inGTYHD7uDLoBvW7ip/IOd3SuT2LT0ydnUyOsXRaJGLXlPSHr67TbVd7sVrQE",
-	"0ta7oyNkn9hKC+NA2WmOQGsOXPaaQw0lBogKgd6dhDVTGmTTUayMhPGF67uZ/n4XBSnfsB4lH/M0RjtP",
-	"hLVYM30EiRfOF2rbxhFYmb8h8ii8/w6bVYJFmsbp6D0XGPWTQuh9ejmGEN+8OooKN8CB6GDVPHJPeMRk",
-	"OtsPsPAa7/s0eX767ee81NrwcFOwpEkDJsKQKVypExEyDG5ATjCHRnzRlEIvzoYsLME8Pzv7nOe4xAS1",
-	"35ZR55wElVj2WkysxMKdUpIz4+KhJLKnOg6hW8pyVwIE5oSPWltybiE+6yuvEVqHO8hqDedNg/aDbY/S",
-	"NVCP2Ry2wfoJ5ZKdPxYQwKBXe33QscOPxv5Q3UWsqGvK2ohia24q58umwXl/GBKrjU5op3t4DLaDTuMn",
-	"hPNgrRHuV7az2DCNAUasC5V84dqXvzwOh1BcJrz14M++c9Ev2exqiARbGLLAuy3MwZweSBNXYN1rk/DV",
-	"G+e2Ufoa+2WVv4Wh3y1BXnDirqv3W2kCtmdnw4CHGkHq8Q3CePP0ZzYFpxIVh9sWhcegGux/30s3E6gF",
-	"K19iPFwFhQrRbMI/sQTRhb6b+nbLOK7C3f6NTYl2VGkD8y2V2fYpF3GwY83jujLkeHbai0jMyc827mbv",
-	"TomE791+ESdPSnW9nq4/hOjcHuK/zOGaQB14bfbWQndQNHocCcbDmn00fUx6QdEblwUqJ4utIRliqdys",
-	"cmWL0RDtu5bChuLakJQhnC3xP5nR8ExzU58xfkyCi9A1ZVzpTl7EVl64RoNvvpyTn4XeWO9MGcqEfE5e",
-	"OLcPvScqgdDilm4VkeBWpE294pBw16CD0swnpJxglQjZmO+Jq+gjQiIJLbcdMBzHGS2rWgOhgYODSDZO",
-	"J7f4imJKPYKKgraZ0Uhyt/PmyTnYLzSiM3qqGIPzKdFYBBvceqIMkvASsCNFgjuWgHV/gwB0V8OoQwyS",
-	"B2sRhnERK/mJvV4JHRtjn2yJ7VOYFXADhbvQH5s91DAB/fzsbKwy3i5oyEC1vwyg5uQFaX6WB5vu24T1",
-	"t0NWxrBIiN8nVURhL91nDlb3ugGHgRSsrQ3aboO05Kv3dP3kaW7cAaExsp1AtZEIV1eWnJiYzczXWc32",
-	"mkvG0lcmrC5Bbcg7W202KNMieiNFvR4UhLjiBkOjJa2wFsOdCIsaDaXav7CgI6Pc/SQX1u4ZZYWUi8ro",
-	"2nW0BGwR7XghNS9AKXLdbZa9NvNZD91WsGxYtiEZdTdVOLy54kSmiA0zuPytFetz8laKG+CUZ3aAky/e",
-	"cAga1qawmOkA7lfXPj3XhX3HfyDvuUbhvRzYuLPVWAfUH8qjXslFwqCOUzz/OkQfhYN/997wPbKrv6Gu",
-	"V9HLiW/IGzjBp982jNPr3bvG0qS+Gm/f/GpI27iDgfrYV430Evxv7j0aITgVoZ4lD5WaDob36Z6gz9jp",
-	"Tj+bgjLI8VGO/uURTI3dHfG5GcSGh+jBaGhMrr1Zw6Cb50i/UPpxJPTk0gSKXPtfRb0Oah+dk2GAajqw",
-	"fXdvyy/PzvYzFMELpAyoGpHiy3Ssn4F+hbKOhtWEKw3ylspcfUd+EbXktDAF6KA04y5bZ7w5c8vSkFvd",
-	"7U49gj6wrMH9gOxT1TM80E78fGyIGPtDDUW3hYcLvUgMDZuaQIXmYMyOwf6m46bcjk9FwU/iTCKfs6Ot",
-	"3Gs7iyZKzIjj/Qzv/X+zjv/pWccrTaUprvkZbn/jdEmUZ7LHpBqDSR6YavQy4eR33/J4fyLbzsbRuFS3",
-	"B/LJKx1HSqfDXyV7TPX0Y2WBh0NMFKD4dld+EDAOqNPi/jown4R2pzlayMyt1a6ukqeiqElWXftrcuNW",
-	"3b423Y/TaPfkd/zDfLWWdNn/+f8n3GEandpv57BauLGqVXMk1zj838qY/+qoY+mov0m6NEv7Kzy83Hik",
-	"lrIM+CgdheEVn/09+R3bqMfrct3AqzYuM4H5fWv2OH8e0hT+xFqnG1mM6Z2mdbkTWMMchom3+RblI2Zd",
-	"3XbaALINndFI4Mz8ZIztaHZB5KFi8nME2TPTcvPbDqvkZlpkykiNSorMSAYcnavjlzJd2JY/BfKGZWC7",
-	"hTjeR7ajXqkELVmmRlPKb6UoQW+gVvh70HBXCey4Jl+gWiKn89P58y9NOe/fBJE116yEtDmuwf2P79+/",
-	"bRJQbsU5fus+2fBCQZf2Z/ZMIu9NBdw0e0tR6zYdFk0av3ZHmNawVhWU8T2+dDoZCMcg4VdmNpMyYMr+",
-	"PvSf1RB4ZXPGgRNuHwQk6745yYpauQvGDsWsWJE1rdeg7GV/tQ5/0cgUyC2NWSk4yaE0OzT/bO8c1q38",
-	"9ZQoe1mbSokSrubAHKyJUTVl3zY1oqJYvcDt/w9BrofaLAfJTPuZw46D8xS8YnfdqCyyjycLI2wiLtna",
-	"WS9r89Hg0XR3YJOx1HVFKqoU5E8lqtr1g6XNQdgewdWdObh74sNHowSxnhPVbi2L5Dw5Se4/3v//AQA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

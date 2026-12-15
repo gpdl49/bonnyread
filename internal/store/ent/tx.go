@@ -14,6 +14,10 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// APIKey is the client for interacting with the APIKey builders.
+	APIKey *APIKeyClient
+	// AuditEvent is the client for interacting with the AuditEvent builders.
+	AuditEvent *AuditEventClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
 	// Event is the client for interacting with the Event builders.
@@ -22,6 +26,8 @@ type Tx struct {
 	ExtraFile *ExtraFileClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// LoginChallenge is the client for interacting with the LoginChallenge builders.
+	LoginChallenge *LoginChallengeClient
 	// MediaFile is the client for interacting with the MediaFile builders.
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
@@ -32,6 +38,10 @@ type Tx struct {
 	NamingScheme *NamingSchemeClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// RootFolder is the client for interacting with the RootFolder builders.
+	RootFolder *RootFolderClient
+	// RootFolderBootstrap is the client for interacting with the RootFolderBootstrap builders.
+	RootFolderBootstrap *RootFolderBootstrapClient
 	// Search is the client for interacting with the Search builders.
 	Search *SearchClient
 	// Server is the client for interacting with the Server builders.
@@ -40,6 +50,12 @@ type Tx struct {
 	Session *SessionClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
+	// TotpRecoveryCode is the client for interacting with the TotpRecoveryCode builders.
+	TotpRecoveryCode *TotpRecoveryCodeClient
+	// TotpSecret is the client for interacting with the TotpSecret builders.
+	TotpSecret *TotpSecretClient
+	// User is the client for interacting with the User builders.
+	User *UserClient
 
 	// lazily loaded.
 	client     *Client
@@ -171,19 +187,27 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.APIKey = NewAPIKeyClient(tx.config)
+	tx.AuditEvent = NewAuditEventClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.ExtraFile = NewExtraFileClient(tx.config)
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
+	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)
 	tx.Movie = NewMovieClient(tx.config)
 	tx.NamingAssignment = NewNamingAssignmentClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
+	tx.RootFolder = NewRootFolderClient(tx.config)
+	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
 	tx.Search = NewSearchClient(tx.config)
 	tx.Server = NewServerClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.Subject = NewSubjectClient(tx.config)
+	tx.TotpRecoveryCode = NewTotpRecoveryCodeClient(tx.config)
+	tx.TotpSecret = NewTotpSecretClient(tx.config)
+	tx.User = NewUserClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.
@@ -193,7 +217,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: Download.QueryXXX(), the query will be executed
+// applies a query, for example: APIKey.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

@@ -60,6 +60,8 @@ type requestInfo struct {
 	hash      string
 	token     string
 	peer      string
+	userAgent string
+	principal Principal
 }
 
 // New serves the first-live API at the paths in the OpenAPI contract.
@@ -99,7 +101,7 @@ func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Durat
 		return nil, mux.err
 	}
 	mux.ServeMux.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := s.authenticate(r); err != nil {
+		if _, _, err := s.authenticate(r); err != nil {
 			writeError(w, r.Context(), err)
 			return
 		}
@@ -125,17 +127,16 @@ func (m *contractMux) HandleFunc(pattern string, handler func(http.ResponseWrite
 		return
 	}
 	route := &routers.Route{Spec: m.spec, Path: path, PathItem: item, Method: method, Operation: item.GetOperation(method)}
-	permission, err := operationPermission(route.Operation)
-	if err != nil {
+	if _, err := operationPermission(route.Operation); err != nil {
 		m.err = errors.Join(m.err, err)
 		return
 	}
 	m.ServeMux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-		m.validate(w, r, route, permission, handler)
+		m.validate(w, r, route, handler)
 	})
 }
 
-func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers.Route, permission string, next http.HandlerFunc) {
+func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers.Route, next http.HandlerFunc) {
 	raw := w
 	recorder := &statusRecorder{ResponseWriter: w}
 	defer observe(recorder, r, route, time.Now())
@@ -146,18 +147,24 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 		return
 	}
 	ctx := r.Context()
-	info := requestInfo{operation: route.Operation.OperationID, peer: peerIP(r.RemoteAddr)}
+	info := requestInfo{operation: route.Operation.OperationID, peer: peerIP(r.RemoteAddr), userAgent: r.UserAgent()}
 	var authErr error
+	authenticated := false
 	input := &openapi3filter.RequestValidationInput{
 		Request:    r,
 		Route:      route,
 		PathParams: make(map[string]string),
 		Options: &openapi3filter.Options{
 			AuthenticationFunc: func(_ context.Context, check *openapi3filter.AuthenticationInput) error {
-				if check.SecuritySchemeName != "session" {
+				switch check.SecuritySchemeName {
+				case "session", "bearer", "apiKey":
+					// Every scheme resolves the same credential once.
+					if !authenticated {
+						authenticated = true
+						info.principal, info.token, authErr = s.authenticate(r)
+					}
+				default:
 					authErr = errors.New("unknown OpenAPI security scheme")
-				} else {
-					info.token, authErr = s.authenticate(r)
 				}
 				return authErr
 			},
@@ -206,9 +213,15 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 		}
 		return
 	}
-	if err := s.authorize(ctx, Credential{Kind: CredentialSession, Value: info.token}, permission); err != nil {
-		writeError(w, ctx, err)
-		return
+	if permission, _ := route.Operation.Extensions["x-permission"].(string); permission != "public" {
+		if !info.principal.Authenticated() {
+			writeError(w, ctx, &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."})
+			return
+		}
+		if err := s.authorize(context.WithValue(ctx, requestInfoKey, info), route.Operation.OperationID, permission, route.Operation.Extensions, info.principal); err != nil {
+			writeError(w, ctx, err)
+			return
+		}
 	}
 	if route.Operation.Parameters.GetByInAndName(openapi3.ParameterInHeader, "Idempotency-Key") != nil && r.Header.Get("Idempotency-Key") != "" {
 		var err error
@@ -284,6 +297,11 @@ func writeValidation(w http.ResponseWriter, ctx context.Context, pointer, detail
 }
 
 func writeError(w http.ResponseWriter, ctx context.Context, err error) {
+	var throttled *throttledError
+	if errors.As(err, &throttled) {
+		_ = loginThrottled{ctx: ctx, retry: throttled.retry}.VisitLoginResponse(w)
+		return
+	}
 	var problem *Problem
 	if errors.As(err, &problem) && problem != nil && problem.Status >= 400 && problem.Status <= 599 && gen.ProblemCode(problem.Code).Valid() {
 		writeProblem(w, ctx, *problem, nil)

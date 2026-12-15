@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strconv"
 	"time"
 
@@ -18,7 +17,6 @@ import (
 )
 
 var (
-	_ httpapi.Authorizer            = (*App)(nil)
 	_ httpapi.HealthBackend         = (*App)(nil)
 	_ httpapi.ClusterMetricsBackend = (*App)(nil)
 )
@@ -44,16 +42,21 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 	if nodeID == "" {
 		nodeID = "local"
 	}
-	roots := []health.Root{
-		{Name: "download", Path: app.downloadDir, Writable: true},
-		{Name: "library", Path: app.libraryDir, Writable: true},
-	}
-	for _, root := range config.AdoptionRoots {
-		roots = append(roots, health.Root{Name: "adoption:" + root, Path: root})
+	roots := []health.Root{{Name: "download", Path: app.downloadDir, Writable: true}}
+	listRoots := func(ctx context.Context) ([]health.Root, error) {
+		rows, err := app.store.Catalog.RootFolder.Query().All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]health.Root, 0, len(rows))
+		for _, row := range rows {
+			out = append(out, health.Root{Name: "root_folder:" + row.ID, Path: row.Path, Writable: !row.ReadOnly})
+		}
+		return out, nil
 	}
 	checks := []health.Check{
 		health.StateCheck{Dir: config.StateDir, DB: app.store.State.DB},
-		health.RootsCheck{Roots: roots},
+		health.RootsCheck{Roots: roots, List: listRoots},
 		health.JobsCheck{DB: app.store.State.DB},
 	}
 	if prober, ok := app.downloader.(interface{ CheckVersion(context.Context) error }); ok {
@@ -111,22 +114,6 @@ func (app *App) stopHealth() {
 	if obs := app.observability; obs != nil && obs.stop != nil {
 		obs.stop()
 		<-obs.done
-	}
-}
-
-// Authorize is the authorisation entry point (IAM-060). First-live has one
-// principal, the Owner, who holds every permission (IAM-072), so any
-// authenticated session passes. API keys (package H) add their credential
-// kind here and intersect the key's permission list (IAM-054).
-func (app *App) Authorize(_ context.Context, credential httpapi.Credential, permission string) error {
-	if permission == "" {
-		return errors.New("authorize: empty permission")
-	}
-	switch credential.Kind {
-	case httpapi.CredentialSession:
-		return nil
-	default:
-		return problem(401, "unauthenticated", "A valid credential is required.")
 	}
 }
 
