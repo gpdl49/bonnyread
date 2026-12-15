@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
+  import Backups from '$lib/backups/Backups.svelte';
   import HealthPanel from '$lib/health/HealthPanel.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import ProfilesPage from '$lib/profiles/ProfilesPage.svelte';
@@ -146,6 +147,7 @@
         {#if can(security.principal, 'user:read')}<a href="#users">Users</a>{/if}
         {#if can(security.principal, 'media_management:read')}<a href="#library-groups">Library groups</a>{/if}
         {#if can(security.principal, 'audit:read')}<a href="#audit">Audit log</a>{/if}
+        {#if can(security.principal, 'system:manage')}<a href="#backups">Backups</a>{/if}
         <a href="#naming" aria-current={view === 'naming' ? 'page' : undefined}>Naming</a>
         {#if can(security.principal, 'profile:read')}
           <a href="#profiles" aria-current={view === 'profiles' ? 'page' : undefined}>Profiles</a>
@@ -560,6 +562,7 @@
       <UsersPanel {security} />
       <LibraryGroupsPanel {security} />
       <AuditPanel {security} />
+      {#if can(security.principal, 'system:manage')}<Backups />{/if}
       {/if}
     </main>
   </div>

@@ -10,6 +10,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
@@ -23,6 +24,39 @@ func text(t *testing.T, gather func() ([]byte, error)) string {
 		t.Fatal(err)
 	}
 	return string(body)
+}
+
+func TestRegexMetricsExposition(t *testing.T) {
+	p := NewProcess()
+	cache := dotnetregex.NewCache(1)
+	pathological, err := cache.Compile(`^(a+)+$`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := pathological.Match(dotnetregex.NewText(strings.Repeat("a", 5000) + "!")); !errors.Is(err, dotnetregex.ErrTimeout) {
+		t.Fatalf("timeout err = %v", err)
+	}
+	_, _ = cache.Compile(`\p{IsGreek}x`)
+	_, _ = cache.Compile("other")
+	body := text(t, func() ([]byte, error) {
+		families, err := p.Gather()
+		if err != nil {
+			return nil, err
+		}
+		var out bytes.Buffer
+		err = WriteText(&out, families, nil)
+		return out.Bytes(), err
+	})
+	for _, want := range []string{
+		`bonnyread_regex_timeouts_total{source="dotnetregex"} 1`,
+		"bonnyread_regex_slow_patterns_total 1",
+		"bonnyread_regex_cache_evictions_total 2",
+		"bonnyread_regex_cache_entries ",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("exposition lacks %q\n%s", want, body)
+		}
+	}
 }
 
 func TestProcessExposition(t *testing.T) {

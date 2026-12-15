@@ -20,8 +20,6 @@ const (
 	MaxManifestBytes = 64 << 10
 	// DefaultMaxDatabaseBytes bounds the uncompressed database member.
 	DefaultMaxDatabaseBytes int64 = 64 << 30
-	// maxArchiveMembers is the number of tar entries a physical archive holds.
-	maxArchiveMembers = 2
 	// maxTrailingBytes bounds tar padding after the end-of-archive marker.
 	maxTrailingBytes = 1 << 20
 	// maxDecoderWindow bounds zstd decoder memory; Bonnyread's encoder uses far less.
@@ -30,17 +28,18 @@ const (
 
 var (
 	// ErrEncryptedArchive means the archive is age ciphertext or flags itself as encrypted.
-	ErrEncryptedArchive = errors.New("encrypted backup archives are not supported yet")
+	ErrEncryptedArchive = errors.New("backup requires a valid passphrase")
 	// ErrArchiveLimit means a member or the archive exceeds a configured bound.
 	ErrArchiveLimit = errors.New("backup archive exceeds a size or entry limit")
 	// ErrUnsafeMember means a tar entry has an unexpected name or type.
 	ErrUnsafeMember = errors.New("backup archive contains an unsafe or unexpected member")
 )
 
-var ageHeader = []byte("age-encryption.org/")
+const ageHeader = "age-encryption.org/"
 
 type extractLimits struct {
 	maxDatabase int64
+	passphrase  string
 }
 
 type extracted struct {
@@ -68,15 +67,12 @@ func extractArchive(ctx context.Context, archivePath, directory string, limits e
 	} else if !info.Mode().IsRegular() {
 		return extracted{}, fmt.Errorf("backup archive %q is not a regular file", archivePath)
 	}
-	head := make([]byte, len(ageHeader))
-	if n, _ := io.ReadFull(file, head); bytes.Equal(head[:n], ageHeader) {
-		return extracted{}, fmt.Errorf("%w: %s is age ciphertext", ErrEncryptedArchive, archivePath)
-	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
+	source, encrypted, err := decryptArchive(file, limits.passphrase)
+	if err != nil {
 		return extracted{}, err
 	}
 
-	decoder, err := zstd.NewReader(file, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(maxDecoderWindow))
+	decoder, err := zstd.NewReader(source, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(maxDecoderWindow))
 	if err != nil {
 		return extracted{}, fmt.Errorf("%w: %v", ErrCorruptArchive, err)
 	}
@@ -84,88 +80,81 @@ func extractArchive(ctx context.Context, archivePath, directory string, limits e
 	stream := &contextReader{ctx: ctx, reader: decoder}
 	tarReader := tar.NewReader(stream)
 
-	var (
-		result      extracted
-		gotManifest bool
-		gotDatabase bool
-		members     int
-	)
-	for {
-		if err := ctx.Err(); err != nil {
-			return extracted{}, err
-		}
-		header, err := tarReader.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return extracted{}, fmt.Errorf("%w: %v", ErrCorruptArchive, err)
-		}
-		members++
-		if members > maxArchiveMembers {
-			return extracted{}, fmt.Errorf("%w: more than %d entries", ErrArchiveLimit, maxArchiveMembers)
-		}
-		if header.Typeflag != tar.TypeReg || header.Linkname != "" {
-			return extracted{}, fmt.Errorf("%w: %q has tar type %q", ErrUnsafeMember, header.Name, header.Typeflag)
-		}
-		switch header.Name {
-		case ManifestName:
-			if gotManifest {
-				return extracted{}, fmt.Errorf("%w: duplicate %s", ErrUnsafeMember, ManifestName)
-			}
-			if header.Size < 0 || header.Size > MaxManifestBytes {
-				return extracted{}, fmt.Errorf("%w: %s is %d bytes (limit %d)", ErrArchiveLimit, ManifestName, header.Size, MaxManifestBytes)
-			}
-			raw, err := io.ReadAll(tarReader)
-			if err != nil {
-				return extracted{}, fmt.Errorf("%w: %v", ErrCorruptArchive, err)
-			}
-			manifest, err := decodeManifest(raw)
-			if err != nil {
-				return extracted{}, err
-			}
-			if manifest.Encrypted {
-				return extracted{}, fmt.Errorf("%w: manifest is flagged encrypted", ErrEncryptedArchive)
-			}
-			if err := manifest.validate("", DialectSQLite); err != nil {
-				return extracted{}, err
-			}
-			result.manifest = manifest
-			gotManifest = true
-		case ArchiveDatabaseName:
-			if !gotManifest {
-				return extracted{}, fmt.Errorf("%w: %s precedes %s", ErrUnsafeMember, ArchiveDatabaseName, ManifestName)
-			}
-			if gotDatabase {
-				return extracted{}, fmt.Errorf("%w: duplicate %s", ErrUnsafeMember, ArchiveDatabaseName)
-			}
-			if header.Size < 0 || header.Size > limits.maxDatabase {
-				return extracted{}, fmt.Errorf("%w: %s is %d bytes (limit %d)", ErrArchiveLimit, ArchiveDatabaseName, header.Size, limits.maxDatabase)
-			}
-			result.dbPath = filepath.Join(directory, ArchiveDatabaseName)
-			result.sha256, err = writeMember(result.dbPath, tarReader, header.Size)
-			if err != nil {
-				return extracted{}, err
-			}
-			result.size = header.Size
-			gotDatabase = true
-		default:
-			return extracted{}, fmt.Errorf("%w: %q", ErrUnsafeMember, header.Name)
-		}
+	manifest, err := readArchiveManifest(tarReader, encrypted)
+	if err != nil {
+		return extracted{}, err
 	}
-	if !gotManifest || !gotDatabase {
-		return extracted{}, fmt.Errorf("%w: incomplete archive", ErrCorruptArchive)
+	if err := manifest.validate("", DialectSQLite); err != nil {
+		return extracted{}, err
+	}
+	header, err := tarReader.Next()
+	if err != nil {
+		return extracted{}, fmt.Errorf("%w: database member: %v", ErrCorruptArchive, err)
+	}
+	if err := checkMember(header, ArchiveDatabaseName, limits.maxDatabase); err != nil {
+		return extracted{}, err
+	}
+	path := filepath.Join(directory, ArchiveDatabaseName)
+	hash, err := writeMember(path, tarReader, header.Size)
+	if err != nil {
+		return extracted{}, err
+	}
+	if err := finishArchive(tarReader, stream); err != nil {
+		return extracted{}, err
+	}
+	return extracted{manifest: manifest, dbPath: path, sha256: hash, size: header.Size}, nil
+}
+
+func checkMember(header *tar.Header, name string, limit int64) error {
+	if header.Name != name || header.Typeflag != tar.TypeReg || header.Linkname != "" {
+		return fmt.Errorf("%w: expected regular %s", ErrUnsafeMember, name)
+	}
+	if header.Size < 0 || header.Size > limit {
+		return fmt.Errorf("%w: %s is %d bytes (limit %d)", ErrArchiveLimit, name, header.Size, limit)
+	}
+	return nil
+}
+
+func readArchiveManifest(reader *tar.Reader, encrypted bool) (Manifest, error) {
+	header, err := reader.Next()
+	if err != nil {
+		return Manifest{}, fmt.Errorf("%w: manifest: %v", ErrCorruptArchive, err)
+	}
+	if err := checkMember(header, ManifestName, MaxManifestBytes); err != nil {
+		return Manifest{}, err
+	}
+	raw, err := io.ReadAll(reader)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("%w: manifest: %v", ErrCorruptArchive, err)
+	}
+	manifest, err := decodeManifest(raw)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if manifest.Encrypted != encrypted {
+		return Manifest{}, fmt.Errorf("%w: manifest encryption flag differs from archive", ErrEncryptedArchive)
+	}
+	return manifest, nil
+}
+
+func finishArchive(reader *tar.Reader, stream io.Reader) error {
+	header, err := reader.Next()
+	if err == nil {
+		return fmt.Errorf("%w: unexpected member %q", ErrArchiveLimit, header.Name)
+	}
+	if !errors.Is(err, io.EOF) {
+		return fmt.Errorf("%w: %v", ErrCorruptArchive, err)
 	}
 	// Drain the stream so a truncated final zstd block or a missing frame
 	// checksum is detected, and refuse data hidden after the tar trailer.
 	trailing, err := io.ReadAll(io.LimitReader(stream, maxTrailingBytes+1))
 	if err != nil {
-		return extracted{}, fmt.Errorf("%w: %v", ErrCorruptArchive, err)
+		return fmt.Errorf("%w: %v", ErrCorruptArchive, err)
 	}
 	if len(trailing) > maxTrailingBytes || bytes.ContainsFunc(trailing, func(r rune) bool { return r != 0 }) {
-		return extracted{}, fmt.Errorf("%w: data after tar end-of-archive", ErrUnsafeMember)
+		return fmt.Errorf("%w: data after tar end-of-archive", ErrUnsafeMember)
 	}
-	return result, nil
+	return nil
 }
 
 func writeMember(path string, source io.Reader, size int64) (string, error) {

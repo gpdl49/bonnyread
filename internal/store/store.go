@@ -29,11 +29,15 @@ type Store struct {
 }
 
 func Open(ctx context.Context, directory string) (*Store, error) {
+	return OpenWithBackups(ctx, directory, BackupOptions{})
+}
+
+func OpenWithBackups(ctx context.Context, directory string, options BackupOptions) (*Store, error) {
 	state, err := storage.Open(ctx, directory)
 	if err != nil {
 		return nil, err
 	}
-	if err := migrateState(ctx, state, directory); err != nil {
+	if err := migrateState(ctx, state, directory, options); err != nil {
 		state.Close()
 		return nil, err
 	}

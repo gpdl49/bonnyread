@@ -50,7 +50,7 @@ func runBackupCommand(ctx context.Context, args, adoptionRoots []string) error {
 func runRestore(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("bonnyread backup restore", flag.ContinueOnError)
 	flags.SetOutput(out)
-	archive := flags.String("archive", "", "physical backup archive (.tar.zst) to stage")
+	archive := flags.String("archive", "", "physical backup archive (.tar.zst or .tar.zst.age) to stage")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -61,9 +61,14 @@ func runRestore(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("read binary schema versions: %w", err)
 	}
+	passphrase, err := backupPassphrase()
+	if err != nil {
+		return err
+	}
 	staged, err := backup.StageRestore(ctx, backup.StageOptions{
 		StateDir:       stateDirectory(),
 		Archive:        *archive,
+		Passphrase:     passphrase,
 		SchemaVersions: versions,
 	})
 	if err != nil {
@@ -89,7 +94,14 @@ func runBackup(ctx context.Context, destination string) error {
 	}
 	defer state.Close()
 	createdAt := time.Now().UTC()
+	passphrase, err := backupPassphrase()
+	if err != nil {
+		return err
+	}
 	if backup.IsLegacyRawDestination(destination) {
+		if passphrase != "" {
+			return errors.New("encrypted backups require a .tar.zst.age file or an existing directory")
+		}
 		return runLegacyRawBackup(ctx, state, destination)
 	}
 	schema, err := backup.CurrentSchemaVersion(ctx, state.DB)
@@ -100,13 +112,14 @@ func runBackup(ctx context.Context, destination string) error {
 		AppVersion:    app.BuildVersion,
 		SchemaVersion: schema,
 		Node:          nodeID(),
+		Passphrase:    passphrase,
 		CreatedAt:     createdAt,
 	}
-	if err := backup.CreateManualPhysicalArchive(ctx, state.DB, destination, meta); err != nil {
+	path, err := backup.ResolvePhysicalDestination(destination, meta)
+	if err != nil {
 		return err
 	}
-	path, err := backup.ResolveManualDestination(destination, meta.AppVersion, createdAt)
-	if err != nil {
+	if err := backup.CreateManualPhysicalArchive(ctx, state.DB, path, meta); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "wrote physical backup archive %s\n", path)

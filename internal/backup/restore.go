@@ -52,6 +52,10 @@ type StageOptions struct {
 	StateDir string
 	// Archive is the physical backup archive to restore.
 	Archive string
+	// Passphrase decrypts an age archive when required.
+	Passphrase string
+	// SourceName identifies a durable import upload when a worker retries.
+	SourceName string
 	// SchemaVersions lists every catalog migration version this binary ships.
 	SchemaVersions []string
 	// MaxDatabaseBytes bounds the uncompressed database; zero uses DefaultMaxDatabaseBytes.
@@ -92,6 +96,12 @@ func RestorePending(stateDir string) bool {
 	return err == nil
 }
 
+// RestorePendingFrom reports whether this upload already published a restore.
+func RestorePendingFrom(stateDir, sourceName string) bool {
+	marker, err := readMarker(filepath.Join(stateDir, RestorePendingDir))
+	return sourceName != "" && err == nil && marker.Archive == sourceName
+}
+
 // StageRestore validates a physical archive and stages it in
 // <StateDir>/restore-pending while holding the state-directory writer lock.
 // On any failure nothing is left behind and the live database is untouched.
@@ -116,6 +126,18 @@ func StageRestore(ctx context.Context, options StageOptions) (Staged, error) {
 	}
 	defer lock.Close()
 
+	return stageRestore(ctx, stateDir, archive, options)
+}
+
+// StageRestoreWhileOpen stages under the process's already-held writer lock.
+func StageRestoreWhileOpen(ctx context.Context, options StageOptions) (Staged, error) {
+	if len(options.SchemaVersions) == 0 {
+		return Staged{}, errors.New("binary schema versions are required")
+	}
+	return stageRestore(ctx, options.StateDir, options.Archive, options)
+}
+
+func stageRestore(ctx context.Context, stateDir, archive string, options StageOptions) (Staged, error) {
 	pending := filepath.Join(stateDir, RestorePendingDir)
 	if _, err := os.Lstat(pending); err == nil {
 		return Staged{}, fmt.Errorf("%w: %s", ErrRestorePending, pending)
@@ -136,7 +158,7 @@ func StageRestore(ctx context.Context, options StageOptions) (Staged, error) {
 		}
 	}()
 
-	result, err := extractArchive(ctx, archive, staging, extractLimits{maxDatabase: options.MaxDatabaseBytes})
+	result, err := extractArchive(ctx, archive, staging, extractLimits{maxDatabase: options.MaxDatabaseBytes, passphrase: options.Passphrase})
 	if err != nil {
 		return Staged{}, err
 	}
@@ -159,10 +181,14 @@ func StageRestore(ctx context.Context, options StageOptions) (Staged, error) {
 	if now.IsZero() {
 		now = time.Now()
 	}
+	source := archive
+	if options.SourceName != "" {
+		source = options.SourceName
+	}
 	marker, err := json.MarshalIndent(restoreMarker{
 		Format:    restoreMarkerFormat,
 		StagedAt:  now.UTC(),
-		Archive:   archive,
+		Archive:   source,
 		SHA256:    result.sha256,
 		Size:      result.size,
 		Manifest:  result.manifest,
@@ -178,6 +204,9 @@ func StageRestore(ctx context.Context, options StageOptions) (Staged, error) {
 		return Staged{}, err
 	}
 	if err := restoreStep("stage-publish"); err != nil {
+		return Staged{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return Staged{}, err
 	}
 	if err := os.Rename(staging, pending); err != nil {

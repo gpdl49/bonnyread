@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/dlclark/regexp2"
+	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 )
 
 // matchTimeout bounds each match. Production builds use 250 ms. See
@@ -11,7 +12,7 @@ import (
 const matchTimeout = 250 * time.Millisecond * matchTimeoutScale
 
 func compile(expression string) *regexp2.Regexp {
-	pattern, err := normalizeBlocks(expression)
+	pattern, err := dotnetregex.Normalize(expression)
 	if err != nil {
 		panic(err)
 	}

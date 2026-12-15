@@ -1767,6 +1767,147 @@ paths:
           description: Removed entry; the release can be grabbed again.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/backups:
+    get:
+      operationId: listBackups
+      summary: List backup and export archives
+      x-permission: system:manage
+      responses:
+        '200':
+          description: Archives in the backup directory.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BackupList'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createBackup
+      summary: Queue a physical SQLite backup
+      x-permission: system:manage
+      responses:
+        '202':
+          description: Physical backup accepted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BackupJob'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/backups/export:
+    post:
+      operationId: exportBackup
+      summary: Queue a logical database export
+      x-permission: system:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BackupExportRequest'}
+      responses:
+        '202':
+          description: Logical export accepted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BackupJob'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/backups/import:
+    post:
+      operationId: importBackup
+      summary: Upload and queue a logical database import
+      description: >-
+        Upload the export as raw bytes. The server uses its configured backup
+        passphrase for an encrypted export. The import replaces the catalog on
+        the next restart after validation.
+      x-permission: system:manage
+      x-stream-request-body: true
+      parameters:
+        - in: query
+          name: confirmSanitised
+          schema: {type: boolean}
+          description: Confirms that credentials need to be re-entered after importing a sanitised export.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '202':
+          description: Upload stored and logical import accepted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BackupJob'}
+        '413':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/backup-jobs/{backupJobId}:
+    parameters:
+      - in: path
+        name: backupJobId
+        required: true
+        schema: {type: string, pattern: '^[0-9]{1,19}$'}
+    get:
+      operationId: getBackupJob
+      summary: Read the status of a backup, export or import job
+      x-permission: system:manage
+      responses:
+        '200':
+          description: The current job status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BackupJob'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/backups/{backupName}:
+    parameters:
+      - in: path
+        name: backupName
+        required: true
+        schema: {type: string, maxLength: 255}
+    get:
+      operationId: downloadBackup
+      summary: Download a backup archive
+      x-permission: system:manage
+      responses:
+        '200':
+          description: Archive bytes.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteBackup
+      summary: Delete a backup archive
+      x-permission: system:manage
+      responses:
+        '204':
+          description: Archive deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/backups/{backupName}/restore:
+    parameters:
+      - in: path
+        name: backupName
+        required: true
+        schema: {type: string, maxLength: 255}
+    post:
+      operationId: restoreBackup
+      summary: Stage a physical archive for the next restart
+      x-permission: system:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BackupRestoreRequest'}
+      responses:
+        '204':
+          description: Backup validated and staged.
+        default:
+          $ref: '#/components/responses/Problem'
 
 components:
   securitySchemes:
@@ -1826,6 +1967,52 @@ components:
           schema:
             $ref: '#/components/schemas/Job'
   schemas:
+
+    BackupArchive:
+      type: object
+      additionalProperties: false
+      required: [name, kind, bytes, createdAt, encrypted, sanitised, legacyRaw]
+      properties:
+        name: {type: string}
+        kind:
+          type: string
+          enum: [manual, scheduled, pre_migration, export]
+          x-enum-varnames: [BackupManual, BackupScheduled, BackupPreMigration, BackupExport]
+        bytes: {type: integer, format: int64, minimum: 0}
+        createdAt: {type: string, format: date-time}
+        encrypted: {type: boolean}
+        sanitised: {type: boolean}
+        legacyRaw: {type: boolean}
+    BackupList:
+      type: object
+      additionalProperties: false
+      required: [archives]
+      properties:
+        archives:
+          type: array
+          items: {$ref: '#/components/schemas/BackupArchive'}
+    BackupJob:
+      type: object
+      additionalProperties: false
+      required: [id, state]
+      properties:
+        id: {type: string}
+        state:
+          type: string
+          enum: [queued, running, succeeded, failed, cancelled]
+          x-enum-varnames: [BackupQueued, BackupRunning, BackupSucceeded, BackupFailed, BackupCancelled]
+        detail: {type: string}
+    BackupExportRequest:
+      type: object
+      additionalProperties: false
+      required: [sanitised]
+      properties:
+        sanitised: {type: boolean}
+    BackupRestoreRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        passphrase: {type: string, maxLength: 4096}
 
     LibraryAdoptionScan:
       type: object

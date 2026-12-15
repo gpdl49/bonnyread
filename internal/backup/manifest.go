@@ -15,6 +15,9 @@ const (
 	ArchiveDatabaseName = "bonnyread.db"
 	ContentPhysical     = "physical_database"
 	DialectSQLite       = "sqlite"
+	DialectPostgres     = "postgres"
+	ContentLogical      = "logical_export"
+	LogicalMemberName   = "entities.ndjson"
 )
 
 // Kind labels how a backup was requested. Scheduling and persistence are wired elsewhere.
@@ -37,6 +40,7 @@ type Manifest struct {
 	Encrypted      bool      `json:"encrypted"`
 	Content        string    `json:"content"`
 	Kind           Kind      `json:"kind,omitempty"`
+	Sanitised      bool      `json:"sanitised,omitempty"`
 	DatabaseMember string    `json:"database_member"`
 }
 
@@ -46,7 +50,7 @@ type Meta struct {
 	SchemaVersion string
 	Node          string
 	Kind          Kind
-	Encrypted     bool
+	Passphrase    string
 	CreatedAt     time.Time
 }
 
@@ -62,7 +66,7 @@ func (m Meta) manifest() Manifest {
 		Dialect:        DialectSQLite,
 		CreatedAt:      created.UTC(),
 		Node:           m.Node,
-		Encrypted:      m.Encrypted,
+		Encrypted:      m.Passphrase != "",
 		Content:        ContentPhysical,
 		Kind:           m.Kind,
 		DatabaseMember: ArchiveDatabaseName,
@@ -76,11 +80,8 @@ func (m Manifest) validate(binarySchemaVersion, wantDialect string) error {
 	if wantDialect != "" && m.Dialect != wantDialect {
 		return fmt.Errorf("%w: archive %q", ErrDialectMismatch, m.Dialect)
 	}
-	if m.Content != "" && m.Content != ContentPhysical {
+	if (m.Content != "" && m.Content != ContentPhysical) || m.Sanitised {
 		return fmt.Errorf("%w: content %q", ErrUnsupportedManifest, m.Content)
-	}
-	if m.Encrypted {
-		return fmt.Errorf("%w: encrypted archives are not supported yet", ErrUnsupportedManifest)
 	}
 	if binarySchemaVersion != "" && schemaNewer(m.SchemaVersion, binarySchemaVersion) {
 		return fmt.Errorf("%w: archive schema %q > binary %q", ErrSchemaTooNew, m.SchemaVersion, binarySchemaVersion)
