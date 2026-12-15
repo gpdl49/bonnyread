@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -34,6 +35,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 func openIndexerTestApp(t *testing.T) *App {
@@ -118,18 +121,19 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	defer newznab.Close()
 	defer torznab.Close()
 	defer unblock.Do(func() { close(slow) })
-	create := func(name, driver, base string, rss bool) gen.Indexer {
+	create := func(name, driver, base string, priority int) gen.Indexer {
 		t.Helper()
+		rss := true
 		row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: name, Driver: gen.IndexerDriver(driver),
-			BaseUrl: base, EnableRss: &rss, ApiKey: nullable.NewNullableWithValue(syntheticIndexerKey),
+			BaseUrl: base, EnableRss: &rss, Priority: &priority, ApiKey: nullable.NewNullableWithValue(syntheticIndexerKey),
 			Limits: &gen.IndexerLimits{QueryWindow: "day", GrabWindow: "day", GrabLimit: 1}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return row
 	}
-	first := create("Synthetic Newznab", "newznab", newznab.URL, true)
-	second := create("Synthetic Torznab", "torznab", torznab.URL, false)
+	first := create("Synthetic Newznab", "newznab", newznab.URL, 25)
+	second := create("Synthetic Torznab", "torznab", torznab.URL, 1)
 	for _, row := range []gen.Indexer{first, second} {
 		got, _, err := app.TestIndexer(ctx, row.Id.String())
 		if err != nil || got.Capabilities == nil || len(got.Capabilities.Modes["movie"]) != 3 {
@@ -176,9 +180,9 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	if count, _ := app.store.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(search.SearchID)).Count(ctx); count != 1 {
 		t.Fatalf("persisted %d outcomes while the Torznab provider was held", count)
 	}
-	var releases struct{ Items []modelResult }
+	var releases struct{ Items []model.Release }
 	if err := json.Unmarshal(execute(httpapi.Call{Operation: "listSearchResults", SearchID: search.SearchID, IndexerID: first.Id.String()}).Body, &releases); err != nil ||
-		len(releases.Items) != 1 || !releases.Items[0].Accepted {
+		len(releases.Items) != 1 || !releases.Items[0].Accepted || releases.Items[0].Protocol != model.ProtocolUsenet {
 		t.Fatalf("first provider results: %+v, %v", releases, err)
 	}
 	unblock.Do(func() { close(slow) })
@@ -190,10 +194,14 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 		len(releases.Items) != 2 || releases.Items[0].ID == releases.Items[1].ID {
 		t.Fatalf("provider releases shared an identity: %+v, %v", releases, err)
 	}
-	for _, result := range releases.Items {
-		if strings.HasPrefix(result.ID, "managed:"+second.Id.String()) && result.Accepted {
-			t.Fatal("Torznab received an NZB grab")
-		}
+	torrent := releases.Items[0]
+	if !strings.HasPrefix(torrent.ID, "managed:"+second.Id.String()) {
+		t.Fatal("the higher-priority Torznab provider was not listed first")
+	}
+	assertTorrentVerdict(t, torrent)
+	verifyTorrentGrabRejected(t, ctx, app, search.SearchID, second.Id.String(), torrent.ID)
+	if grabs.Load() != 0 {
+		t.Fatal("a torrent grab reached the upstream")
 	}
 	candidates, err := managedSearchResults(ctx, app.store.Catalog, search.SearchID, first.Id.String())
 	if err != nil || len(candidates) != 1 {
@@ -207,9 +215,9 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 		t.Fatalf("grab limit did not hold: attempts=%d error=%v", grabs.Load(), err)
 	}
 
-	dispatch := func() {
+	dispatch := func(ids ...string) {
 		t.Helper()
-		if _, err := app.store.Catalog.IndexerSchedule.Update().Where(indexerschedule.IndexerIDEQ(first.Id.String())).
+		if _, err := app.store.Catalog.IndexerSchedule.Update().Where(indexerschedule.IndexerIDIn(ids...)).
 			SetNextAt(time.Now().UTC().Add(-time.Minute)).Save(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -217,34 +225,114 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	dispatch()
+	dispatch(first.Id.String(), second.Id.String())
 	waitUntil(t, ctx, func() bool {
-		discovered, err := app.store.Catalog.IndexerDiscoveredRelease.Query().Only(ctx)
-		return err == nil && len(discovered.Verdicts) == 1
+		rows, err := app.store.Catalog.IndexerDiscoveredRelease.Query().All(ctx)
+		return err == nil && len(rows) == 2 && len(rows[0].Verdicts) == 1 && len(rows[1].Verdicts) == 1
 	})
-	dispatch()
-	waitUntil(t, ctx, func() bool { return rssRequests.Load() >= 2 })
+	dispatch(first.Id.String())
+	waitUntil(t, ctx, func() bool { return rssRequests.Load() >= 3 })
 	discovered, err := app.store.Catalog.IndexerDiscoveredRelease.Query().
 		Where(indexerdiscoveredrelease.IndexerIDEQ(first.Id.String())).Only(ctx)
 	if err != nil || discovered.Release.Download != "" || len(discovered.Verdicts) != 1 {
 		t.Fatalf("RSS record was duplicated or not redacted/evaluated: %v", err)
 	}
+	for _, verdict := range discovered.Verdicts {
+		if !verdict.Accepted || verdict.Protocol != model.ProtocolUsenet {
+			t.Fatalf("Newznab RSS release was not eligible: %+v", verdict)
+		}
+	}
+	discovered, err = app.store.Catalog.IndexerDiscoveredRelease.Query().
+		Where(indexerdiscoveredrelease.IndexerIDEQ(second.Id.String())).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, verdict := range discovered.Verdicts {
+		assertTorrentVerdict(t, verdict)
+	}
 	if _, err := app.store.Queue.Insert(ctx, indexerAutomaticArgs{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitUntil(t, ctx, func() bool { return movieRequests.Load() >= 4 })
+	var outcomes []*ent.IndexerSearch
 	waitUntil(t, ctx, func() bool {
-		outcomes, err := app.store.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDNEQ(search.SearchID)).All(ctx)
+		var err error
+		outcomes, err = app.store.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDNEQ(search.SearchID)).All(ctx)
 		return err == nil && len(outcomes) == 2 && outcomes[0].Outcome.Count == 1 && outcomes[1].Outcome.Count == 1
 	})
+	for _, outcome := range outcomes {
+		if outcome.IndexerID == second.Id.String() {
+			assertTorrentVerdict(t, outcome.Releases[0])
+		}
+	}
+	automaticResults, err := managedSearchResults(ctx, app.store.Catalog, outcomes[0].SearchID, "")
+	if err != nil || len(automaticResults) != 2 || automaticResults[0].Protocol != model.ProtocolTorrent {
+		t.Fatalf("automatic search results: %+v (%v)", automaticResults, err)
+	}
+	best := slices.IndexFunc(automaticResults, func(release model.Release) bool { return release.Accepted })
+	if best != 1 || automaticResults[best].Protocol != model.ProtocolUsenet {
+		t.Fatalf("the highest-priority eligible result should be Newznab: %+v", automaticResults)
+	}
 	if got := tmdbQueries.Load(); got != 4 {
 		t.Fatalf("sent %d TMDb ID queries, want one per indexer in both search modes", got)
 	}
 }
 
-type modelResult struct {
-	ID       string
-	Accepted bool
+func assertTorrentVerdict(t *testing.T, release model.Release) {
+	t.Helper()
+	if release.Protocol != model.ProtocolTorrent || release.Accepted ||
+		!slices.Contains(release.Reasons, acquisition.TorrentClientUnavailable) || release.NZBURL != "" {
+		t.Fatalf("torrent verdict should be unavailable: %+v", release)
+	}
+}
+
+func verifyTorrentGrabRejected(t *testing.T, ctx context.Context, app *App, searchID, indexerID, resultID string) {
+	t.Helper()
+	// Simulate an old accepted row that has neither protocol metadata nor a
+	// torrent reason. The transaction must still reject by the configured driver.
+	row, err := app.store.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(searchID), indexersearch.IndexerIDEQ(indexerID)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := row.Update().SetReleases([]model.Release{{ID: resultID, Title: "Legacy accepted result", Accepted: true}}).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	handler, err := httpapi.New(app, "http://127.0.0.1:7979")
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, err := app.Login(ctx, "test-owner", "synthetic indexer test password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/searches/"+searchID+"/results/"+resultID+"/grab", nil)
+	req.Header.Set("Origin", "http://127.0.0.1:7979")
+	req.Header.Set("Idempotency-Key", uuid.NewString())
+	req.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: login.Token})
+	reply := httptest.NewRecorder()
+	handler.ServeHTTP(reply, req)
+	var response gen.Problem
+	if err := json.Unmarshal(reply.Body.Bytes(), &response); err != nil || reply.Code != http.StatusConflict || response.Code != "protocol_unsupported" {
+		t.Fatalf("torrent grab response %d: %s (%v)", reply.Code, reply.Body, err)
+	}
+	if count, err := app.store.Catalog.Download.Query().Count(ctx); err != nil || count != 0 {
+		t.Fatalf("torrent grab created downloads: %d (%v)", count, err)
+	}
+	// An older queued Download must also exit before facet or quota accounting.
+	if _, err := app.fetchIndexerNZB(ctx, &ent.Download{ReleaseID: resultID}); !errors.Is(err, errTorrentClientUnavailable) {
+		t.Fatalf("older torrent download entered the NZB fetch path: %v", err)
+	}
+	state, err := indexerState(ctx, app.store.Catalog, indexerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := state.Facets["grab"]; exists {
+		t.Fatal("the torrent attempt changed grab health")
+	}
+	if count, err := app.store.Catalog.IndexerUsage.Query().
+		Where(indexerusage.IndexerIDEQ(indexerID), indexerusage.KindEQ("grab")).Count(ctx); err != nil || count != 0 {
+		t.Fatalf("the torrent attempt consumed grab budget: %d (%v)", count, err)
+	}
 }
 
 func TestIndexerBudgetAcrossConnectionsAndRestart(t *testing.T) {

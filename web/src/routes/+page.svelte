@@ -245,8 +245,8 @@
                         </ul>
                       {/if}
                     </div>
-                    {#if release.accepted}
-                      <button class="button secondary" disabled={busy || dashboard.grabbed.includes(release.id)}
+                    {#if release.accepted || release.protocol === 'torrent'}
+                      <button class="button secondary" disabled={release.protocol === 'torrent' || busy || dashboard.grabbed.includes(release.id)}
                         onclick={() => dashboard.grab(release)}>
                         {dashboard.grabbed.includes(release.id) ? 'Grab queued' : 'Grab release'}
                       </button>

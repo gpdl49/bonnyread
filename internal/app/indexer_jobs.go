@@ -275,15 +275,18 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).All(ctx)
+		rows, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
+			release := row.Release
+			if release.Protocol == "" {
+				release.Protocol = acquisition.IndexerProtocol(string(row.Edges.Indexer.Driver))
+			}
 			verdicts := map[int]model.Release{}
 			for _, movie := range movies {
-				accepted, reasons := acquisition.Evaluate(row.Release.Title, movieCriteria(movie), profile)
-				verdicts[movie.ID] = model.Release{ID: row.ReleaseKey, Title: row.Release.Title, Accepted: accepted, Reasons: reasons}
+				verdicts[movie.ID] = acquisition.MovieVerdict(row.ReleaseKey, release, movieCriteria(movie), profile)
 			}
 			if err := row.Update().SetVerdicts(verdicts).Exec(ctx); err != nil {
 				return err

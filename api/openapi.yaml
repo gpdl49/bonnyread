@@ -644,7 +644,7 @@ paths:
         '202':
           $ref: '#/components/responses/JobAccepted'
         '409':
-          description: The idempotent operation is in progress or the requested action conflicts with state.
+          description: The operation conflicts with state or the release needs an unavailable download protocol.
           content:
             application/problem+json:
               schema:
@@ -2157,6 +2157,7 @@ components:
         - accepted
         - reasons
         - slot
+        - protocol
       properties:
         id:
           type: string
@@ -2164,6 +2165,11 @@ components:
           type: string
         accepted:
           type: boolean
+        protocol:
+          type: string
+          enum:
+            - usenet
+            - torrent
         slot:
           type: string
         reasons:
@@ -2579,6 +2585,7 @@ components:
             - cursor_mismatch
             - query_credential_rejected
             - release_rejected
+            - protocol_unsupported
             - search_expired
             - upstream_auth_failed
             - unsupported_version

@@ -199,6 +199,9 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 		return httpapi.Reply{}, problem(404, "not_found", "Release not found")
 	}
 	candidate := releases[index]
+	if candidate.Protocol == model.ProtocolTorrent {
+		return httpapi.Reply{}, problem(http.StatusConflict, "protocol_unsupported", "A torrent download client is required for this release.")
+	}
 	if !candidate.Accepted {
 		return httpapi.Reply{}, problem(422, "release_rejected", "The configured profile rejected this release")
 	}
@@ -455,8 +458,13 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	}
 	bodies := make([]map[string]any, 0, len(releases))
 	for _, release := range releases {
+		protocol := release.Protocol
+		if protocol == "" {
+			protocol = model.ProtocolUsenet
+		}
 		bodies = append(bodies, map[string]any{
-			"id": release.ID, "title": release.Title, "accepted": release.Accepted, "reasons": release.Reasons, "slot": Slot,
+			"id": release.ID, "title": release.Title, "accepted": release.Accepted, "reasons": release.Reasons,
+			"slot": Slot, "protocol": protocol,
 		})
 	}
 	return page(call, "search:"+call.SearchID+":"+call.IndexerID, bodies)

@@ -129,6 +129,9 @@ func (work attempt) submit(ctx context.Context, row *ent.Download) error {
 		return work.recordObservation(ctx, row, found)
 	}
 	nzb, err := work.app.fetchIndexerNZB(ctx, row)
+	if errors.Is(err, errTorrentClientUnavailable) {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "protocol_unsupported"}, nil, "", 0)
+	}
 	if err != nil {
 		delay := observationDelay
 		var upstream *acquisition.RequestError

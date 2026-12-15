@@ -20,6 +20,8 @@ import (
 const (
 	Newznab = "newznab"
 	Torznab = "torznab"
+
+	TorrentClientUnavailable = "torrent_client_unavailable"
 )
 
 type Limits struct {
@@ -67,15 +69,16 @@ type Caps struct {
 }
 
 type Release struct {
-	GUID        string            `json:"guid"`
-	Key         string            `json:"key"`
-	Title       string            `json:"title"`
-	Size        int64             `json:"size,omitempty"`
-	PublishedAt time.Time         `json:"publishedAt,omitzero"`
-	Categories  []int             `json:"categories,omitempty"`
-	Attributes  map[string]string `json:"attributes,omitempty"`
-	Priority    int               `json:"priority"`
-	Download    string            `json:"download,omitempty"`
+	Protocol    model.ReleaseProtocol `json:"protocol,omitempty"`
+	GUID        string                `json:"guid"`
+	Key         string                `json:"key"`
+	Title       string                `json:"title"`
+	Size        int64                 `json:"size,omitempty"`
+	PublishedAt time.Time             `json:"publishedAt,omitzero"`
+	Categories  []int                 `json:"categories,omitempty"`
+	Attributes  map[string]string     `json:"attributes,omitempty"`
+	Priority    int                   `json:"priority"`
+	Download    string                `json:"download,omitempty"`
 }
 
 type IndexerClient struct {
@@ -378,19 +381,41 @@ func (c *IndexerClient) FetchNZB(ctx context.Context, raw string) ([]byte, error
 	return data, nil
 }
 
-func Evaluate(title string, movie Movie, profile Profile) (bool, []string) {
-	return evaluate(title, movie, profile)
+func IndexerProtocol(driver string) model.ReleaseProtocol {
+	if driver == Torznab {
+		return model.ProtocolTorrent
+	}
+	return model.ProtocolUsenet
 }
 
-func SearchResult(id string, release Release, movie Movie, profile Profile, driver string) model.Release {
-	ok, reasons := Evaluate(release.Title, movie, profile)
-	switch {
-	case driver == Torznab:
-		ok = false
-		reasons = append(reasons, "torrent_client_unavailable")
-	case release.Download == "":
-		ok = false
-		reasons = append(reasons, "untrusted_nzb_origin")
+// MovieVerdict applies movie evaluation and the availability of a download
+// client to both search results and redacted RSS records.
+func MovieVerdict(id string, release Release, movie Movie, profile Profile) model.Release {
+	accepted, reasons := evaluate(release.Title, movie, profile)
+	verdict := model.Release{ID: id, Title: release.Title, Protocol: release.Protocol, Accepted: accepted, Reasons: reasons}
+	if release.Protocol == model.ProtocolTorrent {
+		RejectTorrent(&verdict)
 	}
-	return model.Release{ID: id, Title: release.Title, NZBURL: release.Download, Accepted: ok, Reasons: reasons}
+	return verdict
+}
+
+func RejectTorrent(verdict *model.Release) {
+	verdict.Protocol = model.ProtocolTorrent
+	verdict.Accepted = false
+	verdict.NZBURL = ""
+	if !slices.Contains(verdict.Reasons, TorrentClientUnavailable) {
+		verdict.Reasons = append(verdict.Reasons, TorrentClientUnavailable)
+	}
+}
+
+func SearchResult(id string, release Release, movie Movie, profile Profile) model.Release {
+	result := MovieVerdict(id, release, movie, profile)
+	if result.Protocol == model.ProtocolUsenet {
+		result.NZBURL = release.Download
+		if release.Download == "" {
+			result.Accepted = false
+			result.Reasons = append(result.Reasons, "untrusted_nzb_origin")
+		}
+	}
+	return result
 }

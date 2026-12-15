@@ -672,7 +672,7 @@ paths:
         '202':
           $ref: '#/components/responses/JobAccepted'
         '409':
-          description: The idempotent operation is in progress or the requested action conflicts with state.
+          description: The operation conflicts with state or the release needs an unavailable download protocol.
           content:
             application/problem+json:
               schema:
@@ -1746,11 +1746,12 @@ components:
         nextCursor: {type: [string, 'null']}
     ReleaseResult:
       type: object
-      required: [id, title, accepted, reasons, slot]
+      required: [id, title, accepted, reasons, slot, protocol]
       properties:
         id: {type: string}
         title: {type: string}
         accepted: {type: boolean}
+        protocol: {type: string, enum: [usenet, torrent]}
         slot: {type: string}
         reasons:
           type: array
@@ -1948,7 +1949,7 @@ components:
         instance: {type: string}
         code:
           type: string
-          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, internal_error]
+          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, protocol_unsupported, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, internal_error]
         errors:
           type: array
           items:

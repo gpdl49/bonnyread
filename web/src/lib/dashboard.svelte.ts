@@ -143,7 +143,7 @@ export class Dashboard {
 
   async grab(release: Schema['ReleaseResult']) {
     const searchId = this.searchId;
-    if (!searchId || !release.accepted || this.grabbed.includes(release.id)) return;
+    if (!searchId || !release.accepted || release.protocol === 'torrent' || this.grabbed.includes(release.id)) return;
 
     await this.act(`grab:${searchId}:${release.id}`, async (header) => {
       const job = await read(this.api.POST('/api/v1/searches/{searchId}/results/{resultId}/grab', {

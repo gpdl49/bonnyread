@@ -18,6 +18,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
+var errTorrentClientUnavailable = errors.New("torrent download client unavailable")
+
 const (
 	indexerSearchTTL  = time.Hour
 	maxIndexerResults = 1000
@@ -213,7 +215,7 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 			if purpose == "automatic" && (release.Title == "" || release.Size <= 0 || len(release.Categories) == 0) {
 				continue
 			}
-			result.releases = append(result.releases, acquisition.SearchResult(managedResultID(row.ID, release.Key), release, criteria, profile, string(row.Driver)))
+			result.releases = append(result.releases, acquisition.SearchResult(managedResultID(row.ID, release.Key), release, criteria, profile))
 		}
 		if err != nil || len(result.releases) > 0 {
 			result.outcome, result.err = indexerOutcome(err, len(result.releases)), err
@@ -247,6 +249,7 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client *acqu
 				continue
 			}
 			seen[release.Key] = true
+			release.Protocol = acquisition.IndexerProtocol(string(row.Driver))
 			release.Priority = row.Priority
 			releases = append(releases, release)
 		}
@@ -310,7 +313,20 @@ func managedSearchResults(ctx context.Context, catalog *ent.Client, searchID, in
 	})
 	var releases []model.Release
 	for _, row := range rows {
-		releases = append(releases, row.Releases...)
+		if row.Edges.Indexer == nil {
+			continue
+		}
+		for _, release := range row.Releases {
+			// Legacy search JSON carries the torrent verdict reason but lacks
+			// protocol. The current driver must also be able to supply an NZB.
+			if release.Protocol == model.ProtocolTorrent || row.Edges.Indexer.Driver == indexer.DriverTorznab ||
+				slices.Contains(release.Reasons, acquisition.TorrentClientUnavailable) {
+				acquisition.RejectTorrent(&release)
+			} else if release.Protocol == "" {
+				release.Protocol = model.ProtocolUsenet
+			}
+			releases = append(releases, release)
+		}
 	}
 	return releases, nil
 }
@@ -325,7 +341,7 @@ func (app *App) fetchIndexerNZB(ctx context.Context, download *ent.Download) ([]
 		return nil, err
 	}
 	if row.Driver != indexer.DriverNewznab {
-		return nil, &acquisition.RequestError{Class: "definition"}
+		return nil, errTorrentClientUnavailable
 	}
 	facet := row.Edges.State.Facets["grab"]
 	if indexerFacetBlocked(facet, time.Now()) {

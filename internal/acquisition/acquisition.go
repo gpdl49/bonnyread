@@ -136,7 +136,7 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]model.Release,
 			accepted = false
 			reasons = append(reasons, "untrusted_nzb_origin")
 		}
-		release := model.Release{ID: item.ID, Title: item.Title, Accepted: accepted, Reasons: reasons}
+		release := model.Release{ID: item.ID, Title: item.Title, Protocol: model.ProtocolUsenet, Accepted: accepted, Reasons: reasons}
 		if nzb != nil {
 			q := nzb.Query()
 			q.Del("apikey")
