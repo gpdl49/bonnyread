@@ -1,0 +1,174 @@
+package store_test
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/app"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+)
+
+func TestTVAbsentFromOpenAPI(t *testing.T) {
+	spec, err := gen.GetSwagger()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document any
+	if err := json.Unmarshal(body, &document); err != nil {
+		t.Fatal(err)
+	}
+	checkTVOpenAPIValue(t, document, "#")
+}
+
+func checkTVOpenAPIValue(t *testing.T, value any, location string) {
+	t.Helper()
+	switch value := value.(type) {
+	case map[string]any:
+		for key, child := range value {
+			if isTVIdentifier(key) {
+				t.Errorf("unreleased TV identifier %q at %s", key, location)
+			}
+			switch key {
+			case "description", "summary", "example", "examples":
+				continue
+			}
+			checkTVOpenAPIValue(t, child, location+"/"+key)
+		}
+	case []any:
+		for _, child := range value {
+			checkTVOpenAPIValue(t, child, location)
+		}
+	case string:
+		if isTVIdentifier(value) {
+			t.Errorf("unreleased TV value %q at %s", value, location)
+		}
+	}
+}
+
+func isTVIdentifier(value string) bool {
+	for _, token := range strings.FieldsFunc(strings.ToLower(value), func(r rune) bool {
+		return strings.ContainsRune("/:_-", r)
+	}) {
+		switch token {
+		case "tv", "series", "episode", "episodes":
+			return true
+		}
+	}
+	return false
+}
+
+func TestTVAbsentFromListingsAndPermissionDefaults(t *testing.T) {
+	ctx := t.Context()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"downloads", "movies", "television"} {
+		if err := os.Mkdir(filepath.Join(base, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	passwordFile := filepath.Join(base, "owner")
+	if err := os.WriteFile(passwordFile, []byte("synthetic owner passphrase"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	config := app.Config{
+		StateDir: filepath.Join(base, "state"), DownloadDir: filepath.Join(base, "downloads"),
+		LibraryDir: filepath.Join(base, "movies"), OwnerName: "owner", OwnerPasswordFile: passwordFile,
+		IndexerOrigin: "http://127.0.0.1:1", IndexerKey: "fixture-indexer",
+		NZBFastOrigin: "http://127.0.0.1:1", NZBFastKey: "fixture-downloader",
+	}
+	db, err := store.Open(ctx, config.StateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.CreateTVSeries(ctx, store.TVSeriesInput{TVDBID: 1, Title: "Synthetic Station"}); err != nil {
+		t.Fatal(err)
+	}
+	tvPath := filepath.Join(base, "television")
+	marker := uuid.New()
+	tvRoot, err := os.OpenRoot(tvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tvRoot.Close()
+	if err := placement.CreateMarker(tvRoot, marker); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Catalog.RootFolder.Create().SetID("fixture-unreleased-root").SetPath(tvPath).
+		SetMediaKind(rootfolder.MediaKindTv).SetMarker(marker).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	accounts := make(map[user.Role]string)
+	for _, role := range []user.Role{user.RoleOwner, user.RoleAdmin, user.RoleManager,
+		user.RoleMember, user.RoleRequester, user.RoleViewer, user.RoleService} {
+		value := string(role)
+		kind := user.KindHuman
+		if role == user.RoleService {
+			kind = user.KindService
+		}
+		id := uuid.NewString()
+		if err := db.Catalog.User.Create().SetID(id).SetKind(kind).SetRole(role).
+			SetUsername(value).SetUsernameFolded(value).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		accounts[role] = id
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	core, err := app.Open(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer core.Close()
+	roots, err := core.ListRootFolders(ctx)
+	if err != nil || len(roots.Roots) != 1 || roots.Roots[0].Kind != gen.RootFolderMovie {
+		t.Fatalf("first-live root folder listing: %v (%v)", roots.Roots, err)
+	}
+
+	for role, id := range accounts {
+		principalContext := httpapi.WithPrincipal(ctx, httpapi.Principal{
+			UserID: id, CredentialKind: httpapi.CredentialSession,
+		})
+		principal, err := core.GetPrincipal(principalContext)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, permission := range principal.Permissions {
+			if isTVIdentifier(permission) {
+				t.Errorf("%s receives an unreleased TV permission %q", role, permission)
+			}
+		}
+	}
+	ownerContext := httpapi.WithPrincipal(ctx, httpapi.Principal{
+		UserID: accounts[user.RoleOwner], Grants: []string{"*"}, CredentialKind: httpapi.CredentialSession,
+	})
+	for _, preset := range []gen.ApiKeyPreset{gen.Metrics, gen.Automation} {
+		key, err := core.CreateAPIKey(ownerContext, gen.ApiKeyInput{Name: string(preset), Preset: &preset})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, permission := range key.ApiKey.Permissions {
+			if isTVIdentifier(permission) {
+				t.Errorf("%s preset grants an unreleased TV permission %q", preset, permission)
+			}
+		}
+	}
+}
