@@ -182,11 +182,22 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			default:
 				continue
 			}
+			// principal.changed goes only to the affected user's streams, which
+			// then end so the client re-authenticates (API-062).
+			changed := event.Type == "principal.changed"
+			if changed {
+				var target struct {
+					UserID string `json:"userId"`
+				}
+				if json.Unmarshal(event.Data, &target) != nil || target.UserID != info.principal.UserID {
+					continue
+				}
+			}
 			var payload bytes.Buffer
 			if err := json.Compact(&payload, event.Data); err != nil {
 				return nil
 			}
-			if !send("id: %d\nevent: %s\ndata: %s\n\n", event.ID, event.Type, payload.Bytes()) {
+			if !send("id: %d\nevent: %s\ndata: %s\n\n", event.ID, event.Type, payload.Bytes()) || changed {
 				return nil
 			}
 		}
