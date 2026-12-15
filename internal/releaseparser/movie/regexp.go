@@ -6,7 +6,9 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
-const matchTimeout = 250 * time.Millisecond
+// matchTimeout bounds each match. Production builds use 250 ms. See
+// timeout_race.go for race-instrumented test builds.
+const matchTimeout = 250 * time.Millisecond * matchTimeoutScale
 
 func compile(expression string) *regexp2.Regexp {
 	pattern, err := normalizeBlocks(expression)
@@ -25,10 +27,16 @@ type matcher struct {
 }
 
 func (m *matcher) find(rule *regexp2.Regexp, input []rune) *regexp2.Match {
+	return m.findFrom(rule, input, 0)
+}
+
+// findFrom starts the scan at start. Lookbehinds and word boundaries still
+// see the input before start, and match indexes stay relative to input.
+func (m *matcher) findFrom(rule *regexp2.Regexp, input []rune, start int) *regexp2.Match {
 	if m.err != nil || len(input) == 0 {
 		return nil
 	}
-	match, err := rule.FindRunesMatch(input)
+	match, err := rule.FindRunesMatchStartingAt(input, start)
 	if err != nil {
 		m.err = ErrMatchTimeout
 	}
