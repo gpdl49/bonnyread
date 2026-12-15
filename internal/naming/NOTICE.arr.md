@@ -29,7 +29,10 @@ Arr code is distributed without warranty under GPLv3.
 title and title-list shortening behavior from the same file.
 `scripts/fetch-sonarr-naming` and `scripts/sonarr_naming_extract.py` project
 cases from Sonarr's pinned organizer tests, default configuration, quality
-definitions and ISO language mappings. The manifest lists the verified sources.
+definitions and ISO language mappings, including the language aliases in
+`FileNameBuilder.cs`. The MediaInfo projection uses the codec and dynamic range
+conventions in `src/NzbDrone.Core/MediaFiles/MediaInfo/MediaInfoFormatter.cs`.
+The manifest lists the sources the fetcher verifies.
 These adaptations are licensed under GPL-3.0-or-later.
 
 - Sonarr at `a8a82905e7cebad06a8414d84124cd13899abb89`. Copyright (C) 2014–2017
