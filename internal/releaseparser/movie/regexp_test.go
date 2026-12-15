@@ -1,8 +1,11 @@
 package movie
 
 import (
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 )
 
 func TestNormalizeUnicodeBlocks(t *testing.T) {
@@ -26,8 +29,8 @@ func TestNormalizeUnicodeBlocks(t *testing.T) {
 			}
 		})
 	}
-	if _, err := normalizeBlocks(`\p{IsImaginaryBlock}`); err == nil {
-		t.Fatal("accepted an unknown block")
+	if _, err := dotnetregex.Normalize(`\p{IsImaginaryBlock}`); !errors.Is(err, dotnetregex.ErrUnknownBlock) {
+		t.Fatalf("unknown block err = %v", err)
 	}
 }
 

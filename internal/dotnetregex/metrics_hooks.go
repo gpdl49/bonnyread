@@ -1,0 +1,40 @@
+package dotnetregex
+
+import "sync/atomic"
+
+// Hooks observes regex match and cache behaviour for Prometheus (PLT-134).
+// The metrics package installs them at process start. Each callback may be nil.
+type Hooks struct {
+	// MatchTimeout runs after each match that hits MatchTimeout.
+	MatchTimeout func()
+	// PatternSlow runs the first time a compiled pattern times out (EVL-048).
+	PatternSlow func()
+	// CacheEvict runs once per LRU eviction.
+	CacheEvict func()
+}
+
+var hooks atomic.Pointer[Hooks]
+
+// SetHooks installs h, replacing any earlier hooks. It is safe to call while
+// patterns are matching.
+func SetHooks(h *Hooks) { hooks.Store(h) }
+
+func noteMatchTimeout(r *Regex) {
+	h := hooks.Load()
+	first := r.timeouts.Add(1) == 1
+	if h == nil {
+		return
+	}
+	if first && h.PatternSlow != nil {
+		h.PatternSlow()
+	}
+	if h.MatchTimeout != nil {
+		h.MatchTimeout()
+	}
+}
+
+func noteCacheEvict() {
+	if h := hooks.Load(); h != nil && h.CacheEvict != nil {
+		h.CacheEvict()
+	}
+}
