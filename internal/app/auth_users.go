@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -18,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
+	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -44,18 +46,23 @@ func (app *App) GetPrincipal(ctx context.Context) (gen.Principal, error) {
 	if err != nil {
 		return gen.Principal{}, err
 	}
-	permissions := grantsFor(u)
+	rows, err := loadAssignments(ctx, app.store.Catalog, u.ID)
+	if err != nil {
+		return gen.Principal{}, err
+	}
+	_, permissions := scopedAssignments(u, rows)
 	if principal.Cap != nil {
+		grants := permissions
 		permissions = []string{}
 		for _, perm := range principal.Cap {
-			if httpapi.Allows(principal.Grants, perm) {
+			if httpapi.Allows(grants, perm) {
 				permissions = append(permissions, perm)
 			}
 		}
 	}
 	body := gen.Principal{
 		User: summary, CredentialKind: gen.PrincipalCredentialKind(principal.CredentialKind),
-		Permissions: append([]string{}, permissions...), LoopbackOnly: app.loopbackOnly,
+		Permissions: append([]string{}, permissions...), Assignments: assignmentBodies(rows), LoopbackOnly: app.loopbackOnly,
 	}
 	body.Totp.Enrolled = enrolled
 	body.Totp.Required = app.totpRequired(u)
@@ -156,8 +163,9 @@ func loadUser(ctx context.Context, client *ent.Client, id string) (*ent.User, er
 	return u, err
 }
 
-// SetUserRole changes a user's built-in role (IAM-073, IAM-014). The change,
-// the principal_version bump (IAM-016) and `role.assigned` commit together.
+// SetUserRole replaces the user's manual assignments with one unscoped
+// assignment of a built-in role (IAM-073, IAM-014). The change, the
+// principal_version bump (IAM-016) and `role.assigned` commit together.
 func (app *App) SetUserRole(ctx context.Context, userID string, role gen.Role) (gen.UserSummary, error) {
 	target := user.Role(role)
 	if err := user.RoleValidator(target); err != nil {
@@ -177,23 +185,55 @@ func (app *App) SetUserRole(ctx context.Context, userID string, role gen.Role) (
 		if (privilegedRoles[target] || privilegedRoles[u.Role]) && actor.Role != user.RoleOwner {
 			return &deniedError{detail: "Only an Owner may assign, remove or change Owner and Admin roles."}
 		}
-		if u.Role == target {
+		rows, err := loadAssignments(ctx, tx.Catalog, u.ID)
+		if err != nil {
+			return err
+		}
+		spec := defaultAssignment(target)
+		if len(rows) == 1 && spec.matches(rows[0]) {
 			result, err = userSummary(u)
 			return err
 		}
-		if err := checkOwnerRemains(ctx, tx.Catalog, u); err != nil {
+		if err := checkServiceScope(ctx, tx.Catalog, actor, u, spec); err != nil {
 			return err
+		}
+		// Every manual assignment is replaced; one that is privileged needs an
+		// Owner (IAM-073) and one that makes the user an Owner must leave
+		// another Owner (IAM-014).
+		manual := slices.DeleteFunc(rows, func(row *ent.RoleAssignment) bool { return row.Source != roleassignment.SourceManual })
+		for _, row := range manual {
+			if privilegedRoles[user.Role(row.Role)] && actor.Role != user.RoleOwner {
+				return &deniedError{detail: "Only an Owner may assign, remove or change Owner and Admin roles."}
+			}
+		}
+		if target != user.RoleOwner {
+			if err := checkOwnerRemains(ctx, tx.Catalog, u); err != nil {
+				return err
+			}
 		}
 		before := u.Role
-		if u, err = tx.Catalog.User.UpdateOne(u).SetRole(target).Save(ctx); err != nil {
+		for _, row := range manual {
+			if err := tx.Catalog.RoleAssignment.DeleteOne(row).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		row, err := createAssignment(ctx, log, u, spec, actor.ID, false)
+		if err != nil {
 			return err
 		}
-		if u, err = bumpPrincipal(ctx, log, u); err != nil {
+		if u, err = app.changedPrincipal(ctx, log, u); err != nil {
 			return err
+		}
+		removed := make([]map[string]any, 0, len(manual))
+		for _, row := range manual {
+			removed = append(removed, assignmentDiff(row))
 		}
 		record := userTarget(u)
 		record.action, record.outcome = "role.assigned", auditevent.OutcomeOk
-		record.diff = map[string]any{"before": map[string]any{"role": before}, "after": map[string]any{"role": target}, "source": "manual"}
+		record.diff = map[string]any{
+			"before": map[string]any{"role": before, "assignments": removed},
+			"after":  map[string]any{"role": u.Role, "assignments": []map[string]any{assignmentDiff(row)}}, "source": "manual",
+		}
 		if err := log.record(record); err != nil {
 			return err
 		}
@@ -229,15 +269,25 @@ func checkPasswordPolicy(password string) error {
 	return nil
 }
 
-func userBody(u *ent.User) (gen.User, error) {
+func userBody(u *ent.User, assignments []*ent.RoleAssignment) (gen.User, error) {
 	id, err := uuid.Parse(u.ID)
 	if err != nil {
 		return gen.User{}, err
 	}
 	return gen.User{
 		Id: openapi_types.UUID(id), Username: u.Username, Kind: gen.UserKind(u.Kind), Role: gen.Role(u.Role),
-		Disabled: u.Disabled, CreatedAt: u.CreatedAt.UTC(), LastLoginAt: nullableTime(u.LastLoginAt),
+		Assignments: assignmentBodies(assignments),
+		Disabled:    u.Disabled, CreatedAt: u.CreatedAt.UTC(), LastLoginAt: nullableTime(u.LastLoginAt),
 	}, nil
+}
+
+// loadUserBody reads u's assignments with client and returns its body.
+func loadUserBody(ctx context.Context, client *ent.Client, u *ent.User) (gen.User, error) {
+	rows, err := loadAssignments(ctx, client, u.ID)
+	if err != nil {
+		return gen.User{}, err
+	}
+	return userBody(u, rows)
 }
 
 // ListUsers lists every user by folded username.
@@ -246,9 +296,17 @@ func (app *App) ListUsers(ctx context.Context) ([]gen.User, error) {
 	if err != nil {
 		return nil, err
 	}
+	rows, err := app.store.Catalog.RoleAssignment.Query().Order(ent.Asc(roleassignment.FieldID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byUser := map[string][]*ent.RoleAssignment{}
+	for _, row := range rows {
+		byUser[row.UserID] = append(byUser[row.UserID], row)
+	}
 	items := make([]gen.User, 0, len(users))
 	for _, u := range users {
-		body, err := userBody(u)
+		body, err := userBody(u, byUser[u.ID])
 		if err != nil {
 			return nil, err
 		}
@@ -302,13 +360,16 @@ func (app *App) CreateUser(ctx context.Context, input gen.UserInput) (gen.User, 
 		if err != nil {
 			return err
 		}
+		if _, err := createAssignment(ctx, log, u, defaultAssignment(role), actor.ID, false); err != nil {
+			return err
+		}
 		record := userTarget(u)
 		record.action, record.outcome = "user.created", auditevent.OutcomeOk
 		record.diff = map[string]any{"after": map[string]any{"kind": "human", "role": role, "disabled": false}}
 		if err := log.record(record); err != nil {
 			return err
 		}
-		result, err = userBody(u)
+		result, err = loadUserBody(ctx, tx.Catalog, u)
 		return err
 	})
 	return result, err
@@ -351,7 +412,7 @@ func (app *App) DisableUser(ctx context.Context, userID string) (gen.User, error
 			return err
 		}
 		if u.Disabled {
-			result, err = userBody(u)
+			result, err = loadUserBody(ctx, tx.Catalog, u)
 			return err
 		}
 		if err := checkOwnerRemains(ctx, tx.Catalog, u); err != nil {
@@ -377,7 +438,7 @@ func (app *App) DisableUser(ctx context.Context, userID string) (gen.User, error
 		if err := log.record(record); err != nil {
 			return err
 		}
-		result, err = userBody(u)
+		result, err = loadUserBody(ctx, tx.Catalog, u)
 		return err
 	})
 	return result, err
@@ -396,7 +457,7 @@ func (app *App) EnableUser(ctx context.Context, userID string) (gen.User, error)
 			return err
 		}
 		if !u.Disabled {
-			result, err = userBody(u)
+			result, err = loadUserBody(ctx, tx.Catalog, u)
 			return err
 		}
 		if u, err = tx.Catalog.User.UpdateOne(u).SetDisabled(false).Save(ctx); err != nil {
@@ -411,7 +472,7 @@ func (app *App) EnableUser(ctx context.Context, userID string) (gen.User, error)
 		if err := log.record(record); err != nil {
 			return err
 		}
-		result, err = userBody(u)
+		result, err = loadUserBody(ctx, tx.Catalog, u)
 		return err
 	})
 	return result, err
@@ -559,6 +620,9 @@ func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, 
 	if err != nil {
 		return nil, err
 	}
+	if err := publishPrincipalChanged(ctx, log, updated); err != nil {
+		return nil, err
+	}
 	keep := ""
 	meta := httpapi.RequestMetaFrom(ctx)
 	if meta.Principal.CredentialKind == httpapi.CredentialSession && meta.Principal.UserID == u.ID {
@@ -572,16 +636,50 @@ func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, 
 	if err != nil {
 		return nil, err
 	}
-	id, err := uuid.Parse(u.ID)
+	log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, stale) })
+	return updated, nil
+}
+
+// bumpRights increments the user's principal_version after a change to its
+// role assignments (IAM-016) without signing it out: per F2 step 5 its
+// sessions, API keys and pending sign-in challenges that were valid at the
+// old version are carried to the new one, so they keep working with the new
+// rights from their next request. Credentials already stale stay stale. The
+// permission cache misses on the new version, and `principal.changed` closes
+// the user's open event streams (API-062). Disabling a user still revokes
+// everything (IAM-015).
+func bumpRights(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, error) {
+	client := log.client
+	before := u.PrincipalVersion
+	updated, err := client.User.UpdateOne(u).AddPrincipalVersion(1).SetUpdatedAt(time.Now().UTC()).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	event := gen.PrincipalChangedEvent{Type: "principal.changed", UserId: openapi_types.UUID(id), PrincipalVersion: updated.PrincipalVersion}
-	if err := log.tx.Publish(ctx, "system", "principal.changed", event); err != nil {
+	after := updated.PrincipalVersion
+	if err := client.Session.Update().Where(session.UserIDEQ(u.ID), session.PrincipalVersionEQ(before)).
+		SetPrincipalVersion(after).Exec(ctx); err != nil {
 		return nil, err
 	}
-	log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, stale) })
-	return updated, nil
+	if err := client.APIKey.Update().Where(apikey.UserIDEQ(u.ID), apikey.PrincipalVersionEQ(before), apikey.RevokedAtIsNil()).
+		SetPrincipalVersion(after).Exec(ctx); err != nil {
+		return nil, err
+	}
+	if err := client.LoginChallenge.Update().Where(loginchallenge.UserIDEQ(u.ID), loginchallenge.PrincipalVersionEQ(before)).
+		SetPrincipalVersion(after).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return updated, publishPrincipalChanged(ctx, log, updated)
+}
+
+// publishPrincipalChanged publishes `principal.changed` (ids and versions
+// only) in the transaction of the bump.
+func publishPrincipalChanged(ctx context.Context, log *auditLog, u *ent.User) error {
+	id, err := uuid.Parse(u.ID)
+	if err != nil {
+		return err
+	}
+	event := gen.PrincipalChangedEvent{Type: "principal.changed", UserId: openapi_types.UUID(id), PrincipalVersion: u.PrincipalVersion}
+	return log.tx.Publish(ctx, "system", "principal.changed", event)
 }
 
 func deref(value *string) string {

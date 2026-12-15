@@ -57,6 +57,12 @@ type IndexerUsage func(*sql.Selector)
 // Item is the predicate function for item builders.
 type Item func(*sql.Selector)
 
+// LibraryGroup is the predicate function for librarygroup builders.
+type LibraryGroup func(*sql.Selector)
+
+// LibraryGroupMember is the predicate function for librarygroupmember builders.
+type LibraryGroupMember func(*sql.Selector)
+
 // LoginChallenge is the predicate function for loginchallenge builders.
 type LoginChallenge func(*sql.Selector)
 
@@ -77,6 +83,9 @@ type NamingScheme func(*sql.Selector)
 
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)
+
+// RoleAssignment is the predicate function for roleassignment builders.
+type RoleAssignment func(*sql.Selector)
 
 // RootFolder is the predicate function for rootfolder builders.
 type RootFolder func(*sql.Selector)

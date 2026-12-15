@@ -12,13 +12,13 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
-// roleGrants is the built-in permission matrix of IAM-071 at all-kinds scope.
-// Ownership (own/any) and per-assignment scopes (IAM-063) are not modelled in
-// this slice; see the PR's outstanding decisions.
+// roleGrants is the built-in permission matrix of IAM-071. Each role
+// assignment applies its role's grants within the assignment's scope
+// (IAM-063, auth_scopes.go); own/any ownership is a property of the
+// assignment, not of individual grants.
 var roleGrants = map[user.Role][]string{
 	user.RoleOwner: {"*"},
 	user.RoleAdmin: {
@@ -39,13 +39,6 @@ var roleGrants = map[user.Role][]string{
 	user.RoleRequester: {"discover:read", "request:create", "request:read", "request:update", "issue:create", "issue:read"},
 	user.RoleViewer:    {"library:read", "discover:read", "request:read", "issue:read", "activity:read"},
 	user.RoleService:   {},
-}
-
-func grantsFor(u *ent.User) []string {
-	if u.Role == user.RoleService {
-		return append([]string{}, u.Permissions...)
-	}
-	return roleGrants[u.Role]
 }
 
 // apiKeyPresets are the service-account presets of IAM-074.

@@ -75,6 +75,7 @@ type App struct {
 	loopbackOnly       bool
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
+	permissions        permissionCache  // IAM-016 (auth_scopes.go)
 }
 
 type downloader interface {

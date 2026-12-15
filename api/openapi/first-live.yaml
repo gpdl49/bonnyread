@@ -315,6 +315,10 @@ paths:
         of the caller's effective permissions. With `serviceAccount: true`
         the key belongs to a new service account (requires `user:create`)
         whose permissions are the list; otherwise it belongs to the caller.
+        A new service account has no role assignment and so no scope
+        (IAM-071): its key is authorised for nothing until a user with
+        `user:update` adds a Service assignment (`apiKey.owner.id` names the
+        account), which must lie within that user's own scope (IAM-074).
         Human-owned keys expire after one year by default and cannot be
         `neverExpires`. The secret is returned only in this response and is
         presented as `Authorization: Bearer <secret>` or `X-Api-Key: <secret>`.
@@ -487,9 +491,15 @@ paths:
       description: >-
         Only an Owner may assign or remove Owner or Admin, and an Admin may not
         change an Owner (IAM-073). Demoting the last Owner returns 409
-        `last_owner`. Service accounts keep the Service role. Bumps the
-        user's `principal_version` and records `role.assigned` in the same
-        transaction.
+        `last_owner`. Service accounts keep the Service role. Replaces the
+        user's `manual` role assignments with one unscoped assignment of the
+        role (every library group and every non-adult kind; Owner includes
+        adult). For a service account, the caller must hold each of the
+        account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps
+        the user's `principal_version` and records `role.assigned` in the
+        same transaction. The user's sessions and API keys stay valid and
+        carry the new rights from their next request; its open event streams
+        receive `principal.changed` and close.
       x-permission: user:update
       x-session-only: true
       requestBody:
@@ -505,6 +515,90 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserSummary'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/users/{userId}/role-assignments:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: listRoleAssignments
+      summary: List a user's role assignments
+      description: >-
+        The user's role assignments with their scopes (IAM-063). Effective
+        permissions are the union over the assignments, each limited to its
+        own scope.
+      x-permission: user:read
+      responses:
+        '200':
+          description: The user's assignments, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleAssignments'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createRoleAssignment
+      summary: Assign a role within a scope
+      description: >-
+        Adds a `manual` assignment. Only an Owner may assign Owner or Admin
+        or change an Owner (IAM-073). Owner assignments are always unscoped.
+        Including adult content is an explicit opt-in recorded as
+        `scope.adult_granted` (IAM-066). An identical assignment returns 409
+        `conflict`; an unknown library group returns 422. For a service
+        account, the caller must hold each of the account's permissions
+        within the whole scope of the assignment (IAM-074), else 403
+        `forbidden`. Bumps the user's `principal_version` and records
+        `role.assigned` in the same transaction (IAM-016). The user's
+        sessions and API keys stay valid and carry the new rights from their
+        next request; its open event streams receive `principal.changed` and
+        close.
+      x-permission: user:update
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleAssignmentInput'
+      responses:
+        '201':
+          description: The new assignment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleAssignment'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/users/{userId}/role-assignments/{assignmentId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: assignmentId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+    delete:
+      operationId: deleteRoleAssignment
+      summary: Remove a role assignment
+      description: >-
+        Removes a `manual` assignment and records `role.unassigned`. Removing
+        the last Owner assignment returns 409 `last_owner`; a human user keeps
+        at least one assignment (disable the user instead), while a service
+        account may lose its last one and is then authorised for nothing.
+        Only an Owner may remove Owner or Admin assignments or change an
+        Owner (IAM-073). Bumps `principal_version` like adding one; sessions
+        and API keys stay valid with the remaining rights.
+      x-permission: user:update
+      x-session-only: true
+      responses:
+        '204':
+          description: Removed.
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/audit-events:
@@ -939,6 +1033,110 @@ paths:
       responses:
         '204':
           description: Deleted root folder.
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/library-groups:
+    get:
+      operationId: listLibraryGroups
+      summary: List library groups
+      description: Named sets of root folders used to scope role assignments (IAM-063).
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: Library groups ordered by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryGroups'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createLibraryGroup
+      summary: Create a library group
+      description: Names are unique after Unicode NFKC case folding; a taken name returns 409 `conflict`.
+      x-permission: media_management:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryGroupInput'
+      responses:
+        '201':
+          description: Created library group.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryGroup'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/library-groups/{groupId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getLibraryGroup
+      summary: Read a library group
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: The library group.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryGroup'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceLibraryGroup
+      summary: Rename a library group or change its root folders
+      description: >-
+        Changes take effect for every assignment scoped to the group from the
+        next request.
+      x-permission: media_management:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryGroupInput'
+      responses:
+        '200':
+          description: Updated library group.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryGroup'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteLibraryGroup
+      summary: Delete a library group
+      description: >-
+        A group named by a role assignment returns 409 `conflict`; remove or
+        change those assignments first, so no assignment silently widens to
+        every group.
+      x-permission: media_management:delete
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted library group.
         default:
           $ref: '#/components/responses/Problem'
 
@@ -1505,13 +1703,18 @@ components:
           $ref: '#/components/schemas/Role'
     User:
       type: object
-      required: [id, username, kind, role, disabled, createdAt, lastLoginAt]
+      required: [id, username, kind, role, disabled, createdAt, lastLoginAt, assignments]
       properties:
         id: {type: string, format: uuid}
         username: {type: string}
         kind: {type: string, enum: [human, service]}
         role:
           $ref: '#/components/schemas/Role'
+        assignments:
+          type: array
+          description: The user's role assignments; `role` is the highest of their roles.
+          items:
+            $ref: '#/components/schemas/RoleAssignment'
         disabled: {type: boolean}
         createdAt: {type: string, format: date-time}
         lastLoginAt: {type: [string, 'null'], format: date-time}
@@ -1549,6 +1752,106 @@ components:
       properties:
         currentPassword: {type: string, minLength: 1, maxLength: 1024, writeOnly: true}
         newPassword: {type: string, minLength: 12, maxLength: 1024, writeOnly: true}
+    ScopeKind:
+      type: string
+      enum: [movie, music, book, comic]
+      x-enum-varnames: [ScopeKindMovie, ScopeKindMusic, ScopeKindBook, ScopeKindComic]
+      description: >-
+        A media kind of an assignment scope (IAM-065). Adult content is opted
+        into with `adult`, not listed here (IAM-066).
+    RoleAssignmentInput:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+        kinds:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          description: Media kinds in scope. Empty or absent means every kind except adult.
+          items:
+            $ref: '#/components/schemas/ScopeKind'
+        adult:
+          type: boolean
+          description: Include adult content (IAM-066). Owner assignments always include it.
+        libraryGroupIds:
+          type: array
+          maxItems: 64
+          uniqueItems: true
+          description: Library groups in scope. Empty or absent means every group.
+          items: {type: string, format: uuid}
+        ownership:
+          type: string
+          enum: [own, any]
+          x-enum-varnames: [OwnershipOwn, OwnershipAny]
+          description: For requests and issues, whether only the user's own rows are in scope. Absent means any.
+    RoleAssignment:
+      type: object
+      required: [id, role, source, kinds, adult, libraryGroupIds, ownership, createdAt]
+      properties:
+        id: {type: string}
+        role:
+          $ref: '#/components/schemas/Role'
+        source:
+          type: string
+          enum: [manual, oidc_group, forward_auth_group, media_server_default]
+          x-enum-varnames: [AssignmentSourceManual, AssignmentSourceOidcGroup, AssignmentSourceForwardAuthGroup, AssignmentSourceMediaServerDefault]
+        kinds:
+          type: array
+          description: Media kinds in scope; empty means every kind except adult.
+          items:
+            $ref: '#/components/schemas/ScopeKind'
+        adult: {type: boolean}
+        libraryGroupIds:
+          type: array
+          description: Library groups in scope; empty means every group.
+          items: {type: string, format: uuid}
+        ownership:
+          type: [string, 'null']
+          enum: [own, any, null]
+          x-enum-varnames: [AssignmentOwnershipOwn, AssignmentOwnershipAny, AssignmentOwnershipNull]
+        createdAt: {type: string, format: date-time}
+    RoleAssignments:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleAssignment'
+    LibraryGroupInput:
+      type: object
+      additionalProperties: false
+      required: [name, rootFolderIds]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 64}
+        rootFolderIds:
+          type: array
+          maxItems: 256
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 64}
+    LibraryGroup:
+      type: object
+      required: [id, name, rootFolderIds, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        rootFolderIds:
+          type: array
+          items: {type: string}
+        version: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    LibraryGroups:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryGroup'
     UserSummary:
       type: object
       required: [id, username, kind, role]
@@ -1560,10 +1863,15 @@ components:
           $ref: '#/components/schemas/Role'
     Principal:
       type: object
-      required: [user, credentialKind, permissions, totp, loopbackOnly]
+      required: [user, credentialKind, permissions, assignments, totp, loopbackOnly]
       properties:
         user:
           $ref: '#/components/schemas/UserSummary'
+        assignments:
+          type: array
+          description: The caller's role assignments and their scopes (IAM-063).
+          items:
+            $ref: '#/components/schemas/RoleAssignment'
         credentialKind: {type: string, enum: [session, api_key]}
         permissions:
           type: array
@@ -1882,6 +2190,8 @@ components:
         disabled state; IAM-016). Carries ids and versions only. A client whose
         user matches refetches `GET /api/v1/auth/me`, and returns to sign-in on
         401. The server closes that principal's streams shortly afterwards.
+        After a role or assignment change the credential stays valid, so the
+        refetch returns the new permissions.
       required: [type, userId, principalVersion]
       properties:
         type: {type: string, const: principal.changed}

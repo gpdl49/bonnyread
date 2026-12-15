@@ -14,7 +14,8 @@ func (LoginChallenge) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty().Immutable(), // SHA-256 of the challenge.
 		field.String("user_id").NotEmpty().Immutable(),
-		field.Int64("principal_version").Immutable(),
+		// Carried forward by assignment changes, like sessions (F2 step 5).
+		field.Int64("principal_version"),
 		field.Time("expires_at").Immutable(),
 		field.Int("attempts").Default(0),
 	}

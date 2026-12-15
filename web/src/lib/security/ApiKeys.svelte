@@ -41,6 +41,12 @@
     <div class="new-secret">
       <h4>Copy your new API key</h4>
       <p>This is the only time the key for {security.created.name} is shown. Copy it now: it cannot be retrieved later.</p>
+      {#if security.created.serviceAccount}
+        <p class="field-hint" data-testid="service-account-scope">
+          The service account {security.created.serviceAccount} has no scope yet, so this key can do nothing. Give it a
+          Service account assignment under Users, Assignments.
+        </p>
+      {/if}
       <label for="api-key-secret">API key secret</label>
       <input id="api-key-secret" class="mono" value={security.created.secret} readonly onfocus={select}
         {@attach focusOnMount} />
@@ -126,7 +132,8 @@
       Service account
     </label>
     <small id="key-service-hint" class="field-hint">
-      The key belongs to a new service account with only these permissions instead of to you.
+      The key belongs to a new service account with only these permissions instead of to you. The account starts with
+      no scope: the key can do nothing until a Service account assignment is added under Users.
     </small>
     {#if draft.serviceAccount}
       <label class="check">

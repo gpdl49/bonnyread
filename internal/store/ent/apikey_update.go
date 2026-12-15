@@ -42,6 +42,27 @@ func (_u *APIKeyUpdate) SetNillableName(v *string) *APIKeyUpdate {
 	return _u
 }
 
+// SetPrincipalVersion sets the "principal_version" field.
+func (_u *APIKeyUpdate) SetPrincipalVersion(v int64) *APIKeyUpdate {
+	_u.mutation.ResetPrincipalVersion()
+	_u.mutation.SetPrincipalVersion(v)
+	return _u
+}
+
+// SetNillablePrincipalVersion sets the "principal_version" field if the given value is not nil.
+func (_u *APIKeyUpdate) SetNillablePrincipalVersion(v *int64) *APIKeyUpdate {
+	if v != nil {
+		_u.SetPrincipalVersion(*v)
+	}
+	return _u
+}
+
+// AddPrincipalVersion adds value to the "principal_version" field.
+func (_u *APIKeyUpdate) AddPrincipalVersion(v int64) *APIKeyUpdate {
+	_u.mutation.AddPrincipalVersion(v)
+	return _u
+}
+
 // SetLastUsedAt sets the "last_used_at" field.
 func (_u *APIKeyUpdate) SetLastUsedAt(v time.Time) *APIKeyUpdate {
 	_u.mutation.SetLastUsedAt(v)
@@ -139,6 +160,12 @@ func (_u *APIKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(apikey.FieldName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.PrincipalVersion(); ok {
+		_spec.SetField(apikey.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPrincipalVersion(); ok {
+		_spec.AddField(apikey.FieldPrincipalVersion, field.TypeInt64, value)
+	}
 	if _u.mutation.CreatedByCleared() {
 		_spec.ClearField(apikey.FieldCreatedBy, field.TypeString)
 	}
@@ -188,6 +215,27 @@ func (_u *APIKeyUpdateOne) SetNillableName(v *string) *APIKeyUpdateOne {
 	if v != nil {
 		_u.SetName(*v)
 	}
+	return _u
+}
+
+// SetPrincipalVersion sets the "principal_version" field.
+func (_u *APIKeyUpdateOne) SetPrincipalVersion(v int64) *APIKeyUpdateOne {
+	_u.mutation.ResetPrincipalVersion()
+	_u.mutation.SetPrincipalVersion(v)
+	return _u
+}
+
+// SetNillablePrincipalVersion sets the "principal_version" field if the given value is not nil.
+func (_u *APIKeyUpdateOne) SetNillablePrincipalVersion(v *int64) *APIKeyUpdateOne {
+	if v != nil {
+		_u.SetPrincipalVersion(*v)
+	}
+	return _u
+}
+
+// AddPrincipalVersion adds value to the "principal_version" field.
+func (_u *APIKeyUpdateOne) AddPrincipalVersion(v int64) *APIKeyUpdateOne {
+	_u.mutation.AddPrincipalVersion(v)
 	return _u
 }
 
@@ -317,6 +365,12 @@ func (_u *APIKeyUpdateOne) sqlSave(ctx context.Context) (_node *APIKey, err erro
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(apikey.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PrincipalVersion(); ok {
+		_spec.SetField(apikey.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPrincipalVersion(); ok {
+		_spec.AddField(apikey.FieldPrincipalVersion, field.TypeInt64, value)
 	}
 	if _u.mutation.CreatedByCleared() {
 		_spec.ClearField(apikey.FieldCreatedBy, field.TypeString)

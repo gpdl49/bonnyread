@@ -287,7 +287,7 @@ export interface paths {
         put?: never;
         /**
          * Create an API key
-         * @description Send `preset` or `permissions`. The permission list must be a subset of the caller's effective permissions. With `serviceAccount: true` the key belongs to a new service account (requires `user:create`) whose permissions are the list; otherwise it belongs to the caller. Human-owned keys expire after one year by default and cannot be `neverExpires`. The secret is returned only in this response and is presented as `Authorization: Bearer <secret>` or `X-Api-Key: <secret>`.
+         * @description Send `preset` or `permissions`. The permission list must be a subset of the caller's effective permissions. With `serviceAccount: true` the key belongs to a new service account (requires `user:create`) whose permissions are the list; otherwise it belongs to the caller. A new service account has no role assignment and so no scope (IAM-071): its key is authorised for nothing until a user with `user:update` adds a Service assignment (`apiKey.owner.id` names the account), which must lie within that user's own scope (IAM-074). Human-owned keys expire after one year by default and cannot be `neverExpires`. The secret is returned only in this response and is presented as `Authorization: Bearer <secret>` or `X-Api-Key: <secret>`.
          */
         post: operations["createApiKey"];
         delete?: never;
@@ -420,11 +420,60 @@ export interface paths {
         get?: never;
         /**
          * Change a user's built-in role
-         * @description Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Bumps the user's `principal_version` and records `role.assigned` in the same transaction.
+         * @description Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Replaces the user's `manual` role assignments with one unscoped assignment of the role (every library group and every non-adult kind; Owner includes adult). For a service account, the caller must hold each of the account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction. The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
          */
         put: operations["setUserRole"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/role-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List a user's role assignments
+         * @description The user's role assignments with their scopes (IAM-063). Effective permissions are the union over the assignments, each limited to its own scope.
+         */
+        get: operations["listRoleAssignments"];
+        put?: never;
+        /**
+         * Assign a role within a scope
+         * @description Adds a `manual` assignment. Only an Owner may assign Owner or Admin or change an Owner (IAM-073). Owner assignments are always unscoped. Including adult content is an explicit opt-in recorded as `scope.adult_granted` (IAM-066). An identical assignment returns 409 `conflict`; an unknown library group returns 422. For a service account, the caller must hold each of the account's permissions within the whole scope of the assignment (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction (IAM-016). The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
+         */
+        post: operations["createRoleAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/role-assignments/{assignmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a role assignment
+         * @description Removes a `manual` assignment and records `role.unassigned`. Removing the last Owner assignment returns 409 `last_owner`; a human user keeps at least one assignment (disable the user instead), while a service account may lose its last one and is then authorised for nothing. Only an Owner may remove Owner or Admin assignments or change an Owner (IAM-073). Bumps `principal_version` like adding one; sessions and API keys stay valid with the remaining rights.
+         */
+        delete: operations["deleteRoleAssignment"];
         options?: never;
         head?: never;
         patch?: never;
@@ -705,6 +754,57 @@ export interface paths {
          * @description A referenced root returns 409 with code `root_folder_in_use`. The marker stays on disk.
          */
         delete: operations["deleteRootFolder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List library groups
+         * @description Named sets of root folders used to scope role assignments (IAM-063).
+         */
+        get: operations["listLibraryGroups"];
+        put?: never;
+        /**
+         * Create a library group
+         * @description Names are unique after Unicode NFKC case folding; a taken name returns 409 `conflict`.
+         */
+        post: operations["createLibraryGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a library group */
+        get: operations["getLibraryGroup"];
+        /**
+         * Rename a library group or change its root folders
+         * @description Changes take effect for every assignment scoped to the group from the next request.
+         */
+        put: operations["replaceLibraryGroup"];
+        post?: never;
+        /**
+         * Delete a library group
+         * @description A group named by a role assignment returns 409 `conflict`; remove or change those assignments first, so no assignment silently widens to every group.
+         */
+        delete: operations["deleteLibraryGroup"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1027,6 +1127,8 @@ export interface components {
             /** @enum {string} */
             kind: "human" | "service";
             role: components["schemas"]["Role"];
+            /** @description The user's role assignments; `role` is the highest of their roles. */
+            assignments: components["schemas"]["RoleAssignment"][];
             disabled: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -1049,6 +1151,61 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        /**
+         * @description A media kind of an assignment scope (IAM-065). Adult content is opted into with `adult`, not listed here (IAM-066).
+         * @enum {string}
+         */
+        ScopeKind: "movie" | "music" | "book" | "comic";
+        RoleAssignmentInput: {
+            role: components["schemas"]["Role"];
+            /** @description Media kinds in scope. Empty or absent means every kind except adult. */
+            kinds?: components["schemas"]["ScopeKind"][];
+            /** @description Include adult content (IAM-066). Owner assignments always include it. */
+            adult?: boolean;
+            /** @description Library groups in scope. Empty or absent means every group. */
+            libraryGroupIds?: string[];
+            /**
+             * @description For requests and issues, whether only the user's own rows are in scope. Absent means any.
+             * @enum {string}
+             */
+            ownership?: "own" | "any";
+        };
+        RoleAssignment: {
+            id: string;
+            role: components["schemas"]["Role"];
+            /** @enum {string} */
+            source: "manual" | "oidc_group" | "forward_auth_group" | "media_server_default";
+            /** @description Media kinds in scope; empty means every kind except adult. */
+            kinds: components["schemas"]["ScopeKind"][];
+            adult: boolean;
+            /** @description Library groups in scope; empty means every group. */
+            libraryGroupIds: string[];
+            /** @enum {string|null} */
+            ownership: "own" | "any" | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RoleAssignments: {
+            items: components["schemas"]["RoleAssignment"][];
+        };
+        LibraryGroupInput: {
+            name: string;
+            rootFolderIds: string[];
+        };
+        LibraryGroup: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            rootFolderIds: string[];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LibraryGroups: {
+            items: components["schemas"]["LibraryGroup"][];
+        };
         UserSummary: {
             /** Format: uuid */
             id: string;
@@ -1059,6 +1216,8 @@ export interface components {
         };
         Principal: {
             user: components["schemas"]["UserSummary"];
+            /** @description The caller's role assignments and their scopes (IAM-063). */
+            assignments: components["schemas"]["RoleAssignment"][];
             /** @enum {string} */
             credentialKind: "session" | "api_key";
             /** @description Effective permission grants; `*` grants everything. */
@@ -1294,7 +1453,7 @@ export interface components {
             retryAt?: string;
             count: number;
         };
-        /** @description The user's `principal_version` changed (roles, credentials, password or disabled state; IAM-016). Carries ids and versions only. A client whose user matches refetches `GET /api/v1/auth/me`, and returns to sign-in on 401. The server closes that principal's streams shortly afterwards. */
+        /** @description The user's `principal_version` changed (roles, credentials, password or disabled state; IAM-016). Carries ids and versions only. A client whose user matches refetches `GET /api/v1/auth/me`, and returns to sign-in on 401. The server closes that principal's streams shortly afterwards. After a role or assignment change the credential stays valid, so the refetch returns the new permissions. */
         PrincipalChangedEvent: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2178,6 +2337,78 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listRoleAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user's assignments, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAssignments"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRoleAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description The new assignment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteRoleAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listAuditEvents: {
         parameters: {
             query?: {
@@ -2681,6 +2912,130 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Deleted root folder. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listLibraryGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Library groups ordered by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryGroups"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createLibraryGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryGroupInput"];
+            };
+        };
+        responses: {
+            /** @description Created library group. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryGroup"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getLibraryGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The library group. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryGroup"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceLibraryGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryGroupInput"];
+            };
+        };
+        responses: {
+            /** @description Updated library group. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryGroup"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteLibraryGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted library group. */
             204: {
                 headers: {
                     [name: string]: unknown;

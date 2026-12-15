@@ -213,6 +213,30 @@ func (f ItemFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ItemMutation", m)
 }
 
+// The LibraryGroupFunc type is an adapter to allow the use of ordinary
+// function as LibraryGroup mutator.
+type LibraryGroupFunc func(context.Context, *ent.LibraryGroupMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LibraryGroupFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LibraryGroupMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LibraryGroupMutation", m)
+}
+
+// The LibraryGroupMemberFunc type is an adapter to allow the use of ordinary
+// function as LibraryGroupMember mutator.
+type LibraryGroupMemberFunc func(context.Context, *ent.LibraryGroupMemberMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LibraryGroupMemberFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LibraryGroupMemberMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LibraryGroupMemberMutation", m)
+}
+
 // The LoginChallengeFunc type is an adapter to allow the use of ordinary
 // function as LoginChallenge mutator.
 type LoginChallengeFunc func(context.Context, *ent.LoginChallengeMutation) (ent.Value, error)
@@ -295,6 +319,18 @@ func (f OperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OperationMutation", m)
+}
+
+// The RoleAssignmentFunc type is an adapter to allow the use of ordinary
+// function as RoleAssignment mutator.
+type RoleAssignmentFunc func(context.Context, *ent.RoleAssignmentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RoleAssignmentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RoleAssignmentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RoleAssignmentMutation", m)
 }
 
 // The RootFolderFunc type is an adapter to allow the use of ordinary

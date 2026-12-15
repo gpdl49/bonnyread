@@ -14,6 +14,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -93,7 +94,10 @@ func (app *App) authenticateAPIKey(ctx context.Context, value string) (httpapi.P
 			return httpapi.Principal{}, err
 		}
 	}
-	principal := principalFor(owner, httpapi.CredentialAPIKey, key.ID)
+	principal, err := app.principalFor(ctx, owner, httpapi.CredentialAPIKey, key.ID)
+	if err != nil {
+		return httpapi.Principal{}, err
+	}
 	principal.Cap = append([]string{}, key.Permissions...)
 	return principal, nil
 }
@@ -123,6 +127,11 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 			return gen.ApiKeyCreated{}, problem(422, "validation_failed", "A key cannot grant "+perm+", which you do not hold.")
 		}
 	}
+	// A new service account starts with no role assignment and so no scope
+	// (IAM-071 "Default scope: none"): its key can do nothing until someone
+	// with user:update assigns it a scope, which must lie within their own
+	// (IAM-074, CreateRoleAssignment). A key of the caller's own resolves
+	// through the caller's scoped assignments.
 	service := input.ServiceAccount != nil && *input.ServiceAccount
 	never := input.NeverExpires != nil && *input.NeverExpires
 	now := time.Now().UTC()
@@ -189,7 +198,8 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 }
 
 // createServiceAccount adds a service user named after the key (IAM-010,
-// IAM-074) and records `user.created`.
+// IAM-074) and records `user.created`. It has no role assignment, so it is
+// authorised for nothing until one is added (IAM-071 "Default scope").
 func createServiceAccount(ctx context.Context, client *ent.Client, log *auditLog, creator *ent.User, name string, permissions []string) (*ent.User, error) {
 	folded := foldUsername(name)
 	taken, err := client.User.Query().Where(user.UsernameFoldedEQ(folded)).Exist(ctx)
@@ -210,7 +220,7 @@ func createServiceAccount(ctx context.Context, client *ent.Client, log *auditLog
 	}
 	record := userTarget(account)
 	record.action, record.outcome = "user.created", auditevent.OutcomeOk
-	record.diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions}}
+	record.diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions, "assignments": []any{}}}
 	return account, log.record(record)
 }
 
@@ -331,4 +341,34 @@ func userSummary(u *ent.User) (gen.UserSummary, error) {
 		return gen.UserSummary{}, err
 	}
 	return gen.UserSummary{Id: openapi_types.UUID(id), Username: u.Username, Kind: gen.UserSummaryKind(u.Kind), Role: gen.Role(u.Role)}, nil
+}
+
+// expiringServiceKeys lists unrevoked API keys of service accounts that
+// expire before the given time, for the IAM-053 health check.
+func (app *App) expiringServiceKeys(ctx context.Context, before time.Time) ([]health.ExpiringCredential, error) {
+	keys, err := app.store.Catalog.APIKey.Query().
+		Where(apikey.RevokedAtIsNil(), apikey.ExpiresAtNotNil(), apikey.ExpiresAtLT(before.UTC())).
+		Order(ent.Asc(apikey.FieldExpiresAt), ent.Asc(apikey.FieldID)).All(ctx)
+	if err != nil || len(keys) == 0 {
+		return nil, err
+	}
+	ids := make([]string, 0, len(keys))
+	for _, key := range keys {
+		ids = append(ids, key.UserID)
+	}
+	accounts, err := app.store.Catalog.User.Query().Where(user.IDIn(ids...), user.KindEQ(user.KindService)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	owners := make(map[string]string, len(accounts))
+	for _, account := range accounts {
+		owners[account.ID] = account.Username
+	}
+	var out []health.ExpiringCredential
+	for _, key := range keys {
+		if owner, ok := owners[key.UserID]; ok {
+			out = append(out, health.ExpiringCredential{ID: key.ID, Name: key.Name, Owner: owner, ExpiresAt: key.ExpiresAt.UTC()})
+		}
+	}
+	return out, nil
 }

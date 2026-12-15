@@ -20,6 +20,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
+	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -27,6 +29,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
@@ -462,6 +465,72 @@ func init() {
 	itemDescRuntimeMin := itemFields[8].Descriptor()
 	// item.RuntimeMinValidator is a validator for the "runtime_min" field. It is called by the builders before save.
 	item.RuntimeMinValidator = itemDescRuntimeMin.Validators[0].(func(int) error)
+	librarygroupFields := schema.LibraryGroup{}.Fields()
+	_ = librarygroupFields
+	// librarygroupDescName is the schema descriptor for name field.
+	librarygroupDescName := librarygroupFields[1].Descriptor()
+	// librarygroup.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	librarygroup.NameValidator = func() func(string) error {
+		validators := librarygroupDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// librarygroupDescNameFolded is the schema descriptor for name_folded field.
+	librarygroupDescNameFolded := librarygroupFields[2].Descriptor()
+	// librarygroup.NameFoldedValidator is a validator for the "name_folded" field. It is called by the builders before save.
+	librarygroup.NameFoldedValidator = func() func(string) error {
+		validators := librarygroupDescNameFolded.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name_folded string) error {
+			for _, fn := range fns {
+				if err := fn(name_folded); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// librarygroupDescVersion is the schema descriptor for version field.
+	librarygroupDescVersion := librarygroupFields[3].Descriptor()
+	// librarygroup.DefaultVersion holds the default value on creation for the version field.
+	librarygroup.DefaultVersion = librarygroupDescVersion.Default.(int)
+	// librarygroup.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	librarygroup.VersionValidator = librarygroupDescVersion.Validators[0].(func(int) error)
+	// librarygroupDescCreatedAt is the schema descriptor for created_at field.
+	librarygroupDescCreatedAt := librarygroupFields[4].Descriptor()
+	// librarygroup.DefaultCreatedAt holds the default value on creation for the created_at field.
+	librarygroup.DefaultCreatedAt = librarygroupDescCreatedAt.Default.(func() time.Time)
+	// librarygroupDescUpdatedAt is the schema descriptor for updated_at field.
+	librarygroupDescUpdatedAt := librarygroupFields[5].Descriptor()
+	// librarygroup.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	librarygroup.DefaultUpdatedAt = librarygroupDescUpdatedAt.Default.(func() time.Time)
+	// librarygroupDescID is the schema descriptor for id field.
+	librarygroupDescID := librarygroupFields[0].Descriptor()
+	// librarygroup.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	librarygroup.IDValidator = librarygroupDescID.Validators[0].(func(string) error)
+	librarygroupmemberFields := schema.LibraryGroupMember{}.Fields()
+	_ = librarygroupmemberFields
+	// librarygroupmemberDescLibraryGroupID is the schema descriptor for library_group_id field.
+	librarygroupmemberDescLibraryGroupID := librarygroupmemberFields[0].Descriptor()
+	// librarygroupmember.LibraryGroupIDValidator is a validator for the "library_group_id" field. It is called by the builders before save.
+	librarygroupmember.LibraryGroupIDValidator = librarygroupmemberDescLibraryGroupID.Validators[0].(func(string) error)
+	// librarygroupmemberDescRootFolderID is the schema descriptor for root_folder_id field.
+	librarygroupmemberDescRootFolderID := librarygroupmemberFields[1].Descriptor()
+	// librarygroupmember.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
+	librarygroupmember.RootFolderIDValidator = librarygroupmemberDescRootFolderID.Validators[0].(func(string) error)
 	loginchallengeFields := schema.LoginChallenge{}.Fields()
 	_ = loginchallengeFields
 	// loginchallengeDescUserID is the schema descriptor for user_id field.
@@ -626,6 +695,20 @@ func init() {
 			return nil
 		}
 	}()
+	roleassignmentFields := schema.RoleAssignment{}.Fields()
+	_ = roleassignmentFields
+	// roleassignmentDescUserID is the schema descriptor for user_id field.
+	roleassignmentDescUserID := roleassignmentFields[0].Descriptor()
+	// roleassignment.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	roleassignment.UserIDValidator = roleassignmentDescUserID.Validators[0].(func(string) error)
+	// roleassignmentDescAdult is the schema descriptor for adult field.
+	roleassignmentDescAdult := roleassignmentFields[4].Descriptor()
+	// roleassignment.DefaultAdult holds the default value on creation for the adult field.
+	roleassignment.DefaultAdult = roleassignmentDescAdult.Default.(bool)
+	// roleassignmentDescCreatedAt is the schema descriptor for created_at field.
+	roleassignmentDescCreatedAt := roleassignmentFields[8].Descriptor()
+	// roleassignment.DefaultCreatedAt holds the default value on creation for the created_at field.
+	roleassignment.DefaultCreatedAt = roleassignmentDescCreatedAt.Default.(func() time.Time)
 	rootfolderFields := schema.RootFolder{}.Fields()
 	_ = rootfolderFields
 	// rootfolderDescPath is the schema descriptor for path field.

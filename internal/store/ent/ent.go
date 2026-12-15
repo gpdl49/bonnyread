@@ -29,6 +29,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
+	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -36,6 +38,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
@@ -126,6 +129,8 @@ func checkColumn(t, c string) error {
 			indexerstate.Table:             indexerstate.ValidColumn,
 			indexerusage.Table:             indexerusage.ValidColumn,
 			item.Table:                     item.ValidColumn,
+			librarygroup.Table:             librarygroup.ValidColumn,
+			librarygroupmember.Table:       librarygroupmember.ValidColumn,
 			loginchallenge.Table:           loginchallenge.ValidColumn,
 			loginthrottle.Table:            loginthrottle.ValidColumn,
 			mediafile.Table:                mediafile.ValidColumn,
@@ -133,6 +138,7 @@ func checkColumn(t, c string) error {
 			namingassignment.Table:         namingassignment.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
 			operation.Table:                operation.ValidColumn,
+			roleassignment.Table:           roleassignment.ValidColumn,
 			rootfolder.Table:               rootfolder.ValidColumn,
 			rootfolderbootstrap.Table:      rootfolderbootstrap.ValidColumn,
 			search.Table:                   search.ValidColumn,

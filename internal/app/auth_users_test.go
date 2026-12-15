@@ -479,18 +479,30 @@ func TestPrincipalChangedClosesStreams(t *testing.T) {
 	owner := h.login()
 	id := h.createUser(owner, "streamer", "viewer")
 	member := h.loginAs("streamer")
-	server := httptest.NewServer(h.handler)
-	defer server.Close()
+	lines := openEventStream(t, h.handler, member)
+	started := time.Now()
+	h.expect(h.send("POST", "/api/v1/users/"+id+"/disable", "", cookieCredential(owner)), 200, "")
+	expectStreamClosedByPrincipalChanged(t, lines, id, started)
+}
+
+// openEventStream opens /api/v1/events with the session cookie on a real
+// server and returns its lines once the opening frame has arrived, so the
+// stream's cursor predates any later change. The channel closes when the
+// stream ends.
+func openEventStream(t *testing.T, handler http.Handler, cookie *http.Cookie) <-chan string {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
 	request, err := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/api/v1/events", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request.AddCookie(member)
+	request.AddCookie(cookie)
 	response, err := server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	t.Cleanup(func() { response.Body.Close() })
 	if response.StatusCode != 200 {
 		t.Fatalf("stream status %d", response.StatusCode)
 	}
@@ -502,12 +514,16 @@ func TestPrincipalChangedClosesStreams(t *testing.T) {
 			lines <- scanner.Text()
 		}
 	}()
-	// Wait for the opening frame, so the stream's cursor predates the change.
 	if line := <-lines; !strings.HasPrefix(line, "retry:") {
 		t.Fatalf("first line %q", line)
 	}
-	started := time.Now()
-	h.expect(h.send("POST", "/api/v1/users/"+id+"/disable", "", cookieCredential(owner)), 200, "")
+	return lines
+}
+
+// expectStreamClosedByPrincipalChanged waits for the stream to deliver
+// `principal.changed` for user id and end within 5 seconds of started.
+func expectStreamClosedByPrincipalChanged(t *testing.T, lines <-chan string, id string, started time.Time) {
+	t.Helper()
 	var got []string
 	timeout := time.After(10 * time.Second)
 	for {

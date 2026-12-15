@@ -48,6 +48,10 @@ type Tx struct {
 	IndexerUsage *IndexerUsageClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
+	// LibraryGroup is the client for interacting with the LibraryGroup builders.
+	LibraryGroup *LibraryGroupClient
+	// LibraryGroupMember is the client for interacting with the LibraryGroupMember builders.
+	LibraryGroupMember *LibraryGroupMemberClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
@@ -62,6 +66,8 @@ type Tx struct {
 	NamingScheme *NamingSchemeClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// RoleAssignment is the client for interacting with the RoleAssignment builders.
+	RoleAssignment *RoleAssignmentClient
 	// RootFolder is the client for interacting with the RootFolder builders.
 	RootFolder *RootFolderClient
 	// RootFolderBootstrap is the client for interacting with the RootFolderBootstrap builders.
@@ -236,6 +242,8 @@ func (tx *Tx) init() {
 	tx.IndexerState = NewIndexerStateClient(tx.config)
 	tx.IndexerUsage = NewIndexerUsageClient(tx.config)
 	tx.Item = NewItemClient(tx.config)
+	tx.LibraryGroup = NewLibraryGroupClient(tx.config)
+	tx.LibraryGroupMember = NewLibraryGroupMemberClient(tx.config)
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)
@@ -243,6 +251,7 @@ func (tx *Tx) init() {
 	tx.NamingAssignment = NewNamingAssignmentClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
+	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
 	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
 	tx.Search = NewSearchClient(tx.config)

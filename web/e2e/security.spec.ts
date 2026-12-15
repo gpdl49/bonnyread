@@ -180,11 +180,14 @@ test('API keys are shown once, work only as headers and stop working when revoke
     return { field, secret };
   }
 
-  // IAM-074 preset: a metrics service account.
+  // IAM-074 preset: a metrics service account. It starts with no scope (IAM-071).
   const metrics = await create('Metrics scraper', async () => {
     await security.getByLabel('Preset').selectOption('metrics');
     await expect(security.getByLabel('Service account')).toBeChecked();
+    await expect(security.getByText('The account starts with no scope: the key can do nothing until a Service account assignment is added under Users.')).toBeVisible();
   });
+  await expect(security.getByTestId('service-account-scope')).toHaveText(
+    'The service account Metrics scraper has no scope yet, so this key can do nothing. Give it a Service account assignment under Users, Assignments.');
   await expectAccessible(page, 'new API key');
   await security.getByRole('button', { name: 'Done' }).click();
   await expect(metrics.field).toHaveCount(0);
@@ -222,7 +225,24 @@ test('API keys are shown once, work only as headers and stop working when revoke
   }
   const metricsMe = await request.get('/api/v1/auth/me', { headers: { 'X-Api-Key': metrics.secret } });
   expect(metricsMe.status()).toBe(200);
-  expect(await metricsMe.json()).toMatchObject({ user: { kind: 'service' }, credentialKind: 'api_key' });
+  expect(await metricsMe.json()).toMatchObject({ user: { kind: 'service' }, credentialKind: 'api_key', permissions: [], assignments: [] });
+  expect((await request.get('/metrics', { headers: { 'X-Api-Key': metrics.secret } })).status()).toBe(403);
+
+  // The Users panel shows the account without scope; the Owner gives it a Service assignment.
+  const users = page.getByRole('region', { name: 'Users' });
+  const serviceRow = users.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Metrics scraper', exact: true }) });
+  await expect(serviceRow.getByText('No scope: no access')).toBeVisible();
+  await serviceRow.getByRole('button', { name: 'Assignments for Metrics scraper', exact: true }).click();
+  await expect(users.getByText('No assignments: Metrics scraper has no scope, so its API keys can do nothing until you add one.')).toBeVisible();
+  const assign = users.getByRole('form', { name: 'Add an assignment' });
+  await expect(assign.getByLabel('Role', { exact: true }).locator('option')).toHaveText(['Service account']);
+  await assign.getByRole('button', { name: 'Add assignment' }).click();
+  await expect(users.getByRole('status')).toContainText('Added a Service account assignment for Metrics scraper.');
+  await expect(serviceRow.getByRole('listitem')).toHaveText(['Service account · All media kinds · All library groups']);
+  const assignedMe = await request.get('/api/v1/auth/me', { headers: { 'X-Api-Key': metrics.secret } });
+  expect(await assignedMe.json()).toMatchObject({ permissions: ['metrics:read'] });
+  expect((await request.get('/metrics', { headers: { 'X-Api-Key': metrics.secret } })).status()).toBe(200);
+  await users.getByRole('button', { name: 'Close assignments for Metrics scraper', exact: true }).click();
   const query = await request.get(`/api/v1/auth/me?apikey=${encodeURIComponent(reader.secret)}`);
   expect(query.status()).toBe(400);
   expect((await query.json()).code).toBe('query_credential_rejected');

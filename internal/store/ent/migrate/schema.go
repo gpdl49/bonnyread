@@ -643,6 +643,59 @@ var (
 			},
 		},
 	}
+	// LibraryGroupsColumns holds the columns for the "library_groups" table.
+	LibraryGroupsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Size: 128},
+		{Name: "name_folded", Type: field.TypeString, Unique: true, Size: 256},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// LibraryGroupsTable holds the schema information for the "library_groups" table.
+	LibraryGroupsTable = &schema.Table{
+		Name:       "library_groups",
+		Columns:    LibraryGroupsColumns,
+		PrimaryKey: []*schema.Column{LibraryGroupsColumns[0]},
+	}
+	// LibraryGroupMembersColumns holds the columns for the "library_group_members" table.
+	LibraryGroupMembersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "library_group_id", Type: field.TypeString},
+		{Name: "root_folder_id", Type: field.TypeString},
+	}
+	// LibraryGroupMembersTable holds the schema information for the "library_group_members" table.
+	LibraryGroupMembersTable = &schema.Table{
+		Name:       "library_group_members",
+		Columns:    LibraryGroupMembersColumns,
+		PrimaryKey: []*schema.Column{LibraryGroupMembersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "library_group_members_library_groups_library_group",
+				Columns:    []*schema.Column{LibraryGroupMembersColumns[1]},
+				RefColumns: []*schema.Column{LibraryGroupsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "library_group_members_root_folders_root_folder",
+				Columns:    []*schema.Column{LibraryGroupMembersColumns[2]},
+				RefColumns: []*schema.Column{RootFoldersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "librarygroupmember_library_group_id_root_folder_id",
+				Unique:  true,
+				Columns: []*schema.Column{LibraryGroupMembersColumns[1], LibraryGroupMembersColumns[2]},
+			},
+			{
+				Name:    "librarygroupmember_root_folder_id",
+				Unique:  false,
+				Columns: []*schema.Column{LibraryGroupMembersColumns[2]},
+			},
+		},
+	}
 	// LoginChallengesColumns holds the columns for the "login_challenges" table.
 	LoginChallengesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -801,6 +854,32 @@ var (
 		Name:       "operations",
 		Columns:    OperationsColumns,
 		PrimaryKey: []*schema.Column{OperationsColumns[0]},
+	}
+	// RoleAssignmentsColumns holds the columns for the "role_assignments" table.
+	RoleAssignmentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "role", Type: field.TypeEnum, Enums: []string{"owner", "admin", "manager", "member", "requester", "viewer", "service"}},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"manual", "oidc_group", "forward_auth_group", "media_server_default"}},
+		{Name: "kinds", Type: field.TypeJSON, Nullable: true},
+		{Name: "adult", Type: field.TypeBool, Default: false},
+		{Name: "library_groups", Type: field.TypeJSON, Nullable: true},
+		{Name: "ownership", Type: field.TypeEnum, Nullable: true, Enums: []string{"own", "any"}},
+		{Name: "created_by", Type: field.TypeString, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// RoleAssignmentsTable holds the schema information for the "role_assignments" table.
+	RoleAssignmentsTable = &schema.Table{
+		Name:       "role_assignments",
+		Columns:    RoleAssignmentsColumns,
+		PrimaryKey: []*schema.Column{RoleAssignmentsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "roleassignment_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{RoleAssignmentsColumns[1]},
+			},
+		},
 	}
 	// RootFoldersColumns holds the columns for the "root_folders" table.
 	RootFoldersColumns = []*schema.Column{
@@ -1171,6 +1250,8 @@ var (
 		IndexerStatesTable,
 		IndexerUsagesTable,
 		ItemsTable,
+		LibraryGroupsTable,
+		LibraryGroupMembersTable,
 		LoginChallengesTable,
 		LoginThrottlesTable,
 		MediaFilesTable,
@@ -1178,6 +1259,7 @@ var (
 		NamingAssignmentsTable,
 		NamingSchemesTable,
 		OperationsTable,
+		RoleAssignmentsTable,
 		RootFoldersTable,
 		RootFolderBootstrapsTable,
 		SearchesTable,
@@ -1232,6 +1314,8 @@ func init() {
 	ItemsTable.Annotation.Checks = map[string]string{
 		"item_container_by_kind": "((kind IN ('movie', 'adult_movie') AND container_id IS NULL) OR (kind NOT IN ('movie', 'adult_movie') AND container_id IS NOT NULL))",
 	}
+	LibraryGroupMembersTable.ForeignKeys[0].RefTable = LibraryGroupsTable
+	LibraryGroupMembersTable.ForeignKeys[1].RefTable = RootFoldersTable
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable
 	SeriesInfosTable.ForeignKeys[0].RefTable = EntitiesTable
 	TitlesTable.ForeignKeys[0].RefTable = EntitiesTable

@@ -192,6 +192,16 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 				if json.Unmarshal(event.Data, &target) != nil || target.UserID != info.principal.UserID {
 					continue
 				}
+			} else if scoped, ok := s.backend.(EventScope); ok {
+				// Events about rows outside the principal's scope are not
+				// delivered (IAM-064).
+				visible, err := scoped.EventVisible(s.ctx, info.principal, event)
+				if err != nil {
+					return nil
+				}
+				if !visible {
+					continue
+				}
 			}
 			if event.Type == "search.indexer_completed" {
 				var body map[string]json.RawMessage

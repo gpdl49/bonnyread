@@ -25,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
@@ -215,6 +216,10 @@ func (h *identityHarness) addUser(name string, role user.Role) *ent.User {
 	u, err := h.core.store.Catalog.User.Create().SetID(uuid.Must(uuid.NewV7()).String()).SetKind(user.KindHuman).
 		SetUsername(name).SetUsernameFolded(foldUsername(name)).SetRole(role).SetPasswordHash(phc).Save(h.t.Context())
 	if err != nil {
+		h.t.Fatal(err)
+	}
+	if err := h.core.store.Catalog.RoleAssignment.Create().SetUserID(u.ID).SetRole(roleassignment.Role(role)).
+		SetSource(roleassignment.SourceManual).SetAdult(role == user.RoleOwner).Exec(h.t.Context()); err != nil {
 		h.t.Fatal(err)
 	}
 	return u
@@ -462,33 +467,61 @@ func TestAPIKeysAreHashedShownOnceScopedAndRevocable(t *testing.T) {
 	// Metrics scraper preset: a service account with metrics:read and no expiry.
 	w = h.send("POST", "/api/v1/api-keys", `{"name":"prometheus","preset":"metrics","serviceAccount":true,"neverExpires":true}`, cookieCredential(session))
 	h.expect(w, 201, "")
-	metrics := decode[struct {
+	type serviceKey struct {
 		Secret string
 		ApiKey struct {
 			Permissions []string
 			ExpiresAt   *time.Time
-			Owner       struct{ Kind, Role, Username string }
+			Owner       struct{ Id, Kind, Role, Username string }
 		}
-	}](t, w)
+	}
+	metrics := decode[serviceKey](t, w)
 	if metrics.ApiKey.Owner.Kind != "service" || metrics.ApiKey.Owner.Role != "service" || metrics.ApiKey.ExpiresAt != nil ||
 		strings.Join(metrics.ApiKey.Permissions, ",") != "metrics:read" {
 		t.Fatalf("metrics preset key %+v", metrics.ApiKey)
 	}
-	me := decode[struct {
+	type keyPrincipal struct {
 		CredentialKind string
 		Permissions    []string
+		Assignments    []struct{ Role string }
 		User           struct{ Kind string }
-	}](t, h.send("GET", "/api/v1/auth/me", "", keyCredential("Authorization", "Bearer "+metrics.Secret)))
-	if me.CredentialKind != "api_key" || me.User.Kind != "service" || strings.Join(me.Permissions, ",") != "metrics:read" {
-		t.Fatalf("metrics principal %+v", me)
 	}
+	whoami := func(secret string) keyPrincipal {
+		t.Helper()
+		w := h.send("GET", "/api/v1/auth/me", "", keyCredential("Authorization", "Bearer "+secret))
+		h.expect(w, 200, "")
+		return decode[keyPrincipal](t, w)
+	}
+	// A new service account has no assignment, so no scope (IAM-071): its
+	// key authenticates but is authorised for nothing until one is added.
+	me := whoami(metrics.Secret)
+	if me.CredentialKind != "api_key" || me.User.Kind != "service" || len(me.Permissions) != 0 || len(me.Assignments) != 0 {
+		t.Fatalf("unassigned metrics principal %+v", me)
+	}
+	h.expect(h.send("GET", "/metrics", "", keyCredential("X-Api-Key", metrics.Secret)), 403, "forbidden")
+	userRows := h.audit("user.created")
+	if after, _ := userRows[len(userRows)-1].Diff["after"].(map[string]any); after["kind"] != "service" || len(after["assignments"].([]any)) != 0 {
+		t.Fatalf("service user.created diff %v", userRows[len(userRows)-1].Diff)
+	}
+	if rows := h.audit("role.assigned"); len(rows) != 0 {
+		t.Fatalf("service account creation recorded role.assigned: %+v", rows)
+	}
+	h.expect(h.send("POST", "/api/v1/users/"+metrics.ApiKey.Owner.Id+"/role-assignments", `{"role":"service"}`, cookieCredential(session)), 201, "")
+	me = whoami(metrics.Secret)
+	if strings.Join(me.Permissions, ",") != "metrics:read" || len(me.Assignments) != 1 || me.Assignments[0].Role != "service" {
+		t.Fatalf("assigned metrics principal %+v", me)
+	}
+	h.expect(h.send("GET", "/metrics", "", keyCredential("X-Api-Key", metrics.Secret)), 200, "")
 	h.expect(h.send("GET", "/api/v1/items", "", keyCredential("X-Api-Key", metrics.Secret)), 403, "forbidden")
 	// Service accounts cannot sign in interactively.
 	h.expect(h.send("POST", "/api/v1/auth/login", loginBody("prometheus", ""+identityPassword), credential{}), 401, "invalid_credentials")
 	// Automation preset.
 	w = h.send("POST", "/api/v1/api-keys", `{"name":"automation","preset":"automation","serviceAccount":true}`, cookieCredential(session))
 	h.expect(w, 201, "")
-	automation := decode[struct{ Secret string }](t, w).Secret
+	auto := decode[serviceKey](t, w)
+	automation := auto.Secret
+	h.expect(h.send("GET", "/api/v1/items", "", keyCredential("X-Api-Key", automation)), 403, "forbidden")
+	h.expect(h.send("POST", "/api/v1/users/"+auto.ApiKey.Owner.Id+"/role-assignments", `{"role":"service"}`, cookieCredential(session)), 201, "")
 	h.expect(h.send("GET", "/api/v1/items", "", keyCredential("X-Api-Key", automation)), 200, "")
 	h.expect(h.send("GET", "/api/v1/naming/schemes", "", keyCredential("X-Api-Key", automation)), 403, "forbidden")
 }
@@ -517,7 +550,10 @@ func TestAPIKeyPermissionsAreASubsetOfTheCreator(t *testing.T) {
 	}
 }
 
-func TestPrincipalVersionBumpInvalidatesSessionsAndKeys(t *testing.T) {
+// TestRoleChangeKeepsCredentialsWithNewRights: a role change bumps
+// principal_version but, per F2 step 5, the user's sessions and keys keep
+// working with the new rights from their next request.
+func TestRoleChangeKeepsCredentialsWithNewRights(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	owner := h.login()
 	admin := h.addUser("admin", user.RoleAdmin)
@@ -538,7 +574,7 @@ func TestPrincipalVersionBumpInvalidatesSessionsAndKeys(t *testing.T) {
 	h.expect(h.send("PUT", "/api/v1/users/"+admin.ID+"/role", `{"role":"service"}`, cookieCredential(owner)), 422, "validation_failed")
 
 	// Demoting the Admin bumps its principal_version in the same transaction
-	// as the change and its audit row; its session and key stop working.
+	// as the change and its audit row.
 	w = h.send("PUT", "/api/v1/users/"+admin.ID+"/role", `{"role":"viewer"}`, cookieCredential(owner))
 	h.expect(w, 200, "")
 	updated, err := h.core.store.Catalog.User.Get(t.Context(), admin.ID)
@@ -552,9 +588,11 @@ func TestPrincipalVersionBumpInvalidatesSessionsAndKeys(t *testing.T) {
 	if len(rows) != 1 || rows[0].TargetID != admin.ID || rows[0].Diff["before"].(map[string]any)["role"] != "admin" {
 		t.Fatalf("role audit rows %+v", rows)
 	}
-	h.expect(h.send("GET", "/api/v1/items", "", cookieCredential(adminSession)), 401, "credential_revoked")
-	h.expect(h.send("GET", "/api/v1/items", "", keyCredential("X-Api-Key", adminKey)), 401, "credential_revoked")
-	// A fresh session gets the new rights.
+	// The existing session and key keep working, with the Viewer's rights.
+	h.expect(h.send("GET", "/api/v1/audit-events", "", cookieCredential(adminSession)), 403, "forbidden")
+	h.expect(h.send("GET", "/api/v1/items", "", cookieCredential(adminSession)), 200, "")
+	h.expect(h.send("GET", "/api/v1/items", "", keyCredential("X-Api-Key", adminKey)), 200, "")
+	// A fresh session gets the same rights.
 	viewer := h.loginAs("admin")
 	h.expect(h.send("GET", "/api/v1/items", "", cookieCredential(viewer)), 200, "")
 	h.expect(h.send("GET", "/api/v1/audit-events", "", cookieCredential(viewer)), 403, "forbidden")
