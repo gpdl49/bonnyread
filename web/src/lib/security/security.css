@@ -48,3 +48,14 @@
 .audit-filters label { margin-bottom: 4px; }
 .filter-actions { align-self: end; }
 .pager { display: flex; align-items: center; gap: 10px; padding: 12px 18px; }
+/* Role assignments and library groups. */
+.security fieldset { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
+.security legend { padding: 0 4px; color: #42585b; font-weight: 690; font-size: .82rem; }
+.assignment-list { margin: 0; padding-left: 1.1em; display: grid; gap: 2px; }
+.assignments { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.assignments li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: .84rem; }
+.assignments .button { min-height: 32px; padding: 5px 10px; }
+.panel-intro { margin: 0 18px 14px; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+/* Stacked checkboxes keep 24 px targets apart (WCAG 2.5.8). */
+.security fieldset .check { min-height: 28px; }
+.security fieldset .check input { width: 18px; height: 18px; }

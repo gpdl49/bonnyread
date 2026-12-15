@@ -55,3 +55,37 @@ export function isOwner(principal: Schema['Principal'] | undefined) {
 export function assignableRoles(principal: Schema['Principal'] | undefined): Role[] {
   return isOwner(principal) ? humanRoles : humanRoles.filter((role) => role !== 'owner' && role !== 'admin');
 }
+
+/** Only an Owner manages Owner and Admin assignments; the server enforces the same rule. */
+export function managesRole(principal: Schema['Principal'] | undefined, role: Role) {
+  return isOwner(principal) || (role !== 'owner' && role !== 'admin');
+}
+
+export type ScopeKind = Schema['ScopeKind'];
+
+export const scopeKinds: ScopeKind[] = ['movie', 'music', 'book', 'comic'];
+
+export const kindLabels: Record<ScopeKind, string> = { movie: 'Movies', music: 'Music', book: 'Books', comic: 'Comics' };
+
+const sourceLabels: Record<Schema['RoleAssignment']['source'], string> = {
+  manual: 'Manual',
+  oidc_group: 'From an OIDC group',
+  forward_auth_group: 'From a forward-auth group',
+  media_server_default: 'Media server default'
+};
+
+/**
+ * One line describing an assignment's role and scope. No kinds means every
+ * media kind except adult content; no library groups means every group.
+ */
+export function assignmentSummary(assignment: Schema['RoleAssignment'], groupName: (id: string) => string | undefined) {
+  const parts: string[] = [roleLabels[assignment.role]];
+  parts.push(assignment.kinds.length ? assignment.kinds.map((kind) => kindLabels[kind]).join(', ') : 'All media kinds');
+  parts.push(assignment.libraryGroupIds.length ?
+    assignment.libraryGroupIds.map((id) => groupName(id) ?? `Library group ${id.slice(0, 8)}`).join(', ') :
+    'All library groups');
+  if (assignment.adult) parts.push('Adult content');
+  if (assignment.ownership === 'own') parts.push('Own requests only');
+  if (assignment.source !== 'manual') parts.push(sourceLabels[assignment.source]);
+  return parts.join(' · ');
+}

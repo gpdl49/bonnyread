@@ -1,5 +1,5 @@
 import { APIError, createAPI, describe, read, request, type Schema } from '$lib/api';
-import { AuditLog, PasswordChange, sessionEnded, UserAdmin } from './admin.svelte';
+import { AuditLog, LibraryGroupAdmin, PasswordChange, sessionEnded, UserAdmin } from './admin.svelte';
 import { can } from './permissions';
 
 export type Proof = { code: string } | { recoveryCode: string };
@@ -170,8 +170,8 @@ export class SignIn {
 
 /**
  * The signed-in user's TOTP state, API keys and password, and, with the
- * permissions for them, user administration and the audit log. Secrets live
- * only in memory until dismissed.
+ * permissions for them, user administration, library groups and the audit
+ * log. Secrets live only in memory until dismissed.
  */
 export class Security {
   principal = $state<Schema['Principal']>();
@@ -187,6 +187,7 @@ export class Security {
   readonly password: PasswordChange;
   readonly users: UserAdmin;
   readonly audit: AuditLog;
+  readonly groups: LibraryGroupAdmin;
 
   private readonly api;
   private listing = false;
@@ -199,6 +200,7 @@ export class Security {
     };
     this.password = new PasswordChange(base, end);
     this.audit = new AuditLog(base, end);
+    this.groups = new LibraryGroupAdmin(base, end);
     this.users = new UserAdmin(base, end, (user) => {
       this.audit.reloadFirstPage();
       // A change to your own account can change your permissions.
@@ -215,6 +217,7 @@ export class Security {
     if (!(await this.run('load', () => this.refresh())) || !withKeys) return;
     if (can(this.principal, 'user:read')) void this.users.load();
     if (can(this.principal, 'audit:read')) void this.audit.first();
+    if (can(this.principal, 'media_management:read')) void this.groups.load();
   }
 
   startEnrolment() {
@@ -296,6 +299,7 @@ export class Security {
     this.password.clear();
     this.users.clear();
     this.audit.clear();
+    this.groups.clear();
   }
 
   private async refresh() {

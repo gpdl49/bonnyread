@@ -81,6 +81,8 @@ export class UserAdmin extends Task {
   confirming = $state<{ id: string; action: 'disable' | 'enable' }>();
   /** The user whose set-password form is open. */
   passwordFor = $state('');
+  /** The user whose role assignments are open. */
+  assignmentsFor = $state('');
 
   constructor(base: string, ended: () => void, private readonly changed: (user: Schema['User'] | Schema['UserSummary']) => void) {
     super(base, ended);
@@ -130,12 +132,34 @@ export class UserAdmin extends Task {
     });
   }
 
+  /** Any assignment change signs the user out of their other sessions and API keys. */
+  addAssignment(user: Schema['User'], input: Schema['RoleAssignmentInput']) {
+    return this.run(`assign:${user.id}`, async () => {
+      await read(this.api.POST('/api/v1/users/{userId}/role-assignments', {
+        params: { path: { userId: user.id } }, body: input
+      }));
+      this.notice = `Added a ${roleLabels[input.role]} assignment for ${user.username}. ${signedOut(user)}`;
+      await this.after(user);
+    });
+  }
+
+  removeAssignment(user: Schema['User'], assignment: Schema['RoleAssignment']) {
+    return this.run(`unassign:${assignment.id}`, async () => {
+      await request(this.api.DELETE('/api/v1/users/{userId}/role-assignments/{assignmentId}', {
+        params: { path: { userId: user.id, assignmentId: assignment.id } }
+      }));
+      this.notice = `Removed a ${roleLabels[assignment.role]} assignment from ${user.username}. ${signedOut(user)}`;
+      await this.after(user);
+    });
+  }
+
   override clear() {
     super.clear();
     this.items = [];
     this.loaded = false;
     this.confirming = undefined;
     this.passwordFor = '';
+    this.assignmentsFor = '';
   }
 
   private async fetch() {
@@ -146,6 +170,84 @@ export class UserAdmin extends Task {
   private async after(user: Schema['User'] | Schema['UserSummary']) {
     this.changed(user);
     await this.fetch();
+  }
+}
+
+function signedOut(user: Schema['User']) {
+  return `${user.username} must sign in again; their API keys stopped working.`;
+}
+
+const ifMatch = (group: Schema['LibraryGroup']) => ({ 'If-Match': `"${group.version}"` });
+
+/** Library groups (named sets of root folders that scope role assignments) and the root folders to choose from. */
+export class LibraryGroupAdmin extends Task {
+  items = $state<Schema['LibraryGroup'][]>([]);
+  roots = $state<Pick<Schema['RootFolderResource'], 'id' | 'path'>[]>([]);
+  loaded = $state(false);
+  /** The group whose edit form is open. */
+  editing = $state('');
+  /** The group waiting for a delete confirmation. */
+  confirming = $state('');
+
+  load() {
+    return this.run('load', () => this.fetch());
+  }
+
+  create(input: Schema['LibraryGroupInput']) {
+    return this.run('create', async () => {
+      const group = await read(this.api.POST('/api/v1/library-groups', { body: input }));
+      this.notice = `Created library group ${group.name}.`;
+      await this.fetch();
+    });
+  }
+
+  update(group: Schema['LibraryGroup'], input: Schema['LibraryGroupInput']) {
+    return this.run(`update:${group.id}`, async () => {
+      const updated = await read(this.api.PUT('/api/v1/library-groups/{groupId}', {
+        params: { path: { groupId: group.id }, header: ifMatch(group) }, body: input
+      }));
+      this.editing = '';
+      this.notice = `Saved library group ${updated.name}.`;
+      await this.fetch();
+    });
+  }
+
+  remove(group: Schema['LibraryGroup']) {
+    return this.run(`delete:${group.id}`, async () => {
+      try {
+        await request(this.api.DELETE('/api/v1/library-groups/{groupId}', {
+          params: { path: { groupId: group.id }, header: ifMatch(group) }
+        }));
+      } finally {
+        this.confirming = '';
+      }
+      if (this.editing === group.id) this.editing = '';
+      this.notice = `Deleted library group ${group.name}.`;
+      await this.fetch();
+    });
+  }
+
+  name(id: string) {
+    return this.items.find((group) => group.id === id)?.name;
+  }
+
+  override clear() {
+    super.clear();
+    this.items = [];
+    this.roots = [];
+    this.loaded = false;
+    this.editing = '';
+    this.confirming = '';
+  }
+
+  private async fetch() {
+    const [groups, roots] = await Promise.all([
+      read(this.api.GET('/api/v1/library-groups')),
+      read(this.api.GET('/api/v1/root-folders'))
+    ]);
+    this.items = groups.items;
+    this.roots = roots.roots;
+    this.loaded = true;
   }
 }
 
