@@ -118,6 +118,9 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-136 | Notification template language | Not chosen; no default |
 | OPN-137 | Unauthenticated metrics listener | None; metrics require `metrics:read` |
 | OPN-138 | Probe endpoint paths | `/livez`, `/readyz`, unauthenticated, main and admin listeners |
+| OPN-139 | Numbering used in TV file names | Canonical (TVDB default-order) numbers; no scene-numbering tokens or option |
+| OPN-140 | TV season and specials folders | Separate `SubFolder.Specials` template (default `Specials`); per-TitleSlot `season_folder` switch, default on |
+| OPN-141 | Source of the local air date | Store the source's local air date unchanged in `EpisodeInfo.air_date`; never derive it from `release_at` |
 | OPN-201 | Owner of the credential store for external services | A platform-owned `service_credential` table |
 | OPN-202 | Plug-in archive helper limits and captcha solver configuration | 50 MiB uncompressed, 1,000 entries; captcha solver as a platform entity |
 | OPN-203 | Owner and schema of the shared item history | One `History` table owned by `02-domain-model.md` |
@@ -840,6 +843,27 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DEP-012.
 - Used by: 01-architecture.md, 11-api-and-clients.md, 12-platform.md, 13-deployment.md.
+
+**OPN-139** (MUST) Numbering used in TV file names. Season, episode and absolute tokens render the canonical numbers in `EpisodeInfo` (TVDB default order, or the mapping layer's numbers in the RDM-023 fallback). XEM scene numbers and `use_scene_numbering` affect parsing and search only. A scene-numbered release is renamed to its TVDB numbers. v1 has no scene-numbering tokens and no per-scheme numbering option.
+- Question: should users be able to name files with scene numbering, which some anime and renumbered-series users want?
+- Positions: (a) canonical numbers only (proposed; Sonarr's behaviour, keeps names stable when XEM maps change); (b) a per-scheme `numbering: canonical | scene` option; (c) extra `{Scene Season}`, `{Scene Episode}` and `{Scene Absolute}` tokens, falling back to the canonical numbers where there is no mapping. Options (b) and (c) need rename plans whenever an XEM map changes and have no Sonarr golden tests.
+- Phase: P1.
+- Source: IMP-096; MET-019, MET-023; Sonarr `Organizer/FileNameBuilder.cs` at `a8a82905e7cebad06a8414d84124cd13899abb89`.
+- Used by: 02-domain-model.md, 06-import.md, 08-metadata.md.
+
+**OPN-140** (MUST) TV season and specials folders. A TV scheme has a `SubFolder.Season` template (default `Season {season}`) and a separate `SubFolder.Specials` template (default `Specials`), used for season 0. The TitleSlot setting `season_folder` (default true) turns both off, so that episode files go directly into the series folder.
+- Question: do specials get their own folder template, and where does the season-folder on/off switch live?
+- Positions: (a) separate specials template and a per-TitleSlot switch (proposed; Sonarr's `SpecialsFolderFormat` and `Series.SeasonFolder`, scoped per slot like the rest of TitleSlot); (b) one `SubFolder` template rendered with season 0 (`Season 00`), which drops a template but cannot hold the separate specials format of presets imported from Sonarr; (c) the switch as an empty sub-folder template in a per-TitleSlot scheme override, which needs no new TitleSlot field but needs a separate scheme for each flat-layout title.
+- Phase: P1.
+- Source: IMP-064, IMP-099; DOM-043; design/import.md I14.
+- Used by: 02-domain-model.md, 06-import.md.
+
+**OPN-141** (MUST) Source of the local air date. `EpisodeInfo.air_date` stores the structure authority's local first-air date unchanged (TVDB `aired`; TMDb `air_date` in the fallback). It is the date used for `{Air Date}`, the daily parse index and daily search. `Item.release_at` remains the UTC instant used for availability and scheduling.
+- Question: is a separate stored local date right, or should the local date be derived?
+- Positions: (a) store the published local date (proposed; Sonarr keeps `AirDate` and `AirDateUtc` apart, and the stored date matches what scene releases of daily shows carry); (b) store a series time zone (`SeriesInfo.air_time_zone`) and derive the local date from `release_at`, which needs a time-zone mapping that MET-014 leaves unspecified (TVDB documents air times as US Eastern for US series, otherwise the time of the country's capital or most populous city) and can be off by one around time-zone changes; (c) render the UTC date of `release_at`, which gives the wrong date for late-evening broadcasts west of UTC (rejected).
+- Phase: P1.
+- Source: IMP-098; DOM-014; MET-014; Sonarr `Tv/Episode.cs`, `MetadataSource/SkyHook/SkyHookProxy.cs`.
+- Used by: 02-domain-model.md, 03-acquisition.md, 04-evaluation.md, 06-import.md, 08-metadata.md.
 
 ### 11. Review and closure
 
