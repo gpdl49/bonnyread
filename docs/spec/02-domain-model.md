@@ -86,11 +86,11 @@ _Source: design/library.md §3.3; D10._
 
 #### TV
 
-**DOM-014** (MUST) An episode's identity **MUST** be its TVDB episode id (`ExternalID(tvdb, episode, …)`), never its numbers. `EpisodeInfo` **MUST** store the TVDB default-order season and episode number, the TVDB absolute number, the XEM scene season, episode and absolute numbers, and `unverified_scene`. An upstream renumbering **MUST** update `EpisodeInfo` in place so FileLinks and ItemSlots survive. _Source: O18; design/library.md §3.3; design/metadata-and-subtitles.md §A12._
+**DOM-014** (MUST) An episode's identity **MUST** be its TVDB episode id (`ExternalID(tvdb, episode, …)`), never its numbers. `EpisodeInfo` **MUST** store the TVDB default-order season and episode number, the TVDB absolute number, the XEM scene season, episode and absolute numbers, and `unverified_scene`. An upstream renumbering **MUST** update `EpisodeInfo` in place so FileLinks and ItemSlots survive. `EpisodeInfo` **MUST** also store `air_date`: the calendar date (no time, no zone) on which the episode first aired in its original network's local time, as the structure authority publishes it (`08-metadata.md` MET-014), or null when unknown. `air_date` **MUST** be the date used for daily-series naming (`06-import.md` IMP-098), the daily air-date index (`04-evaluation.md` EVL-018) and daily search (`03-acquisition.md` ACQ-079), and **MUST NOT** be recomputed from `Item.release_at`. File names **MUST** use the default-order numbers, never the scene numbers (`06-import.md` IMP-096). [OPN-141] _Source: O18; design/library.md §3.3; design/metadata-and-subtitles.md §A12; Sonarr `Episode.AirDate` vs `AirDateUtc`._
 
 **DOM-015** (MUST) Specials **MUST** be episodes in the season with number 0. Their placement **MUST** be stored as `aired_before_season`, `aired_before_episode` and `aired_after_season` on `EpisodeInfo`. _Source: O18._
 
-**DOM-016** (MUST) `Title.series_type` (`standard`, `daily`, `anime`) and `Title.use_scene_numbering` **MUST** be library-owned. A metadata-suggested series type **MUST** be stored in the catalog (`SeriesInfo.suggested_series_type`) and applied to the Title only on creation or user confirmation. _Source: design/metadata-and-subtitles.md §A12; design/library.md §3.9 (4)._
+**DOM-016** (MUST) `Title.series_type` (`standard`, `daily`, `anime`) and `Title.use_scene_numbering` **MUST** be library-owned. `use_scene_numbering` governs parsing and search only, never naming (`06-import.md` IMP-096) [OPN-139]. A metadata-suggested series type **MUST** be stored in the catalog (`SeriesInfo.suggested_series_type`) and applied to the Title only on creation or user confirmation. _Source: design/metadata-and-subtitles.md §A12; design/library.md §3.9 (4)._
 
 **DOM-017** (MUST) Only the TVDB default (aired) ordering **MUST** be modelled in v1. Alternate TVDB orderings (DVD, absolute-as-order) **MUST** be addable later as additive columns or rows without changing item identity. [OPN-044] _Source: design/library.md §6 Q7; Group C (Library)._
 
@@ -172,7 +172,7 @@ _Source: design/metadata-and-subtitles.md §A6; design/library.md §3.6._
 
 **DOM-042** (MUST) Deleting a SlotDefinition that has TitleSlots **MUST** be refused with `slot_in_use`. _New; protects D4 per-slot history._
 
-**DOM-043** (MUST) `TitleSlot` **MUST** be unique per `(title, slot_definition)` and **MUST** hold: root folder, folder `path` relative to that root, quality profile, optional naming scheme, `monitored` (the pause flag and the "parent monitored" gate of O1), an optional delay-profile override (`07-profiles.md` PRF-073), an optional season-pack policy override (`04-evaluation.md` EVL-071), and kind-specific settings (`minimum_availability` for movies, `accept_collected` for comics). Unset values default from the SlotDefinition. _Source: A13; design/library.md §3.2._
+**DOM-043** (MUST) `TitleSlot` **MUST** be unique per `(title, slot_definition)` and **MUST** hold: root folder, folder `path` relative to that root, quality profile, optional naming scheme, `monitored` (the pause flag and the "parent monitored" gate of O1), an optional delay-profile override (`07-profiles.md` PRF-073), an optional season-pack policy override (`04-evaluation.md` EVL-071), and kind-specific settings (`minimum_availability` for movies, `season_folder` for TV, `accept_collected` for comics). Unset values default from the SlotDefinition. `season_folder` (default `true`) says whether episode files go into the season and specials sub-folders of `06-import.md` IMP-099 or directly into the series folder. [OPN-140] _Source: A13; design/library.md §3.2; Sonarr `Series.SeasonFolder`._
 
 **DOM-044** (MUST) The effective naming scheme for a TitleSlot **MUST** resolve in this order: `TitleSlot.naming_scheme` → `SlotDefinition.default_naming_scheme` → `RootFolder.default_naming_scheme` → the kind's built-in scheme. _Source: design/import.md §3.4 ("chosen per slot, defaulting per root folder"); task scope (TitleSlot naming)._
 
@@ -464,6 +464,7 @@ check: kind IN (movie, adult_movie) OR container_id IS NOT NULL
 EpisodeInfo {  season_number, episode_number int; absolute_number int?
                scene_season, scene_episode, scene_absolute int?; unverified_scene bool
                aired_before_season, aired_before_episode, aired_after_season int?
+               air_date date?                    // local first-air date as published (DOM-014); release_at is the UTC instant
                finale enum(series, season, midseason)?
                index (season_number, episode_number); (absolute_number); (scene_season, scene_episode) }
 MovieInfo   {  in_cinemas_at, digital_at, physical_at time?; original_language string
@@ -590,6 +591,7 @@ unique partial: (entity_id) WHERE entity_id IS NOT NULL;  (item_id) WHERE item_i
 field.String("path")                               // title folder, relative to root_folder
 field.Bool("monitored").Default(true)              // pause gate (O1)
 field.Enum("minimum_availability").Values("announced","in_cinemas","released").Optional()  // movies
+field.Bool("season_folder").Optional()             // TV; unset = SlotDefinition default, else true (DOM-043, 06 IMP-099)
 field.Bool("accept_collected").Default(false)      // comics (DOM-093)
 field.JSON("pack_policy_override", PackPolicy{})?  // 04-evaluation.md EVL-071
 edge.To("delay_profile_override", DelayProfile)?   // 07-profiles.md PRF-073

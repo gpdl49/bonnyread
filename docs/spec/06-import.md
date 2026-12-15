@@ -21,6 +21,8 @@ This file specifies everything from "files are on local disk" to "organised, ide
 | Retire set | Existing files (and their extras) in a slot that a placement replaces. |
 | TokenSet | A per-kind set of naming tokens and template slots. |
 | NamingScheme | A named set of templates plus rename options, chosen per slot. |
+| Episode-number group | A span of a TV template made of a season token, an episode marker and an episode token (`S{season:00}E{episode:00}`), or a lone absolute token. Multi-episode range styles expand a group as one unit (IMP-063). |
+| Canonical numbers | An episode's season, episode and absolute numbers in the structure authority's default order (`EpisodeInfo.season_number`, `episode_number`, `absolute_number`), as opposed to XEM scene numbers. |
 | Transfer method | `rename`, `reflink`, `hardlink`, `copy`, `in_place`. |
 | Recycle bin | Where retired files go before purge. |
 
@@ -318,13 +320,48 @@ _Source: design/import.md §3.4 Rendering rules; Sonarr `a8a82905e7cebad06a8414d
 
 **IMP-062** (MUST) Colon replacement modes **MUST** be `delete`, `dash`, `space_dash`, `space_dash_space`, `smart` and `custom`. _Source: design/import.md I14._
 
-**IMP-063** (MUST) A generic range style **MUST** apply where a file links to several numbered items: TV episodes use Sonarr's `extend`, `duplicate`, `repeat`, `scene`, `range` and `prefixed_range` styles, reproduced from Sonarr's golden tests; comic issue ranges render `#001-006`; audiobook parts use `{Part:00} of {PartCount}`. _Source: design/import.md I14, §3.4._
+**IMP-063** (MUST) A generic range style **MUST** apply where a file links to several numbered items: TV episodes use Sonarr's `extend`, `duplicate`, `repeat`, `scene`, `range` and `prefixed_range` styles, reproduced from Sonarr's golden tests; comic issue ranges render `#001-006`; audiobook parts use `{Part:00} of {PartCount}`. A TV scheme's range style **MUST** default to `prefixed_range`, Sonarr's default.
+
+TV range styles apply to **episode-number groups**, not to single tokens. A group spans literals and tokens, so the renderer **MUST** find groups in the raw text of each path component before token lookup (IMP-061 rule 1). Matching is case-insensitive. The tokens in a group take no prefix, suffix or separator, and no argument other than zero padding:
+
+```ebnf
+se_group     = [ "s" ] season_tok marker episode_tok ;   (* "S{season:00}E{episode:00}", "{season}x{episode:00}" *)
+abs_group    = absolute_tok ;                            (* "{absolute:000}" *)
+marker       = [ gsep ] ( "e" | "x" ) ;
+season_tok   = "{season" [ ":" zeros ] "}" ;
+episode_tok  = "{episode" [ ":" zeros ] "}" ;
+absolute_tok = "{absolute" [ ":" zeros ] "}" ;
+zeros        = "0" { "0" } ;
+gsep         = " " | "." | "-" | "_" ;
+```
+
+The **group separator** is the `gsep` run that directly follows the group when a `{` comes after that run. Otherwise it is the `gsep` run that directly precedes the group when a `}` comes before that run. Otherwise it is empty for an S/E group and `-` for an absolute group. The `s`, the marker and its letter keep the case written in the template. For a file linked to n ≥ 2 episodes e1…en, the styles **MUST** render as follows. The examples use episodes 6, 7 and 8 of season 15 (absolute 100–102) and the group separator ` - `:
+
+| Style | S/E group | Example | Absolute group | Example |
+|---|---|---|---|---|
+| `extend` | group for e1, then `-` and the episode token for each later episode | `S15E06-07-08` | `-` and the number for each later episode | `100-101-102` |
+| `duplicate` | group for e1, then the group separator and the whole group for each later episode | `S15E06 - S15E07 - S15E08` | the group separator and the number for each later episode | `100 - 101 - 102` |
+| `repeat` | group for e1, then the marker and the episode token for each later episode | `S15E06E07E08` | the trimmed group separator (a space if that is empty) and the number for each later episode | `100-101-102` |
+| `scene` | group for e1, then `-`, the marker and the episode token for each later episode | `S15E06-E07-E08` | `-` and the number for each later episode | `100-101-102` |
+| `range` | group for e1, then `-` and the episode token of en | `S15E06-08` | e1 and en joined by `-` | `100-102` |
+| `prefixed_range` | group for e1, then `-`, the marker and the episode token of en | `S15E06-E08` | e1 and en joined by `-` | `100-102` |
+
+Further rules:
+1. A file linked to one episode renders each group as its tokens would.
+2. Episodes **MUST** be ordered by canonical `(season, episode)` (IMP-096). Every season token in an expanded group **MUST** render e1's season, also when the episodes span seasons.
+3. `range` and `prefixed_range` **MUST** use only e1 and en, even if numbers in between are missing: E06 and E08 render `S15E06-08`.
+4. An expanded group is literal text. It gets clean-up (IMP-061 rule 7) but not lookup, the case rule or affixes.
+5. Several groups in one template expand independently. Under `duplicate`, `{season}x{episode:00} - [{absolute:000}]` renders `15x06 - 15x07 - [100-101]`.
+6. `{season}` and `{episode}` outside a group are ordinary tokens that take the multi-episode values of IMP-100. The range style does not apply to them.
+7. Sonarr's golden tests (`MultiEpisodeFixture`, `AbsoluteEpisodeFormatFixture`) are authoritative. Where they differ from this note, the note **MUST** be corrected.
+
+_Source: design/import.md I14, §3.4; Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89` `src/NzbDrone.Core/Organizer/FileNameBuilder.cs` (`SeasonEpisodePatternRegex`, `AbsoluteEpisodePatternRegex`, `AddSeasonEpisodeNumberingTokens`, `AddAbsoluteNumberingTokens`, `FormatNumberTokens`, `FormatRangeNumberTokens`), `Organizer/NamingConfig.cs` (default `PrefixedRange`), `src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/MultiEpisodeFixture.cs`._
 
 **IMP-064** (MUST) TokenSets **MUST** provide these template slots:
 
 | Kind | Templates |
 |---|---|
-| TV | `ContainerFolder` (series), `SubFolder` (season; specials), `File.Standard`, `File.Daily`, `File.Anime` |
+| TV | `ContainerFolder` (series), `SubFolder.Season`, `SubFolder.Specials` (IMP-099), `File.Standard`, `File.Daily`, `File.Anime` (IMP-097) |
 | Movie | `ContainerFolder`, `File` |
 | Music (P2) | `ContainerFolder` (artist), `File.Standard`, `File.MultiDisc` (album folder is part of the file template) |
 | Book (P3) | `ContainerFolder` (author), `File` (may contain the book folder), `File.Part` |
@@ -333,13 +370,44 @@ _Source: design/import.md §3.4 Rendering rules; Sonarr `a8a82905e7cebad06a8414d
 
 _Source: design/import.md §3.4 Template slots._
 
-**IMP-065** (MUST) Each `TokenDef` **MUST** declare its canonical name, aliases, scope (`container | file`), arg spec, whether it is truncatable, and a typed value function. Container templates **MUST** reject file-scoped tokens (quality, media info, release group, custom formats) at save time, so that an upgrade never moves a folder. Saving a movie scheme **MUST** also reject a folder template without a movie title token, and a file template without a title token plus the year, or the original title or original file name, so that a rendered path identifies its movie. _Source: design/import.md I15, §3.4; Radarr `FileNameValidation`._
+**IMP-065** (MUST) Each `TokenDef` **MUST** declare its canonical name, aliases, scope (`container | file`), arg spec, whether it is truncatable, and a typed value function. Container templates **MUST** reject file-scoped tokens (quality, media info, release group, custom formats) at save time, so that an upgrade never moves a folder. Saving a movie scheme **MUST** also reject a folder template without a movie title token, and a file template without a title token plus the year, or the original title or original file name, so that a rendered path identifies its movie. Saving a TV scheme **MUST** reject:
+- a `ContainerFolder` without a series title token;
+- a `SubFolder.Season` without a `{season}` token, or an empty `SubFolder.Specials`;
+- a `File.Standard` that has none of an S/E group (IMP-063), both a `{season}` and an `{episode}` token, or an original title or original filename token;
+- a `File.Daily` that has none of these and no `{Air Date}` token;
+- a `File.Anime` that has none of these and no absolute group.
+
+_Source: design/import.md I15, §3.4; Radarr `FileNameValidation`; Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89` `src/NzbDrone.Core/Organizer/FileNameValidation.cs`._
 
 **IMP-066** (MUST) The common token set **MUST** cover ids, quality (full, title, proper, real), `MediaInfo *`, release group, custom formats, original title and original filename. Per-kind sets **MUST** be the union of the tokens of Sonarr, Radarr, Lidarr, Bookshelf, Whisparr v3 and Kapowarr, without Whisparr's v2/v3 dual set. A `{Slot Name}` token **SHOULD** be available in the common set so that slots sharing a root can be distinguished. [OPN-124] _Source: design/import.md §3.4 Token sets; D10; D20._
 
 **IMP-067** (MUST) A `NamingScheme` **MUST** be a named, per-kind set of templates plus options (rename on/off, colon mode, illegal-character mode, range style). The scheme for a placement **MUST** resolve as specified in `02-domain-model.md` DOM-044: the TitleSlot's override, else the SlotDefinition's default, else the root folder's default, else the kind's built-in scheme. Naming presets from profile databases (`07-profiles.md`) **MUST** import into schemes. The movie kind's built-in scheme **MUST** render `{Movie Title} ({Release Year})/{Movie Title} ({Release Year})` plus the payload's lower-cased extension, preserving the catalog spelling used by imports before naming integration; a title it cannot represent as a single path component **MUST** fail planning rather than be rewritten. A destination, once journaled for a download, **MUST** be reused on retry and restart even if metadata or the scheme changes. _Source: design/import.md §3.4 Configuration; A13; D9; legacy first-live import layout._
 
 **IMP-068** (MUST) A rename **MUST** be a plan: `Render` for every file in scope, diffed against current paths, with only changed paths becoming `ImportOp{kind=rename}`. Metadata changes that affect a rendered name (for example an episode title replacing "TBA") **MUST** trigger a rename plan for affected files when rename is on. _Source: design/import.md §3.4 Rename._
+
+IMP-096 to IMP-100 (TV naming) were added after IMP-095 and are placed here, with the naming rules they extend.
+
+**IMP-096** (MUST) TV numbering tokens and groups (`{season}`, `{episode}`, `{absolute}`, IMP-063) **MUST** render the episode's canonical numbers: `EpisodeInfo.season_number`, `episode_number` and `absolute_number` (`02-domain-model.md` DOM-014). These follow the structure authority's default order (`08-metadata.md` MET-013). In the RDM-023 fallback, they are the numbers the mapping layer writes into the same fields [OPN-131]. XEM scene numbers (`scene_season`, `scene_episode`, `scene_absolute`) and `Title.use_scene_numbering` **MUST NOT** affect a rendered name; they are inputs to parsing and search only (MET-019, IMP-020). For example, a release parsed as scene `S02E01` that XEM maps to TVDB `S01E14` **MUST** be named `S01E14`. The TV TokenSet **MUST NOT** offer scene-numbering tokens or a per-scheme numbering option in v1. A change to an XEM map, including the confirmation of an `unverified_scene` row, **MUST NOT** by itself trigger a rename plan. An upstream renumbering of the canonical numbers (DOM-014) **MUST** trigger one when rename is on (IMP-068). [OPN-139] _Source: Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89`: `src/NzbDrone.Core/Organizer/FileNameBuilder.cs` reads only `Episode.SeasonNumber`, `EpisodeNumber` and `AbsoluteEpisodeNumber`; the scene fields and `Series.UseSceneNumbering` are read only by parsing, search and XEM code (`Parser/ParsingService.cs`, `IndexerSearch/ReleaseSearchService.cs`, `DataAugmentation/`, and the `Tv/EpisodeRepository.cs` scene lookups they call); MET-019._
+
+**IMP-097** (MUST) Render **MUST** choose the TV file template from the Title's `series_type` (DOM-016) and the linked episodes, ordered by canonical `(season, episode)`:
+1. `daily`, if the first episode's season is not 0: `File.Daily`;
+2. `anime`, if every linked episode has an `absolute_number` or `File.Anime` has no absolute group: `File.Anime`;
+3. otherwise: `File.Standard`.
+
+So specials of a daily series, and anime episodes that lack an absolute number, use `File.Standard`. Specials have no file template of their own. An absolute group **MUST** render empty, together with its group separator, unless the series type is `anime` and every linked episode has an `absolute_number`. The absolute number rendered is the canonical `absolute_number`, never `scene_absolute` (IMP-096). _Source: Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89` `FileNameBuilder.BuildFileName`, `AddAbsoluteNumberingTokens`, `RequiresAbsoluteEpisodeNumber`; `FileNameBuilderTests/AbsoluteEpisodeFormatFixture.cs`, `RequiresAbsoluteEpisodeNumberFixture.cs`._
+
+**IMP-098** (MUST) `{Air Date}` **MUST** render the first linked episode's `EpisodeInfo.air_date` (DOM-014). This is the calendar date on which the episode first aired, in its original network's local time, as the structure authority publishes it (`08-metadata.md` MET-014). It **MUST NOT** be derived from `Item.release_at`. That field is a UTC instant: an episode airing at 23:30 in New York has a UTC date one day later, while scene releases of daily shows carry the local date. The value **MUST** be `yyyy MM dd`, so that the token's separator gives the format: `{Air-Date}` renders `2012-12-21` and `{Air.Date}` renders `2012.12.21`. When `air_date` is null, the token **MUST** render `Unknown`. [OPN-141] _Source: Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89`: `Tv/Episode.cs` keeps `AirDate` (local date string) apart from `AirDateUtc`; `MetadataSource/SkyHook/SkyHookProxy.cs` copies both from the metadata source; `FileNameBuilder.AddEpisodeTokens`._
+
+**IMP-099** (MUST) A TV scheme **MUST** have two sub-folder templates (IMP-064). `SubFolder.Season` applies when the first linked episode's canonical season is not 0, with default `Season {season}`. `SubFolder.Specials` applies to season 0, with default `Specials`. In `SubFolder.Specials`, `{season}` renders `0`, so `Season {season:00}` there gives `Season 00`. Both are container templates (IMP-065) and accept only series, id and season tokens. The sub-folder is used only when the TitleSlot's `season_folder` setting is true (`02-domain-model.md` DOM-043, default true). When it is false, every episode file, specials included, **MUST** be placed directly in the series folder. [OPN-140] _Source: design/import.md I14 ("series, season and specials folders"); Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89` `Organizer/NamingConfig.cs` (`SeasonFolderFormat = "Season {season}"`, `SpecialsFolderFormat = "Specials"`), `FileNameBuilder.GetSeasonFolder`, `BuildSeasonPath` (`Series.SeasonFolder`)._
+
+**IMP-100** (MUST) For a file linked to several episodes, ordered by canonical `(season, episode)`:
+- `{season}` **MUST** render the first episode's season. The sub-folder (IMP-099) **MUST** be chosen from that season too, also when the episodes span seasons.
+- `{episode}` outside a group **MUST** render the first and last episode numbers joined by `-`, each padded by the token's argument (`{episode:00}` gives `06-08`).
+- `{Air Date}` **MUST** render the first episode's date.
+- `{Episode Title}` **MUST** join the distinct episode titles with ` + `. Before the join, a trailing part marker is removed from each title: `(1)`, `Part 2` or `Pt. 2`, optionally preceded by `:`. `{Episode CleanTitle}` joins the clean titles with ` and `. If removing the markers leaves every title empty, the distinct titles **MUST** be used unchanged.
+- When a component exceeds its limit (IMP-061 rule 7), the episode title **MUST** be shortened before any other token, as a list. The renderer uses the first option that fits: all titles; the first and last titles joined by the ellipsis mark of IMP-061 rule 3; the first title followed by the mark; the first title cut to fit, then the mark. A `:N` argument on the title token caps its length in the same way.
+
+_Source: Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89` `FileNameBuilder.AddSeasonEpisodeNumberingTokens`, `GetEpisodeTitles`, `GetEpisodeTitle`, `CleanupEpisodeTitle` (`MultiPartCleanupRegex`); `FileNameBuilderTests/MultiEpisodeTitleFixture.cs`, `EpisodeTitleCollapseFixture.cs`, `TruncatedEpisodeTitlesFixture.cs`._
 
 ### 14. Tags and content transforms
 
@@ -560,7 +628,7 @@ MetadataWriterConfig { writer string; kinds []enum; enabled bool; options json; 
 
 | Reference | Preserved | Changed deliberately (D19) |
 |---|---|---|
-| Sonarr/Radarr | Parse-based identification with grab and folder checks; sample tiers; upgrade order (quality, revision, CF); naming grammar, colon and multi-episode styles (golden tests); auto move vs copy for seeding; verified cross-mount copies; recycle bin | One pipeline instead of six forks; typed rejections with class and scope; plan-then-execute journal (stage before retire) instead of recycle-then-transfer; reflink by attempt; `(root_id, rel_path)` paths; one probe per content key |
+| Sonarr/Radarr | Parse-based identification with grab and folder checks; sample tiers; upgrade order (quality, revision, CF); naming grammar, colon and multi-episode styles (golden tests); TV names from canonical (TVDB) numbers, never scene numbers; local air date; separate specials folder; auto move vs copy for seeding; verified cross-mount copies; recycle bin | One pipeline instead of six forks; typed rejections with class and scope; plan-then-execute journal (stage before retire) instead of recycle-then-transfer; reflink by attempt; `(root_id, rel_path)` paths; one probe per content key |
 | Whisparr v2/v3 | Graded matching, product-code fallback, reject ambiguous (D10) | Ambiguity rule generalised to every kind with per-kind margins |
 | Lidarr | Distance, Munkres, AcoustID escalation, thresholds and fixtures; album-atomic imports; release switching; tag modes and retag preview | Never hardlink a file that will be tagged; watcher schedules targeted scans only |
 | Bookshelf | Book distance weights, ISBN/ASIN, medium bias, fixtures | Threshold 0.30 (open item); per-slot edition; Calibre downstream only |
