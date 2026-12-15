@@ -217,3 +217,64 @@ test('an assignment limited to a media kind without movies lists no movies', asy
   await expect(users.getByRole('status')).toHaveText(`${username} is now Member.`);
   await expect(row.getByRole('listitem')).toHaveText(['Member · All media kinds · All library groups']);
 });
+
+test('a Viewer signed in before an assignment change stays signed in and gets the narrower, then wider, rights at once', async ({ page, stack, browser }) => {
+  await signIn(page, stack);
+  await monitorFixture(page);
+  await adoptFixture(page);
+  const ownerMovies = await visibleMovies(page.request);
+  expect(ownerMovies).toHaveLength(2);
+  const adopted = ownerMovies.find((movie) => movie.slotPath)!;
+  const rootsReply = await page.request.get('/api/v1/root-folders');
+  const roots = ((await rootsReply.json()) as { roots: { id: string; path: string }[] }).roots;
+  const adoptionPath = roots.find((root) => root.id === adopted.files[0]!.rootId)!.path;
+  const group = unique('Shelf');
+  const groups = region(page, 'Library groups');
+  const create = groups.getByRole('form', { name: 'Create a library group' });
+  await create.getByLabel('Name').fill(group);
+  await create.getByRole('checkbox', { name: adoptionPath, exact: true }).check();
+  await create.getByRole('button', { name: 'Create library group' }).click();
+  await expect(groups.getByRole('status')).toHaveText(`Created library group ${group}.`);
+
+  const username = unique('liv');
+  const password = newPassword();
+  await createUserInUI(page, username, password, 'viewer');
+  const users = region(page, 'Users');
+  const viewer = await signInElsewhere(browser, stack, username, password);
+  try {
+    expect(await visibleMovies(viewer.page.request)).toHaveLength(2);
+    const stillSignedIn = async () => {
+      await expect(viewer.page.getByRole('heading', { name: 'Movie operations' })).toBeVisible();
+      await expect(viewer.page.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
+    };
+
+    // Narrower: one group only. The Viewer's open dashboard is not signed out;
+    // the same session lists only the adopted movie at once.
+    const { list, form } = await openAssignments(page, username);
+    await expect(users.getByText(`${username}'s sessions and API keys keep working and get the new rights from their next request.`)).toBeVisible();
+    await form.getByLabel('Role', { exact: true }).selectOption('viewer');
+    await form.getByRole('checkbox', { name: group, exact: true }).check();
+    await form.getByRole('button', { name: 'Add assignment' }).click();
+    await expect(users.getByRole('status')).toHaveText(
+      `Added a Viewer assignment for ${username}. ${username}'s sessions and API keys keep working with the new rights.`);
+    await list.getByRole('button', { name: `Remove ${unlimitedViewer} from ${username}`, exact: true }).click();
+    await expect(list.getByRole('listitem')).toHaveText([`Viewer · All media kinds · ${group}`]);
+    expect((await visibleMovies(viewer.page.request)).map((movie) => movie.id)).toEqual([adopted.id]);
+    await stillSignedIn();
+    // The stream closed on principal.changed and reconnects with the same session.
+    await expect(viewer.page.getByRole('status').filter({ hasText: 'Live updates' })).toBeVisible();
+
+    // Wider: Save role makes the Viewer an unlimited Member.
+    const row = tableRow(users, username);
+    await row.getByLabel(`Role for ${username}`).selectOption('member');
+    await row.getByRole('button', { name: `Save role for ${username}`, exact: true }).click();
+    await expect(users.getByRole('status')).toHaveText(`${username} is now Member.`);
+    expect(await visibleMovies(viewer.page.request)).toHaveLength(2);
+    const me = await viewer.page.request.get('/api/v1/auth/me');
+    expect(me.status()).toBe(200);
+    expect(((await me.json()) as { permissions: string[] }).permissions).toContain('library:execute:search');
+    await stillSignedIn();
+  } finally {
+    await viewer.context.close();
+  }
+});

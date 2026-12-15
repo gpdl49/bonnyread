@@ -178,7 +178,8 @@ export class Security {
   keys = $state<Schema['ApiKey'][]>([]);
   enrolment = $state<Schema['TotpEnrolment']>();
   recoveryCodes = $state<string[]>([]);
-  created = $state<{ name: string; secret: string }>();
+  /** The secret shown once; `serviceAccount` names a new service account that has no scope yet. */
+  created = $state<{ name: string; secret: string; serviceAccount?: string }>();
   confirmingRevoke = $state('');
   busy = $state('');
   error = $state('');
@@ -267,7 +268,9 @@ export class Security {
   createKey(draft: KeyDraft) {
     return this.run('create-key', async () => {
       const { apiKey, secret } = await read(this.api.POST('/api/v1/api-keys', { body: keyInput(draft) }));
-      this.created = { name: apiKey.name, secret };
+      this.created = {
+        name: apiKey.name, secret, ...(apiKey.owner.kind === 'service' ? { serviceAccount: apiKey.owner.username } : {})
+      };
       this.keys = [apiKey, ...this.keys.filter((key) => key.id !== apiKey.id)];
     });
   }

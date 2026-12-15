@@ -24,7 +24,8 @@
   let draft = $state({ ...blank });
   let roleDrafts = $state<Record<string, Role>>({});
   let newPassword = $state('');
-  const blankAssignment = () => ({ role: 'viewer' as Role, kinds: [] as ScopeKind[], groups: [] as string[], adult: false });
+  const blankAssignment = (user?: Schema['User']) =>
+    ({ role: (user?.kind === 'service' ? 'service' : 'viewer') as Role, kinds: [] as ScopeKind[], groups: [] as string[], adult: false });
   let assignment = $state(blankAssignment());
 
   function time(value: string | null) {
@@ -38,9 +39,13 @@
   const canSetPassword = (user: Schema['User']) => user.kind === 'human' && manageable(user) && !isSelf(user);
   const canToggle = (user: Schema['User']) => manageable(user) && !isSelf(user);
   const chosenRole = (user: Schema['User']) => roleDrafts[user.id] ?? user.role;
-  const canAssign = (user: Schema['User']) => user.kind === 'human' && manageable(user);
+  const canAssign = (user: Schema['User']) => manageable(user);
+  // A human user keeps one assignment; a service account may return to no scope (IAM-071).
   const canRemove = (user: Schema['User'], item: Schema['RoleAssignment']) =>
-    canAssign(user) && item.source === 'manual' && managesRole(principal, item.role) && user.assignments.length > 1;
+    canAssign(user) && item.source === 'manual' && managesRole(principal, item.role) &&
+    (user.kind === 'service' || user.assignments.length > 1);
+  // A service account holds only the Service role, within a scope.
+  const rolesFor = (user: Schema['User']): Role[] => (user.kind === 'service' ? ['service'] : roles);
 
   async function saveRole(user: Schema['User']) {
     if (await users.setRole(user, chosenRole(user))) delete roleDrafts[user.id];
@@ -52,7 +57,7 @@
   }
 
   function openAssignments(user: Schema['User']) {
-    assignment = blankAssignment();
+    assignment = blankAssignment(user);
     users.assignmentsFor = user.id;
   }
 
@@ -95,9 +100,13 @@
                 <th scope="row">{isSelf(user) ? `${user.username} (you)` : user.username}</th>
                 <td>{roleLabels[user.role]}</td>
                 <td>
-                  <ul class="assignment-list">
-                    {#each user.assignments as item (item.id)}<li>{assignmentSummary(item, groupName)}</li>{/each}
-                  </ul>
+                  {#if user.assignments.length}
+                    <ul class="assignment-list">
+                      {#each user.assignments as item (item.id)}<li>{assignmentSummary(item, groupName)}</li>{/each}
+                    </ul>
+                  {:else}
+                    <span class="pill" data-tone="warn">No scope: no access</span>
+                  {/if}
                 </td>
                 <td><span class="pill" data-tone={user.disabled ? 'warn' : 'good'}>{user.disabled ? 'Disabled' : 'Active'}</span></td>
                 <td>{time(user.lastLoginAt)}</td>
@@ -187,10 +196,16 @@
         <div class="security-part">
           <h3 id="assignments-title" tabindex="-1" {@attach focusOnMount}>Role assignments for {target.username}</h3>
           <p>
-            Each assignment grants a role, limited to the chosen media kinds and library groups. Changing assignments signs
-            {target.username} out and stops their API keys. Save role in the table replaces every assignment with one
-            unlimited assignment.
+            Each assignment grants a role, limited to the chosen media kinds and library groups. {target.username}'s
+            sessions and API keys keep working and get the new rights from their next request.
+            {#if target.kind === 'human'}Save role in the table replaces every assignment with one unlimited assignment.{/if}
           </p>
+          {#if target.kind === 'service'}
+            <p>
+              {target.username} is a service account. A Service account assignment gives it its key permissions within the
+              chosen scope, which must lie within your own.
+            </p>
+          {/if}
           <ul class="assignments" aria-label="Assignments for {target.username}">
             {#each target.assignments as item (item.id)}
               {@const summary = assignmentSummary(item, groupName)}
@@ -204,7 +219,9 @@
               </li>
             {/each}
           </ul>
-          {#if target.assignments.length === 1}
+          {#if target.kind === 'service' && !target.assignments.length}
+            <p>No assignments: {target.username} has no scope, so its API keys can do nothing until you add one.</p>
+          {:else if target.kind === 'human' && target.assignments.length === 1}
             <p>A user keeps at least one assignment. To take away all access, disable the user.</p>
           {/if}
 
@@ -215,7 +232,7 @@
             <h4 id="add-assignment-title">Add an assignment</h4>
             <label for="assignment-role">Role</label>
             <select id="assignment-role" bind:value={assignment.role} disabled={busy}>
-              {#each roles as role (role)}<option value={role}>{roleLabels[role]}</option>{/each}
+              {#each rolesFor(target) as role (role)}<option value={role}>{roleLabels[role]}</option>{/each}
             </select>
             {#if assignment.role === 'owner'}
               <p>An Owner assignment covers every media kind, library group and adult content.</p>

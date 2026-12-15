@@ -132,13 +132,13 @@ export class UserAdmin extends Task {
     });
   }
 
-  /** Any assignment change signs the user out of their other sessions and API keys. */
+  /** Assignment changes keep the user's sessions and API keys; they carry the new rights from the next request. */
   addAssignment(user: Schema['User'], input: Schema['RoleAssignmentInput']) {
     return this.run(`assign:${user.id}`, async () => {
       await read(this.api.POST('/api/v1/users/{userId}/role-assignments', {
         params: { path: { userId: user.id } }, body: input
       }));
-      this.notice = `Added a ${roleLabels[input.role]} assignment for ${user.username}. ${signedOut(user)}`;
+      this.notice = `Added a ${roleLabels[input.role]} assignment for ${user.username}. ${keptSignedIn(user)}`;
       await this.after(user);
     });
   }
@@ -148,7 +148,7 @@ export class UserAdmin extends Task {
       await request(this.api.DELETE('/api/v1/users/{userId}/role-assignments/{assignmentId}', {
         params: { path: { userId: user.id, assignmentId: assignment.id } }
       }));
-      this.notice = `Removed a ${roleLabels[assignment.role]} assignment from ${user.username}. ${signedOut(user)}`;
+      this.notice = `Removed a ${roleLabels[assignment.role]} assignment from ${user.username}. ${keptSignedIn(user)}`;
       await this.after(user);
     });
   }
@@ -173,8 +173,8 @@ export class UserAdmin extends Task {
   }
 }
 
-function signedOut(user: Schema['User']) {
-  return `${user.username} must sign in again; their API keys stopped working.`;
+function keptSignedIn(user: Schema['User']) {
+  return `${user.username}'s sessions and API keys keep working with the new rights.`;
 }
 
 const ifMatch = (group: Schema['LibraryGroup']) => ({ 'If-Match': `"${group.version}"` });
