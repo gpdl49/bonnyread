@@ -77,7 +77,7 @@ def value(expr, env):
     parts = split(expr, "+")
     if len(parts) > 1:
         return "".join(value(part, env) for part in parts)
-    if re.fullmatch(r"(?:SeriesTypes|Quality|MultiEpisodeStyle|ColonReplacementFormat)\.\w+", expr):
+    if re.fullmatch(r"(?:SeriesTypes|Quality|MultiEpisodeStyle|ColonReplacementFormat|HdrFormat)\.\w+", expr):
         return expr.split(".")[1]
     raise ValueError("unsupported C# value expression")
 
@@ -151,20 +151,50 @@ def project_episodes(setup, body, env):
     raise ValueError("unsupported episode builder")
 
 
-def project_media_languages(body, env, iso_codes):
+def media_languages(codes, iso_codes):
+    # Map ISO-639 aliases to the renderer's language facts. Leave order and
+    # duplicates intact for the renderer to handle.
+    return [iso_codes.get(code.strip().lower(), code) for code in codes]
+
+
+def project_media(body, env, iso_codes, scene_name):
     call = re.search(r"GivenMediaInfoModel\((.+?)\);", body)
-    if not call:
+    if call:
+        streams = {"audioLanguages": "AudioLanguages", "subtitles": "SubtitleLanguages"}
+        media = {}
+        for argument in split(call[1]):
+            name, expr = argument.split(":", 1)
+            fact = value(expr, env)
+            if name in streams:
+                media[streams[name]] = media_languages(fact.split("/"), iso_codes)
+            elif name == "hdrFormat":
+                media["VideoDynamicRange"] = "" if fact == "None" else "HDR"
+            else:
+                raise ValueError("unsupported MediaInfo helper argument")
+        return media
+
+    inline = re.search(r"_episodeFile\.MediaInfo\s*=\s*new [\w.]+\(\)\s*{(.*?)};", body, re.S)
+    if not inline:
         return None
-    streams = {"audioLanguages": "AudioLanguages", "subtitles": "SubtitleLanguages"}
     media = {}
-    for argument in split(call[1]):
-        name, expr = argument.split(":", 1)
-        if name not in streams:
-            raise ValueError("unsupported MediaInfo stream")
-        # Normalize the upstream stream facts for the naming model. The
-        # renderer still filters, deduplicates, orders and quotes the list.
-        codes = value(expr, env).split("/")
-        media[streams[name]] = [iso_codes.get(code.lower(), code) for code in codes]
+    if video := re.search(rf"\bVideoFormat\s*=\s*({STRING})", inline[1]):
+        video_format = value(video[1], env)
+        codec_names = {"h264": ("AVC", "x264", "h264"), "hevc": ("HEVC", "x265", "h265")}
+        names = codec_names[video_format]
+        media["VideoCodec"] = next((name for name in names if name.lower() in scene_name.lower()), names[-1])
+    for stream_type in ("Audio", "Subtitle"):
+        streams = re.findall(rf"new MediaInfo{stream_type}StreamModel(?:\(\))?\s*{{([^}}]*)}}", inline[1])
+        codes = [value(expr, env) for stream in streams
+                 for expr in re.findall(rf"\bLanguage\s*=\s*({STRING}|\w+)", stream)]
+        media[stream_type + "Languages"] = media_languages(codes, iso_codes)
+        if stream_type == "Audio" and streams:
+            if audio := re.search(rf"\bFormat\s*=\s*({STRING})", streams[0]):
+                audio_format = value(audio[1], env)
+                if audio_format not in ("aac", "ac3", "dts", "eac3", "flac"):
+                    raise ValueError("unsupported MediaInfo audio format")
+                media["AudioCodec"] = audio_format.upper()
+            if channels := re.search(r"\bChannels\s*=\s*(\d+)", streams[0]):
+                media["AudioChannels"] = f"{int(channels[1]):.1f}"
     return media
 
 
@@ -237,7 +267,7 @@ def project(name, setup, body, params, defaults, qualities, iso_codes):
         file["QualityReal"] = "GivenReal();" in body
         current = stem(env.get("_episodeFile.RelativePath") or env.get("_episodeFile.Path"))
         file["OriginalFilename"] = current
-        if media := project_media_languages(body, env, iso_codes):
+        if media := project_media(body, env, iso_codes, file.get("OriginalReleaseTitle") or current):
             file["MediaInfo"] = media
         if "_customFormats)" in body:
             formats = re.findall(rf"Name = ({STRING}),\s*IncludeCustomFormatWhenRenaming = (true|false)", setup)
@@ -255,7 +285,11 @@ def project(name, setup, body, params, defaults, qualities, iso_codes):
     return case
 
 
-def extract(manifest, sources, pending):
+def extract(manifest, sources, pending, exceptions):
+    if pending.keys() & exceptions.keys():
+        raise ValueError("a Sonarr case is both pending and excepted")
+    rules = {case_id: ("pending", reason) for case_id, reason in pending.items()}
+    rules.update({case_id: ("exception", reason) for case_id, reason in exceptions.items()})
     config_source = sources[ORGANIZER + "NamingConfig.cs"]
     defaults = {prop: value(expr, {}) for prop, expr in re.findall(
         r"^\s+(\w+) = ([^\n]+?)(?:,)?$", config_source, re.M)}
@@ -263,6 +297,12 @@ def extract(manifest, sources, pending):
         rf"public static Quality (\w+) => new Quality\(\d+,\s*({STRING}),", sources[QUALITY])}
     iso_codes = {long: short for short, long in re.findall(
         r'new IsoLanguage\("([a-z]+)", "[a-z]*", "([a-z]+)", Language\.', sources[ISO_LANGUAGES])}
+    builder_source = sources[ORGANIZER + "FileNameBuilder.cs"]
+    aliases = re.search(r"Iso639BTMap = .*?\{(.*?)\}\.ToImmutableDictionary", builder_source, re.S)
+    if not aliases:
+        raise ValueError("could not project Sonarr's ISO-639 aliases")
+    iso_codes.update({alias: iso_codes.get(code, code) for alias, code in re.findall(
+        r'\{ "([a-z]+)", "([a-z]+)" \}', aliases[1])})
     cases = []
     used_rules = set()
     for path, source in sources.items():
@@ -288,9 +328,12 @@ def extract(manifest, sources, pending):
                 if "[Ignore(" in attrs:
                     cases.append({"id": case_id, "skip": "NUnit Ignore at the pinned revision"})
                     continue
-                if case_id in pending:
+                if case_id in rules:
+                    status, reason = rules[case_id]
+                    if not isinstance(reason, str) or not reason.strip():
+                        raise ValueError(f"{case_id}: missing Sonarr disposition reason")
                     used_rules.add(case_id)
-                    cases.append({"id": case_id, "pending": pending[case_id]})
+                    cases.append({"id": case_id, status: reason})
                     continue
                 try:
                     arguments = [value(expr, {}) for expr in split(row)] if row else []
@@ -304,8 +347,8 @@ def extract(manifest, sources, pending):
         marks = len(re.findall(r"(?m)^\s*\[(?:Test\]|TestCase\()", source))
         if recognized != marks:
             raise ValueError(f"test inventory mismatch for {path}: {recognized} of {marks} attributes")
-    if used_rules != pending.keys():
-        raise ValueError("unused rules in the Sonarr pending inventory")
+    if used_rules != rules.keys():
+        raise ValueError("unused rules in the Sonarr disposition inventories")
     if len(cases) != manifest["case_count"] or len({c["id"] for c in cases}) != len(cases):
         raise ValueError("Sonarr case inventory differs from the manifest")
     return {"commit": manifest["commit"], "cases": cases}

@@ -186,10 +186,13 @@ can reuse a checkout containing the pin with `--source`. Remove the printed
 path's temporary directory after running the test. Ordinary offline runs
 report a single suite skip when the environment variable is absent.
 
-The [pending inventory](../../scripts/sonarr-naming-pending.json) lists each
-pending assertion by source method and, for parameterized methods, its one-based
-source order. Those entries include unsupported adapter behavior and deliberate
-grammar or cleanup differences. Sonarr marks
+The [exception list](../../scripts/sonarr-naming-exceptions.json) records
+deliberate differences in rendering and caller behavior, plus two ID fixtures
+that rely on implicit NBuilder values. Each entry names the source method and,
+for a parameterized method, its one-based source order. The
+[pending inventory](../../scripts/sonarr-naming-pending.json) is empty and a
+pending case fails the CI lane. Sonarr marks
 `FileNameBuilderFixture.should_remove_duplicate_non_word_characters` with NUnit
-`Ignore`; it is counted as the upstream skip. Matching the runnable subset is
-local conformance evidence. The remainder is part of the full IMP-060 TV gate.
+`Ignore`. The test counts it as the upstream skip. IMP-060's TV gate requires
+the pinned CI suite to pass with the exceptions and the upstream skip accounted
+for under D24.
