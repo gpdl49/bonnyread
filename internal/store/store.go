@@ -45,22 +45,20 @@ func Open(ctx context.Context, directory string) (*Store, error) {
 	}, nil
 }
 
-// ConfigureQueue uses one worker slot per instance. In combination with the
-// state-directory lock this excludes overlap between River's finalizers on
-// this SQLite deployment, even if the rescue service expires an attempt.
+// ConfigureQueue uses one worker slot per queue. The default queue and the
+// state-directory lock serialize workflows on this SQLite deployment.
+// River checks each worker's timeout before rescuing a running job.
 func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string) error {
 	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}}
-	rescueAfter := 45 * time.Second
 	for _, name := range extraQueues {
 		queues[name] = river.QueueConfig{MaxWorkers: 1}
-		rescueAfter = 90 * time.Second // Covers the notification script timeout.
 	}
 	var err error
 	store.Queue, err = river.NewClient(riversqlite.New(store.State.DB), &river.Config{
 		Workers:              workers,
 		Queues:               queues,
 		JobTimeout:           30 * time.Second,
-		RescueStuckJobsAfter: rescueAfter,
+		RescueStuckJobsAfter: 45 * time.Second,
 		FetchPollInterval:    500 * time.Millisecond,
 	})
 	return err
