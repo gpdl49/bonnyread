@@ -15,6 +15,32 @@ From the repository root:
 go test -count=1 -v ./internal/releaseparser/...
 ```
 
+### Parser corpora floor (CI lane)
+
+CI fetches the pinned Sonarr and Radarr `ParserTests` sources at the commits
+listed in this README, verifies `scripts/parser-corpora-manifest.json`, runs
+`internal/releaseparser/eval/arr_export.py` into a disposable directory, and
+scores the runtime movie parser against the exported Radarr corpus. Upstream
+fixture text never enters the repository (D24).
+
+Local run from the repository root:
+
+```sh
+export_dir=$(./scripts/fetch-parser-corpora)
+trap 'rm -rf -- "${export_dir%/*}"' EXIT
+cd internal/releaseparser/eval
+BONNYREAD_RADARR_EXPORT="$export_dir" GOMAXPROCS=1 \
+  go test -count=1 -run '^TestRadarrRuntimeFloor$' -v .
+```
+
+Optional reuse of existing clones that already contain the pins:
+
+```sh
+./scripts/fetch-parser-corpora --sonarr-source /path/to/Sonarr --radarr-source /path/to/Radarr
+```
+
+Minimum floors are in [floors.json](floors.json). See [evaluation.md](evaluation.md#local-radarr-floor).
+
 The movie conformance test runs the runtime parser against every committed
 movie fixture. The harness also tests comparison, reporting and input
 validation with a fixture-backed test double.
