@@ -27,7 +27,6 @@ type server struct {
 	backend   Backend
 	origin    string
 	secure    bool
-	logins    loginLimiter
 	streams   streamLimiter
 	poll      time.Duration
 	heartbeat time.Duration

@@ -8,7 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 )
 
-// IdentityBackend serves TOTP, API keys, role changes and the audit log after
+// IdentityBackend serves TOTP, API keys, users, role changes and the audit log after
 // contract validation and authorisation. The request principal and audit
 // metadata are available through RequestMetaFrom. Backends focused on other
 // API areas can omit it.
@@ -22,6 +22,17 @@ type IdentityBackend interface {
 	CreateAPIKey(context.Context, gen.ApiKeyInput) (gen.ApiKeyCreated, error)
 	RevokeAPIKey(ctx context.Context, id string) error
 	SetUserRole(ctx context.Context, userID string, role gen.Role) (gen.UserSummary, error)
+	ListUsers(context.Context) ([]gen.User, error)
+	CreateUser(context.Context, gen.UserInput) (gen.User, error)
+	DisableUser(ctx context.Context, userID string) (gen.User, error)
+	EnableUser(ctx context.Context, userID string) (gen.User, error)
+	SetUserPassword(ctx context.Context, userID, password string) error
+	ChangePassword(ctx context.Context, current, replacement string) error
+	// ThrottleCodeCheck returns a Throttled error while the signed-in caller
+	// may not attempt another TOTP or recovery code check (IAM-058), and
+	// CodeCheckFailed counts a rejected code.
+	ThrottleCodeCheck(context.Context) error
+	CodeCheckFailed(context.Context) error
 	ListAuditEvents(context.Context, gen.ListAuditEventsParams) (gen.AuditEvents, error)
 	// AuditDenied records a request the authoriser refused (IAM-091).
 	AuditDenied(ctx context.Context, operation, permission string) error
@@ -58,10 +69,11 @@ func (s *server) ConfirmTotpEnrolment(ctx context.Context, req gen.ConfirmTotpEn
 	if err != nil {
 		return nil, err
 	}
-	if err := s.admitCodeCheck(ctx); err != nil {
-		return nil, err
-	}
-	codes, err := backend.ConfirmTOTPEnrolment(ctx, deref(req.Body.Code))
+	var codes []string
+	err = s.codeCheck(ctx, backend, func(ctx context.Context) (err error) {
+		codes, err = backend.ConfirmTOTPEnrolment(ctx, deref(req.Body.Code))
+		return err
+	})
 	return gen.ConfirmTotpEnrolment200JSONResponse{RecoveryCodes: codes}, err
 }
 
@@ -70,14 +82,13 @@ func (s *server) DisableTotp(ctx context.Context, req gen.DisableTotpRequestObje
 	if err != nil {
 		return nil, err
 	}
-	if err := s.admitCodeCheck(ctx); err != nil {
-		return nil, err
-	}
 	code, recovery := deref(req.Body.Code), deref(req.Body.RecoveryCode)
 	if (code == "") == (recovery == "") {
 		return nil, &Problem{Status: 400, Code: "validation_failed", Detail: "Send either a code or a recovery code."}
 	}
-	if err := backend.DisableTOTP(ctx, code, recovery); err != nil {
+	if err := s.codeCheck(ctx, backend, func(ctx context.Context) error {
+		return backend.DisableTOTP(ctx, code, recovery)
+	}); err != nil {
 		return nil, err
 	}
 	return gen.DisableTotp204Response{}, nil
@@ -88,10 +99,11 @@ func (s *server) RegenerateRecoveryCodes(ctx context.Context, req gen.Regenerate
 	if err != nil {
 		return nil, err
 	}
-	if err := s.admitCodeCheck(ctx); err != nil {
-		return nil, err
-	}
-	codes, err := backend.RegenerateRecoveryCodes(ctx, deref(req.Body.Code))
+	var codes []string
+	err = s.codeCheck(ctx, backend, func(ctx context.Context) (err error) {
+		codes, err = backend.RegenerateRecoveryCodes(ctx, deref(req.Body.Code))
+		return err
+	})
 	return gen.RegenerateRecoveryCodes200JSONResponse{RecoveryCodes: codes}, err
 }
 
@@ -130,7 +142,7 @@ func (s *server) SetUserRole(ctx context.Context, req gen.SetUserRoleRequestObje
 	if err != nil {
 		return nil, err
 	}
-	body, err := backend.SetUserRole(ctx, req.UserId.String(), req.Body.Role)
+	body, err := backend.SetUserRole(s.withStreamCloser(ctx), req.UserId.String(), req.Body.Role)
 	return gen.SetUserRole200JSONResponse(body), err
 }
 
@@ -143,15 +155,10 @@ func (s *server) ListAuditEvents(ctx context.Context, req gen.ListAuditEventsReq
 	return gen.ListAuditEvents200JSONResponse(body), err
 }
 
-// admitCodeCheck applies the sign-in admission limit to TOTP and recovery
-// code checks by signed-in users (IAM-058).
-func (s *server) admitCodeCheck(ctx context.Context) error {
-	info, _ := ctx.Value(requestInfoKey).(requestInfo)
-	if retry := s.logins.admit(time.Now(), info.peer); retry > 0 {
-		return &throttledError{retry: retry}
-	}
-	return nil
-}
+// Throttled is the error a backend returns while login throttling (IAM-058)
+// refuses a credential check. It is answered with 429 login_throttled and a
+// Retry-After header rounded up to whole seconds.
+func Throttled(retry time.Duration) error { return &throttledError{retry: max(retry, time.Second)} }
 
 type throttledError struct{ retry time.Duration }
 

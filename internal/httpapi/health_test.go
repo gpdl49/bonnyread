@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -216,4 +217,39 @@ func streamEventTypes(t *testing.T, b Backend, path string, want int) []string {
 		}
 	}
 	return seen
+}
+
+// principal.changed reaches only the affected user's stream, which then ends
+// (IAM-016, API-062).
+func TestEventStreamScopesPrincipalChanged(t *testing.T) {
+	b := &fakeBackend{events: []Event{
+		{ID: 4, Topic: "system", Type: "principal.changed", Data: json.RawMessage(`{"type":"principal.changed","userId":"someone-else","principalVersion":2}`)},
+		{ID: 5, Topic: "health", Type: "health.failed", Data: json.RawMessage(`{"type":"health.failed","id":"1","checkId":"roots","code":"platform.root_missing","severity":"error","subject":"library"}`)},
+		{ID: 6, Topic: "system", Type: "principal.changed", Data: json.RawMessage(`{"type":"principal.changed","userId":"owner","principalVersion":3}`)},
+		{ID: 7, Topic: "health", Type: "health.restored", Data: json.RawMessage(`{"type":"health.restored","id":"1","checkId":"roots","code":"platform.root_missing","severity":"error","subject":"library"}`)},
+	}}
+	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	r, _ := http.NewRequestWithContext(ctx, "GET", ts.URL+"/api/v1/events", nil)
+	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: "session-token"})
+	r.Header.Set("Last-Event-ID", "3")
+	resp, err := ts.Client().Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("stream did not end after principal.changed: %v", err)
+	}
+	events := grepLines(string(body), "event: ")
+	if events != "event: health.failed\nevent: principal.changed" || strings.Contains(string(body), "someone-else") {
+		t.Fatalf("stream %q", body)
+	}
 }

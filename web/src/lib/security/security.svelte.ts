@@ -1,4 +1,6 @@
 import { APIError, createAPI, describe, read, request, type Schema } from '$lib/api';
+import { AuditLog, PasswordChange, sessionEnded, UserAdmin } from './admin.svelte';
+import { can } from './permissions';
 
 export type Proof = { code: string } | { recoveryCode: string };
 export type KeyDraft = {
@@ -19,11 +21,6 @@ const challengeLifetime = 5 * 60_000;
 /** Moves focus to an element when it is rendered, for step changes (`{@attach focusOnMount}`). */
 export function focusOnMount(node: HTMLElement) {
   node.focus();
-}
-
-/** A 401 that rejects a code (`invalid_credentials`) leaves the session intact. */
-function sessionEnded(error: unknown) {
-  return error instanceof APIError && error.status === 401 && error.problem?.code !== 'invalid_credentials';
 }
 
 function rejectedCode(error: unknown) {
@@ -171,7 +168,11 @@ export class SignIn {
   }
 }
 
-/** The signed-in user's TOTP state and API keys. Secrets live only in memory until dismissed. */
+/**
+ * The signed-in user's TOTP state, API keys and password, and, with the
+ * permissions for them, user administration and the audit log. Secrets live
+ * only in memory until dismissed.
+ */
 export class Security {
   principal = $state<Schema['Principal']>();
   keys = $state<Schema['ApiKey'][]>([]);
@@ -183,17 +184,37 @@ export class Security {
   error = $state('');
   notice = $state('');
 
+  readonly password: PasswordChange;
+  readonly users: UserAdmin;
+  readonly audit: AuditLog;
+
   private readonly api;
   private listing = false;
 
   constructor(base: string, private readonly ended: () => void) {
     this.api = createAPI(base);
+    const end = () => {
+      this.clear();
+      this.ended();
+    };
+    this.password = new PasswordChange(base, end);
+    this.audit = new AuditLog(base, end);
+    this.users = new UserAdmin(base, end, (user) => {
+      this.audit.reloadFirstPage();
+      // A change to your own account can change your permissions.
+      if (user.id === this.principal?.user.id) void this.run('load', () => this.refresh());
+    });
   }
 
-  /** Loads the principal and, outside the enrolment-only session, the API keys. */
+  /**
+   * Loads the principal and, outside the enrolment-only session, the API keys,
+   * the users and the audit log the principal may read.
+   */
   async load(withKeys = true) {
     this.listing = withKeys;
-    await this.run('load', () => this.refresh());
+    if (!(await this.run('load', () => this.refresh())) || !withKeys) return;
+    if (can(this.principal, 'user:read')) void this.users.load();
+    if (can(this.principal, 'audit:read')) void this.audit.first();
   }
 
   startEnrolment() {
@@ -272,6 +293,9 @@ export class Security {
     this.error = '';
     this.notice = '';
     this.listing = false;
+    this.password.clear();
+    this.users.clear();
+    this.audit.clear();
   }
 
   private async refresh() {

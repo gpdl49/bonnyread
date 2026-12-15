@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
+	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
@@ -114,6 +115,7 @@ func checkColumn(t, c string) error {
 			healthissue.Table:         healthissue.ValidColumn,
 			item.Table:                item.ValidColumn,
 			loginchallenge.Table:      loginchallenge.ValidColumn,
+			loginthrottle.Table:       loginthrottle.ValidColumn,
 			mediafile.Table:           mediafile.ValidColumn,
 			movie.Table:               movie.ValidColumn,
 			namingassignment.Table:    namingassignment.ValidColumn,

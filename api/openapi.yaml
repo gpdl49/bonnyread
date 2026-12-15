@@ -242,6 +242,24 @@ paths:
                 $ref: '#/components/schemas/RecoveryCodes'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/auth/password:
+    post:
+      operationId: changePassword
+      summary: Change your own password
+      description: Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`.
+      x-permission: authenticated
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '204':
+          description: The password is changed.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/api-keys:
     get:
       operationId: listApiKeys
@@ -297,6 +315,113 @@ paths:
           description: Revoked.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      summary: List users
+      description: Human users and service accounts, ordered by username.
+      x-permission: user:read
+      responses:
+        '200':
+          description: All users.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Users'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createUser
+      summary: Create a human user
+      description: Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead.
+      x-permission: user:create
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '201':
+          description: The new user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/users/{userId}/disable:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: disableUser
+      summary: Disable a user
+      description: Disables the user, revokes all its sessions and API keys and bumps its `principal_version` in one transaction (IAM-015). Its open event streams receive `principal.changed` and close. Disabling the last enabled Owner returns 409 `last_owner` (IAM-014); an Admin may not disable an Owner (IAM-073); you may not disable yourself. Disabling a disabled user returns it unchanged.
+      x-permission: user:update
+      x-session-only: true
+      responses:
+        '200':
+          description: The disabled user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/users/{userId}/enable:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: enableUser
+      summary: Enable a disabled user
+      description: Allows the user to sign in again and bumps its `principal_version`. Credentials revoked by disabling stay revoked. An Admin may not enable an Owner (IAM-073).
+      x-permission: user:update
+      x-session-only: true
+      responses:
+        '200':
+          description: The enabled user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/users/{userId}/password:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setUserPassword
+      summary: Set another user's password
+      description: Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one.
+      x-permission: user:update
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordInput'
+      responses:
+        '204':
+          description: The password is set.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/users/{userId}/role:
     parameters:
       - name: userId
@@ -342,6 +467,13 @@ paths:
             format: uuid
         - name: action
           in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - name: target
+          in: query
+          description: The target's id, for example a user id.
           schema:
             type: string
             minLength: 1
@@ -1416,6 +1548,96 @@ components:
       properties:
         role:
           $ref: '#/components/schemas/Role'
+    User:
+      type: object
+      required:
+        - id
+        - username
+        - kind
+        - role
+        - disabled
+        - createdAt
+        - lastLoginAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        kind:
+          type: string
+          enum:
+            - human
+            - service
+        role:
+          $ref: '#/components/schemas/Role'
+        disabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    Users:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+    UserInput:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+        - role
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Unique after Unicode NFKC case folding (IAM-013).
+        password:
+          type: string
+          minLength: 12
+          maxLength: 1024
+          writeOnly: true
+        role:
+          $ref: '#/components/schemas/Role'
+    PasswordInput:
+      type: object
+      additionalProperties: false
+      required:
+        - password
+      properties:
+        password:
+          type: string
+          minLength: 12
+          maxLength: 1024
+          writeOnly: true
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+        newPassword:
+          type: string
+          minLength: 12
+          maxLength: 1024
+          writeOnly: true
     UserSummary:
       type: object
       required:
@@ -1924,6 +2146,7 @@ components:
         - $ref: '#/components/schemas/NamingEvent'
         - $ref: '#/components/schemas/RootFolderEvent'
         - $ref: '#/components/schemas/HealthEvent'
+        - $ref: '#/components/schemas/PrincipalChangedEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -1938,6 +2161,7 @@ components:
           root_folder: '#/components/schemas/RootFolderEvent'
           health.failed: '#/components/schemas/HealthEvent'
           health.restored: '#/components/schemas/HealthEvent'
+          principal.changed: '#/components/schemas/PrincipalChangedEvent'
     NamingEvent:
       type: object
       description: Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset.
@@ -2031,6 +2255,24 @@ components:
         count:
           type: integer
           minimum: 0
+    PrincipalChangedEvent:
+      type: object
+      description: The user's `principal_version` changed (roles, credentials, password or disabled state; IAM-016). Carries ids and versions only. A client whose user matches refetches `GET /api/v1/auth/me`, and returns to sign-in on 401. The server closes that principal's streams shortly afterwards.
+      required:
+        - type
+        - userId
+        - principalVersion
+      properties:
+        type:
+          type: string
+          const: principal.changed
+        userId:
+          type: string
+          format: uuid
+        principalVersion:
+          type: integer
+          format: int64
+          minimum: 1
     ResetEvent:
       type: object
       required:

@@ -50,8 +50,15 @@ type auditRecord struct {
 type auditLog struct {
 	ctx     context.Context
 	client  *ent.Client
+	tx      *store.Tx
 	written []*ent.AuditEvent
+	// committed runs after a successful commit, for effects outside the
+	// database such as closing this process's event streams.
+	committed []func()
 }
+
+// afterCommit runs fn once the transaction has committed.
+func (a *auditLog) afterCommit(fn func()) { a.committed = append(a.committed, fn) }
 
 func (a *auditLog) record(r auditRecord) error {
 	id, err := uuid.NewV7()
@@ -113,11 +120,14 @@ func (a *auditLog) flush() {
 func (app *App) transact(ctx context.Context, work func(*store.Tx, *auditLog) error) error {
 	var log *auditLog
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		log = &auditLog{ctx: ctx, client: tx.Catalog}
+		log = &auditLog{ctx: ctx, client: tx.Catalog, tx: tx}
 		return work(tx, log)
 	})
 	if err == nil && log != nil {
 		log.flush()
+		for _, fn := range log.committed {
+			fn()
+		}
 	}
 	return err
 }
@@ -149,6 +159,9 @@ func (app *App) ListAuditEvents(ctx context.Context, params gen.ListAuditEventsP
 	if params.Action != nil {
 		filters = append(filters, auditevent.ActionEQ(*params.Action))
 	}
+	if params.Target != nil {
+		filters = append(filters, auditevent.TargetIDEQ(*params.Target))
+	}
 	if params.Outcome != nil {
 		filters = append(filters, auditevent.OutcomeEQ(auditevent.Outcome(*params.Outcome)))
 	}
@@ -158,7 +171,7 @@ func (app *App) ListAuditEvents(ctx context.Context, params gen.ListAuditEventsP
 	if params.Before != nil {
 		filters = append(filters, auditevent.AtLT(params.Before.UTC()))
 	}
-	fingerprint, err := json.Marshal([]any{params.Actor, params.Action, params.Outcome, params.After, params.Before})
+	fingerprint, err := json.Marshal([]any{params.Actor, params.Action, params.Outcome, params.After, params.Before, params.Target})
 	if err != nil {
 		return gen.AuditEvents{}, err
 	}
@@ -313,14 +326,18 @@ func (d dailyAt) Next(current time.Time) time.Time {
 
 func (app *App) addIdentityWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &auditPruneWorker{app: app})
+	river.AddWorker(workers, &loginThrottlePruneWorker{app: app})
 }
 
-// scheduleIdentityJobs adds the daily audit prune to the configured queue.
+// scheduleIdentityJobs adds the daily audit prune and the hourly login
+// throttle prune to the configured queue.
 func (app *App) scheduleIdentityJobs() error {
 	if app.store.Queue == nil {
 		return errors.New("queue is not configured")
 	}
 	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(dailyAt{hour: 3, minute: 30},
 		func() (river.JobArgs, *river.InsertOpts) { return auditPruneArgs{}, nil }, nil))
+	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
+		func() (river.JobArgs, *river.InsertOpts) { return loginThrottlePruneArgs{}, nil }, nil))
 	return nil
 }

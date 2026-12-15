@@ -38,6 +38,8 @@ type Tx struct {
 	Item *ItemClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
+	// LoginThrottle is the client for interacting with the LoginThrottle builders.
+	LoginThrottle *LoginThrottleClient
 	// MediaFile is the client for interacting with the MediaFile builders.
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
@@ -217,6 +219,7 @@ func (tx *Tx) init() {
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
 	tx.Item = NewItemClient(tx.config)
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
+	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)
 	tx.Movie = NewMovieClient(tx.config)
 	tx.NamingAssignment = NewNamingAssignmentClient(tx.config)
