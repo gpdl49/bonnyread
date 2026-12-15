@@ -182,8 +182,12 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 			return
 		}
 	}
+	streamType := streamRequestType(route.Operation)
+	if streamType != "" {
+		prepareStreamValidation(input, r)
+	}
 	var body []byte
-	if r.Body != nil && r.Body != http.NoBody {
+	if streamType == "" && r.Body != nil && r.Body != http.NoBody {
 		defer r.Body.Close()
 		var err error
 		body, err = io.ReadAll(http.MaxBytesReader(raw, r.Body, maxBody))
@@ -221,6 +225,12 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 			writeError(w, ctx, err)
 			return
 		}
+	}
+	if streamType != "" {
+		if !validateStreamRequest(w, r, streamType) {
+			return
+		}
+		ctx = context.WithValue(ctx, streamLengthKey{}, r.ContentLength)
 	}
 	if route.Operation.Parameters.GetByInAndName(openapi3.ParameterInHeader, "Idempotency-Key") != nil && r.Header.Get("Idempotency-Key") != "" {
 		var err error

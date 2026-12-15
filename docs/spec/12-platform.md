@@ -584,7 +584,7 @@ Runtime-fetched content tables (definitions, PCD data) are owned by `03-acquisit
 
 ### F4. SQLite backup and staged restore
 
-1. The weekly `backup` schedule enqueues a backup job; it runs `VACUUM INTO` a temp file, writes the manifest, packs `tar.zst`, encrypts with age if a passphrase is set, records a `backup` row and applies retention.
+1. The weekly `backup` schedule enqueues a River job. The job runs `VACUUM INTO` a temp file, writes the manifest, packs `tar.zst`, encrypts with age if a passphrase is set, publishes the archive and applies retention. The archive directory is the backup inventory. River records the job outcome.
 2. Later the admin selects that archive and restores: the core decrypts, validates dialect and schema version, extracts to `restore-pending/`, runs `integrity_check`, and restarts.
 3. Startup sees `restore-pending/`, swaps the database files before opening the database, keeps `pre-restore-<ts>.db`, then migrates to the binary's schema.
 4. **Failure path:** `integrity_check` fails or the manifest's schema version is newer than the binary's: restore is refused before restart, and the live database is untouched.
