@@ -22,14 +22,17 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
+	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 )
 
 func (app *App) ListNotificationDeliveries(ctx context.Context, target string, params gen.ListNotificationDeliveriesParams) (gen.NotificationDeliveryList, error) {
 	out := gen.NotificationDeliveryList{Items: []gen.NotificationDelivery{}, NextCursor: nullable.NewNullNullable[string]()}
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		if _, err := readNotificationTarget(ctx, tx.Catalog, target); err != nil {
-			return err
+		connection, err := tx.Catalog.NotificationTarget.Get(ctx, target)
+		if err != nil {
+			return notFound(err, "Notification connection not found.")
 		}
+		showOutput := connection.Impl != notificationtarget.ImplScript || requestPrincipal(ctx).HasUnscopedOwnerAssignment()
 		recent, err := notify.RecentFinishedDeliveries(ctx, tx.Catalog, target)
 		if err != nil {
 			return err
@@ -62,7 +65,7 @@ func (app *App) ListNotificationDeliveries(ctx context.Context, target string, p
 			rows = rows[:limit]
 		}
 		for _, row := range rows {
-			out.Items = append(out.Items, deliveryResource(row))
+			out.Items = append(out.Items, deliveryResource(row, showOutput))
 		}
 		return nil
 	})
@@ -72,16 +75,27 @@ func (app *App) ListNotificationDeliveries(ctx context.Context, target string, p
 func (app *App) TestNotificationTarget(ctx context.Context, id string, post httpapi.NotificationPost) (out gen.NotificationDelivery, replayed bool, err error) {
 	var operationID string
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		row, readErr := tx.Catalog.NotificationTarget.Get(ctx, id)
+		if readErr != nil && !ent.IsNotFound(readErr) {
+			return readErr
+		}
+		if row != nil {
+			if err := authorizeScriptTarget(ctx, row.Impl, "notification:execute"); err != nil {
+				return err
+			}
+		}
 		var err error
 		operationID, replayed, err = notificationReplay(ctx, tx, post, &out)
+		if replayed && !requestPrincipal(ctx).HasUnscopedOwnerAssignment() {
+			out.Output = nil
+		}
 		if err != nil || replayed {
 			return err
 		}
-		row, err := readNotificationTarget(ctx, tx.Catalog, id)
-		if err != nil {
-			return err
+		if readErr != nil {
+			return notFound(readErr, "Notification connection not found.")
 		}
-		if row.Impl == "script" && !app.notifications.AllowScripts {
+		if row.Impl == notificationtarget.ImplScript && !app.notifications.AllowScripts {
 			return problem(422, "validation_failed", "Script notification connections are disabled on this server.")
 		}
 		// Reserve the key before contacting the receiver. On an uncertain
@@ -89,11 +103,11 @@ func (app *App) TestNotificationTarget(ctx context.Context, id string, post http
 		return saveNotificationReplay(ctx, tx, operationID, post.Hash, 202, nil)
 	})
 	if err != nil || replayed {
-		return out, replayed, err
+		return out, replayed, app.recordScopeDenied(ctx, err)
 	}
 	var audit *auditLog
 	_, err = app.notifications.TestSend(ctx, id, requestPrincipal(ctx).UserID, func(tx *store.Tx, row *ent.NotificationDelivery) error {
-		out = deliveryResource(row)
+		out = deliveryResource(row, true)
 		audit = &auditLog{ctx: ctx, client: tx.Catalog, tx: tx}
 		if err := audit.record(auditRecord{
 			action: "notification.test_sent", outcome: auditevent.OutcomeOk, targetType: "notification_target", targetID: id,
@@ -114,7 +128,7 @@ func (app *App) TestNotificationTarget(ctx context.Context, id string, post http
 	return out, false, notFound(err, "Notification connection not found.")
 }
 
-func deliveryResource(row *ent.NotificationDelivery) gen.NotificationDelivery {
+func deliveryResource(row *ent.NotificationDelivery, showOutput bool) gen.NotificationDelivery {
 	out := gen.NotificationDelivery{
 		Id: uuid.MustParse(row.DeliveryID), EventId: row.EventID, EventType: row.EventType, Test: row.Test,
 		Attempt: row.Attempt, Status: gen.NotificationDeliveryStatus(row.Status), HttpStatus: row.HTTPStatus,
@@ -123,7 +137,7 @@ func deliveryResource(row *ent.NotificationDelivery) gen.NotificationDelivery {
 	if row.Error != "" {
 		out.Error = &row.Error
 	}
-	if row.Output != "" {
+	if showOutput && row.Output != "" {
 		out.Output = &row.Output
 	}
 	return out

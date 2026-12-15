@@ -29,7 +29,7 @@ var _ httpapi.NotificationBackend = (*App)(nil)
 
 func notificationTag(version int) string { return strconv.Quote(strconv.Itoa(version)) }
 
-func notificationResource(row *ent.NotificationTarget) gen.NotificationTarget {
+func notificationResource(row *ent.NotificationTarget, showScriptPath bool) gen.NotificationTarget {
 	out := gen.NotificationTarget{
 		Id: uuid.MustParse(row.ID), Driver: gen.NotificationDriver(row.Impl), Name: row.Name,
 		Enabled: row.Enabled, Version: row.Version, DisabledUntil: row.DisabledUntil,
@@ -45,7 +45,10 @@ func notificationResource(row *ent.NotificationTarget) gen.NotificationTarget {
 		out.LastError = &row.LastError
 	}
 	if row.Impl == notificationtarget.ImplScript {
-		out.ScriptPath, out.ScriptTimeoutSeconds = &row.ScriptPath, &row.ScriptTimeout
+		out.ScriptTimeoutSeconds = &row.ScriptTimeout
+		if showScriptPath {
+			out.ScriptPath = &row.ScriptPath
+		}
 	}
 	if row.Impl == notificationtarget.ImplAlertmanager {
 		severity := gen.NotificationSeverity(row.MinSeverity)
@@ -100,7 +103,7 @@ func (app *App) GetNotificationTarget(ctx context.Context, id string) (out gen.N
 		if err != nil {
 			return err
 		}
-		out = notificationResource(row)
+		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment())
 		return auditNotificationRead(audit, id)
 	})
 	return out, err
@@ -134,7 +137,7 @@ func (app *App) ListNotificationTargets(ctx context.Context, params gen.ListNoti
 			rows = rows[:limit]
 		}
 		for _, row := range rows {
-			out.Items = append(out.Items, notificationResource(row))
+			out.Items = append(out.Items, notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment()))
 		}
 		return auditNotificationRead(audit, "")
 	})
@@ -142,6 +145,9 @@ func (app *App) ListNotificationTargets(ctx context.Context, params gen.ListNoti
 }
 
 func (app *App) CreateNotificationTarget(ctx context.Context, input gen.NotificationTargetCreate, post httpapi.NotificationPost) (out gen.NotificationTarget, replayed bool, err error) {
+	if err := authorizeScriptTarget(ctx, notificationtarget.Impl(input.Driver), "notification:create"); err != nil {
+		return out, false, app.recordScopeDenied(ctx, err)
+	}
 	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		idempotencyID, prior, err := notificationReplay(ctx, tx, post, &out)
 		if err != nil || prior {
@@ -194,7 +200,7 @@ func (app *App) CreateNotificationTarget(ctx context.Context, input gen.Notifica
 			return err
 		}
 		registerNotificationSecrets(row)
-		out = notificationResource(row)
+		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment())
 		return saveNotificationReplay(ctx, tx, idempotencyID, post.Hash, 201, out)
 	})
 	return out, replayed, err
@@ -209,6 +215,9 @@ func (app *App) UpdateNotificationTarget(ctx context.Context, id, tag string, fi
 	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		row, err := readNotificationTarget(ctx, tx.Catalog, id)
 		if err != nil {
+			return err
+		}
+		if err := authorizeScriptTarget(ctx, row.Impl, "notification:update"); err != nil {
 			return err
 		}
 		if err := checkNotificationTag(row, tag); err != nil {
@@ -237,10 +246,10 @@ func (app *App) UpdateNotificationTarget(ctx context.Context, id, tag string, fi
 			return err
 		}
 		registerNotificationSecrets(row)
-		out = notificationResource(row)
+		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment())
 		return nil
 	})
-	return out, err
+	return out, app.recordScopeDenied(ctx, err)
 }
 
 func (app *App) DeleteNotificationTarget(ctx context.Context, id, tag string) error {
@@ -249,9 +258,12 @@ func (app *App) DeleteNotificationTarget(ctx context.Context, id, tag string) er
 		return err
 	}
 	defer unlock()
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		row, err := readNotificationTarget(ctx, tx.Catalog, id)
 		if err != nil {
+			return err
+		}
+		if err := authorizeScriptTarget(ctx, row.Impl, "notification:delete"); err != nil {
 			return err
 		}
 		if err := checkNotificationTag(row, tag); err != nil {
@@ -265,6 +277,14 @@ func (app *App) DeleteNotificationTarget(ctx context.Context, id, tag string) er
 		}
 		return notificationChange(ctx, tx, audit, id, "deleted")
 	})
+	return app.recordScopeDenied(ctx, err)
+}
+
+func authorizeScriptTarget(ctx context.Context, implementation notificationtarget.Impl, permission string) error {
+	if implementation != notificationtarget.ImplScript {
+		return nil
+	}
+	return authorizeTarget(ctx, permission, httpapi.Target{RequiresUnscopedOwner: true})
 }
 
 func checkNotificationTag(row *ent.NotificationTarget, tag string) error {

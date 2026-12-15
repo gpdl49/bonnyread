@@ -6,6 +6,10 @@
 
   let { principal }: { principal: Schema['Principal'] | undefined } = $props();
   const api = createAPI(base);
+  const scriptOwner = $derived(principal?.assignments?.some((assignment) =>
+    assignment.role === 'owner' && assignment.adult && assignment.kinds.length === 0 &&
+    assignment.libraryGroupIds.length === 0 && assignment.ownership === null
+  ) ?? false);
   const labels = { webhook: 'Webhook', script: 'Custom script', alertmanager: 'Alertmanager' };
   const severities = ['info', 'warning', 'error'] as const;
   const failureLabels: Record<string, string> = {
@@ -52,6 +56,7 @@
   let timeout = $state(60);
   let severity = $state<Schema['NotificationSeverity']>('warning');
   let subscriptions = $state<SubscriptionDraft[]>([]);
+  const showEditor = $derived(editing && (driver !== 'script' || scriptOwner));
 
   onMount(() => {
     void run(async () => {
@@ -189,7 +194,7 @@
 <section id="notifications" class="panel" aria-labelledby="notifications-title" aria-busy={busy}>
   <header class="panel-head">
     <h2 id="notifications-title">Notifications</h2>
-    {#if can(principal, 'notification:create') && !editing}
+    {#if can(principal, 'notification:create') && !showEditor}
       <button type="button" class="button secondary" onclick={() => open()} disabled={busy}>Add notification</button>
     {/if}
   </header>
@@ -197,13 +202,15 @@
   {#if error}<p role="alert" class="alert">{error}</p>{/if}
   {#if notice}<p role="status">{notice}</p>{/if}
 
-  {#if editing}
+  {#if showEditor}
     <form class="notification-form" onsubmit={(event) => { event.preventDefault(); void run(save); }}>
       <div class="fields">
         <label>Name <input bind:value={name} required maxlength="100" /></label>
         <label>Connection type
           <select bind:value={driver} disabled={Boolean(selected)}>
-            {#each Object.entries(labels) as [value, label] (value)}<option {value}>{label}</option>{/each}
+            {#each Object.entries(labels) as [value, label] (value)}
+              {#if value !== 'script' || scriptOwner}<option {value}>{label}</option>{/if}
+            {/each}
           </select>
         </label>
       </div>
@@ -296,7 +303,7 @@
     </form>
   {/if}
 
-  {#if confirmation}
+  {#if confirmation && (confirmation.driver !== 'script' || scriptOwner)}
     <div class="notification-form">
       <p>Delete {confirmation.name} and its delivery history?</p>
       <div class="actions">
@@ -312,6 +319,7 @@
   {#if targets.length}
     <ul class="notification-list">
       {#each targets as target (target.id)}
+        {@const canChangeTarget = target.driver !== 'script' || scriptOwner}
         <li class="record">
           <div>
             <strong>{target.name}</strong>
@@ -323,14 +331,14 @@
             {/if}
           </div>
           <div class="actions">
-            {#if can(principal, 'notification:update')}
+            {#if canChangeTarget && can(principal, 'notification:update')}
               <button type="button" class="button secondary" disabled={busy} onclick={() => open(target)}>Edit</button>
             {/if}
-            {#if can(principal, 'notification:execute')}
+            {#if canChangeTarget && can(principal, 'notification:execute')}
               <button type="button" class="button secondary" disabled={busy} onclick={() => void run(() => sendTest(target))}>Send test</button>
             {/if}
             <button type="button" class="button secondary" disabled={busy} onclick={() => void run(() => showHistory(target))}>Delivery history</button>
-            {#if can(principal, 'notification:delete')}
+            {#if canChangeTarget && can(principal, 'notification:delete')}
               <button type="button" class="button secondary" disabled={busy} onclick={() => { confirmation = target; }}>Delete</button>
             {/if}
           </div>

@@ -837,7 +837,10 @@ export interface paths {
         /** List notification connections */
         get: operations["listNotificationTargets"];
         put?: never;
-        /** Add a notification connection */
+        /**
+         * Add a notification connection
+         * @description Creating a script connection also requires an unscoped Owner assignment.
+         */
         post: operations["createNotificationTarget"];
         delete?: never;
         options?: never;
@@ -858,11 +861,17 @@ export interface paths {
         get: operations["getNotificationTarget"];
         put?: never;
         post?: never;
-        /** Delete a notification connection */
+        /**
+         * Delete a notification connection
+         * @description Deleting a script connection also requires an unscoped Owner assignment.
+         */
         delete: operations["deleteNotificationTarget"];
         options?: never;
         head?: never;
-        /** Update a notification connection */
+        /**
+         * Update a notification connection
+         * @description Updating a script connection also requires an unscoped Owner assignment.
+         */
         patch: operations["updateNotificationTarget"];
         trace?: never;
     };
@@ -877,7 +886,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a test notification synchronously */
+        /**
+         * Send a test notification synchronously
+         * @description Testing a script connection also requires an unscoped Owner assignment.
+         */
         post: operations["testNotificationTarget"];
         delete?: never;
         options?: never;
@@ -1950,6 +1962,7 @@ export interface components {
             version: number;
             urlsSet: boolean;
             signingSecretSet: boolean;
+            /** @description Returned only to a caller with an unscoped Owner assignment. */
             scriptPath?: string;
             scriptArgumentsSet: boolean;
             scriptTimeoutSeconds?: number;
@@ -1975,6 +1988,7 @@ export interface components {
             test: boolean;
             httpStatus?: number;
             error?: string;
+            /** @description Script output is returned only to a caller with an unscoped Owner assignment. */
             output?: string;
             /** Format: date-time */
             updatedAt: string;

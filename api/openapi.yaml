@@ -1142,6 +1142,7 @@ paths:
     post:
       operationId: createNotificationTarget
       summary: Add a notification connection
+      description: Creating a script connection also requires an unscoped Owner assignment.
       x-permission: notification:create
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1209,6 +1210,7 @@ paths:
     patch:
       operationId: updateNotificationTarget
       summary: Update a notification connection
+      description: Updating a script connection also requires an unscoped Owner assignment.
       x-permission: notification:update
       parameters:
         - name: If-Match
@@ -1238,6 +1240,7 @@ paths:
     delete:
       operationId: deleteNotificationTarget
       summary: Delete a notification connection
+      description: Deleting a script connection also requires an unscoped Owner assignment.
       x-permission: notification:delete
       parameters:
         - name: If-Match
@@ -1261,6 +1264,7 @@ paths:
     post:
       operationId: testNotificationTarget
       summary: Send a test notification synchronously
+      description: Testing a script connection also requires an unscoped Owner assignment.
       x-permission: notification:execute
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -4146,6 +4150,7 @@ components:
           type: boolean
         scriptPath:
           type: string
+          description: Returned only to a caller with an unscoped Owner assignment.
         scriptArgumentsSet:
           type: boolean
         scriptTimeoutSeconds:
@@ -4217,6 +4222,7 @@ components:
         output:
           type: string
           maxLength: 65536
+          description: Script output is returned only to a caller with an unscoped Owner assignment.
         updatedAt:
           type: string
           format: date-time

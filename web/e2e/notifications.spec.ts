@@ -74,3 +74,48 @@ test('configure a signed webhook and inspect its test delivery', async ({ page, 
     await new Promise<void>((resolve, reject) => receiver.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test('Admin can view script history while script settings and actions are Owner-only', async ({ page, stack, browser }) => {
+  await signIn(page, stack);
+  await page.getByRole('link', { name: 'Notifications', exact: true }).click();
+  const ownerSettings = page.getByRole('region', { name: 'Notifications' });
+  await ownerSettings.getByRole('button', { name: 'Add notification' }).click();
+  await expect(ownerSettings.getByRole('option', { name: 'Custom script', exact: true })).toHaveCount(1);
+  await ownerSettings.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  const path = '/tmp/bonnyread-synthetic-notification-executable';
+  const target = await page.request.post('/api/v1/notification-targets', {
+    headers: { Origin: stack.origin },
+    data: { name: 'Owner script fixture', driver: 'script', scriptPath: path, enabled: false }
+  });
+  expect(target.status(), await target.text()).toBe(201);
+  const admin = await page.request.post('/api/v1/users', {
+    headers: { Origin: stack.origin },
+    data: { username: 'notification-admin', role: 'admin', password: 'synthetic-admin-password' }
+  });
+  expect(admin.status(), await admin.text()).toBe(201);
+
+  const context = await browser.newContext({ baseURL: stack.origin });
+  try {
+    const adminPage = await context.newPage();
+    await adminPage.goto('/');
+    await adminPage.getByLabel('Username').fill('notification-admin');
+    await adminPage.getByLabel('Password').fill('synthetic-admin-password');
+    await adminPage.getByRole('button', { name: 'Sign in' }).click();
+    await adminPage.getByRole('link', { name: 'Notifications', exact: true }).click();
+    const settings = adminPage.getByRole('region', { name: 'Notifications' });
+    const script = settings.getByRole('listitem').filter({ hasText: 'Owner script fixture' });
+    await expect(script).toBeVisible();
+    await expect(script.getByRole('button')).toHaveText(['Delivery history']);
+    await script.getByRole('button', { name: 'Delivery history' }).click();
+    await expect(settings.getByRole('heading', { name: 'Deliveries for Owner script fixture' })).toBeVisible();
+
+    await settings.getByRole('button', { name: 'Add notification' }).click();
+    await expect(settings.getByRole('option', { name: 'Custom script', exact: true })).toHaveCount(0);
+    await expect(settings.getByRole('option', { name: 'Webhook', exact: true })).toHaveCount(1);
+    await expect(settings.getByLabel('Executable path')).toHaveCount(0);
+    expect(await adminPage.content()).not.toContain(path);
+  } finally {
+    await context.close();
+  }
+});
