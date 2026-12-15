@@ -12,12 +12,17 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -28,9 +33,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -95,11 +104,16 @@ func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			apikey.Table:              apikey.ValidColumn,
+			alttitle.Table:            alttitle.ValidColumn,
 			auditevent.Table:          auditevent.ValidColumn,
 			download.Table:            download.ValidColumn,
+			entity.Table:              entity.ValidColumn,
+			episodeinfo.Table:         episodeinfo.ValidColumn,
 			event.Table:               event.ValidColumn,
+			externalid.Table:          externalid.ValidColumn,
 			extrafile.Table:           extrafile.ValidColumn,
 			healthissue.Table:         healthissue.ValidColumn,
+			item.Table:                item.ValidColumn,
 			loginchallenge.Table:      loginchallenge.ValidColumn,
 			loginthrottle.Table:       loginthrottle.ValidColumn,
 			mediafile.Table:           mediafile.ValidColumn,
@@ -110,9 +124,13 @@ func checkColumn(t, c string) error {
 			rootfolder.Table:          rootfolder.ValidColumn,
 			rootfolderbootstrap.Table: rootfolderbootstrap.ValidColumn,
 			search.Table:              search.ValidColumn,
+			seriesinfo.Table:          seriesinfo.ValidColumn,
 			server.Table:              server.ValidColumn,
 			session.Table:             session.ValidColumn,
+			slotdefinition.Table:      slotdefinition.ValidColumn,
 			subject.Table:             subject.ValidColumn,
+			title.Table:               title.ValidColumn,
+			titleslot.Table:           titleslot.ValidColumn,
 			totprecoverycode.Table:    totprecoverycode.ValidColumn,
 			totpsecret.Table:          totpsecret.ValidColumn,
 			user.Table:                user.ValidColumn,

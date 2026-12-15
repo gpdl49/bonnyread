@@ -21,6 +21,18 @@ func (f APIKeyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.APIKeyMutation", m)
 }
 
+// The AltTitleFunc type is an adapter to allow the use of ordinary
+// function as AltTitle mutator.
+type AltTitleFunc func(context.Context, *ent.AltTitleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AltTitleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AltTitleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AltTitleMutation", m)
+}
+
 // The AuditEventFunc type is an adapter to allow the use of ordinary
 // function as AuditEvent mutator.
 type AuditEventFunc func(context.Context, *ent.AuditEventMutation) (ent.Value, error)
@@ -45,6 +57,30 @@ func (f DownloadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadMutation", m)
 }
 
+// The EntityFunc type is an adapter to allow the use of ordinary
+// function as Entity mutator.
+type EntityFunc func(context.Context, *ent.EntityMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EntityFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EntityMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EntityMutation", m)
+}
+
+// The EpisodeInfoFunc type is an adapter to allow the use of ordinary
+// function as EpisodeInfo mutator.
+type EpisodeInfoFunc func(context.Context, *ent.EpisodeInfoMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EpisodeInfoFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EpisodeInfoMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EpisodeInfoMutation", m)
+}
+
 // The EventFunc type is an adapter to allow the use of ordinary
 // function as Event mutator.
 type EventFunc func(context.Context, *ent.EventMutation) (ent.Value, error)
@@ -55,6 +91,18 @@ func (f EventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EventMutation", m)
+}
+
+// The ExternalIDFunc type is an adapter to allow the use of ordinary
+// function as ExternalID mutator.
+type ExternalIDFunc func(context.Context, *ent.ExternalIDMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ExternalIDFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ExternalIDMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ExternalIDMutation", m)
 }
 
 // The ExtraFileFunc type is an adapter to allow the use of ordinary
@@ -79,6 +127,18 @@ func (f HealthIssueFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.HealthIssueMutation", m)
+}
+
+// The ItemFunc type is an adapter to allow the use of ordinary
+// function as Item mutator.
+type ItemFunc func(context.Context, *ent.ItemMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ItemFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ItemMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ItemMutation", m)
 }
 
 // The LoginChallengeFunc type is an adapter to allow the use of ordinary
@@ -201,6 +261,18 @@ func (f SearchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SearchMutation", m)
 }
 
+// The SeriesInfoFunc type is an adapter to allow the use of ordinary
+// function as SeriesInfo mutator.
+type SeriesInfoFunc func(context.Context, *ent.SeriesInfoMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SeriesInfoFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SeriesInfoMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SeriesInfoMutation", m)
+}
+
 // The ServerFunc type is an adapter to allow the use of ordinary
 // function as Server mutator.
 type ServerFunc func(context.Context, *ent.ServerMutation) (ent.Value, error)
@@ -225,6 +297,18 @@ func (f SessionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SessionMutation", m)
 }
 
+// The SlotDefinitionFunc type is an adapter to allow the use of ordinary
+// function as SlotDefinition mutator.
+type SlotDefinitionFunc func(context.Context, *ent.SlotDefinitionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SlotDefinitionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SlotDefinitionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SlotDefinitionMutation", m)
+}
+
 // The SubjectFunc type is an adapter to allow the use of ordinary
 // function as Subject mutator.
 type SubjectFunc func(context.Context, *ent.SubjectMutation) (ent.Value, error)
@@ -235,6 +319,30 @@ func (f SubjectFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SubjectMutation", m)
+}
+
+// The TitleFunc type is an adapter to allow the use of ordinary
+// function as Title mutator.
+type TitleFunc func(context.Context, *ent.TitleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TitleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TitleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TitleMutation", m)
+}
+
+// The TitleSlotFunc type is an adapter to allow the use of ordinary
+// function as TitleSlot mutator.
+type TitleSlotFunc func(context.Context, *ent.TitleSlotMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TitleSlotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TitleSlotMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TitleSlotMutation", m)
 }
 
 // The TotpRecoveryCodeFunc type is an adapter to allow the use of ordinary
