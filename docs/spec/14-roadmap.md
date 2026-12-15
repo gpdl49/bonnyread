@@ -170,8 +170,13 @@ The first public release requires every gate below, regardless of phase.
 5. licensing of third-party WASM plug-ins loaded in-process (combined-work question) and what the plug-in index may host;
 6. AcoustID non-commercial application keys under AGPL-3.0 distribution;
 7. Hardcover's clause on commercial use of user-owned data.
+8. committing GPL-3.0 (Radarr) and GPL-3.0-or-later (Sonarr) test inputs and expected outputs into the AGPL-3.0 repository, and the notice form required when upstream test files carry no per-file notices and copyright lies with contributors per git history (D24 keeps them out until this item is decided);
+9. whether test fixtures form part of the Corresponding Source of a published image;
+10. whether short regexes and title-normalisation rules reproduced in `internal/naming` and `internal/releaseparser` need GPL attribution in the shipped binary's notices (they are attributed in any case);
+11. third-party content embedded in upstream test files (captured indexer feeds, XEM and Plex data) and real titles in naming rows;
+12. confirmation that fetching Arr fixtures at a pinned commit in CI, without republishing them, is not conveying.
 
-_Source: D5b; D20; open-issues B12; design/acquisition.md §6.1 I1–I2; design/metadata-and-subtitles.md §6.1 items 4, 6; design/import.md §6.1 item 7._
+_Source: D5b; D20; D24; open-issues B12; design/acquisition.md §6.1 I1–I2; design/metadata-and-subtitles.md §6.1 items 4, 6; design/import.md §6.1 item 7; E2 fixture evaluation §3.3._
 
 **RDM-021** (MUST) The legal review outcome **MUST** be recorded in `docs/decisions.md`, and any item it rejects **MUST** be removed or changed in the specification before release.
 
