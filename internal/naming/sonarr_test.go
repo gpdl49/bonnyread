@@ -16,6 +16,7 @@ var sonarrCaseID = regexp.MustCompile(`^[A-Za-z0-9_]+\.[A-Za-z0-9_]+(?:/[0-9]+)?
 type sonarrCase struct {
 	ID           string
 	Pending      string
+	Exception    string
 	Skip         string
 	Operation    string
 	Options      Options
@@ -52,18 +53,21 @@ func TestSonarrUpstream(t *testing.T) {
 	}
 
 	seen := make(map[string]bool, len(suite.Cases))
-	var passed, failed, pending, skipped int
+	var passed, failed, pending, skipped, exceptions int
 	for _, row := range suite.Cases {
 		if !sonarrCaseID.MatchString(row.ID) || seen[row.ID] {
 			t.Fatal("invalid or duplicate Sonarr fixture case identifier")
 		}
 		seen[row.ID] = true
 		switch {
-		case row.Pending != "" && row.Skip == "" && row.Operation == "":
+		case row.Pending != "" && row.Exception == "" && row.Skip == "" && row.Operation == "":
+			t.Errorf("%s is pending", row.ID)
 			pending++
-		case row.Skip != "" && row.Pending == "" && row.Operation == "":
+		case row.Exception != "" && row.Pending == "" && row.Skip == "" && row.Operation == "":
+			exceptions++
+		case row.Skip != "" && row.Pending == "" && row.Exception == "" && row.Operation == "":
 			skipped++
-		case row.Operation != "" && row.Pending == "" && row.Skip == "":
+		case row.Operation != "" && row.Pending == "" && row.Exception == "" && row.Skip == "":
 			if checkSonarrCase(row) {
 				passed++
 			} else {
@@ -77,8 +81,8 @@ func TestSonarrUpstream(t *testing.T) {
 	if passed+failed == 0 {
 		t.Fatal("generated Sonarr suite contains no runnable cases")
 	}
-	t.Logf("Sonarr naming: %d passed, %d failed, %d pending, %d skipped (%d total)",
-		passed, failed, pending, skipped, len(suite.Cases))
+	t.Logf("Sonarr naming: %d passed, %d failed, %d pending, %d skipped, %d exceptions (%d total)",
+		passed, failed, pending, skipped, exceptions, len(suite.Cases))
 }
 
 func checkSonarrCase(row sonarrCase) bool {

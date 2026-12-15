@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Fetch pinned Sonarr and Radarr parser tests, verify hashes, and export corpora."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+EXPORT = ROOT / "internal" / "releaseparser" / "eval" / "arr_export.py"
+
+
+def git(repo, *args):
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if result.returncode:
+        raise ValueError(f"git {args[0]} failed (status {result.returncode})")
+    return result.stdout
+
+
+def source_for(app, manifest, explicit):
+    if explicit:
+        return str(Path(explicit).resolve(strict=True))
+    submodule = ROOT / "submodules" / app
+    pin = manifest[app]["commit"]
+    if (submodule / ".git").exists():
+        git(submodule, "cat-file", "-e", pin + "^{commit}")
+        return str(submodule)
+    return manifest[app]["repository"]
+
+
+def prepare_repo(app, manifest, explicit, scratch):
+    pin = manifest[app]["commit"]
+    repo = scratch / app
+    repo.mkdir()
+    source = source_for(app, manifest, explicit)
+    git(repo, "init", "-q")
+    git(repo, "fetch", "-q", "--no-tags", "--depth=1", source, pin)
+    if git(repo, "rev-parse", "FETCH_HEAD").decode().strip() != pin:
+        raise ValueError(f"fetched {app} revision differs from the manifest pin")
+    return repo
+
+
+def verify_sources(app, manifest, repo):
+    cfg = manifest[app]
+    pin = cfg["commit"]
+    test_dir = cfg["test_dir"]
+    recorded = cfg["sha256"]
+    listing = git(repo, "ls-tree", "-rz", "--name-only", pin, "--", test_dir)
+    actual_cs = {name.decode() for name in listing.split(b"\0") if name and name.decode().endswith(".cs")}
+    recorded_cs = {name for name in recorded if name.startswith(test_dir) and name.endswith(".cs")}
+    if not actual_cs or actual_cs != recorded_cs:
+        raise ValueError(f"the {app} ParserTests tree differs from the manifest")
+    for path, expected in recorded.items():
+        content = git(repo, "show", f"{pin}:{path}")
+        if hashlib.sha256(content).hexdigest() != expected:
+            raise ValueError(f"source hash mismatch for {app}:{path}")
+    return repo
+
+
+def corpus_hash(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--sonarr-source", help="reuse a local Sonarr git repository containing the pin")
+    cli.add_argument("--radarr-source", help="reuse a local Radarr git repository containing the pin")
+    args = cli.parse_args()
+
+    manifest = json.loads((HERE / "parser-corpora-manifest.json").read_text(encoding="utf-8"))
+    output = Path(tempfile.mkdtemp(prefix="bonnyread-parser-corpora-", dir="/tmp"))
+    try:
+        with tempfile.TemporaryDirectory(dir=output) as scratch:
+            scratch = Path(scratch)
+            sonarr = verify_sources(
+                "sonarr", manifest, prepare_repo("sonarr", manifest, args.sonarr_source, scratch)
+            )
+            radarr = verify_sources(
+                "radarr", manifest, prepare_repo("radarr", manifest, args.radarr_source, scratch)
+            )
+            export = output / "export"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(EXPORT),
+                    "--sonarr",
+                    str(sonarr),
+                    "--radarr",
+                    str(radarr),
+                    "--out",
+                    str(export),
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+                text=True,
+            )
+            if result.returncode:
+                raise ValueError(
+                    "arr_export failed"
+                    if not result.stderr.strip()
+                    else result.stderr.strip().splitlines()[-1]
+                )
+        expected = manifest["corpus_sha256"]
+        for name, want in expected.items():
+            got = corpus_hash(export / name)
+            if got != want:
+                raise ValueError(f"exported {name} sha256 {got}, expected {want}")
+    except BaseException:
+        shutil.rmtree(output)
+        raise
+    print(export)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        print(f"Parser corpora extraction failed: {error}", file=sys.stderr)
+        sys.exit(1)
