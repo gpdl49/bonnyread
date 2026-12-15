@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
@@ -27,13 +28,17 @@ func TestExplicitCorpusFiles(t *testing.T) {
 	if len(outputReport.Corpora) != 2 || len(outputReport.Engines) != 4 {
 		t.Fatalf("incomplete comparison: %+v", outputReport)
 	}
+	wantCandidates := map[string][]string{
+		"tv":    {"stock-rls", "arr-cascade", "rls-hybrid"},
+		"movie": {"runtime-movie"},
+	}
 	for index, kind := range []string{"tv", "movie"} {
 		corpus := outputReport.Corpora[index]
-		wantCandidates := 3
-		if kind == "movie" {
-			wantCandidates = 4
+		var names []string
+		for _, report := range corpus.Implementations {
+			names = append(names, report.Name)
 		}
-		if corpus.Kind != kind || corpus.Cases == 0 || len(corpus.Implementations) != wantCandidates || len(corpus.SHA256) != 64 {
+		if corpus.Kind != kind || corpus.Cases == 0 || !slices.Equal(names, wantCandidates[kind]) || len(corpus.SHA256) != 64 {
 			t.Fatalf("invalid corpus report: %+v", corpus)
 		}
 		for _, report := range corpus.Implementations {
@@ -99,7 +104,8 @@ func TestCascadeProjection(t *testing.T) {
 		kind  string
 		want  map[string]string
 	}{
-		{"Aubépine.Lake.2024.1080p.WEB-DL.H.264-CEDAR", "movie", map[string]string{
+		// Unhinted entries without TV numbering reach the frozen movie fallback.
+		{"Aubépine.Lake.2024.1080p.WEB-DL.H.264-CEDAR", "", map[string]string{
 			"title": `"Aubépine Lake"`, "year": "2024", "source": `"webdl"`, "resolution": "1080",
 			"codec": `"h264"`, "group": `"CEDAR"`,
 			"revision": `{"real":0,"version":1,"is_repack":false}`,

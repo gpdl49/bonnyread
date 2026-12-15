@@ -81,6 +81,11 @@ func (m *cascadeMatch) structure(input string, hints releaseparser.Hints) (relea
 		return nil, titleInput
 	}
 
+	// Frozen D8 movie fallback. Only unhinted TV corpus entries without TV
+	// numbering reach it, so the frozen TV comparison keeps its results.
+	// The evaluator scores movie corpora with the runtime parser instead.
+	// Do not maintain these rules; change internal/releaseparser/movie.
+
 	for _, id := range []string{"structure.parenthesized_year", "acquisition.structure"} {
 		if match := m.find(id, titleInput); match != nil {
 			title := cleanTitle(capture(match, "title"))

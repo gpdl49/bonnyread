@@ -42,10 +42,16 @@ func main() {
 	}
 }
 
+// candidate scores corpora of one kind. The three D8 candidates are frozen
+// and score TV corpora only. Movie corpora are scored by the runtime parser
+// through releaseparser.MovieFacts, the only maintained movie parser.
+// Revision d8d47d09a6bbb042828b96645ee4413b0e2ec3d5 is the last to score
+// movie corpora with the D8 candidates. It reproduces the recorded D8
+// movie aggregates in testdata/release-parser/arr-results.json.
 type candidate struct {
-	name, engine string
-	parse        releaseparser.ParseFunc
-	patterns     []patternCoverage
+	name, engine, kind string
+	parse              releaseparser.ParseFunc
+	patterns           []patternCoverage
 }
 
 type engineReport struct {
@@ -108,10 +114,10 @@ func runFiles(provenancePath string, paths []string, details bool, output io.Wri
 		return err
 	}
 	candidates := []candidate{
-		{name: "stock-rls", engine: "Go regexp (rls)", parse: stockRLS},
-		{name: "arr-cascade", engine: "regexp2", parse: cascade.parse, patterns: cascade.coverage},
-		{name: "rls-hybrid", engine: "Go regexp (rls) + regexp2", parse: cascade.parseHybrid, patterns: cascade.hybrid},
-		{name: "runtime-movie", engine: "regexp2", parse: releaseparser.MovieFacts},
+		{name: "stock-rls", engine: "Go regexp (rls)", kind: "tv", parse: stockRLS},
+		{name: "arr-cascade", engine: "regexp2", kind: "tv", parse: cascade.parse, patterns: cascade.coverage},
+		{name: "rls-hybrid", engine: "Go regexp (rls) + regexp2", kind: "tv", parse: cascade.parseHybrid, patterns: cascade.hybrid},
+		{name: "runtime-movie", engine: "regexp2", kind: "movie", parse: releaseparser.MovieFacts},
 	}
 	result := evaluation{
 		GoVersion: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH,
@@ -141,7 +147,7 @@ func runFiles(provenancePath string, paths []string, details bool, output io.Wri
 		}
 		report := corpusReport{ID: corpus.ID, Kind: corpus.Kind, Cases: len(corpus.Cases), SHA256: hash}
 		for _, candidate := range candidates {
-			if candidate.name == "runtime-movie" && corpus.Kind != "movie" {
+			if candidate.kind != corpus.Kind {
 				continue
 			}
 			for _, fixture := range corpus.Cases {

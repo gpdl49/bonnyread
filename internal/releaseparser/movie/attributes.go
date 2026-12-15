@@ -32,6 +32,11 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 				continue
 			}
 			match = matches[len(matches)-1]
+		case dashGroup:
+			match = m.findFrom(rule, groupInput, dashGroupStart(groupInput))
+			if match == nil {
+				continue
+			}
 		default:
 			match = m.find(rule, groupInput)
 			if match == nil {
@@ -49,6 +54,25 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 		return group.String(), metadata
 	}
 	return "", input
+}
+
+// dashGroupStart returns the earliest index where dashGroup can match. The
+// group is anchored at the end of the input and holds at most one dash, so a
+// match can only start at the last or second-to-last dash. Scanning from
+// there keeps the rule linear in the input length: a forward scan from the
+// start retries the group and its lookbehind at every earlier dash, which
+// took over 100 ms per match on long dash-separated names under the race
+// detector. The skipped prefix stays visible to the lookbehind.
+func dashGroupStart(input []rune) int {
+	dashes := 0
+	for index := len(input) - 1; index >= 0; index-- {
+		if input[index] == '-' {
+			if dashes++; dashes == 2 {
+				return index
+			}
+		}
+	}
+	return 0
 }
 
 // groupEnd skips trailing decorations for group matching while keeping them
