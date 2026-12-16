@@ -3,87 +3,108 @@ package plugins_test
 import (
 	"context"
 	"errors"
+	"os"
+	"strconv"
 	"testing"
 	"time"
 
-	extism "github.com/extism/go-sdk"
-	"github.com/gpdl49/bonnyread/spike/plugins/internal/bonnyhost"
-	spikewasm "github.com/gpdl49/bonnyread/spike/plugins/testdata/wasm"
+	"github.com/gpdl49/bonnyread/spike/plugins/internal/fixtures"
 )
 
-func TestBonnyCustomTimeout(t *testing.T) {
-	if len(spikewasm.BonnyLoop) == 0 {
-		t.Fatal("missing loop wasm")
-	}
-	const deadline = 50 * time.Millisecond
-	for _, closeOnDone := range []bool{true, false} {
-		label := "closeOnDone=true"
-		if !closeOnDone {
-			label = "closeOnDone=false"
-		}
-		t.Run(label, func(t *testing.T) {
-			ctx := context.Background()
-			host, err := bonnyhost.New(ctx, bonnyhost.Config{
-				CloseOnContextDone: closeOnDone,
-			}, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer host.Close(ctx)
-			mod, err := host.Compile(ctx, "loop", spikewasm.BonnyLoop)
-			if err != nil {
-				t.Fatal(err)
-			}
-			inst, err := mod.Instantiate(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer inst.Close(ctx)
+const (
+	timeoutDeadline = 100 * time.Millisecond
+	hangGuard       = 2 * time.Second
+)
 
-			callCtx, cancel := context.WithTimeout(ctx, deadline)
-			defer cancel()
-			start := time.Now()
-			err = bonnyhost.CallVoid(callCtx, inst, "bonny_run_loop")
-			elapsed := time.Since(start)
-			if err == nil {
-				t.Fatal("expected timeout error")
-			}
-			if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
-				t.Logf("error type: %T %v", err, err)
-			}
-			if closeOnDone {
-				if elapsed > deadline*4 {
-					t.Fatalf("interrupt too slow: %v (deadline %v)", elapsed, deadline)
-				}
-			} else {
-				t.Logf("without CloseOnContextDone elapsed=%v err=%v", elapsed, err)
-			}
-			t.Logf("bonny wazero interrupt latency %s closeOnDone=%v err=%v", elapsed, closeOnDone, err)
-		})
+func timeoutRuns() int {
+	if n, err := strconv.Atoi(os.Getenv("SPIKE_TIMEOUT_RUNS")); err == nil && n > 0 {
+		return n
 	}
+	return 20
 }
 
-func TestExtismTimeout(t *testing.T) {
-	if len(spikewasm.ExtismLoop) == 0 {
-		t.Skip("run ./scripts/build-guests.sh for extism loop wasm")
+// TestTimeout measures how long after its deadline a guest spinning in an
+// infinite loop is interrupted (measurement 1). The close=off cases are not
+// here: a guest that cannot be interrupted freezes the whole test process at
+// the next GC, so cmd/hangprobe measures them in their own process.
+func TestTimeout(t *testing.T) {
+	cases := []struct {
+		name string
+		abi  string
+		cfg  hostCfg
+		// useCtx: the deadline comes from the call's context. Otherwise it
+		// comes from Extism's Manifest.Timeout.
+		useCtx      bool
+		expectBreak bool
+	}{
+		{"bonny/ctx-deadline/close=on", abiBonny, hostCfg{closeOnDone: true}, true, true},
+		{"extism/ctx-deadline/close=on", abiExtism, hostCfg{closeOnDone: true}, true, true},
+		{"extism/manifest-timeout", abiExtism, hostCfg{manifestTimeout: timeoutDeadline}, false, true},
 	}
-	const deadline = 50 * time.Millisecond
-	ctx := context.Background()
-	p, err := extism.NewPlugin(ctx, spikewasm.ExtismLoop, extism.Manifest{}, nil, extism.PluginConfig{
-		EnableWasi: true,
-	})
-	if err != nil {
-		t.Fatal(err)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			p := load(t, ctx, tc.abi, tc.cfg)
+			runs := timeoutRuns()
+			if !tc.expectBreak {
+				runs = 1
+			}
+			var over []time.Duration
+			var firstErr error
+			for range runs {
+				inst, err := p.instance(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				callCtx, cancel := ctx, context.CancelFunc(func() {})
+				if tc.useCtx {
+					callCtx, cancel = context.WithTimeout(ctx, timeoutDeadline)
+				}
+				done := make(chan error, 1)
+				start := time.Now()
+				go func() {
+					_, err := inst.call(callCtx, "spin", []byte(`{}`))
+					done <- err
+				}()
+				select {
+				case err = <-done:
+				case <-time.After(hangGuard):
+					err = errNotReturned
+				}
+				elapsed := time.Since(start)
+				cancel()
+				if errors.Is(err, errNotReturned) {
+					if tc.expectBreak {
+						t.Fatalf("not interrupted within %s", hangGuard)
+					}
+					t.Logf("RESULT timeout case=%s deadline=%s interrupted=no waited=%s (goroutine leaked, still spinning)", tc.name, timeoutDeadline, hangGuard)
+					return // do not close: the spinning call still owns the instance
+				}
+				if err == nil {
+					t.Fatal("spin returned without error")
+				}
+				if firstErr == nil {
+					firstErr = err
+				}
+				over = append(over, elapsed-timeoutDeadline)
+				// The interrupted instance must be unusable; a fresh one must work.
+				if _, err := inst.call(ctx, "score", fixtures.ScorePayload(10)); err == nil {
+					t.Fatal("interrupted instance still accepted calls")
+				}
+				inst.close(ctx)
+			}
+			fresh, err := p.instance(ctx)
+			if err != nil {
+				t.Fatalf("host unhealthy after interruption: %v", err)
+			}
+			if _, err := fresh.call(ctx, "score", fixtures.ScorePayload(10)); err != nil {
+				t.Fatalf("fresh instance failed after interruption: %v", err)
+			}
+			fresh.close(ctx)
+			p.close(ctx)
+			s := summarise(over)
+			t.Logf("RESULT timeout case=%s deadline=%s interrupted=yes runs=%d overshoot_min=%s p50=%s p95=%s max=%s err=%q",
+				tc.name, timeoutDeadline, len(over), s.min, s.p50, s.p95, s.max, firstErr)
+		})
 	}
-	defer p.Close(ctx)
-
-	callCtx, cancel := context.WithTimeout(ctx, deadline)
-	defer cancel()
-	start := time.Now()
-	_, _, err = p.CallWithContext(callCtx, "run_loop", nil)
-	elapsed := time.Since(start)
-	if err == nil {
-		t.Fatal("expected error")
-	}
-	t.Logf("extism interrupt latency %s err=%v", elapsed, err)
 }

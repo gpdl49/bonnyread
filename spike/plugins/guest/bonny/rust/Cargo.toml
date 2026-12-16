@@ -1,6 +1,0 @@
-[workspace]
-resolver = "2"
-members = ["loop_guest", "alloc_guest", "score_guest", "abi_guest"]
-
-[workspace.package]
-edition = "2021"

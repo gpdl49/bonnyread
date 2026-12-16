@@ -3,7 +3,6 @@ module github.com/gpdl49/bonnyread/spike/plugins
 go 1.27.0
 
 require (
-	github.com/agext/levenshtein v1.2.3
 	github.com/extism/go-sdk v1.7.1
 	github.com/tetratelabs/wazero v1.12.0
 )

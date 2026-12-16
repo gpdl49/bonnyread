@@ -1,25 +1,15 @@
 #!/bin/sh
+# Builds both spike guests with the standard Go toolchain (GOOS=wasip1,
+# reactor via -buildmode=c-shared) into testdata/wasm/. TinyGo and Rust are
+# not used; see VERSIONS.md.
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-wasm_dir=$root/testdata/wasm
-mkdir -p "$wasm_dir"
-
-# Raw wasm (no WASI) for infinite-loop timeout measurements.
-go run "$root/cmd/mkloop" >"$wasm_dir/bonny_loop.wasm"
-
-build_wasip1() {
-  pkg=$1
-  out=$2
-  (cd "$pkg" && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$wasm_dir/$out" .)
-}
-
-build_wasip1 "$root/guest/bonny/go/score" bonny_score.wasm
-build_wasip1 "$root/guest/bonny/go/alloc" bonny_alloc.wasm
-build_wasip1 "$root/guest/bonny/go/abi" bonny_abi.wasm
-
-ext_go=$root/guest/extism/go
-(cd "$ext_go" && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$wasm_dir/extism_score_go.wasm" .)
-(cd "$ext_go" && GOOS=wasip1 GOARCH=wasm go build -tags loop -buildmode=c-shared -o "$wasm_dir/extism_loop.wasm" .)
-
-echo "WASM guests in $wasm_dir"
+out=$root/testdata/wasm
+mkdir -p "$out"
+cd "$root/guest"
+for g in bonny extism; do
+    GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared -o "$out/$g.wasm" "./$g"
+    GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared -ldflags='-s -w' -o "$out/$g.stripped.wasm" "./$g"
+done
+ls -l "$out"/*.wasm

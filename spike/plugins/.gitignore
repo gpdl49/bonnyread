@@ -1,2 +1,3 @@
-guest/**/target/
-guest/**/Cargo.lock
+testdata/wasm/*.wasm
+bin/
+results/
