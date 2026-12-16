@@ -25,6 +25,16 @@ func (Lease) Fields() []ent.Field {
 	}
 }
 
+// WatcherNode records participation in PostgreSQL watcher lease balancing.
+type WatcherNode struct{ ent.Schema }
+
+func (WatcherNode) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("id").NotEmpty().Immutable(),
+		field.Int64("heartbeat_at_ms"),
+	}
+}
+
 // LibraryScan is the scan state and schedule of one root folder (IMP-079,
 // IMP-081, IMP-082). The row is created on the first scan of the root.
 type LibraryScan struct{ ent.Schema }

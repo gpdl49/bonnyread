@@ -3510,6 +3510,7 @@ export interface components {
             /** Format: uuid */
             downloadId?: string;
             releaseTitle?: string;
+            reason?: string;
             targets: {
                 itemId: string;
                 slot: string;
@@ -3521,8 +3522,8 @@ export interface components {
                 path: string;
                 sizeBytes: number;
             };
-            /** @enum {string} */
-            source: "download" | "rescan";
+            /** @description download for an imported download, rescan for a file a library scan linked in place. Receivers must tolerate other values. */
+            source: string;
             sourcePath: string;
             inode?: string;
             transferMethod: string;

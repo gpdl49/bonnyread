@@ -144,6 +144,8 @@ type Tx struct {
 	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// WatcherNode is the client for interacting with the WatcherNode builders.
+	WatcherNode *WatcherNodeClient
 
 	// lazily loaded.
 	client     *Client
@@ -340,6 +342,7 @@ func (tx *Tx) init() {
 	tx.TotpSecret = NewTotpSecretClient(tx.config)
 	tx.UnmappedFile = NewUnmappedFileClient(tx.config)
 	tx.User = NewUserClient(tx.config)
+	tx.WatcherNode = NewWatcherNodeClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

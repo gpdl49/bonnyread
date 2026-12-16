@@ -1944,6 +1944,17 @@ var (
 		Columns:    UsersColumns,
 		PrimaryKey: []*schema.Column{UsersColumns[0]},
 	}
+	// WatcherNodesColumns holds the columns for the "watcher_nodes" table.
+	WatcherNodesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "heartbeat_at_ms", Type: field.TypeInt64},
+	}
+	// WatcherNodesTable holds the schema information for the "watcher_nodes" table.
+	WatcherNodesTable = &schema.Table{
+		Name:       "watcher_nodes",
+		Columns:    WatcherNodesColumns,
+		PrimaryKey: []*schema.Column{WatcherNodesColumns[0]},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APIKeysTable,
@@ -2011,6 +2022,7 @@ var (
 		TotpSecretsTable,
 		UnmappedFilesTable,
 		UsersTable,
+		WatcherNodesTable,
 	}
 )
 

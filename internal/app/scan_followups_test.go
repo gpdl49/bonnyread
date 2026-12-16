@@ -337,7 +337,7 @@ func TestScanLinkSendsFileImportedNotification(t *testing.T) {
 	if err := json.Unmarshal(source.Data, &data); err != nil {
 		t.Fatal(err)
 	}
-	if data.FromScan == nil || !*data.FromScan || data.Source != gen.NotificationImportDataSourceRescan || data.TransferMethod != "in_place" ||
+	if data.FromScan == nil || !*data.FromScan || data.Source != "rescan" || data.TransferMethod != "in_place" ||
 		data.DownloadId != nil || data.File.Id != strconv.Itoa(linked.ID) || data.File.RootId != f.root.ID ||
 		data.File.Path != linked.Path || data.SourcePath != linked.Path || len(data.Targets) != 1 || data.Targets[0].ItemId != strconv.Itoa(m.ID) ||
 		source.Subject.Kind != "movie" || source.Subject.ID != strconv.Itoa(m.ID) || source.Actor.Type != "system" {

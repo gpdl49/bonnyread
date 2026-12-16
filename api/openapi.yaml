@@ -7502,6 +7502,8 @@ components:
           format: uuid
         releaseTitle:
           type: string
+        reason:
+          type: string
         targets:
           type: array
           items:
@@ -7536,9 +7538,7 @@ components:
               type: integer
         source:
           type: string
-          enum:
-            - download
-            - rescan
+          description: download for an imported download, rescan for a file a library scan linked in place. Receivers must tolerate other values.
         sourcePath:
           type: string
         inode:

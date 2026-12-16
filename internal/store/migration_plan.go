@@ -59,6 +59,17 @@ func pendingCatalogFiles(ctx context.Context, db *sql.DB) ([]migrate.File, error
 		return nil, err
 	}
 	ledger := dbRevisionLedger{db: db}
+	history, err := ledger.history(ctx)
+	if err != nil {
+		return nil, err
+	}
+	available, err := dir.Files()
+	if err != nil {
+		return nil, err
+	}
+	if err := checkRevisionHistory(available, history); err != nil {
+		return nil, err
+	}
 	executor, err := migrate.NewExecutor(driver, dir, ledger)
 	if err != nil {
 		return nil, err
@@ -102,23 +113,16 @@ func (ledger dbRevisionLedger) Ident() *migrate.TableIdent {
 }
 
 func (ledger dbRevisionLedger) ReadRevisions(ctx context.Context) ([]*migrate.Revision, error) {
-	rows, err := ledger.db.QueryContext(ctx, "SELECT revision FROM bonnyread_atlas_revisions ORDER BY version")
-	if err != nil {
-		if isNoSuchTable(err) {
-			return nil, nil
-		}
-		return nil, err
+	history, err := ledger.history(ctx)
+	return atlasRevisions(history), err
+}
+
+func (ledger dbRevisionLedger) history(ctx context.Context) ([]recordedRevision, error) {
+	history, err := readRevisionHistory(ctx, ledger.db)
+	if isNoSuchTable(err) {
+		return nil, nil
 	}
-	defer rows.Close()
-	var revisions []*migrate.Revision
-	for rows.Next() {
-		revision, err := readRevision(rows)
-		if err != nil {
-			return nil, err
-		}
-		revisions = append(revisions, revision)
-	}
-	return revisions, rows.Err()
+	return history, err
 }
 
 func (ledger dbRevisionLedger) ReadRevision(ctx context.Context, version string) (*migrate.Revision, error) {
