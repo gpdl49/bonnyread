@@ -450,7 +450,8 @@ func TestLibraryWatchLeaseHandoverOnOneDatabase(t *testing.T) {
 func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig) {
 	ctx := t.Context()
 	oldTTL, oldFollow := scanLeaseTTL, scanLeaseFollow
-	scanLeaseTTL, scanLeaseFollow = 600*time.Millisecond, 50*time.Millisecond
+	// Two seconds leaves renewals (every TTL/3) headroom on a loaded -race runner.
+	scanLeaseTTL, scanLeaseFollow = 2*time.Second, 50*time.Millisecond
 	t.Cleanup(func() { scanLeaseTTL, scanLeaseFollow = oldTTL, oldFollow })
 	config := rootFolderTestConfig(t, false)
 	config.NodeID = "node-a"
