@@ -141,11 +141,11 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 		opt.Mode, opt.Explain, opt.Now = evaluate.Mode(c.source), true, now
 		opt.PreferTorrent = policy.PreferTorrent()
 		r := evaluateRelease(c.key, c.indexerID, c.release)
-		j := &judged{grabCandidate: c, decision: eval.compiled.Evaluate(ctx, r, eval.target, opt)}
+		target := torrentEvaluationTarget(ctx, eval.target, r.Protocol)
+		j := &judged{grabCandidate: c, decision: eval.compiled.Evaluate(ctx, r, target, opt)}
 		j.matched = matched(j.decision)
 		switch {
-		case r.Protocol == string(model.ProtocolTorrent):
-			// No torrent client exists: torrents are never grabbed.
+		case r.Protocol == string(model.ProtocolTorrent) && app.torrentClient() == nil:
 			j.extra = append(j.extra, acquisition.TorrentClientUnavailable)
 		case c.release.Download == "":
 			j.extra = append(j.extra, UntrustedNZBOrigin)
@@ -197,12 +197,14 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 			verdicts[j] = grabdecision.VerdictHeld
 			continue
 		}
-		grabbed := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ProtocolUsenet,
+		grabbed := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ReleaseProtocol(protocolOf(j.release.Protocol)),
 			NZBURL: j.release.Download, SizeBytes: j.release.Size, Matched: true, Accepted: true,
 			Reasons: j.decision.Reasons(), Evaluation: eval.record(j.decision),
 			LibraryGeneration: eval.libraryGen, ProfileGeneration: eval.profileGen}
 		row, _, err := app.startGrab(ctx, tx, movie.ID, grabbed, "")
 		switch {
+		case errors.Is(err, errTorrentNotConfigured):
+			j.extra = append(j.extra, acquisition.TorrentClientUnavailable)
 		case errors.Is(err, errDownloadExists):
 			j.extra = append(j.extra, DownloadExists)
 		case errors.Is(err, errReleaseBlocked):
@@ -430,6 +432,7 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 		return err
 	}
 	clientSpace := w.app.downloadSpace(ctx)
+	ctx = w.app.withTorrentSpace(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
 		_, err := w.app.autograb(ctx, tx, job.Args.MovieID, grabdecision.SourceResolve, nil, clientSpace, time.Now())
 		return err

@@ -31,13 +31,14 @@ import (
 )
 
 type workArgs struct {
-	Action     string `json:"action"`
-	MovieID    int    `json:"movieId"`
-	Target     string `json:"target"`
-	Owner      string `json:"owner"`
-	Requester  string `json:"requester,omitempty"`
-	Automatic  bool   `json:"automatic,omitempty"`
-	AfterJobID int64  `json:"afterJobId,omitempty"`
+	Action        string `json:"action"`
+	MovieID       int    `json:"movieId"`
+	Target        string `json:"target"`
+	Owner         string `json:"owner"`
+	Requester     string `json:"requester,omitempty"`
+	Automatic     bool   `json:"automatic,omitempty"`
+	AfterJobID    int64  `json:"afterJobId,omitempty"`
+	TorrentTarget string `json:"torrentTarget,omitempty"`
 }
 
 func (workArgs) Kind() string { return "first_live" }
@@ -91,6 +92,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	var clientSpace evaluate.Space
 	if call.Operation == "grabRelease" {
 		clientSpace = app.downloadSpace(ctx)
+		ctx = app.withTorrentSpace(ctx)
 	}
 	if call.Operation == "monitorMovie" {
 		movie, metadataErr = app.acquisition.Metadata(ctx, call.MetadataID)
@@ -236,7 +238,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	}
 	releases := search.Releases
 	if id := managedResultIndexer(resultID); id != "" {
-		releases, err = managedSearchResults(ctx, tx.Catalog, search.ID, id)
+		releases, err = managedSearchResults(ctx, tx.Catalog, search.ID, id, app.torrentClient() != nil)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
@@ -248,8 +250,8 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 		return httpapi.Reply{}, problem(404, "not_found", "Release not found")
 	}
 	candidate := releases[index]
-	if candidate.Protocol == model.ProtocolTorrent {
-		return httpapi.Reply{}, problem(http.StatusConflict, "protocol_unsupported", "A torrent download client is required for this release.")
+	if candidate.Protocol == model.ProtocolTorrent && app.torrentClient() == nil {
+		return httpapi.Reply{}, errTorrentNotConfigured
 	}
 	existing, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(search.MovieID), download.ReleaseIDEQ(resultID)).Exist(ctx)
 	if err != nil {
@@ -282,8 +284,9 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 // interactive grab returns as problems and automatic grab records as
 // decisions.
 var (
-	errReleaseBlocked = problem(422, "release_blocklisted", "This release is on the blocklist")
-	errDownloadExists = problem(409, "conflict", "A Download already tracks this release")
+	errTorrentNotConfigured = problem(409, "protocol_unsupported", "A torrent download client is required for this release.")
+	errReleaseBlocked       = problem(422, "release_blocklisted", "This release is on the blocklist")
+	errDownloadExists       = problem(409, "conflict", "A Download already tracks this release")
 )
 
 // startGrab is the one grab path for interactive and automatic grabs: it
@@ -291,6 +294,14 @@ var (
 // submission in the caller's transaction. requester is empty for automatic
 // grabs.
 func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candidate model.Release, requester string) (*ent.Download, *rivertype.JobRow, error) {
+	var torrentTarget string
+	if candidate.Protocol == model.ProtocolTorrent {
+		client := app.torrentClient()
+		if client == nil {
+			return nil, nil, errTorrentNotConfigured
+		}
+		torrentTarget = client.target
+	}
 	// The blocklist may have grown since the search was evaluated (EVL-058).
 	blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
 	if err != nil {
@@ -321,7 +332,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
 		return nil, nil, err
 	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester}, 0)
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester, TorrentTarget: torrentTarget}, 0)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -574,7 +585,7 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	}
 	var releases []model.Release
 	if call.IndexerID != IndexerID {
-		releases, err = managedSearchResults(ctx, app.store.Catalog, call.SearchID, call.IndexerID)
+		releases, err = managedSearchResults(ctx, app.store.Catalog, call.SearchID, call.IndexerID, app.torrentClient() != nil)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}

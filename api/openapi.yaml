@@ -1194,6 +1194,62 @@ paths:
           description: Deleted library group.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/download-client:
+    get:
+      operationId: getTorrentClient
+      summary: Get the movie torrent client settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Current configuration and credential presence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TorrentClient'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceTorrentClient
+      summary: Configure the movie torrent client
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TorrentClientInput'
+      responses:
+        '200':
+          description: Saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TorrentClient'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteTorrentClient
+      summary: Unconfigure the movie torrent client
+      x-permission: settings:manage
+      responses:
+        '204':
+          description: Configuration removed.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/download-client/test:
+    post:
+      operationId: testTorrentClient
+      summary: Test the configured torrent client's WebAPI
+      x-permission: settings:manage
+      responses:
+        '200':
+          description: Detected WebAPI version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TorrentClientTest'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/proxies:
     get:
       operationId: listOutboundProxies
@@ -2867,6 +2923,55 @@ components:
           schema:
             $ref: '#/components/schemas/Job'
   schemas:
+    TorrentClientMode:
+      type: string
+      enum:
+        - cookie
+        - bearer
+        - qui
+    TorrentClient:
+      type: object
+      additionalProperties: false
+      required:
+        - configured
+      properties:
+        configured:
+          type: boolean
+        url:
+          type: string
+        mode:
+          $ref: '#/components/schemas/TorrentClientMode'
+    TorrentClientInput:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+        - mode
+        - secret
+      properties:
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        mode:
+          $ref: '#/components/schemas/TorrentClientMode'
+        username:
+          type: string
+          maxLength: 512
+          writeOnly: true
+        secret:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          writeOnly: true
+    TorrentClientTest:
+      type: object
+      additionalProperties: false
+      required:
+        - webApiVersion
+      properties:
+        webApiVersion:
+          type: string
     BackupArchive:
       type: object
       additionalProperties: false

@@ -248,7 +248,7 @@ func (app *App) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.Inde
 			return err
 		}
 		ids = append(ids, saved.ID)
-		if link != "" && release.Protocol != model.ProtocolTorrent {
+		if link != "" && (release.Protocol != model.ProtocolTorrent || app.torrentClient() != nil) {
 			links[strconv.Itoa(saved.ID)] = link
 		}
 	}
@@ -282,6 +282,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		return err
 	}
 	clientSpace := w.app.downloadSpace(ctx)
+	ctx = w.app.withTorrentSpace(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
 		movies, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).All(ctx)
 		if err != nil {
@@ -292,6 +293,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 			if evals[movie.ID], err = loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.RSS); err != nil {
 				return err
 			}
+			evals[movie.ID].torrentConfigured = w.app.torrentClient() != nil
 			if err := evals[movie.ID].loadSpace(ctx, tx.Catalog, clientSpace); err != nil {
 				return err
 			}

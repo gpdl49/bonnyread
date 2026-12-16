@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
+  import DownloadClient from '$lib/downloads/DownloadClient.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
@@ -145,6 +146,7 @@
         <a href="#adoption">Adoption</a>
         <a href="#settings-preview">Settings preview</a>
         {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a>{/if}
+        {#if can(security.principal, 'settings:read')}<a href="#download-client">Download client</a>{/if}
         {#if can(security.principal, 'notification:read')}<a href="#notifications">Notifications</a>{/if}
         <a href="#files">Library files</a>
         {#if can(security.principal, 'library:read')}<a href="#library-scans">Library scans</a>{/if}
@@ -279,7 +281,7 @@
                       {/if}
                     </div>
                     {#if release.accepted || release.protocol === 'torrent'}
-                      <button class="button secondary" disabled={release.protocol === 'torrent' || busy || dashboard.grabbed.includes(release.id)}
+                      <button class="button secondary" disabled={!release.accepted || busy || dashboard.grabbed.includes(release.id)}
                         onclick={() => dashboard.grab(release)}>
                         {dashboard.grabbed.includes(release.id) ? 'Grab queued' : 'Grab release'}
                       </button>
@@ -423,7 +425,10 @@
 
           {#if can(security.principal, 'indexer:read')}<Indexers principal={security.principal} />{/if}
           {#if can(security.principal, 'notification:read')}<Notifications principal={security.principal} />{/if}
-          {#if can(security.principal, 'settings:read')}<OutboundSettings principal={security.principal} />{/if}
+          {#if can(security.principal, 'settings:read')}
+            <DownloadClient principal={security.principal} />
+            <OutboundSettings principal={security.principal} />
+          {/if}
           <section id="settings-preview" class="panel" aria-labelledby="settings-preview-title">
             <header class="panel-head">
               <h2 id="settings-preview-title">Settings preview</h2>

@@ -886,6 +886,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/download-client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the movie torrent client settings */
+        get: operations["getTorrentClient"];
+        /** Configure the movie torrent client */
+        put: operations["replaceTorrentClient"];
+        post?: never;
+        /** Unconfigure the movie torrent client */
+        delete: operations["deleteTorrentClient"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/download-client/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test the configured torrent client's WebAPI */
+        post: operations["testTorrentClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/proxies": {
         parameters: {
             query?: never;
@@ -1807,6 +1843,22 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
+        /** @enum {string} */
+        TorrentClientMode: "cookie" | "bearer" | "qui";
+        TorrentClient: {
+            configured: boolean;
+            url?: string;
+            mode?: components["schemas"]["TorrentClientMode"];
+        };
+        TorrentClientInput: {
+            url: string;
+            mode: components["schemas"]["TorrentClientMode"];
+            username?: string;
+            secret: string;
+        };
+        TorrentClientTest: {
+            webApiVersion: string;
+        };
         BackupArchive: {
             name: string;
             /** @enum {string} */
@@ -4681,6 +4733,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTorrentClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current configuration and credential presence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TorrentClient"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceTorrentClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TorrentClientInput"];
+            };
+        };
+        responses: {
+            /** @description Saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TorrentClient"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteTorrentClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testTorrentClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detected WebAPI version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TorrentClientTest"];
+                };
             };
             default: components["responses"]["Problem"];
         };

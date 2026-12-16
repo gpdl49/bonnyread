@@ -29,6 +29,7 @@ func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *ent.Movie
 	if err := snapshot.loadSpace(ctx, tx.Catalog, clientSpace); err != nil {
 		return model.Release{}, err
 	}
+	snapshot.torrentConfigured = app.torrentClient() != nil
 	release := acquisition.Release{Title: selected.Title, Protocol: selected.Protocol, Size: selected.SizeBytes, Download: selected.NZBURL}
 	checked := snapshot.searchVerdict(ctx, selected.ID, identityOf(selected.ID, "").indexer, release)
 	if selected.Accepted && checked.Accepted {

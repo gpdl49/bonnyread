@@ -3,6 +3,8 @@ package backup
 // Sensitive ent fields are either replaced here or removed with their
 // credential table. Also classify legacy credential-bearing URLs and opaque
 // payloads that may contain upstream credentials or echo request data.
+// Downloader connection credentials live in a local state file outside the
+// archive. Omit transient holds because they can contain private release URLs.
 var sanitisedColumns = map[string]map[string]any{
 	"audit_events":         {"diff": nil},
 	"egress_proxies":       {"username": "", "password": ""},
@@ -21,7 +23,7 @@ var sanitisedColumns = map[string]map[string]any{
 func omitSanitisedTable(name string) bool {
 	switch name {
 	case "api_keys", "indexer_discovered_releases", "indexer_searches", "notification_deliveries",
-		"login_challenges", "login_throttles", "operations", "sessions",
+		"login_challenges", "login_throttles", "operations", "pending_grabs", "sessions",
 		"totp_recovery_codes", "totp_secrets", "solver_clearances":
 		return true
 	default:
