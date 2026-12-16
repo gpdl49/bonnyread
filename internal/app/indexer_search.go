@@ -112,7 +112,10 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 	}
 	clientSpace := work.app.downloadSpace(ctx)
 	ctx = work.app.withTorrentSpace(ctx)
-	eval.torrentConfigured = work.app.torrentClient() != nil
+	eval.torrentConfigured, err = torrentConfigured(ctx, work.app.store.Catalog)
+	if err != nil {
+		return err
+	}
 	if err := eval.loadSpace(ctx, work.app.store.Catalog, clientSpace); err != nil {
 		return err
 	}

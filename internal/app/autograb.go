@@ -132,6 +132,11 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 		return result, err
 	}
 
+	torrentEnabled, err := torrentConfigured(ctx, tx.Catalog)
+	if err != nil {
+		return result, err
+	}
+
 	// Stages 0–5b for every candidate, then the slot's hold window (EVL-075)
 	// over the acceptable ones, then stage 5c.
 	judgedAll := make([]*judged, 0, len(pool))
@@ -145,7 +150,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 		j := &judged{grabCandidate: c, decision: eval.compiled.Evaluate(ctx, r, target, opt)}
 		j.matched = matched(j.decision)
 		switch {
-		case r.Protocol == string(model.ProtocolTorrent) && app.torrentClient() == nil:
+		case r.Protocol == string(model.ProtocolTorrent) && !torrentEnabled:
 			j.extra = append(j.extra, acquisition.TorrentClientUnavailable)
 		case c.release.Download == "":
 			j.extra = append(j.extra, UntrustedNZBOrigin)

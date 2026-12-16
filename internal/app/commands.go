@@ -236,9 +236,13 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if time.Since(search.CreatedAt) > time.Hour {
 		return httpapi.Reply{}, problem(422, "search_expired", "Start a new search before grabbing a release")
 	}
+	torrentEnabled, err := torrentConfigured(ctx, tx.Catalog)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
 	releases := search.Releases
 	if id := managedResultIndexer(resultID); id != "" {
-		releases, err = managedSearchResults(ctx, tx.Catalog, search.ID, id, app.torrentClient() != nil)
+		releases, err = managedSearchResults(ctx, tx.Catalog, search.ID, id, torrentEnabled)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
@@ -250,7 +254,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 		return httpapi.Reply{}, problem(404, "not_found", "Release not found")
 	}
 	candidate := releases[index]
-	if candidate.Protocol == model.ProtocolTorrent && app.torrentClient() == nil {
+	if candidate.Protocol == model.ProtocolTorrent && !torrentEnabled {
 		return httpapi.Reply{}, errTorrentNotConfigured
 	}
 	existing, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(search.MovieID), download.ReleaseIDEQ(resultID)).Exist(ctx)
@@ -266,7 +270,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 			return httpapi.Reply{}, problem(409, "conflict", "A Download already tracks this release")
 		}
 	}
-	candidate, err = app.evaluateGrab(ctx, tx, item, candidate, clientSpace)
+	candidate, err = app.evaluateGrab(ctx, tx, item, candidate, clientSpace, torrentEnabled)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -294,13 +298,16 @@ var (
 // submission in the caller's transaction. requester is empty for automatic
 // grabs.
 func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candidate model.Release, requester string) (*ent.Download, *rivertype.JobRow, error) {
-	var torrentTarget string
+	var clientTarget string
 	if candidate.Protocol == model.ProtocolTorrent {
-		client := app.torrentClient()
-		if client == nil {
+		settings, err := readTorrentSettings(ctx, tx.Catalog)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !hasTorrentCredentials(settings) {
 			return nil, nil, errTorrentNotConfigured
 		}
-		torrentTarget = client.target
+		clientTarget = torrentTarget(torrentConfig(settings))
 	}
 	// The blocklist may have grown since the search was evaluated (EVL-058).
 	blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
@@ -332,7 +339,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
 		return nil, nil, err
 	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester, TorrentTarget: torrentTarget}, 0)
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester, TorrentTarget: clientTarget}, 0)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -585,7 +592,11 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	}
 	var releases []model.Release
 	if call.IndexerID != IndexerID {
-		releases, err = managedSearchResults(ctx, app.store.Catalog, call.SearchID, call.IndexerID, app.torrentClient() != nil)
+		enabled, err := torrentConfigured(ctx, app.store.Catalog)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		releases, err = managedSearchResults(ctx, app.store.Catalog, call.SearchID, call.IndexerID, enabled)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}

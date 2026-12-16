@@ -155,9 +155,6 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	if err := app.loadTorrentClient(); err != nil {
-		return err
-	}
 	if err := app.setupRootFolders(ctx, config); err != nil {
 		return err
 	}
@@ -227,7 +224,7 @@ func (app *App) Stop(ctx context.Context) error {
 func (app *App) Close() error {
 	app.stopScans()
 	app.closeOutboundHTTP()
-	app.swapTorrentClient(nil)
+	app.closeTorrentClient()
 	if app.notifications != nil {
 		app.notifications.Close()
 	}

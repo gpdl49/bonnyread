@@ -729,6 +729,18 @@ func (f TitleSlotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TitleSlotMutation", m)
 }
 
+// The TorrentClientFunc type is an adapter to allow the use of ordinary
+// function as TorrentClient mutator.
+type TorrentClientFunc func(context.Context, *ent.TorrentClientMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TorrentClientFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TorrentClientMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TorrentClientMutation", m)
+}
+
 // The TotpRecoveryCodeFunc type is an adapter to allow the use of ordinary
 // function as TotpRecoveryCode mutator.
 type TotpRecoveryCodeFunc func(context.Context, *ent.TotpRecoveryCodeMutation) (ent.Value, error)

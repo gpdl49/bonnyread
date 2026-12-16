@@ -75,6 +75,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
@@ -208,6 +209,8 @@ type Client struct {
 	Title *TitleClient
 	// TitleSlot is the client for interacting with the TitleSlot builders.
 	TitleSlot *TitleSlotClient
+	// TorrentClient is the client for interacting with the TorrentClient builders.
+	TorrentClient *TorrentClientClient
 	// TotpRecoveryCode is the client for interacting with the TotpRecoveryCode builders.
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
@@ -287,6 +290,7 @@ func (c *Client) init() {
 	c.Subject = NewSubjectClient(c.config)
 	c.Title = NewTitleClient(c.config)
 	c.TitleSlot = NewTitleSlotClient(c.config)
+	c.TorrentClient = NewTorrentClientClient(c.config)
 	c.TotpRecoveryCode = NewTotpRecoveryCodeClient(c.config)
 	c.TotpSecret = NewTotpSecretClient(c.config)
 	c.UnmappedFile = NewUnmappedFileClient(c.config)
@@ -443,6 +447,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Subject:                  NewSubjectClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
+		TorrentClient:            NewTorrentClientClient(cfg),
 		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:               NewTotpSecretClient(cfg),
 		UnmappedFile:             NewUnmappedFileClient(cfg),
@@ -526,6 +531,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Subject:                  NewSubjectClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
+		TorrentClient:            NewTorrentClientClient(cfg),
 		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:               NewTotpSecretClient(cfg),
 		UnmappedFile:             NewUnmappedFileClient(cfg),
@@ -572,8 +578,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
 		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
 		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret,
-		c.UnmappedFile, c.User,
+		c.Subject, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.UnmappedFile, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -596,8 +602,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
 		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
 		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret,
-		c.UnmappedFile, c.User,
+		c.Subject, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.UnmappedFile, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -726,6 +732,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Title.mutate(ctx, m)
 	case *TitleSlotMutation:
 		return c.TitleSlot.mutate(ctx, m)
+	case *TorrentClientMutation:
+		return c.TorrentClient.mutate(ctx, m)
 	case *TotpRecoveryCodeMutation:
 		return c.TotpRecoveryCode.mutate(ctx, m)
 	case *TotpSecretMutation:
@@ -9407,6 +9415,139 @@ func (c *TitleSlotClient) mutate(ctx context.Context, m *TitleSlotMutation) (Val
 	}
 }
 
+// TorrentClientClient is a client for the TorrentClient schema.
+type TorrentClientClient struct {
+	config
+}
+
+// NewTorrentClientClient returns a client for the TorrentClient from the given config.
+func NewTorrentClientClient(c config) *TorrentClientClient {
+	return &TorrentClientClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `torrentclient.Hooks(f(g(h())))`.
+func (c *TorrentClientClient) Use(hooks ...Hook) {
+	c.hooks.TorrentClient = append(c.hooks.TorrentClient, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `torrentclient.Intercept(f(g(h())))`.
+func (c *TorrentClientClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TorrentClient = append(c.inters.TorrentClient, interceptors...)
+}
+
+// Create returns a builder for creating a TorrentClient entity.
+func (c *TorrentClientClient) Create() *TorrentClientCreate {
+	mutation := newTorrentClientMutation(c.config, OpCreate)
+	return &TorrentClientCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TorrentClient entities.
+func (c *TorrentClientClient) CreateBulk(builders ...*TorrentClientCreate) *TorrentClientCreateBulk {
+	return &TorrentClientCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TorrentClientClient) MapCreateBulk(slice any, setFunc func(*TorrentClientCreate, int)) *TorrentClientCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TorrentClientCreateBulk{err: fmt.Errorf("calling to TorrentClientClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TorrentClientCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TorrentClientCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TorrentClient.
+func (c *TorrentClientClient) Update() *TorrentClientUpdate {
+	mutation := newTorrentClientMutation(c.config, OpUpdate)
+	return &TorrentClientUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TorrentClientClient) UpdateOne(_m *TorrentClient) *TorrentClientUpdateOne {
+	mutation := newTorrentClientMutation(c.config, OpUpdateOne, withTorrentClient(_m))
+	return &TorrentClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TorrentClientClient) UpdateOneID(id string) *TorrentClientUpdateOne {
+	mutation := newTorrentClientMutation(c.config, OpUpdateOne, withTorrentClientID(id))
+	return &TorrentClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TorrentClient.
+func (c *TorrentClientClient) Delete() *TorrentClientDelete {
+	mutation := newTorrentClientMutation(c.config, OpDelete)
+	return &TorrentClientDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TorrentClientClient) DeleteOne(_m *TorrentClient) *TorrentClientDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TorrentClientClient) DeleteOneID(id string) *TorrentClientDeleteOne {
+	builder := c.Delete().Where(torrentclient.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TorrentClientDeleteOne{builder}
+}
+
+// Query returns a query builder for TorrentClient.
+func (c *TorrentClientClient) Query() *TorrentClientQuery {
+	return &TorrentClientQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTorrentClient},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TorrentClient entity by its id.
+func (c *TorrentClientClient) Get(ctx context.Context, id string) (*TorrentClient, error) {
+	return c.Query().Where(torrentclient.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TorrentClientClient) GetX(ctx context.Context, id string) *TorrentClient {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *TorrentClientClient) Hooks() []Hook {
+	return c.hooks.TorrentClient
+}
+
+// Interceptors returns the client interceptors.
+func (c *TorrentClientClient) Interceptors() []Interceptor {
+	return c.inters.TorrentClient
+}
+
+func (c *TorrentClientClient) mutate(ctx context.Context, m *TorrentClientMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TorrentClientCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TorrentClientUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TorrentClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TorrentClientDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TorrentClient mutation op: %q", m.Op())
+	}
+}
+
 // TotpRecoveryCodeClient is a client for the TotpRecoveryCode schema.
 type TotpRecoveryCodeClient struct {
 	config
@@ -9953,7 +10094,8 @@ type (
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
 		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
 		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, UnmappedFile, User []ent.Hook
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile,
+		User []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
@@ -9967,7 +10109,8 @@ type (
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
 		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
 		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, UnmappedFile, User []ent.Interceptor
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile,
+		User []ent.Interceptor
 	}
 )
 

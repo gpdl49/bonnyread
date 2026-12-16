@@ -4,23 +4,24 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"errors"
-	"golang.org/x/sys/unix"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 )
 
-const torrentConfigFile = "torrent-client.json"
+const movieTorrentClientID = "movie"
 
 type torrentDownloader interface {
 	Version(context.Context) (string, error)
@@ -31,70 +32,96 @@ type torrentDownloader interface {
 	CloseIdleConnections()
 }
 
+// torrentSettings caches the HTTP transport and its session. The catalog is
+// read before each use so a settings change on another replica takes effect.
 type torrentSettings struct {
-	write sync.Mutex
-	value atomic.Pointer[torrentConnection]
+	mu         sync.Mutex
+	connection *torrentConnection
 }
 
 type torrentConnection struct {
 	client torrentDownloader
-	url    string
-	mode   gen.TorrentClientMode
+	config qbittorrent.Config
 	target string
 }
 
-func newTorrentConnection(config qbittorrent.Config) (*torrentConnection, error) {
-	client, err := qbittorrent.New(config)
-	if err != nil {
-		return nil, err
+func readTorrentSettings(ctx context.Context, catalog *ent.Client) (*ent.TorrentClient, error) {
+	row, err := catalog.TorrentClient.Get(ctx, movieTorrentClientID)
+	if ent.IsNotFound(err) {
+		return nil, nil
 	}
-	// Proxy keys select an instance. Direct credentials may be rotated without
-	// changing which instance existing jobs use.
+	return row, err
+}
+
+func hasTorrentCredentials(row *ent.TorrentClient) bool {
+	return row != nil && row.Secret != ""
+}
+
+func torrentConfigured(ctx context.Context, catalog *ent.Client) (bool, error) {
+	row, err := readTorrentSettings(ctx, catalog)
+	return hasTorrentCredentials(row), err
+}
+
+func torrentConfig(row *ent.TorrentClient) qbittorrent.Config {
+	return qbittorrent.Config{URL: row.URL, Mode: qbittorrent.AuthMode(row.Mode), User: row.Username, Secret: row.Secret}
+}
+
+func torrentTarget(config qbittorrent.Config) string {
+	// A Qui proxy key selects the target instance. Direct credentials can
+	// rotate without changing which instance owns an existing job.
 	identity := config.URL
 	if config.Mode == qbittorrent.Qui {
 		identity += "\x00qui\x00" + config.Secret
 	}
 	target := sha256.Sum256([]byte(identity))
-	return &torrentConnection{client: client, url: config.URL, mode: gen.TorrentClientMode(config.Mode), target: hex.EncodeToString(target[:])}, nil
+	return hex.EncodeToString(target[:])
 }
 
-func (app *App) loadTorrentClient() error {
-	data, err := os.ReadFile(filepath.Join(app.stateDir, torrentConfigFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+func (app *App) torrentClient(ctx context.Context) (*torrentConnection, error) {
+	app.torrent.mu.Lock()
+	defer app.torrent.mu.Unlock()
+	row, err := readTorrentSettings(ctx, app.store.Catalog)
 	if err != nil {
-		return errors.New("read torrent client settings")
+		return nil, err
 	}
-	var config qbittorrent.Config
-	if json.Unmarshal(data, &config) != nil {
-		return qbittorrent.ErrConfig
+	if !hasTorrentCredentials(row) {
+		app.torrent.close()
+		return nil, nil
 	}
-	connection, err := newTorrentConnection(config)
+	config := torrentConfig(row)
+	if cached := app.torrent.connection; cached != nil && cached.config == config {
+		return cached, nil
+	}
+	app.torrent.close()
+	client, err := qbittorrent.New(config)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	app.torrent.value.Store(connection)
-	return nil
+	connection := &torrentConnection{client: client, config: config, target: torrentTarget(config)}
+	app.torrent.connection = connection
+	return connection, nil
 }
 
-func (app *App) torrentClient() *torrentConnection { return app.torrent.value.Load() }
-
-func (app *App) swapTorrentClient(connection *torrentConnection) {
-	if previous := app.torrent.value.Swap(connection); previous != nil {
-		previous.client.CloseIdleConnections()
+func (settings *torrentSettings) close() {
+	if settings.connection != nil {
+		settings.connection.client.CloseIdleConnections()
+		settings.connection = nil
 	}
 }
 
-func (app *App) GetTorrentClient(context.Context) (gen.TorrentClient, error) {
-	return torrentClientView(app.torrentClient()), nil
+func (app *App) closeTorrentClient() {
+	app.torrent.mu.Lock()
+	defer app.torrent.mu.Unlock()
+	app.torrent.close()
 }
 
-func torrentClientView(connection *torrentConnection) gen.TorrentClient {
-	if connection == nil {
-		return gen.TorrentClient{}
+func (app *App) GetTorrentClient(ctx context.Context) (gen.TorrentClient, error) {
+	row, err := readTorrentSettings(ctx, app.store.Catalog)
+	if err != nil || row == nil {
+		return gen.TorrentClient{}, err
 	}
-	return gen.TorrentClient{Configured: true, Url: &connection.url, Mode: &connection.mode}
+	mode := gen.TorrentClientMode(row.Mode)
+	return gen.TorrentClient{Configured: hasTorrentCredentials(row), Url: &row.URL, Mode: &mode}, nil
 }
 
 func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClientInput) (gen.TorrentClient, error) {
@@ -105,51 +132,52 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 	if input.Username != nil {
 		config.User = *input.Username
 	}
-	connection, err := newTorrentConnection(config)
+	client, err := qbittorrent.New(config)
 	if err != nil {
 		return gen.TorrentClient{}, problem(http.StatusUnprocessableEntity, "validation_failed", "Enter a base URL and credentials for the selected authentication mode.")
 	}
-	app.torrent.write.Lock()
-	defer app.torrent.write.Unlock()
-	if err := ctx.Err(); err != nil {
-		return gen.TorrentClient{}, err
-	}
-	if err := persistTorrentConfig(app.stateDir, config); err != nil {
-		connection.client.CloseIdleConnections()
-		return gen.TorrentClient{}, err
-	}
-	app.swapTorrentClient(connection)
-	return torrentClientView(connection), nil
-}
+	client.CloseIdleConnections()
 
-func persistTorrentConfig(dir string, config qbittorrent.Config) error {
-	// This local credential file is outside the database backup archive.
-	file, err := os.CreateTemp(dir, ".torrent-client-*")
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		// Both supported databases accept numbered parameters. Upsert the
+		// singleton atomically when two replicas receive an initial save.
+		_, err := tx.SQL.ExecContext(ctx, `INSERT INTO torrent_clients (id, url, mode, username, secret)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (id) DO UPDATE SET url = excluded.url, mode = excluded.mode,
+				username = excluded.username, secret = excluded.secret`, movieTorrentClientID,
+			config.URL, string(config.Mode), config.User, config.Secret)
+		if err != nil {
+			return err
+		}
+		return outboundSettingsChange(audit, "torrent_client", "updated", movieTorrentClientID)
+	})
 	if err != nil {
-		return err
+		return gen.TorrentClient{}, err
 	}
-	defer os.Remove(file.Name())
-	if err := errors.Join(json.NewEncoder(file).Encode(config), file.Sync(), file.Close()); err != nil {
-		return err
-	}
-	return os.Rename(file.Name(), filepath.Join(dir, torrentConfigFile))
+	app.closeTorrentClient()
+	mode := gen.TorrentClientMode(config.Mode)
+	return gen.TorrentClient{Configured: true, Url: &config.URL, Mode: &mode}, nil
 }
 
 func (app *App) DeleteTorrentClient(ctx context.Context) error {
-	app.torrent.write.Lock()
-	defer app.torrent.write.Unlock()
-	if err := ctx.Err(); err != nil {
-		return err
+	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		count, err := tx.Catalog.TorrentClient.Delete().Where(torrentclient.IDEQ(movieTorrentClientID)).Exec(ctx)
+		if err != nil || count == 0 {
+			return err
+		}
+		return outboundSettingsChange(audit, "torrent_client", "deleted", movieTorrentClientID)
+	})
+	if err == nil {
+		app.closeTorrentClient()
 	}
-	if err := os.Remove(filepath.Join(app.stateDir, torrentConfigFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	app.swapTorrentClient(nil)
-	return nil
+	return err
 }
 
 func (app *App) TestTorrentClient(ctx context.Context) (gen.TorrentClientTest, error) {
-	connection := app.torrentClient()
+	connection, err := app.torrentClient(ctx)
+	if err != nil {
+		return gen.TorrentClientTest{}, err
+	}
 	if connection == nil {
 		return gen.TorrentClientTest{}, problem(http.StatusConflict, "protocol_unsupported", "Configure a torrent client first.")
 	}
@@ -163,8 +191,8 @@ func (app *App) TestTorrentClient(ctx context.Context) (gen.TorrentClientTest, e
 type torrentSpaceKey struct{}
 
 func (app *App) withTorrentSpace(ctx context.Context) context.Context {
-	connection := app.torrentClient()
-	if connection == nil {
+	connection, err := app.torrentClient(ctx)
+	if err != nil || connection == nil {
 		return ctx
 	}
 	probe, cancel := context.WithTimeout(ctx, 2*time.Second)

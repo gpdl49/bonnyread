@@ -41,6 +41,8 @@ func catalogFixture(t *testing.T) (*store.Store, backup.Meta) {
 		{`INSERT INTO totp_secrets(user_id,secret,created_at) VALUES('user-1',?,CURRENT_TIMESTAMP)`, []any{[]byte(syntheticSecret + "-totp")}},
 		{`INSERT INTO indexers(id,name,driver,base_url,api_key,movie_categories,tags,search_parameters,limits)
 			VALUES('idx','Synthetic','newznab', ?, ?, '[2000]','[]','{}','{}')`, []any{"https://synthetic.invalid/" + syntheticSecret + "-path", syntheticSecret + "-api-key"}},
+		{`INSERT INTO torrent_clients(id,url,mode,username,secret)
+			VALUES('movie','http://127.0.0.1:8080','cookie',?,?)`, []any{syntheticSecret + "-torrent-user", syntheticSecret + "-torrent-password"}},
 		{`INSERT INTO indexer_schedules(next_at,indexer_id) VALUES(CURRENT_TIMESTAMP,'idx')`, nil},
 		{`INSERT INTO movies(id,metadata_id,title,year,slot) VALUES(10,'synthetic:42','Lanterns',2025,'1080p')`, nil},
 		{`INSERT INTO media_files(movie_id,path,size_bytes,source) VALUES(10,'Lanterns.mkv',42,'reindex')`, nil},
@@ -129,6 +131,16 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 			}
 			if err := target.State.DB.QueryRowContext(ctx, "SELECT password_hash FROM users WHERE id='user-1'").Scan(&password); err != nil {
 				t.Fatal(err)
+			}
+			var torrentUser, torrentPassword string
+			if err := target.State.DB.QueryRowContext(ctx, "SELECT username,secret FROM torrent_clients WHERE id='movie'").Scan(&torrentUser, &torrentPassword); err != nil {
+				t.Fatal(err)
+			}
+			if sanitised && (torrentUser != "" || torrentPassword != "") {
+				t.Fatal("sanitised import retained torrent credentials")
+			}
+			if !sanitised && (torrentUser != syntheticSecret+"-torrent-user" || torrentPassword != syntheticSecret+"-torrent-password") {
+				t.Fatal("full import lost torrent credentials")
 			}
 			if sanitised && (key != "" || password != nil || counts["sessions"] != 0 || counts["totp_secrets"] != 0) {
 				t.Fatal("sanitised import retained credentials")

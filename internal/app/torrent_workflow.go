@@ -15,7 +15,10 @@ import (
 )
 
 func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) error {
-	connection := work.app.torrentClient()
+	connection, err := work.app.torrentClient(ctx)
+	if err != nil {
+		return err
+	}
 	if connection == nil || connection.target != work.job.Args.TorrentTarget {
 		return work.torrentRetry(ctx, row, "torrent_client_configuration_changed", observationDelay)
 	}

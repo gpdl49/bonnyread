@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -96,11 +97,14 @@ func TestTorrentAutograbDelayThenSeededImport(t *testing.T) {
 
 func configureFakeTorrent(t *testing.T, app *App, fake *qbtest.Server) {
 	t.Helper()
-	connection, err := newTorrentConnection(fake.Config())
-	if err != nil {
+	config := fake.Config()
+	input := gen.TorrentClientInput{Url: config.URL, Mode: gen.TorrentClientMode(config.Mode), Secret: &config.Secret}
+	if config.User != "" {
+		input.Username = &config.User
+	}
+	if _, err := app.ReplaceTorrentClient(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
-	app.swapTorrentClient(connection)
 }
 
 func TestTorrentClientSettingsAreWriteOnly(t *testing.T) {
@@ -148,15 +152,47 @@ func TestTorrentClientSettingsAreWriteOnly(t *testing.T) {
 	if got := request(http.MethodPost, "/test", "", http.StatusOK); !strings.Contains(got, "2.14.1") {
 		t.Fatalf("connection test = %s", got)
 	}
-	loaded := &App{stateDir: app.stateDir}
-	if err := loaded.loadTorrentClient(); err != nil || loaded.torrentClient() == nil || loaded.torrentClient().target != app.torrentClient().target {
-		t.Fatalf("could not reload torrent settings: %v", err)
+	// A separate application instance shares the catalog, and caches a
+	// connection before the first instance changes or deletes the settings.
+	replica := &App{store: app.store, downloadDir: app.downloadDir}
+	defer replica.closeTorrentClient()
+	if result, err := replica.TestTorrentClient(t.Context()); err != nil || result.WebApiVersion != "2.14.1" {
+		t.Fatalf("second instance could not use the catalog settings: %v", err)
 	}
-	loaded.swapTorrentClient(nil)
-	info, err := os.Stat(filepath.Join(app.stateDir, torrentConfigFile))
-	if err != nil || info.Mode().Perm() != 0600 {
-		t.Fatalf("unsafe settings file mode: %v (%v)", info, err)
+	cached, err := replica.torrentClient(t.Context())
+	if err != nil || cached == nil {
+		t.Fatalf("could not load connection: %v", err)
+	}
+
+	replacement := qbtest.New(app.downloadDir, qbittorrent.Cookie)
+	defer replacement.Close()
+	configureFakeTorrent(t, app, replacement)
+	if result, err := replica.TestTorrentClient(t.Context()); err != nil || result.WebApiVersion != "2.14.1" {
+		t.Fatalf("second instance did not pick up the replacement: %v", err)
+	}
+	current, err := replica.torrentClient(t.Context())
+	if err != nil || current == nil || current.target == cached.target || current.config.URL != replacement.URL {
+		t.Fatalf("second instance reused an outdated transport: %v", err)
+	}
+
+	// A sanitised restore preserves the URL and mode and blanks credentials.
+	if err := app.store.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID).SetSecret("").SetUsername("").Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := replica.GetTorrentClient(t.Context())
+	if err != nil || settings.Configured || settings.Url == nil || *settings.Url != replacement.URL {
+		t.Fatalf("sanitised settings did not require credentials: %v", err)
+	}
+	if client, err := replica.torrentClient(t.Context()); err != nil || client != nil {
+		t.Fatalf("sanitised settings produced a connection: %v", err)
+	}
+	configureFakeTorrent(t, app, replacement)
+	if _, err := replica.TestTorrentClient(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 	request(http.MethodDelete, "", "", http.StatusNoContent)
 	request(http.MethodPost, "/test", "", http.StatusConflict)
+	if client, err := replica.torrentClient(t.Context()); err != nil || client != nil {
+		t.Fatalf("second instance still has a connection after deletion: %v", err)
+	}
 }

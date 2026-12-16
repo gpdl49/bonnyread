@@ -3,8 +3,7 @@ package backup
 // Sensitive ent fields are either replaced here or removed with their
 // credential table. Also classify legacy credential-bearing URLs and opaque
 // payloads that may contain upstream credentials or echo request data.
-// Downloader connection credentials live in a local state file outside the
-// archive. Omit transient holds because they can contain private release URLs.
+// Omit transient holds because they can contain private release URLs.
 var sanitisedColumns = map[string]map[string]any{
 	"audit_events":         {"diff": nil},
 	"egress_proxies":       {"username": "", "password": ""},
@@ -16,6 +15,7 @@ var sanitisedColumns = map[string]map[string]any{
 	"indexer_states":       {"caps": nil, "facets": nil},
 	"notification_targets": {"urls": "[]", "signing_secret": "", "script_args": "[]", "last_error": "", "enabled": false},
 	"searches":             {"releases": nil},
+	"torrent_clients":      {"username": "", "secret": ""},
 	"servers":              {"owner_hash": []byte{}, "owner_salt": []byte{}},
 	"users":                {"password_hash": nil},
 }
