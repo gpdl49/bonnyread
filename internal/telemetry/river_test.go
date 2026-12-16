@@ -1,0 +1,139 @@
+package telemetry_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/riverqueue/river"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/telemetry"
+)
+
+type traceJob struct {
+	Key string
+}
+
+func (traceJob) Kind() string { return "trace_test" }
+
+type traceWorker struct {
+	river.WorkerDefaults[traceJob]
+	work chan trace.SpanContext
+}
+
+func (worker *traceWorker) Work(ctx context.Context, _ *river.Job[traceJob]) error {
+	worker.work <- trace.SpanContextFromContext(ctx)
+	return nil
+}
+
+func TestRiverTrace(t *testing.T) {
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	defer provider.Shutdown(context.Background())
+	defer telemetry.UseProvider(provider)()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	db, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	worker := &traceWorker{work: make(chan trace.SpanContext, 2)}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, worker)
+	if err := db.ConfigureQueue(workers); err != nil {
+		t.Fatal(err)
+	}
+	const secret = "job-api-key"
+	insert := func(ctx context.Context, linked bool) {
+		t.Helper()
+		err := db.Transact(ctx, func(tx *store.Tx) error {
+			result, err := db.Queue.InsertTx(ctx, tx.SQL, traceJob{Key: secret}, &river.InsertOpts{
+				Metadata: []byte(`{"caller":"job-api-key","large_number":9007199254740993}`),
+			})
+			if err != nil {
+				return err
+			}
+			var metadata struct {
+				Caller      string
+				LargeNumber int64  `json:"large_number"`
+				TraceParent string `json:"traceparent"`
+			}
+			if err := json.Unmarshal(result.Job.Metadata, &metadata); err != nil {
+				return err
+			}
+			if metadata.Caller != secret || metadata.LargeNumber != 9007199254740993 || (metadata.TraceParent != "") != linked {
+				t.Error("unexpected persisted River metadata")
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	enqueueCtx, enqueuer := telemetry.Start(ctx, "enqueuer")
+	insert(enqueueCtx, true)
+	enqueuer.End()
+	insert(ctx, false)
+
+	if err := db.Queue.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Queue.StopAndCancel(ctx)
+	worked := make(map[trace.SpanID]bool)
+	for range 2 {
+		select {
+		case span := <-worker.work:
+			worked[span.SpanID()] = true
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+	if err := db.Queue.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var jobs, linked int
+	for _, span := range exporter.GetSpans() {
+		if span.Name != "river trace_test" {
+			continue
+		}
+		jobs++
+		if span.Parent.IsValid() || span.SpanKind != trace.SpanKindConsumer ||
+			!worked[span.SpanContext.SpanID()] || span.SpanContext.TraceID() == enqueuer.SpanContext().TraceID() {
+			t.Fatalf("unexpected worker span: %+v", span)
+		}
+		if len(span.Links) != 0 {
+			linked++
+			parent := enqueuer.SpanContext()
+			if len(span.Links) != 1 || span.Links[0].SpanContext.TraceID() != parent.TraceID() ||
+				span.Links[0].SpanContext.SpanID() != parent.SpanID() {
+				t.Fatalf("unexpected worker span links: %+v", span.Links)
+			}
+		}
+		want := map[string]any{
+			"messaging.system":           "river",
+			"messaging.destination.name": river.QueueDefault,
+			"bonnyread.job.attempt":      int64(1),
+		}
+		for _, attr := range span.Attributes {
+			if attr.Value.AsInterface() != want[string(attr.Key)] {
+				t.Errorf("unexpected attribute %v", attr)
+			}
+			delete(want, string(attr.Key))
+		}
+		if len(want) != 0 || strings.Contains(fmt.Sprint(span.Attributes, span.Events), secret) {
+			t.Error("unexpected job attributes")
+		}
+	}
+	if jobs != 2 || linked != 1 {
+		t.Fatalf("exported %d job spans with %d links, want 2 and 1", jobs, linked)
+	}
+}

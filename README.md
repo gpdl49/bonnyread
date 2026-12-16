@@ -119,6 +119,31 @@ at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
 
+### OpenTelemetry tracing
+
+Tracing is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to enable
+export to an OpenTelemetry collector. The default protocol is
+`http/protobuf`, which appends `/v1/traces` to the shared endpoint. Set
+`OTEL_EXPORTER_OTLP_PROTOCOL=grpc` for a gRPC collector. The trace-specific
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL`
+override their shared equivalents. Give the trace-specific HTTP endpoint
+its full path.
+
+The exporter reads the standard OTLP headers, timeout, compression and TLS
+variables. `OTEL_SERVICE_NAME` overrides the default resource name
+`bonnyread`, and `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` control
+SDK sampling. Use the OpenTelemetry variable names directly.
+
+API spans use OpenAPI operation IDs and route templates. Outbound spans
+include the redacted destination origin. Clients can enable W3C
+`traceparent` propagation for a specific origin in their HTTP policy.
+Indexer and notification webhook clients default to propagation off.
+River records `traceparent` in job metadata and links each attempt to the
+enqueuing span. SQLite and PostgreSQL query instrumentation independently
+selects 1% of queries before SDK sampling and exports a bounded statement
+shape made from SQL keywords and placeholders. Metrics are served by
+Prometheus.
+
 ### PostgreSQL development
 
 SQLite is the default. Set `BONNYREAD_DB_DSN_FILE` to a file containing a
