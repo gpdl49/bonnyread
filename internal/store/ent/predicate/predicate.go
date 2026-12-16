@@ -24,6 +24,12 @@ type CustomFormat func(*sql.Selector)
 // CustomFormatCondition is the predicate function for customformatcondition builders.
 type CustomFormatCondition func(*sql.Selector)
 
+// DelayProfile is the predicate function for delayprofile builders.
+type DelayProfile func(*sql.Selector)
+
+// DelaySlot is the predicate function for delayslot builders.
+type DelaySlot func(*sql.Selector)
+
 // Download is the predicate function for download builders.
 type Download func(*sql.Selector)
 
@@ -41,6 +47,12 @@ type ExternalID func(*sql.Selector)
 
 // ExtraFile is the predicate function for extrafile builders.
 type ExtraFile func(*sql.Selector)
+
+// GrabDecision is the predicate function for grabdecision builders.
+type GrabDecision func(*sql.Selector)
+
+// GrabSlot is the predicate function for grabslot builders.
+type GrabSlot func(*sql.Selector)
 
 // HealthIssue is the predicate function for healthissue builders.
 type HealthIssue func(*sql.Selector)
@@ -104,6 +116,9 @@ type NotificationTarget func(*sql.Selector)
 
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)
+
+// PendingGrab is the predicate function for pendinggrab builders.
+type PendingGrab func(*sql.Selector)
 
 // ProfileScore is the predicate function for profilescore builders.
 type ProfileScore func(*sql.Selector)

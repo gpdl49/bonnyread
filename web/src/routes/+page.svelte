@@ -9,6 +9,7 @@
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import ProfilesPage from '$lib/profiles/ProfilesPage.svelte';
   import ReleaseEvaluation from '$lib/profiles/ReleaseEvaluation.svelte';
+  import GrabDecisions from '$lib/delay/GrabDecisions.svelte';
   import EnrolmentRequired from '$lib/security/EnrolmentRequired.svelte';
   import LibraryGroupsPanel from '$lib/security/LibraryGroupsPanel.svelte';
   import AuditPanel from '$lib/security/AuditPanel.svelte';
@@ -233,6 +234,10 @@
               {/if}
             </div>
           </section>
+
+          {#if movie?.monitored && can(security.principal, 'library:read')}
+            <GrabDecisions {base} itemId={movie.id} refresh={dashboard.items} />
+          {/if}
 
           <section id="releases" class="panel" aria-labelledby="releases-title">
             <header class="panel-head">
