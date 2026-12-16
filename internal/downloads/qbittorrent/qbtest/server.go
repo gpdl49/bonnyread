@@ -36,6 +36,7 @@ type Server struct {
 	torrent          *qbittorrent.Torrent
 	private          *bool
 	failList         bool
+	listFailures     int
 }
 
 func New(root string, mode qbittorrent.AuthMode) *Server {
@@ -113,6 +114,13 @@ func (s *Server) FailList(fail bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.failList = fail
+}
+
+// ListFailures counts torrents/info requests answered with an error.
+func (s *Server) ListFailures() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.listFailures
 }
 
 // Present reports whether the client still lists the torrent.
@@ -198,6 +206,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/api/v2/torrents/info":
 		if s.failList {
+			s.listFailures++
 			http.Error(w, "unavailable", http.StatusInternalServerError)
 			return
 		}
