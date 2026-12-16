@@ -23,8 +23,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
+	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -52,6 +54,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
@@ -557,6 +560,46 @@ func init() {
 	itemDescRuntimeMin := itemFields[8].Descriptor()
 	// item.RuntimeMinValidator is a validator for the "runtime_min" field. It is called by the builders before save.
 	item.RuntimeMinValidator = itemDescRuntimeMin.Validators[0].(func(int) error)
+	leaseFields := schema.Lease{}.Fields()
+	_ = leaseFields
+	// leaseDescHolderNode is the schema descriptor for holder_node field.
+	leaseDescHolderNode := leaseFields[1].Descriptor()
+	// lease.DefaultHolderNode holds the default value on creation for the holder_node field.
+	lease.DefaultHolderNode = leaseDescHolderNode.Default.(string)
+	// leaseDescToken is the schema descriptor for token field.
+	leaseDescToken := leaseFields[2].Descriptor()
+	// lease.DefaultToken holds the default value on creation for the token field.
+	lease.DefaultToken = leaseDescToken.Default.(int64)
+	// leaseDescAcquiredAtMs is the schema descriptor for acquired_at_ms field.
+	leaseDescAcquiredAtMs := leaseFields[3].Descriptor()
+	// lease.DefaultAcquiredAtMs holds the default value on creation for the acquired_at_ms field.
+	lease.DefaultAcquiredAtMs = leaseDescAcquiredAtMs.Default.(int64)
+	// leaseDescRenewedAtMs is the schema descriptor for renewed_at_ms field.
+	leaseDescRenewedAtMs := leaseFields[4].Descriptor()
+	// lease.DefaultRenewedAtMs holds the default value on creation for the renewed_at_ms field.
+	lease.DefaultRenewedAtMs = leaseDescRenewedAtMs.Default.(int64)
+	// leaseDescExpiresAtMs is the schema descriptor for expires_at_ms field.
+	leaseDescExpiresAtMs := leaseFields[5].Descriptor()
+	// lease.DefaultExpiresAtMs holds the default value on creation for the expires_at_ms field.
+	lease.DefaultExpiresAtMs = leaseDescExpiresAtMs.Default.(int64)
+	// leaseDescID is the schema descriptor for id field.
+	leaseDescID := leaseFields[0].Descriptor()
+	// lease.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	lease.IDValidator = func() func(string) error {
+		validators := leaseDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	librarygroupFields := schema.LibraryGroup{}.Fields()
 	_ = librarygroupFields
 	// librarygroupDescName is the schema descriptor for name field.
@@ -623,6 +666,50 @@ func init() {
 	librarygroupmemberDescRootFolderID := librarygroupmemberFields[1].Descriptor()
 	// librarygroupmember.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
 	librarygroupmember.RootFolderIDValidator = librarygroupmemberDescRootFolderID.Validators[0].(func(string) error)
+	libraryscanFields := schema.LibraryScan{}.Fields()
+	_ = libraryscanFields
+	// libraryscanDescTrigger is the schema descriptor for trigger field.
+	libraryscanDescTrigger := libraryscanFields[3].Descriptor()
+	// libraryscan.DefaultTrigger holds the default value on creation for the trigger field.
+	libraryscan.DefaultTrigger = libraryscanDescTrigger.Default.(string)
+	// libraryscanDescError is the schema descriptor for error field.
+	libraryscanDescError := libraryscanFields[9].Descriptor()
+	// libraryscan.DefaultError holds the default value on creation for the error field.
+	libraryscan.DefaultError = libraryscanDescError.Default.(string)
+	// libraryscanDescWatch is the schema descriptor for watch field.
+	libraryscanDescWatch := libraryscanFields[10].Descriptor()
+	// libraryscan.DefaultWatch holds the default value on creation for the watch field.
+	libraryscan.DefaultWatch = libraryscanDescWatch.Default.(bool)
+	// libraryscanDescIntervalS is the schema descriptor for interval_s field.
+	libraryscanDescIntervalS := libraryscanFields[11].Descriptor()
+	// libraryscan.DefaultIntervalS holds the default value on creation for the interval_s field.
+	libraryscan.DefaultIntervalS = libraryscanDescIntervalS.Default.(int64)
+	// libraryscan.IntervalSValidator is a validator for the "interval_s" field. It is called by the builders before save.
+	libraryscan.IntervalSValidator = libraryscanDescIntervalS.Validators[0].(func(int64) error)
+	// libraryscanDescVersion is the schema descriptor for version field.
+	libraryscanDescVersion := libraryscanFields[12].Descriptor()
+	// libraryscan.DefaultVersion holds the default value on creation for the version field.
+	libraryscan.DefaultVersion = libraryscanDescVersion.Default.(int64)
+	// libraryscan.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	libraryscan.VersionValidator = libraryscanDescVersion.Validators[0].(func(int64) error)
+	// libraryscanDescID is the schema descriptor for id field.
+	libraryscanDescID := libraryscanFields[0].Descriptor()
+	// libraryscan.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	libraryscan.IDValidator = func() func(string) error {
+		validators := libraryscanDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	loginchallengeFields := schema.LoginChallenge{}.Fields()
 	_ = loginchallengeFields
 	// loginchallengeDescUserID is the schema descriptor for user_id field.
@@ -667,6 +754,10 @@ func init() {
 	mediafileDescSizeBytes := mediafileFields[6].Descriptor()
 	// mediafile.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
 	mediafile.SizeBytesValidator = mediafileDescSizeBytes.Validators[0].(func(int64) error)
+	// mediafileDescMtimeNs is the schema descriptor for mtime_ns field.
+	mediafileDescMtimeNs := mediafileFields[10].Descriptor()
+	// mediafile.DefaultMtimeNs holds the default value on creation for the mtime_ns field.
+	mediafile.DefaultMtimeNs = mediafileDescMtimeNs.Default.(int64)
 	movieFields := schema.Movie{}.Fields()
 	_ = movieFields
 	// movieDescMetadataID is the schema descriptor for metadata_id field.
@@ -1209,6 +1300,28 @@ func init() {
 	totpsecretDescCreatedAt := totpsecretFields[4].Descriptor()
 	// totpsecret.DefaultCreatedAt holds the default value on creation for the created_at field.
 	totpsecret.DefaultCreatedAt = totpsecretDescCreatedAt.Default.(func() time.Time)
+	unmappedfileFields := schema.UnmappedFile{}.Fields()
+	_ = unmappedfileFields
+	// unmappedfileDescRootID is the schema descriptor for root_id field.
+	unmappedfileDescRootID := unmappedfileFields[0].Descriptor()
+	// unmappedfile.RootIDValidator is a validator for the "root_id" field. It is called by the builders before save.
+	unmappedfile.RootIDValidator = unmappedfileDescRootID.Validators[0].(func(string) error)
+	// unmappedfileDescPath is the schema descriptor for path field.
+	unmappedfileDescPath := unmappedfileFields[1].Descriptor()
+	// unmappedfile.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	unmappedfile.PathValidator = unmappedfileDescPath.Validators[0].(func(string) error)
+	// unmappedfileDescFolder is the schema descriptor for folder field.
+	unmappedfileDescFolder := unmappedfileFields[2].Descriptor()
+	// unmappedfile.DefaultFolder holds the default value on creation for the folder field.
+	unmappedfile.DefaultFolder = unmappedfileDescFolder.Default.(string)
+	// unmappedfileDescSizeBytes is the schema descriptor for size_bytes field.
+	unmappedfileDescSizeBytes := unmappedfileFields[5].Descriptor()
+	// unmappedfile.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
+	unmappedfile.SizeBytesValidator = unmappedfileDescSizeBytes.Validators[0].(func(int64) error)
+	// unmappedfileDescMtimeNs is the schema descriptor for mtime_ns field.
+	unmappedfileDescMtimeNs := unmappedfileFields[6].Descriptor()
+	// unmappedfile.DefaultMtimeNs holds the default value on creation for the mtime_ns field.
+	unmappedfile.DefaultMtimeNs = unmappedfileDescMtimeNs.Default.(int64)
 	userFields := schema.User{}.Fields()
 	_ = userFields
 	// userDescUsername is the schema descriptor for username field.

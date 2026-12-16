@@ -29,6 +29,12 @@ const (
 	FieldSizeBytes = "size_bytes"
 	// FieldSource holds the string denoting the source field in the database.
 	FieldSource = "source"
+	// FieldState holds the string denoting the state field in the database.
+	FieldState = "state"
+	// FieldMissingSinceMs holds the string denoting the missing_since_ms field in the database.
+	FieldMissingSinceMs = "missing_since_ms"
+	// FieldMtimeNs holds the string denoting the mtime_ns field in the database.
+	FieldMtimeNs = "mtime_ns"
 	// Table holds the table name of the mediafile in the database.
 	Table = "media_files"
 )
@@ -44,6 +50,9 @@ var Columns = []string{
 	FieldTransfer,
 	FieldSizeBytes,
 	FieldSource,
+	FieldState,
+	FieldMissingSinceMs,
+	FieldMtimeNs,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -65,6 +74,8 @@ var (
 	DefaultRootID string
 	// SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
 	SizeBytesValidator func(int64) error
+	// DefaultMtimeNs holds the default value on creation for the "mtime_ns" field.
+	DefaultMtimeNs int64
 )
 
 // Transfer defines the type for the "transfer" enum field.
@@ -97,6 +108,7 @@ const (
 	SourceImport        Source = "import"
 	SourceReindex       Source = "reindex"
 	SourceLibraryImport Source = "library_import"
+	SourceRescan        Source = "rescan"
 )
 
 func (s Source) String() string {
@@ -106,10 +118,36 @@ func (s Source) String() string {
 // SourceValidator is a validator for the "source" field enum values. It is called by the builders before save.
 func SourceValidator(s Source) error {
 	switch s {
-	case SourceImport, SourceReindex, SourceLibraryImport:
+	case SourceImport, SourceReindex, SourceLibraryImport, SourceRescan:
 		return nil
 	default:
 		return fmt.Errorf("mediafile: invalid enum value for source field: %q", s)
+	}
+}
+
+// State defines the type for the "state" enum field.
+type State string
+
+// StatePresent is the default value of the State enum.
+const DefaultState = StatePresent
+
+// State values.
+const (
+	StatePresent State = "present"
+	StateMissing State = "missing"
+)
+
+func (s State) String() string {
+	return string(s)
+}
+
+// StateValidator is a validator for the "state" field enum values. It is called by the builders before save.
+func StateValidator(s State) error {
+	switch s {
+	case StatePresent, StateMissing:
+		return nil
+	default:
+		return fmt.Errorf("mediafile: invalid enum value for state field: %q", s)
 	}
 }
 
@@ -159,4 +197,19 @@ func BySizeBytes(opts ...sql.OrderTermOption) OrderOption {
 // BySource orders the results by the source field.
 func BySource(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSource, opts...).ToFunc()
+}
+
+// ByState orders the results by the state field.
+func ByState(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldState, opts...).ToFunc()
+}
+
+// ByMissingSinceMs orders the results by the missing_since_ms field.
+func ByMissingSinceMs(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMissingSinceMs, opts...).ToFunc()
+}
+
+// ByMtimeNs orders the results by the mtime_ns field.
+func ByMtimeNs(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMtimeNs, opts...).ToFunc()
 }

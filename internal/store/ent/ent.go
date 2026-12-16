@@ -32,8 +32,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
+	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -61,6 +63,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
@@ -142,8 +145,10 @@ func checkColumn(t, c string) error {
 			indexerstate.Table:             indexerstate.ValidColumn,
 			indexerusage.Table:             indexerusage.ValidColumn,
 			item.Table:                     item.ValidColumn,
+			lease.Table:                    lease.ValidColumn,
 			librarygroup.Table:             librarygroup.ValidColumn,
 			librarygroupmember.Table:       librarygroupmember.ValidColumn,
+			libraryscan.Table:              libraryscan.ValidColumn,
 			loginchallenge.Table:           loginchallenge.ValidColumn,
 			loginthrottle.Table:            loginthrottle.ValidColumn,
 			mediafile.Table:                mediafile.ValidColumn,
@@ -171,6 +176,7 @@ func checkColumn(t, c string) error {
 			titleslot.Table:                titleslot.ValidColumn,
 			totprecoverycode.Table:         totprecoverycode.ValidColumn,
 			totpsecret.Table:               totpsecret.ValidColumn,
+			unmappedfile.Table:             unmappedfile.ValidColumn,
 			user.Table:                     user.ValidColumn,
 		})
 	})

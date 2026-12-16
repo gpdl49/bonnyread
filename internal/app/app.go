@@ -84,6 +84,7 @@ type App struct {
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
+	scans              *scanService     // library scan and watch (scan.go)
 }
 
 type downloader interface {
@@ -184,7 +185,8 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
-	if err := app.store.ConfigureQueue(workers, notify.Queue, notify.ScriptQueue); err != nil {
+	app.addScanWorkers(workers, config.NodeID)
+	if err := app.store.ConfigureQueue(workers, notify.Queue, notify.ScriptQueue, scanQueue); err != nil {
 		return err
 	}
 	app.store.OnPublish = app.notifications.OnPublish
@@ -192,6 +194,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.scheduleHealth()
 	app.scheduleIndexerJobs()
 	app.scheduleBackups()
+	app.scheduleScans()
 	return app.scheduleIdentityJobs()
 }
 
@@ -200,14 +203,17 @@ func (app *App) Start(ctx context.Context) error {
 		return err
 	}
 	app.startHealth(ctx)
+	app.startScans(ctx)
 	return nil
 }
 
 func (app *App) Stop(ctx context.Context) error {
 	app.stopHealth()
+	app.stopScans()
 	return app.store.Queue.StopAndCancel(ctx)
 }
 func (app *App) Close() error {
+	app.stopScans()
 	if app.notifications != nil {
 		app.notifications.Close()
 	}

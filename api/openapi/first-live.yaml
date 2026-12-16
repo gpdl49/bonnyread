@@ -1036,6 +1036,98 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /api/v1/root-folders/{rootId}/scan:
+    parameters:
+      - name: rootId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 64}
+    post:
+      operationId: scanRootFolder
+      summary: Rescan a movie root folder
+      description: >-
+        Queues a scan of the root (06-import.md §18). The scan only reads the
+        root: it records new, changed, moved and missing files and their
+        extras in the catalog and never writes, moves or deletes a file. A
+        request while the same scan is queued returns the queued scan.
+      x-permission: library:execute:import
+      x-scope: {kind: movie}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryScanRequest'
+      responses:
+        '202':
+          description: The scan is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryScanAccepted'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/library/scans:
+    get:
+      operationId: listLibraryScans
+      summary: List the scan status of each movie root folder
+      x-permission: library:read
+      x-scope: {kind: movie}
+      responses:
+        '200':
+          description: Scan status of the movie roots in the caller's scope, ordered by path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryScanList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/library/missing-files:
+    get:
+      operationId: listMissingFiles
+      summary: List catalogued files that a scan no longer finds
+      description: >-
+        Missing files keep their row for the grace period (7 days) and are
+        then removed from the catalog with `file.deleted{reason=missing_from_disk}`.
+        A file that reappears in the grace period returns to present.
+      x-permission: library:read
+      x-scope: {kind: movie}
+      parameters:
+        - name: rootId
+          in: query
+          schema: {type: string, minLength: 1, maxLength: 64}
+      responses:
+        '200':
+          description: Missing files in the caller's scope, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingFileList'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/library/unmapped-files:
+    get:
+      operationId: listUnmappedFiles
+      summary: List video files on disk that no movie owns
+      x-permission: library:read
+      x-scope: {kind: movie}
+      parameters:
+        - name: rootId
+          in: query
+          schema: {type: string, minLength: 1, maxLength: 64}
+      responses:
+        '200':
+          description: Unmapped files in the caller's scope, ordered by root and path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnmappedFileList'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /api/v1/library-groups:
     get:
       operationId: listLibraryGroups
@@ -2823,6 +2915,7 @@ components:
         - $ref: '#/components/schemas/RootFolderEvent'
         - $ref: '#/components/schemas/HealthEvent'
         - $ref: '#/components/schemas/PrincipalChangedEvent'
+        - $ref: '#/components/schemas/LibraryEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -2838,6 +2931,10 @@ components:
           health.failed: '#/components/schemas/HealthEvent'
           health.restored: '#/components/schemas/HealthEvent'
           principal.changed: '#/components/schemas/PrincipalChangedEvent'
+          library.scan_completed: '#/components/schemas/LibraryEvent'
+          library.unmapped_found: '#/components/schemas/LibraryEvent'
+          file.moved: '#/components/schemas/LibraryEvent'
+          file.deleted: '#/components/schemas/LibraryEvent'
     NamingEvent:
       type: object
       description: >-
@@ -3185,6 +3282,175 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RootFolderResource'
+    LibraryScanRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          type: string
+          enum: [full, light]
+          default: full
+          description: >-
+            `full` walks the root; `light` only checks the catalogued files
+            for changes and missing files.
+          x-enum-varnames: [LibraryScanRequestFull, LibraryScanRequestLight]
+    LibraryScanAccepted:
+      type: object
+      required: [jobId, rootId, mode, state]
+      properties:
+        jobId: {type: string}
+        rootId: {type: string}
+        mode:
+          $ref: '#/components/schemas/LibraryScanMode'
+        state:
+          type: string
+          enum: [queued, running]
+          x-enum-varnames: [LibraryScanAcceptedQueued, LibraryScanAcceptedRunning]
+    LibraryScanMode:
+      type: string
+      enum: [full, light, targeted]
+      x-enum-varnames: [LibraryScanModeFull, LibraryScanModeLight, LibraryScanModeTargeted]
+    LibraryScanStatus:
+      type: string
+      description: >-
+        `root_unavailable`: the root could not be opened or its marker did not
+        match. `root_empty`: the root showed none of its catalogued files, so
+        nothing was marked missing or deleted (IMP-079); a health issue is open.
+      enum: [idle, queued, running, completed, failed, root_unavailable, root_empty]
+      x-enum-varnames: [ScanIdle, ScanQueued, ScanRunning, ScanCompleted, ScanFailed, ScanRootUnavailable, ScanRootEmpty]
+    LibraryScanCounts:
+      type: object
+      required: [scanned, new, changed, moved, missing, reappeared, deleted, unmapped, extrasAdded, extrasRemoved]
+      properties:
+        scanned: {type: integer, minimum: 0}
+        new: {type: integer, minimum: 0}
+        changed: {type: integer, minimum: 0}
+        moved: {type: integer, minimum: 0}
+        missing: {type: integer, minimum: 0}
+        reappeared: {type: integer, minimum: 0}
+        deleted: {type: integer, minimum: 0}
+        unmapped: {type: integer, minimum: 0}
+        extrasAdded: {type: integer, minimum: 0}
+        extrasRemoved: {type: integer, minimum: 0}
+    LibraryScanResource:
+      type: object
+      required: [rootId, path, readOnly, status, missingFiles, unmappedFiles, watch, intervalSeconds]
+      properties:
+        rootId: {type: string}
+        path: {type: string}
+        readOnly: {type: boolean}
+        status:
+          $ref: '#/components/schemas/LibraryScanStatus'
+        mode:
+          $ref: '#/components/schemas/LibraryScanMode'
+        trigger:
+          type: string
+          description: What started the last scan, for example `manual`, `schedule` or `watcher`.
+        queuedAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        lastFullScanAt: {type: string, format: date-time}
+        counts:
+          $ref: '#/components/schemas/LibraryScanCounts'
+        error: {type: string}
+        missingFiles: {type: integer, minimum: 0}
+        unmappedFiles: {type: integer, minimum: 0}
+        watch:
+          type: boolean
+          description: Whether a filesystem watcher may schedule targeted scans of this root.
+        watcherNode:
+          type: string
+          description: The node holding the root's watcher lease, when one does.
+        intervalSeconds: {type: integer, minimum: 1}
+    LibraryScanList:
+      type: object
+      required: [roots]
+      properties:
+        roots:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryScanResource'
+    MissingFile:
+      type: object
+      required: [id, rootId, path, itemId, title, year, sizeBytes, missingSince, deleteAfter]
+      properties:
+        id: {type: string}
+        rootId: {type: string}
+        path: {type: string}
+        itemId: {type: string}
+        title: {type: string}
+        year: {type: integer}
+        sizeBytes: {type: integer, format: int64, minimum: 0}
+        missingSince: {type: string, format: date-time}
+        deleteAfter:
+          type: string
+          format: date-time
+          description: When a scan removes the row if the file has not reappeared.
+    MissingFileList:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissingFile'
+    UnmappedFile:
+      type: object
+      required: [rootId, path, folder, reason, sizeBytes, firstSeen]
+      properties:
+        rootId: {type: string}
+        path: {type: string}
+        folder: {type: string}
+        reason:
+          type: string
+          description: >-
+            `item_folder`: a new file in a movie's folder that was not
+            auto-accepted. `new_folder`: a file outside every movie folder, a
+            library import proposal.
+          enum: [item_folder, new_folder]
+          x-enum-varnames: [UnmappedItemFolder, UnmappedNewFolder]
+        itemId: {type: string}
+        sizeBytes: {type: integer, format: int64, minimum: 0}
+        firstSeen: {type: string, format: date-time}
+    UnmappedFileList:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnmappedFile'
+    LibraryEvent:
+      type: object
+      description: >-
+        Published on the `library` topic (06-import.md IMP-095). Only callers
+        whose library:read scope covers the root receive it.
+      required: [type, rootId]
+      properties:
+        type:
+          type: string
+          enum: [library.scan_completed, library.unmapped_found, file.moved, file.deleted]
+          x-enum-varnames: [ScanCompletedEvent, UnmappedFoundEvent, FileMovedEvent, FileDeletedEvent]
+        rootId: {type: string}
+        mode:
+          $ref: '#/components/schemas/LibraryScanMode'
+        scope: {type: string}
+        status:
+          $ref: '#/components/schemas/LibraryScanStatus'
+        counts:
+          $ref: '#/components/schemas/LibraryScanCounts'
+        folders:
+          type: array
+          items: {type: string}
+        mediaFileId: {type: string}
+        itemId: {type: string}
+        from: {type: string}
+        to: {type: string}
+        path: {type: string}
+        reason:
+          type: string
+          enum: [missing_from_disk]
+          x-enum-varnames: [LibraryFileDeletedMissing]
     RootFolderEvent:
       type: object
       description: Published on the root_folders topic.

@@ -197,6 +197,9 @@ func moviesInScope(ctx context.Context, client *ent.Client, permission string) (
 // outside the stream principal's scope (IAM-064, IAM-067). Other events are
 // not about scoped rows.
 func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, event httpapi.Event) (bool, error) {
+	if isScanEvent(event.Type) {
+		return app.scanEventVisible(ctx, principal, event)
+	}
 	if event.Type != "resource.changed" {
 		return true, nil
 	}

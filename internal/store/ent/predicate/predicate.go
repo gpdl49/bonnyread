@@ -66,11 +66,17 @@ type IndexerUsage func(*sql.Selector)
 // Item is the predicate function for item builders.
 type Item func(*sql.Selector)
 
+// Lease is the predicate function for lease builders.
+type Lease func(*sql.Selector)
+
 // LibraryGroup is the predicate function for librarygroup builders.
 type LibraryGroup func(*sql.Selector)
 
 // LibraryGroupMember is the predicate function for librarygroupmember builders.
 type LibraryGroupMember func(*sql.Selector)
+
+// LibraryScan is the predicate function for libraryscan builders.
+type LibraryScan func(*sql.Selector)
 
 // LoginChallenge is the predicate function for loginchallenge builders.
 type LoginChallenge func(*sql.Selector)
@@ -152,6 +158,9 @@ type TotpRecoveryCode func(*sql.Selector)
 
 // TotpSecret is the predicate function for totpsecret builders.
 type TotpSecret func(*sql.Selector)
+
+// UnmappedFile is the predicate function for unmappedfile builders.
+type UnmappedFile func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)

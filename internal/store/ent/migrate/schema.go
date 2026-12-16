@@ -733,6 +733,21 @@ var (
 			},
 		},
 	}
+	// LeasesColumns holds the columns for the "leases" table.
+	LeasesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 255},
+		{Name: "holder_node", Type: field.TypeString, Default: ""},
+		{Name: "token", Type: field.TypeInt64, Default: 0},
+		{Name: "acquired_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "renewed_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "expires_at_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// LeasesTable holds the schema information for the "leases" table.
+	LeasesTable = &schema.Table{
+		Name:       "leases",
+		Columns:    LeasesColumns,
+		PrimaryKey: []*schema.Column{LeasesColumns[0]},
+	}
 	// LibraryGroupsColumns holds the columns for the "library_groups" table.
 	LibraryGroupsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -786,6 +801,28 @@ var (
 			},
 		},
 	}
+	// LibraryScansColumns holds the columns for the "library_scans" table.
+	LibraryScansColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 64},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"idle", "queued", "running", "completed", "failed", "root_unavailable", "root_empty"}, Default: "idle"},
+		{Name: "mode", Type: field.TypeEnum, Enums: []string{"full", "light", "targeted"}, Default: "full"},
+		{Name: "trigger", Type: field.TypeString, Default: ""},
+		{Name: "queued_at_ms", Type: field.TypeInt64, Nullable: true},
+		{Name: "started_at_ms", Type: field.TypeInt64, Nullable: true},
+		{Name: "finished_at_ms", Type: field.TypeInt64, Nullable: true},
+		{Name: "last_full_at_ms", Type: field.TypeInt64, Nullable: true},
+		{Name: "counts", Type: field.TypeJSON, Nullable: true},
+		{Name: "error", Type: field.TypeString, Default: ""},
+		{Name: "watch", Type: field.TypeBool, Default: true},
+		{Name: "interval_s", Type: field.TypeInt64, Default: 43200},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+	}
+	// LibraryScansTable holds the schema information for the "library_scans" table.
+	LibraryScansTable = &schema.Table{
+		Name:       "library_scans",
+		Columns:    LibraryScansColumns,
+		PrimaryKey: []*schema.Column{LibraryScansColumns[0]},
+	}
 	// LoginChallengesColumns holds the columns for the "login_challenges" table.
 	LoginChallengesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -837,7 +874,10 @@ var (
 		{Name: "file_key", Type: field.TypeString, Unique: true, Nullable: true},
 		{Name: "transfer", Type: field.TypeEnum, Nullable: true, Enums: []string{"in_place"}},
 		{Name: "size_bytes", Type: field.TypeInt64},
-		{Name: "source", Type: field.TypeEnum, Enums: []string{"import", "reindex", "library_import"}},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"import", "reindex", "library_import", "rescan"}},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
+		{Name: "missing_since_ms", Type: field.TypeInt64, Nullable: true},
+		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
 	}
 	// MediaFilesTable holds the schema information for the "media_files" table.
 	MediaFilesTable = &schema.Table{
@@ -849,6 +889,11 @@ var (
 				Name:    "mediafile_root_id_path",
 				Unique:  true,
 				Columns: []*schema.Column{MediaFilesColumns[3], MediaFilesColumns[2]},
+			},
+			{
+				Name:    "mediafile_state",
+				Unique:  false,
+				Columns: []*schema.Column{MediaFilesColumns[9]},
 			},
 		},
 	}
@@ -1511,6 +1556,32 @@ var (
 		Columns:    TotpSecretsColumns,
 		PrimaryKey: []*schema.Column{TotpSecretsColumns[0]},
 	}
+	// UnmappedFilesColumns holds the columns for the "unmapped_files" table.
+	UnmappedFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "root_id", Type: field.TypeString},
+		{Name: "path", Type: field.TypeString},
+		{Name: "folder", Type: field.TypeString, Default: ""},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"item_folder", "new_folder"}},
+		{Name: "movie_id", Type: field.TypeInt, Nullable: true},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
+		{Name: "first_seen_ms", Type: field.TypeInt64},
+		{Name: "last_seen_ms", Type: field.TypeInt64},
+	}
+	// UnmappedFilesTable holds the schema information for the "unmapped_files" table.
+	UnmappedFilesTable = &schema.Table{
+		Name:       "unmapped_files",
+		Columns:    UnmappedFilesColumns,
+		PrimaryKey: []*schema.Column{UnmappedFilesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "unmappedfile_root_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{UnmappedFilesColumns[1], UnmappedFilesColumns[2]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1555,8 +1626,10 @@ var (
 		IndexerStatesTable,
 		IndexerUsagesTable,
 		ItemsTable,
+		LeasesTable,
 		LibraryGroupsTable,
 		LibraryGroupMembersTable,
+		LibraryScansTable,
 		LoginChallengesTable,
 		LoginThrottlesTable,
 		MediaFilesTable,
@@ -1584,6 +1657,7 @@ var (
 		TitleSlotsTable,
 		TotpRecoveryCodesTable,
 		TotpSecretsTable,
+		UnmappedFilesTable,
 		UsersTable,
 	}
 )

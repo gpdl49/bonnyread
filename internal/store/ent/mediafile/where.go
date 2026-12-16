@@ -82,6 +82,16 @@ func SizeBytes(v int64) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldEQ(FieldSizeBytes, v))
 }
 
+// MissingSinceMs applies equality check predicate on the "missing_since_ms" field. It's identical to MissingSinceMsEQ.
+func MissingSinceMs(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldMissingSinceMs, v))
+}
+
+// MtimeNs applies equality check predicate on the "mtime_ns" field. It's identical to MtimeNsEQ.
+func MtimeNs(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldMtimeNs, v))
+}
+
 // MovieIDEQ applies the EQ predicate on the "movie_id" field.
 func MovieIDEQ(v int) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldEQ(FieldMovieID, v))
@@ -490,6 +500,116 @@ func SourceIn(vs ...Source) predicate.MediaFile {
 // SourceNotIn applies the NotIn predicate on the "source" field.
 func SourceNotIn(vs ...Source) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldNotIn(FieldSource, vs...))
+}
+
+// StateEQ applies the EQ predicate on the "state" field.
+func StateEQ(v State) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldState, v))
+}
+
+// StateNEQ applies the NEQ predicate on the "state" field.
+func StateNEQ(v State) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldState, v))
+}
+
+// StateIn applies the In predicate on the "state" field.
+func StateIn(vs ...State) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldState, vs...))
+}
+
+// StateNotIn applies the NotIn predicate on the "state" field.
+func StateNotIn(vs ...State) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldState, vs...))
+}
+
+// MissingSinceMsEQ applies the EQ predicate on the "missing_since_ms" field.
+func MissingSinceMsEQ(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldMissingSinceMs, v))
+}
+
+// MissingSinceMsNEQ applies the NEQ predicate on the "missing_since_ms" field.
+func MissingSinceMsNEQ(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldMissingSinceMs, v))
+}
+
+// MissingSinceMsIn applies the In predicate on the "missing_since_ms" field.
+func MissingSinceMsIn(vs ...int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldMissingSinceMs, vs...))
+}
+
+// MissingSinceMsNotIn applies the NotIn predicate on the "missing_since_ms" field.
+func MissingSinceMsNotIn(vs ...int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldMissingSinceMs, vs...))
+}
+
+// MissingSinceMsGT applies the GT predicate on the "missing_since_ms" field.
+func MissingSinceMsGT(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGT(FieldMissingSinceMs, v))
+}
+
+// MissingSinceMsGTE applies the GTE predicate on the "missing_since_ms" field.
+func MissingSinceMsGTE(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGTE(FieldMissingSinceMs, v))
+}
+
+// MissingSinceMsLT applies the LT predicate on the "missing_since_ms" field.
+func MissingSinceMsLT(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLT(FieldMissingSinceMs, v))
+}
+
+// MissingSinceMsLTE applies the LTE predicate on the "missing_since_ms" field.
+func MissingSinceMsLTE(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLTE(FieldMissingSinceMs, v))
+}
+
+// MissingSinceMsIsNil applies the IsNil predicate on the "missing_since_ms" field.
+func MissingSinceMsIsNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIsNull(FieldMissingSinceMs))
+}
+
+// MissingSinceMsNotNil applies the NotNil predicate on the "missing_since_ms" field.
+func MissingSinceMsNotNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotNull(FieldMissingSinceMs))
+}
+
+// MtimeNsEQ applies the EQ predicate on the "mtime_ns" field.
+func MtimeNsEQ(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldMtimeNs, v))
+}
+
+// MtimeNsNEQ applies the NEQ predicate on the "mtime_ns" field.
+func MtimeNsNEQ(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldMtimeNs, v))
+}
+
+// MtimeNsIn applies the In predicate on the "mtime_ns" field.
+func MtimeNsIn(vs ...int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldMtimeNs, vs...))
+}
+
+// MtimeNsNotIn applies the NotIn predicate on the "mtime_ns" field.
+func MtimeNsNotIn(vs ...int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldMtimeNs, vs...))
+}
+
+// MtimeNsGT applies the GT predicate on the "mtime_ns" field.
+func MtimeNsGT(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGT(FieldMtimeNs, v))
+}
+
+// MtimeNsGTE applies the GTE predicate on the "mtime_ns" field.
+func MtimeNsGTE(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGTE(FieldMtimeNs, v))
+}
+
+// MtimeNsLT applies the LT predicate on the "mtime_ns" field.
+func MtimeNsLT(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLT(FieldMtimeNs, v))
+}
+
+// MtimeNsLTE applies the LTE predicate on the "mtime_ns" field.
+func MtimeNsLTE(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLTE(FieldMtimeNs, v))
 }
 
 // And groups predicates with the AND operator between them.

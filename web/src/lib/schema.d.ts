@@ -759,6 +759,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/root-folders/{rootId}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rootId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rescan a movie root folder
+         * @description Queues a scan of the root (06-import.md §18). The scan only reads the root: it records new, changed, moved and missing files and their extras in the catalog and never writes, moves or deletes a file. A request while the same scan is queued returns the queued scan.
+         */
+        post: operations["scanRootFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the scan status of each movie root folder */
+        get: operations["listLibraryScans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/missing-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List catalogued files that a scan no longer finds
+         * @description Missing files keep their row for the grace period (7 days) and are then removed from the catalog with `file.deleted{reason=missing_from_disk}`. A file that reappears in the grace period returns to present.
+         */
+        get: operations["listMissingFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/unmapped-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List video files on disk that no movie owns */
+        get: operations["listUnmappedFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library-groups": {
         parameters: {
             query?: never;
@@ -1862,7 +1938,7 @@ export interface components {
             result?: Record<string, never>;
             error?: components["schemas"]["Problem"];
         };
-        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"] | components["schemas"]["HealthEvent"] | components["schemas"]["PrincipalChangedEvent"];
+        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"] | components["schemas"]["HealthEvent"] | components["schemas"]["PrincipalChangedEvent"] | components["schemas"]["LibraryEvent"];
         /** @description Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset. */
         NamingEvent: {
             /**
@@ -2130,6 +2206,128 @@ export interface components {
         };
         RootFolders: {
             roots: components["schemas"]["RootFolderResource"][];
+        };
+        LibraryScanRequest: {
+            /**
+             * @description `full` walks the root; `light` only checks the catalogued files for changes and missing files.
+             * @default full
+             * @enum {string}
+             */
+            mode: "full" | "light";
+        };
+        LibraryScanAccepted: {
+            jobId: string;
+            rootId: string;
+            mode: components["schemas"]["LibraryScanMode"];
+            /** @enum {string} */
+            state: "queued" | "running";
+        };
+        /** @enum {string} */
+        LibraryScanMode: "full" | "light" | "targeted";
+        /**
+         * @description `root_unavailable`: the root could not be opened or its marker did not match. `root_empty`: the root showed none of its catalogued files, so nothing was marked missing or deleted (IMP-079); a health issue is open.
+         * @enum {string}
+         */
+        LibraryScanStatus: "idle" | "queued" | "running" | "completed" | "failed" | "root_unavailable" | "root_empty";
+        LibraryScanCounts: {
+            scanned: number;
+            new: number;
+            changed: number;
+            moved: number;
+            missing: number;
+            reappeared: number;
+            deleted: number;
+            unmapped: number;
+            extrasAdded: number;
+            extrasRemoved: number;
+        };
+        LibraryScanResource: {
+            rootId: string;
+            path: string;
+            readOnly: boolean;
+            status: components["schemas"]["LibraryScanStatus"];
+            mode?: components["schemas"]["LibraryScanMode"];
+            /** @description What started the last scan, for example `manual`, `schedule` or `watcher`. */
+            trigger?: string;
+            /** Format: date-time */
+            queuedAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            lastFullScanAt?: string;
+            counts?: components["schemas"]["LibraryScanCounts"];
+            error?: string;
+            missingFiles: number;
+            unmappedFiles: number;
+            /** @description Whether a filesystem watcher may schedule targeted scans of this root. */
+            watch: boolean;
+            /** @description The node holding the root's watcher lease, when one does. */
+            watcherNode?: string;
+            intervalSeconds: number;
+        };
+        LibraryScanList: {
+            roots: components["schemas"]["LibraryScanResource"][];
+        };
+        MissingFile: {
+            id: string;
+            rootId: string;
+            path: string;
+            itemId: string;
+            title: string;
+            year: number;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: date-time */
+            missingSince: string;
+            /**
+             * Format: date-time
+             * @description When a scan removes the row if the file has not reappeared.
+             */
+            deleteAfter: string;
+        };
+        MissingFileList: {
+            files: components["schemas"]["MissingFile"][];
+        };
+        UnmappedFile: {
+            rootId: string;
+            path: string;
+            folder: string;
+            /**
+             * @description `item_folder`: a new file in a movie's folder that was not auto-accepted. `new_folder`: a file outside every movie folder, a library import proposal.
+             * @enum {string}
+             */
+            reason: "item_folder" | "new_folder";
+            itemId?: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: date-time */
+            firstSeen: string;
+        };
+        UnmappedFileList: {
+            files: components["schemas"]["UnmappedFile"][];
+        };
+        /** @description Published on the `library` topic (06-import.md IMP-095). Only callers whose library:read scope covers the root receive it. */
+        LibraryEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "library.scan_completed" | "library.unmapped_found" | "file.moved" | "file.deleted";
+            rootId: string;
+            mode?: components["schemas"]["LibraryScanMode"];
+            scope?: string;
+            status?: components["schemas"]["LibraryScanStatus"];
+            counts?: components["schemas"]["LibraryScanCounts"];
+            folders?: string[];
+            mediaFileId?: string;
+            itemId?: string;
+            from?: string;
+            to?: string;
+            path?: string;
+            /** @enum {string} */
+            reason?: "missing_from_disk";
         };
         /** @description Published on the root_folders topic. */
         RootFolderEvent: {
@@ -3724,6 +3922,100 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    scanRootFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rootId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LibraryScanRequest"];
+            };
+        };
+        responses: {
+            /** @description The scan is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryScanAccepted"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listLibraryScans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scan status of the movie roots in the caller's scope, ordered by path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryScanList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMissingFiles: {
+        parameters: {
+            query?: {
+                rootId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missing files in the caller's scope, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingFileList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listUnmappedFiles: {
+        parameters: {
+            query?: {
+                rootId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unmapped files in the caller's scope, ordered by root and path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnmappedFileList"];
+                };
             };
             default: components["responses"]["Problem"];
         };

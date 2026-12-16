@@ -6,6 +6,7 @@
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
   import HealthPanel from '$lib/health/HealthPanel.svelte';
+  import LibraryScans from '$lib/library/LibraryScans.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import ProfilesPage from '$lib/profiles/ProfilesPage.svelte';
   import ReleaseEvaluation from '$lib/profiles/ReleaseEvaluation.svelte';
@@ -144,6 +145,7 @@
         {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a>{/if}
         {#if can(security.principal, 'notification:read')}<a href="#notifications">Notifications</a>{/if}
         <a href="#files">Library files</a>
+        {#if can(security.principal, 'library:read')}<a href="#library-scans">Library scans</a>{/if}
         <a href="#jobs">Jobs</a>
         <a href="#security">Security</a>
         {#if can(security.principal, 'user:read')}<a href="#users">Users</a>{/if}
@@ -509,6 +511,8 @@
               <p class="empty">No files in the catalog.</p>
             {/if}
           </section>
+
+          {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
 
           <section id="jobs" class="panel" aria-labelledby="jobs-title">
             <header class="panel-head"><h2 id="jobs-title">Jobs</h2></header>
