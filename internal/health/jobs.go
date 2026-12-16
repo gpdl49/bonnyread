@@ -63,10 +63,10 @@ func (service *Service) RegisterWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &pruneWorker{service: service})
 }
 
-// PeriodicJobs returns one schedule per check at its interval, run on start,
-// and a daily prune of resolved issues (PLT-108).
+// PeriodicJobs returns one schedule per check at its interval, run on start.
+// Resolved-issue retention runs through the housekeeping framework (PLT-108).
 func (service *Service) PeriodicJobs() []*river.PeriodicJob {
-	jobs := make([]*river.PeriodicJob, 0, len(service.ids)+1)
+	jobs := make([]*river.PeriodicJob, 0, len(service.ids))
 	for _, id := range service.ids {
 		check := service.checks[id]
 		jobs = append(jobs, river.NewPeriodicJob(
@@ -77,13 +77,6 @@ func (service *Service) PeriodicJobs() []*river.PeriodicJob {
 			&river.PeriodicJobOpts{ID: RunKind + ":" + id, RunOnStart: true},
 		))
 	}
-	jobs = append(jobs, river.NewPeriodicJob(
-		river.PeriodicInterval(24*time.Hour),
-		func() (river.JobArgs, *river.InsertOpts) {
-			return PruneArgs{}, &river.InsertOpts{UniqueOpts: runUnique()}
-		},
-		&river.PeriodicJobOpts{ID: PruneKind, RunOnStart: true},
-	))
 	return jobs
 }
 

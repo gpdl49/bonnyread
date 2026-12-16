@@ -270,7 +270,26 @@ func (s *Service) record(ctx context.Context, tx *store.Tx, target *ent.Notifica
 	if retryAt != nil {
 		return nil
 	}
-	return pruneHistory(ctx, tx.Catalog, target.ID, now)
+	_, err := pruneHistory(ctx, tx.Catalog, target.ID, now)
+	return err
+}
+
+// PruneAllDeliveries runs delivery history retention for every target (PLT-081,
+// PLT-108).
+func PruneAllDeliveries(ctx context.Context, catalog *ent.Client, now time.Time) (int, error) {
+	ids, err := catalog.NotificationTarget.Query().IDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var deleted int
+	for _, id := range ids {
+		n, err := pruneHistory(ctx, catalog, id, now)
+		if err != nil {
+			return deleted, err
+		}
+		deleted += n
+	}
+	return deleted, nil
 }
 
 func RecentFinishedDeliveries(ctx context.Context, catalog *ent.Client, target string) ([]int, error) {
@@ -280,16 +299,15 @@ func RecentFinishedDeliveries(ctx context.Context, catalog *ent.Client, target s
 		Limit(50).IDs(ctx)
 }
 
-func pruneHistory(ctx context.Context, catalog *ent.Client, target string, now time.Time) error {
+func pruneHistory(ctx context.Context, catalog *ent.Client, target string, now time.Time) (int, error) {
 	keep, err := RecentFinishedDeliveries(ctx, catalog, target)
 	if err != nil || len(keep) < 50 {
-		return err
+		return 0, err
 	}
 	// Keep deduplication markers for the maximum age of a routable event,
 	// even when more than 50 newer deliveries have displaced the history.
-	_, err = catalog.NotificationDelivery.Delete().Where(notificationdelivery.TargetID(target),
+	return catalog.NotificationDelivery.Delete().Where(notificationdelivery.TargetID(target),
 		notificationdelivery.FinishedAtLT(now.Add(-maxAge)), notificationdelivery.IDNotIn(keep...)).Exec(ctx)
-	return err
 }
 
 func (s *Service) RegisterWorkers(workers *river.Workers) {
