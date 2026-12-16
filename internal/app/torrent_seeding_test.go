@@ -304,14 +304,11 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		// The client deleted the torrent and its data, but the database
 		// write was lost: only the pending removal is recorded.
 		s.fake.FailList(true)
-		if err := s.app.store.Catalog.Download.UpdateOneID(s.id).SetRemoval(download.RemovalRemoveData).Exec(s.ctx); err != nil {
+		// Like every writer, bump the version, so a seed run that read the row
+		// before this write cannot overwrite it and retries with a fresh read.
+		if err := s.app.store.Catalog.Download.UpdateOneID(s.id).SetRemoval(download.RemovalRemoveData).AddVersion(1).Exec(s.ctx); err != nil {
 			t.Fatal(err)
 		}
-		// A seed run may have read the row before the removal was written.
-		// Runs are sequential, so the second failed listing after the write
-		// belongs to a run that read the pending removal.
-		failures := s.fake.ListFailures()
-		waitUntil(t, s.ctx, func() bool { return s.fake.ListFailures() >= failures+2 })
 		s.fake.Drop()
 		if err := os.Remove(payload); err != nil {
 			t.Fatal(err)
