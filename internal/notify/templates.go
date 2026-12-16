@@ -1,0 +1,489 @@
+package notify
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/cbroglie/mustache"
+
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
+)
+
+// Templates are logic-less Mustache (OPN-136, D25). A template sees one
+// context built from the event envelope: event, instance, actor, subject and
+// the whitelisted data fields of its event type. Values are plain maps, lists,
+// strings, numbers and booleans, so a template cannot call methods, read
+// partials from disk or reach anything else in the process.
+
+const (
+	maxSubjectBytes  = 1 << 10
+	maxTextBytes     = 32 << 10
+	maxHTMLBytes     = 64 << 10
+	maxRenderedBytes = 1 << 20
+	// A Q-encoded subject can be about 3.5 times its UTF-8 length.
+	maxRenderedSubject = 250
+)
+
+// Template error codes are stable API values (problem `template_invalid`).
+const (
+	TemplateSyntax          = "syntax"
+	TemplateUnknownVariable = "unknown_variable"
+	TemplateNotScalar       = "not_scalar"
+	TemplatePartial         = "partial_not_allowed"
+	TemplateTooLarge        = "too_large"
+	TemplateRequired        = "required"
+	TemplateEncoding        = "invalid_utf8"
+	TemplateEventType       = "unknown_event_type"
+	TemplateDuplicate       = "duplicate_event_type"
+)
+
+// TemplateError reports one problem in one part of a template.
+type TemplateError struct {
+	EventType string
+	Part      string // subject, text or html
+	Code      string
+	Message   string
+}
+
+func (e TemplateError) Error() string { return e.Message }
+
+// Variable documents one template variable. Names are dotted paths from the
+// root; list items are written as name[].field and are reached inside a
+// section over the list.
+type Variable struct {
+	Name        string `json:"name"`
+	Type        string `json:"type"`
+	Description string `json:"description"`
+}
+
+type node struct {
+	kind        string // string, number, boolean, object, list
+	description string
+	fields      []field
+	item        *node
+}
+
+type field struct {
+	name string
+	node *node
+}
+
+func (n *node) child(name string) *node {
+	for _, f := range n.fields {
+		if f.name == name {
+			return f.node
+		}
+	}
+	return nil
+}
+
+func str(description string) *node     { return &node{kind: "string", description: description} }
+func num(description string) *node     { return &node{kind: "number", description: description} }
+func boolean(description string) *node { return &node{kind: "boolean", description: description} }
+func obj(description string, fields ...field) *node {
+	return &node{kind: "object", description: description, fields: fields}
+}
+func list(description string, item *node) *node {
+	return &node{kind: "list", description: description, item: item}
+}
+func f(name string, n *node) field { return field{name, n} }
+
+func downloadFields() []field {
+	return []field{
+		f("downloadId", str("Download ID.")),
+		f("releaseTitle", str("Release title as grabbed.")),
+		f("targets", list("Items and slots the download feeds.", obj("A target.",
+			f("itemId", str("Item ID.")), f("slot", str("Slot name."))))),
+		f("actions", list("Manual actions offered for the download.", str("An action ID."))),
+	}
+}
+
+// The data schema follows the payload contract in the OpenAPI document
+// (Notification*Data). Fields that backup sanitisation strips are left out:
+// a download `reason` is copied from the download detail, which backups
+// replace because it can quote upstream URLs and credentials.
+var dataSchemas = map[string]*node{
+	contract.Grabbed:           obj("Download data.", downloadFields()...),
+	contract.DownloadFailed:    obj("Download data.", downloadFields()...),
+	contract.ManualInteraction: obj("Download data.", downloadFields()...),
+	contract.DownloadImported:  obj("Download data.", downloadFields()...),
+	contract.FileImported: obj("Import data.", append(downloadFields(),
+		f("file", obj("The imported media file.",
+			f("id", str("Media file ID.")), f("rootId", str("Root folder ID.")),
+			f("path", str("Path relative to the root folder.")), f("sizeBytes", num("File size in bytes.")))),
+		f("source", str("Import source.")), f("sourcePath", str("Path the file was imported from.")),
+		f("inode", str("Source inode, when known.")), f("transferMethod", str("How the file was placed.")),
+	)...),
+	contract.HealthFailed:   healthSchema(),
+	contract.HealthRestored: healthSchema(),
+	contract.JobFailed: obj("Job data.",
+		f("jobId", str("Job ID.")), f("action", str("Workflow action.")), f("attempts", num("Attempts made."))),
+	contract.Test: obj("Empty for a test notification."),
+}
+
+func healthSchema() *node {
+	return obj("Health data.",
+		f("id", str("Health issue ID.")), f("type", str("health.failed or health.restored.")),
+		f("checkId", str("Health check ID.")), f("code", str("Issue code.")),
+		f("severity", str("info, warning or error.")), f("subject", str("Affected subject.")))
+}
+
+func rootSchema(eventType string) *node {
+	data := dataSchemas[eventType]
+	if data == nil {
+		return nil
+	}
+	return obj("Template context.",
+		f("event", obj("The event.",
+			f("id", str("Event ID (ULID).")), f("type", str("Event type.")),
+			f("time", str("Event time, RFC 3339 UTC.")), f("description", str("Event type description.")),
+			f("test", boolean("True for a test send.")))),
+		f("instance", obj("This Bonnyread instance.", f("name", str("Instance name.")), f("url", str("Instance URL.")))),
+		f("actor", obj("Who caused the event.", f("type", str("user, system or schedule.")), f("id", str("Actor ID.")))),
+		f("subject", obj("What the event is about.",
+			f("kind", str("Subject kind.")), f("id", str("Subject ID.")), f("slot", str("Slot, when relevant.")))),
+		f("data", data),
+	)
+}
+
+// TemplateEventTypes lists every event type with a default template: the
+// notifiable catalog plus the test event.
+func TemplateEventTypes() []contract.EventType {
+	types := slices.Clone(contract.Types)
+	return append(types, contract.EventType{ID: contract.Test, Description: "A test notification."})
+}
+
+func lookupTemplateType(eventType string) (contract.EventType, bool) {
+	for _, kind := range TemplateEventTypes() {
+		if kind.ID == eventType {
+			return kind, true
+		}
+	}
+	return contract.EventType{}, false
+}
+
+// Variables documents the template variables of an event type.
+func Variables(eventType string) []Variable {
+	root := rootSchema(eventType)
+	if root == nil {
+		return nil
+	}
+	var out []Variable
+	var walk func(prefix string, n *node)
+	walk = func(prefix string, n *node) {
+		for _, f := range n.fields {
+			name := prefix + f.name
+			out = append(out, Variable{Name: name, Type: f.node.kind, Description: f.node.description})
+			switch f.node.kind {
+			case "object":
+				walk(name+".", f.node)
+			case "list":
+				if f.node.item.kind == "object" {
+					walk(name+"[].", f.node.item)
+				}
+			}
+		}
+	}
+	walk("", root)
+	return out
+}
+
+// ValidateTemplate parses each part and checks every tag against the event
+// type's variables. It returns nil when the template is valid.
+func ValidateTemplate(t contract.Template) []TemplateError {
+	var errs []TemplateError
+	report := func(part, code, message string) {
+		errs = append(errs, TemplateError{EventType: t.EventType, Part: part, Code: code, Message: message})
+	}
+	root := rootSchema(t.EventType)
+	if _, ok := lookupTemplateType(t.EventType); !ok || root == nil {
+		report("eventType", TemplateEventType, fmt.Sprintf("%q is not an event type with templates.", t.EventType))
+		return errs
+	}
+	for _, part := range []struct {
+		name, source string
+		limit        int
+		required     bool
+	}{
+		{"subject", t.Subject, maxSubjectBytes, true},
+		{"text", t.Text, maxTextBytes, true},
+		{"html", t.HTML, maxHTMLBytes, false},
+	} {
+		switch {
+		case strings.TrimSpace(part.source) == "":
+			if part.required {
+				report(part.name, TemplateRequired, "Enter a "+part.name+" template.")
+			}
+			continue
+		case len(part.source) > part.limit:
+			report(part.name, TemplateTooLarge, fmt.Sprintf("The %s template is longer than %d bytes.", part.name, part.limit))
+			continue
+		case !utf8.ValidString(part.source):
+			report(part.name, TemplateEncoding, "The "+part.name+" template is not valid UTF-8.")
+			continue
+		}
+		tmpl, err := parse(part.source)
+		if err != nil {
+			report(part.name, TemplateSyntax, syntaxMessage(part.name, err))
+			continue
+		}
+		checkTags(tmpl.Tags(), []*node{root}, func(code, message string) { report(part.name, code, message) })
+	}
+	return errs
+}
+
+func syntaxMessage(part string, err error) string {
+	var parseError mustache.ParseError
+	if errors.As(err, &parseError) {
+		return fmt.Sprintf("The %s template has a syntax error on line %d: %s.", part, parseError.Line, strings.TrimPrefix(err.Error(), fmt.Sprintf("line %d: ", parseError.Line)))
+	}
+	return fmt.Sprintf("The %s template has a syntax error.", part)
+}
+
+// resolve follows Mustache name resolution: the first name segment is found
+// in the innermost scope that has it, and the rest must follow from there.
+func resolve(scopes []*node, name string) *node {
+	if name == "." {
+		return scopes[len(scopes)-1]
+	}
+	parts := strings.Split(name, ".")
+	var current *node
+	for i := len(scopes) - 1; i >= 0 && current == nil; i-- {
+		if scopes[i].kind == "object" {
+			current = scopes[i].child(parts[0])
+		}
+	}
+	for _, part := range parts[1:] {
+		if current == nil || current.kind != "object" {
+			return nil
+		}
+		current = current.child(part)
+	}
+	return current
+}
+
+func checkTags(tags []mustache.Tag, scopes []*node, report func(code, message string)) {
+	for _, tag := range tags {
+		switch tag.Type() {
+		case mustache.Variable:
+			n := resolve(scopes, tag.Name())
+			switch {
+			case n == nil:
+				report(TemplateUnknownVariable, fmt.Sprintf("Unknown variable %q.", tag.Name()))
+			case n.kind == "object" || n.kind == "list":
+				report(TemplateNotScalar, fmt.Sprintf("%q is a %s; use it as a section.", tag.Name(), n.kind))
+			}
+		case mustache.Section, mustache.InvertedSection:
+			n := resolve(scopes, tag.Name())
+			if n == nil {
+				report(TemplateUnknownVariable, fmt.Sprintf("Unknown section %q.", tag.Name()))
+				checkTags(tag.Tags(), append(slices.Clip(scopes), str("")), report)
+				continue
+			}
+			inner := scopes
+			if tag.Type() == mustache.Section {
+				pushed := n
+				if n.kind == "list" {
+					pushed = n.item
+				}
+				inner = append(slices.Clip(scopes), pushed)
+			}
+			checkTags(tag.Tags(), inner, report)
+		default:
+			report(TemplatePartial, fmt.Sprintf("Partials such as %q are not supported.", tag.Name()))
+		}
+	}
+}
+
+// noPartials makes a partial a render error instead of a file read.
+type noPartials struct{}
+
+func (noPartials) Get(name string) (string, error) {
+	return "", fmt.Errorf("partial %q is not supported", name)
+}
+
+// parse always renders raw: plain-text parts are not escaped and HTML parts
+// receive a context whose strings are already HTML-escaped, so triple
+// mustaches and & tags cannot bypass escaping either.
+func parse(source string) (*mustache.Template, error) {
+	return mustache.ParseStringPartialsRaw(source, noPartials{}, true)
+}
+
+// Rendered is a rendered message.
+type Rendered struct {
+	Subject string
+	Text    string
+	HTML    string
+}
+
+// Render renders t for event. Templates are validated on save; Render
+// validates again so a stale override cannot reach outside its context.
+func Render(t contract.Template, event contract.Envelope) (Rendered, error) {
+	if errs := ValidateTemplate(t); len(errs) != 0 {
+		return Rendered{}, errs[0]
+	}
+	context, err := templateContext(event)
+	if err != nil {
+		return Rendered{}, err
+	}
+	var out Rendered
+	if out.Subject, err = renderPart(t.Subject, context); err != nil {
+		return Rendered{}, err
+	}
+	// One line, short enough that its encoded form stays within the
+	// 998-character header line limit.
+	out.Subject = strings.Join(strings.Fields(out.Subject), " ")
+	if len(out.Subject) > maxRenderedSubject {
+		out.Subject = strings.ToValidUTF8(out.Subject[:maxRenderedSubject], "")
+	}
+	if out.Text, err = renderPart(t.Text, context); err != nil {
+		return Rendered{}, err
+	}
+	if t.HTML != "" {
+		if out.HTML, err = renderPart(t.HTML, escapeContext(context)); err != nil {
+			return Rendered{}, err
+		}
+	}
+	return out, nil
+}
+
+type limitedBuffer struct{ bytes.Buffer }
+
+var errRenderedTooLarge = errors.New("rendered template is too large")
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.Len()+len(p) > maxRenderedBytes {
+		return 0, errRenderedTooLarge
+	}
+	return b.Buffer.Write(p)
+}
+
+func renderPart(source string, context map[string]any) (string, error) {
+	tmpl, err := parse(source)
+	if err != nil {
+		return "", err
+	}
+	var out limitedBuffer
+	if err := tmpl.FRender(&out, context); err != nil {
+		return "", err
+	}
+	return out.String(), nil
+}
+
+// templateContext copies only the fields declared for the event type.
+func templateContext(event contract.Envelope) (map[string]any, error) {
+	root := rootSchema(event.Type)
+	kind, ok := lookupTemplateType(event.Type)
+	if root == nil || !ok {
+		return nil, fmt.Errorf("event type %q has no templates", event.Type)
+	}
+	var data any = map[string]any{}
+	if len(event.Data) != 0 {
+		decoder := json.NewDecoder(bytes.NewReader(event.Data))
+		decoder.UseNumber()
+		if err := decoder.Decode(&data); err != nil {
+			return nil, err
+		}
+	}
+	return map[string]any{
+		"event": map[string]any{
+			"id": event.ID, "type": event.Type, "time": event.Time.UTC().Format(time.RFC3339),
+			"description": kind.Description, "test": event.Type == contract.Test,
+		},
+		"instance": map[string]any{"name": event.Instance.Name, "url": event.Instance.URL},
+		"actor":    map[string]any{"type": event.Actor.Type, "id": event.Actor.ID},
+		"subject":  map[string]any{"kind": event.Subject.Kind, "id": event.Subject.ID, "slot": event.Subject.Slot},
+		"data":     project(root.child("data"), data),
+	}, nil
+}
+
+func project(schema *node, value any) any {
+	switch schema.kind {
+	case "object":
+		in, _ := value.(map[string]any)
+		out := make(map[string]any, len(schema.fields))
+		for _, f := range schema.fields {
+			if v, ok := in[f.name]; ok {
+				if projected := project(f.node, v); projected != nil {
+					out[f.name] = projected
+				}
+			}
+		}
+		return out
+	case "list":
+		in, _ := value.([]any)
+		out := make([]any, 0, len(in))
+		for _, v := range in {
+			if projected := project(schema.item, v); projected != nil {
+				out = append(out, projected)
+			}
+		}
+		return out
+	case "number":
+		switch n := value.(type) {
+		case json.Number:
+			if i, err := n.Int64(); err == nil {
+				return i
+			}
+			if v, err := n.Float64(); err == nil {
+				return v
+			}
+		}
+		return nil
+	case "boolean":
+		if b, ok := value.(bool); ok {
+			return b
+		}
+		return nil
+	default:
+		switch v := value.(type) {
+		case string:
+			return v
+		case json.Number:
+			return v.String()
+		}
+		return nil
+	}
+}
+
+func escapeContext(value any) map[string]any {
+	var escape func(any) any
+	escape = func(value any) any {
+		switch v := value.(type) {
+		case string:
+			return html.EscapeString(v)
+		case map[string]any:
+			out := make(map[string]any, len(v))
+			for key, item := range v {
+				out[key] = escape(item)
+			}
+			return out
+		case []any:
+			out := make([]any, len(v))
+			for i, item := range v {
+				out[i] = escape(item)
+			}
+			return out
+		default:
+			return v
+		}
+	}
+	return escape(value).(map[string]any)
+}
+
+// TemplateFor returns the target's override for an event type or the default.
+func TemplateFor(overrides []contract.Template, eventType string) contract.Template {
+	for _, t := range overrides {
+		if t.EventType == eventType {
+			return t
+		}
+	}
+	return DefaultTemplate(eventType)
+}

@@ -2748,6 +2748,44 @@ paths:
                 $ref: '#/components/schemas/NotificationDeliveryList'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/notification-templates:
+    get:
+      operationId: listNotificationTemplates
+      summary: List default notification templates and their variables
+      description: Templates are logic-less Mustache. Each event type documents the variables its template context holds.
+      x-permission: notification:read
+      responses:
+        '200':
+          description: One default template per event type, including notification.test.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTemplateCatalog'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/notification-templates/preview:
+    post:
+      operationId: previewNotificationTemplate
+      summary: Render a template against a synthetic event
+      description: |
+        Validates the template as a save would, then renders it against a synthetic event of its type.
+        No stored data is read. An invalid template returns 422 with code template_invalid and one entry per problem in errors.
+      x-permission: notification:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationTemplate'
+      responses:
+        '200':
+          description: The rendered subject and bodies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTemplatePreview'
+        default:
+          $ref: '#/components/responses/Problem'
 webhooks:
   notificationEvent:
     post:
@@ -4399,6 +4437,7 @@ components:
             - invalid_quality_size
             - invalid_free_space
             - minimum_free_space
+            - template_invalid
             - internal_error
         errors:
           type: array
@@ -6630,6 +6669,7 @@ components:
         - webhook
         - script
         - alertmanager
+        - email
     NotificationTargetCreate:
       type: object
       additionalProperties: false
@@ -6691,6 +6731,14 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/NotificationSubscription'
+        email:
+          $ref: '#/components/schemas/NotificationEmailSettings'
+        templates:
+          type: array
+          maxItems: 20
+          description: Email only. Per-event overrides of the default templates; at most one per event type.
+          items:
+            $ref: '#/components/schemas/NotificationTemplate'
     NotificationTargetUpdate:
       type: object
       additionalProperties: false
@@ -6741,6 +6789,14 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/NotificationSubscription'
+        email:
+          $ref: '#/components/schemas/NotificationEmailSettings'
+        templates:
+          type: array
+          maxItems: 20
+          description: Email only. Replaces all per-event overrides of the default templates; at most one per event type.
+          items:
+            $ref: '#/components/schemas/NotificationTemplate'
     NotificationTarget:
       type: object
       additionalProperties: false
@@ -6792,6 +6848,200 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotificationSubscription'
+        email:
+          $ref: '#/components/schemas/NotificationEmail'
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTemplate'
+    NotificationEmailSecurity:
+      type: string
+      enum:
+        - implicit_tls
+        - starttls
+        - none
+      x-enum-varnames:
+        - NotificationEmailImplicitTLS
+        - NotificationEmailSTARTTLS
+        - NotificationEmailPlaintext
+      description: none (plaintext) is accepted only for localhost or a loopback address.
+    NotificationEmailSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - host
+        - security
+        - from
+        - to
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 253
+          description: SMTP server host name or IP address.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: Defaults to 465 for implicit TLS, 587 for STARTTLS and 25 for plaintext.
+        security:
+          $ref: '#/components/schemas/NotificationEmailSecurity'
+        username:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 320
+          description: On update, omit to keep the saved username or send null to clear it.
+        password:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 1024
+          description: On update, omit to keep the saved password or send null to clear it.
+        from:
+          type: string
+          minLength: 3
+          maxLength: 320
+          description: An RFC 5322 address, optionally with a display name.
+        to:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            minLength: 3
+            maxLength: 320
+        replyTo:
+          type: string
+          maxLength: 320
+    NotificationEmail:
+      type: object
+      additionalProperties: false
+      required:
+        - host
+        - port
+        - security
+        - from
+        - to
+        - usernameSet
+        - passwordSet
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        security:
+          $ref: '#/components/schemas/NotificationEmailSecurity'
+        from:
+          type: string
+        to:
+          type: array
+          items:
+            type: string
+        replyTo:
+          type: string
+        usernameSet:
+          type: boolean
+        passwordSet:
+          type: boolean
+    NotificationTemplate:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - subject
+        - text
+      description: A logic-less Mustache template. HTML bodies receive HTML-escaped values; partials are not supported.
+      properties:
+        eventType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        subject:
+          type: string
+          maxLength: 1024
+        text:
+          type: string
+          maxLength: 32768
+          description: Plain-text body. Values are inserted unescaped.
+        html:
+          type: string
+          maxLength: 65536
+          description: Optional HTML body. Every value is HTML-escaped.
+    NotificationTemplateVariable:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - type
+        - description
+      properties:
+        name:
+          type: string
+          description: Dotted path from the root; list item fields are written as list[].field and are used inside a section over the list.
+        type:
+          type: string
+          enum:
+            - string
+            - number
+            - boolean
+            - object
+            - list
+          x-enum-varnames:
+            - NotificationVariableString
+            - NotificationVariableNumber
+            - NotificationVariableBoolean
+            - NotificationVariableObject
+            - NotificationVariableList
+        description:
+          type: string
+    NotificationTemplateDefault:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - description
+        - variables
+        - template
+      properties:
+        eventType:
+          type: string
+        description:
+          type: string
+        variables:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTemplateVariable'
+        template:
+          $ref: '#/components/schemas/NotificationTemplate'
+    NotificationTemplateCatalog:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTemplateDefault'
+    NotificationTemplatePreview:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - subject
+        - text
+      properties:
+        eventType:
+          type: string
+        subject:
+          type: string
+        text:
+          type: string
+        html:
+          type: string
     NotificationTargetList:
       type: object
       required:

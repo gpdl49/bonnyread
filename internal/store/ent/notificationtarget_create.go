@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
@@ -200,6 +201,54 @@ func (_c *NotificationTargetCreate) SetNillableVersion(v *int) *NotificationTarg
 	return _c
 }
 
+// SetEmail sets the "email" field.
+func (_c *NotificationTargetCreate) SetEmail(v contract.Email) *NotificationTargetCreate {
+	_c.mutation.SetEmail(v)
+	return _c
+}
+
+// SetNillableEmail sets the "email" field if the given value is not nil.
+func (_c *NotificationTargetCreate) SetNillableEmail(v *contract.Email) *NotificationTargetCreate {
+	if v != nil {
+		_c.SetEmail(*v)
+	}
+	return _c
+}
+
+// SetSMTPUsername sets the "smtp_username" field.
+func (_c *NotificationTargetCreate) SetSMTPUsername(v string) *NotificationTargetCreate {
+	_c.mutation.SetSMTPUsername(v)
+	return _c
+}
+
+// SetNillableSMTPUsername sets the "smtp_username" field if the given value is not nil.
+func (_c *NotificationTargetCreate) SetNillableSMTPUsername(v *string) *NotificationTargetCreate {
+	if v != nil {
+		_c.SetSMTPUsername(*v)
+	}
+	return _c
+}
+
+// SetSMTPPassword sets the "smtp_password" field.
+func (_c *NotificationTargetCreate) SetSMTPPassword(v string) *NotificationTargetCreate {
+	_c.mutation.SetSMTPPassword(v)
+	return _c
+}
+
+// SetNillableSMTPPassword sets the "smtp_password" field if the given value is not nil.
+func (_c *NotificationTargetCreate) SetNillableSMTPPassword(v *string) *NotificationTargetCreate {
+	if v != nil {
+		_c.SetSMTPPassword(*v)
+	}
+	return _c
+}
+
+// SetTemplates sets the "templates" field.
+func (_c *NotificationTargetCreate) SetTemplates(v []contract.Template) *NotificationTargetCreate {
+	_c.mutation.SetTemplates(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *NotificationTargetCreate) SetID(v string) *NotificationTargetCreate {
 	_c.mutation.SetID(v)
@@ -307,6 +356,14 @@ func (_c *NotificationTargetCreate) defaults() {
 		v := notificationtarget.DefaultVersion
 		_c.mutation.SetVersion(v)
 	}
+	if _, ok := _c.mutation.SMTPUsername(); !ok {
+		v := notificationtarget.DefaultSMTPUsername
+		_c.mutation.SetSMTPUsername(v)
+	}
+	if _, ok := _c.mutation.SMTPPassword(); !ok {
+		v := notificationtarget.DefaultSMTPPassword
+		_c.mutation.SetSMTPPassword(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -364,6 +421,12 @@ func (_c *NotificationTargetCreate) check() error {
 	}
 	if _, ok := _c.mutation.Version(); !ok {
 		return &ValidationError{Name: "version", err: errors.New(`ent: missing required field "NotificationTarget.version"`)}
+	}
+	if _, ok := _c.mutation.SMTPUsername(); !ok {
+		return &ValidationError{Name: "smtp_username", err: errors.New(`ent: missing required field "NotificationTarget.smtp_username"`)}
+	}
+	if _, ok := _c.mutation.SMTPPassword(); !ok {
+		return &ValidationError{Name: "smtp_password", err: errors.New(`ent: missing required field "NotificationTarget.smtp_password"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := notificationtarget.IDValidator(v); err != nil {
@@ -464,6 +527,22 @@ func (_c *NotificationTargetCreate) createSpec() (*NotificationTarget, *sqlgraph
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(notificationtarget.FieldVersion, field.TypeInt, value)
 		_node.Version = value
+	}
+	if value, ok := _c.mutation.Email(); ok {
+		_spec.SetField(notificationtarget.FieldEmail, field.TypeJSON, value)
+		_node.Email = value
+	}
+	if value, ok := _c.mutation.SMTPUsername(); ok {
+		_spec.SetField(notificationtarget.FieldSMTPUsername, field.TypeString, value)
+		_node.SMTPUsername = value
+	}
+	if value, ok := _c.mutation.SMTPPassword(); ok {
+		_spec.SetField(notificationtarget.FieldSMTPPassword, field.TypeString, value)
+		_node.SMTPPassword = value
+	}
+	if value, ok := _c.mutation.Templates(); ok {
+		_spec.SetField(notificationtarget.FieldTemplates, field.TypeJSON, value)
+		_node.Templates = value
 	}
 	if nodes := _c.mutation.SubscriptionsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

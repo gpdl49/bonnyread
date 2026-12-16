@@ -211,3 +211,38 @@ func (app *App) ListNotificationEventTypes(context.Context) (gen.NotificationEve
 	}
 	return out, nil
 }
+
+func (app *App) ListNotificationTemplates(context.Context) (gen.NotificationTemplateCatalog, error) {
+	out := gen.NotificationTemplateCatalog{Items: []gen.NotificationTemplateDefault{}}
+	for _, kind := range notify.TemplateEventTypes() {
+		variables := notify.Variables(kind.ID)
+		item := gen.NotificationTemplateDefault{
+			EventType: kind.ID, Description: kind.Description, Template: templateResource(notify.DefaultTemplate(kind.ID)),
+			Variables: make([]gen.NotificationTemplateVariable, 0, len(variables)),
+		}
+		for _, variable := range variables {
+			item.Variables = append(item.Variables, gen.NotificationTemplateVariable{
+				Name: variable.Name, Type: gen.NotificationTemplateVariableType(variable.Type), Description: variable.Description,
+			})
+		}
+		out.Items = append(out.Items, item)
+	}
+	return out, nil
+}
+
+// PreviewNotificationTemplate renders against a synthetic event only.
+func (app *App) PreviewNotificationTemplate(_ context.Context, input gen.NotificationTemplate) (gen.NotificationTemplatePreview, error) {
+	template := contract.Template{EventType: input.EventType, Subject: input.Subject, Text: input.Text, HTML: valueOr(input.Html, "")}
+	if errs := notify.ValidateTemplate(template); len(errs) != 0 {
+		return gen.NotificationTemplatePreview{}, templateProblem("", errs)
+	}
+	rendered, err := notify.Render(template, notify.SyntheticEvent(template.EventType, app.notifications.Instance, time.Now()))
+	if err != nil {
+		return gen.NotificationTemplatePreview{}, problem(422, "template_invalid", "The template could not be rendered.")
+	}
+	out := gen.NotificationTemplatePreview{EventType: template.EventType, Subject: rendered.Subject, Text: rendered.Text}
+	if rendered.HTML != "" {
+		out.Html = &rendered.HTML
+	}
+	return out, nil
+}

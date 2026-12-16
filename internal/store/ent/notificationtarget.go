@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 )
 
@@ -48,6 +49,14 @@ type NotificationTarget struct {
 	LastError string `json:"last_error,omitempty"`
 	// Version holds the value of the "version" field.
 	Version int `json:"version,omitempty"`
+	// Email holds the value of the "email" field.
+	Email contract.Email `json:"email,omitempty"`
+	// SMTPUsername holds the value of the "smtp_username" field.
+	SMTPUsername string `json:"-"`
+	// SMTPPassword holds the value of the "smtp_password" field.
+	SMTPPassword string `json:"-"`
+	// Templates holds the value of the "templates" field.
+	Templates []contract.Template `json:"templates,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the NotificationTargetQuery when eager-loading is set.
 	Edges        NotificationTargetEdges `json:"edges"`
@@ -88,13 +97,13 @@ func (*NotificationTarget) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case notificationtarget.FieldUrls, notificationtarget.FieldScriptArgs:
+		case notificationtarget.FieldUrls, notificationtarget.FieldScriptArgs, notificationtarget.FieldEmail, notificationtarget.FieldTemplates:
 			values[i] = new([]byte)
 		case notificationtarget.FieldEnabled:
 			values[i] = new(sql.NullBool)
 		case notificationtarget.FieldScriptTimeout, notificationtarget.FieldFailures, notificationtarget.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case notificationtarget.FieldID, notificationtarget.FieldName, notificationtarget.FieldProxyID, notificationtarget.FieldImpl, notificationtarget.FieldOwnerUserID, notificationtarget.FieldSigningSecret, notificationtarget.FieldScriptPath, notificationtarget.FieldMinSeverity, notificationtarget.FieldLastError:
+		case notificationtarget.FieldID, notificationtarget.FieldName, notificationtarget.FieldProxyID, notificationtarget.FieldImpl, notificationtarget.FieldOwnerUserID, notificationtarget.FieldSigningSecret, notificationtarget.FieldScriptPath, notificationtarget.FieldMinSeverity, notificationtarget.FieldLastError, notificationtarget.FieldSMTPUsername, notificationtarget.FieldSMTPPassword:
 			values[i] = new(sql.NullString)
 		case notificationtarget.FieldDisabledUntil:
 			values[i] = new(sql.NullTime)
@@ -215,6 +224,34 @@ func (_m *NotificationTarget) assignValues(columns []string, values []any) error
 			} else if value.Valid {
 				_m.Version = int(value.Int64)
 			}
+		case notificationtarget.FieldEmail:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field email", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Email); err != nil {
+					return fmt.Errorf("unmarshal field email: %w", err)
+				}
+			}
+		case notificationtarget.FieldSMTPUsername:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field smtp_username", values[i])
+			} else if value.Valid {
+				_m.SMTPUsername = value.String
+			}
+		case notificationtarget.FieldSMTPPassword:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field smtp_password", values[i])
+			} else if value.Valid {
+				_m.SMTPPassword = value.String
+			}
+		case notificationtarget.FieldTemplates:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field templates", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Templates); err != nil {
+					return fmt.Errorf("unmarshal field templates: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -306,6 +343,16 @@ func (_m *NotificationTarget) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))
+	builder.WriteString(", ")
+	builder.WriteString("email=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Email))
+	builder.WriteString(", ")
+	builder.WriteString("smtp_username=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("smtp_password=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("templates=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Templates))
 	builder.WriteByte(')')
 	return builder.String()
 }
