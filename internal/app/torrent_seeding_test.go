@@ -307,6 +307,11 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		if err := s.app.store.Catalog.Download.UpdateOneID(s.id).SetRemoval(download.RemovalRemoveData).Exec(s.ctx); err != nil {
 			t.Fatal(err)
 		}
+		// A seed run may have read the row before the removal was written.
+		// Runs are sequential, so the second failed listing after the write
+		// belongs to a run that read the pending removal.
+		failures := s.fake.ListFailures()
+		waitUntil(t, s.ctx, func() bool { return s.fake.ListFailures() >= failures+2 })
 		s.fake.Drop()
 		if err := os.Remove(payload); err != nil {
 			t.Fatal(err)
