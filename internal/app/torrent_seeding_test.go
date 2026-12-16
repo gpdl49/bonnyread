@@ -298,6 +298,26 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 			t.Fatalf("library record changed: %v", err)
 		}
 	})
+	t.Run("a removal interrupted after the client call", func(t *testing.T) {
+		s := newSeedingHarness(t, map[string]string{"minimumratio": "5"}, boolPointer(false), nil)
+		payload, library := s.importAndSeed()
+		// The client deleted the torrent and its data, but the database
+		// write was lost: only the pending removal is recorded.
+		s.fake.FailList(true)
+		if err := s.app.store.Catalog.Download.UpdateOneID(s.id).SetRemoval(download.RemovalRemoveData).Exec(s.ctx); err != nil {
+			t.Fatal(err)
+		}
+		s.fake.Drop()
+		if err := os.Remove(payload); err != nil {
+			t.Fatal(err)
+		}
+		s.fake.FailList(false)
+		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
+		if !row.DataDeleted || row.RetentionDetail != retentionRemovedData {
+			t.Fatalf("recovered removal = %+v", row)
+		}
+		assertFile(t, library, true)
+	})
 	t.Run("a torrent removed in the client vanishes", func(t *testing.T) {
 		s := newSeedingHarness(t, map[string]string{"minimumratio": "5"}, boolPointer(false), nil)
 		s.importAndSeed()

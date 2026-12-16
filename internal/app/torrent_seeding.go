@@ -334,8 +334,15 @@ func (work attempt) seed(ctx context.Context) error {
 	match, _ := matchTorrent(found, savePath, row.ClientID)
 	if match == nil {
 		if row.Removal != nil {
-			// A removal that reached the client but not the database.
-			return work.recordRemoval(ctx, row, *row.Removal == download.RemovalRemoveData, removalDetail(*row.Removal == download.RemovalRemoveData))
+			// A removal reached the client but not the database. Whether it
+			// deleted data is read from the save path, not assumed.
+			payload := savePath
+			if row.SourcePath != "" {
+				payload = filepath.Join(work.app.downloadDir, row.SourcePath)
+			}
+			_, statErr := os.Stat(payload)
+			deleted := *row.Removal == download.RemovalRemoveData && errors.Is(statErr, os.ErrNotExist)
+			return work.recordRemoval(ctx, row, deleted, removalDetail(deleted))
 		}
 		return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
 			update.SetRetention(download.RetentionVanished).SetRetentionDetail(retentionVanished)
