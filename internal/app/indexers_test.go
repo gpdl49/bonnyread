@@ -262,6 +262,17 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	for _, verdict := range discovered.Verdicts {
 		assertTorrentVerdict(t, verdict)
 	}
+	history, err := app.ListReleaseDecisions(ctx, monitored.ID, gen.ListReleaseDecisionsParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := map[gen.ReleaseDecisionSource]int{}
+	for _, decision := range history.Items {
+		sources[decision.Source]++
+	}
+	if sources["search"] != 2 || sources["rss"] != 2 {
+		t.Fatalf("decision history lacks search or RSS evaluations: %v", sources)
+	}
 	if _, err := app.store.Queue.Insert(ctx, indexerAutomaticArgs{}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -281,9 +292,15 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	if err != nil || len(automaticResults) != 2 || automaticResults[0].Protocol != model.ProtocolTorrent {
 		t.Fatalf("automatic search results: %+v (%v)", automaticResults, err)
 	}
-	best := slices.IndexFunc(automaticResults, func(release model.Release) bool { return release.Accepted })
-	if best != 1 || automaticResults[best].Protocol != model.ProtocolUsenet {
-		t.Fatalf("the highest-priority eligible result should be Newznab: %+v", automaticResults)
+	// RSS automatically grabbed the Newznab release (never the torrent), so
+	// the automatic search finds the slot held by that InFlight Download.
+	grabbed, err := app.store.Catalog.Download.Query().All(ctx)
+	if err != nil || len(grabbed) != 1 || !strings.HasPrefix(grabbed[0].ReleaseID, "managed:"+first.Id.String()) {
+		t.Fatalf("RSS automatic grab: %+v (%v)", grabbed, err)
+	}
+	usenet := automaticResults[1]
+	if usenet.Protocol != model.ProtocolUsenet || usenet.Accepted || !slices.Contains(usenet.Reasons, "CutoffMet") {
+		t.Fatalf("the Newznab result should meet the cutoff through the RSS grab: %+v", automaticResults)
 	}
 	if got := tmdbQueries.Load(); got != 4 {
 		t.Fatalf("sent %d TMDb ID queries, want one per indexer in both search modes", got)

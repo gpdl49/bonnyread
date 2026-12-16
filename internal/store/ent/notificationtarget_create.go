@@ -28,6 +28,20 @@ func (_c *NotificationTargetCreate) SetName(v string) *NotificationTargetCreate 
 	return _c
 }
 
+// SetProxyID sets the "proxy_id" field.
+func (_c *NotificationTargetCreate) SetProxyID(v string) *NotificationTargetCreate {
+	_c.mutation.SetProxyID(v)
+	return _c
+}
+
+// SetNillableProxyID sets the "proxy_id" field if the given value is not nil.
+func (_c *NotificationTargetCreate) SetNillableProxyID(v *string) *NotificationTargetCreate {
+	if v != nil {
+		_c.SetProxyID(*v)
+	}
+	return _c
+}
+
 // SetImpl sets the "impl" field.
 func (_c *NotificationTargetCreate) SetImpl(v notificationtarget.Impl) *NotificationTargetCreate {
 	_c.mutation.SetImpl(v)
@@ -394,6 +408,10 @@ func (_c *NotificationTargetCreate) createSpec() (*NotificationTarget, *sqlgraph
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(notificationtarget.FieldName, field.TypeString, value)
 		_node.Name = value
+	}
+	if value, ok := _c.mutation.ProxyID(); ok {
+		_spec.SetField(notificationtarget.FieldProxyID, field.TypeString, value)
+		_node.ProxyID = &value
 	}
 	if value, ok := _c.mutation.Impl(); ok {
 		_spec.SetField(notificationtarget.FieldImpl, field.TypeEnum, value)

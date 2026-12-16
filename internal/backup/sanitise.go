@@ -5,6 +5,7 @@ package backup
 // payloads that may contain upstream credentials or echo request data.
 var sanitisedColumns = map[string]map[string]any{
 	"audit_events":         {"diff": nil},
+	"egress_proxies":       {"username": "", "password": ""},
 	"downloads":            {"nzb_url": "", "detail": "credentials_removed"},
 	"entities":             {"attrs": nil},
 	"events":               {"data": "{}"},
@@ -21,7 +22,7 @@ func omitSanitisedTable(name string) bool {
 	switch name {
 	case "api_keys", "indexer_discovered_releases", "indexer_searches", "notification_deliveries",
 		"login_challenges", "login_throttles", "operations", "sessions",
-		"totp_recovery_codes", "totp_secrets":
+		"totp_recovery_codes", "totp_secrets", "solver_clearances":
 		return true
 	default:
 		return false

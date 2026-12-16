@@ -212,7 +212,7 @@ func (s *Service) sendAlerts(ctx context.Context, target *ent.NotificationTarget
 			if !strings.HasSuffix(u.Path, "/api/v2/alerts") {
 				u = u.JoinPath("api", "v2", "alerts")
 			}
-			results[i], errs[i] = s.post(ctx, u.String(), payload, headers)
+			results[i], errs[i] = s.post(ctx, target.ProxyID, u.String(), payload, headers)
 		})
 	}
 	requests.Wait()

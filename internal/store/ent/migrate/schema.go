@@ -220,6 +220,61 @@ var (
 			},
 		},
 	}
+	// DelayProfilesColumns holds the columns for the "delay_profiles" table.
+	DelayProfilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "preferred_protocol", Type: field.TypeEnum, Enums: []string{"usenet", "torrent"}, Default: "usenet"},
+		{Name: "usenet_delay_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "torrent_delay_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "bypass_if_highest_quality", Type: field.TypeBool, Default: false},
+		{Name: "bypass_if_above_score", Type: field.TypeBool, Default: false},
+		{Name: "bypass_min_score", Type: field.TypeInt, Default: 0},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+	}
+	// DelayProfilesTable holds the schema information for the "delay_profiles" table.
+	DelayProfilesTable = &schema.Table{
+		Name:       "delay_profiles",
+		Columns:    DelayProfilesColumns,
+		PrimaryKey: []*schema.Column{DelayProfilesColumns[0]},
+	}
+	// DelaySlotsColumns holds the columns for the "delay_slots" table.
+	DelaySlotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}},
+		{Name: "slot", Type: field.TypeString},
+		{Name: "delay_profile_id", Type: field.TypeInt64},
+	}
+	// DelaySlotsTable holds the schema information for the "delay_slots" table.
+	DelaySlotsTable = &schema.Table{
+		Name:       "delay_slots",
+		Columns:    DelaySlotsColumns,
+		PrimaryKey: []*schema.Column{DelaySlotsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "delay_slots_delay_profiles_delay_profile",
+				Columns:    []*schema.Column{DelaySlotsColumns[5]},
+				RefColumns: []*schema.Column{DelayProfilesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "delayslot_media_kind_slot",
+				Unique:  true,
+				Columns: []*schema.Column{DelaySlotsColumns[3], DelaySlotsColumns[4]},
+			},
+			{
+				Name:    "delayslot_delay_profile_id",
+				Unique:  false,
+				Columns: []*schema.Column{DelaySlotsColumns[5]},
+			},
+		},
+	}
 	// DownloadsColumns holds the columns for the "downloads" table.
 	DownloadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -248,6 +303,33 @@ var (
 				Name:    "download_movie_id_release_id",
 				Unique:  true,
 				Columns: []*schema.Column{DownloadsColumns[1], DownloadsColumns[3]},
+			},
+		},
+	}
+	// EgressProxiesColumns holds the columns for the "egress_proxies" table.
+	EgressProxiesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"http", "socks5"}},
+		{Name: "url", Type: field.TypeString},
+		{Name: "username", Type: field.TypeString, Default: ""},
+		{Name: "password", Type: field.TypeString, Default: ""},
+		{Name: "is_default", Type: field.TypeBool, Default: false},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// EgressProxiesTable holds the schema information for the "egress_proxies" table.
+	EgressProxiesTable = &schema.Table{
+		Name:       "egress_proxies",
+		Columns:    EgressProxiesColumns,
+		PrimaryKey: []*schema.Column{EgressProxiesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "egressproxy_is_default",
+				Unique:  true,
+				Columns: []*schema.Column{EgressProxiesColumns[6]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "is_default",
+				},
 			},
 		},
 	}
@@ -368,6 +450,17 @@ var (
 			},
 		},
 	}
+	// EvaluationSettingsColumns holds the columns for the "evaluation_settings" table.
+	EvaluationSettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "minimum_free_bytes", Type: field.TypeInt64},
+	}
+	// EvaluationSettingsTable holds the schema information for the "evaluation_settings" table.
+	EvaluationSettingsTable = &schema.Table{
+		Name:       "evaluation_settings",
+		Columns:    EvaluationSettingsColumns,
+		PrimaryKey: []*schema.Column{EvaluationSettingsColumns[0]},
+	}
 	// EventsColumns holds the columns for the "events" table.
 	EventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -473,6 +566,88 @@ var (
 			},
 		},
 	}
+	// GrabDecisionsColumns holds the columns for the "grab_decisions" table.
+	GrabDecisionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "slot", Type: field.TypeString},
+		{Name: "release_key", Type: field.TypeString},
+		{Name: "indexer_id", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString},
+		{Name: "protocol", Type: field.TypeString},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"rss", "automatic", "resolve"}},
+		{Name: "verdict", Type: field.TypeEnum, Enums: []string{"grabbed", "held", "fallback", "rejected"}},
+		{Name: "codes", Type: field.TypeJSON},
+		{Name: "findings", Type: field.TypeJSON},
+		{Name: "quality", Type: field.TypeString, Default: ""},
+		{Name: "score", Type: field.TypeInt, Default: 0},
+		{Name: "rank_key", Type: field.TypeJSON, Nullable: true},
+		{Name: "profile_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "profile_version", Type: field.TypeInt64, Nullable: true},
+		{Name: "slot_version", Type: field.TypeInt64},
+		{Name: "until", Type: field.TypeTime, Nullable: true},
+		{Name: "download_id", Type: field.TypeString, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "movie_id", Type: field.TypeInt},
+	}
+	// GrabDecisionsTable holds the schema information for the "grab_decisions" table.
+	GrabDecisionsTable = &schema.Table{
+		Name:       "grab_decisions",
+		Columns:    GrabDecisionsColumns,
+		PrimaryKey: []*schema.Column{GrabDecisionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "grab_decisions_movies_movie",
+				Columns:    []*schema.Column{GrabDecisionsColumns[19]},
+				RefColumns: []*schema.Column{MoviesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "grabdecision_movie_id_slot_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{GrabDecisionsColumns[19], GrabDecisionsColumns[1], GrabDecisionsColumns[18]},
+			},
+			{
+				Name:    "grabdecision_release_key",
+				Unique:  false,
+				Columns: []*schema.Column{GrabDecisionsColumns[2]},
+			},
+			{
+				Name:    "grabdecision_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{GrabDecisionsColumns[18]},
+			},
+		},
+	}
+	// GrabSlotsColumns holds the columns for the "grab_slots" table.
+	GrabSlotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "slot", Type: field.TypeString},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "movie_id", Type: field.TypeInt},
+	}
+	// GrabSlotsTable holds the schema information for the "grab_slots" table.
+	GrabSlotsTable = &schema.Table{
+		Name:       "grab_slots",
+		Columns:    GrabSlotsColumns,
+		PrimaryKey: []*schema.Column{GrabSlotsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "grab_slots_movies_movie",
+				Columns:    []*schema.Column{GrabSlotsColumns[3]},
+				RefColumns: []*schema.Column{MoviesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "grabslot_movie_id_slot",
+				Unique:  true,
+				Columns: []*schema.Column{GrabSlotsColumns[3], GrabSlotsColumns[1]},
+			},
+		},
+	}
 	// HealthIssuesColumns holds the columns for the "health_issues" table.
 	HealthIssuesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -512,6 +687,8 @@ var (
 	IndexersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
+		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
+		{Name: "solver_id", Type: field.TypeString, Nullable: true},
 		{Name: "driver", Type: field.TypeEnum, Enums: []string{"newznab", "torznab"}},
 		{Name: "base_url", Type: field.TypeString},
 		{Name: "api_key", Type: field.TypeString, Default: ""},
@@ -904,6 +1081,7 @@ var (
 		{Name: "metadata_id", Type: field.TypeString, Unique: true, Size: 128},
 		{Name: "title", Type: field.TypeString},
 		{Name: "year", Type: field.TypeInt},
+		{Name: "runtime_minutes", Type: field.TypeInt, Nullable: true},
 		{Name: "slot", Type: field.TypeString},
 		{Name: "slot_path", Type: field.TypeString, Nullable: true},
 		{Name: "external_ids", Type: field.TypeJSON, Nullable: true},
@@ -1067,6 +1245,7 @@ var (
 	NotificationTargetsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
+		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
 		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager"}},
 		{Name: "owner_user_id", Type: field.TypeString, Default: ""},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
@@ -1101,6 +1280,51 @@ var (
 		Name:       "operations",
 		Columns:    OperationsColumns,
 		PrimaryKey: []*schema.Column{OperationsColumns[0]},
+	}
+	// PendingGrabsColumns holds the columns for the "pending_grabs" table.
+	PendingGrabsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "slot", Type: field.TypeString},
+		{Name: "release_key", Type: field.TypeString},
+		{Name: "indexer_id", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString},
+		{Name: "release", Type: field.TypeJSON},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"rss", "automatic"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"delay", "fallback"}},
+		{Name: "reason_params", Type: field.TypeJSON, Nullable: true},
+		{Name: "first_seen_at", Type: field.TypeTime},
+		{Name: "window_start", Type: field.TypeTime},
+		{Name: "due_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "movie_id", Type: field.TypeInt},
+	}
+	// PendingGrabsTable holds the schema information for the "pending_grabs" table.
+	PendingGrabsTable = &schema.Table{
+		Name:       "pending_grabs",
+		Columns:    PendingGrabsColumns,
+		PrimaryKey: []*schema.Column{PendingGrabsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "pending_grabs_movies_movie",
+				Columns:    []*schema.Column{PendingGrabsColumns[15]},
+				RefColumns: []*schema.Column{MoviesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pendinggrab_movie_id_slot_release_key",
+				Unique:  true,
+				Columns: []*schema.Column{PendingGrabsColumns[15], PendingGrabsColumns[1], PendingGrabsColumns[2]},
+			},
+			{
+				Name:    "pendinggrab_due_at",
+				Unique:  false,
+				Columns: []*schema.Column{PendingGrabsColumns[11]},
+			},
+		},
 	}
 	// ProfileScoresColumns holds the columns for the "profile_scores" table.
 	ProfileScoresColumns = []*schema.Column{
@@ -1166,6 +1390,69 @@ var (
 		Name:       "quality_profiles",
 		Columns:    QualityProfilesColumns,
 		PrimaryKey: []*schema.Column{QualityProfilesColumns[0]},
+	}
+	// QualitySizesColumns holds the columns for the "quality_sizes" table.
+	QualitySizesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "min_mb_per_minute", Type: field.TypeFloat64},
+		{Name: "preferred_mb_per_minute", Type: field.TypeFloat64},
+		{Name: "max_mb_per_minute", Type: field.TypeFloat64, Nullable: true},
+	}
+	// QualitySizesTable holds the schema information for the "quality_sizes" table.
+	QualitySizesTable = &schema.Table{
+		Name:       "quality_sizes",
+		Columns:    QualitySizesColumns,
+		PrimaryKey: []*schema.Column{QualitySizesColumns[0]},
+	}
+	// ReleaseDecisionsColumns holds the columns for the "release_decisions" table.
+	ReleaseDecisionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "release_key", Type: field.TypeString},
+		{Name: "indexer_id", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString},
+		{Name: "target_kind", Type: field.TypeEnum, Enums: []string{"slot", "rule"}},
+		{Name: "movie_id", Type: field.TypeInt},
+		{Name: "slot", Type: field.TypeString},
+		{Name: "rule_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_ids", Type: field.TypeJSON},
+		{Name: "gain_item_ids", Type: field.TypeJSON},
+		{Name: "verdict", Type: field.TypeEnum, Enums: []string{"accept", "reject", "defer", "fallback", "grabbed"}},
+		{Name: "codes", Type: field.TypeJSON},
+		{Name: "params", Type: field.TypeJSON},
+		{Name: "rank_key", Type: field.TypeBytes, Nullable: true},
+		{Name: "profile_gen", Type: field.TypeInt64},
+		{Name: "library_gen", Type: field.TypeInt64},
+		{Name: "download_id", Type: field.TypeString, Nullable: true},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"search", "rss", "grab"}},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// ReleaseDecisionsTable holds the schema information for the "release_decisions" table.
+	ReleaseDecisionsTable = &schema.Table{
+		Name:       "release_decisions",
+		Columns:    ReleaseDecisionsColumns,
+		PrimaryKey: []*schema.Column{ReleaseDecisionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "releasedecision_movie_id_slot_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ReleaseDecisionsColumns[5], ReleaseDecisionsColumns[6], ReleaseDecisionsColumns[18]},
+			},
+			{
+				Name:    "releasedecision_movie_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{ReleaseDecisionsColumns[5], ReleaseDecisionsColumns[0]},
+			},
+			{
+				Name:    "releasedecision_release_key_indexer_id",
+				Unique:  false,
+				Columns: []*schema.Column{ReleaseDecisionsColumns[1], ReleaseDecisionsColumns[2]},
+			},
+			{
+				Name:    "releasedecision_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ReleaseDecisionsColumns[18]},
+			},
+		},
 	}
 	// RoleAssignmentsColumns holds the columns for the "role_assignments" table.
 	RoleAssignmentsColumns = []*schema.Column{
@@ -1391,6 +1678,53 @@ var (
 			},
 		},
 	}
+	// SolversColumns holds the columns for the "solvers" table.
+	SolversColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"flaresolverr", "byparr"}},
+		{Name: "url", Type: field.TypeString},
+		{Name: "max_sessions", Type: field.TypeInt, Default: 2},
+		{Name: "timeout_seconds", Type: field.TypeInt, Default: 30},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// SolversTable holds the schema information for the "solvers" table.
+	SolversTable = &schema.Table{
+		Name:       "solvers",
+		Columns:    SolversColumns,
+		PrimaryKey: []*schema.Column{SolversColumns[0]},
+	}
+	// SolverClearancesColumns holds the columns for the "solver_clearances" table.
+	SolverClearancesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "origin", Type: field.TypeString},
+		{Name: "egress", Type: field.TypeString},
+		{Name: "cookie", Type: field.TypeString, Default: ""},
+		{Name: "user_agent", Type: field.TypeString, Default: ""},
+		{Name: "expires_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "revision", Type: field.TypeString, Default: ""},
+		{Name: "lock_holder", Type: field.TypeString, Nullable: true},
+		{Name: "lock_solver_id", Type: field.TypeString, Nullable: true},
+		{Name: "lock_until_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// SolverClearancesTable holds the schema information for the "solver_clearances" table.
+	SolverClearancesTable = &schema.Table{
+		Name:       "solver_clearances",
+		Columns:    SolverClearancesColumns,
+		PrimaryKey: []*schema.Column{SolverClearancesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "solverclearance_origin_egress",
+				Unique:  true,
+				Columns: []*schema.Column{SolverClearancesColumns[1], SolverClearancesColumns[2]},
+			},
+			{
+				Name:    "solverclearance_lock_solver_id_lock_until_ms",
+				Unique:  false,
+				Columns: []*schema.Column{SolverClearancesColumns[8], SolverClearancesColumns[9]},
+			},
+		},
+	}
 	// SubjectsColumns holds the columns for the "subjects" table.
 	SubjectsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1612,12 +1946,18 @@ var (
 		BlocklistsTable,
 		CustomFormatsTable,
 		CustomFormatConditionsTable,
+		DelayProfilesTable,
+		DelaySlotsTable,
 		DownloadsTable,
+		EgressProxiesTable,
 		EntitiesTable,
 		EpisodeInfosTable,
+		EvaluationSettingsTable,
 		EventsTable,
 		ExternalIdsTable,
 		ExtraFilesTable,
+		GrabDecisionsTable,
+		GrabSlotsTable,
 		HealthIssuesTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
@@ -1641,8 +1981,11 @@ var (
 		NotificationSubscriptionsTable,
 		NotificationTargetsTable,
 		OperationsTable,
+		PendingGrabsTable,
 		ProfileScoresTable,
 		QualityProfilesTable,
+		QualitySizesTable,
+		ReleaseDecisionsTable,
 		RoleAssignmentsTable,
 		RootFoldersTable,
 		RootFolderBootstrapsTable,
@@ -1652,6 +1995,8 @@ var (
 		SessionsTable,
 		SlotDefinitionsTable,
 		SlotProfilesTable,
+		SolversTable,
+		SolverClearancesTable,
 		SubjectsTable,
 		TitlesTable,
 		TitleSlotsTable,
@@ -1671,6 +2016,7 @@ func init() {
 		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
 	}
 	CustomFormatConditionsTable.ForeignKeys[0].RefTable = CustomFormatsTable
+	DelaySlotsTable.ForeignKeys[0].RefTable = DelayProfilesTable
 	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable
 	EntitiesTable.Annotation = &entsql.Annotation{}
 	EntitiesTable.Annotation.Checks = map[string]string{
@@ -1691,6 +2037,8 @@ func init() {
 		"external_id_merge_target": "((state = 'merged' AND merged_into_value IS NOT NULL) OR (state <> 'merged' AND merged_into_value IS NULL))",
 		"external_id_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 	}
+	GrabDecisionsTable.ForeignKeys[0].RefTable = MoviesTable
+	GrabSlotsTable.ForeignKeys[0].RefTable = MoviesTable
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSchedulesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
@@ -1705,6 +2053,7 @@ func init() {
 	LibraryGroupMembersTable.ForeignKeys[1].RefTable = RootFoldersTable
 	NotificationDeliveriesTable.ForeignKeys[0].RefTable = NotificationTargetsTable
 	NotificationSubscriptionsTable.ForeignKeys[0].RefTable = NotificationTargetsTable
+	PendingGrabsTable.ForeignKeys[0].RefTable = MoviesTable
 	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	ProfileScoresTable.ForeignKeys[1].RefTable = CustomFormatsTable
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable

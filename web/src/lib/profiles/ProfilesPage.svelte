@@ -4,11 +4,13 @@
   import type { Schema } from '$lib/api';
   import { can } from '$lib/security/permissions';
   import { Profiles, unavailableMessage } from './profiles.svelte';
+  import DelayProfiles from '$lib/delay/DelayProfiles.svelte';
   import BlocklistPanel from './BlocklistPanel.svelte';
   import FormatEditor from './FormatEditor.svelte';
   import FormatList from './FormatList.svelte';
   import ProfileEditor from './ProfileEditor.svelte';
   import ProfileList from './ProfileList.svelte';
+  import QualitySizes from './QualitySizes.svelte';
   import SlotLinks from './SlotLinks.svelte';
   import './profiles.css';
 
@@ -59,6 +61,10 @@
         <FormatEditor {profiles} draft={profiles.formatDraft} />
       {/if}
     </div>
+    <div class="wide delay-grid"><DelayProfiles {base} {allowed} unauthenticated={() => unauthenticated()} /></div>
+    {#if allowed('profile:read')}
+      <div class="wide"><QualitySizes editable={allowed('profile:update')} {unauthenticated} /></div>
+    {/if}
     {#if profiles.blocklistState !== 'hidden'}
       <div class="wide"><BlocklistPanel {profiles} {allowed} /></div>
     {/if}

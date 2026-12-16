@@ -84,7 +84,7 @@ func blocklistDownload(ctx context.Context, tx *store.Tx, row *ent.Download, rea
 	protocol := blocklist.ProtocolUsenet
 	saved, err := tx.Catalog.Blocklist.Create().SetProtocol(protocol).SetIndexerID(identity.indexer).
 		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetMovieID(row.MovieID).
-		SetDownloadID(row.ID).Save(ctx)
+		SetDownloadID(row.ID).SetNillableExpiresAt(blocklistExpiration(protocol, false, reason, time.Now())).Save(ctx)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func releaseBlocked(ctx context.Context, client *ent.Client, release model.Relea
 	if err != nil {
 		return false, err
 	}
-	_, blocked := index.lookup(evaluate.Release{ID: release.ID, Title: release.Title, IndexerID: indexerID})
+	_, blocked := index.lookup(evaluate.Release{ID: release.ID, Title: release.Title, IndexerID: indexerID, Size: release.SizeBytes})
 	return blocked, nil
 }
 

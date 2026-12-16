@@ -16,6 +16,7 @@ func (Movie) Fields() []ent.Field {
 		field.String("metadata_id").NotEmpty().MaxLen(128).Immutable().Unique(),
 		field.String("title").NotEmpty().Immutable(),
 		field.Int("year").Positive().Immutable(),
+		field.Int("runtime_minutes").Positive().Optional().Nillable(),
 		field.String("slot").NotEmpty().Immutable(),
 		field.String("slot_path").Optional().NotEmpty().Immutable(),
 		field.Strings("external_ids").Optional().Immutable(),

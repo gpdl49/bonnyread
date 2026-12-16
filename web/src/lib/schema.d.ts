@@ -886,6 +886,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List outbound proxy settings */
+        get: operations["listOutboundProxies"];
+        put?: never;
+        /** Add an outbound proxy */
+        post: operations["createOutboundProxy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unassigned outbound proxy */
+        delete: operations["deleteOutboundProxy"];
+        options?: never;
+        head?: never;
+        /** Update an outbound proxy */
+        patch: operations["updateOutboundProxy"];
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/indexers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read the outbound assignment for a indexer connection */
+        get: operations["getIndexerOutboundAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the outbound assignment for a indexer connection */
+        patch: operations["updateIndexerOutboundAssignment"];
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/notification-targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read the outbound assignment for a notification connection */
+        get: operations["getNotificationOutboundAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the outbound assignment for a notification connection */
+        patch: operations["updateNotificationOutboundAssignment"];
+        trace?: never;
+    };
+    "/api/v1/settings/solvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List outbound solver settings */
+        get: operations["listOutboundSolvers"];
+        put?: never;
+        /** Add an outbound solver */
+        post: operations["createOutboundSolver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/solvers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unassigned outbound solver */
+        delete: operations["deleteOutboundSolver"];
+        options?: never;
+        head?: never;
+        /** Update an outbound solver */
+        patch: operations["updateOutboundSolver"];
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -1093,6 +1209,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quality-sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List effective movie quality size definitions */
+        get: operations["listQualitySizes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quality-sizes/{qualityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a movie quality size definition */
+        put: operations["replaceQualitySize"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/free-space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the movie free space reserve */
+        get: operations["getFreeSpaceSettings"];
+        /** Set the movie free space reserve */
+        put: operations["replaceFreeSpaceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{itemId}/release-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List retained release decisions for a movie */
+        get: operations["listReleaseDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quality-profiles": {
         parameters: {
             query?: never;
@@ -1259,6 +1444,118 @@ export interface paths {
         post?: never;
         /** Remove a blocklist entry */
         delete: operations["deleteBlocklistEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delay-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List delay profiles
+         * @description Delay profiles hold automatic grabs per protocol (EVL-073, EVL-074).
+         */
+        get: operations["listDelayProfiles"];
+        put?: never;
+        /**
+         * Create a delay profile
+         * @description A taken name returns 409 `conflict`.
+         */
+        post: operations["createDelayProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delay-profiles/{delayProfileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delayProfileId: number;
+            };
+            cookie?: never;
+        };
+        /** Read a delay profile */
+        get: operations["getDelayProfile"];
+        /**
+         * Replace a delay profile
+         * @description Existing holds are re-evaluated with the new policy when they are next resolved (EVL-079).
+         */
+        put: operations["replaceDelayProfile"];
+        post?: never;
+        /**
+         * Delete a delay profile
+         * @description A profile a slot uses returns 409 `profile_in_use`.
+         */
+        delete: operations["deleteDelayProfile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delay-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List movie slot delay profiles
+         * @description The delay profile each movie slot uses (PRF-073 slot override). A slot without one has no delay.
+         */
+        get: operations["listDelaySlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delay-slots/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: "480p" | "720p" | "1080p" | "2160p";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or clear a movie slot's delay profile */
+        put: operations["replaceDelaySlot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{itemId}/grab-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Explain automatic grabs for a movie
+         * @description The movie's pending holds and its latest automatic grab decision per release, newest first: why a release was grabbed, held or skipped (EVL-099, EVL-100). Decisions are kept 7 days.
+         */
+        get: operations["listGrabDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2054,7 +2351,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -2064,6 +2361,100 @@ export interface components {
             issues?: components["schemas"]["NamingIssue"][];
             /** @description Per-field mapping outcome; present with `naming_fields_manual`. */
             fields?: components["schemas"]["NamingFieldOutcome"][];
+        };
+        OutboundIndexerAssignment: {
+            version: number;
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Null disables solver use.
+             */
+            solverId?: string | null;
+        };
+        OutboundIndexerAssignmentUpdate: {
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Null disables solver use.
+             */
+            solverId?: string | null;
+        };
+        OutboundNotificationAssignment: {
+            version: number;
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+        };
+        OutboundNotificationAssignmentUpdate: {
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+        };
+        /** @enum {string} */
+        OutboundProxyKind: "http" | "socks5";
+        /** @enum {string} */
+        OutboundSolverKind: "flaresolverr" | "byparr";
+        OutboundProxyCreate: {
+            name: string;
+            kind: components["schemas"]["OutboundProxyKind"];
+            url: string;
+            isDefault?: boolean;
+            username?: string | null;
+            password?: string | null;
+        };
+        OutboundProxyUpdate: {
+            name?: string;
+            kind?: components["schemas"]["OutboundProxyKind"];
+            url?: string;
+            isDefault?: boolean;
+            username?: string | null;
+            password?: string | null;
+        };
+        OutboundProxy: {
+            name: string;
+            kind: components["schemas"]["OutboundProxyKind"];
+            url: string;
+            isDefault: boolean;
+            /** Format: uuid */
+            id: string;
+            version: number;
+            credentialsSet: boolean;
+        };
+        OutboundSolverCreate: {
+            name: string;
+            kind: components["schemas"]["OutboundSolverKind"];
+            url: string;
+            maxSessions?: number;
+            timeoutSeconds?: number;
+        };
+        OutboundSolverUpdate: {
+            name?: string;
+            kind?: components["schemas"]["OutboundSolverKind"];
+            url?: string;
+            maxSessions?: number;
+            timeoutSeconds?: number;
+        };
+        OutboundSolver: {
+            name: string;
+            kind: components["schemas"]["OutboundSolverKind"];
+            url: string;
+            maxSessions: number;
+            timeoutSeconds: number;
+            /** Format: uuid */
+            id: string;
+            version: number;
         };
         IndexerFields: {
             name?: string;
@@ -2541,6 +2932,60 @@ export interface components {
         SlotProfiles: {
             items: components["schemas"]["SlotProfile"][];
         };
+        QualitySizeInput: {
+            /** Format: double */
+            minMbPerMinute: number;
+            /**
+             * Format: double
+             * @description Zero disables size preference.
+             */
+            preferredMbPerMinute: number;
+            /**
+             * Format: double
+             * @description Null means unlimited.
+             */
+            maxMbPerMinute: number | null;
+        };
+        QualitySize: components["schemas"]["QualitySizeInput"] & {
+            qualityId: string;
+        };
+        QualitySizes: {
+            items: components["schemas"]["QualitySize"][];
+        };
+        FreeSpaceSettings: {
+            /**
+             * Format: int64
+             * @description Space to leave free in addition to the known payload size.
+             */
+            minimumFreeBytes: number;
+        };
+        ReleaseDecision: {
+            /** Format: int64 */
+            id: number;
+            releaseKey: string;
+            indexerId: string;
+            title: string;
+            slot: string;
+            itemIds: string[];
+            gainItemIds: string[];
+            /** @enum {string} */
+            verdict: "accept" | "reject" | "defer" | "fallback" | "grabbed";
+            codes: string[];
+            findings: components["schemas"]["EvaluationFinding"][];
+            /** Format: int64 */
+            profileGeneration: number;
+            /** Format: int64 */
+            libraryGeneration: number;
+            downloadId?: string;
+            /** @enum {string} */
+            source: "search" | "rss" | "grab";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReleaseDecisionPage: {
+            items: components["schemas"]["ReleaseDecision"][];
+            nextCursor: string | null;
+        };
         BlocklistEntry: {
             /** Format: int64 */
             id: number;
@@ -2563,6 +3008,102 @@ export interface components {
         BlocklistPage: {
             items: components["schemas"]["BlocklistEntry"][];
             nextCursor: string | null;
+        };
+        DelayProfileInput: {
+            name: string;
+            /** @enum {string} */
+            preferredProtocol: "usenet" | "torrent";
+            /** Format: int64 */
+            usenetDelaySeconds: number;
+            /** Format: int64 */
+            torrentDelaySeconds: number;
+            /** @description Grab at once a release of the profile's highest allowed quality on the preferred protocol. */
+            bypassIfHighestQuality: boolean;
+            /** @description Grab at once a release on the preferred protocol whose format score reaches bypassMinScore. */
+            bypassIfAboveScore: boolean;
+            bypassMinScore: number;
+        };
+        DelayProfile: components["schemas"]["DelayProfileInput"] & {
+            /** Format: int64 */
+            id: number;
+            version: number;
+            /** @description Movie slots that use this delay profile. */
+            slots: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DelayProfiles: {
+            items: components["schemas"]["DelayProfile"][];
+        };
+        DelaySlotInput: {
+            /**
+             * Format: int64
+             * @description Null clears the slot's delay.
+             */
+            delayProfileId: number | null;
+        };
+        DelaySlot: {
+            slot: string;
+            /** Format: int64 */
+            delayProfileId: number | null;
+            delayProfileName?: string;
+        };
+        DelaySlots: {
+            items: components["schemas"]["DelaySlot"][];
+        };
+        /** @description A persisted hold (EVL-077). A delay hold is grabbed at dueAt if it still wins; a fallback replaces a failed grab and expires at expiresAt. */
+        GrabHold: {
+            releaseId: string;
+            title: string;
+            /** @enum {string} */
+            protocol: "usenet" | "torrent";
+            /** @enum {string} */
+            reason: "delay" | "fallback";
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: date-time */
+            windowStart: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GrabDecision: {
+            /** Format: int64 */
+            id: number;
+            releaseId: string;
+            title: string;
+            /** @enum {string} */
+            protocol: "usenet" | "torrent";
+            /**
+             * @description What evaluated the release; resolve is a hold coming due.
+             * @enum {string}
+             */
+            source: "rss" | "automatic" | "resolve";
+            /** @enum {string} */
+            verdict: "grabbed" | "held" | "fallback" | "rejected";
+            /** @description Non-pass reason codes (EVL-111), then grab refusals and the selection code. */
+            codes: string[];
+            findings: components["schemas"]["EvaluationFinding"][];
+            quality: string;
+            score: number;
+            /**
+             * Format: date-time
+             * @description When a held release becomes releasable.
+             */
+            until?: string;
+            downloadId?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GrabDecisions: {
+            holds: components["schemas"]["GrabHold"][];
+            decisions: components["schemas"]["GrabDecision"][];
         };
         /** @description One typed check (EVL-097). Parameters carry values, never rendered text (EVL-099). */
         EvaluationFinding: {
@@ -4144,6 +4685,308 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listOutboundProxies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured outbound proxy settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createOutboundProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundProxyCreate"];
+            };
+        };
+        responses: {
+            /** @description Settings created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteOutboundProxy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateOutboundProxy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundProxyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIndexerOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current outbound assignment and settings version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundIndexerAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateIndexerOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The settings version from the current assignment, as a quoted integer. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundIndexerAssignmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated outbound assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundIndexerAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNotificationOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current outbound assignment and settings version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundNotificationAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateNotificationOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The settings version from the current assignment, as a quoted integer. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundNotificationAssignmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated outbound assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundNotificationAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listOutboundSolvers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured outbound solver settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createOutboundSolver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundSolverCreate"];
+            };
+        };
+        responses: {
+            /** @description Settings created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteOutboundSolver: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateOutboundSolver: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundSolverUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listIndexers: {
         parameters: {
             query?: {
@@ -4570,6 +5413,126 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listQualitySizes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All movie qualities and their effective size definitions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualitySizes"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceQualitySize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                qualityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QualitySizeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved size definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualitySize"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFreeSpaceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective reserve. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeSpaceSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceFreeSpaceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeSpaceSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved reserve. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeSpaceSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listReleaseDecisions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retained decisions, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseDecisionPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listQualityProfiles: {
         parameters: {
             query?: never;
@@ -4907,6 +5870,201 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDelayProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delay profiles ordered by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayProfiles"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createDelayProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelayProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Created delay profile. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDelayProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delayProfileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delay profile. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceDelayProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                delayProfileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelayProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Updated delay profile. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteDelayProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                delayProfileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted delay profile. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDelaySlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Slot delay links ordered by slot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelaySlots"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceDelaySlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: "480p" | "720p" | "1080p" | "2160p";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelaySlotInput"];
+            };
+        };
+        responses: {
+            /** @description The slot's delay link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelaySlot"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listGrabDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Holds and decisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrabDecisions"];
+                };
             };
             default: components["responses"]["Problem"];
         };

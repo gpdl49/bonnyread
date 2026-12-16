@@ -14,6 +14,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
@@ -78,6 +79,7 @@ type App struct {
 	server          *ent.Server
 	settingsPreview map[gen.SettingsSource]*settingspreview.Client
 	observability   *observability
+	housekeeping    *housekeeping.Service
 	notifications   *notify.Service
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
@@ -182,6 +184,11 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupHealth(config, workers); err != nil {
 		return err
 	}
+	app.housekeeping, err = app.setupHousekeeping(housekeeping.Retention{})
+	if err != nil {
+		return err
+	}
+	app.housekeeping.RegisterWorkers(workers)
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
@@ -195,6 +202,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.scheduleIndexerJobs()
 	app.scheduleBackups()
 	app.scheduleScans()
+	app.scheduleHousekeeping(app.housekeeping)
 	return app.scheduleIdentityJobs()
 }
 
@@ -214,6 +222,7 @@ func (app *App) Stop(ctx context.Context) error {
 }
 func (app *App) Close() error {
 	app.stopScans()
+	app.closeOutboundHTTP()
 	if app.notifications != nil {
 		app.notifications.Close()
 	}

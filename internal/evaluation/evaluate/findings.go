@@ -62,7 +62,12 @@ const (
 	ProperForOldFile     Code = "ProperForOldFile"
 	PropersDisabled      Code = "PropersDisabled"
 
+	Delay Code = "Delay"
+
 	SupersededBy Code = "SupersededBy"
+	HeldBy       Code = "HeldBy"
+
+	IncumbentChanged Code = "IncumbentChanged"
 )
 
 // Bonnyread additions, additive under EVL-111: the pass outcome of stage 5b

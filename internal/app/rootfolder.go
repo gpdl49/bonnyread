@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -340,18 +339,8 @@ func inspectRoot(row *ent.RootFolder) (gen.RootFolderIssueReason, *int64) {
 	case !row.ReadOnly && unix.Access(filepath.Clean(row.Path), unix.W_OK) != nil:
 		return "root_not_writable", nil
 	}
-	file, err := dir.Open(".")
-	if err != nil {
-		return "", nil
-	}
-	defer file.Close()
-	var stat unix.Statfs_t
-	if err := unix.Fstatfs(int(file.Fd()), &stat); err != nil || stat.Bsize <= 0 {
-		return "", nil
-	}
-	blocks, blockSize := uint64(stat.Bavail), uint64(stat.Bsize)
-	free := int64(min(blocks, math.MaxInt64/blockSize) * blockSize)
-	return "", &free
+	free, _ := availableDirectoryBytes(dir)
+	return "", free
 }
 
 func rootResource(row *ent.RootFolder) gen.RootFolderResource {

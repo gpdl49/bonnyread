@@ -26,6 +26,26 @@ func text(t *testing.T, gather func() ([]byte, error)) string {
 	return string(body)
 }
 
+func TestHousekeepingMetrics(t *testing.T) {
+	p := NewProcess()
+	ObserveHousekeeping("probe", "ok", 2)
+	body := text(t, func() ([]byte, error) {
+		families, err := p.Gather()
+		if err != nil {
+			return nil, err
+		}
+		var out bytes.Buffer
+		err = WriteText(&out, families, nil)
+		return out.Bytes(), err
+	})
+	if !strings.Contains(body, `bonnyread_housekeeping_tasks_total{name="probe",outcome="ok"} 1`) {
+		t.Fatalf("missing task counter: %s", body)
+	}
+	if !strings.Contains(body, `bonnyread_housekeeping_rows_deleted_total{name="probe"} 2`) {
+		t.Fatalf("missing deleted counter: %s", body)
+	}
+}
+
 func TestRegexMetricsExposition(t *testing.T) {
 	p := NewProcess()
 	cache := dotnetregex.NewCache(1)

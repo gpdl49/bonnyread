@@ -1194,6 +1194,266 @@ paths:
           description: Deleted library group.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies:
+    get:
+      operationId: listOutboundProxies
+      summary: List outbound proxy settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Configured outbound proxy settings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OutboundProxy'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createOutboundProxy
+      summary: Add an outbound proxy
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutboundProxyCreate'
+      responses:
+        '201':
+          description: Settings created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundProxy'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateOutboundProxy
+      summary: Update an outbound proxy
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/OutboundProxyUpdate'
+      responses:
+        '200':
+          description: Updated settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundProxy'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteOutboundProxy
+      summary: Delete an unassigned outbound proxy
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Settings deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/indexers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getIndexerOutboundAssignment
+      summary: Read the outbound assignment for a indexer connection
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: Current outbound assignment and settings version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundIndexerAssignment'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateIndexerOutboundAssignment
+      summary: Update the outbound assignment for a indexer connection
+      x-permission: indexer:update
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: The settings version from the current assignment, as a quoted integer.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/OutboundIndexerAssignmentUpdate'
+      responses:
+        '200':
+          description: Updated outbound assignment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundIndexerAssignment'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/notification-targets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getNotificationOutboundAssignment
+      summary: Read the outbound assignment for a notification connection
+      x-permission: notification:read
+      responses:
+        '200':
+          description: Current outbound assignment and settings version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundNotificationAssignment'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateNotificationOutboundAssignment
+      summary: Update the outbound assignment for a notification connection
+      x-permission: notification:update
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: The settings version from the current assignment, as a quoted integer.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/OutboundNotificationAssignmentUpdate'
+      responses:
+        '200':
+          description: Updated outbound assignment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundNotificationAssignment'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/solvers:
+    get:
+      operationId: listOutboundSolvers
+      summary: List outbound solver settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Configured outbound solver settings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OutboundSolver'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createOutboundSolver
+      summary: Add an outbound solver
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutboundSolverCreate'
+      responses:
+        '201':
+          description: Settings created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundSolver'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/solvers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateOutboundSolver
+      summary: Update an outbound solver
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/OutboundSolverUpdate'
+      responses:
+        '200':
+          description: Updated settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundSolver'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteOutboundSolver
+      summary: Delete an unassigned outbound solver
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Settings deleted.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/indexers:
     get:
       operationId: listIndexers
@@ -1558,6 +1818,103 @@ paths:
                 $ref: '#/components/schemas/Qualities'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/quality-sizes:
+    get:
+      operationId: listQualitySizes
+      summary: List effective movie quality size definitions
+      x-permission: profile:read
+      responses:
+        '200':
+          description: All movie qualities and their effective size definitions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualitySizes'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/quality-sizes/{qualityId}:
+    put:
+      operationId: replaceQualitySize
+      summary: Replace a movie quality size definition
+      x-permission: profile:update
+      parameters:
+        - name: qualityId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualitySizeInput'
+      responses:
+        '200':
+          description: Saved size definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualitySize'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/free-space:
+    get:
+      operationId: getFreeSpaceSettings
+      summary: Get the movie free space reserve
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Effective reserve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreeSpaceSettings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceFreeSpaceSettings
+      summary: Set the movie free space reserve
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FreeSpaceSettings'
+      responses:
+        '200':
+          description: Saved reserve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreeSpaceSettings'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/items/{itemId}/release-decisions:
+    get:
+      operationId: listReleaseDecisions
+      summary: List retained release decisions for a movie
+      x-permission: library:read
+      x-scope:
+        kind: movie
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Retained decisions, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseDecisionPage'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/quality-profiles:
     get:
       operationId: listQualityProfiles
@@ -1845,6 +2202,180 @@ paths:
       responses:
         '204':
           description: Removed entry; the release can be grabbed again.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/delay-profiles:
+    get:
+      operationId: listDelayProfiles
+      summary: List delay profiles
+      description: Delay profiles hold automatic grabs per protocol (EVL-073, EVL-074).
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Delay profiles ordered by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelayProfiles'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createDelayProfile
+      summary: Create a delay profile
+      description: A taken name returns 409 `conflict`.
+      x-permission: profile:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelayProfileInput'
+      responses:
+        '201':
+          description: Created delay profile.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelayProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/delay-profiles/{delayProfileId}:
+    parameters:
+      - name: delayProfileId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      operationId: getDelayProfile
+      summary: Read a delay profile
+      x-permission: profile:read
+      responses:
+        '200':
+          description: The delay profile.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelayProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceDelayProfile
+      summary: Replace a delay profile
+      description: Existing holds are re-evaluated with the new policy when they are next resolved (EVL-079).
+      x-permission: profile:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelayProfileInput'
+      responses:
+        '200':
+          description: Updated delay profile.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelayProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteDelayProfile
+      summary: Delete a delay profile
+      description: A profile a slot uses returns 409 `profile_in_use`.
+      x-permission: profile:delete
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted delay profile.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/delay-slots:
+    get:
+      operationId: listDelaySlots
+      summary: List movie slot delay profiles
+      description: The delay profile each movie slot uses (PRF-073 slot override). A slot without one has no delay.
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Slot delay links ordered by slot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelaySlots'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/delay-slots/{slot}:
+    parameters:
+      - name: slot
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+            - 480p
+            - 720p
+            - 1080p
+            - 2160p
+    put:
+      operationId: replaceDelaySlot
+      summary: Set or clear a movie slot's delay profile
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelaySlotInput'
+      responses:
+        '200':
+          description: The slot's delay link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelaySlot'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/items/{itemId}/grab-decisions:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 32
+    get:
+      operationId: listGrabDecisions
+      summary: Explain automatic grabs for a movie
+      description: 'The movie''s pending holds and its latest automatic grab decision per release, newest first: why a release was grabbed, held or skipped (EVL-099, EVL-100). Decisions are kept 7 days.'
+      x-permission: library:read
+      x-scope:
+        kind: movie
+      responses:
+        '200':
+          description: Holds and decisions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrabDecisions'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/backups:
@@ -3865,6 +4396,9 @@ components:
             - invalid_custom_format
             - profile_in_use
             - release_blocklisted
+            - invalid_quality_size
+            - invalid_free_space
+            - minimum_free_space
             - internal_error
         errors:
           type: array
@@ -3891,6 +4425,264 @@ components:
           description: Per-field mapping outcome; present with `naming_fields_manual`.
           items:
             $ref: '#/components/schemas/NamingFieldOutcome'
+    OutboundIndexerAssignment:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        proxyId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Null uses the default egress.
+        solverId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Null disables solver use.
+    OutboundIndexerAssignmentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        proxyId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Null uses the default egress.
+        solverId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Null disables solver use.
+    OutboundNotificationAssignment:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        proxyId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Null uses the default egress.
+    OutboundNotificationAssignmentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        proxyId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Null uses the default egress.
+    OutboundProxyKind:
+      type: string
+      enum:
+        - http
+        - socks5
+      x-enum-varnames:
+        - ProxyHTTP
+        - ProxySOCKS5
+    OutboundSolverKind:
+      type: string
+      enum:
+        - flaresolverr
+        - byparr
+      x-enum-varnames:
+        - SolverFlareSolverr
+        - SolverByparr
+    OutboundProxyCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - kind
+        - url
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/OutboundProxyKind'
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        isDefault:
+          type: boolean
+        username:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 512
+          writeOnly: true
+        password:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 512
+          writeOnly: true
+    OutboundProxyUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/OutboundProxyKind'
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        isDefault:
+          type: boolean
+        username:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 512
+          writeOnly: true
+        password:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 512
+          writeOnly: true
+    OutboundProxy:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - name
+        - kind
+        - url
+        - isDefault
+        - credentialsSet
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/OutboundProxyKind'
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        isDefault:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        credentialsSet:
+          type: boolean
+    OutboundSolverCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - kind
+        - url
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/OutboundSolverKind'
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        maxSessions:
+          type: integer
+          minimum: 1
+          maximum: 16
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 120
+    OutboundSolverUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/OutboundSolverKind'
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        maxSessions:
+          type: integer
+          minimum: 1
+          maximum: 16
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 120
+    OutboundSolver:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - name
+        - kind
+        - url
+        - maxSessions
+        - timeoutSeconds
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/OutboundSolverKind'
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        maxSessions:
+          type: integer
+          minimum: 1
+          maximum: 16
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 120
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
     IndexerFields:
       type: object
       properties:
@@ -5236,6 +6028,147 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SlotProfile'
+    QualitySizeInput:
+      type: object
+      additionalProperties: false
+      required:
+        - minMbPerMinute
+        - preferredMbPerMinute
+        - maxMbPerMinute
+      properties:
+        minMbPerMinute:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000000
+        preferredMbPerMinute:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000000
+          description: Zero disables size preference.
+        maxMbPerMinute:
+          description: Null means unlimited.
+          type:
+            - number
+            - 'null'
+          format: double
+          exclusiveMinimum: 0
+          maximum: 1000000
+    QualitySize:
+      allOf:
+        - $ref: '#/components/schemas/QualitySizeInput'
+        - type: object
+          required:
+            - qualityId
+          properties:
+            qualityId:
+              type: string
+    QualitySizes:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QualitySize'
+    FreeSpaceSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - minimumFreeBytes
+      properties:
+        minimumFreeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: Space to leave free in addition to the known payload size.
+    ReleaseDecision:
+      type: object
+      required:
+        - id
+        - releaseKey
+        - indexerId
+        - title
+        - slot
+        - itemIds
+        - gainItemIds
+        - verdict
+        - codes
+        - findings
+        - profileGeneration
+        - libraryGeneration
+        - source
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        releaseKey:
+          type: string
+        indexerId:
+          type: string
+        title:
+          type: string
+        slot:
+          type: string
+        itemIds:
+          type: array
+          items:
+            type: string
+        gainItemIds:
+          type: array
+          items:
+            type: string
+        verdict:
+          type: string
+          enum:
+            - accept
+            - reject
+            - defer
+            - fallback
+            - grabbed
+        codes:
+          type: array
+          items:
+            type: string
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationFinding'
+        profileGeneration:
+          type: integer
+          format: int64
+        libraryGeneration:
+          type: integer
+          format: int64
+        downloadId:
+          type: string
+        source:
+          type: string
+          enum:
+            - search
+            - rss
+            - grab
+        createdAt:
+          type: string
+          format: date-time
+    ReleaseDecisionPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleaseDecision'
+        nextCursor:
+          type:
+            - string
+            - 'null'
     BlocklistEntry:
       type: object
       required:
@@ -5290,6 +6223,239 @@ components:
           type:
             - string
             - 'null'
+    DelayProfileInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - preferredProtocol
+        - usenetDelaySeconds
+        - torrentDelaySeconds
+        - bypassIfHighestQuality
+        - bypassIfAboveScore
+        - bypassMinScore
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        preferredProtocol:
+          type: string
+          enum:
+            - usenet
+            - torrent
+        usenetDelaySeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 2592000
+        torrentDelaySeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 2592000
+        bypassIfHighestQuality:
+          type: boolean
+          description: Grab at once a release of the profile's highest allowed quality on the preferred protocol.
+        bypassIfAboveScore:
+          type: boolean
+          description: Grab at once a release on the preferred protocol whose format score reaches bypassMinScore.
+        bypassMinScore:
+          type: integer
+          minimum: -1000000
+          maximum: 1000000
+    DelayProfile:
+      allOf:
+        - $ref: '#/components/schemas/DelayProfileInput'
+        - type: object
+          required:
+            - id
+            - version
+            - slots
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: integer
+              format: int64
+            version:
+              type: integer
+              minimum: 1
+            slots:
+              type: array
+              description: Movie slots that use this delay profile.
+              items:
+                type: string
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    DelayProfiles:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DelayProfile'
+    DelaySlotInput:
+      type: object
+      additionalProperties: false
+      required:
+        - delayProfileId
+      properties:
+        delayProfileId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          minimum: 1
+          description: Null clears the slot's delay.
+    DelaySlot:
+      type: object
+      required:
+        - slot
+        - delayProfileId
+      properties:
+        slot:
+          type: string
+        delayProfileId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        delayProfileName:
+          type: string
+    DelaySlots:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DelaySlot'
+    GrabHold:
+      type: object
+      required:
+        - releaseId
+        - title
+        - protocol
+        - reason
+        - dueAt
+        - windowStart
+        - createdAt
+      description: A persisted hold (EVL-077). A delay hold is grabbed at dueAt if it still wins; a fallback replaces a failed grab and expires at expiresAt.
+      properties:
+        releaseId:
+          type: string
+        title:
+          type: string
+        protocol:
+          type: string
+          enum:
+            - usenet
+            - torrent
+        reason:
+          type: string
+          enum:
+            - delay
+            - fallback
+        params:
+          type: object
+          additionalProperties: true
+        dueAt:
+          type: string
+          format: date-time
+        windowStart:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    GrabDecision:
+      type: object
+      required:
+        - id
+        - releaseId
+        - title
+        - protocol
+        - source
+        - verdict
+        - codes
+        - findings
+        - quality
+        - score
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        releaseId:
+          type: string
+        title:
+          type: string
+        protocol:
+          type: string
+          enum:
+            - usenet
+            - torrent
+        source:
+          type: string
+          enum:
+            - rss
+            - automatic
+            - resolve
+          description: What evaluated the release; resolve is a hold coming due.
+        verdict:
+          type: string
+          enum:
+            - grabbed
+            - held
+            - fallback
+            - rejected
+        codes:
+          type: array
+          description: Non-pass reason codes (EVL-111), then grab refusals and the selection code.
+          items:
+            type: string
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationFinding'
+        quality:
+          type: string
+        score:
+          type: integer
+        until:
+          type: string
+          format: date-time
+          description: When a held release becomes releasable.
+        downloadId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    GrabDecisions:
+      type: object
+      required:
+        - holds
+        - decisions
+      properties:
+        holds:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrabHold'
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrabDecision'
     EvaluationFinding:
       type: object
       required:

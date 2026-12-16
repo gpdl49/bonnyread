@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -25,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -85,7 +87,11 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	var reply httpapi.Reply
 	var movie acquisition.Movie
-	var metadataErr error
+	var metadataErr, committedProblem error
+	var clientSpace evaluate.Space
+	if call.Operation == "grabRelease" {
+		clientSpace = app.downloadSpace(ctx)
+	}
 	if call.Operation == "monitorMovie" {
 		movie, metadataErr = app.acquisition.Metadata(ctx, call.MetadataID)
 	}
@@ -114,9 +120,13 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		case "createSearch":
 			reply, err = app.createSearch(ctx, tx, call.ItemID)
 		case "grabRelease":
-			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID)
+			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
 		case "reindexLibrary":
 			reply, err = app.reindex(ctx, tx)
+		}
+		if refusal, ok := commitGrabRefusal(err); ok {
+			committedProblem = refusal
+			return nil
 		}
 		if err != nil {
 			return err
@@ -127,6 +137,9 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		return nil
 	})
+	if err == nil {
+		err = committedProblem
+	}
 	return reply, err
 }
 
@@ -154,12 +167,18 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 		if prior.MetadataID != input.ID {
 			return httpapi.Reply{}, problem(409, "title_exists", "The fixture movie slot is already in use")
 		}
+		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
+			prior, err = prior.Update().SetRuntimeMinutes(*input.RuntimeMinutes).Save(ctx)
+			if err != nil {
+				return httpapi.Reply{}, err
+			}
+		}
 		return response(201, itemBody(prior, nil))
 	}
 	if !ent.IsNotFound(err) {
 		return httpapi.Reply{}, err
 	}
-	movie, err := tx.Catalog.Movie.Create().SetMetadataID(input.ID).SetTitle(input.Title).SetYear(input.Year).SetSlot(Slot).Save(ctx)
+	movie, err := tx.Catalog.Movie.Create().SetMetadataID(input.ID).SetTitle(input.Title).SetYear(input.Year).SetSlot(Slot).SetNillableRuntimeMinutes(input.RuntimeMinutes).Save(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -197,7 +216,7 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	return response(202, map[string]string{"searchId": searchID.String()})
 }
 
-func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID string) (httpapi.Reply, error) {
+func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID string, clientSpace evaluate.Space) (httpapi.Reply, error) {
 	search, err := tx.Catalog.Search.Get(ctx, searchID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
@@ -232,45 +251,81 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if candidate.Protocol == model.ProtocolTorrent {
 		return httpapi.Reply{}, problem(http.StatusConflict, "protocol_unsupported", "A torrent download client is required for this release.")
 	}
-	if !candidate.Accepted {
-		return httpapi.Reply{}, problem(422, "release_rejected", "The configured profile rejected this release")
-	}
-	// The blocklist may have grown since the search was evaluated (EVL-058).
-	blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
-	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	if blocked {
-		return httpapi.Reply{}, problem(422, "release_blocklisted", "This release is on the blocklist")
-	}
 	existing, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(search.MovieID), download.ReleaseIDEQ(resultID)).Exist(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if existing {
-		return httpapi.Reply{}, problem(409, "conflict", "A Download already tracks this release")
+	if existing && candidate.Accepted {
+		blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		if !blocked {
+			return httpapi.Reply{}, problem(409, "conflict", "A Download already tracks this release")
+		}
 	}
-	id, err := uuid.NewV7()
+	candidate, err = app.evaluateGrab(ctx, tx, item, candidate, clientSpace)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	row, err := tx.Catalog.Download.Create().SetID(id.String()).SetMovieID(search.MovieID).SetReleaseID(resultID).
-		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL).Save(ctx)
+	row, job, err := app.startGrab(ctx, tx, search.MovieID, candidate, requestPrincipal(ctx).UserID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
-		return httpapi.Reply{}, err
-	}
-	requester := requestPrincipal(ctx).UserID
-	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
-		return httpapi.Reply{}, err
-	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: search.MovieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester}, 0)
-	if err != nil {
+	if err := writeReleaseDecision(ctx, tx, item, releasedecision.SourceGrab, "", candidate, &row.ID); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return acceptedJob(job)
+}
+
+// errReleaseBlocked and errDownloadExists are the grab refusals that
+// interactive grab returns as problems and automatic grab records as
+// decisions.
+var (
+	errReleaseBlocked = problem(422, "release_blocklisted", "This release is on the blocklist")
+	errDownloadExists = problem(409, "conflict", "A Download already tracks this release")
+)
+
+// startGrab is the one grab path for interactive and automatic grabs: it
+// re-checks the blocklist (EVL-058), creates the Download and enqueues its
+// submission in the caller's transaction. requester is empty for automatic
+// grabs.
+func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candidate model.Release, requester string) (*ent.Download, *rivertype.JobRow, error) {
+	// The blocklist may have grown since the search was evaluated (EVL-058).
+	blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	if blocked {
+		return nil, nil, errReleaseBlocked
+	}
+	existing, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(movieID), download.ReleaseIDEQ(candidate.ID)).Exist(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if existing {
+		return nil, nil, errDownloadExists
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, nil, err
+	}
+	row, err := tx.Catalog.Download.Create().SetID(id.String()).SetMovieID(movieID).SetReleaseID(candidate.ID).
+		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL).Save(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
+		return nil, nil, err
+	}
+	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
+		return nil, nil, err
+	}
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester}, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	return row, job, nil
 }
 
 func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error) {

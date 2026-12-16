@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
+  import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
@@ -10,6 +11,7 @@
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import ProfilesPage from '$lib/profiles/ProfilesPage.svelte';
   import ReleaseEvaluation from '$lib/profiles/ReleaseEvaluation.svelte';
+  import GrabDecisions from '$lib/delay/GrabDecisions.svelte';
   import EnrolmentRequired from '$lib/security/EnrolmentRequired.svelte';
   import LibraryGroupsPanel from '$lib/security/LibraryGroupsPanel.svelte';
   import AuditPanel from '$lib/security/AuditPanel.svelte';
@@ -236,6 +238,10 @@
             </div>
           </section>
 
+          {#if movie?.monitored && can(security.principal, 'library:read')}
+            <GrabDecisions {base} itemId={movie.id} refresh={dashboard.items} />
+          {/if}
+
           <section id="releases" class="panel" aria-labelledby="releases-title">
             <header class="panel-head">
               <h2 id="releases-title">Releases</h2>
@@ -417,6 +423,7 @@
 
           {#if can(security.principal, 'indexer:read')}<Indexers principal={security.principal} />{/if}
           {#if can(security.principal, 'notification:read')}<Notifications principal={security.principal} />{/if}
+          {#if can(security.principal, 'settings:read')}<OutboundSettings principal={security.principal} />{/if}
           <section id="settings-preview" class="panel" aria-labelledby="settings-preview-title">
             <header class="panel-head">
               <h2 id="settings-preview-title">Settings preview</h2>

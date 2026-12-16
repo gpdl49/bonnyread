@@ -59,11 +59,14 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 	}
 	var err error
 	store.Queue, err = river.NewClient(riversqlite.New(store.State.DB), &river.Config{
-		Workers:              workers,
-		Queues:               queues,
-		JobTimeout:           30 * time.Second,
-		RescueStuckJobsAfter: 45 * time.Second,
-		FetchPollInterval:    500 * time.Millisecond,
+		Workers:                     workers,
+		Queues:                      queues,
+		JobTimeout:                  30 * time.Second,
+		RescueStuckJobsAfter:        45 * time.Second,
+		FetchPollInterval:           500 * time.Millisecond,
+		CompletedJobRetentionPeriod: 7 * 24 * time.Hour,
+		CancelledJobRetentionPeriod: 7 * 24 * time.Hour,
+		DiscardedJobRetentionPeriod: 14 * 24 * time.Hour,
 	})
 	return err
 }

@@ -48,6 +48,46 @@ func (_u *IndexerUpdate) SetNillableName(v *string) *IndexerUpdate {
 	return _u
 }
 
+// SetProxyID sets the "proxy_id" field.
+func (_u *IndexerUpdate) SetProxyID(v string) *IndexerUpdate {
+	_u.mutation.SetProxyID(v)
+	return _u
+}
+
+// SetNillableProxyID sets the "proxy_id" field if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableProxyID(v *string) *IndexerUpdate {
+	if v != nil {
+		_u.SetProxyID(*v)
+	}
+	return _u
+}
+
+// ClearProxyID clears the value of the "proxy_id" field.
+func (_u *IndexerUpdate) ClearProxyID() *IndexerUpdate {
+	_u.mutation.ClearProxyID()
+	return _u
+}
+
+// SetSolverID sets the "solver_id" field.
+func (_u *IndexerUpdate) SetSolverID(v string) *IndexerUpdate {
+	_u.mutation.SetSolverID(v)
+	return _u
+}
+
+// SetNillableSolverID sets the "solver_id" field if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableSolverID(v *string) *IndexerUpdate {
+	if v != nil {
+		_u.SetSolverID(*v)
+	}
+	return _u
+}
+
+// ClearSolverID clears the value of the "solver_id" field.
+func (_u *IndexerUpdate) ClearSolverID() *IndexerUpdate {
+	_u.mutation.ClearSolverID()
+	return _u
+}
+
 // SetDriver sets the "driver" field.
 func (_u *IndexerUpdate) SetDriver(v indexer.Driver) *IndexerUpdate {
 	_u.mutation.SetDriver(v)
@@ -479,6 +519,18 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(indexer.FieldName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.ProxyID(); ok {
+		_spec.SetField(indexer.FieldProxyID, field.TypeString, value)
+	}
+	if _u.mutation.ProxyIDCleared() {
+		_spec.ClearField(indexer.FieldProxyID, field.TypeString)
+	}
+	if value, ok := _u.mutation.SolverID(); ok {
+		_spec.SetField(indexer.FieldSolverID, field.TypeString, value)
+	}
+	if _u.mutation.SolverIDCleared() {
+		_spec.ClearField(indexer.FieldSolverID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Driver(); ok {
 		_spec.SetField(indexer.FieldDriver, field.TypeEnum, value)
 	}
@@ -761,6 +813,46 @@ func (_u *IndexerUpdateOne) SetNillableName(v *string) *IndexerUpdateOne {
 	if v != nil {
 		_u.SetName(*v)
 	}
+	return _u
+}
+
+// SetProxyID sets the "proxy_id" field.
+func (_u *IndexerUpdateOne) SetProxyID(v string) *IndexerUpdateOne {
+	_u.mutation.SetProxyID(v)
+	return _u
+}
+
+// SetNillableProxyID sets the "proxy_id" field if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableProxyID(v *string) *IndexerUpdateOne {
+	if v != nil {
+		_u.SetProxyID(*v)
+	}
+	return _u
+}
+
+// ClearProxyID clears the value of the "proxy_id" field.
+func (_u *IndexerUpdateOne) ClearProxyID() *IndexerUpdateOne {
+	_u.mutation.ClearProxyID()
+	return _u
+}
+
+// SetSolverID sets the "solver_id" field.
+func (_u *IndexerUpdateOne) SetSolverID(v string) *IndexerUpdateOne {
+	_u.mutation.SetSolverID(v)
+	return _u
+}
+
+// SetNillableSolverID sets the "solver_id" field if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableSolverID(v *string) *IndexerUpdateOne {
+	if v != nil {
+		_u.SetSolverID(*v)
+	}
+	return _u
+}
+
+// ClearSolverID clears the value of the "solver_id" field.
+func (_u *IndexerUpdateOne) ClearSolverID() *IndexerUpdateOne {
+	_u.mutation.ClearSolverID()
 	return _u
 }
 
@@ -1224,6 +1316,18 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(indexer.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ProxyID(); ok {
+		_spec.SetField(indexer.FieldProxyID, field.TypeString, value)
+	}
+	if _u.mutation.ProxyIDCleared() {
+		_spec.ClearField(indexer.FieldProxyID, field.TypeString)
+	}
+	if value, ok := _u.mutation.SolverID(); ok {
+		_spec.SetField(indexer.FieldSolverID, field.TypeString, value)
+	}
+	if _u.mutation.SolverIDCleared() {
+		_spec.ClearField(indexer.FieldSolverID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Driver(); ok {
 		_spec.SetField(indexer.FieldDriver, field.TypeEnum, value)
