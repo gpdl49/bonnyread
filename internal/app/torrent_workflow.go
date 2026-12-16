@@ -24,7 +24,7 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 	}
 	client := torrentDownloadClient{transport: connection.client, root: work.app.downloadDir}
 	if row.AddIntent {
-		return work.observe(ctx, row, client)
+		return work.observeTorrent(ctx, row, client)
 	}
 
 	data := []byte(row.NzbURL)
@@ -101,16 +101,9 @@ func (work attempt) torrentRetry(ctx context.Context, row *ent.Download, detail 
 }
 
 func torrentObservation(torrents []qbittorrent.Torrent, savePath, hash string) nzbfast.Observation {
-	var match *qbittorrent.Torrent
-	for i := range torrents {
-		item := &torrents[i]
-		if item.Category != qbittorrent.Category || filepath.Clean(item.SavePath) != savePath || (hash != "" && hash != item.Hash) {
-			continue
-		}
-		if match != nil {
-			return nzbfast.Observation{Phase: "submission_unknown", Detail: "ambiguous_torrent_marker"}
-		}
-		match = item
+	match, ambiguous := matchTorrent(torrents, savePath, hash)
+	if ambiguous {
+		return nzbfast.Observation{Phase: "submission_unknown", Detail: "ambiguous_torrent_marker"}
 	}
 	if match == nil {
 		return nzbfast.Observation{Phase: "submission_unknown", Detail: "marker_absent"}
@@ -120,7 +113,8 @@ func torrentObservation(torrents []qbittorrent.Torrent, savePath, hash string) n
 	case qbittorrent.Checking:
 		observation.Detail = "torrent_checking"
 	case qbittorrent.Failed:
-		observation.Phase, observation.Detail = "failed", "torrent_client_error"
+		// The adapter classifies the client state (DLD-004, DLD-055).
+		observation.Phase, observation.Detail = "failed", match.Problem()
 	case qbittorrent.Complete:
 		observation.Phase, observation.Detail = "importing", "torrent_complete"
 		observation.Storage = match.ContentPath

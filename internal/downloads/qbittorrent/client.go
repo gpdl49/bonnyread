@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -286,11 +287,13 @@ func Magnet(raw string) bool {
 
 var hashPattern = regexp.MustCompile(`^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$`)
 
-func (c *Client) Remove(ctx context.Context, hash string) error {
+// Remove deletes one torrent from the client, with its payload data when
+// deleteData is set. Removing an absent hash succeeds in qBittorrent.
+func (c *Client) Remove(ctx context.Context, hash string, deleteData bool) error {
 	if !hashPattern.MatchString(hash) {
 		return ErrConfig
 	}
-	form := url.Values{"hashes": {hash}, "deleteFiles": {"false"}}
+	form := url.Values{"hashes": {hash}, "deleteFiles": {strconv.FormatBool(deleteData)}}
 	_, err := c.call(ctx, http.MethodPost, "torrents/delete", nil, []byte(form.Encode()), "application/x-www-form-urlencoded")
 	return err
 }

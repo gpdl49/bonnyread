@@ -53,6 +53,8 @@ func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error 
 		return work.download(ctx)
 	case "import":
 		return work.importFile(ctx)
+	case "seed":
+		return work.seed(ctx)
 	case "reindex":
 		return work.reindex(ctx)
 	default:
@@ -286,8 +288,14 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			// a configuration gap, not a bad release.
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed &&
 				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" && observation.Detail != "torrent_fetch_unavailable" {
-				if err := blocklistDownload(ctx, tx, row, observation.Detail, work.job.Args.TorrentTarget != ""); err != nil {
-					return err
+				var failed error
+				if work.job.Args.TorrentTarget != "" {
+					failed = work.torrentFailed(ctx, tx, row, observation.Detail)
+				} else {
+					failed = blocklistDownload(ctx, tx, row, observation.Detail)
+				}
+				if failed != nil {
+					return failed
 				}
 			}
 			// A failed grab promotes the slot's best fallback hold now (EVL-079).
@@ -403,6 +411,11 @@ func (work attempt) importFile(ctx context.Context) error {
 		}
 		if err := notifyImport(ctx, tx, row, work.job.Args.Requester, root.ID); err != nil {
 			return err
+		}
+		if work.job.Args.TorrentTarget != "" {
+			if err := work.startSeeding(ctx, tx, row); err != nil {
+				return err
+			}
 		}
 		return publishFiles(ctx, tx, row.MovieID)
 	})

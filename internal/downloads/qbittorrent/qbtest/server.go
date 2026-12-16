@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -31,7 +32,11 @@ type Server struct {
 	category         bool
 	add              Add
 	adds, deletes    int
+	dataDeletes      int
 	torrent          *qbittorrent.Torrent
+	private          *bool
+	failList         bool
+	listFailures     int
 }
 
 func New(root string, mode qbittorrent.AuthMode) *Server {
@@ -70,6 +75,66 @@ func (s *Server) SetState(state string, progress float64, remaining int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.torrent.State, s.torrent.Progress, s.torrent.Remaining = state, &progress, &remaining
+}
+
+// SetSeeding sets the share ratio and the seconds spent seeding.
+func (s *Server) SetSeeding(ratio float64, seconds int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.torrent.Ratio, s.torrent.SeedingTime = ratio, seconds
+}
+
+// SetDownloaded sets the bytes downloaded so far.
+func (s *Server) SetDownloaded(bytes int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.torrent.Downloaded = bytes
+}
+
+// SetPrivate sets the private flag reported for the current and later
+// torrents. Nil models a client older than qBittorrent 5.0.
+func (s *Server) SetPrivate(private *bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.private = private
+	if s.torrent != nil {
+		s.torrent.Private = private
+	}
+}
+
+// Drop removes the torrent as if a user deleted it in the client.
+func (s *Server) Drop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.torrent = nil
+}
+
+// FailList makes torrents/info answer with a server error.
+func (s *Server) FailList(fail bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failList = fail
+}
+
+// ListFailures counts torrents/info requests answered with an error.
+func (s *Server) ListFailures() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.listFailures
+}
+
+// Present reports whether the client still lists the torrent.
+func (s *Server) Present() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.torrent != nil
+}
+
+// DataDeletes counts removals that asked the client to delete data.
+func (s *Server) DataDeletes() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dataDeletes
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +197,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		s.adds++
 		s.torrent = &qbittorrent.Torrent{Hash: Hash, Category: s.add.Category, SavePath: s.add.SavePath,
-			ContentPath: filepath.Join(s.add.SavePath, "movie.mp4"), State: "downloading"}
+			ContentPath: filepath.Join(s.add.SavePath, "movie.mp4"), State: "downloading", Private: s.private, Size: 1 << 30}
 		if strings.HasPrefix(s.add.URL, "https://") {
 			w.WriteHeader(http.StatusAccepted)
 			fmt.Fprint(w, `{"success_count":0,"pending_count":1,"failure_count":0,"added_torrent_ids":[]}`)
@@ -140,6 +205,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, "Ok.")
 		}
 	case "/api/v2/torrents/info":
+		if s.failList {
+			s.listFailures++
+			http.Error(w, "unavailable", http.StatusInternalServerError)
+			return
+		}
 		query := r.URL.Query()
 		items := []qbittorrent.Torrent{}
 		if s.torrent != nil && query.Get("category") == s.torrent.Category &&
@@ -148,11 +218,20 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(items)
 	case "/api/v2/torrents/delete":
-		if r.Method != http.MethodPost || r.PostFormValue("deleteFiles") != "false" || r.PostFormValue("hashes") != Hash {
+		data := r.PostFormValue("deleteFiles")
+		if r.Method != http.MethodPost || (data != "false" && data != "true") || r.PostFormValue("hashes") != Hash {
 			http.Error(w, "invalid delete", http.StatusBadRequest)
 			return
 		}
 		s.deletes++
+		// Like qBittorrent, deleting data removes the content path. A
+		// library hardlink to the same inode survives.
+		if data == "true" {
+			s.dataDeletes++
+			if s.torrent != nil {
+				os.RemoveAll(s.torrent.ContentPath)
+			}
+		}
 		s.torrent = nil
 	default:
 		http.NotFound(w, r)

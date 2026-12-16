@@ -21,6 +21,22 @@ const (
 	FieldUsername = "username"
 	// FieldSecret holds the string denoting the secret field in the database.
 	FieldSecret = "secret"
+	// FieldRemoval holds the string denoting the removal field in the database.
+	FieldRemoval = "removal"
+	// FieldRemoveLinkedData holds the string denoting the remove_linked_data field in the database.
+	FieldRemoveLinkedData = "remove_linked_data"
+	// FieldSeedMode holds the string denoting the seed_mode field in the database.
+	FieldSeedMode = "seed_mode"
+	// FieldSeedRatio holds the string denoting the seed_ratio field in the database.
+	FieldSeedRatio = "seed_ratio"
+	// FieldSeedSeconds holds the string denoting the seed_seconds field in the database.
+	FieldSeedSeconds = "seed_seconds"
+	// FieldStallPublicSeconds holds the string denoting the stall_public_seconds field in the database.
+	FieldStallPublicSeconds = "stall_public_seconds"
+	// FieldStallPrivateSeconds holds the string denoting the stall_private_seconds field in the database.
+	FieldStallPrivateSeconds = "stall_private_seconds"
+	// FieldSeedPollSeconds holds the string denoting the seed_poll_seconds field in the database.
+	FieldSeedPollSeconds = "seed_poll_seconds"
 	// Table holds the table name of the torrentclient in the database.
 	Table = "torrent_clients"
 )
@@ -32,6 +48,14 @@ var Columns = []string{
 	FieldMode,
 	FieldUsername,
 	FieldSecret,
+	FieldRemoval,
+	FieldRemoveLinkedData,
+	FieldSeedMode,
+	FieldSeedRatio,
+	FieldSeedSeconds,
+	FieldStallPublicSeconds,
+	FieldStallPrivateSeconds,
+	FieldSeedPollSeconds,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -51,6 +75,18 @@ var (
 	DefaultUsername string
 	// DefaultSecret holds the default value on creation for the "secret" field.
 	DefaultSecret string
+	// DefaultRemoveLinkedData holds the default value on creation for the "remove_linked_data" field.
+	DefaultRemoveLinkedData bool
+	// DefaultSeedRatio holds the default value on creation for the "seed_ratio" field.
+	DefaultSeedRatio float64
+	// DefaultSeedSeconds holds the default value on creation for the "seed_seconds" field.
+	DefaultSeedSeconds int64
+	// DefaultStallPublicSeconds holds the default value on creation for the "stall_public_seconds" field.
+	DefaultStallPublicSeconds int64
+	// DefaultStallPrivateSeconds holds the default value on creation for the "stall_private_seconds" field.
+	DefaultStallPrivateSeconds int64
+	// DefaultSeedPollSeconds holds the default value on creation for the "seed_poll_seconds" field.
+	DefaultSeedPollSeconds int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -76,6 +112,59 @@ func ModeValidator(m Mode) error {
 		return nil
 	default:
 		return fmt.Errorf("torrentclient: invalid enum value for mode field: %q", m)
+	}
+}
+
+// Removal defines the type for the "removal" enum field.
+type Removal string
+
+// RemovalRemove is the default value of the Removal enum.
+const DefaultRemoval = RemovalRemove
+
+// Removal values.
+const (
+	RemovalRemove     Removal = "remove"
+	RemovalRemoveData Removal = "remove_data"
+)
+
+func (r Removal) String() string {
+	return string(r)
+}
+
+// RemovalValidator is a validator for the "removal" field enum values. It is called by the builders before save.
+func RemovalValidator(r Removal) error {
+	switch r {
+	case RemovalRemove, RemovalRemoveData:
+		return nil
+	default:
+		return fmt.Errorf("torrentclient: invalid enum value for removal field: %q", r)
+	}
+}
+
+// SeedMode defines the type for the "seed_mode" enum field.
+type SeedMode string
+
+// SeedModeRatioOrTime is the default value of the SeedMode enum.
+const DefaultSeedMode = SeedModeRatioOrTime
+
+// SeedMode values.
+const (
+	SeedModeRatioOrTime  SeedMode = "ratio_or_time"
+	SeedModeRatioAndTime SeedMode = "ratio_and_time"
+	SeedModeTimeOnly     SeedMode = "time_only"
+)
+
+func (sm SeedMode) String() string {
+	return string(sm)
+}
+
+// SeedModeValidator is a validator for the "seed_mode" field enum values. It is called by the builders before save.
+func SeedModeValidator(sm SeedMode) error {
+	switch sm {
+	case SeedModeRatioOrTime, SeedModeRatioAndTime, SeedModeTimeOnly:
+		return nil
+	default:
+		return fmt.Errorf("torrentclient: invalid enum value for seed_mode field: %q", sm)
 	}
 }
 
@@ -105,4 +194,44 @@ func ByUsername(opts ...sql.OrderTermOption) OrderOption {
 // BySecret orders the results by the secret field.
 func BySecret(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSecret, opts...).ToFunc()
+}
+
+// ByRemoval orders the results by the removal field.
+func ByRemoval(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRemoval, opts...).ToFunc()
+}
+
+// ByRemoveLinkedData orders the results by the remove_linked_data field.
+func ByRemoveLinkedData(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRemoveLinkedData, opts...).ToFunc()
+}
+
+// BySeedMode orders the results by the seed_mode field.
+func BySeedMode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSeedMode, opts...).ToFunc()
+}
+
+// BySeedRatio orders the results by the seed_ratio field.
+func BySeedRatio(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSeedRatio, opts...).ToFunc()
+}
+
+// BySeedSeconds orders the results by the seed_seconds field.
+func BySeedSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSeedSeconds, opts...).ToFunc()
+}
+
+// ByStallPublicSeconds orders the results by the stall_public_seconds field.
+func ByStallPublicSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStallPublicSeconds, opts...).ToFunc()
+}
+
+// ByStallPrivateSeconds orders the results by the stall_private_seconds field.
+func ByStallPrivateSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStallPrivateSeconds, opts...).ToFunc()
+}
+
+// BySeedPollSeconds orders the results by the seed_poll_seconds field.
+func BySeedPollSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSeedPollSeconds, opts...).ToFunc()
 }

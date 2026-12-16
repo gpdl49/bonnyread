@@ -77,6 +77,36 @@ func Secret(v string) predicate.TorrentClient {
 	return predicate.TorrentClient(sql.FieldEQ(FieldSecret, v))
 }
 
+// RemoveLinkedData applies equality check predicate on the "remove_linked_data" field. It's identical to RemoveLinkedDataEQ.
+func RemoveLinkedData(v bool) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldRemoveLinkedData, v))
+}
+
+// SeedRatio applies equality check predicate on the "seed_ratio" field. It's identical to SeedRatioEQ.
+func SeedRatio(v float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldSeedRatio, v))
+}
+
+// SeedSeconds applies equality check predicate on the "seed_seconds" field. It's identical to SeedSecondsEQ.
+func SeedSeconds(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldSeedSeconds, v))
+}
+
+// StallPublicSeconds applies equality check predicate on the "stall_public_seconds" field. It's identical to StallPublicSecondsEQ.
+func StallPublicSeconds(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldStallPublicSeconds, v))
+}
+
+// StallPrivateSeconds applies equality check predicate on the "stall_private_seconds" field. It's identical to StallPrivateSecondsEQ.
+func StallPrivateSeconds(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldStallPrivateSeconds, v))
+}
+
+// SeedPollSeconds applies equality check predicate on the "seed_poll_seconds" field. It's identical to SeedPollSecondsEQ.
+func SeedPollSeconds(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldSeedPollSeconds, v))
+}
+
 // URLEQ applies the EQ predicate on the "url" field.
 func URLEQ(v string) predicate.TorrentClient {
 	return predicate.TorrentClient(sql.FieldEQ(FieldURL, v))
@@ -290,6 +320,256 @@ func SecretEqualFold(v string) predicate.TorrentClient {
 // SecretContainsFold applies the ContainsFold predicate on the "secret" field.
 func SecretContainsFold(v string) predicate.TorrentClient {
 	return predicate.TorrentClient(sql.FieldContainsFold(FieldSecret, v))
+}
+
+// RemovalEQ applies the EQ predicate on the "removal" field.
+func RemovalEQ(v Removal) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldRemoval, v))
+}
+
+// RemovalNEQ applies the NEQ predicate on the "removal" field.
+func RemovalNEQ(v Removal) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNEQ(FieldRemoval, v))
+}
+
+// RemovalIn applies the In predicate on the "removal" field.
+func RemovalIn(vs ...Removal) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldIn(FieldRemoval, vs...))
+}
+
+// RemovalNotIn applies the NotIn predicate on the "removal" field.
+func RemovalNotIn(vs ...Removal) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNotIn(FieldRemoval, vs...))
+}
+
+// RemoveLinkedDataEQ applies the EQ predicate on the "remove_linked_data" field.
+func RemoveLinkedDataEQ(v bool) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldRemoveLinkedData, v))
+}
+
+// RemoveLinkedDataNEQ applies the NEQ predicate on the "remove_linked_data" field.
+func RemoveLinkedDataNEQ(v bool) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNEQ(FieldRemoveLinkedData, v))
+}
+
+// SeedModeEQ applies the EQ predicate on the "seed_mode" field.
+func SeedModeEQ(v SeedMode) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldSeedMode, v))
+}
+
+// SeedModeNEQ applies the NEQ predicate on the "seed_mode" field.
+func SeedModeNEQ(v SeedMode) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNEQ(FieldSeedMode, v))
+}
+
+// SeedModeIn applies the In predicate on the "seed_mode" field.
+func SeedModeIn(vs ...SeedMode) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldIn(FieldSeedMode, vs...))
+}
+
+// SeedModeNotIn applies the NotIn predicate on the "seed_mode" field.
+func SeedModeNotIn(vs ...SeedMode) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNotIn(FieldSeedMode, vs...))
+}
+
+// SeedRatioEQ applies the EQ predicate on the "seed_ratio" field.
+func SeedRatioEQ(v float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldSeedRatio, v))
+}
+
+// SeedRatioNEQ applies the NEQ predicate on the "seed_ratio" field.
+func SeedRatioNEQ(v float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNEQ(FieldSeedRatio, v))
+}
+
+// SeedRatioIn applies the In predicate on the "seed_ratio" field.
+func SeedRatioIn(vs ...float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldIn(FieldSeedRatio, vs...))
+}
+
+// SeedRatioNotIn applies the NotIn predicate on the "seed_ratio" field.
+func SeedRatioNotIn(vs ...float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNotIn(FieldSeedRatio, vs...))
+}
+
+// SeedRatioGT applies the GT predicate on the "seed_ratio" field.
+func SeedRatioGT(v float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGT(FieldSeedRatio, v))
+}
+
+// SeedRatioGTE applies the GTE predicate on the "seed_ratio" field.
+func SeedRatioGTE(v float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGTE(FieldSeedRatio, v))
+}
+
+// SeedRatioLT applies the LT predicate on the "seed_ratio" field.
+func SeedRatioLT(v float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLT(FieldSeedRatio, v))
+}
+
+// SeedRatioLTE applies the LTE predicate on the "seed_ratio" field.
+func SeedRatioLTE(v float64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLTE(FieldSeedRatio, v))
+}
+
+// SeedSecondsEQ applies the EQ predicate on the "seed_seconds" field.
+func SeedSecondsEQ(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldSeedSeconds, v))
+}
+
+// SeedSecondsNEQ applies the NEQ predicate on the "seed_seconds" field.
+func SeedSecondsNEQ(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNEQ(FieldSeedSeconds, v))
+}
+
+// SeedSecondsIn applies the In predicate on the "seed_seconds" field.
+func SeedSecondsIn(vs ...int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldIn(FieldSeedSeconds, vs...))
+}
+
+// SeedSecondsNotIn applies the NotIn predicate on the "seed_seconds" field.
+func SeedSecondsNotIn(vs ...int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNotIn(FieldSeedSeconds, vs...))
+}
+
+// SeedSecondsGT applies the GT predicate on the "seed_seconds" field.
+func SeedSecondsGT(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGT(FieldSeedSeconds, v))
+}
+
+// SeedSecondsGTE applies the GTE predicate on the "seed_seconds" field.
+func SeedSecondsGTE(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGTE(FieldSeedSeconds, v))
+}
+
+// SeedSecondsLT applies the LT predicate on the "seed_seconds" field.
+func SeedSecondsLT(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLT(FieldSeedSeconds, v))
+}
+
+// SeedSecondsLTE applies the LTE predicate on the "seed_seconds" field.
+func SeedSecondsLTE(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLTE(FieldSeedSeconds, v))
+}
+
+// StallPublicSecondsEQ applies the EQ predicate on the "stall_public_seconds" field.
+func StallPublicSecondsEQ(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldStallPublicSeconds, v))
+}
+
+// StallPublicSecondsNEQ applies the NEQ predicate on the "stall_public_seconds" field.
+func StallPublicSecondsNEQ(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNEQ(FieldStallPublicSeconds, v))
+}
+
+// StallPublicSecondsIn applies the In predicate on the "stall_public_seconds" field.
+func StallPublicSecondsIn(vs ...int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldIn(FieldStallPublicSeconds, vs...))
+}
+
+// StallPublicSecondsNotIn applies the NotIn predicate on the "stall_public_seconds" field.
+func StallPublicSecondsNotIn(vs ...int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNotIn(FieldStallPublicSeconds, vs...))
+}
+
+// StallPublicSecondsGT applies the GT predicate on the "stall_public_seconds" field.
+func StallPublicSecondsGT(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGT(FieldStallPublicSeconds, v))
+}
+
+// StallPublicSecondsGTE applies the GTE predicate on the "stall_public_seconds" field.
+func StallPublicSecondsGTE(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGTE(FieldStallPublicSeconds, v))
+}
+
+// StallPublicSecondsLT applies the LT predicate on the "stall_public_seconds" field.
+func StallPublicSecondsLT(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLT(FieldStallPublicSeconds, v))
+}
+
+// StallPublicSecondsLTE applies the LTE predicate on the "stall_public_seconds" field.
+func StallPublicSecondsLTE(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLTE(FieldStallPublicSeconds, v))
+}
+
+// StallPrivateSecondsEQ applies the EQ predicate on the "stall_private_seconds" field.
+func StallPrivateSecondsEQ(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldStallPrivateSeconds, v))
+}
+
+// StallPrivateSecondsNEQ applies the NEQ predicate on the "stall_private_seconds" field.
+func StallPrivateSecondsNEQ(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNEQ(FieldStallPrivateSeconds, v))
+}
+
+// StallPrivateSecondsIn applies the In predicate on the "stall_private_seconds" field.
+func StallPrivateSecondsIn(vs ...int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldIn(FieldStallPrivateSeconds, vs...))
+}
+
+// StallPrivateSecondsNotIn applies the NotIn predicate on the "stall_private_seconds" field.
+func StallPrivateSecondsNotIn(vs ...int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNotIn(FieldStallPrivateSeconds, vs...))
+}
+
+// StallPrivateSecondsGT applies the GT predicate on the "stall_private_seconds" field.
+func StallPrivateSecondsGT(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGT(FieldStallPrivateSeconds, v))
+}
+
+// StallPrivateSecondsGTE applies the GTE predicate on the "stall_private_seconds" field.
+func StallPrivateSecondsGTE(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGTE(FieldStallPrivateSeconds, v))
+}
+
+// StallPrivateSecondsLT applies the LT predicate on the "stall_private_seconds" field.
+func StallPrivateSecondsLT(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLT(FieldStallPrivateSeconds, v))
+}
+
+// StallPrivateSecondsLTE applies the LTE predicate on the "stall_private_seconds" field.
+func StallPrivateSecondsLTE(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLTE(FieldStallPrivateSeconds, v))
+}
+
+// SeedPollSecondsEQ applies the EQ predicate on the "seed_poll_seconds" field.
+func SeedPollSecondsEQ(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldEQ(FieldSeedPollSeconds, v))
+}
+
+// SeedPollSecondsNEQ applies the NEQ predicate on the "seed_poll_seconds" field.
+func SeedPollSecondsNEQ(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNEQ(FieldSeedPollSeconds, v))
+}
+
+// SeedPollSecondsIn applies the In predicate on the "seed_poll_seconds" field.
+func SeedPollSecondsIn(vs ...int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldIn(FieldSeedPollSeconds, vs...))
+}
+
+// SeedPollSecondsNotIn applies the NotIn predicate on the "seed_poll_seconds" field.
+func SeedPollSecondsNotIn(vs ...int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNotIn(FieldSeedPollSeconds, vs...))
+}
+
+// SeedPollSecondsGT applies the GT predicate on the "seed_poll_seconds" field.
+func SeedPollSecondsGT(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGT(FieldSeedPollSeconds, v))
+}
+
+// SeedPollSecondsGTE applies the GTE predicate on the "seed_poll_seconds" field.
+func SeedPollSecondsGTE(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldGTE(FieldSeedPollSeconds, v))
+}
+
+// SeedPollSecondsLT applies the LT predicate on the "seed_poll_seconds" field.
+func SeedPollSecondsLT(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLT(FieldSeedPollSeconds, v))
+}
+
+// SeedPollSecondsLTE applies the LTE predicate on the "seed_poll_seconds" field.
+func SeedPollSecondsLTE(v int64) predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldLTE(FieldSeedPollSeconds, v))
 }
 
 // And groups predicates with the AND operator between them.

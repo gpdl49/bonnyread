@@ -92,6 +92,9 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	}); err != nil {
 		return nil, err
 	}
+	if err := app.registerTorrentSeeding(register); err != nil {
+		return nil, err
+	}
 	service := housekeeping.NewService(db, reg)
 	return service, nil
 }

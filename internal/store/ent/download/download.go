@@ -41,6 +41,30 @@ const (
 	FieldSizeBytes = "size_bytes"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldRetention holds the string denoting the retention field in the database.
+	FieldRetention = "retention"
+	// FieldTorrentTarget holds the string denoting the torrent_target field in the database.
+	FieldTorrentTarget = "torrent_target"
+	// FieldSeedObligation holds the string denoting the seed_obligation field in the database.
+	FieldSeedObligation = "seed_obligation"
+	// FieldPrivate holds the string denoting the private field in the database.
+	FieldPrivate = "private"
+	// FieldTorrentObservation holds the string denoting the torrent_observation field in the database.
+	FieldTorrentObservation = "torrent_observation"
+	// FieldObservedAt holds the string denoting the observed_at field in the database.
+	FieldObservedAt = "observed_at"
+	// FieldNoProgressSeconds holds the string denoting the no_progress_seconds field in the database.
+	FieldNoProgressSeconds = "no_progress_seconds"
+	// FieldProgressMarkBytes holds the string denoting the progress_mark_bytes field in the database.
+	FieldProgressMarkBytes = "progress_mark_bytes"
+	// FieldRemoval holds the string denoting the removal field in the database.
+	FieldRemoval = "removal"
+	// FieldDataDeleted holds the string denoting the data_deleted field in the database.
+	FieldDataDeleted = "data_deleted"
+	// FieldRetentionDetail holds the string denoting the retention_detail field in the database.
+	FieldRetentionDetail = "retention_detail"
+	// FieldFailedAt holds the string denoting the failed_at field in the database.
+	FieldFailedAt = "failed_at"
 	// Table holds the table name of the download in the database.
 	Table = "downloads"
 )
@@ -62,6 +86,18 @@ var Columns = []string{
 	FieldSha256,
 	FieldSizeBytes,
 	FieldVersion,
+	FieldRetention,
+	FieldTorrentTarget,
+	FieldSeedObligation,
+	FieldPrivate,
+	FieldTorrentObservation,
+	FieldObservedAt,
+	FieldNoProgressSeconds,
+	FieldProgressMarkBytes,
+	FieldRemoval,
+	FieldDataDeleted,
+	FieldRetentionDetail,
+	FieldFailedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -93,6 +129,16 @@ var (
 	DefaultVersion int64
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	VersionValidator func(int64) error
+	// DefaultNoProgressSeconds holds the default value on creation for the "no_progress_seconds" field.
+	DefaultNoProgressSeconds int64
+	// NoProgressSecondsValidator is a validator for the "no_progress_seconds" field. It is called by the builders before save.
+	NoProgressSecondsValidator func(int64) error
+	// DefaultProgressMarkBytes holds the default value on creation for the "progress_mark_bytes" field.
+	DefaultProgressMarkBytes int64
+	// ProgressMarkBytesValidator is a validator for the "progress_mark_bytes" field. It is called by the builders before save.
+	ProgressMarkBytesValidator func(int64) error
+	// DefaultDataDeleted holds the default value on creation for the "data_deleted" field.
+	DefaultDataDeleted bool
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -126,6 +172,58 @@ func PhaseValidator(ph Phase) error {
 		return nil
 	default:
 		return fmt.Errorf("download: invalid enum value for phase field: %q", ph)
+	}
+}
+
+// Retention defines the type for the "retention" enum field.
+type Retention string
+
+// RetentionNone is the default value of the Retention enum.
+const DefaultRetention = RetentionNone
+
+// Retention values.
+const (
+	RetentionNone     Retention = "none"
+	RetentionActive   Retention = "active"
+	RetentionSeeding  Retention = "seeding"
+	RetentionRemoved  Retention = "removed"
+	RetentionVanished Retention = "vanished"
+)
+
+func (r Retention) String() string {
+	return string(r)
+}
+
+// RetentionValidator is a validator for the "retention" field enum values. It is called by the builders before save.
+func RetentionValidator(r Retention) error {
+	switch r {
+	case RetentionNone, RetentionActive, RetentionSeeding, RetentionRemoved, RetentionVanished:
+		return nil
+	default:
+		return fmt.Errorf("download: invalid enum value for retention field: %q", r)
+	}
+}
+
+// Removal defines the type for the "removal" enum field.
+type Removal string
+
+// Removal values.
+const (
+	RemovalRemove     Removal = "remove"
+	RemovalRemoveData Removal = "remove_data"
+)
+
+func (r Removal) String() string {
+	return string(r)
+}
+
+// RemovalValidator is a validator for the "removal" field enum values. It is called by the builders before save.
+func RemovalValidator(r Removal) error {
+	switch r {
+	case RemovalRemove, RemovalRemoveData:
+		return nil
+	default:
+		return fmt.Errorf("download: invalid enum value for removal field: %q", r)
 	}
 }
 
@@ -205,4 +303,54 @@ func BySizeBytes(opts ...sql.OrderTermOption) OrderOption {
 // ByVersion orders the results by the version field.
 func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// ByRetention orders the results by the retention field.
+func ByRetention(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRetention, opts...).ToFunc()
+}
+
+// ByTorrentTarget orders the results by the torrent_target field.
+func ByTorrentTarget(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTorrentTarget, opts...).ToFunc()
+}
+
+// ByPrivate orders the results by the private field.
+func ByPrivate(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPrivate, opts...).ToFunc()
+}
+
+// ByObservedAt orders the results by the observed_at field.
+func ByObservedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldObservedAt, opts...).ToFunc()
+}
+
+// ByNoProgressSeconds orders the results by the no_progress_seconds field.
+func ByNoProgressSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNoProgressSeconds, opts...).ToFunc()
+}
+
+// ByProgressMarkBytes orders the results by the progress_mark_bytes field.
+func ByProgressMarkBytes(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProgressMarkBytes, opts...).ToFunc()
+}
+
+// ByRemoval orders the results by the removal field.
+func ByRemoval(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRemoval, opts...).ToFunc()
+}
+
+// ByDataDeleted orders the results by the data_deleted field.
+func ByDataDeleted(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDataDeleted, opts...).ToFunc()
+}
+
+// ByRetentionDetail orders the results by the retention_detail field.
+func ByRetentionDetail(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRetentionDetail, opts...).ToFunc()
+}
+
+// ByFailedAt orders the results by the failed_at field.
+func ByFailedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFailedAt, opts...).ToFunc()
 }

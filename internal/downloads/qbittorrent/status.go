@@ -15,6 +15,15 @@ type Torrent struct {
 	State       string   `json:"state"`
 	Progress    *float64 `json:"progress"`
 	Remaining   *int64   `json:"amount_left"`
+	// Seeding and swarm state. Private is reported by qBittorrent 5.0 and
+	// later; older versions leave it nil.
+	Private     *bool   `json:"private,omitempty"`
+	Ratio       float64 `json:"ratio"`
+	SeedingTime int64   `json:"seeding_time"`
+	Downloaded  int64   `json:"downloaded"`
+	Size        int64   `json:"size"`
+	Seeds       int64   `json:"num_seeds"`
+	Leechers    int64   `json:"num_leechs"`
 }
 
 type Status string
@@ -25,6 +34,28 @@ const (
 	Complete Status = "complete"
 	Failed   Status = "failed"
 )
+
+// Active reports whether a downloading torrent is trying to transfer, so
+// that its no-progress clock runs (DLD-051). Paused, queued and checking
+// torrents freeze the clock.
+func (t Torrent) Active() bool {
+	switch t.State {
+	case "downloading", "stalledDL", "metaDL", "forcedDL", "forcedMetaDL":
+		return true
+	}
+	return false
+}
+
+// Problem classifies a client error state at the adapter boundary (DLD-004).
+func (t Torrent) Problem() string {
+	switch t.State {
+	case "error":
+		return "torrent_error"
+	case "missingFiles":
+		return "missing_files"
+	}
+	return ""
+}
 
 func (t Torrent) Status() Status {
 	switch t.State {

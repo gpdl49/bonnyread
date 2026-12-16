@@ -3491,6 +3491,52 @@ components:
         version: {type: integer, format: int64, minimum: 1}
         clientId: {type: string}
         heldClientId: {type: string}
+        torrent:
+          $ref: '#/components/schemas/DownloadTorrent'
+    DownloadTorrent:
+      type: object
+      description: >-
+        Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present
+        for torrent downloads only.
+      required: [retention, dataDeleted, noProgressSeconds]
+      properties:
+        retention:
+          type: string
+          enum: [none, active, seeding, removed, vanished]
+          description: What is happening to the payload in the client, orthogonal to phase.
+        retentionDetail: {type: string, description: 'Stable code for the last retention change, for example data_kept_library_hardlink.'}
+        private: {type: boolean, description: Whether the tracker is private. Absent while unknown.}
+        state: {type: string, description: 'Latest client state, for display only.'}
+        progress: {type: number, minimum: 0, maximum: 1}
+        ratio: {type: number, minimum: 0}
+        seedingSeconds: {type: integer, format: int64, minimum: 0}
+        seeds: {type: integer, format: int64}
+        peers: {type: integer, format: int64}
+        observedAt: {type: string, format: date-time}
+        obligation:
+          $ref: '#/components/schemas/SeedObligation'
+        obligationMet: {type: boolean}
+        remainingRatio: {type: number, minimum: 0, description: Ratio still to upload before the obligation is met.}
+        remainingSeconds: {type: integer, format: int64, minimum: 0, description: Seeding seconds still required.}
+        noProgressSeconds: {type: integer, format: int64, minimum: 0, description: Seconds without progress while downloading (DLD-051).}
+        stallAfterSeconds: {type: integer, format: int64, minimum: 0, description: No-progress threshold at which the download fails.}
+        removal:
+          type: string
+          enum: [remove, remove_data]
+          description: The removal decided by the seeding manager or the failure handler.
+        dataDeleted: {type: boolean, description: Whether the removal deleted payload data.}
+    SeedObligation:
+      type: object
+      description: Seed obligation captured at grab (DLD-011, DLD-099). Zero means the component does not apply.
+      required: [mode, minRatio, minSeconds, source]
+      properties:
+        mode: {$ref: '#/components/schemas/SeedObligationMode'}
+        minRatio: {type: number, format: double, minimum: 0}
+        minSeconds: {type: integer, format: int64, minimum: 0}
+        source: {type: string, enum: [indexer, default]}
+    SeedObligationMode:
+      type: string
+      enum: [ratio_or_time, ratio_and_time, time_only]
     Job:
       type: object
       required: [id, type, state, createdAt, createdBy, target, progress, startedAt, finishedAt]
@@ -4570,6 +4616,7 @@ components:
         configured: {type: boolean}
         url: {type: string}
         mode: {$ref: '#/components/schemas/TorrentClientMode'}
+        seeding: {$ref: '#/components/schemas/TorrentSeedingSettings'}
     TorrentClientInput:
       type: object
       additionalProperties: false
@@ -4579,6 +4626,30 @@ components:
         mode: {$ref: '#/components/schemas/TorrentClientMode'}
         username: {type: string, maxLength: 512, writeOnly: true}
         secret: {type: string, minLength: 1, maxLength: 2048, writeOnly: true}
+        seeding:
+          $ref: '#/components/schemas/TorrentSeedingSettings'
+          description: Omit to keep the current seeding settings, or the defaults for a new client.
+    TorrentSeedingSettings:
+      type: object
+      additionalProperties: false
+      description: >-
+        Seeding and failure settings for the torrent client (05-downloads
+        DLD-058, DLD-059, DLD-098 to DLD-100, DLD-105).
+      required: [removal, removeLinkedData, seedMode, seedRatio, seedSeconds, stallPublicSeconds, stallPrivateSeconds, seedPollSeconds]
+      properties:
+        removal:
+          type: string
+          enum: [remove, remove_data]
+          description: What happens to a torrent once its seed goal is met.
+        removeLinkedData:
+          type: boolean
+          description: Also delete payload data that a library file shares by hardlink. Off by default.
+        seedMode: {$ref: '#/components/schemas/SeedObligationMode'}
+        seedRatio: {type: number, format: double, minimum: 0, maximum: 100, description: Default minimum ratio when the indexer advertises none.}
+        seedSeconds: {type: integer, format: int64, minimum: 0, maximum: 31536000, description: Default minimum seeding seconds when the indexer advertises none.}
+        stallPublicSeconds: {type: integer, format: int64, minimum: 60, maximum: 2592000, description: No-progress time that fails a public torrent.}
+        stallPrivateSeconds: {type: integer, format: int64, minimum: 60, maximum: 2592000, description: No-progress time that fails a private torrent or one whose privacy is unknown.}
+        seedPollSeconds: {type: integer, format: int64, minimum: 1, maximum: 86400, description: How often a seeding torrent is evaluated.}
     TorrentClientTest:
       type: object
       additionalProperties: false

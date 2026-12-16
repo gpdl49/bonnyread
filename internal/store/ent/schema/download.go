@@ -4,6 +4,8 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 type Download struct{ ent.Schema }
@@ -25,9 +27,30 @@ func (Download) Fields() []ent.Field {
 		field.String("sha256").Optional(),
 		field.Int64("size_bytes").NonNegative().Optional(),
 		field.Int64("version").Positive().Default(1),
+		// Torrent lifecycle (05-downloads §6, §8, §13, §14). Retention is the
+		// payload's state in the client, orthogonal to phase (DLD-045).
+		field.Enum("retention").Values("none", "active", "seeding", "removed", "vanished").Default("none"),
+		// torrent_target identifies the torrent client that owns the payload.
+		field.String("torrent_target").Optional(),
+		field.JSON("seed_obligation", &model.SeedObligation{}).Optional(),
+		// private is unknown (null) until the indexer or client reports it;
+		// once true it never reverts (DLD-012).
+		field.Bool("private").Optional().Nillable(),
+		field.JSON("torrent_observation", &model.TorrentObservation{}).Optional(),
+		field.Time("observed_at").Optional().Nillable(),
+		field.Int64("no_progress_seconds").NonNegative().Default(0),
+		field.Int64("progress_mark_bytes").NonNegative().Default(0),
+		// removal is the pending client disposition decided by the seeding
+		// manager or the failure handler.
+		field.Enum("removal").Values("remove", "remove_data").Optional().Nillable(),
+		field.Bool("data_deleted").Default(false),
+		// retention_detail is a typed code for the last retention change, for
+		// example a removal demoted because a library hardlink shares the data.
+		field.String("retention_detail").Optional(),
+		field.Time("failed_at").Optional().Nillable(),
 	}
 }
 
 func (Download) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("movie_id", "release_id").Unique()}
+	return []ent.Index{index.Fields("movie_id", "release_id").Unique(), index.Fields("retention")}
 }

@@ -2,6 +2,7 @@ package qbittorrent_test
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -65,7 +66,7 @@ func TestWebAPI(t *testing.T) {
 			if space, err := client.FreeSpace(ctx); err != nil || space.Available == nil || *space.Available != 987654321 || space.DefaultSavePath != root {
 				t.Fatalf("space = %+v (%v)", space, err)
 			}
-			if err := client.Remove(ctx, qbtest.Hash); err != nil {
+			if err := client.Remove(ctx, qbtest.Hash, false); err != nil {
 				t.Fatal(err)
 			}
 			if logins, adds, deletes := fake.Counts(); adds != 3 || deletes != 1 ||
@@ -89,5 +90,65 @@ func TestAuthenticationFailureDoesNotEchoCredentials(t *testing.T) {
 	if _, err := client.Version(t.Context()); !errors.Is(err, qbittorrent.ErrAuth) ||
 		strings.Contains(err.Error(), config.Secret) || strings.Contains(err.Error(), fake.Secret) {
 		t.Fatalf("unsafe authentication error: %v", err)
+	}
+}
+
+func TestSeedingFieldsAndDataRemoval(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	fake := qbtest.New(root, qbittorrent.Bearer)
+	defer fake.Close()
+	client, err := qbittorrent.New(fake.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.CloseIdleConnections()
+	private := true
+	fake.SetPrivate(&private)
+	save := filepath.Join(root, qbittorrent.Category, "marker")
+	if err := client.Add(ctx, qbittorrent.AddRequest{URL: "magnet:?xt=urn:btih:" + qbtest.Hash, Category: qbittorrent.Category, SavePath: save}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(save, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(save, "movie.mp4"), []byte("payload"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fake.SetState("uploading", 1, 0)
+	fake.SetSeeding(1.25, 3600)
+	fake.SetDownloaded(1 << 20)
+	items, err := client.List(ctx, qbittorrent.Category, qbtest.Hash)
+	if err != nil || len(items) != 1 {
+		t.Fatal(err)
+	}
+	got := items[0]
+	if got.Private == nil || !*got.Private || got.Ratio != 1.25 || got.SeedingTime != 3600 || got.Downloaded != 1<<20 {
+		t.Fatalf("seeding fields = %+v", got)
+	}
+	for state, want := range map[string]struct {
+		active  bool
+		problem string
+	}{
+		"downloading": {true, ""}, "stalledDL": {true, ""}, "metaDL": {true, ""}, "forcedDL": {true, ""},
+		"pausedDL": {false, ""}, "stoppedDL": {false, ""}, "queuedDL": {false, ""}, "checkingDL": {false, ""},
+		"error": {false, "torrent_error"}, "missingFiles": {false, "missing_files"},
+	} {
+		torrent := qbittorrent.Torrent{State: state}
+		if torrent.Active() != want.active || torrent.Problem() != want.problem {
+			t.Errorf("%s: active=%v problem=%q", state, torrent.Active(), torrent.Problem())
+		}
+	}
+	if err := client.Remove(ctx, qbtest.Hash, true); err != nil {
+		t.Fatal(err)
+	}
+	if fake.Present() || fake.DataDeletes() != 1 {
+		t.Fatal("data removal did not reach the client")
+	}
+	if _, err := os.Stat(filepath.Join(save, "movie.mp4")); !os.IsNotExist(err) {
+		t.Fatalf("payload still exists: %v", err)
+	}
+	if err := client.Remove(ctx, "not-a-hash", true); !errors.Is(err, qbittorrent.ErrConfig) {
+		t.Fatalf("invalid hash = %v", err)
 	}
 }
