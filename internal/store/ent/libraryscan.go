@@ -40,6 +40,8 @@ type LibraryScan struct {
 	Watch bool `json:"watch,omitempty"`
 	// IntervalS holds the value of the "interval_s" field.
 	IntervalS int64 `json:"interval_s,omitempty"`
+	// LightIntervalS holds the value of the "light_interval_s" field.
+	LightIntervalS int64 `json:"light_interval_s,omitempty"`
 	// Version holds the value of the "version" field.
 	Version      int64 `json:"version,omitempty"`
 	selectValues sql.SelectValues
@@ -54,7 +56,7 @@ func (*LibraryScan) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case libraryscan.FieldWatch:
 			values[i] = new(sql.NullBool)
-		case libraryscan.FieldQueuedAtMs, libraryscan.FieldStartedAtMs, libraryscan.FieldFinishedAtMs, libraryscan.FieldLastFullAtMs, libraryscan.FieldIntervalS, libraryscan.FieldVersion:
+		case libraryscan.FieldQueuedAtMs, libraryscan.FieldStartedAtMs, libraryscan.FieldFinishedAtMs, libraryscan.FieldLastFullAtMs, libraryscan.FieldIntervalS, libraryscan.FieldLightIntervalS, libraryscan.FieldVersion:
 			values[i] = new(sql.NullInt64)
 		case libraryscan.FieldID, libraryscan.FieldStatus, libraryscan.FieldMode, libraryscan.FieldTrigger, libraryscan.FieldError:
 			values[i] = new(sql.NullString)
@@ -151,6 +153,12 @@ func (_m *LibraryScan) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.IntervalS = value.Int64
 			}
+		case libraryscan.FieldLightIntervalS:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field light_interval_s", values[i])
+			} else if value.Valid {
+				_m.LightIntervalS = value.Int64
+			}
 		case libraryscan.FieldVersion:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field version", values[i])
@@ -233,6 +241,9 @@ func (_m *LibraryScan) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("interval_s=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IntervalS))
+	builder.WriteString(", ")
+	builder.WriteString("light_interval_s=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LightIntervalS))
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))

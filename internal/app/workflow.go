@@ -53,6 +53,8 @@ func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error 
 		return work.download(ctx)
 	case "import":
 		return work.importFile(ctx)
+	case "seed":
+		return work.seed(ctx)
 	case "reindex":
 		return work.reindex(ctx)
 	default:
@@ -286,7 +288,19 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			// a configuration gap, not a bad release.
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed &&
 				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" && observation.Detail != "torrent_fetch_unavailable" {
-				if err := blocklistDownload(ctx, tx, row, observation.Detail, work.job.Args.TorrentTarget != ""); err != nil {
+				var failed error
+				if work.job.Args.TorrentTarget != "" {
+					failed = work.torrentFailed(ctx, tx, row, observation.Detail)
+				} else {
+					failed = blocklistDownload(ctx, tx, row, observation.Detail)
+				}
+				if failed != nil {
+					return failed
+				}
+			}
+			// A failed grab promotes the slot's best fallback hold now (EVL-079).
+			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed {
+				if err := work.app.promoteFallback(ctx, tx, row.MovieID, time.Now()); err != nil {
 					return err
 				}
 			}
@@ -398,6 +412,11 @@ func (work attempt) importFile(ctx context.Context) error {
 		if err := notifyImport(ctx, tx, row, work.job.Args.Requester, root.ID); err != nil {
 			return err
 		}
+		if work.job.Args.TorrentTarget != "" {
+			if err := work.startSeeding(ctx, tx, row); err != nil {
+				return err
+			}
+		}
 		return publishFiles(ctx, tx, row.MovieID)
 	})
 }
@@ -421,6 +440,7 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, effec
 		}
 	}
 	effect.RootPath, effect.RootMarker = root.Path, root.Marker
+	work.app.SuppressWatch(root.ID, effect.Destination)
 	return work.app.files.Commit(ctx, effect)
 }
 
@@ -488,7 +508,9 @@ func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int
 	case existing.MovieID != movieID:
 		return errors.New("catalog path belongs to another movie")
 	case existing.SizeBytes != size:
-		return existing.Update().SetSizeBytes(size).Exec(ctx)
+		// A new file at a known path: drop the quality a rescan derived for
+		// the old one, so evaluation parses the new name again.
+		return existing.Update().SetSizeBytes(size).SetQuality("").Exec(ctx)
 	default:
 		return nil
 	}

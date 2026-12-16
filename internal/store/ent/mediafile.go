@@ -37,7 +37,9 @@ type MediaFile struct {
 	// MissingSinceMs holds the value of the "missing_since_ms" field.
 	MissingSinceMs *int64 `json:"missing_since_ms,omitempty"`
 	// MtimeNs holds the value of the "mtime_ns" field.
-	MtimeNs      int64 `json:"mtime_ns,omitempty"`
+	MtimeNs int64 `json:"mtime_ns,omitempty"`
+	// Quality holds the value of the "quality" field.
+	Quality      string `json:"quality,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -48,7 +50,7 @@ func (*MediaFile) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case mediafile.FieldID, mediafile.FieldMovieID, mediafile.FieldSizeBytes, mediafile.FieldMissingSinceMs, mediafile.FieldMtimeNs:
 			values[i] = new(sql.NullInt64)
-		case mediafile.FieldPath, mediafile.FieldRootID, mediafile.FieldCandidateID, mediafile.FieldFileKey, mediafile.FieldTransfer, mediafile.FieldSource, mediafile.FieldState:
+		case mediafile.FieldPath, mediafile.FieldRootID, mediafile.FieldCandidateID, mediafile.FieldFileKey, mediafile.FieldTransfer, mediafile.FieldSource, mediafile.FieldState, mediafile.FieldQuality:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -138,6 +140,12 @@ func (_m *MediaFile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.MtimeNs = value.Int64
 			}
+		case mediafile.FieldQuality:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field quality", values[i])
+			} else if value.Valid {
+				_m.Quality = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -208,6 +216,9 @@ func (_m *MediaFile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("mtime_ns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MtimeNs))
+	builder.WriteString(", ")
+	builder.WriteString("quality=")
+	builder.WriteString(_m.Quality)
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -111,7 +111,9 @@ func (m *matcher) attributes(input []rune, attrs *Attributes) {
 		attrs.Source, attrs.Modifier = "bluray", "brdisk"
 	case m.find(rawHD, input) != nil:
 		attrs.Source, attrs.Modifier = "hdtv", "rawhd"
-	case m.find(remux, input) != nil && attrs.Source != "webdl" && attrs.Source != "webrip":
+	case m.find(remux, input) != nil && attrs.Source != "webdl" && attrs.Source != "webrip" && attrs.Source != "dvd":
+		// Radarr's QualityParser returns DVD for a DVD source before any
+		// remux handling, so "DVD REMUX" stays DVD (QualityParser.cs).
 		attrs.Source, attrs.Modifier = "bluray", "remux"
 	}
 	if attrs.Resolution == 0 {

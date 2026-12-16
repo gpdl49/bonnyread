@@ -3491,6 +3491,52 @@ components:
         version: {type: integer, format: int64, minimum: 1}
         clientId: {type: string}
         heldClientId: {type: string}
+        torrent:
+          $ref: '#/components/schemas/DownloadTorrent'
+    DownloadTorrent:
+      type: object
+      description: >-
+        Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present
+        for torrent downloads only.
+      required: [retention, dataDeleted, noProgressSeconds]
+      properties:
+        retention:
+          type: string
+          enum: [none, active, seeding, removed, vanished]
+          description: What is happening to the payload in the client, orthogonal to phase.
+        retentionDetail: {type: string, description: 'Stable code for the last retention change, for example data_kept_library_hardlink.'}
+        private: {type: boolean, description: Whether the tracker is private. Absent while unknown.}
+        state: {type: string, description: 'Latest client state, for display only.'}
+        progress: {type: number, minimum: 0, maximum: 1}
+        ratio: {type: number, minimum: 0}
+        seedingSeconds: {type: integer, format: int64, minimum: 0}
+        seeds: {type: integer, format: int64}
+        peers: {type: integer, format: int64}
+        observedAt: {type: string, format: date-time}
+        obligation:
+          $ref: '#/components/schemas/SeedObligation'
+        obligationMet: {type: boolean}
+        remainingRatio: {type: number, minimum: 0, description: Ratio still to upload before the obligation is met.}
+        remainingSeconds: {type: integer, format: int64, minimum: 0, description: Seeding seconds still required.}
+        noProgressSeconds: {type: integer, format: int64, minimum: 0, description: Seconds without progress while downloading (DLD-051).}
+        stallAfterSeconds: {type: integer, format: int64, minimum: 0, description: No-progress threshold at which the download fails.}
+        removal:
+          type: string
+          enum: [remove, remove_data]
+          description: The removal decided by the seeding manager or the failure handler.
+        dataDeleted: {type: boolean, description: Whether the removal deleted payload data.}
+    SeedObligation:
+      type: object
+      description: Seed obligation captured at grab (DLD-011, DLD-099). Zero means the component does not apply.
+      required: [mode, minRatio, minSeconds, source]
+      properties:
+        mode: {$ref: '#/components/schemas/SeedObligationMode'}
+        minRatio: {type: number, format: double, minimum: 0}
+        minSeconds: {type: integer, format: int64, minimum: 0}
+        source: {type: string, enum: [indexer, default]}
+    SeedObligationMode:
+      type: string
+      enum: [ratio_or_time, ratio_and_time, time_only]
     Job:
       type: object
       required: [id, type, state, createdAt, createdBy, target, progress, startedAt, finishedAt]
@@ -3942,9 +3988,11 @@ components:
       properties:
         path: {type: string, minLength: 1, maxLength: 4096}
         defaultNamingSchemeId: {type: [string, 'null'], minLength: 1, maxLength: 64}
+        scan:
+          $ref: '#/components/schemas/RootFolderScanSettingsInput'
     RootFolderResource:
       type: object
-      required: [id, path, kind, marker, slotDefinitionId, readOnly, defaultImport, addDefaults, importOptions, defaultNamingSchemeId, version, issues]
+      required: [id, path, kind, marker, slotDefinitionId, readOnly, defaultImport, addDefaults, importOptions, defaultNamingSchemeId, scan, version, issues]
       properties:
         id: {type: string}
         path: {type: string}
@@ -3972,6 +4020,8 @@ components:
         defaultNamingSchemeId:
           type: [string, 'null']
           description: Null selects the built-in movie naming scheme.
+        scan:
+          $ref: '#/components/schemas/RootFolderScanSettings'
         version: {type: integer, minimum: 1}
         freeBytes:
           type: integer
@@ -3982,6 +4032,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RootFolderIssue'
+    RootFolderScanSettings:
+      type: object
+      description: >-
+        Scan schedule and watcher of the root (06-import.md IMP-081, IMP-082).
+        Periodic scans run whether or not the watcher is enabled.
+      required: [watch, fullIntervalSeconds, lightIntervalSeconds]
+      properties:
+        watch:
+          type: boolean
+          description: Run a filesystem watcher that queues targeted scans of changed folders.
+        fullIntervalSeconds:
+          type: integer
+          minimum: 3600
+          maximum: 2592000
+          description: Time between full scans of the root.
+        lightIntervalSeconds:
+          type: integer
+          minimum: 300
+          maximum: 2592000
+          description: Time between light (size and mtime only) passes; at most fullIntervalSeconds.
+    RootFolderScanSettingsInput:
+      type: object
+      additionalProperties: false
+      description: Omitted fields keep their current value. The light interval must not exceed the full interval.
+      properties:
+        watch: {type: boolean}
+        fullIntervalSeconds: {type: integer, minimum: 3600, maximum: 2592000}
+        lightIntervalSeconds: {type: integer, minimum: 300, maximum: 2592000}
     RootFolderIssue:
       type: object
       required: [code, reason]
@@ -4143,8 +4221,11 @@ components:
       properties:
         type:
           type: string
-          enum: [library.scan_completed, library.unmapped_found, file.moved, file.deleted]
-          x-enum-varnames: [ScanCompletedEvent, UnmappedFoundEvent, FileMovedEvent, FileDeletedEvent]
+          enum: [library.scan_completed, library.unmapped_found, file.moved, file.deleted, slot.moved]
+          x-enum-varnames: [ScanCompletedEvent, UnmappedFoundEvent, FileMovedEvent, FileDeletedEvent, SlotMovedEvent]
+          description: >-
+            slot.moved reports that a rescan followed an adopted movie's file to
+            another folder of its root and moved the slot path (from, to).
         rootId: {type: string}
         mode:
           $ref: '#/components/schemas/LibraryScanMode'
@@ -4535,6 +4616,7 @@ components:
         configured: {type: boolean}
         url: {type: string}
         mode: {$ref: '#/components/schemas/TorrentClientMode'}
+        seeding: {$ref: '#/components/schemas/TorrentSeedingSettings'}
     TorrentClientInput:
       type: object
       additionalProperties: false
@@ -4544,6 +4626,30 @@ components:
         mode: {$ref: '#/components/schemas/TorrentClientMode'}
         username: {type: string, maxLength: 512, writeOnly: true}
         secret: {type: string, minLength: 1, maxLength: 2048, writeOnly: true}
+        seeding:
+          $ref: '#/components/schemas/TorrentSeedingSettings'
+          description: Omit to keep the current seeding settings, or the defaults for a new client.
+    TorrentSeedingSettings:
+      type: object
+      additionalProperties: false
+      description: >-
+        Seeding and failure settings for the torrent client (05-downloads
+        DLD-058, DLD-059, DLD-098 to DLD-100, DLD-105).
+      required: [removal, removeLinkedData, seedMode, seedRatio, seedSeconds, stallPublicSeconds, stallPrivateSeconds, seedPollSeconds]
+      properties:
+        removal:
+          type: string
+          enum: [remove, remove_data]
+          description: What happens to a torrent once its seed goal is met.
+        removeLinkedData:
+          type: boolean
+          description: Also delete payload data that a library file shares by hardlink. Off by default.
+        seedMode: {$ref: '#/components/schemas/SeedObligationMode'}
+        seedRatio: {type: number, format: double, minimum: 0, maximum: 100, description: Default minimum ratio when the indexer advertises none.}
+        seedSeconds: {type: integer, format: int64, minimum: 0, maximum: 31536000, description: Default minimum seeding seconds when the indexer advertises none.}
+        stallPublicSeconds: {type: integer, format: int64, minimum: 60, maximum: 2592000, description: No-progress time that fails a public torrent.}
+        stallPrivateSeconds: {type: integer, format: int64, minimum: 60, maximum: 2592000, description: No-progress time that fails a private torrent or one whose privacy is unknown.}
+        seedPollSeconds: {type: integer, format: int64, minimum: 1, maximum: 86400, description: How often a seeding torrent is evaluated.}
     TorrentClientTest:
       type: object
       additionalProperties: false
@@ -5152,23 +5258,42 @@ components:
           type: array
           items: {type: string}
     NotificationImportData:
-      allOf:
-        - $ref: '#/components/schemas/NotificationDownloadData'
-        - type: object
-          required: [file, source, sourcePath, transferMethod]
+      type: object
+      description: >-
+        A download import carries the download fields. A file a library scan
+        linked in place (06-import.md IMP-079 item 3) has fromScan true,
+        source rescan, transferMethod in_place and no download.
+      required: [targets, file, source, sourcePath, transferMethod]
+      properties:
+        downloadId: {type: string, format: uuid}
+        releaseTitle: {type: string}
+        reason: {type: string}
+        targets:
+          type: array
+          items:
+            type: object
+            required: [itemId, slot]
+            properties:
+              itemId: {type: string}
+              slot: {type: string}
+        actions:
+          type: array
+          items: {type: string}
+        file:
+          type: object
+          required: [id, rootId, path, sizeBytes]
           properties:
-            file:
-              type: object
-              required: [id, rootId, path, sizeBytes]
-              properties:
-                id: {type: string}
-                rootId: {type: string}
-                path: {type: string}
-                sizeBytes: {type: integer}
-            source: {type: string}
-            sourcePath: {type: string}
-            inode: {type: string}
-            transferMethod: {type: string}
+            id: {type: string}
+            rootId: {type: string}
+            path: {type: string}
+            sizeBytes: {type: integer}
+        source: {type: string, description: "download for an imported download, rescan for a file a library scan linked in place. Receivers must tolerate other values."}
+        sourcePath: {type: string}
+        inode: {type: string}
+        transferMethod: {type: string}
+        fromScan:
+          type: boolean
+          description: True when a library scan found and linked the file.
     NotificationHealthData:
       type: object
       required: [id, type, checkId, code, severity, subject]

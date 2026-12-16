@@ -21,6 +21,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
 
 var ErrStaleClaim = errors.New("stale River job claim")
@@ -89,6 +90,7 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 	store.Queue, err = river.NewClient(driver, &river.Config{
 		Workers:                     workers,
 		Queues:                      queues,
+		Middleware:                  telemetry.RiverMiddleware(),
 		JobTimeout:                  30 * time.Second,
 		RescueStuckJobsAfter:        45 * time.Second,
 		FetchPollInterval:           500 * time.Millisecond,
@@ -250,11 +252,19 @@ func (tx *Tx) Publish(ctx context.Context, topic, kind string, payload any) erro
 	}
 	create := tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body)
 	if tx.onPublish == nil {
-		return create.Exec(ctx)
+		err = create.Exec(ctx)
+	} else {
+		var row *ent.Event
+		row, err = create.Save(ctx)
+		if err == nil {
+			err = tx.onPublish(ctx, tx, row)
+		}
 	}
-	row, err := create.Save(ctx)
 	if err != nil {
 		return err
 	}
-	return tx.onPublish(ctx, tx, row)
+	if tx.postgres && topic == "root_folders" {
+		_, err = tx.SQL.ExecContext(ctx, "SELECT pg_notify($1, current_schema())", WatchRootsChannel)
+	}
+	return err
 }

@@ -23,8 +23,24 @@ type TorrentClient struct {
 	// Username holds the value of the "username" field.
 	Username string `json:"-"`
 	// Secret holds the value of the "secret" field.
-	Secret       string `json:"-"`
-	selectValues sql.SelectValues
+	Secret string `json:"-"`
+	// Removal holds the value of the "removal" field.
+	Removal torrentclient.Removal `json:"removal,omitempty"`
+	// RemoveLinkedData holds the value of the "remove_linked_data" field.
+	RemoveLinkedData bool `json:"remove_linked_data,omitempty"`
+	// SeedMode holds the value of the "seed_mode" field.
+	SeedMode torrentclient.SeedMode `json:"seed_mode,omitempty"`
+	// SeedRatio holds the value of the "seed_ratio" field.
+	SeedRatio float64 `json:"seed_ratio,omitempty"`
+	// SeedSeconds holds the value of the "seed_seconds" field.
+	SeedSeconds int64 `json:"seed_seconds,omitempty"`
+	// StallPublicSeconds holds the value of the "stall_public_seconds" field.
+	StallPublicSeconds int64 `json:"stall_public_seconds,omitempty"`
+	// StallPrivateSeconds holds the value of the "stall_private_seconds" field.
+	StallPrivateSeconds int64 `json:"stall_private_seconds,omitempty"`
+	// SeedPollSeconds holds the value of the "seed_poll_seconds" field.
+	SeedPollSeconds int64 `json:"seed_poll_seconds,omitempty"`
+	selectValues    sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -32,7 +48,13 @@ func (*TorrentClient) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case torrentclient.FieldID, torrentclient.FieldURL, torrentclient.FieldMode, torrentclient.FieldUsername, torrentclient.FieldSecret:
+		case torrentclient.FieldRemoveLinkedData:
+			values[i] = new(sql.NullBool)
+		case torrentclient.FieldSeedRatio:
+			values[i] = new(sql.NullFloat64)
+		case torrentclient.FieldSeedSeconds, torrentclient.FieldStallPublicSeconds, torrentclient.FieldStallPrivateSeconds, torrentclient.FieldSeedPollSeconds:
+			values[i] = new(sql.NullInt64)
+		case torrentclient.FieldID, torrentclient.FieldURL, torrentclient.FieldMode, torrentclient.FieldUsername, torrentclient.FieldSecret, torrentclient.FieldRemoval, torrentclient.FieldSeedMode:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -79,6 +101,54 @@ func (_m *TorrentClient) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Secret = value.String
 			}
+		case torrentclient.FieldRemoval:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field removal", values[i])
+			} else if value.Valid {
+				_m.Removal = torrentclient.Removal(value.String)
+			}
+		case torrentclient.FieldRemoveLinkedData:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field remove_linked_data", values[i])
+			} else if value.Valid {
+				_m.RemoveLinkedData = value.Bool
+			}
+		case torrentclient.FieldSeedMode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field seed_mode", values[i])
+			} else if value.Valid {
+				_m.SeedMode = torrentclient.SeedMode(value.String)
+			}
+		case torrentclient.FieldSeedRatio:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field seed_ratio", values[i])
+			} else if value.Valid {
+				_m.SeedRatio = value.Float64
+			}
+		case torrentclient.FieldSeedSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field seed_seconds", values[i])
+			} else if value.Valid {
+				_m.SeedSeconds = value.Int64
+			}
+		case torrentclient.FieldStallPublicSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field stall_public_seconds", values[i])
+			} else if value.Valid {
+				_m.StallPublicSeconds = value.Int64
+			}
+		case torrentclient.FieldStallPrivateSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field stall_private_seconds", values[i])
+			} else if value.Valid {
+				_m.StallPrivateSeconds = value.Int64
+			}
+		case torrentclient.FieldSeedPollSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field seed_poll_seconds", values[i])
+			} else if value.Valid {
+				_m.SeedPollSeconds = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -124,6 +194,30 @@ func (_m *TorrentClient) String() string {
 	builder.WriteString("username=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("secret=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("removal=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Removal))
+	builder.WriteString(", ")
+	builder.WriteString("remove_linked_data=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RemoveLinkedData))
+	builder.WriteString(", ")
+	builder.WriteString("seed_mode=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SeedMode))
+	builder.WriteString(", ")
+	builder.WriteString("seed_ratio=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SeedRatio))
+	builder.WriteString(", ")
+	builder.WriteString("seed_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SeedSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("stall_public_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StallPublicSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("stall_private_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StallPrivateSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("seed_poll_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SeedPollSeconds))
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -83,6 +83,153 @@ func (_u *TorrentClientUpdate) SetNillableSecret(v *string) *TorrentClientUpdate
 	return _u
 }
 
+// SetRemoval sets the "removal" field.
+func (_u *TorrentClientUpdate) SetRemoval(v torrentclient.Removal) *TorrentClientUpdate {
+	_u.mutation.SetRemoval(v)
+	return _u
+}
+
+// SetNillableRemoval sets the "removal" field if the given value is not nil.
+func (_u *TorrentClientUpdate) SetNillableRemoval(v *torrentclient.Removal) *TorrentClientUpdate {
+	if v != nil {
+		_u.SetRemoval(*v)
+	}
+	return _u
+}
+
+// SetRemoveLinkedData sets the "remove_linked_data" field.
+func (_u *TorrentClientUpdate) SetRemoveLinkedData(v bool) *TorrentClientUpdate {
+	_u.mutation.SetRemoveLinkedData(v)
+	return _u
+}
+
+// SetNillableRemoveLinkedData sets the "remove_linked_data" field if the given value is not nil.
+func (_u *TorrentClientUpdate) SetNillableRemoveLinkedData(v *bool) *TorrentClientUpdate {
+	if v != nil {
+		_u.SetRemoveLinkedData(*v)
+	}
+	return _u
+}
+
+// SetSeedMode sets the "seed_mode" field.
+func (_u *TorrentClientUpdate) SetSeedMode(v torrentclient.SeedMode) *TorrentClientUpdate {
+	_u.mutation.SetSeedMode(v)
+	return _u
+}
+
+// SetNillableSeedMode sets the "seed_mode" field if the given value is not nil.
+func (_u *TorrentClientUpdate) SetNillableSeedMode(v *torrentclient.SeedMode) *TorrentClientUpdate {
+	if v != nil {
+		_u.SetSeedMode(*v)
+	}
+	return _u
+}
+
+// SetSeedRatio sets the "seed_ratio" field.
+func (_u *TorrentClientUpdate) SetSeedRatio(v float64) *TorrentClientUpdate {
+	_u.mutation.ResetSeedRatio()
+	_u.mutation.SetSeedRatio(v)
+	return _u
+}
+
+// SetNillableSeedRatio sets the "seed_ratio" field if the given value is not nil.
+func (_u *TorrentClientUpdate) SetNillableSeedRatio(v *float64) *TorrentClientUpdate {
+	if v != nil {
+		_u.SetSeedRatio(*v)
+	}
+	return _u
+}
+
+// AddSeedRatio adds value to the "seed_ratio" field.
+func (_u *TorrentClientUpdate) AddSeedRatio(v float64) *TorrentClientUpdate {
+	_u.mutation.AddSeedRatio(v)
+	return _u
+}
+
+// SetSeedSeconds sets the "seed_seconds" field.
+func (_u *TorrentClientUpdate) SetSeedSeconds(v int64) *TorrentClientUpdate {
+	_u.mutation.ResetSeedSeconds()
+	_u.mutation.SetSeedSeconds(v)
+	return _u
+}
+
+// SetNillableSeedSeconds sets the "seed_seconds" field if the given value is not nil.
+func (_u *TorrentClientUpdate) SetNillableSeedSeconds(v *int64) *TorrentClientUpdate {
+	if v != nil {
+		_u.SetSeedSeconds(*v)
+	}
+	return _u
+}
+
+// AddSeedSeconds adds value to the "seed_seconds" field.
+func (_u *TorrentClientUpdate) AddSeedSeconds(v int64) *TorrentClientUpdate {
+	_u.mutation.AddSeedSeconds(v)
+	return _u
+}
+
+// SetStallPublicSeconds sets the "stall_public_seconds" field.
+func (_u *TorrentClientUpdate) SetStallPublicSeconds(v int64) *TorrentClientUpdate {
+	_u.mutation.ResetStallPublicSeconds()
+	_u.mutation.SetStallPublicSeconds(v)
+	return _u
+}
+
+// SetNillableStallPublicSeconds sets the "stall_public_seconds" field if the given value is not nil.
+func (_u *TorrentClientUpdate) SetNillableStallPublicSeconds(v *int64) *TorrentClientUpdate {
+	if v != nil {
+		_u.SetStallPublicSeconds(*v)
+	}
+	return _u
+}
+
+// AddStallPublicSeconds adds value to the "stall_public_seconds" field.
+func (_u *TorrentClientUpdate) AddStallPublicSeconds(v int64) *TorrentClientUpdate {
+	_u.mutation.AddStallPublicSeconds(v)
+	return _u
+}
+
+// SetStallPrivateSeconds sets the "stall_private_seconds" field.
+func (_u *TorrentClientUpdate) SetStallPrivateSeconds(v int64) *TorrentClientUpdate {
+	_u.mutation.ResetStallPrivateSeconds()
+	_u.mutation.SetStallPrivateSeconds(v)
+	return _u
+}
+
+// SetNillableStallPrivateSeconds sets the "stall_private_seconds" field if the given value is not nil.
+func (_u *TorrentClientUpdate) SetNillableStallPrivateSeconds(v *int64) *TorrentClientUpdate {
+	if v != nil {
+		_u.SetStallPrivateSeconds(*v)
+	}
+	return _u
+}
+
+// AddStallPrivateSeconds adds value to the "stall_private_seconds" field.
+func (_u *TorrentClientUpdate) AddStallPrivateSeconds(v int64) *TorrentClientUpdate {
+	_u.mutation.AddStallPrivateSeconds(v)
+	return _u
+}
+
+// SetSeedPollSeconds sets the "seed_poll_seconds" field.
+func (_u *TorrentClientUpdate) SetSeedPollSeconds(v int64) *TorrentClientUpdate {
+	_u.mutation.ResetSeedPollSeconds()
+	_u.mutation.SetSeedPollSeconds(v)
+	return _u
+}
+
+// SetNillableSeedPollSeconds sets the "seed_poll_seconds" field if the given value is not nil.
+func (_u *TorrentClientUpdate) SetNillableSeedPollSeconds(v *int64) *TorrentClientUpdate {
+	if v != nil {
+		_u.SetSeedPollSeconds(*v)
+	}
+	return _u
+}
+
+// AddSeedPollSeconds adds value to the "seed_poll_seconds" field.
+func (_u *TorrentClientUpdate) AddSeedPollSeconds(v int64) *TorrentClientUpdate {
+	_u.mutation.AddSeedPollSeconds(v)
+	return _u
+}
+
 // Mutation returns the TorrentClientMutation object of the builder.
 func (_u *TorrentClientUpdate) Mutation() *TorrentClientMutation {
 	return _u.mutation
@@ -127,6 +274,16 @@ func (_u *TorrentClientUpdate) check() error {
 			return &ValidationError{Name: "mode", err: fmt.Errorf(`ent: validator failed for field "TorrentClient.mode": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Removal(); ok {
+		if err := torrentclient.RemovalValidator(v); err != nil {
+			return &ValidationError{Name: "removal", err: fmt.Errorf(`ent: validator failed for field "TorrentClient.removal": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SeedMode(); ok {
+		if err := torrentclient.SeedModeValidator(v); err != nil {
+			return &ValidationError{Name: "seed_mode", err: fmt.Errorf(`ent: validator failed for field "TorrentClient.seed_mode": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -153,6 +310,45 @@ func (_u *TorrentClientUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.Secret(); ok {
 		_spec.SetField(torrentclient.FieldSecret, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Removal(); ok {
+		_spec.SetField(torrentclient.FieldRemoval, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.RemoveLinkedData(); ok {
+		_spec.SetField(torrentclient.FieldRemoveLinkedData, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.SeedMode(); ok {
+		_spec.SetField(torrentclient.FieldSeedMode, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.SeedRatio(); ok {
+		_spec.SetField(torrentclient.FieldSeedRatio, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedSeedRatio(); ok {
+		_spec.AddField(torrentclient.FieldSeedRatio, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.SeedSeconds(); ok {
+		_spec.SetField(torrentclient.FieldSeedSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSeedSeconds(); ok {
+		_spec.AddField(torrentclient.FieldSeedSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.StallPublicSeconds(); ok {
+		_spec.SetField(torrentclient.FieldStallPublicSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStallPublicSeconds(); ok {
+		_spec.AddField(torrentclient.FieldStallPublicSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.StallPrivateSeconds(); ok {
+		_spec.SetField(torrentclient.FieldStallPrivateSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStallPrivateSeconds(); ok {
+		_spec.AddField(torrentclient.FieldStallPrivateSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SeedPollSeconds(); ok {
+		_spec.SetField(torrentclient.FieldSeedPollSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSeedPollSeconds(); ok {
+		_spec.AddField(torrentclient.FieldSeedPollSeconds, field.TypeInt64, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -230,6 +426,153 @@ func (_u *TorrentClientUpdateOne) SetNillableSecret(v *string) *TorrentClientUpd
 	return _u
 }
 
+// SetRemoval sets the "removal" field.
+func (_u *TorrentClientUpdateOne) SetRemoval(v torrentclient.Removal) *TorrentClientUpdateOne {
+	_u.mutation.SetRemoval(v)
+	return _u
+}
+
+// SetNillableRemoval sets the "removal" field if the given value is not nil.
+func (_u *TorrentClientUpdateOne) SetNillableRemoval(v *torrentclient.Removal) *TorrentClientUpdateOne {
+	if v != nil {
+		_u.SetRemoval(*v)
+	}
+	return _u
+}
+
+// SetRemoveLinkedData sets the "remove_linked_data" field.
+func (_u *TorrentClientUpdateOne) SetRemoveLinkedData(v bool) *TorrentClientUpdateOne {
+	_u.mutation.SetRemoveLinkedData(v)
+	return _u
+}
+
+// SetNillableRemoveLinkedData sets the "remove_linked_data" field if the given value is not nil.
+func (_u *TorrentClientUpdateOne) SetNillableRemoveLinkedData(v *bool) *TorrentClientUpdateOne {
+	if v != nil {
+		_u.SetRemoveLinkedData(*v)
+	}
+	return _u
+}
+
+// SetSeedMode sets the "seed_mode" field.
+func (_u *TorrentClientUpdateOne) SetSeedMode(v torrentclient.SeedMode) *TorrentClientUpdateOne {
+	_u.mutation.SetSeedMode(v)
+	return _u
+}
+
+// SetNillableSeedMode sets the "seed_mode" field if the given value is not nil.
+func (_u *TorrentClientUpdateOne) SetNillableSeedMode(v *torrentclient.SeedMode) *TorrentClientUpdateOne {
+	if v != nil {
+		_u.SetSeedMode(*v)
+	}
+	return _u
+}
+
+// SetSeedRatio sets the "seed_ratio" field.
+func (_u *TorrentClientUpdateOne) SetSeedRatio(v float64) *TorrentClientUpdateOne {
+	_u.mutation.ResetSeedRatio()
+	_u.mutation.SetSeedRatio(v)
+	return _u
+}
+
+// SetNillableSeedRatio sets the "seed_ratio" field if the given value is not nil.
+func (_u *TorrentClientUpdateOne) SetNillableSeedRatio(v *float64) *TorrentClientUpdateOne {
+	if v != nil {
+		_u.SetSeedRatio(*v)
+	}
+	return _u
+}
+
+// AddSeedRatio adds value to the "seed_ratio" field.
+func (_u *TorrentClientUpdateOne) AddSeedRatio(v float64) *TorrentClientUpdateOne {
+	_u.mutation.AddSeedRatio(v)
+	return _u
+}
+
+// SetSeedSeconds sets the "seed_seconds" field.
+func (_u *TorrentClientUpdateOne) SetSeedSeconds(v int64) *TorrentClientUpdateOne {
+	_u.mutation.ResetSeedSeconds()
+	_u.mutation.SetSeedSeconds(v)
+	return _u
+}
+
+// SetNillableSeedSeconds sets the "seed_seconds" field if the given value is not nil.
+func (_u *TorrentClientUpdateOne) SetNillableSeedSeconds(v *int64) *TorrentClientUpdateOne {
+	if v != nil {
+		_u.SetSeedSeconds(*v)
+	}
+	return _u
+}
+
+// AddSeedSeconds adds value to the "seed_seconds" field.
+func (_u *TorrentClientUpdateOne) AddSeedSeconds(v int64) *TorrentClientUpdateOne {
+	_u.mutation.AddSeedSeconds(v)
+	return _u
+}
+
+// SetStallPublicSeconds sets the "stall_public_seconds" field.
+func (_u *TorrentClientUpdateOne) SetStallPublicSeconds(v int64) *TorrentClientUpdateOne {
+	_u.mutation.ResetStallPublicSeconds()
+	_u.mutation.SetStallPublicSeconds(v)
+	return _u
+}
+
+// SetNillableStallPublicSeconds sets the "stall_public_seconds" field if the given value is not nil.
+func (_u *TorrentClientUpdateOne) SetNillableStallPublicSeconds(v *int64) *TorrentClientUpdateOne {
+	if v != nil {
+		_u.SetStallPublicSeconds(*v)
+	}
+	return _u
+}
+
+// AddStallPublicSeconds adds value to the "stall_public_seconds" field.
+func (_u *TorrentClientUpdateOne) AddStallPublicSeconds(v int64) *TorrentClientUpdateOne {
+	_u.mutation.AddStallPublicSeconds(v)
+	return _u
+}
+
+// SetStallPrivateSeconds sets the "stall_private_seconds" field.
+func (_u *TorrentClientUpdateOne) SetStallPrivateSeconds(v int64) *TorrentClientUpdateOne {
+	_u.mutation.ResetStallPrivateSeconds()
+	_u.mutation.SetStallPrivateSeconds(v)
+	return _u
+}
+
+// SetNillableStallPrivateSeconds sets the "stall_private_seconds" field if the given value is not nil.
+func (_u *TorrentClientUpdateOne) SetNillableStallPrivateSeconds(v *int64) *TorrentClientUpdateOne {
+	if v != nil {
+		_u.SetStallPrivateSeconds(*v)
+	}
+	return _u
+}
+
+// AddStallPrivateSeconds adds value to the "stall_private_seconds" field.
+func (_u *TorrentClientUpdateOne) AddStallPrivateSeconds(v int64) *TorrentClientUpdateOne {
+	_u.mutation.AddStallPrivateSeconds(v)
+	return _u
+}
+
+// SetSeedPollSeconds sets the "seed_poll_seconds" field.
+func (_u *TorrentClientUpdateOne) SetSeedPollSeconds(v int64) *TorrentClientUpdateOne {
+	_u.mutation.ResetSeedPollSeconds()
+	_u.mutation.SetSeedPollSeconds(v)
+	return _u
+}
+
+// SetNillableSeedPollSeconds sets the "seed_poll_seconds" field if the given value is not nil.
+func (_u *TorrentClientUpdateOne) SetNillableSeedPollSeconds(v *int64) *TorrentClientUpdateOne {
+	if v != nil {
+		_u.SetSeedPollSeconds(*v)
+	}
+	return _u
+}
+
+// AddSeedPollSeconds adds value to the "seed_poll_seconds" field.
+func (_u *TorrentClientUpdateOne) AddSeedPollSeconds(v int64) *TorrentClientUpdateOne {
+	_u.mutation.AddSeedPollSeconds(v)
+	return _u
+}
+
 // Mutation returns the TorrentClientMutation object of the builder.
 func (_u *TorrentClientUpdateOne) Mutation() *TorrentClientMutation {
 	return _u.mutation
@@ -287,6 +630,16 @@ func (_u *TorrentClientUpdateOne) check() error {
 			return &ValidationError{Name: "mode", err: fmt.Errorf(`ent: validator failed for field "TorrentClient.mode": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Removal(); ok {
+		if err := torrentclient.RemovalValidator(v); err != nil {
+			return &ValidationError{Name: "removal", err: fmt.Errorf(`ent: validator failed for field "TorrentClient.removal": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SeedMode(); ok {
+		if err := torrentclient.SeedModeValidator(v); err != nil {
+			return &ValidationError{Name: "seed_mode", err: fmt.Errorf(`ent: validator failed for field "TorrentClient.seed_mode": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -330,6 +683,45 @@ func (_u *TorrentClientUpdateOne) sqlSave(ctx context.Context) (_node *TorrentCl
 	}
 	if value, ok := _u.mutation.Secret(); ok {
 		_spec.SetField(torrentclient.FieldSecret, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Removal(); ok {
+		_spec.SetField(torrentclient.FieldRemoval, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.RemoveLinkedData(); ok {
+		_spec.SetField(torrentclient.FieldRemoveLinkedData, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.SeedMode(); ok {
+		_spec.SetField(torrentclient.FieldSeedMode, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.SeedRatio(); ok {
+		_spec.SetField(torrentclient.FieldSeedRatio, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedSeedRatio(); ok {
+		_spec.AddField(torrentclient.FieldSeedRatio, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.SeedSeconds(); ok {
+		_spec.SetField(torrentclient.FieldSeedSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSeedSeconds(); ok {
+		_spec.AddField(torrentclient.FieldSeedSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.StallPublicSeconds(); ok {
+		_spec.SetField(torrentclient.FieldStallPublicSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStallPublicSeconds(); ok {
+		_spec.AddField(torrentclient.FieldStallPublicSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.StallPrivateSeconds(); ok {
+		_spec.SetField(torrentclient.FieldStallPrivateSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStallPrivateSeconds(); ok {
+		_spec.AddField(torrentclient.FieldStallPrivateSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SeedPollSeconds(); ok {
+		_spec.SetField(torrentclient.FieldSeedPollSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSeedPollSeconds(); ok {
+		_spec.AddField(torrentclient.FieldSeedPollSeconds, field.TypeInt64, value)
 	}
 	_node = &TorrentClient{config: _u.config}
 	_spec.Assign = _node.assignValues

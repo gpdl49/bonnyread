@@ -144,6 +144,20 @@ func (_u *MediaFileUpdate) AddMtimeNs(v int64) *MediaFileUpdate {
 	return _u
 }
 
+// SetQuality sets the "quality" field.
+func (_u *MediaFileUpdate) SetQuality(v string) *MediaFileUpdate {
+	_u.mutation.SetQuality(v)
+	return _u
+}
+
+// SetNillableQuality sets the "quality" field if the given value is not nil.
+func (_u *MediaFileUpdate) SetNillableQuality(v *string) *MediaFileUpdate {
+	if v != nil {
+		_u.SetQuality(*v)
+	}
+	return _u
+}
+
 // Mutation returns the MediaFileMutation object of the builder.
 func (_u *MediaFileUpdate) Mutation() *MediaFileMutation {
 	return _u.mutation
@@ -246,6 +260,9 @@ func (_u *MediaFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedMtimeNs(); ok {
 		_spec.AddField(mediafile.FieldMtimeNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Quality(); ok {
+		_spec.SetField(mediafile.FieldQuality, field.TypeString, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -384,6 +401,20 @@ func (_u *MediaFileUpdateOne) AddMtimeNs(v int64) *MediaFileUpdateOne {
 	return _u
 }
 
+// SetQuality sets the "quality" field.
+func (_u *MediaFileUpdateOne) SetQuality(v string) *MediaFileUpdateOne {
+	_u.mutation.SetQuality(v)
+	return _u
+}
+
+// SetNillableQuality sets the "quality" field if the given value is not nil.
+func (_u *MediaFileUpdateOne) SetNillableQuality(v *string) *MediaFileUpdateOne {
+	if v != nil {
+		_u.SetQuality(*v)
+	}
+	return _u
+}
+
 // Mutation returns the MediaFileMutation object of the builder.
 func (_u *MediaFileUpdateOne) Mutation() *MediaFileMutation {
 	return _u.mutation
@@ -516,6 +547,9 @@ func (_u *MediaFileUpdateOne) sqlSave(ctx context.Context) (_node *MediaFile, er
 	}
 	if value, ok := _u.mutation.AddedMtimeNs(); ok {
 		_spec.AddField(mediafile.FieldMtimeNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Quality(); ok {
+		_spec.SetField(mediafile.FieldQuality, field.TypeString, value)
 	}
 	_node = &MediaFile{config: _u.config}
 	_spec.Assign = _node.assignValues

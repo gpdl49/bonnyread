@@ -46,9 +46,9 @@ var defaultTemplates = map[string]contract.Template{
 	},
 	contract.FileImported: {
 		Subject: "Imported: {{data.file.path}}",
-		Text: "Bonnyread imported a media file.\n\nFile: {{data.file.path}}\nSize: {{data.file.sizeBytes}} bytes\nRoot folder: {{data.file.rootId}}\n" +
+		Text: "Bonnyread imported a media file.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}\n\nFile: {{data.file.path}}\nSize: {{data.file.sizeBytes}} bytes\nRoot folder: {{data.file.rootId}}\n" +
 			"Transfer: {{data.transferMethod}}\n" + downloadText + textFooter,
-		HTML: htmlPage("Media file imported", `<p><strong>{{data.file.path}}</strong> ({{data.file.sizeBytes}} bytes) in root folder {{data.file.rootId}}, by {{data.transferMethod}}.</p>`+"\n"+downloadHTML),
+		HTML: htmlPage("Media file imported", `<p><strong>{{data.file.path}}</strong> ({{data.file.sizeBytes}} bytes) in root folder {{data.file.rootId}}, by {{data.transferMethod}}.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}</p>`+"\n"+downloadHTML),
 	},
 	contract.DownloadImported: {
 		Subject: "Download imported: {{data.releaseTitle}}",

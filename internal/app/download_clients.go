@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -29,6 +30,7 @@ type torrentDownloader interface {
 	Add(context.Context, qbittorrent.AddRequest) error
 	List(context.Context, string, string) ([]qbittorrent.Torrent, error)
 	FreeSpace(context.Context) (qbittorrent.Space, error)
+	Remove(context.Context, string, bool) error
 	CloseIdleConnections()
 }
 
@@ -121,7 +123,30 @@ func (app *App) GetTorrentClient(ctx context.Context) (gen.TorrentClient, error)
 		return gen.TorrentClient{}, err
 	}
 	mode := gen.TorrentClientMode(row.Mode)
-	return gen.TorrentClient{Configured: hasTorrentCredentials(row), Url: &row.URL, Mode: &mode}, nil
+	seeding := seedingSettings(row)
+	return gen.TorrentClient{Configured: hasTorrentCredentials(row), Url: &row.URL, Mode: &mode, Seeding: &seeding}, nil
+}
+
+func seedingSettings(row *ent.TorrentClient) gen.TorrentSeedingSettings {
+	return gen.TorrentSeedingSettings{
+		Removal: gen.TorrentSeedingSettingsRemoval(row.Removal), RemoveLinkedData: row.RemoveLinkedData,
+		SeedMode: gen.SeedObligationMode(row.SeedMode), SeedRatio: row.SeedRatio, SeedSeconds: row.SeedSeconds,
+		StallPublicSeconds: row.StallPublicSeconds, StallPrivateSeconds: row.StallPrivateSeconds, SeedPollSeconds: row.SeedPollSeconds,
+	}
+}
+
+// defaultSeedingSettings are the schema defaults for a new client.
+func defaultSeedingSettings() gen.TorrentSeedingSettings {
+	return gen.TorrentSeedingSettings{Removal: gen.TorrentSeedingSettingsRemovalRemove, SeedMode: gen.RatioOrTime,
+		SeedRatio: 1, SeedSeconds: 259200, StallPublicSeconds: 21600, StallPrivateSeconds: 86400, SeedPollSeconds: 300}
+}
+
+func validSeedingSettings(s gen.TorrentSeedingSettings) bool {
+	return s.Removal.Valid() && seeding.ValidMode(string(s.SeedMode)) &&
+		s.SeedRatio >= 0 && s.SeedRatio <= 100 && s.SeedSeconds >= 0 && s.SeedSeconds <= 31536000 &&
+		s.StallPublicSeconds >= 60 && s.StallPublicSeconds <= 2592000 &&
+		s.StallPrivateSeconds >= 60 && s.StallPrivateSeconds <= 2592000 &&
+		s.SeedPollSeconds >= 1 && s.SeedPollSeconds <= 86400
 }
 
 func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClientInput) (gen.TorrentClient, error) {
@@ -137,15 +162,35 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 		return gen.TorrentClient{}, problem(http.StatusUnprocessableEntity, "validation_failed", "Enter a base URL and credentials for the selected authentication mode.")
 	}
 	client.CloseIdleConnections()
+	if input.Seeding != nil && !validSeedingSettings(*input.Seeding) {
+		return gen.TorrentClient{}, problem(http.StatusUnprocessableEntity, "validation_failed", "Enter seeding settings within the allowed ranges.")
+	}
 
+	var saved gen.TorrentSeedingSettings
 	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		saved = defaultSeedingSettings()
+		if current, err := readTorrentSettings(ctx, tx.Catalog); err != nil {
+			return err
+		} else if current != nil {
+			saved = seedingSettings(current)
+		}
+		if input.Seeding != nil {
+			saved = *input.Seeding
+		}
 		// Both supported databases accept numbered parameters. Upsert the
 		// singleton atomically when two replicas receive an initial save.
-		_, err := tx.SQL.ExecContext(ctx, `INSERT INTO torrent_clients (id, url, mode, username, secret)
-			VALUES ($1, $2, $3, $4, $5)
+		_, err := tx.SQL.ExecContext(ctx, `INSERT INTO torrent_clients (id, url, mode, username, secret,
+				removal, remove_linked_data, seed_mode, seed_ratio, seed_seconds, stall_public_seconds, stall_private_seconds, seed_poll_seconds)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 			ON CONFLICT (id) DO UPDATE SET url = excluded.url, mode = excluded.mode,
-				username = excluded.username, secret = excluded.secret`, movieTorrentClientID,
-			config.URL, string(config.Mode), config.User, config.Secret)
+				username = excluded.username, secret = excluded.secret, removal = excluded.removal,
+				remove_linked_data = excluded.remove_linked_data, seed_mode = excluded.seed_mode,
+				seed_ratio = excluded.seed_ratio, seed_seconds = excluded.seed_seconds,
+				stall_public_seconds = excluded.stall_public_seconds, stall_private_seconds = excluded.stall_private_seconds,
+				seed_poll_seconds = excluded.seed_poll_seconds`, movieTorrentClientID,
+			config.URL, string(config.Mode), config.User, config.Secret,
+			string(saved.Removal), saved.RemoveLinkedData, string(saved.SeedMode), saved.SeedRatio, saved.SeedSeconds,
+			saved.StallPublicSeconds, saved.StallPrivateSeconds, saved.SeedPollSeconds)
 		if err != nil {
 			return err
 		}
@@ -156,7 +201,7 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 	}
 	app.closeTorrentClient()
 	mode := gen.TorrentClientMode(config.Mode)
-	return gen.TorrentClient{Configured: true, Url: &config.URL, Mode: &mode}, nil
+	return gen.TorrentClient{Configured: true, Url: &config.URL, Mode: &mode, Seeding: &saved}, nil
 }
 
 func (app *App) DeleteTorrentClient(ctx context.Context) error {

@@ -299,6 +299,7 @@ var (
 // grabs.
 func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candidate model.Release, requester string) (*ent.Download, *rivertype.JobRow, error) {
 	var clientTarget string
+	var obligation *model.SeedObligation
 	if candidate.Protocol == model.ProtocolTorrent {
 		settings, err := readTorrentSettings(ctx, tx.Catalog)
 		if err != nil {
@@ -308,6 +309,8 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 			return nil, nil, errTorrentNotConfigured
 		}
 		clientTarget = torrentTarget(torrentConfig(settings))
+		captured := captureSeedObligation(candidate.Seed, settings)
+		obligation = &captured
 	}
 	// The blocklist may have grown since the search was evaluated (EVL-058).
 	blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
@@ -328,8 +331,12 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 	if err != nil {
 		return nil, nil, err
 	}
-	row, err := tx.Catalog.Download.Create().SetID(id.String()).SetMovieID(movieID).SetReleaseID(candidate.ID).
-		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL).Save(ctx)
+	create := tx.Catalog.Download.Create().SetID(id.String()).SetMovieID(movieID).SetReleaseID(candidate.ID).
+		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL)
+	if obligation != nil {
+		create.SetTorrentTarget(clientTarget).SetSeedObligation(obligation)
+	}
+	row, err := create.Save(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -375,6 +382,7 @@ var workDedupePolicies = map[string]dedupePolicy{
 	"observe": whilePending,
 	"import":  whilePendingOrRunning,
 	"reindex": whilePendingOrRunning,
+	"seed":    whilePending,
 }
 
 func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
@@ -556,6 +564,10 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
+	settings, err := readTorrentSettings(ctx, app.store.Catalog)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
 	bodies := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
 		body := map[string]any{"id": row.ID, "itemId": strconv.Itoa(row.MovieID), "phase": row.Phase, "detail": row.Detail, "releaseTitle": row.ReleaseTitle, "version": row.Version}
@@ -564,6 +576,9 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 		}
 		if row.HeldClientID != "" {
 			body["heldClientId"] = row.HeldClientID
+		}
+		if torrent := torrentBody(row, settings); torrent != nil {
+			body["torrent"] = torrent
 		}
 		bodies = append(bodies, body)
 	}

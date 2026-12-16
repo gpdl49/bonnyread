@@ -33,6 +33,8 @@ func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *ent.Movie
 	release := acquisition.Release{Title: selected.Title, Protocol: selected.Protocol, Size: selected.SizeBytes, Download: selected.NZBURL}
 	checked := snapshot.searchVerdict(ctx, selected.ID, identityOf(selected.ID, "").indexer, release)
 	if selected.Accepted && checked.Accepted {
+		// The seed policy came with the search result (DLD-011).
+		checked.Seed = selected.Seed
 		return checked, nil
 	}
 	checked.Accepted = false

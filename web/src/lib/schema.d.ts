@@ -2307,7 +2307,70 @@ export interface components {
             version: number;
             clientId?: string;
             heldClientId?: string;
+            torrent?: components["schemas"]["DownloadTorrent"];
         };
+        /** @description Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present for torrent downloads only. */
+        DownloadTorrent: {
+            /**
+             * @description What is happening to the payload in the client, orthogonal to phase.
+             * @enum {string}
+             */
+            retention: "none" | "active" | "seeding" | "removed" | "vanished";
+            /** @description Stable code for the last retention change, for example data_kept_library_hardlink. */
+            retentionDetail?: string;
+            /** @description Whether the tracker is private. Absent while unknown. */
+            private?: boolean;
+            /** @description Latest client state, for display only. */
+            state?: string;
+            progress?: number;
+            ratio?: number;
+            /** Format: int64 */
+            seedingSeconds?: number;
+            /** Format: int64 */
+            seeds?: number;
+            /** Format: int64 */
+            peers?: number;
+            /** Format: date-time */
+            observedAt?: string;
+            obligation?: components["schemas"]["SeedObligation"];
+            obligationMet?: boolean;
+            /** @description Ratio still to upload before the obligation is met. */
+            remainingRatio?: number;
+            /**
+             * Format: int64
+             * @description Seeding seconds still required.
+             */
+            remainingSeconds?: number;
+            /**
+             * Format: int64
+             * @description Seconds without progress while downloading (DLD-051).
+             */
+            noProgressSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress threshold at which the download fails.
+             */
+            stallAfterSeconds?: number;
+            /**
+             * @description The removal decided by the seeding manager or the failure handler.
+             * @enum {string}
+             */
+            removal?: "remove" | "remove_data";
+            /** @description Whether the removal deleted payload data. */
+            dataDeleted: boolean;
+        };
+        /** @description Seed obligation captured at grab (DLD-011, DLD-099). Zero means the component does not apply. */
+        SeedObligation: {
+            mode: components["schemas"]["SeedObligationMode"];
+            /** Format: double */
+            minRatio: number;
+            /** Format: int64 */
+            minSeconds: number;
+            /** @enum {string} */
+            source: "indexer" | "default";
+        };
+        /** @enum {string} */
+        SeedObligationMode: "ratio_or_time" | "ratio_and_time" | "time_only";
         Job: {
             id: string;
             type: string;
@@ -2659,6 +2722,7 @@ export interface components {
         RootFolderUpdateInput: {
             path?: string;
             defaultNamingSchemeId?: string | null;
+            scan?: components["schemas"]["RootFolderScanSettingsInput"];
         };
         RootFolderResource: {
             id: string;
@@ -2681,6 +2745,7 @@ export interface components {
             };
             /** @description Null selects the built-in movie naming scheme. */
             defaultNamingSchemeId: string | null;
+            scan: components["schemas"]["RootFolderScanSettings"];
             version: number;
             /**
              * Format: int64
@@ -2688,6 +2753,21 @@ export interface components {
              */
             freeBytes?: number;
             issues: components["schemas"]["RootFolderIssue"][];
+        };
+        /** @description Scan schedule and watcher of the root (06-import.md IMP-081, IMP-082). Periodic scans run whether or not the watcher is enabled. */
+        RootFolderScanSettings: {
+            /** @description Run a filesystem watcher that queues targeted scans of changed folders. */
+            watch: boolean;
+            /** @description Time between full scans of the root. */
+            fullIntervalSeconds: number;
+            /** @description Time between light (size and mtime only) passes; at most fullIntervalSeconds. */
+            lightIntervalSeconds: number;
+        };
+        /** @description Omitted fields keep their current value. The light interval must not exceed the full interval. */
+        RootFolderScanSettingsInput: {
+            watch?: boolean;
+            fullIntervalSeconds?: number;
+            lightIntervalSeconds?: number;
         };
         RootFolderIssue: {
             /** @constant */
@@ -2802,7 +2882,7 @@ export interface components {
         /** @description Published on the `library` topic (06-import.md IMP-095). Only callers whose library:read scope covers the root receive it. */
         LibraryEvent: {
             /**
-             * @description discriminator enum property added by openapi-typescript
+             * @description slot.moved reports that a rescan followed an adopted movie's file to another folder of its root and moved the slot path (from, to). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "library.scan_completed" | "library.unmapped_found" | "file.moved" | "file.deleted";
@@ -3062,12 +3142,51 @@ export interface components {
             configured: boolean;
             url?: string;
             mode?: components["schemas"]["TorrentClientMode"];
+            seeding?: components["schemas"]["TorrentSeedingSettings"];
         };
         TorrentClientInput: {
             url: string;
             mode: components["schemas"]["TorrentClientMode"];
             username?: string;
             secret: string;
+            /** @description Omit to keep the current seeding settings, or the defaults for a new client. */
+            seeding?: components["schemas"]["TorrentSeedingSettings"];
+        };
+        /** @description Seeding and failure settings for the torrent client (05-downloads DLD-058, DLD-059, DLD-098 to DLD-100, DLD-105). */
+        TorrentSeedingSettings: {
+            /**
+             * @description What happens to a torrent once its seed goal is met.
+             * @enum {string}
+             */
+            removal: "remove" | "remove_data";
+            /** @description Also delete payload data that a library file shares by hardlink. Off by default. */
+            removeLinkedData: boolean;
+            seedMode: components["schemas"]["SeedObligationMode"];
+            /**
+             * Format: double
+             * @description Default minimum ratio when the indexer advertises none.
+             */
+            seedRatio: number;
+            /**
+             * Format: int64
+             * @description Default minimum seeding seconds when the indexer advertises none.
+             */
+            seedSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress time that fails a public torrent.
+             */
+            stallPublicSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress time that fails a private torrent or one whose privacy is unknown.
+             */
+            stallPrivateSeconds: number;
+            /**
+             * Format: int64
+             * @description How often a seeding torrent is evaluated.
+             */
+            seedPollSeconds: number;
         };
         TorrentClientTest: {
             webApiVersion: string;
@@ -3488,17 +3607,30 @@ export interface components {
             }[];
             actions?: string[];
         };
-        NotificationImportData: components["schemas"]["NotificationDownloadData"] & {
+        /** @description A download import carries the download fields. A file a library scan linked in place (06-import.md IMP-079 item 3) has fromScan true, source rescan, transferMethod in_place and no download. */
+        NotificationImportData: {
+            /** Format: uuid */
+            downloadId?: string;
+            releaseTitle?: string;
+            reason?: string;
+            targets: {
+                itemId: string;
+                slot: string;
+            }[];
+            actions?: string[];
             file: {
                 id: string;
                 rootId: string;
                 path: string;
                 sizeBytes: number;
             };
+            /** @description download for an imported download, rescan for a file a library scan linked in place. Receivers must tolerate other values. */
             source: string;
             sourcePath: string;
             inode?: string;
             transferMethod: string;
+            /** @description True when a library scan found and linked the file. */
+            fromScan?: boolean;
         };
         NotificationHealthData: {
             id: string;

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	cfeval "github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
@@ -165,8 +166,13 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *ent.Movie, 
 		if !ok {
 			name = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
 		}
-		target.Incumbents = append(target.Incumbents,
-			evaluate.NewIncumbent(evaluate.File, strconv.Itoa(f.ID), name, time.Time{}, facts.Item{}))
+		incumbent := evaluate.NewIncumbent(evaluate.File, strconv.Itoa(f.ID), name, time.Time{}, facts.Item{})
+		if f.Quality != "" {
+			// A rescan re-derived the quality of the changed file (IMP-079).
+			incumbent.Quality.Quality = f.Quality
+			incumbent.Facts.Quality = cond.Is(f.Quality)
+		}
+		target.Incumbents = append(target.Incumbents, incumbent)
 	}
 	target.Imported = func(r evaluate.Release) bool { return imported[identityOf(r.ID, r.IndexerID)] }
 	blocklist, err := loadBlocklist(ctx, client, now)
@@ -200,8 +206,11 @@ func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, rel
 	if !result.Matched && len(result.Reasons) > 0 {
 		metrics.Default.ObserveUnmatchedRelease(result.Reasons[0])
 	}
-	if result.Protocol == model.ProtocolTorrent && !e.torrentConfigured {
-		acquisition.RejectTorrent(&result)
+	if result.Protocol == model.ProtocolTorrent {
+		result.Seed = seeding.PolicyFromAttributes(release.Attributes)
+		if !e.torrentConfigured {
+			acquisition.RejectTorrent(&result)
+		}
 	}
 	return result
 }
