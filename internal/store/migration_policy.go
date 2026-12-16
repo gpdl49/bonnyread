@@ -128,7 +128,7 @@ func addColumn(tokens []string) bool {
 	for i := range words {
 		if startsSQL(words[i:], "not", "null") {
 			i := slices.Index(words, "default")
-			return i >= 0 && rest[i+1] != "null"
+			return i >= 0 && rest[i+1] != "null" && !startsSQL(rest[i+1:], "(", "null")
 		}
 	}
 	return true
@@ -138,6 +138,14 @@ var sqlIdentifier = regexp.MustCompile(`^[a-z_][a-z_0-9$]*$`)
 var sqlNumber = regexp.MustCompile(`^\d+(\.\d+)?$`)
 
 func literalDefault(tokens []string) bool {
+	// Atlas writes SQLite defaults as a parenthesised literal: DEFAULT ('').
+	if len(tokens) >= 3 && tokens[0] == "(" {
+		end := slices.Index(tokens, ")")
+		if end < 2 || !literalDefault(tokens[1:end]) {
+			return false
+		}
+		return end == len(tokens)-1 || startsSQL(tokens[end+1:], "not", "null") || startsSQL(tokens[end+1:], "null")
+	}
 	tokens = skipSQL(skipSQL(tokens, "+"), "-")
 	if len(tokens) == 0 {
 		return false

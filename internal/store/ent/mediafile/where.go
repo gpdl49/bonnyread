@@ -92,6 +92,11 @@ func MtimeNs(v int64) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldEQ(FieldMtimeNs, v))
 }
 
+// Quality applies equality check predicate on the "quality" field. It's identical to QualityEQ.
+func Quality(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldQuality, v))
+}
+
 // MovieIDEQ applies the EQ predicate on the "movie_id" field.
 func MovieIDEQ(v int) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldEQ(FieldMovieID, v))
@@ -610,6 +615,71 @@ func MtimeNsLT(v int64) predicate.MediaFile {
 // MtimeNsLTE applies the LTE predicate on the "mtime_ns" field.
 func MtimeNsLTE(v int64) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldLTE(FieldMtimeNs, v))
+}
+
+// QualityEQ applies the EQ predicate on the "quality" field.
+func QualityEQ(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldQuality, v))
+}
+
+// QualityNEQ applies the NEQ predicate on the "quality" field.
+func QualityNEQ(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldQuality, v))
+}
+
+// QualityIn applies the In predicate on the "quality" field.
+func QualityIn(vs ...string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldQuality, vs...))
+}
+
+// QualityNotIn applies the NotIn predicate on the "quality" field.
+func QualityNotIn(vs ...string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldQuality, vs...))
+}
+
+// QualityGT applies the GT predicate on the "quality" field.
+func QualityGT(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGT(FieldQuality, v))
+}
+
+// QualityGTE applies the GTE predicate on the "quality" field.
+func QualityGTE(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGTE(FieldQuality, v))
+}
+
+// QualityLT applies the LT predicate on the "quality" field.
+func QualityLT(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLT(FieldQuality, v))
+}
+
+// QualityLTE applies the LTE predicate on the "quality" field.
+func QualityLTE(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLTE(FieldQuality, v))
+}
+
+// QualityContains applies the Contains predicate on the "quality" field.
+func QualityContains(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldContains(FieldQuality, v))
+}
+
+// QualityHasPrefix applies the HasPrefix predicate on the "quality" field.
+func QualityHasPrefix(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldHasPrefix(FieldQuality, v))
+}
+
+// QualityHasSuffix applies the HasSuffix predicate on the "quality" field.
+func QualityHasSuffix(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldHasSuffix(FieldQuality, v))
+}
+
+// QualityEqualFold applies the EqualFold predicate on the "quality" field.
+func QualityEqualFold(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEqualFold(FieldQuality, v))
+}
+
+// QualityContainsFold applies the ContainsFold predicate on the "quality" field.
+func QualityContainsFold(v string) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldContainsFold(FieldQuality, v))
 }
 
 // And groups predicates with the AND operator between them.

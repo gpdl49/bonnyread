@@ -2659,6 +2659,7 @@ export interface components {
         RootFolderUpdateInput: {
             path?: string;
             defaultNamingSchemeId?: string | null;
+            scan?: components["schemas"]["RootFolderScanSettingsInput"];
         };
         RootFolderResource: {
             id: string;
@@ -2681,6 +2682,7 @@ export interface components {
             };
             /** @description Null selects the built-in movie naming scheme. */
             defaultNamingSchemeId: string | null;
+            scan: components["schemas"]["RootFolderScanSettings"];
             version: number;
             /**
              * Format: int64
@@ -2688,6 +2690,21 @@ export interface components {
              */
             freeBytes?: number;
             issues: components["schemas"]["RootFolderIssue"][];
+        };
+        /** @description Scan schedule and watcher of the root (06-import.md IMP-081, IMP-082). Periodic scans run whether or not the watcher is enabled. */
+        RootFolderScanSettings: {
+            /** @description Run a filesystem watcher that queues targeted scans of changed folders. */
+            watch: boolean;
+            /** @description Time between full scans of the root. */
+            fullIntervalSeconds: number;
+            /** @description Time between light (size and mtime only) passes; at most fullIntervalSeconds. */
+            lightIntervalSeconds: number;
+        };
+        /** @description Omitted fields keep their current value. The light interval must not exceed the full interval. */
+        RootFolderScanSettingsInput: {
+            watch?: boolean;
+            fullIntervalSeconds?: number;
+            lightIntervalSeconds?: number;
         };
         RootFolderIssue: {
             /** @constant */
@@ -2802,7 +2819,7 @@ export interface components {
         /** @description Published on the `library` topic (06-import.md IMP-095). Only callers whose library:read scope covers the root receive it. */
         LibraryEvent: {
             /**
-             * @description discriminator enum property added by openapi-typescript
+             * @description slot.moved reports that a rescan followed an adopted movie's file to another folder of its root and moved the slot path (from, to). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "library.scan_completed" | "library.unmapped_found" | "file.moved" | "file.deleted";
@@ -3488,17 +3505,30 @@ export interface components {
             }[];
             actions?: string[];
         };
-        NotificationImportData: components["schemas"]["NotificationDownloadData"] & {
+        /** @description A download import carries the download fields. A file a library scan linked in place (06-import.md IMP-079 item 3) has fromScan true, source rescan, transferMethod in_place and no download. */
+        NotificationImportData: {
+            /** Format: uuid */
+            downloadId?: string;
+            releaseTitle?: string;
+            reason?: string;
+            targets: {
+                itemId: string;
+                slot: string;
+            }[];
+            actions?: string[];
             file: {
                 id: string;
                 rootId: string;
                 path: string;
                 sizeBytes: number;
             };
+            /** @description download for an imported download, rescan for a file a library scan linked in place. Receivers must tolerate other values. */
             source: string;
             sourcePath: string;
             inode?: string;
             transferMethod: string;
+            /** @description True when a library scan found and linked the file. */
+            fromScan?: boolean;
         };
         NotificationHealthData: {
             id: string;

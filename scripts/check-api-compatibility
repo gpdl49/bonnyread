@@ -10,4 +10,5 @@ printf 'Comparing OpenAPI against %s\n' "$baseline"
 spec=$(mktemp)
 trap 'rm -f -- "$spec"' EXIT
 git show "$baseline:api/openapi.yaml" > "$spec"
-mise exec -- oasdiff breaking --fail-on WARN "$spec" api/openapi.yaml
+mise exec -- oasdiff breaking --fail-on WARN --flatten-allof \
+    --severity-levels api/oasdiff-severity.txt "$spec" api/openapi.yaml

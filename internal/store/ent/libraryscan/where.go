@@ -102,6 +102,11 @@ func IntervalS(v int64) predicate.LibraryScan {
 	return predicate.LibraryScan(sql.FieldEQ(FieldIntervalS, v))
 }
 
+// LightIntervalS applies equality check predicate on the "light_interval_s" field. It's identical to LightIntervalSEQ.
+func LightIntervalS(v int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldEQ(FieldLightIntervalS, v))
+}
+
 // Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
 func Version(v int64) predicate.LibraryScan {
 	return predicate.LibraryScan(sql.FieldEQ(FieldVersion, v))
@@ -535,6 +540,46 @@ func IntervalSLT(v int64) predicate.LibraryScan {
 // IntervalSLTE applies the LTE predicate on the "interval_s" field.
 func IntervalSLTE(v int64) predicate.LibraryScan {
 	return predicate.LibraryScan(sql.FieldLTE(FieldIntervalS, v))
+}
+
+// LightIntervalSEQ applies the EQ predicate on the "light_interval_s" field.
+func LightIntervalSEQ(v int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldEQ(FieldLightIntervalS, v))
+}
+
+// LightIntervalSNEQ applies the NEQ predicate on the "light_interval_s" field.
+func LightIntervalSNEQ(v int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldNEQ(FieldLightIntervalS, v))
+}
+
+// LightIntervalSIn applies the In predicate on the "light_interval_s" field.
+func LightIntervalSIn(vs ...int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldIn(FieldLightIntervalS, vs...))
+}
+
+// LightIntervalSNotIn applies the NotIn predicate on the "light_interval_s" field.
+func LightIntervalSNotIn(vs ...int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldNotIn(FieldLightIntervalS, vs...))
+}
+
+// LightIntervalSGT applies the GT predicate on the "light_interval_s" field.
+func LightIntervalSGT(v int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldGT(FieldLightIntervalS, v))
+}
+
+// LightIntervalSGTE applies the GTE predicate on the "light_interval_s" field.
+func LightIntervalSGTE(v int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldGTE(FieldLightIntervalS, v))
+}
+
+// LightIntervalSLT applies the LT predicate on the "light_interval_s" field.
+func LightIntervalSLT(v int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldLT(FieldLightIntervalS, v))
+}
+
+// LightIntervalSLTE applies the LTE predicate on the "light_interval_s" field.
+func LightIntervalSLTE(v int64) predicate.LibraryScan {
+	return predicate.LibraryScan(sql.FieldLTE(FieldLightIntervalS, v))
 }
 
 // VersionEQ applies the EQ predicate on the "version" field.

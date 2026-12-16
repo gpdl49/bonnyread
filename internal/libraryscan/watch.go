@@ -181,6 +181,7 @@ type Suppressor struct {
 
 	mu    sync.Mutex
 	until map[string]time.Time
+	exact map[string]time.Time // folder entries only, not their contents
 }
 
 func (s *Suppressor) now() time.Time {
@@ -210,12 +211,45 @@ func (s *Suppressor) Touch(rootID, rel string) {
 	s.until[rootID+"\x00"+cleanScope(rel)] = now.Add(window)
 }
 
+// TouchWrite suppresses the events an import causes when it writes the
+// root-relative file rel: the file itself and the folders on the way to it,
+// which the write may create. Only those exact folder entries are
+// suppressed, not the rest of their contents, so an operator's own change in
+// the same folder still queues a scan. Journal staging files start with a
+// dot and are never watched.
+func (s *Suppressor) TouchWrite(rootID, rel string) {
+	rel = cleanScope(rel)
+	s.Touch(rootID, rel)
+	folder := filepathDir(rel)
+	window := s.For
+	if window <= 0 {
+		window = DefaultSuppressFor
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.exact == nil {
+		s.exact = map[string]time.Time{}
+	}
+	now := s.now()
+	for key, until := range s.exact {
+		if now.After(until) {
+			delete(s.exact, key)
+		}
+	}
+	for name := folder; name != "."; name = filepathDir(name) {
+		s.exact[rootID+"\x00"+name] = now.Add(window)
+	}
+}
+
 // Suppressed reports whether rel or one of its parents was touched within
-// the window.
+// the window, or rel is a folder an import write passed through.
 func (s *Suppressor) Suppressed(rootID, rel string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
+	if until, ok := s.exact[rootID+"\x00"+cleanScope(rel)]; ok && !now.After(until) {
+		return true
+	}
 	for name := cleanScope(rel); ; name = filepathDir(name) {
 		if until, ok := s.until[rootID+"\x00"+name]; ok && !now.After(until) {
 			return true

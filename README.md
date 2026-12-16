@@ -131,7 +131,9 @@ mise install
 The API check runs `oasdiff breaking --fail-on WARN` against the newest stable
 P1 release tag (`vMAJOR.MINOR.PATCH`). Before the first release it uses the
 merge base with `origin/main`. Both checks accept a base ref as their optional
-first argument.
+first argument. It flattens `allOf` before comparing, and
+`api/oasdiff-severity.txt` lowers new response enum values to info, because
+ARC-051 requires clients to tolerate them.
 
 The migration check allows additive SQL in both Atlas directories, including
 new tables, simple indexes and new nullable or literal-defaulted columns.
