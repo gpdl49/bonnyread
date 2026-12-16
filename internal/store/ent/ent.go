@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
@@ -154,6 +155,7 @@ func checkColumn(t, c string) error {
 			grabdecision.Table:             grabdecision.ValidColumn,
 			grabslot.Table:                 grabslot.ValidColumn,
 			healthissue.Table:              healthissue.ValidColumn,
+			identitysettings.Table:         identitysettings.ValidColumn,
 			indexer.Table:                  indexer.ValidColumn,
 			indexerdiscoveredrelease.Table: indexerdiscoveredrelease.ValidColumn,
 			indexerschedule.Table:          indexerschedule.ValidColumn,

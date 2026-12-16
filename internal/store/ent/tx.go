@@ -52,6 +52,8 @@ type Tx struct {
 	GrabSlot *GrabSlotClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// IdentitySettings is the client for interacting with the IdentitySettings builders.
+	IdentitySettings *IdentitySettingsClient
 	// Indexer is the client for interacting with the Indexer builders.
 	Indexer *IndexerClient
 	// IndexerDiscoveredRelease is the client for interacting with the IndexerDiscoveredRelease builders.
@@ -290,6 +292,7 @@ func (tx *Tx) init() {
 	tx.GrabDecision = NewGrabDecisionClient(tx.config)
 	tx.GrabSlot = NewGrabSlotClient(tx.config)
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
+	tx.IdentitySettings = NewIdentitySettingsClient(tx.config)
 	tx.Indexer = NewIndexerClient(tx.config)
 	tx.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(tx.config)
 	tx.IndexerSchedule = NewIndexerScheduleClient(tx.config)

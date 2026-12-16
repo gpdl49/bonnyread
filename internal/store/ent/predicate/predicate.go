@@ -63,6 +63,9 @@ type GrabSlot func(*sql.Selector)
 // HealthIssue is the predicate function for healthissue builders.
 type HealthIssue func(*sql.Selector)
 
+// IdentitySettings is the predicate function for identitysettings builders.
+type IdentitySettings func(*sql.Selector)
+
 // Indexer is the predicate function for indexer builders.
 type Indexer func(*sql.Selector)
 

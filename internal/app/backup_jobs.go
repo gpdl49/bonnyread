@@ -249,8 +249,8 @@ func (app *App) recoverSanitisedOwner(ctx context.Context, name, passwordFile st
 		return errors.New("could not read the Owner password file for the sanitised import")
 	}
 	password := strings.TrimRight(string(data), "\r\n")
-	if len(password) < 12 || len(password) > 1024 {
-		return errors.New("invalid Owner password length for the sanitised import")
+	if err := checkOfflinePasswordPolicy(password); err != nil {
+		return fmt.Errorf("sanitised import: %w", err)
 	}
 	var salt [16]byte
 	if _, err := rand.Read(salt[:]); err != nil {

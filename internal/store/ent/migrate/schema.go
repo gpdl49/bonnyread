@@ -683,6 +683,18 @@ var (
 			},
 		},
 	}
+	// IdentitySettingsColumns holds the columns for the "identity_settings" table.
+	IdentitySettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "breached_password_online", Type: field.TypeBool, Default: false},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// IdentitySettingsTable holds the schema information for the "identity_settings" table.
+	IdentitySettingsTable = &schema.Table{
+		Name:       "identity_settings",
+		Columns:    IdentitySettingsColumns,
+		PrimaryKey: []*schema.Column{IdentitySettingsColumns[0]},
+	}
 	// IndexersColumns holds the columns for the "indexers" table.
 	IndexersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1933,6 +1945,7 @@ var (
 		GrabDecisionsTable,
 		GrabSlotsTable,
 		HealthIssuesTable,
+		IdentitySettingsTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
 		IndexerSchedulesTable,

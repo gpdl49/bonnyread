@@ -246,7 +246,7 @@ paths:
     post:
       operationId: changePassword
       summary: Change your own password
-      description: Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`.
+      description: Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`. A new password found in the bundled breached-password list, or by the optional online check (`GET /api/v1/settings/identity`), returns 422 `password_breached` (IAM-022).
       x-permission: authenticated
       x-session-only: true
       requestBody:
@@ -333,7 +333,7 @@ paths:
     post:
       operationId: createUser
       summary: Create a human user
-      description: Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead.
+      description: Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead. A breached password returns 422 `password_breached` (IAM-022).
       x-permission: user:create
       x-session-only: true
       requestBody:
@@ -408,7 +408,7 @@ paths:
     put:
       operationId: setUserPassword
       summary: Set another user's password
-      description: Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one.
+      description: Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one. A breached password returns 422 `password_breached` (IAM-022).
       x-permission: user:update
       x-session-only: true
       requestBody:
@@ -1192,6 +1192,40 @@ paths:
       responses:
         '204':
           description: Deleted library group.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/identity:
+    get:
+      operationId: getIdentitySettings
+      summary: Get identity settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Effective identity settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentitySettings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceIdentitySettings
+      summary: Replace identity settings
+      description: Only an Owner may change identity settings; other callers get 403 `forbidden`. The change is audited as `identity_settings.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentitySettingsInput'
+      responses:
+        '200':
+          description: Saved identity settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentitySettings'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/settings/proxies:
@@ -4369,6 +4403,7 @@ components:
             - idempotency_key_reused
             - rate_limited
             - login_throttled
+            - password_breached
             - provider_unavailable
             - cursor_mismatch
             - query_credential_rejected
@@ -6073,6 +6108,35 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/QualitySize'
+    IdentitySettingsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - breachedPasswordOnlineCheck
+      properties:
+        breachedPasswordOnlineCheck:
+          type: boolean
+          description: 'Also check new and changed passwords with the Have I Been Pwned range API (k-anonymity: only the first five hexadecimal characters of the password''s SHA-1 are sent) through the default egress. If the request fails, only the bundled list applies. Off by default.'
+    IdentitySettings:
+      type: object
+      additionalProperties: false
+      required:
+        - breachedPasswordOnlineCheck
+        - bundledBreachedPasswords
+        - version
+      properties:
+        breachedPasswordOnlineCheck:
+          type: boolean
+          description: Whether the online Have I Been Pwned range check is on.
+        bundledBreachedPasswords:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: Number of entries in the bundled breached-password list.
+        version:
+          type: integer
+          minimum: 1
+          readOnly: true
     FreeSpaceSettings:
       type: object
       additionalProperties: false

@@ -3,6 +3,9 @@
 // ent never plans DROP TABLE. Pass -drop-table for each table whose ent schema
 // was removed; the table must exist in the replayed migration directory and
 // must no longer be part of the ent schema.
+//
+// Pass -rehash after renaming a migration file (for example to give it a
+// version later than every existing one) to rewrite atlas.sum.
 package main
 
 import (
@@ -34,6 +37,7 @@ func main() {
 	version := flag.String("version", "", "migration version (default: current UTC time)")
 	var drops tableList
 	flag.Var(&drops, "drop-table", "table to drop; repeatable; the ent schema must no longer define it")
+	rehash := flag.Bool("rehash", false, "only rewrite atlas.sum for the current directory")
 	flag.Parse()
 	ctx := context.Background()
 	dev, err := sql.Open("sqlite", "file:atlas-dev?mode=memory&_pragma=foreign_keys(1)")
@@ -45,6 +49,16 @@ func main() {
 	dir, err := migrate.NewLocalDir("internal/store/migrations")
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *rehash {
+		sum, err := dir.Checksum()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := migrate.WriteSumFile(dir, sum); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	if len(drops) > 0 {
 		if err := dropTables(ctx, dev, dir, *name, *version, drops); err != nil {

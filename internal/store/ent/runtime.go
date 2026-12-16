@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
@@ -604,6 +605,22 @@ func init() {
 	healthissueDescDocsURL := healthissueFields[6].Descriptor()
 	// healthissue.DefaultDocsURL holds the default value on creation for the docs_url field.
 	healthissue.DefaultDocsURL = healthissueDescDocsURL.Default.(string)
+	identitysettingsFields := schema.IdentitySettings{}.Fields()
+	_ = identitysettingsFields
+	// identitysettingsDescBreachedPasswordOnline is the schema descriptor for breached_password_online field.
+	identitysettingsDescBreachedPasswordOnline := identitysettingsFields[1].Descriptor()
+	// identitysettings.DefaultBreachedPasswordOnline holds the default value on creation for the breached_password_online field.
+	identitysettings.DefaultBreachedPasswordOnline = identitysettingsDescBreachedPasswordOnline.Default.(bool)
+	// identitysettingsDescVersion is the schema descriptor for version field.
+	identitysettingsDescVersion := identitysettingsFields[2].Descriptor()
+	// identitysettings.DefaultVersion holds the default value on creation for the version field.
+	identitysettings.DefaultVersion = identitysettingsDescVersion.Default.(int)
+	// identitysettings.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	identitysettings.VersionValidator = identitysettingsDescVersion.Validators[0].(func(int) error)
+	// identitysettingsDescID is the schema descriptor for id field.
+	identitysettingsDescID := identitysettingsFields[0].Descriptor()
+	// identitysettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	identitysettings.IDValidator = identitysettingsDescID.Validators[0].(func(string) error)
 	indexerFields := schema.Indexer{}.Fields()
 	_ = indexerFields
 	// indexerDescName is the schema descriptor for name field.
