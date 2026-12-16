@@ -2,6 +2,7 @@ package dotnetregex
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -177,6 +178,11 @@ func (s *scanner) escape() (literal rune, isLiteral, valid bool) {
 			return 0, false, s.skipPast('\'', '\'')
 		}
 		return 0, false, false
+	case (c == '\'' || c == '<') && s.backreferenceName(c):
+		// .NET also reads \'name' and \<name> (without k) as
+		// backreferences when a name or number and the closing delimiter
+		// follow; otherwise the escape is a literal quote or angle bracket.
+		return 0, false, true
 	case c == 'x':
 		if s.pos < len(s.pattern) && s.pattern[s.pos] == '{' {
 			return 0, false, s.skipPast('{', '}')
@@ -358,4 +364,27 @@ func (s *scanner) quantifier() (minimum int, quantifier, valid bool) {
 		s.pos++
 	}
 	return minimum, true, true
+}
+
+// backreferenceName consumes the name or number and closing delimiter of a
+// \'name' or \<name> backreference that starts at s.pos, and reports
+// whether there was one. It consumes nothing otherwise.
+func (s *scanner) backreferenceName(open rune) bool {
+	closing := byte('\'')
+	if open == '<' {
+		closing = '>'
+	}
+	end := s.pos
+	for end < len(s.pattern) {
+		c, width := utf8.DecodeRuneInString(s.pattern[end:])
+		if c != '_' && !unicode.IsLetter(c) && !unicode.IsDigit(c) {
+			break
+		}
+		end += width
+	}
+	if end == s.pos || end >= len(s.pattern) || s.pattern[end] != closing {
+		return false
+	}
+	s.pos = end + 1
+	return true
 }
