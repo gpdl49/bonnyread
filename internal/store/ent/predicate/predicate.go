@@ -186,6 +186,9 @@ type Title func(*sql.Selector)
 // TitleSlot is the predicate function for titleslot builders.
 type TitleSlot func(*sql.Selector)
 
+// TorrentClient is the predicate function for torrentclient builders.
+type TorrentClient func(*sql.Selector)
+
 // TotpRecoveryCode is the predicate function for totprecoverycode builders.
 type TotpRecoveryCode func(*sql.Selector)
 

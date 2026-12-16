@@ -1840,6 +1840,20 @@ var (
 			},
 		},
 	}
+	// TorrentClientsColumns holds the columns for the "torrent_clients" table.
+	TorrentClientsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "url", Type: field.TypeString},
+		{Name: "mode", Type: field.TypeEnum, Enums: []string{"cookie", "bearer", "qui"}},
+		{Name: "username", Type: field.TypeString, Default: ""},
+		{Name: "secret", Type: field.TypeString, Default: ""},
+	}
+	// TorrentClientsTable holds the schema information for the "torrent_clients" table.
+	TorrentClientsTable = &schema.Table{
+		Name:       "torrent_clients",
+		Columns:    TorrentClientsColumns,
+		PrimaryKey: []*schema.Column{TorrentClientsColumns[0]},
+	}
 	// TotpRecoveryCodesColumns holds the columns for the "totp_recovery_codes" table.
 	TotpRecoveryCodesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1986,6 +2000,7 @@ var (
 		SubjectsTable,
 		TitlesTable,
 		TitleSlotsTable,
+		TorrentClientsTable,
 		TotpRecoveryCodesTable,
 		TotpSecretsTable,
 		UnmappedFilesTable,

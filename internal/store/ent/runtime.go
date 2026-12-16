@@ -63,6 +63,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
@@ -1605,6 +1606,24 @@ func init() {
 	titleslotDescMonitored := titleslotFields[10].Descriptor()
 	// titleslot.DefaultMonitored holds the default value on creation for the monitored field.
 	titleslot.DefaultMonitored = titleslotDescMonitored.Default.(bool)
+	torrentclientFields := schema.TorrentClient{}.Fields()
+	_ = torrentclientFields
+	// torrentclientDescURL is the schema descriptor for url field.
+	torrentclientDescURL := torrentclientFields[1].Descriptor()
+	// torrentclient.URLValidator is a validator for the "url" field. It is called by the builders before save.
+	torrentclient.URLValidator = torrentclientDescURL.Validators[0].(func(string) error)
+	// torrentclientDescUsername is the schema descriptor for username field.
+	torrentclientDescUsername := torrentclientFields[3].Descriptor()
+	// torrentclient.DefaultUsername holds the default value on creation for the username field.
+	torrentclient.DefaultUsername = torrentclientDescUsername.Default.(string)
+	// torrentclientDescSecret is the schema descriptor for secret field.
+	torrentclientDescSecret := torrentclientFields[4].Descriptor()
+	// torrentclient.DefaultSecret holds the default value on creation for the secret field.
+	torrentclient.DefaultSecret = torrentclientDescSecret.Default.(string)
+	// torrentclientDescID is the schema descriptor for id field.
+	torrentclientDescID := torrentclientFields[0].Descriptor()
+	// torrentclient.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	torrentclient.IDValidator = torrentclientDescID.Validators[0].(func(string) error)
 	totprecoverycodeFields := schema.TotpRecoveryCode{}.Fields()
 	_ = totprecoverycodeFields
 	// totprecoverycodeDescUserID is the schema descriptor for user_id field.

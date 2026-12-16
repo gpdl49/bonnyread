@@ -72,6 +72,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
@@ -196,6 +197,7 @@ func checkColumn(t, c string) error {
 			subject.Table:                  subject.ValidColumn,
 			title.Table:                    title.ValidColumn,
 			titleslot.Table:                titleslot.ValidColumn,
+			torrentclient.Table:            torrentclient.ValidColumn,
 			totprecoverycode.Table:         totprecoverycode.ValidColumn,
 			totpsecret.Table:               totpsecret.ValidColumn,
 			unmappedfile.Table:             unmappedfile.ValidColumn,

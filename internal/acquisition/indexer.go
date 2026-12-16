@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -372,7 +373,10 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 				r.Attributes[attr.Name] = redact(attr.Value)
 			}
 		}
-		if download, err := c.downloadURL(firstNonEmpty(item.Enclosure.URL, item.Link)); err == nil {
+		link := firstNonEmpty(item.Enclosure.URL, item.Link)
+		if qbittorrent.Magnet(link) && redact(link) == link {
+			r.Download = link
+		} else if download, err := c.downloadURL(link); err == nil {
 			query := download.Query()
 			for key := range query {
 				if strings.EqualFold(key, "apikey") {
@@ -383,6 +387,9 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 			if redact(download.String()) == download.String() {
 				r.Download = download.String()
 			}
+		}
+		if r.Download == "" && qbittorrent.Magnet(r.Attributes["magneturl"]) && redact(r.Attributes["magneturl"]) == r.Attributes["magneturl"] {
+			r.Download = r.Attributes["magneturl"]
 		}
 		page.Releases = append(page.Releases, r)
 	}
@@ -438,4 +445,21 @@ func RejectTorrent(verdict *model.Release) {
 	if !slices.Contains(verdict.Reasons, TorrentClientUnavailable) {
 		verdict.Reasons = append(verdict.Reasons, TorrentClientUnavailable)
 	}
+}
+
+// FetchTorrent retrieves a Torznab payload using the same origin, credentials,
+// rate handling and outbound policy as the indexer's NZB path.
+func (c *IndexerClient) FetchTorrent(ctx context.Context, raw string) ([]byte, error) {
+	target, err := c.downloadURL(raw)
+	if err != nil {
+		return nil, &RequestError{Class: "definition"}
+	}
+	data, _, err := c.get(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) < 2 || data[0] != 'd' || data[len(data)-1] != 'e' {
+		return nil, &RequestError{Class: "definition"}
+	}
+	return data, nil
 }

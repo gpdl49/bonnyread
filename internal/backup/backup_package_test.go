@@ -61,6 +61,18 @@ func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
 		{`INSERT INTO downloads(id,movie_id,release_title,release_id,nzb_url) VALUES('d1',10,'Lanterns.2025','release-1',?)`, []any{"https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-url"}},
 		{`INSERT INTO events(type,topic,data,created_at) VALUES('fixture','fixture',?,CURRENT_TIMESTAMP)`, []any{`{"opaque":"` + syntheticSecret + `-event"}`}},
 	}
+	// Older-schema fixtures predate the torrent client table.
+	var torrentClients int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'torrent_clients'`).Scan(&torrentClients); err != nil {
+		t.Fatalf("seed catalog: %v", err)
+	}
+	if torrentClients == 1 {
+		commands = append(commands, struct {
+			sql  string
+			args []any
+		}{`INSERT INTO torrent_clients(id,url,mode,username,secret)
+			VALUES('movie','http://127.0.0.1:8080','cookie',?,?)`, []any{syntheticSecret + "-torrent-user", syntheticSecret + "-torrent-password"}})
+	}
 	for _, command := range commands {
 		if _, err := db.ExecContext(ctx, command.sql, command.args...); err != nil {
 			t.Fatalf("seed catalog: %v", err)
@@ -138,6 +150,16 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 			}
 			if err := target.State.DB.QueryRowContext(ctx, "SELECT password_hash FROM users WHERE id='user-1'").Scan(&password); err != nil {
 				t.Fatal(err)
+			}
+			var torrentUser, torrentPassword string
+			if err := target.State.DB.QueryRowContext(ctx, "SELECT username,secret FROM torrent_clients WHERE id='movie'").Scan(&torrentUser, &torrentPassword); err != nil {
+				t.Fatal(err)
+			}
+			if sanitised && (torrentUser != "" || torrentPassword != "") {
+				t.Fatal("sanitised import retained torrent credentials")
+			}
+			if !sanitised && (torrentUser != syntheticSecret+"-torrent-user" || torrentPassword != syntheticSecret+"-torrent-password") {
+				t.Fatal("full import lost torrent credentials")
 			}
 			if sanitised && (key != "" || password != nil || counts["sessions"] != 0 || counts["totp_secrets"] != 0) {
 				t.Fatal("sanitised import retained credentials")

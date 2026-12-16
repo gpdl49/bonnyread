@@ -123,8 +123,11 @@ func (work attempt) download(ctx context.Context) error {
 	if row.Phase == "imported" || row.Phase == "failed" || row.Phase == "importing" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
+	if work.job.Args.TorrentTarget != "" {
+		return work.torrentDownload(ctx, row)
+	}
 	if row.AddIntent {
-		return work.observe(ctx, row)
+		return work.observe(ctx, row, work.app.downloader)
 	}
 	return work.submit(ctx, row)
 }
@@ -160,11 +163,15 @@ func (work attempt) submit(ctx context.Context, row *ent.Download) error {
 		}
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "nzb_fetch_unavailable"}, nil, "submit", delay)
 	}
-	row, err = work.consumeIntent(ctx, row)
+	return work.sendDownload(ctx, row, client, nzb)
+}
+
+func (work attempt) sendDownload(ctx context.Context, row *ent.Download, client downloader, payload []byte) error {
+	row, err := work.consumeIntent(ctx, row)
 	if err != nil {
 		return err
 	}
-	receipt, err := client.Add(ctx, row.ID, nzb)
+	receipt, err := client.Add(ctx, row.ID, payload)
 	switch {
 	case errors.Is(err, nzbfast.ErrRejected):
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "add_rejected"}, nil, "", 0)
@@ -197,12 +204,12 @@ func (work attempt) consumeIntent(ctx context.Context, row *ent.Download) (*ent.
 	return updated, err
 }
 
-func (work attempt) observe(ctx context.Context, row *ent.Download) error {
+func (work attempt) observe(ctx context.Context, row *ent.Download, client downloader) error {
 	known := row.ClientID
 	if known == "" {
 		known = row.HeldClientID
 	}
-	observation, err := work.app.downloader.Observe(ctx, row.ID, known)
+	observation, err := client.Observe(ctx, row.ID, known)
 	if err != nil {
 		phase := string(row.Phase)
 		if row.Phase == "submitting" {
@@ -221,7 +228,7 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 		if row.LibraryPath != "" {
 			return work.recordAndFollow(ctx, row, observation, nil, "import", 0)
 		}
-		effect, err := work.inspectImportPayload(ctx, row.ID, observation.Storage)
+		effect, err := work.inspectDownloadImport(ctx, row.ID, observation.Storage)
 		if err != nil {
 			observation.Phase, observation.Detail = "import_blocked", "unsafe_or_missing_payload"
 			return work.recordAndFollow(ctx, row, observation, nil, "observe", observationDelay)
@@ -278,8 +285,8 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			// torrent client or an indexer credential or definition failure is
 			// a configuration gap, not a bad release.
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed &&
-				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" {
-				if err := blocklistDownload(ctx, tx, row, observation.Detail); err != nil {
+				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" && observation.Detail != "torrent_fetch_unavailable" {
+				if err := blocklistDownload(ctx, tx, row, observation.Detail, work.job.Args.TorrentTarget != ""); err != nil {
 					return err
 				}
 			}
@@ -355,7 +362,8 @@ func (work attempt) importFile(ctx context.Context) error {
 	}
 	effect := placement.Effect{
 		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
-		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
+		Fingerprint:    placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
+		PreferHardlink: work.job.Args.TorrentTarget != "",
 	}
 	root, err := defaultMovieRoot(ctx, work.app.store.Catalog)
 	if err != nil {

@@ -134,6 +134,8 @@ type Tx struct {
 	Title *TitleClient
 	// TitleSlot is the client for interacting with the TitleSlot builders.
 	TitleSlot *TitleSlotClient
+	// TorrentClient is the client for interacting with the TorrentClient builders.
+	TorrentClient *TorrentClientClient
 	// TotpRecoveryCode is the client for interacting with the TotpRecoveryCode builders.
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
@@ -333,6 +335,7 @@ func (tx *Tx) init() {
 	tx.Subject = NewSubjectClient(tx.config)
 	tx.Title = NewTitleClient(tx.config)
 	tx.TitleSlot = NewTitleSlotClient(tx.config)
+	tx.TorrentClient = NewTorrentClientClient(tx.config)
 	tx.TotpRecoveryCode = NewTotpRecoveryCodeClient(tx.config)
 	tx.TotpSecret = NewTotpSecretClient(tx.config)
 	tx.UnmappedFile = NewUnmappedFileClient(tx.config)
