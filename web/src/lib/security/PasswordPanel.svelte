@@ -9,6 +9,7 @@
   let mismatch = $state('');
   const busy = $derived(Boolean(change.busy));
   const error = $derived(mismatch || change.error);
+  const newPasswordError = $derived(change.passwordError);
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -20,10 +21,14 @@
       return;
     }
     const value = current;
+    const chosen = next;
     current = '';
-    if (await change.change(value, next)) {
+    if (await change.change(value, chosen)) {
       next = '';
       confirm = '';
+    } else if (change.passwordError) {
+      next = chosen;
+      current = value;
     }
   }
 </script>
@@ -41,7 +46,11 @@
       required disabled={busy} />
     <label for="password-new">New password</label>
     <input id="password-new" type="password" bind:value={next} autocomplete="new-password" minlength="12" maxlength="1024"
-      required disabled={busy} aria-describedby="password-new-hint" />
+      required disabled={busy} aria-describedby={newPasswordError ? 'password-new-error password-new-hint' : 'password-new-hint'}
+      aria-invalid={newPasswordError ? 'true' : undefined} />
+    {#if newPasswordError}
+      <p id="password-new-error" class="field-error" role="alert">{newPasswordError}</p>
+    {/if}
     <small id="password-new-hint" class="field-hint">
       12 to 1024 characters. Changing it signs out your other sessions and stops your API keys.
     </small>
