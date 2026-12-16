@@ -1848,6 +1848,8 @@ export interface components {
             /** @enum {string} */
             state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             detail?: string;
+            /** @description Problem code of a failed or cancelled job when it is known, for example `schema_too_new` or `schema_unknown` for a logical export from a newer or unrecognised catalog schema. */
+            code?: string;
         };
         BackupExportRequest: {
             sanitised: boolean;
@@ -2372,7 +2374,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;

@@ -98,6 +98,12 @@ func SchemaVersions() ([]string, error) {
 }
 
 func migrateCatalog(ctx context.Context, db *sql.DB) error {
+	return migrateCatalogTo(ctx, db, "")
+}
+
+// migrateCatalogTo applies the embedded catalog migrations up to and including
+// version, or every pending migration when version is empty.
+func migrateCatalogTo(ctx context.Context, db *sql.DB, version string) error {
 	dir, err := embeddedMigrationDir()
 	if err != nil {
 		return err
@@ -136,7 +142,12 @@ func migrateCatalog(ctx context.Context, db *sql.DB) error {
 			return fmt.Errorf("database migration %s is unavailable in this build", revision.Version)
 		}
 	}
-	if err := executor.ExecuteN(ctx, 0); err != nil && !errors.Is(err, migrate.ErrNoPendingFiles) {
+	if version == "" {
+		err = executor.ExecuteN(ctx, 0)
+	} else {
+		err = executor.ExecuteTo(ctx, version)
+	}
+	if err != nil && !errors.Is(err, migrate.ErrNoPendingFiles) {
 		return err
 	}
 	return tx.Commit()

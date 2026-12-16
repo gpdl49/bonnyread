@@ -2975,6 +2975,9 @@ components:
             - BackupCancelled
         detail:
           type: string
+        code:
+          type: string
+          description: Problem code of a failed or cancelled job when it is known, for example `schema_too_new` or `schema_unknown` for a logical export from a newer or unrecognised catalog schema.
     BackupExportRequest:
       type: object
       additionalProperties: false
@@ -4404,6 +4407,8 @@ components:
             - rate_limited
             - login_throttled
             - password_breached
+            - schema_too_new
+            - schema_unknown
             - provider_unavailable
             - cursor_mismatch
             - query_credential_rejected

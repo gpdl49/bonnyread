@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -30,6 +31,19 @@ func catalogFixture(t *testing.T) (*store.Store, backup.Meta) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = catalog.Close() })
+	seedSyntheticCatalog(t, catalog.State.DB)
+	version, err := backup.CurrentSchemaVersion(ctx, catalog.State.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return catalog, backup.Meta{AppVersion: "test", Node: "test", SchemaVersion: version, CreatedAt: time.Now().UTC()}
+}
+
+// seedSyntheticCatalog inserts rows that every catalog schema since the
+// outbound HTTP settings migration accepts.
+func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
+	t.Helper()
+	ctx := context.Background()
 	commands := []struct {
 		sql  string
 		args []any
@@ -48,15 +62,10 @@ func catalogFixture(t *testing.T) (*store.Store, backup.Meta) {
 		{`INSERT INTO events(type,topic,data,created_at) VALUES('fixture','fixture',?,CURRENT_TIMESTAMP)`, []any{`{"opaque":"` + syntheticSecret + `-event"}`}},
 	}
 	for _, command := range commands {
-		if _, err := catalog.State.DB.ExecContext(ctx, command.sql, command.args...); err != nil {
+		if _, err := db.ExecContext(ctx, command.sql, command.args...); err != nil {
 			t.Fatalf("seed catalog: %v", err)
 		}
 	}
-	version, err := backup.CurrentSchemaVersion(ctx, catalog.State.DB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return catalog, backup.Meta{AppVersion: "test", Node: "test", SchemaVersion: version, CreatedAt: time.Now().UTC()}
 }
 
 func TestLogicalExportImportRoundTrip(t *testing.T) {

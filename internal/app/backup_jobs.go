@@ -81,10 +81,11 @@ func (app *App) BackupJob(ctx context.Context, id int64) (httpapi.BackupJobStatu
 	status := httpapi.BackupJobStatus{ID: strconv.FormatInt(id, 10), State: appJobState(job.State)}
 	if (status.State == "failed" || status.State == "cancelled") && len(job.Errors) > 0 {
 		last := job.Errors[len(job.Errors)-1].Error
-		for _, candidate := range []error{backup.ErrSanitisedConfirmation, backup.ErrEncryptedArchive, backup.ErrRestorePending, backup.ErrCorruptArchive} {
+		for _, candidate := range []error{backup.ErrSanitisedConfirmation, backup.ErrEncryptedArchive, backup.ErrRestorePending,
+			backup.ErrCorruptArchive, backup.ErrSchemaTooNew, backup.ErrSchemaUnknown} {
 			p := backupProblem(candidate).(*httpapi.Problem)
 			if strings.Contains(last, p.Detail) {
-				status.Detail = p.Detail
+				status.Detail, status.Code = p.Detail, p.Code
 				break
 			}
 		}
