@@ -9,6 +9,7 @@
   import FormatList from './FormatList.svelte';
   import ProfileEditor from './ProfileEditor.svelte';
   import ProfileList from './ProfileList.svelte';
+  import QualitySizes from './QualitySizes.svelte';
   import SlotLinks from './SlotLinks.svelte';
   import './profiles.css';
 
@@ -59,6 +60,9 @@
         <FormatEditor {profiles} draft={profiles.formatDraft} />
       {/if}
     </div>
+    {#if allowed('profile:read')}
+      <div class="wide"><QualitySizes editable={allowed('profile:update')} {unauthenticated} /></div>
+    {/if}
     {#if profiles.blocklistState !== 'hidden'}
       <div class="wide"><BlocklistPanel {profiles} {allowed} /></div>
     {/if}

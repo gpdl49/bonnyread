@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
@@ -31,10 +32,12 @@ const ProfileMissing = "ProfileMissing"
 // (EVL-002): the compiled profile, the holders and the blocklist are read
 // once, before any release is evaluated.
 type movieEvaluation struct {
-	profile  *ent.QualityProfile
-	compiled *evaluate.Compiled
-	target   evaluate.Target
-	options  evaluate.Options
+	profile    *ent.QualityProfile
+	compiled   *evaluate.Compiled
+	target     evaluate.Target
+	options    evaluate.Options
+	libraryGen int64
+	profileGen int64
 }
 
 // terminal download phases (EVL-061); every other phase is InFlight.
@@ -47,6 +50,14 @@ func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *ent.Mov
 	e := &movieEvaluation{options: evaluate.Options{
 		Mode: mode, Explain: mode == evaluate.Interactive, Propers: evaluate.PreferAndUpgrade, Now: now,
 	}}
+	var err error
+	if e.libraryGen, err = evaluationGeneration(ctx, client, "items", "activity"); err != nil {
+		return nil, err
+	}
+	if e.profileGen, err = evaluationGeneration(ctx, client, "profiles"); err != nil {
+		return nil, err
+	}
+	e.target.MovieTitle, e.target.MovieYear = movie.Title, movie.Year
 	link, err := client.SlotProfile.Query().Where(slotprofile.MediaKindEQ(slotprofile.MediaKindMovie), slotprofile.SlotEQ(movie.Slot)).
 		WithQualityProfile().Only(ctx)
 	if ent.IsNotFound(err) {
@@ -56,6 +67,7 @@ func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *ent.Mov
 		return nil, err
 	}
 	e.profile = link.Edges.QualityProfile
+	e.profileGen = max(e.profileGen, e.profile.Version)
 	if e.compiled, err = compileProfile(ctx, client, e.profile); err != nil {
 		return nil, err
 	}
@@ -161,23 +173,30 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *ent.Movie, 
 		return target, err
 	}
 	target.Blocklisted = blocklist.lookup
-	return target, nil
+	target.RuntimeMinutes = valueOf(movie.RuntimeMinutes)
+	target.SizeDefinitions, err = movieSizeDefinitions(ctx, client)
+	return target, err
 }
 
 // verdict evaluates one release into the stored record (RSS verdicts carry
 // no NZB link).
 func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, release acquisition.Release) model.Release {
-	result := model.Release{ID: id, Title: release.Title, Protocol: release.Protocol, Reasons: []string{}}
+	result := model.Release{ID: id, Title: release.Title, Protocol: release.Protocol, Reasons: []string{}, SizeBytes: release.Size, LibraryGeneration: e.libraryGen, ProfileGeneration: e.profileGen}
 	if result.Protocol == "" {
 		result.Protocol = model.ProtocolUsenet
 	}
 	if e.compiled == nil {
 		result.Reasons = []string{ProfileMissing}
+		result.Matched = evaluate.MatchesMovie(release.Title, e.target)
 	} else {
 		d := e.compiled.Evaluate(ctx, evaluateRelease(id, indexerID, release), e.target, e.options)
+		result.Matched = d.Matched
 		result.Accepted = d.Verdict == evaluate.Accept
 		result.Reasons = d.Reasons()
 		result.Evaluation = e.record(d)
+	}
+	if !result.Matched && len(result.Reasons) > 0 {
+		metrics.Default.ObserveUnmatchedRelease(result.Reasons[0])
 	}
 	if result.Protocol == model.ProtocolTorrent {
 		acquisition.RejectTorrent(&result)

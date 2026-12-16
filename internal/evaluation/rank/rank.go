@@ -60,7 +60,8 @@ type Release struct {
 	Seeders         int // -1 when unknown
 	Leechers        int // -1 when unknown
 	PublishedAt     time.Time
-	Size            int64 // 0 when unknown
+	Size            int64   // 0 when unknown
+	PreferredSize   float64 // bytes; 0 when unset
 }
 
 // Build precomputes the key (EVL-082). qualityIndex is the profile item
@@ -82,10 +83,16 @@ func Build(release Release, qualityIndex, revisionReal, revisionVersion, score i
 	} else {
 		key.AgeBucket = ageBucket(release.PublishedAt, now)
 	}
-	// Without a preferred size (quality-size definitions are not stored yet)
-	// the larger release wins, rounded to 200 MB (Radarr CompareSize).
+	// Rank in 200 MB steps (EVL-081). Unknown size ranks last.
 	const step = 200 << 20
-	key.SizeBucket = (release.Size + step/2) / step
+	switch {
+	case release.Size <= 0:
+		key.SizeBucket = math.MinInt64
+	case release.PreferredSize > 0:
+		key.SizeBucket = -int64(math.Round(math.Abs(float64(release.Size)-release.PreferredSize) / step))
+	default:
+		key.SizeBucket = int64(math.Round(float64(release.Size) / step))
+	}
 	return key
 }
 

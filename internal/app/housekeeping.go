@@ -46,6 +46,17 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	}); err != nil {
 		return nil, err
 	}
+	if err := register("evaluation.history", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		var deleted int
+		err := db.Transact(ctx, func(tx *store.Tx) error {
+			n, err := pruneEvaluationHistory(ctx, tx, now())
+			deleted = n
+			return err
+		})
+		return housekeeping.Result{Deleted: deleted}, err
+	}); err != nil {
+		return nil, err
+	}
 	if app.backups != nil {
 		directory := app.backups.directory
 		if err := register("platform.backup_retention", time.Minute, func(ctx context.Context) (housekeeping.Result, error) {

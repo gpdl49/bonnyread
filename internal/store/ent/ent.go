@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
@@ -48,6 +49,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
@@ -135,6 +138,7 @@ func checkColumn(t, c string) error {
 			egressproxy.Table:              egressproxy.ValidColumn,
 			entity.Table:                   entity.ValidColumn,
 			episodeinfo.Table:              episodeinfo.ValidColumn,
+			evaluationsettings.Table:       evaluationsettings.ValidColumn,
 			event.Table:                    event.ValidColumn,
 			externalid.Table:               externalid.ValidColumn,
 			extrafile.Table:                extrafile.ValidColumn,
@@ -161,6 +165,8 @@ func checkColumn(t, c string) error {
 			operation.Table:                operation.ValidColumn,
 			profilescore.Table:             profilescore.ValidColumn,
 			qualityprofile.Table:           qualityprofile.ValidColumn,
+			qualitysize.Table:              qualitysize.ValidColumn,
+			releasedecision.Table:          releasedecision.ValidColumn,
 			roleassignment.Table:           roleassignment.ValidColumn,
 			rootfolder.Table:               rootfolder.ValidColumn,
 			rootfolderbootstrap.Table:      rootfolderbootstrap.ValidColumn,

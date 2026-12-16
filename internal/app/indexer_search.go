@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -104,6 +105,9 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 	if err != nil {
 		return err
 	}
+	if err := eval.loadSpace(ctx, work.app.store.Catalog, work.app.downloadSpace(ctx)); err != nil {
+		return err
+	}
 	criteria := movieCriteria(movie)
 	if len(criteria.ExternalIDs) == 0 {
 		// First-live rows store the fixture catalog key. Resolve it to the
@@ -161,6 +165,9 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 					SetOutcome(result.outcome).Exec(ctx); err != nil {
 					return err
 				}
+			}
+			if err := writeReleaseDecisions(ctx, tx, movie, releasedecision.SourceSearch, result.row.ID, result.releases); err != nil {
+				return err
 			}
 			if purpose == "automatic" {
 				return nil

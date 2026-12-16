@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -93,12 +94,18 @@ func (work attempt) search(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := eval.loadSpace(ctx, work.app.store.Catalog, work.app.downloadSpace(ctx)); err != nil {
+		return err
+	}
 	releases := make([]model.Release, 0, len(found))
 	for _, release := range found {
 		releases = append(releases, eval.searchVerdict(ctx, release.GUID, IndexerID, release))
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		if err := tx.Catalog.Search.UpdateOneID(work.job.Args.Target).SetState("succeeded").SetReleases(releases).Exec(ctx); err != nil {
+			return err
+		}
+		if err := writeReleaseDecisions(ctx, tx, movie, releasedecision.SourceSearch, IndexerID, releases); err != nil {
 			return err
 		}
 		return tx.Publish(ctx, "searches", "search.indexer_completed", map[string]any{
@@ -354,7 +361,15 @@ func (work attempt) importFile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	reserve, err := minimumFreeBytes(ctx, work.app.store.Catalog)
+	if err != nil {
+		return err
+	}
+	effect.BeforeCopy = importSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
 	err = work.placeImport(ctx, root, effect)
+	if errors.Is(err, errMinimumFreeSpace) {
+		return work.importSpaceRetry(ctx, row)
+	}
 	if errors.Is(err, placement.ErrConflict) {
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: "library_path_conflict"}, nil, "", 0)
 	}

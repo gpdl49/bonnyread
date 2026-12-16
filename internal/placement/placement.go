@@ -41,6 +41,8 @@ type Effect struct {
 	RootPath    string
 	RootMarker  uuid.UUID
 	Fingerprint Fingerprint
+	// BeforeCopy checks the opened destination directory for a fresh copy.
+	BeforeCopy func(*os.Root) error
 }
 
 type Roots struct {
@@ -199,6 +201,11 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	// An interrupted worker may have left its own unpublished copy.
 	if err := removeStage(target, stage); err != nil {
 		return err
+	}
+	if effect.BeforeCopy != nil {
+		if err := effect.BeforeCopy(target); err != nil {
+			return err
+		}
 	}
 	writer, err := target.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 	if err != nil {

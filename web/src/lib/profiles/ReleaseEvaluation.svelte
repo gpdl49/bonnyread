@@ -9,6 +9,7 @@
   const winnerRank = $derived(evaluation.lostTo
     ? releases.find((release) => release.id === evaluation.lostTo!.releaseId)?.evaluation?.rank ?? 1
     : undefined);
+  const unknownRuntime = $derived(evaluation.findings.some((finding) => finding.code === 'UnknownRuntime'));
   const revision = $derived(evaluation.revision && (evaluation.revision.version > 1 || evaluation.revision.real > 0)
     ? [evaluation.revision.version > 1 ? `v${evaluation.revision.version}` : '',
       evaluation.revision.real > 0 ? `REAL${evaluation.revision.real > 1 ? ` ×${evaluation.revision.real}` : ''}` : '']
@@ -28,6 +29,9 @@
     </dd>
   {/if}
   <dt>Profile</dt><dd>{evaluation.profileName} · version {evaluation.profileVersion}</dd>
+  {#if unknownRuntime}
+    <dt>Size check</dt><dd>Movie runtime is unknown. Refresh the movie metadata before searching again.</dd>
+  {/if}
   {#if evaluation.lostTo}
     <dt>Ranking</dt><dd class="lost-to">Lost to #{winnerRank} on {rankKeyLabels[evaluation.lostTo.key] ?? evaluation.lostTo.key}</dd>
   {/if}

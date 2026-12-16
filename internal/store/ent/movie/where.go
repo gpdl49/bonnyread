@@ -67,6 +67,11 @@ func Year(v int) predicate.Movie {
 	return predicate.Movie(sql.FieldEQ(FieldYear, v))
 }
 
+// RuntimeMinutes applies equality check predicate on the "runtime_minutes" field. It's identical to RuntimeMinutesEQ.
+func RuntimeMinutes(v int) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldRuntimeMinutes, v))
+}
+
 // Slot applies equality check predicate on the "slot" field. It's identical to SlotEQ.
 func Slot(v string) predicate.Movie {
 	return predicate.Movie(sql.FieldEQ(FieldSlot, v))
@@ -265,6 +270,56 @@ func YearLT(v int) predicate.Movie {
 // YearLTE applies the LTE predicate on the "year" field.
 func YearLTE(v int) predicate.Movie {
 	return predicate.Movie(sql.FieldLTE(FieldYear, v))
+}
+
+// RuntimeMinutesEQ applies the EQ predicate on the "runtime_minutes" field.
+func RuntimeMinutesEQ(v int) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldRuntimeMinutes, v))
+}
+
+// RuntimeMinutesNEQ applies the NEQ predicate on the "runtime_minutes" field.
+func RuntimeMinutesNEQ(v int) predicate.Movie {
+	return predicate.Movie(sql.FieldNEQ(FieldRuntimeMinutes, v))
+}
+
+// RuntimeMinutesIn applies the In predicate on the "runtime_minutes" field.
+func RuntimeMinutesIn(vs ...int) predicate.Movie {
+	return predicate.Movie(sql.FieldIn(FieldRuntimeMinutes, vs...))
+}
+
+// RuntimeMinutesNotIn applies the NotIn predicate on the "runtime_minutes" field.
+func RuntimeMinutesNotIn(vs ...int) predicate.Movie {
+	return predicate.Movie(sql.FieldNotIn(FieldRuntimeMinutes, vs...))
+}
+
+// RuntimeMinutesGT applies the GT predicate on the "runtime_minutes" field.
+func RuntimeMinutesGT(v int) predicate.Movie {
+	return predicate.Movie(sql.FieldGT(FieldRuntimeMinutes, v))
+}
+
+// RuntimeMinutesGTE applies the GTE predicate on the "runtime_minutes" field.
+func RuntimeMinutesGTE(v int) predicate.Movie {
+	return predicate.Movie(sql.FieldGTE(FieldRuntimeMinutes, v))
+}
+
+// RuntimeMinutesLT applies the LT predicate on the "runtime_minutes" field.
+func RuntimeMinutesLT(v int) predicate.Movie {
+	return predicate.Movie(sql.FieldLT(FieldRuntimeMinutes, v))
+}
+
+// RuntimeMinutesLTE applies the LTE predicate on the "runtime_minutes" field.
+func RuntimeMinutesLTE(v int) predicate.Movie {
+	return predicate.Movie(sql.FieldLTE(FieldRuntimeMinutes, v))
+}
+
+// RuntimeMinutesIsNil applies the IsNil predicate on the "runtime_minutes" field.
+func RuntimeMinutesIsNil() predicate.Movie {
+	return predicate.Movie(sql.FieldIsNull(FieldRuntimeMinutes))
+}
+
+// RuntimeMinutesNotNil applies the NotNil predicate on the "runtime_minutes" field.
+func RuntimeMinutesNotNil() predicate.Movie {
+	return predicate.Movie(sql.FieldNotNull(FieldRuntimeMinutes))
 }
 
 // SlotEQ applies the EQ predicate on the "slot" field.

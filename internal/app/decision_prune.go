@@ -1,0 +1,37 @@
+package app
+
+import (
+	"context"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
+)
+
+// blocklistExpiration implements DLD-091. All first-live Usenet failures
+// are permanent. Future torrent callers can indicate a public torrent.
+func blocklistExpiration(protocol blocklist.Protocol, public bool, reason string, now time.Time) *time.Time {
+	if protocol == blocklist.ProtocolTorrent && public && reason == "no_progress" {
+		expires := now.UTC().AddDate(0, 0, 30)
+		return &expires
+	}
+	return nil
+}
+
+// pruneEvaluationHistory removes expired blocklist entries and release
+// decisions older than decisionRetention. It runs as the
+// evaluation.history housekeeper.
+func pruneEvaluationHistory(ctx context.Context, tx *store.Tx, now time.Time) (int, error) {
+	expired, err := tx.Catalog.Blocklist.Delete().Where(blocklist.ExpiresAtLTE(now)).Exec(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if expired > 0 {
+		if err := tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "blocklist", "action": "pruned"}); err != nil {
+			return 0, err
+		}
+	}
+	decisions, err := tx.Catalog.ReleaseDecision.Delete().Where(releasedecision.CreatedAtLTE(now.Add(-decisionRetention))).Exec(ctx)
+	return expired + decisions, err
+}
