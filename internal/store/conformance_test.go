@@ -26,6 +26,12 @@ type conformanceJob struct {
 	Target string `json:"target"`
 }
 
+
+// conformanceDeadline bounds a whole conformance test. It is a safety net,
+// not a measured limit: a loaded -race runner (parallel packages, browser
+// tests) has exceeded 10 s here while the assertions still held.
+const conformanceDeadline = time.Minute
+
 func (conformanceJob) Kind() string { return "sqlite_conformance" }
 
 type conformanceWorker struct {
@@ -110,7 +116,7 @@ func claimConformanceJob(t *testing.T, ctx context.Context, db *Store) *river.Jo
 }
 
 func checkTransaction(t *testing.T, config DatabaseConfig) {
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), conformanceDeadline)
 	defer cancel()
 	var db *Store
 	firstCompletion := make(chan error, 1)
@@ -255,7 +261,7 @@ func assertConformanceRows(t *testing.T, ctx context.Context, db *sql.DB, want c
 }
 
 func checkPendingDedupe(t *testing.T, config DatabaseConfig) {
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), conformanceDeadline)
 	defer cancel()
 	db := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
 	followUp := conformanceJob{Target: "observe this download"}
@@ -485,7 +491,7 @@ func assertConformanceFence(t *testing.T, ctx context.Context, db *Store, fence 
 }
 
 func TestSQLiteConformanceWorkerTimeout(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), conformanceDeadline)
 	defer cancel()
 	var db *Store
 	result := make(chan error, 1)
@@ -524,7 +530,7 @@ func TestSQLiteConformanceWorkerTimeout(t *testing.T) {
 }
 
 func TestSQLiteConformanceSubjectSerialization(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), conformanceDeadline)
 	defer cancel()
 	var db *Store
 	claimed := make(chan Fence, 2)
