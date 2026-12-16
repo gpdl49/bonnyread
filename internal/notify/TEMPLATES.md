@@ -1,6 +1,6 @@
 # Notification template variables
 
-Generated from `templates.go` by `go test ./internal/notify -run TestTemplateDocs -update-template-docs`. Templates are logic-less Mustache (D25, `docs/spec/12-platform.md` PLT-154). Use a list inside a section, for example `{{#data.targets}}{{itemId}}{{/data.targets}}`; `name[].field` marks a field of each list item. HTML bodies receive HTML-escaped values. Fields that backup sanitisation strips, such as a download `reason`, are not available.
+Generated from `templates.go` by `go test ./internal/notify -run TestTemplateDocs -update-template-docs`. Templates are logic-less Mustache (D26, `docs/spec/12-platform.md` PLT-154). Use a list inside a section, for example `{{#data.targets}}{{itemId}}{{/data.targets}}`; `name[].field` marks a field of each list item. HTML bodies receive HTML-escaped values. Fields that backup sanitisation strips, such as a download `reason`, are not available.
 
 ## `download.grabbed`
 

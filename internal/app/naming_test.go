@@ -370,8 +370,8 @@ func TestNamingPreviewReadOnly(t *testing.T) {
 func assertNoNamingWrites(t *testing.T, ctx context.Context, core *App) {
 	t.Helper()
 	for name, count := range map[string]func(context.Context) (int, error){
-		"schemes": core.store.Catalog.NamingScheme.Query().Count, "assignments": core.store.Catalog.NamingAssignment.Query().Count,
-		"events": core.store.Catalog.Event.Query().Count,
+		"schemes": core.store.Catalog.NamingScheme.Query().Count,
+		"events":  core.store.Catalog.Event.Query().Count,
 	} {
 		if n, err := count(ctx); err != nil || n != 0 {
 			t.Fatalf("unexpected %s after read-only operation: %d, err %v", name, n, err)

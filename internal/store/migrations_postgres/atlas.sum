@@ -1,0 +1,6 @@
+h1:BvDwhDjHtaBlaEIoXxNqukkYypcKD2WPezaaPLHCc80=
+20261216090000_postgres_catalog.sql h1:gM5h3NDbGZhqgj3pVBLT+wrEQ2IBxz8SVNa+G0sJ6sI=
+20261216093000_drop_naming_assignments.sql h1:aE7x7u0gH46wzsglcshCK+ZFJisFAv8BV2UeppxAXB8=
+20261216094000_identity_settings.sql h1:Jtk6I+4D4gZAcTcMlgYaMJ94PVFalQilY7SaMFMujkQ=
+20261216110000_torrent_client.sql h1:vbYs1iU2sb/9+LiWP3qrXJCboLXo9pFkMRFR2KPlLSA=
+20261216120000_notification_email.sql h1:Yu4lG27DPsW32TrV4M5CweZ7eaC/V0Cq+yLW0y9ztPU=

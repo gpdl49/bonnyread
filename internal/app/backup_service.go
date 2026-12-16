@@ -141,6 +141,9 @@ func (app *App) StageBackup(ctx context.Context, name, passphrase string) error 
 	if err := checkBackupPermission(ctx); err != nil {
 		return err
 	}
+	if app.store.IsPostgres() {
+		return backupProblem(store.ErrExternalBackup)
+	}
 	app.backups.mu.Lock()
 	defer app.backups.mu.Unlock()
 	root, err := os.OpenRoot(app.backups.directory)
@@ -165,6 +168,9 @@ func (app *App) StageBackup(ctx context.Context, name, passphrase string) error 
 }
 
 func backupProblem(err error) error {
+	if errors.Is(err, store.ErrExternalBackup) {
+		return problem(http.StatusConflict, "postgres_external_backup", err.Error())
+	}
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return problem(http.StatusNotFound, "not_found", "Backup archive not found.")
@@ -174,8 +180,11 @@ func backupProblem(err error) error {
 		return problem(422, "validation_failed", "Confirm that credentials must be re-entered after import.")
 	case errors.Is(err, backup.ErrRestorePending):
 		return problem(409, "conflict", "A database restore or import is already staged. Restart Bonnyread to apply it.")
-	case errors.Is(err, backup.ErrSchemaUnknown), errors.Is(err, backup.ErrSchemaTooNew),
-		errors.Is(err, backup.ErrDialectMismatch), errors.Is(err, backup.ErrUnsupportedManifest), errors.Is(err, backup.ErrCorruptArchive),
+	case errors.Is(err, backup.ErrSchemaTooNew):
+		return problem(422, "schema_too_new", "The archive was created by a newer Bonnyread schema. Upgrade Bonnyread before importing it.")
+	case errors.Is(err, backup.ErrSchemaUnknown):
+		return problem(422, "schema_unknown", "The archive's schema version is not one this build recognises.")
+	case errors.Is(err, backup.ErrLogicalUpgradeDialect), errors.Is(err, backup.ErrDialectMismatch), errors.Is(err, backup.ErrUnsupportedManifest), errors.Is(err, backup.ErrCorruptArchive),
 		errors.Is(err, backup.ErrIntegrity), errors.Is(err, backup.ErrUnsafeMember), errors.Is(err, backup.ErrArchiveLimit):
 		return problem(422, "validation_failed", "The archive is invalid or incompatible with this build.")
 	default:
@@ -187,6 +196,9 @@ func backupProblem(err error) error {
 func (app *App) QueueBackupImport(ctx context.Context, source io.Reader, length int64, confirm bool) (int64, error) {
 	if err := checkBackupPermission(ctx); err != nil {
 		return 0, err
+	}
+	if app.store.IsPostgres() {
+		return 0, backupProblem(store.ErrExternalBackup)
 	}
 	if length > app.backups.uploadLimit {
 		return 0, backupUploadTooLarge()

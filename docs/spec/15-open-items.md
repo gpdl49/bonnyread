@@ -115,7 +115,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-133 | Extension schema repository, naming and licence | PCD-style additive repo with `bx_` prefix; location, name, licence open |
 | OPN-134 | Portable references in publishable autograb rules | Client binding and exec/webhook conditions local-only; indexers by tag or definition id |
 | OPN-135 | Bootstrap config file format and location | TOML at `<DATA_DIR>/config.toml`, `--config` override |
-| OPN-136 | Notification template language | Closed 2026-12-16: logic-less Mustache; email is the first destination after webhooks (D25) |
+| OPN-136 | Notification template language | Closed 2026-12-16: logic-less Mustache; email is the first destination after webhooks (D26) |
 | OPN-137 | Unauthenticated metrics listener | None; metrics require `metrics:read` |
 | OPN-138 | Probe endpoint paths | `/livez`, `/readyz`, unauthenticated, main and admin listeners |
 | OPN-139 | Numbering used in TV file names | Canonical (TVDB default-order) numbers; no scene-numbering tokens or option |
@@ -827,7 +827,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: PLT-014, DEP-061 (open-issues A8; D20; design/runtime.md §3.10).
 - Used by: 12-platform.md, 13-deployment.md.
 
-**OPN-136** (MUST) Notification template language. **Closed 2026-12-16 (D25):** templates are logic-less Mustache, with a default template per event type and per-target overrides (`12-platform.md` PLT-154). Email (SMTP) is the first templated destination after webhooks (PLT-155); webhook and script payloads stay the canonical envelope.
+**OPN-136** (MUST) Notification template language. **Closed 2026-12-16 (D26):** templates are logic-less Mustache, with a default template per event type and per-target overrides (`12-platform.md` PLT-154). Email (SMTP) is the first templated destination after webhooks (PLT-155); webhook and script payloads stay the canonical envelope.
 - Question: which template language do default and override templates use?
 - Phase: P1.
 - Source: PLT-078 (design/runtime.md §3.7; I8).

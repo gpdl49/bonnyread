@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,6 +15,10 @@ const vacuumMarker = ".housekeeping-sqlite-vacuum"
 // SQLiteMaintenance runs PRAGMA optimize and wal_checkpoint(TRUNCATE) daily, and
 // VACUUM weekly when the free-page ratio exceeds 20% (PLT-108).
 func SQLiteMaintenance(ctx context.Context, db *sql.DB, stateDir string, now time.Time) (Result, error) {
+	if store.IsPostgresDB(db) {
+		// PostgreSQL autovacuum handles maintenance (PLT-108).
+		return Result{}, nil
+	}
 	if _, err := db.ExecContext(ctx, "PRAGMA optimize"); err != nil {
 		return Result{}, fmt.Errorf("pragma optimize: %w", err)
 	}

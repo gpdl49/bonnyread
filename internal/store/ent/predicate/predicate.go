@@ -63,6 +63,9 @@ type GrabSlot func(*sql.Selector)
 // HealthIssue is the predicate function for healthissue builders.
 type HealthIssue func(*sql.Selector)
 
+// IdentitySettings is the predicate function for identitysettings builders.
+type IdentitySettings func(*sql.Selector)
+
 // Indexer is the predicate function for indexer builders.
 type Indexer func(*sql.Selector)
 
@@ -107,9 +110,6 @@ type MediaFile func(*sql.Selector)
 
 // Movie is the predicate function for movie builders.
 type Movie func(*sql.Selector)
-
-// NamingAssignment is the predicate function for namingassignment builders.
-type NamingAssignment func(*sql.Selector)
 
 // NamingScheme is the predicate function for namingscheme builders.
 type NamingScheme func(*sql.Selector)
@@ -185,6 +185,9 @@ type Title func(*sql.Selector)
 
 // TitleSlot is the predicate function for titleslot builders.
 type TitleSlot func(*sql.Selector)
+
+// TorrentClient is the predicate function for torrentclient builders.
+type TorrentClient func(*sql.Selector)
 
 // TotpRecoveryCode is the predicate function for totprecoverycode builders.
 type TotpRecoveryCode func(*sql.Selector)

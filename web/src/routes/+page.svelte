@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
+  import DownloadClient from '$lib/downloads/DownloadClient.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
@@ -147,6 +148,7 @@
         {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a>{/if}
         {#if can(security.principal, 'notification:read')}<a href="#notifications">Notifications</a>{/if}
         <a href="#files">Library files</a>
+        {#if can(security.principal, 'settings:read')}<a href="#download-client">Download client</a>{/if}
         {#if can(security.principal, 'library:read')}<a href="#library-scans">Library scans</a>{/if}
         <a href="#jobs">Jobs</a>
         <a href="#security">Security</a>
@@ -279,7 +281,7 @@
                       {/if}
                     </div>
                     {#if release.accepted || release.protocol === 'torrent'}
-                      <button class="button secondary" disabled={release.protocol === 'torrent' || busy || dashboard.grabbed.includes(release.id)}
+                      <button class="button secondary" disabled={!release.accepted || busy || dashboard.grabbed.includes(release.id)}
                         onclick={() => dashboard.grab(release)}>
                         {dashboard.grabbed.includes(release.id) ? 'Grab queued' : 'Grab release'}
                       </button>
@@ -519,6 +521,7 @@
             {/if}
           </section>
 
+          {#if can(security.principal, 'settings:read')}<DownloadClient principal={security.principal} />{/if}
           {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
 
           <section id="jobs" class="panel" aria-labelledby="jobs-title">

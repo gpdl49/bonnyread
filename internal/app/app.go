@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -35,6 +36,7 @@ const (
 )
 
 type Config struct {
+	Database          store.DatabaseConfig
 	StateDir          string
 	DownloadDir       string
 	LibraryDir        string
@@ -72,6 +74,7 @@ type App struct {
 	acquisition     *acquisition.Client
 	adoption        *libraryadoption.Library
 	downloader      downloader
+	torrent         torrentSettings
 	files           mediaRoots
 	downloadDir     string
 	stateDir        string
@@ -86,6 +89,7 @@ type App struct {
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
+	breachedOnlineURL  string           // HIBP range API base; tests replace it (auth_password.go)
 	scans              *scanService     // library scan and watch (scan.go)
 }
 
@@ -104,6 +108,13 @@ type mediaRoots interface {
 }
 
 func Open(ctx context.Context, config Config) (*App, error) {
+	if config.Database.IsPostgres() && config.NodeID == "" {
+		host, err := os.Hostname()
+		if err != nil {
+			return nil, err
+		}
+		config.NodeID = fmt.Sprintf("%s-%d", host, os.Getpid())
+	}
 	if err := validateConfiguredAdoption(ctx, config); err != nil {
 		return nil, err
 	}
@@ -113,20 +124,22 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	}
 	// PLT-112: swap a staged restore in before the database is opened; the
 	// restored database then migrates (with DEP-093 protection) as usual.
-	restored, err := backup.ApplyPendingRestore(ctx, config.StateDir, time.Now())
-	if err != nil {
-		return nil, fmt.Errorf("apply staged restore: %w", err)
+	if !config.Database.IsPostgres() {
+		restored, err := backup.ApplyPendingRestore(ctx, config.StateDir, time.Now())
+		if err != nil {
+			return nil, fmt.Errorf("apply staged restore: %w", err)
+		}
+		if restored != nil {
+			slog.Info("Applied staged restore", "schema", restored.Manifest.SchemaVersion,
+				"created_at", restored.Manifest.CreatedAt, "pre_restore", restored.PreRestore)
+		}
 	}
-	if restored != nil {
-		slog.Info("Applied staged restore", "schema", restored.Manifest.SchemaVersion,
-			"created_at", restored.Manifest.CreatedAt, "pre_restore", restored.PreRestore)
-	}
-	db, err := store.OpenWithBackups(ctx, config.StateDir, backupConfig.storeOptions())
+	db, err := store.OpenConfigured(ctx, config.StateDir, config.Database, backupConfig.storeOptions())
 	if err != nil {
 		return nil, err
 	}
 	app := &App{store: db, backups: backupConfig}
-	if err := app.setup(ctx, config); err != nil {
+	if err := db.Bootstrap(ctx, func() error { return app.setup(ctx, config) }); err != nil {
 		_ = app.Close()
 		return nil, err
 	}
@@ -223,6 +236,7 @@ func (app *App) Stop(ctx context.Context) error {
 func (app *App) Close() error {
 	app.stopScans()
 	app.closeOutboundHTTP()
+	app.closeTorrentClient()
 	if app.notifications != nil {
 		app.notifications.Close()
 	}

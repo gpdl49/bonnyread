@@ -180,7 +180,7 @@ func (app *App) syncWatchers(ctx context.Context) error {
 // node just took (IMP-082), fenced by the lease (PLT-058).
 func (app *App) watcherAcquired(ctx context.Context, root libraryscan.WatchRoot, lease libraryscan.Lease) {
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := libraryscan.Fence(ctx, tx.SQL, lease); err != nil {
+		if err := libraryscan.Fence(ctx, tx.SQL, lease, tx.IsPostgres()); err != nil {
 			return err
 		}
 		_, err := app.enqueueScan(ctx, tx, scanArgs{RootID: root.ID, Mode: string(libraryscan.ModeLight), Trigger: scanTriggerTakeover})
@@ -195,7 +195,7 @@ func (app *App) watcherAcquired(ctx context.Context, root libraryscan.WatchRoot,
 // change. A change directly in the root queues a full scan.
 func (app *App) watcherSchedule(ctx context.Context, root libraryscan.WatchRoot, lease libraryscan.Lease, folders []string) {
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := libraryscan.Fence(ctx, tx.SQL, lease); err != nil {
+		if err := libraryscan.Fence(ctx, tx.SQL, lease, tx.IsPostgres()); err != nil {
 			return err
 		}
 		for _, folder := range folders {

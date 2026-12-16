@@ -75,6 +75,16 @@ func StageLogicalImport(ctx context.Context, stateDir string, source io.Reader, 
 		return backup.Manifest{}, nil, err
 	}
 	options.Dialect = backup.DialectSQLite
+	versions, err := SchemaVersions()
+	if err != nil {
+		return backup.Manifest{}, nil, err
+	}
+	// An export from an older embedded migration is loaded at its own schema
+	// in a scratch catalog under this directory and migrated forward first.
+	options.SchemaVersions = versions
+	if options.OpenScratch == nil {
+		options.OpenScratch = logicalScratch(scratch)
+	}
 	manifest, counts, err := backup.ImportLogical(ctx, catalog.State.DB, source, options)
 	if err != nil {
 		return backup.Manifest{}, nil, err
@@ -84,10 +94,6 @@ func StageLogicalImport(ctx context.Context, stateDir string, source io.Reader, 
 	meta.Passphrase = ""
 	if err := backup.CreatePhysicalSQLite(ctx, catalog.State.DB, name, meta); err != nil {
 		return backup.Manifest{}, nil, fmt.Errorf("package staged logical import: %w", err)
-	}
-	versions, err := SchemaVersions()
-	if err != nil {
-		return backup.Manifest{}, nil, err
 	}
 	stage := backup.StageRestore
 	if live {

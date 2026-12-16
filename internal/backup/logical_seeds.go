@@ -20,17 +20,12 @@ var migrationSeededTables = []string{
 // deletes the seeded rows in reverse dependency order. It runs inside the
 // import transaction, so a refused import leaves the seeds in place.
 func clearMigrationSeeds(ctx context.Context, tx *sql.Tx, tables []*schema.Table) error {
-	for _, table := range tables {
-		if slices.Contains(migrationSeededTables, table.Name) {
-			continue
-		}
-		var exists bool
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+identifier(table.Name)+")").Scan(&exists); err != nil {
-			return err
-		}
-		if exists {
-			return ErrImportTargetNotEmpty
-		}
+	names := make([]string, len(tables))
+	for i, table := range tables {
+		names[i] = table.Name
+	}
+	if err := checkImportTarget(ctx, tx, names); err != nil {
+		return err
 	}
 	for i := len(tables) - 1; i >= 0; i-- {
 		if !slices.Contains(migrationSeededTables, tables[i].Name) {
@@ -38,6 +33,27 @@ func clearMigrationSeeds(ctx context.Context, tx *sql.Tx, tables []*schema.Table
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+identifier(tables[i].Name)); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+type queryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// checkImportTarget refuses a catalog with rows outside the migration seeds.
+func checkImportTarget(ctx context.Context, db queryer, tables []string) error {
+	for _, table := range tables {
+		if slices.Contains(migrationSeededTables, table) {
+			continue
+		}
+		var exists bool
+		if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+identifier(table)+")").Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return ErrImportTargetNotEmpty
 		}
 	}
 	return nil

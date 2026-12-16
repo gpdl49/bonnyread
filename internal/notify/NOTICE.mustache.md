@@ -7,7 +7,7 @@ licence, which is compatible with Bonnyread's AGPL-3.0 licence. The licence
 text below is copied unchanged from the module's `LICENSE` file at v1.4.2.
 
 Bonnyread uses only the library: partials (file reads) are disabled and the
-template context is plain data (D25, `docs/spec/12-platform.md` PLT-154).
+template context is plain data (D26, `docs/spec/12-platform.md` PLT-154).
 
 ```
 Copyright (c) 2009 Michael Hoisie

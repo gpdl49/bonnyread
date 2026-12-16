@@ -15,7 +15,7 @@ func templateDocs() string {
 	var out strings.Builder
 	out.WriteString("# Notification template variables\n\n")
 	out.WriteString("Generated from `templates.go` by `go test ./internal/notify -run TestTemplateDocs -update-template-docs`. ")
-	out.WriteString("Templates are logic-less Mustache (D25, `docs/spec/12-platform.md` PLT-154). ")
+	out.WriteString("Templates are logic-less Mustache (D26, `docs/spec/12-platform.md` PLT-154). ")
 	out.WriteString("Use a list inside a section, for example `{{#data.targets}}{{itemId}}{{/data.targets}}`; ")
 	out.WriteString("`name[].field` marks a field of each list item. HTML bodies receive HTML-escaped values. ")
 	out.WriteString("Fields that backup sanitisation strips, such as a download `reason`, are not available.\n")

@@ -75,13 +75,16 @@ func (b *blockIndex) lookup(r evaluate.Release) (evaluate.Block, bool) {
 
 // blocklistDownload records the release of a failed Download. It is
 // idempotent per Download.
-func blocklistDownload(ctx context.Context, tx *store.Tx, row *ent.Download, reason string) error {
+func blocklistDownload(ctx context.Context, tx *store.Tx, row *ent.Download, reason string, torrent ...bool) error {
 	exists, err := tx.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(row.ID)).Exist(ctx)
 	if err != nil || exists {
 		return err
 	}
 	identity := identityOf(row.ReleaseID, "")
 	protocol := blocklist.ProtocolUsenet
+	if len(torrent) > 0 && torrent[0] {
+		protocol = blocklist.ProtocolTorrent
+	}
 	saved, err := tx.Catalog.Blocklist.Create().SetProtocol(protocol).SetIndexerID(identity.indexer).
 		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetMovieID(row.MovieID).
 		SetDownloadID(row.ID).SetNillableExpiresAt(blocklistExpiration(protocol, false, reason, time.Now())).Save(ctx)

@@ -30,6 +30,7 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D20 | Design-review outcomes (amends D3, D4, D9, D12, D13, D14, D16) | **Decided** |
 | D21 | Usenet download client: NZBFast only | **Scope decided** (integration details under review) |
 | D22 | Go, static client with Vite 8/Rolldown, and River | **Decided** |
+| D25 | Pre-release schema drops | **Decided** |
 
 ---
 
@@ -625,7 +626,15 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 **Legal review:** `14-roadmap.md` RDM-020 items 8–12. If the review approves committing Arr fixtures, this decision may be relaxed; committed fixtures then ship with `LICENSE.arr` and `NOTICE.arr.md`.
 
-## D25. Notification templates: logic-less Mustache; email first
+## D25. Pre-release schema drops
+
+**Status:** **Decided** (2026-12-16) by the user.
+
+- Before the first release, a table that nothing reads or writes any more may be dropped directly with one generated migration (`go run ./internal/store/migrationgen -drop-table <table>`), without an expand/contract sequence. No released installation holds data in it.
+- From the first release onward, `14-roadmap.md` RDM-001 applies: schema changes are additive or expand/contract, and data created by an earlier release is not rewritten.
+- First use: `naming_assignments` (the stand-in from `design/naming-schemes-increment.md`), replaced by `root_folders.default_naming_scheme_id` in #26–#31. Pre-release catalogs that still had a row there fall back to the built-in movie scheme.
+
+## D26. Notification templates: logic-less Mustache; email first
 
 **Status:** **Decided** (2026-12-16) by the user, closing OPN-136.
 

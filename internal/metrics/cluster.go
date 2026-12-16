@@ -9,6 +9,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
@@ -170,9 +171,17 @@ func LoadSnapshot(ctx context.Context, catalog *ent.Client, db *sql.DB, now time
 	}
 	// River stores timestamps as text in more than one layout; julianday()
 	// reads them all.
-	rows, err := db.QueryContext(ctx, `SELECT queue, state, count(*),
+	query := `SELECT queue, state, count(*),
 		(julianday(?) - min(CASE WHEN state = 'available' THEN julianday(scheduled_at) END)) * 86400
-		FROM river_job GROUP BY queue, state`, now.UTC().Format("2006-01-02T15:04:05.000Z"))
+		FROM river_job GROUP BY queue, state`
+	var at any = now.UTC().Format("2006-01-02T15:04:05.000Z")
+	if store.IsPostgresDB(db) {
+		query = `SELECT queue, state, count(*),
+			extract(epoch FROM ($1::timestamptz - min(scheduled_at) FILTER (WHERE state = 'available')))
+			FROM river_job GROUP BY queue, state`
+		at = now
+	}
+	rows, err := db.QueryContext(ctx, query, at)
 	if err != nil {
 		return s, err
 	}

@@ -64,7 +64,7 @@ This file specifies who can use a bonnyread server and what they may do. It cove
 
 **IAM-021** (MUST) Concurrent password hashes are limited by a process-wide semaphore of size `GOMAXPROCS`. Waiting requests queue with the request deadline.
 
-**IAM-022** (MUST) Password policy: minimum length 12, maximum 1024 bytes, checked against a bundled offline list of the 100,000 most common breached passwords. No composition rules. No outbound breach-lookup call.
+**IAM-022** (MUST) Password policy: minimum length 12, maximum 1024 bytes, checked against a bundled offline list of common breached passwords (the entries of 12 bytes or more from the 1,000,000 most common). No composition rules. An optional Have I Been Pwned k-anonymity range check (only the first five hex characters of the SHA-1 leave the server) is off by default and enabled by the Owner; if it fails, only the bundled list applies. A bootstrap or imported Owner password on the bundled list stops startup with an error that does not repeat the password.
 
 **IAM-023** (MUST) TOTP (RFC 6238, SHA-1, 6 digits, 30-second step, ±1 step tolerance) is available to every human user, with ten single-use recovery codes stored hashed. A TOTP code **MUST NOT** be accepted twice within its validity window.
 

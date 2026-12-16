@@ -16,7 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 )
 
-// Templates are logic-less Mustache (OPN-136, D25). A template sees one
+// Templates are logic-less Mustache (OPN-136, D26). A template sees one
 // context built from the event envelope: event, instance, actor, subject and
 // the whitelisted data fields of its event type. Values are plain maps, lists,
 // strings, numbers and booleans, so a template cannot call methods, read

@@ -58,8 +58,11 @@ func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error
 		return errors.New("could not read initial Owner password file")
 	}
 	password := strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r")
-	if len(password) < 12 || len(password) > 1024 || len(name) > 128 {
-		return errors.New("invalid initial Owner identity or password length")
+	if len(name) > 128 {
+		return errors.New("invalid initial Owner identity")
+	}
+	if err := checkOfflinePasswordPolicy(password); err != nil {
+		return fmt.Errorf("initial Owner: %w", err)
 	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
