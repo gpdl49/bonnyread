@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -21,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -42,7 +44,7 @@ func newAutograbHarness(t *testing.T) *autograbHarness {
 	app := openIndexerTestApp(t)
 	ctx := t.Context()
 	movie, err := app.store.Catalog.Movie.Create().SetMetadataID("fixture:lantern-harbor").SetTitle("Lantern Harbor").
-		SetYear(2024).SetSlot(Slot).Save(ctx)
+		SetYear(2024).SetRuntimeMinutes(118).SetSlot(Slot).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +92,7 @@ func (h *autograbHarness) run(source grabdecision.Source, at time.Time, offered 
 	var result autograbResult
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
 		var err error
-		result, err = h.app.autograb(h.ctx, tx, h.movie, source, offered, at)
+		result, err = h.app.autograb(h.ctx, tx, h.movie, source, offered, evaluate.Space{}, at)
 		return err
 	}); err != nil {
 		h.t.Fatal(err)
@@ -163,7 +165,7 @@ func TestAutograbGrabsOnceWhenTwoJobsRaceOnOneSlot(t *testing.T) {
 			source := []grabdecision.Source{grabdecision.SourceRss, grabdecision.SourceAutomatic}[i]
 			errs[i] = h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
 				var err error
-				results[i], err = h.app.autograb(h.ctx, tx, h.movie, source, offered, h.now)
+				results[i], err = h.app.autograb(h.ctx, tx, h.movie, source, offered, evaluate.Space{}, h.now)
 				return err
 			})
 		}()
@@ -186,6 +188,13 @@ func TestAutograbGrabsOnceWhenTwoJobsRaceOnOneSlot(t *testing.T) {
 	}
 	if grabs != 1 {
 		t.Fatalf("results reported %d grabs", grabs)
+	}
+	// The grab is also recorded in the release decision history (EVL-097).
+	history, err := h.app.store.Catalog.ReleaseDecision.Query().
+		Where(releasedecision.VerdictEQ(releasedecision.VerdictGrabbed), releasedecision.SourceEQ(releasedecision.SourceGrab)).All(h.ctx)
+	if err != nil || len(history) != 1 || history[0].DownloadID == nil || *history[0].DownloadID != rows[0].ID ||
+		history[0].IndexerID != h.indexer || len(history[0].RankKey) == 0 {
+		t.Fatalf("grab decision history = %+v err=%v", history, err)
 	}
 	// The loser saw the winner's Download as an InFlight holder.
 	loser := webBeta

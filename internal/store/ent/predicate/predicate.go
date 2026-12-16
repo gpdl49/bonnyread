@@ -33,11 +33,17 @@ type DelaySlot func(*sql.Selector)
 // Download is the predicate function for download builders.
 type Download func(*sql.Selector)
 
+// EgressProxy is the predicate function for egressproxy builders.
+type EgressProxy func(*sql.Selector)
+
 // Entity is the predicate function for entity builders.
 type Entity func(*sql.Selector)
 
 // EpisodeInfo is the predicate function for episodeinfo builders.
 type EpisodeInfo func(*sql.Selector)
+
+// EvaluationSettings is the predicate function for evaluationsettings builders.
+type EvaluationSettings func(*sql.Selector)
 
 // Event is the predicate function for event builders.
 type Event func(*sql.Selector)
@@ -126,6 +132,12 @@ type ProfileScore func(*sql.Selector)
 // QualityProfile is the predicate function for qualityprofile builders.
 type QualityProfile func(*sql.Selector)
 
+// QualitySize is the predicate function for qualitysize builders.
+type QualitySize func(*sql.Selector)
+
+// ReleaseDecision is the predicate function for releasedecision builders.
+type ReleaseDecision func(*sql.Selector)
+
 // RoleAssignment is the predicate function for roleassignment builders.
 type RoleAssignment func(*sql.Selector)
 
@@ -152,6 +164,12 @@ type SlotDefinition func(*sql.Selector)
 
 // SlotProfile is the predicate function for slotprofile builders.
 type SlotProfile func(*sql.Selector)
+
+// Solver is the predicate function for solver builders.
+type Solver func(*sql.Selector)
+
+// SolverClearance is the predicate function for solverclearance builders.
+type SolverClearance func(*sql.Selector)
 
 // Subject is the predicate function for subject builders.
 type Subject func(*sql.Selector)

@@ -1,0 +1,103 @@
+package app
+
+import (
+	"context"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/notify"
+	"github.com/gpdl49/bonnyread/internal/store"
+)
+
+func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeeping.Service, error) {
+	reg := housekeeping.NewRegistry()
+	now := app.now
+	if now == nil {
+		now = time.Now
+	}
+	db := app.store
+	register := func(name string, timeout time.Duration, run func(context.Context) (housekeeping.Result, error)) error {
+		return reg.Register(housekeeping.Task{Name: name, Timeout: timeout, Run: run})
+	}
+	if err := register("platform.job_records", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		n := now()
+		deleted, err := store.PruneJobRecords(ctx, db.State.DB, n.Add(-retention.CompletedJobHorizon()), n.Add(-retention.FailedJobHorizon()))
+		return housekeeping.Result{Deleted: deleted}, err
+	}); err != nil {
+		return nil, err
+	}
+	if err := register("platform.notification_delivery", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		deleted, err := notify.PruneAllDeliveries(ctx, db.Catalog, now())
+		return housekeeping.Result{Deleted: deleted}, err
+	}); err != nil {
+		return nil, err
+	}
+	if err := register("platform.resolved_health", time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		deleted, err := health.PruneResolved(ctx, db.Catalog, now())
+		return housekeeping.Result{Deleted: deleted}, err
+	}); err != nil {
+		return nil, err
+	}
+	if err := register("platform.change_log", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		deleted, err := store.PruneChangeLog(ctx, db.Catalog, db.State.DB, now(), retention.ChangeLogMinAgeHorizon(), retention.ChangeLogNewestKept())
+		return housekeeping.Result{Deleted: deleted}, err
+	}); err != nil {
+		return nil, err
+	}
+	if err := register("evaluation.history", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		var deleted int
+		err := db.Transact(ctx, func(tx *store.Tx) error {
+			n, err := pruneEvaluationHistory(ctx, tx, now())
+			deleted = n
+			return err
+		})
+		return housekeeping.Result{Deleted: deleted}, err
+	}); err != nil {
+		return nil, err
+	}
+	if app.backups != nil {
+		directory := app.backups.directory
+		if err := register("platform.backup_retention", time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+			var deleted int
+			for kind, keep := range map[backup.Kind]int{backup.KindScheduled: backup.ScheduledRetention, backup.KindPreMigration: backup.PreMigrationRetention} {
+				entries, err := backup.List(directory)
+				if err != nil {
+					return housekeeping.Result{}, err
+				}
+				before := len(entries)
+				if err := backup.Prune(directory, kind, keep); err != nil {
+					return housekeeping.Result{}, err
+				}
+				after, err := backup.List(directory)
+				if err != nil {
+					return housekeeping.Result{}, err
+				}
+				deleted += before - len(after)
+			}
+			_ = ctx
+			return housekeeping.Result{Deleted: deleted}, nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if err := register("platform.sqlite_maintenance", 30*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		return housekeeping.SQLiteMaintenance(ctx, db.State.DB, app.stateDir, now())
+	}); err != nil {
+		return nil, err
+	}
+	if err := register("platform.temp_scratch", 2*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		return housekeeping.ScratchCleanup(ctx, app.stateDir, db.State.DB, (backupArgs{}).Kind(), now())
+	}); err != nil {
+		return nil, err
+	}
+	service := housekeeping.NewService(db, reg)
+	return service, nil
+}
+
+func (app *App) scheduleHousekeeping(service *housekeeping.Service) {
+	if service != nil && app.store.Queue != nil {
+		app.store.Queue.PeriodicJobs().Add(service.PeriodicJob())
+	}
+}

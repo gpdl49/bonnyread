@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -33,12 +34,10 @@ import (
 // racing on the same slot sees the first job's Download as an InFlight
 // holder and cannot grab again (04-evaluation §5.4).
 
-const (
-	// fallbackTTL expires Fallback holds (EVL-079).
-	fallbackTTL = 24 * time.Hour
-	// decisionRetention keeps GrabDecision rows (EVL-099).
-	decisionRetention = 7 * 24 * time.Hour
-)
+// fallbackTTL expires Fallback holds (EVL-079). GrabDecision rows are
+// kept for decisionRetention and pruned by the evaluation.history
+// housekeeper (EVL-099).
+const fallbackTTL = 24 * time.Hour
 
 // Bonnyread reason codes recorded on automatic grab decisions, additive
 // under EVL-111.
@@ -89,7 +88,10 @@ type autograbResult struct {
 // selects the best (EVL-083 to EVL-088; one movie Item, so selection is the
 // rank order), grabs it through the interactive grab path, persists holds
 // and decisions, and schedules the resolve job at the next due time.
-func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source grabdecision.Source, offered []grabCandidate, now time.Time) (autograbResult, error) {
+//
+// clientSpace is the download client's free space, sampled by the caller
+// before the transaction so no network call runs while it is open.
+func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source grabdecision.Source, offered []grabCandidate, clientSpace evaluate.Space, now time.Time) (autograbResult, error) {
 	var result autograbResult
 	now = now.UTC()
 	movie, err := tx.Catalog.Movie.Get(ctx, movieID)
@@ -104,9 +106,6 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 	if err != nil {
 		return result, err
 	}
-	if _, err := tx.Catalog.GrabDecision.Delete().Where(grabdecision.CreatedAtLT(now.Add(-decisionRetention))).Exec(ctx); err != nil {
-		return result, err
-	}
 	if _, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.MovieIDEQ(movie.ID), pendinggrab.SlotEQ(slot),
 		pendinggrab.ExpiresAtLT(now)).Exec(ctx); err != nil {
 		return result, err
@@ -119,9 +118,9 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 	if err != nil {
 		return result, err
 	}
-	// INTEGRATION HOOK (Package AB, free-space gate): once eval-gates lands,
-	// call eval.loadSpace(ctx, tx.Catalog, app.downloadSpace(ctx)) here. This
-	// is the only place automatic grab builds its evaluation snapshot.
+	if err := eval.loadSpace(ctx, tx.Catalog, clientSpace); err != nil {
+		return result, err
+	}
 	if eval.compiled == nil {
 		// Without a slot profile nothing is accepted; the search and RSS
 		// verdicts already explain ProfileMissing.
@@ -198,8 +197,11 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 			verdicts[j] = grabdecision.VerdictHeld
 			continue
 		}
-		row, _, err := app.startGrab(ctx, tx, movie.ID, model.Release{ID: j.key, Title: j.release.Title,
-			Protocol: model.ProtocolUsenet, NZBURL: j.release.Download}, "")
+		grabbed := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ProtocolUsenet,
+			NZBURL: j.release.Download, SizeBytes: j.release.Size, Matched: true, Accepted: true,
+			Reasons: j.decision.Reasons(), Evaluation: eval.record(j.decision),
+			LibraryGeneration: eval.libraryGen, ProfileGeneration: eval.profileGen}
+		row, _, err := app.startGrab(ctx, tx, movie.ID, grabbed, "")
 		switch {
 		case errors.Is(err, errDownloadExists):
 			j.extra = append(j.extra, DownloadExists)
@@ -210,11 +212,9 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 		default:
 			winner, result.Grabbed = j, row
 			verdicts[j] = grabdecision.VerdictGrabbed
-			// INTEGRATION HOOK (Package AB, ReleaseDecision history): once
-			// eval-gates lands, call writeReleaseDecision(ctx, tx, movie,
-			// releasedecision.SourceGrab, j.indexerID, <the model.Release
-			// passed to startGrab>, &row.ID) here, inside this grab
-			// transaction. This is the only automatic grab commit site.
+			if err := writeReleaseDecision(ctx, tx, movie, releasedecision.SourceGrab, j.indexerID, grabbed, &row.ID); err != nil {
+				return result, err
+			}
 		}
 	}
 
@@ -429,8 +429,9 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 	if err != nil {
 		return err
 	}
+	clientSpace := w.app.downloadSpace(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		_, err := w.app.autograb(ctx, tx, job.Args.MovieID, grabdecision.SourceResolve, nil, time.Now())
+		_, err := w.app.autograb(ctx, tx, job.Args.MovieID, grabdecision.SourceResolve, nil, clientSpace, time.Now())
 		return err
 	})
 }

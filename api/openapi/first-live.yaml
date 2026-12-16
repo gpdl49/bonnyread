@@ -1140,6 +1140,236 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /api/v1/settings/proxies:
+    get:
+      operationId: listOutboundProxies
+      summary: List outbound proxy settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Configured outbound proxy settings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/OutboundProxy'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createOutboundProxy
+      summary: Add an outbound proxy
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundProxyCreate'}
+      responses:
+        '201':
+          description: Settings created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundProxy'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    patch:
+      operationId: updateOutboundProxy
+      summary: Update an outbound proxy
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/OutboundProxyUpdate'}
+      responses:
+        '200':
+          description: Updated settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundProxy'}
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteOutboundProxy
+      summary: Delete an unassigned outbound proxy
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Settings deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/indexers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getIndexerOutboundAssignment
+      summary: Read the outbound assignment for a indexer connection
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: Current outbound assignment and settings version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundIndexerAssignment'}
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateIndexerOutboundAssignment
+      summary: Update the outbound assignment for a indexer connection
+      x-permission: indexer:update
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: The settings version from the current assignment, as a quoted integer.
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/OutboundIndexerAssignmentUpdate'}
+      responses:
+        '200':
+          description: Updated outbound assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundIndexerAssignment'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/notification-targets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getNotificationOutboundAssignment
+      summary: Read the outbound assignment for a notification connection
+      x-permission: notification:read
+      responses:
+        '200':
+          description: Current outbound assignment and settings version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundNotificationAssignment'}
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateNotificationOutboundAssignment
+      summary: Update the outbound assignment for a notification connection
+      x-permission: notification:update
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: The settings version from the current assignment, as a quoted integer.
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/OutboundNotificationAssignmentUpdate'}
+      responses:
+        '200':
+          description: Updated outbound assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundNotificationAssignment'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/solvers:
+    get:
+      operationId: listOutboundSolvers
+      summary: List outbound solver settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Configured outbound solver settings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/OutboundSolver'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createOutboundSolver
+      summary: Add an outbound solver
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundSolverCreate'}
+      responses:
+        '201':
+          description: Settings created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundSolver'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/solvers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    patch:
+      operationId: updateOutboundSolver
+      summary: Update an outbound solver
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/OutboundSolverUpdate'}
+      responses:
+        '200':
+          description: Updated settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundSolver'}
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteOutboundSolver
+      summary: Delete an unassigned outbound solver
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Settings deleted.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/indexers:
     get:
       operationId: listIndexers
@@ -1491,6 +1721,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Qualities'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/quality-sizes:
+    get:
+      operationId: listQualitySizes
+      summary: List effective movie quality size definitions
+      x-permission: profile:read
+      responses:
+        '200':
+          description: All movie qualities and their effective size definitions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualitySizes'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/quality-sizes/{qualityId}:
+    put:
+      operationId: replaceQualitySize
+      summary: Replace a movie quality size definition
+      x-permission: profile:update
+      parameters:
+        - name: qualityId
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualitySizeInput'
+      responses:
+        '200':
+          description: Saved size definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualitySize'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/free-space:
+    get:
+      operationId: getFreeSpaceSettings
+      summary: Get the movie free space reserve
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Effective reserve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreeSpaceSettings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceFreeSpaceSettings
+      summary: Set the movie free space reserve
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FreeSpaceSettings'
+      responses:
+        '200':
+          description: Saved reserve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreeSpaceSettings'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/items/{itemId}/release-decisions:
+    get:
+      operationId: listReleaseDecisions
+      summary: List retained release decisions for a movie
+      x-permission: library:read
+      x-scope: {kind: movie}
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema: {type: string}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Retained decisions, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseDecisionPage'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/quality-profiles:
@@ -3116,7 +3440,7 @@ components:
         instance: {type: string}
         code:
           type: string
-          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, protocol_unsupported, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, invalid_profile, invalid_custom_format, profile_in_use, release_blocklisted, internal_error]
+          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, protocol_unsupported, search_expired, upstream_auth_failed, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, invalid_profile, invalid_custom_format, profile_in_use, release_blocklisted, invalid_quality_size, invalid_free_space, minimum_free_space, internal_error]
         errors:
           type: array
           items:
@@ -3136,6 +3460,104 @@ components:
           description: Per-field mapping outcome; present with `naming_fields_manual`.
           items:
             $ref: '#/components/schemas/NamingFieldOutcome'
+    OutboundIndexerAssignment:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+        proxyId: {type: [string, 'null'], format: uuid, description: Null uses the default egress.}
+        solverId: {type: [string, 'null'], format: uuid, description: Null disables solver use.}
+    OutboundIndexerAssignmentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        proxyId: {type: [string, 'null'], format: uuid, description: Null uses the default egress.}
+        solverId: {type: [string, 'null'], format: uuid, description: Null disables solver use.}
+    OutboundNotificationAssignment:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+        proxyId: {type: [string, 'null'], format: uuid, description: Null uses the default egress.}
+    OutboundNotificationAssignmentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        proxyId: {type: [string, 'null'], format: uuid, description: Null uses the default egress.}
+    OutboundProxyKind:
+      type: string
+      enum: [http, socks5]
+      x-enum-varnames: [ProxyHTTP, ProxySOCKS5]
+    OutboundSolverKind:
+      type: string
+      enum: [flaresolverr, byparr]
+      x-enum-varnames: [SolverFlareSolverr, SolverByparr]
+    OutboundProxyCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind, url]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundProxyKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        isDefault: {type: boolean}
+        username: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+        password: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+    OutboundProxyUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundProxyKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        isDefault: {type: boolean}
+        username: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+        password: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+    OutboundProxy:
+      type: object
+      additionalProperties: false
+      required: [id, version, name, kind, url, isDefault, credentialsSet]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundProxyKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        isDefault: {type: boolean}
+        id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        credentialsSet: {type: boolean}
+    OutboundSolverCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind, url]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundSolverKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        maxSessions: {type: integer, minimum: 1, maximum: 16}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
+    OutboundSolverUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundSolverKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        maxSessions: {type: integer, minimum: 1, maximum: 16}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
+    OutboundSolver:
+      type: object
+      additionalProperties: false
+      required: [id, version, name, kind, url, maxSessions, timeoutSeconds]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundSolverKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        maxSessions: {type: integer, minimum: 1, maximum: 16}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
+        id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
     IndexerFields:
       type: object
       properties:
@@ -3665,6 +4087,82 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SlotProfile'
+    QualitySizeInput:
+      type: object
+      additionalProperties: false
+      required: [minMbPerMinute, preferredMbPerMinute, maxMbPerMinute]
+      properties:
+        minMbPerMinute: {type: number, format: double, minimum: 0, maximum: 1000000}
+        preferredMbPerMinute: {type: number, format: double, minimum: 0, maximum: 1000000, description: 'Zero disables size preference.'}
+        maxMbPerMinute:
+          description: Null means unlimited.
+          type: [number, 'null']
+          format: double
+          exclusiveMinimum: 0
+          maximum: 1000000
+    QualitySize:
+      allOf:
+        - $ref: '#/components/schemas/QualitySizeInput'
+        - type: object
+          required: [qualityId]
+          properties:
+            qualityId: {type: string}
+    QualitySizes:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QualitySize'
+    FreeSpaceSettings:
+      type: object
+      additionalProperties: false
+      required: [minimumFreeBytes]
+      properties:
+        minimumFreeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: Space to leave free in addition to the known payload size.
+    ReleaseDecision:
+      type: object
+      required: [id, releaseKey, indexerId, title, slot, itemIds, gainItemIds, verdict, codes, findings, profileGeneration, libraryGeneration, source, createdAt]
+      properties:
+        id: {type: integer, format: int64}
+        releaseKey: {type: string}
+        indexerId: {type: string}
+        title: {type: string}
+        slot: {type: string}
+        itemIds:
+          type: array
+          items: {type: string}
+        gainItemIds:
+          type: array
+          items: {type: string}
+        verdict: {type: string, enum: [accept, reject, defer, fallback, grabbed]}
+        codes:
+          type: array
+          items: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationFinding'
+        profileGeneration: {type: integer, format: int64}
+        libraryGeneration: {type: integer, format: int64}
+        downloadId: {type: string}
+        source: {type: string, enum: [search, rss, grab]}
+        createdAt: {type: string, format: date-time}
+    ReleaseDecisionPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleaseDecision'
+        nextCursor: {type: [string, 'null']}
     BlocklistEntry:
       type: object
       required: [id, title, releaseKey, protocol, reason, createdAt]

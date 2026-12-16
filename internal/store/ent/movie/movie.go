@@ -21,6 +21,8 @@ const (
 	FieldTitle = "title"
 	// FieldYear holds the string denoting the year field in the database.
 	FieldYear = "year"
+	// FieldRuntimeMinutes holds the string denoting the runtime_minutes field in the database.
+	FieldRuntimeMinutes = "runtime_minutes"
 	// FieldSlot holds the string denoting the slot field in the database.
 	FieldSlot = "slot"
 	// FieldSlotPath holds the string denoting the slot_path field in the database.
@@ -38,6 +40,7 @@ var Columns = []string{
 	FieldMetadataID,
 	FieldTitle,
 	FieldYear,
+	FieldRuntimeMinutes,
 	FieldSlot,
 	FieldSlotPath,
 	FieldExternalIds,
@@ -60,6 +63,8 @@ var (
 	TitleValidator func(string) error
 	// YearValidator is a validator for the "year" field. It is called by the builders before save.
 	YearValidator func(int) error
+	// RuntimeMinutesValidator is a validator for the "runtime_minutes" field. It is called by the builders before save.
+	RuntimeMinutesValidator func(int) error
 	// SlotValidator is a validator for the "slot" field. It is called by the builders before save.
 	SlotValidator func(string) error
 	// SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
@@ -117,6 +122,11 @@ func ByTitle(opts ...sql.OrderTermOption) OrderOption {
 // ByYear orders the results by the year field.
 func ByYear(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldYear, opts...).ToFunc()
+}
+
+// ByRuntimeMinutes orders the results by the runtime_minutes field.
+func ByRuntimeMinutes(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRuntimeMinutes, opts...).ToFunc()
 }
 
 // BySlot orders the results by the slot field.

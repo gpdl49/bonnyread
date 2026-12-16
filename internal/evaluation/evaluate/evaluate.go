@@ -7,9 +7,7 @@
 // Stage 5c delay timing is Compiled.Timing (delay.go); persisted holds and
 // the grab transaction live with the caller, which owns the database.
 //
-// Not implemented yet, and reported as outstanding: size definitions and
-// runtime (SizeOutOfRange, UnknownRuntime), free space and availability
-// holds.
+// Outstanding: availability holds.
 package evaluate
 
 import (
@@ -101,11 +99,15 @@ type Block struct {
 
 // Target is one movie slot with its snapshot state.
 type Target struct {
-	MovieTitle string
-	MovieYear  int
-	Item       facts.Item
-	Monitored  bool
-	Incumbents []Incumbent
+	RuntimeMinutes   int
+	SizeDefinitions  map[string]SizeDefinition
+	FreeSpace        []Space
+	MinimumFreeBytes int64
+	MovieTitle       string
+	MovieYear        int
+	Item             facts.Item
+	Monitored        bool
+	Incumbents       []Incumbent
 	// Blocklisted looks up the release identity; nil means no blocklist.
 	Blocklisted func(Release) (Block, bool)
 	// Imported reports whether the same release identity was already
@@ -140,6 +142,7 @@ type FormatScore struct {
 
 // Decision is a candidate's verdict with its findings and rank key.
 type Decision struct {
+	Matched  bool
 	Verdict  Verdict
 	Findings []Finding
 	Quality  QualityModel
@@ -245,7 +248,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	// Stage 2: match. Episodic structure is not a movie.
 	r.check(StageMatch, NotWantedKind, attrs.Episodic, map[string]any{"kind": "movie"})
 	if !r.rejected {
-		matched := parsed.Year == target.MovieYear && normalized(parsed.Title) == normalized(target.MovieTitle)
+		matched := movieIdentityMatches(parsed.Title, parsed.Year, target)
 		code := SearchMismatch
 		if opt.Mode == RSS {
 			code = UnknownTitle
@@ -255,6 +258,8 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	if r.rejected {
 		return r.decision(d)
 	}
+
+	d.Matched = true
 
 	// Stage 3: facts and item gates.
 	base := cond.Facts{Protocol: cond.Is(release.Protocol), IndexerID: cond.Is(release.IndexerID)}
@@ -302,10 +307,8 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		params["format"] = dominant
 	}
 	r.check(StageProfile, CFBelowMinimum, d.Score < c.MinFormatScore, params)
-	if release.Size <= 0 {
-		// EVL-045: an unknown size skips the size gate.
-		r.add(StageProfile, SizeUnknown, UnknownState, nil)
-	}
+	preferredSize := c.sizeGate(r, release.Size, target, d.Quality.Quality)
+	r.spaceGate(target.FreeSpace, release.Size, target.MinimumFreeBytes)
 
 	// Stage 5b: the candidate must beat every holder (EVL-063).
 	c.incumbents(ctx, r, d, target, opt)
@@ -317,7 +320,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	d.Key = rank.Build(rank.Release{
 		ID: release.ID, Torrent: release.Protocol == "torrent", PreferTorrent: opt.PreferTorrent,
 		IndexerPriority: release.IndexerPriority, Seeders: release.Seeders, Leechers: release.Leechers,
-		PublishedAt: release.PublishedAt, Size: release.Size,
+		PublishedAt: release.PublishedAt, Size: release.Size, PreferredSize: preferredSize,
 	}, c.QualityIndex(d.Quality.Quality), revision.Real, revision.Version, d.Score, opt.Now)
 	return r.decision(d)
 }
@@ -428,6 +431,17 @@ func (c *Compiled) propers(file Incumbent, d Decision, opt Options) Code {
 		return ProperForOldFile
 	}
 	return ""
+}
+
+// MatchesMovie applies the same match predicate when a slot has no profile.
+func MatchesMovie(title string, target Target) bool {
+	parsed, err := movie.Parse(title)
+	return err == nil && !parsed.Attributes.Obfuscated && !parsed.Attributes.Extra && !parsed.Attributes.Episodic &&
+		movieIdentityMatches(parsed.Title, parsed.Year, target)
+}
+
+func movieIdentityMatches(title string, year int, target Target) bool {
+	return title != "" && year != 0 && year == target.MovieYear && normalized(title) == normalized(target.MovieTitle)
 }
 
 func normalized(name string) string {

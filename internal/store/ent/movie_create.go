@@ -51,6 +51,20 @@ func (_c *MovieCreate) SetYear(v int) *MovieCreate {
 	return _c
 }
 
+// SetRuntimeMinutes sets the "runtime_minutes" field.
+func (_c *MovieCreate) SetRuntimeMinutes(v int) *MovieCreate {
+	_c.mutation.SetRuntimeMinutes(v)
+	return _c
+}
+
+// SetNillableRuntimeMinutes sets the "runtime_minutes" field if the given value is not nil.
+func (_c *MovieCreate) SetNillableRuntimeMinutes(v *int) *MovieCreate {
+	if v != nil {
+		_c.SetRuntimeMinutes(*v)
+	}
+	return _c
+}
+
 // SetSlot sets the "slot" field.
 func (_c *MovieCreate) SetSlot(v string) *MovieCreate {
 	_c.mutation.SetSlot(v)
@@ -152,6 +166,11 @@ func (_c *MovieCreate) check() error {
 			return &ValidationError{Name: "year", err: fmt.Errorf(`ent: validator failed for field "Movie.year": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.RuntimeMinutes(); ok {
+		if err := movie.RuntimeMinutesValidator(v); err != nil {
+			return &ValidationError{Name: "runtime_minutes", err: fmt.Errorf(`ent: validator failed for field "Movie.runtime_minutes": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.Slot(); !ok {
 		return &ValidationError{Name: "slot", err: errors.New(`ent: missing required field "Movie.slot"`)}
 	}
@@ -206,6 +225,10 @@ func (_c *MovieCreate) createSpec() (*Movie, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Year(); ok {
 		_spec.SetField(movie.FieldYear, field.TypeInt, value)
 		_node.Year = value
+	}
+	if value, ok := _c.mutation.RuntimeMinutes(); ok {
+		_spec.SetField(movie.FieldRuntimeMinutes, field.TypeInt, value)
+		_node.RuntimeMinutes = &value
 	}
 	if value, ok := _c.mutation.Slot(); ok {
 		_spec.SetField(movie.FieldSlot, field.TypeString, value)

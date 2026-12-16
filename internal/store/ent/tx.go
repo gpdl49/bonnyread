@@ -32,10 +32,14 @@ type Tx struct {
 	DelaySlot *DelaySlotClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// EgressProxy is the client for interacting with the EgressProxy builders.
+	EgressProxy *EgressProxyClient
 	// Entity is the client for interacting with the Entity builders.
 	Entity *EntityClient
 	// EpisodeInfo is the client for interacting with the EpisodeInfo builders.
 	EpisodeInfo *EpisodeInfoClient
+	// EvaluationSettings is the client for interacting with the EvaluationSettings builders.
+	EvaluationSettings *EvaluationSettingsClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
 	// ExternalID is the client for interacting with the ExternalID builders.
@@ -94,6 +98,10 @@ type Tx struct {
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
 	QualityProfile *QualityProfileClient
+	// QualitySize is the client for interacting with the QualitySize builders.
+	QualitySize *QualitySizeClient
+	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
+	ReleaseDecision *ReleaseDecisionClient
 	// RoleAssignment is the client for interacting with the RoleAssignment builders.
 	RoleAssignment *RoleAssignmentClient
 	// RootFolder is the client for interacting with the RootFolder builders.
@@ -112,6 +120,10 @@ type Tx struct {
 	SlotDefinition *SlotDefinitionClient
 	// SlotProfile is the client for interacting with the SlotProfile builders.
 	SlotProfile *SlotProfileClient
+	// Solver is the client for interacting with the Solver builders.
+	Solver *SolverClient
+	// SolverClearance is the client for interacting with the SolverClearance builders.
+	SolverClearance *SolverClearanceClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
 	// Title is the client for interacting with the Title builders.
@@ -264,8 +276,10 @@ func (tx *Tx) init() {
 	tx.DelayProfile = NewDelayProfileClient(tx.config)
 	tx.DelaySlot = NewDelaySlotClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
+	tx.EgressProxy = NewEgressProxyClient(tx.config)
 	tx.Entity = NewEntityClient(tx.config)
 	tx.EpisodeInfo = NewEpisodeInfoClient(tx.config)
+	tx.EvaluationSettings = NewEvaluationSettingsClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.ExternalID = NewExternalIDClient(tx.config)
 	tx.ExtraFile = NewExtraFileClient(tx.config)
@@ -295,6 +309,8 @@ func (tx *Tx) init() {
 	tx.PendingGrab = NewPendingGrabClient(tx.config)
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
+	tx.QualitySize = NewQualitySizeClient(tx.config)
+	tx.ReleaseDecision = NewReleaseDecisionClient(tx.config)
 	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
 	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
@@ -304,6 +320,8 @@ func (tx *Tx) init() {
 	tx.Session = NewSessionClient(tx.config)
 	tx.SlotDefinition = NewSlotDefinitionClient(tx.config)
 	tx.SlotProfile = NewSlotProfileClient(tx.config)
+	tx.Solver = NewSolverClient(tx.config)
+	tx.SolverClearance = NewSolverClearanceClient(tx.config)
 	tx.Subject = NewSubjectClient(tx.config)
 	tx.Title = NewTitleClient(tx.config)
 	tx.TitleSlot = NewTitleSlotClient(tx.config)

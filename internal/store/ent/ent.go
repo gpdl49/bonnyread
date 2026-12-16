@@ -21,8 +21,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
@@ -52,6 +54,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
@@ -61,6 +65,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/solverclearance"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -136,8 +142,10 @@ func checkColumn(t, c string) error {
 			delayprofile.Table:             delayprofile.ValidColumn,
 			delayslot.Table:                delayslot.ValidColumn,
 			download.Table:                 download.ValidColumn,
+			egressproxy.Table:              egressproxy.ValidColumn,
 			entity.Table:                   entity.ValidColumn,
 			episodeinfo.Table:              episodeinfo.ValidColumn,
+			evaluationsettings.Table:       evaluationsettings.ValidColumn,
 			event.Table:                    event.ValidColumn,
 			externalid.Table:               externalid.ValidColumn,
 			extrafile.Table:                extrafile.ValidColumn,
@@ -167,6 +175,8 @@ func checkColumn(t, c string) error {
 			pendinggrab.Table:              pendinggrab.ValidColumn,
 			profilescore.Table:             profilescore.ValidColumn,
 			qualityprofile.Table:           qualityprofile.ValidColumn,
+			qualitysize.Table:              qualitysize.ValidColumn,
+			releasedecision.Table:          releasedecision.ValidColumn,
 			roleassignment.Table:           roleassignment.ValidColumn,
 			rootfolder.Table:               rootfolder.ValidColumn,
 			rootfolderbootstrap.Table:      rootfolderbootstrap.ValidColumn,
@@ -176,6 +186,8 @@ func checkColumn(t, c string) error {
 			session.Table:                  session.ValidColumn,
 			slotdefinition.Table:           slotdefinition.ValidColumn,
 			slotprofile.Table:              slotprofile.ValidColumn,
+			solver.Table:                   solver.ValidColumn,
+			solverclearance.Table:          solverclearance.ValidColumn,
 			subject.Table:                  subject.ValidColumn,
 			title.Table:                    title.ValidColumn,
 			titleslot.Table:                titleslot.ValidColumn,

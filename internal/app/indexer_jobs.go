@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -195,10 +196,11 @@ func (app *App) pollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acquisi
 	if err != nil {
 		return nil, false, err
 	}
-	client, err := acquisition.NewIndexer(row.BaseURL, row.APIKey)
+	client, err := app.outboundIndexer(ctx, row, "rss")
 	if err != nil {
 		return nil, false, err
 	}
+	defer client.CloseIdleConnections()
 	categories := acquisition.ExpandCategories(row.MovieCategories, caps)
 	state := row.Edges.State
 	reached, capped := false, false
@@ -279,6 +281,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 	if err != nil {
 		return err
 	}
+	clientSpace := w.app.downloadSpace(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
 		movies, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).All(ctx)
 		if err != nil {
@@ -287,6 +290,9 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		evals := make(map[int]*movieEvaluation, len(movies))
 		for _, movie := range movies {
 			if evals[movie.ID], err = loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.RSS); err != nil {
+				return err
+			}
+			if err := evals[movie.ID].loadSpace(ctx, tx.Catalog, clientSpace); err != nil {
 				return err
 			}
 		}
@@ -303,6 +309,9 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 			verdicts := map[int]model.Release{}
 			for _, movie := range movies {
 				verdicts[movie.ID] = evals[movie.ID].verdict(ctx, row.ReleaseKey, row.IndexerID, release)
+				if err := writeReleaseDecision(ctx, tx, movie, releasedecision.SourceRss, row.IndexerID, verdicts[movie.ID], nil); err != nil {
+					return err
+				}
 			}
 			if err := row.Update().SetVerdicts(verdicts).Exec(ctx); err != nil {
 				return err
@@ -312,7 +321,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		}
 		// Automatic grab of the best accepted release per movie slot (§5.1).
 		for _, movie := range movies {
-			if _, err := w.app.autograb(ctx, tx, movie.ID, grabdecision.SourceRss, candidates, time.Now()); err != nil {
+			if _, err := w.app.autograb(ctx, tx, movie.ID, grabdecision.SourceRss, candidates, clientSpace, time.Now()); err != nil {
 				return err
 			}
 		}

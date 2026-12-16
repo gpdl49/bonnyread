@@ -2,5 +2,6 @@
   "id": "fixture:lantern-harbor",
   "title": "Lantern Harbor",
   "year": 2024,
+  "runtimeMinutes": 120,
   "externalIds": ["tmdb:987654321"]
 }

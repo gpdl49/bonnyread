@@ -810,6 +810,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List outbound proxy settings */
+        get: operations["listOutboundProxies"];
+        put?: never;
+        /** Add an outbound proxy */
+        post: operations["createOutboundProxy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unassigned outbound proxy */
+        delete: operations["deleteOutboundProxy"];
+        options?: never;
+        head?: never;
+        /** Update an outbound proxy */
+        patch: operations["updateOutboundProxy"];
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/indexers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read the outbound assignment for a indexer connection */
+        get: operations["getIndexerOutboundAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the outbound assignment for a indexer connection */
+        patch: operations["updateIndexerOutboundAssignment"];
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/notification-targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read the outbound assignment for a notification connection */
+        get: operations["getNotificationOutboundAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the outbound assignment for a notification connection */
+        patch: operations["updateNotificationOutboundAssignment"];
+        trace?: never;
+    };
+    "/api/v1/settings/solvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List outbound solver settings */
+        get: operations["listOutboundSolvers"];
+        put?: never;
+        /** Add an outbound solver */
+        post: operations["createOutboundSolver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/solvers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unassigned outbound solver */
+        delete: operations["deleteOutboundSolver"];
+        options?: never;
+        head?: never;
+        /** Update an outbound solver */
+        patch: operations["updateOutboundSolver"];
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -1009,6 +1125,75 @@ export interface paths {
          * @description The canonical video qualities a movie profile can order, worst first (EVL-031, EVL-032). Profile items name these ids.
          */
         get: operations["listQualities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quality-sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List effective movie quality size definitions */
+        get: operations["listQualitySizes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quality-sizes/{qualityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a movie quality size definition */
+        put: operations["replaceQualitySize"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/free-space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the movie free space reserve */
+        get: operations["getFreeSpaceSettings"];
+        /** Set the movie free space reserve */
+        put: operations["replaceFreeSpaceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{itemId}/release-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List retained release decisions for a movie */
+        get: operations["listReleaseDecisions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2090,7 +2275,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -2100,6 +2285,100 @@ export interface components {
             issues?: components["schemas"]["NamingIssue"][];
             /** @description Per-field mapping outcome; present with `naming_fields_manual`. */
             fields?: components["schemas"]["NamingFieldOutcome"][];
+        };
+        OutboundIndexerAssignment: {
+            version: number;
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Null disables solver use.
+             */
+            solverId?: string | null;
+        };
+        OutboundIndexerAssignmentUpdate: {
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Null disables solver use.
+             */
+            solverId?: string | null;
+        };
+        OutboundNotificationAssignment: {
+            version: number;
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+        };
+        OutboundNotificationAssignmentUpdate: {
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+        };
+        /** @enum {string} */
+        OutboundProxyKind: "http" | "socks5";
+        /** @enum {string} */
+        OutboundSolverKind: "flaresolverr" | "byparr";
+        OutboundProxyCreate: {
+            name: string;
+            kind: components["schemas"]["OutboundProxyKind"];
+            url: string;
+            isDefault?: boolean;
+            username?: string | null;
+            password?: string | null;
+        };
+        OutboundProxyUpdate: {
+            name?: string;
+            kind?: components["schemas"]["OutboundProxyKind"];
+            url?: string;
+            isDefault?: boolean;
+            username?: string | null;
+            password?: string | null;
+        };
+        OutboundProxy: {
+            name: string;
+            kind: components["schemas"]["OutboundProxyKind"];
+            url: string;
+            isDefault: boolean;
+            /** Format: uuid */
+            id: string;
+            version: number;
+            credentialsSet: boolean;
+        };
+        OutboundSolverCreate: {
+            name: string;
+            kind: components["schemas"]["OutboundSolverKind"];
+            url: string;
+            maxSessions?: number;
+            timeoutSeconds?: number;
+        };
+        OutboundSolverUpdate: {
+            name?: string;
+            kind?: components["schemas"]["OutboundSolverKind"];
+            url?: string;
+            maxSessions?: number;
+            timeoutSeconds?: number;
+        };
+        OutboundSolver: {
+            name: string;
+            kind: components["schemas"]["OutboundSolverKind"];
+            url: string;
+            maxSessions: number;
+            timeoutSeconds: number;
+            /** Format: uuid */
+            id: string;
+            version: number;
         };
         IndexerFields: {
             name?: string;
@@ -2454,6 +2733,60 @@ export interface components {
         };
         SlotProfiles: {
             items: components["schemas"]["SlotProfile"][];
+        };
+        QualitySizeInput: {
+            /** Format: double */
+            minMbPerMinute: number;
+            /**
+             * Format: double
+             * @description Zero disables size preference.
+             */
+            preferredMbPerMinute: number;
+            /**
+             * Format: double
+             * @description Null means unlimited.
+             */
+            maxMbPerMinute: number | null;
+        };
+        QualitySize: components["schemas"]["QualitySizeInput"] & {
+            qualityId: string;
+        };
+        QualitySizes: {
+            items: components["schemas"]["QualitySize"][];
+        };
+        FreeSpaceSettings: {
+            /**
+             * Format: int64
+             * @description Space to leave free in addition to the known payload size.
+             */
+            minimumFreeBytes: number;
+        };
+        ReleaseDecision: {
+            /** Format: int64 */
+            id: number;
+            releaseKey: string;
+            indexerId: string;
+            title: string;
+            slot: string;
+            itemIds: string[];
+            gainItemIds: string[];
+            /** @enum {string} */
+            verdict: "accept" | "reject" | "defer" | "fallback" | "grabbed";
+            codes: string[];
+            findings: components["schemas"]["EvaluationFinding"][];
+            /** Format: int64 */
+            profileGeneration: number;
+            /** Format: int64 */
+            libraryGeneration: number;
+            downloadId?: string;
+            /** @enum {string} */
+            source: "search" | "rss" | "grab";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReleaseDecisionPage: {
+            items: components["schemas"]["ReleaseDecision"][];
+            nextCursor: string | null;
         };
         BlocklistEntry: {
             /** Format: int64 */
@@ -4060,6 +4393,308 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listOutboundProxies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured outbound proxy settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createOutboundProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundProxyCreate"];
+            };
+        };
+        responses: {
+            /** @description Settings created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteOutboundProxy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateOutboundProxy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundProxyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIndexerOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current outbound assignment and settings version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundIndexerAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateIndexerOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The settings version from the current assignment, as a quoted integer. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundIndexerAssignmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated outbound assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundIndexerAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNotificationOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current outbound assignment and settings version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundNotificationAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateNotificationOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The settings version from the current assignment, as a quoted integer. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundNotificationAssignmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated outbound assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundNotificationAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listOutboundSolvers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured outbound solver settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createOutboundSolver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundSolverCreate"];
+            };
+        };
+        responses: {
+            /** @description Settings created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteOutboundSolver: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateOutboundSolver: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundSolverUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listIndexers: {
         parameters: {
             query?: {
@@ -4481,6 +5116,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Qualities"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listQualitySizes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All movie qualities and their effective size definitions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualitySizes"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceQualitySize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                qualityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QualitySizeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved size definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualitySize"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFreeSpaceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective reserve. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeSpaceSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceFreeSpaceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeSpaceSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved reserve. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeSpaceSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listReleaseDecisions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retained decisions, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseDecisionPage"];
                 };
             };
             default: components["responses"]["Problem"];

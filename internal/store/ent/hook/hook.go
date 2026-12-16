@@ -117,6 +117,18 @@ func (f DownloadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadMutation", m)
 }
 
+// The EgressProxyFunc type is an adapter to allow the use of ordinary
+// function as EgressProxy mutator.
+type EgressProxyFunc func(context.Context, *ent.EgressProxyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EgressProxyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EgressProxyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EgressProxyMutation", m)
+}
+
 // The EntityFunc type is an adapter to allow the use of ordinary
 // function as Entity mutator.
 type EntityFunc func(context.Context, *ent.EntityMutation) (ent.Value, error)
@@ -139,6 +151,18 @@ func (f EpisodeInfoFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EpisodeInfoMutation", m)
+}
+
+// The EvaluationSettingsFunc type is an adapter to allow the use of ordinary
+// function as EvaluationSettings mutator.
+type EvaluationSettingsFunc func(context.Context, *ent.EvaluationSettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EvaluationSettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EvaluationSettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EvaluationSettingsMutation", m)
 }
 
 // The EventFunc type is an adapter to allow the use of ordinary
@@ -489,6 +513,30 @@ func (f QualityProfileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QualityProfileMutation", m)
 }
 
+// The QualitySizeFunc type is an adapter to allow the use of ordinary
+// function as QualitySize mutator.
+type QualitySizeFunc func(context.Context, *ent.QualitySizeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f QualitySizeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.QualitySizeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QualitySizeMutation", m)
+}
+
+// The ReleaseDecisionFunc type is an adapter to allow the use of ordinary
+// function as ReleaseDecision mutator.
+type ReleaseDecisionFunc func(context.Context, *ent.ReleaseDecisionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ReleaseDecisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ReleaseDecisionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ReleaseDecisionMutation", m)
+}
+
 // The RoleAssignmentFunc type is an adapter to allow the use of ordinary
 // function as RoleAssignment mutator.
 type RoleAssignmentFunc func(context.Context, *ent.RoleAssignmentMutation) (ent.Value, error)
@@ -595,6 +643,30 @@ func (f SlotProfileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SlotProfileMutation", m)
+}
+
+// The SolverFunc type is an adapter to allow the use of ordinary
+// function as Solver mutator.
+type SolverFunc func(context.Context, *ent.SolverMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SolverFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SolverMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SolverMutation", m)
+}
+
+// The SolverClearanceFunc type is an adapter to allow the use of ordinary
+// function as SolverClearance mutator.
+type SolverClearanceFunc func(context.Context, *ent.SolverClearanceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SolverClearanceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SolverClearanceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SolverClearanceMutation", m)
 }
 
 // The SubjectFunc type is an adapter to allow the use of ordinary

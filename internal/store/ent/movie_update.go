@@ -27,6 +27,33 @@ func (_u *MovieUpdate) Where(ps ...predicate.Movie) *MovieUpdate {
 	return _u
 }
 
+// SetRuntimeMinutes sets the "runtime_minutes" field.
+func (_u *MovieUpdate) SetRuntimeMinutes(v int) *MovieUpdate {
+	_u.mutation.ResetRuntimeMinutes()
+	_u.mutation.SetRuntimeMinutes(v)
+	return _u
+}
+
+// SetNillableRuntimeMinutes sets the "runtime_minutes" field if the given value is not nil.
+func (_u *MovieUpdate) SetNillableRuntimeMinutes(v *int) *MovieUpdate {
+	if v != nil {
+		_u.SetRuntimeMinutes(*v)
+	}
+	return _u
+}
+
+// AddRuntimeMinutes adds value to the "runtime_minutes" field.
+func (_u *MovieUpdate) AddRuntimeMinutes(v int) *MovieUpdate {
+	_u.mutation.AddRuntimeMinutes(v)
+	return _u
+}
+
+// ClearRuntimeMinutes clears the value of the "runtime_minutes" field.
+func (_u *MovieUpdate) ClearRuntimeMinutes() *MovieUpdate {
+	_u.mutation.ClearRuntimeMinutes()
+	return _u
+}
+
 // Mutation returns the MovieMutation object of the builder.
 func (_u *MovieUpdate) Mutation() *MovieMutation {
 	return _u.mutation
@@ -59,7 +86,20 @@ func (_u *MovieUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *MovieUpdate) check() error {
+	if v, ok := _u.mutation.RuntimeMinutes(); ok {
+		if err := movie.RuntimeMinutesValidator(v); err != nil {
+			return &ValidationError{Name: "runtime_minutes", err: fmt.Errorf(`ent: validator failed for field "Movie.runtime_minutes": %w`, err)}
+		}
+	}
+	return nil
+}
+
 func (_u *MovieUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(movie.Table, movie.Columns, sqlgraph.NewFieldSpec(movie.FieldID, field.TypeInt))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -67,6 +107,15 @@ func (_u *MovieUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.RuntimeMinutes(); ok {
+		_spec.SetField(movie.FieldRuntimeMinutes, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedRuntimeMinutes(); ok {
+		_spec.AddField(movie.FieldRuntimeMinutes, field.TypeInt, value)
+	}
+	if _u.mutation.RuntimeMinutesCleared() {
+		_spec.ClearField(movie.FieldRuntimeMinutes, field.TypeInt)
 	}
 	if _u.mutation.SlotPathCleared() {
 		_spec.ClearField(movie.FieldSlotPath, field.TypeString)
@@ -92,6 +141,33 @@ type MovieUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *MovieMutation
+}
+
+// SetRuntimeMinutes sets the "runtime_minutes" field.
+func (_u *MovieUpdateOne) SetRuntimeMinutes(v int) *MovieUpdateOne {
+	_u.mutation.ResetRuntimeMinutes()
+	_u.mutation.SetRuntimeMinutes(v)
+	return _u
+}
+
+// SetNillableRuntimeMinutes sets the "runtime_minutes" field if the given value is not nil.
+func (_u *MovieUpdateOne) SetNillableRuntimeMinutes(v *int) *MovieUpdateOne {
+	if v != nil {
+		_u.SetRuntimeMinutes(*v)
+	}
+	return _u
+}
+
+// AddRuntimeMinutes adds value to the "runtime_minutes" field.
+func (_u *MovieUpdateOne) AddRuntimeMinutes(v int) *MovieUpdateOne {
+	_u.mutation.AddRuntimeMinutes(v)
+	return _u
+}
+
+// ClearRuntimeMinutes clears the value of the "runtime_minutes" field.
+func (_u *MovieUpdateOne) ClearRuntimeMinutes() *MovieUpdateOne {
+	_u.mutation.ClearRuntimeMinutes()
+	return _u
 }
 
 // Mutation returns the MovieMutation object of the builder.
@@ -139,7 +215,20 @@ func (_u *MovieUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *MovieUpdateOne) check() error {
+	if v, ok := _u.mutation.RuntimeMinutes(); ok {
+		if err := movie.RuntimeMinutesValidator(v); err != nil {
+			return &ValidationError{Name: "runtime_minutes", err: fmt.Errorf(`ent: validator failed for field "Movie.runtime_minutes": %w`, err)}
+		}
+	}
+	return nil
+}
+
 func (_u *MovieUpdateOne) sqlSave(ctx context.Context) (_node *Movie, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(movie.Table, movie.Columns, sqlgraph.NewFieldSpec(movie.FieldID, field.TypeInt))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -164,6 +253,15 @@ func (_u *MovieUpdateOne) sqlSave(ctx context.Context) (_node *Movie, err error)
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.RuntimeMinutes(); ok {
+		_spec.SetField(movie.FieldRuntimeMinutes, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedRuntimeMinutes(); ok {
+		_spec.AddField(movie.FieldRuntimeMinutes, field.TypeInt, value)
+	}
+	if _u.mutation.RuntimeMinutesCleared() {
+		_spec.ClearField(movie.FieldRuntimeMinutes, field.TypeInt)
 	}
 	if _u.mutation.SlotPathCleared() {
 		_spec.ClearField(movie.FieldSlotPath, field.TypeString)

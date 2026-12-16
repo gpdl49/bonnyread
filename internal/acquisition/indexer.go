@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -82,24 +83,41 @@ type Release struct {
 }
 
 type IndexerClient struct {
-	base *url.URL
-	key  string
-	http *http.Client
+	base         *url.URL
+	key          string
+	http         *httpx.Client
+	solver       *httpx.Solver
+	beforeReplay func(context.Context) error
 }
 
 func NewIndexer(baseURL, key string) (*IndexerClient, error) {
+	return NewIndexerWithEgress(baseURL, key, nil, nil, nil)
+}
+
+func NewIndexerWithEgress(baseURL, key string, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*IndexerClient, error) {
 	base, err := url.Parse(baseURL)
 	if err != nil || base.Opaque != "" || base.Hostname() == "" ||
 		(base.Scheme != "http" && base.Scheme != "https") ||
 		base.User != nil || base.Fragment != "" || base.RawQuery != "" || base.ForceQuery {
 		return nil, errors.New("indexer base URL must be an HTTP or HTTPS URL without credentials, query or fragment")
 	}
-	return &IndexerClient{base: base, key: key, http: &http.Client{
-		Timeout: 10 * time.Second,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}}, nil
+	client, err := httpx.New(httpx.Policy{
+		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured,
+		Timeout: 10 * time.Second, MaxResponseBytes: maxDocument, DisableRetries: true,
+		Proxy: proxy, EnvironmentProxy: proxy == nil && solver == nil,
+		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &IndexerClient{base: base, key: key, http: client, solver: solver, beforeReplay: beforeReplay}, nil
+}
+
+func (c *IndexerClient) CloseIdleConnections() {
+	c.http.CloseIdleConnections()
+	if c.solver != nil {
+		c.solver.CloseIdleConnections()
+	}
 }
 
 func (c *IndexerClient) endpoint() *url.URL {
@@ -111,7 +129,7 @@ func (c *IndexerClient) endpoint() *url.URL {
 	return c.base.JoinPath("api")
 }
 
-func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, error) {
+func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, func(string) string, error) {
 	query := target.Query()
 	for name := range query {
 		if strings.EqualFold(name, "apikey") {
@@ -124,29 +142,38 @@ func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, error
 	target.RawQuery = query.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
-		return nil, &RequestError{Class: "definition"}
+		return nil, nil, &RequestError{Class: "definition"}
 	}
-	req.Header.Set("User-Agent", "bonnyread (+https://github.com/gpdl49/bonnyread)")
-	resp, err := c.http.Do(req)
+	var resp *http.Response
+	var clearance string
+	if c.solver == nil {
+		resp, err = c.http.Do(req)
+	} else {
+		resp, clearance, err = c.solver.Do(c.http, req, isChallenge, c.beforeReplay)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
-		return nil, &RequestError{Class: "transient"}
+		var limit *RequestError
+		if errors.As(err, &limit) {
+			return nil, nil, limit
+		}
+		return nil, nil, &RequestError{Class: "transient"}
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, &RequestError{Class: "auth"}
+		return nil, nil, &RequestError{Class: "auth"}
 	case http.StatusTooManyRequests:
-		return nil, &RequestError{Class: "rate_limited", RetryAt: retryAfter(resp.Header.Get("Retry-After"))}
+		return nil, nil, &RequestError{Class: "rate_limited", RetryAt: retryAfter(resp.Header.Get("Retry-After"))}
 	case http.StatusOK:
 	default:
-		return nil, &RequestError{Class: "transient"}
+		return nil, nil, &RequestError{Class: "transient"}
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxDocument+1))
-	if err != nil || len(data) > maxDocument {
-		return nil, &RequestError{Class: "transient"}
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, nil, &RequestError{Class: "transient"}
 	}
 	var envelope struct {
 		XMLName     xml.Name
@@ -154,9 +181,32 @@ func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, error
 		Description string `xml:"description,attr"`
 	}
 	if xml.Unmarshal(data, &envelope) == nil && envelope.XMLName.Local == "error" {
-		return nil, classifyNewznab(envelope.Code, envelope.Description)
+		return nil, nil, classifyNewznab(envelope.Code, envelope.Description)
 	}
-	return data, nil
+	return data, httpx.Redactor(c.key, clearance), nil
+}
+
+func isChallenge(resp *http.Response) bool {
+	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusServiceUnavailable {
+		return false
+	}
+	server := strings.ToLower(resp.Header.Get("Server"))
+	if !strings.Contains(server, "cloudflare") && !strings.Contains(server, "ddos-guard") {
+		return false
+	}
+	defer resp.Body.Close()
+	page, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if err != nil {
+		return false
+	}
+	_, markup, found := strings.Cut(strings.ToLower(string(page)), "<title")
+	if !found {
+		return false
+	}
+	_, markup, found = strings.Cut(markup, ">")
+	title, _, closed := strings.Cut(markup, "</title>")
+	return found && closed && (strings.Contains(title, "just a moment") ||
+		strings.Contains(title, "attention required") || strings.Contains(title, "ddos-guard"))
 }
 
 func classifyNewznab(code int, description string) error {
@@ -184,7 +234,7 @@ func retryAfter(value string) time.Time {
 func (c *IndexerClient) Capabilities(ctx context.Context) (Caps, error) {
 	target := c.endpoint()
 	target.RawQuery = "t=caps"
-	data, err := c.get(ctx, target)
+	data, redact, err := c.get(ctx, target)
 	if err != nil {
 		return Caps{}, err
 	}
@@ -226,30 +276,23 @@ func (c *IndexerClient) Capabilities(ctx context.Context) (Caps, error) {
 		}
 		result.Modes[name] = params
 	}
-	return c.redactCaps(result), nil
+	return redactCaps(result, redact), nil
 }
 
-func (c *IndexerClient) redact(value string) string {
-	if c.key == "" {
-		return value
-	}
-	return strings.NewReplacer(c.key, "[redacted]", url.QueryEscape(c.key), "[redacted]", url.PathEscape(c.key), "[redacted]").Replace(value)
-}
-
-func (c *IndexerClient) redactCaps(caps Caps) Caps {
+func redactCaps(caps Caps, redact func(string) string) Caps {
 	for i := range caps.Categories {
-		caps.Categories[i].Name = c.redact(caps.Categories[i].Name)
+		caps.Categories[i].Name = redact(caps.Categories[i].Name)
 		for j := range caps.Categories[i].Children {
-			caps.Categories[i].Children[j].Name = c.redact(caps.Categories[i].Children[j].Name)
+			caps.Categories[i].Children[j].Name = redact(caps.Categories[i].Children[j].Name)
 		}
 	}
 	for mode, params := range caps.Modes {
-		if c.key != "" && strings.Contains(mode, c.key) {
+		if redact(mode) != mode {
 			delete(caps.Modes, mode)
 			continue
 		}
 		caps.Modes[mode] = slices.DeleteFunc(params, func(value string) bool {
-			return c.key != "" && strings.Contains(value, c.key)
+			return redact(value) != value
 		})
 	}
 	return caps
@@ -270,7 +313,7 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 	query.Set("offset", strconv.Itoa(offset))
 	query.Set("limit", strconv.Itoa(limit))
 	target.RawQuery = query.Encode()
-	data, err := c.get(ctx, target)
+	data, redact, err := c.get(ctx, target)
 	if err != nil {
 		return Page{}, err
 	}
@@ -302,13 +345,13 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 		if item.GUID == "" {
 			continue
 		}
-		guid := c.redact(item.GUID)
+		guid := redact(item.GUID)
 		if parsed, err := url.Parse(item.GUID); err == nil && parsed.Host != "" {
 			// GUIDs sometimes contain private download URLs. Retain only the digest.
 			guid = ""
 		}
 		r := Release{GUID: guid, Key: fmt.Sprintf("%x", sha256.Sum256([]byte(item.GUID))),
-			Title: c.redact(item.Title), Size: item.Enclosure.Length, Attributes: map[string]string{}}
+			Title: redact(item.Title), Size: item.Enclosure.Length, Attributes: map[string]string{}}
 		r.PublishedAt, _ = time.Parse(time.RFC1123Z, item.Published)
 		if r.PublishedAt.IsZero() {
 			r.PublishedAt, _ = http.ParseTime(item.Published)
@@ -326,7 +369,7 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 			case "seeders", "peers", "infohash", "downloadvolumefactor", "uploadvolumefactor",
 				"minimumratio", "minimumseedtime", "imdb", "imdbid", "tmdbid", "tvdbid",
 				"tvmazeid", "poster", "group", "usenetdate", "magneturl":
-				r.Attributes[attr.Name] = c.redact(attr.Value)
+				r.Attributes[attr.Name] = redact(attr.Value)
 			}
 		}
 		if download, err := c.downloadURL(firstNonEmpty(item.Enclosure.URL, item.Link)); err == nil {
@@ -337,7 +380,7 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 				}
 			}
 			download.RawQuery = query.Encode()
-			if c.redact(download.String()) == download.String() {
+			if redact(download.String()) == download.String() {
 				r.Download = download.String()
 			}
 		}
@@ -371,7 +414,7 @@ func (c *IndexerClient) FetchNZB(ctx context.Context, raw string) ([]byte, error
 	if err != nil {
 		return nil, &RequestError{Class: "definition"}
 	}
-	data, err := c.get(ctx, target)
+	data, _, err := c.get(ctx, target)
 	if err != nil {
 		return nil, err
 	}

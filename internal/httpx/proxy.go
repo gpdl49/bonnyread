@@ -1,0 +1,152 @@
+package httpx
+
+import (
+	"bufio"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
+	"errors"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+type Proxy struct {
+	Kind     string
+	URL      string
+	Username string
+	Password string
+}
+
+func (p Proxy) Validate() error {
+	_, err := p.url()
+	return err
+}
+
+func (p Proxy) url() (*url.URL, error) {
+	u, err := url.Parse(p.URL)
+	if err != nil || u.Opaque != "" || u.Hostname() == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
+		strings.ContainsAny(p.URL+p.Username+p.Password, "\r\n\t\x00") {
+		return nil, errors.New("invalid outbound proxy address or credentials")
+	}
+	switch p.Kind {
+	case "http":
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return nil, errors.New("HTTP proxy requires an HTTP or HTTPS address")
+		}
+	case "socks5":
+		if u.Scheme != "socks5" {
+			return nil, errors.New("SOCKS5 proxy requires a socks5 address")
+		}
+	default:
+		return nil, errors.New("invalid outbound proxy kind")
+	}
+	if p.Password != "" && p.Username == "" {
+		return nil, errors.New("outbound proxy password requires a username")
+	}
+	if p.Kind == "socks5" && (len(p.Username) > 255 || len(p.Password) > 255) {
+		return nil, errors.New("SOCKS5 credentials exceed 255 bytes")
+	}
+	if p.Username != "" {
+		u.User = url.UserPassword(p.Username, p.Password)
+	}
+	return u, nil
+}
+
+func connectDialer(dial dialFunc, proxy *url.URL, roots *x509.CertPool) dialFunc {
+	port := proxy.Port()
+	if port == "" {
+		port = "80"
+		if proxy.Scheme == "https" {
+			port = "443"
+		}
+	}
+	addr := net.JoinHostPort(proxy.Hostname(), port)
+	return func(ctx context.Context, network, destination string) (net.Conn, error) {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		raw, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		conn := raw
+		success := false
+		defer func() {
+			if !success {
+				_ = raw.Close()
+			}
+		}()
+		stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
+		defer stop()
+		deadline, _ := ctx.Deadline()
+		if err := raw.SetDeadline(deadline); err != nil {
+			return nil, err
+		}
+		if proxy.Scheme == "https" {
+			secured := tls.Client(raw, &tls.Config{
+				ServerName: proxy.Hostname(), RootCAs: roots, MinVersion: tls.VersionTLS12,
+			})
+			if err := secured.HandshakeContext(ctx); err != nil {
+				return nil, err
+			}
+			conn = secured
+		}
+		req := &http.Request{
+			Method: http.MethodConnect, URL: &url.URL{Host: destination}, Host: destination, Header: http.Header{},
+		}
+		if proxy.User != nil {
+			password, _ := proxy.User.Password()
+			auth := base64.StdEncoding.EncodeToString([]byte(proxy.User.Username() + ":" + password))
+			req.Header.Set("Proxy-Authorization", "Basic "+auth)
+		}
+		if err := req.Write(conn); err != nil {
+			return nil, err
+		}
+		// Read only the CONNECT headers with a fixed memory bound. Preserve
+		// any tunneled data already buffered by the reader.
+		header := &connectHeaderReader{Conn: conn, remaining: 32 << 10}
+		reader := bufio.NewReader(header)
+		resp, err := http.ReadResponse(reader, req)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			return nil, errors.New("outbound proxy CONNECT rejected")
+		}
+		header.tunneled = true
+		if !stop() {
+			return nil, ctx.Err()
+		}
+		if err := raw.SetDeadline(time.Time{}); err != nil {
+			return nil, err
+		}
+		success = true
+		return &tunnelConn{Conn: conn, reader: reader}, nil
+	}
+}
+
+type connectHeaderReader struct {
+	net.Conn
+	remaining int
+	tunneled  bool
+}
+
+func (r *connectHeaderReader) Read(p []byte) (int, error) {
+	if r.tunneled {
+		return r.Conn.Read(p)
+	}
+	if r.remaining == 0 {
+		return 0, errors.New("outbound proxy response headers are too large")
+	}
+	n, err := r.Conn.Read(p[:min(len(p), r.remaining)])
+	r.remaining -= n
+	return n, err
+}
+
+type tunnelConn struct {
+	net.Conn
+	reader *bufio.Reader
+}
+
+func (c *tunnelConn) Read(p []byte) (int, error) { return c.reader.Read(p) }
