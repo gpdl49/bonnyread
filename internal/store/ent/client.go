@@ -34,6 +34,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
@@ -49,7 +50,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
@@ -75,10 +75,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 
 	stdsql "database/sql"
 )
@@ -126,6 +128,8 @@ type Client struct {
 	GrabSlot *GrabSlotClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// IdentitySettings is the client for interacting with the IdentitySettings builders.
+	IdentitySettings *IdentitySettingsClient
 	// Indexer is the client for interacting with the Indexer builders.
 	Indexer *IndexerClient
 	// IndexerDiscoveredRelease is the client for interacting with the IndexerDiscoveredRelease builders.
@@ -156,8 +160,6 @@ type Client struct {
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
 	Movie *MovieClient
-	// NamingAssignment is the client for interacting with the NamingAssignment builders.
-	NamingAssignment *NamingAssignmentClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// NotificationDelivery is the client for interacting with the NotificationDelivery builders.
@@ -208,6 +210,8 @@ type Client struct {
 	Title *TitleClient
 	// TitleSlot is the client for interacting with the TitleSlot builders.
 	TitleSlot *TitleSlotClient
+	// TorrentClient is the client for interacting with the TorrentClient builders.
+	TorrentClient *TorrentClientClient
 	// TotpRecoveryCode is the client for interacting with the TotpRecoveryCode builders.
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
@@ -216,6 +220,8 @@ type Client struct {
 	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// WatcherNode is the client for interacting with the WatcherNode builders.
+	WatcherNode *WatcherNodeClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -246,6 +252,7 @@ func (c *Client) init() {
 	c.GrabDecision = NewGrabDecisionClient(c.config)
 	c.GrabSlot = NewGrabSlotClient(c.config)
 	c.HealthIssue = NewHealthIssueClient(c.config)
+	c.IdentitySettings = NewIdentitySettingsClient(c.config)
 	c.Indexer = NewIndexerClient(c.config)
 	c.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(c.config)
 	c.IndexerSchedule = NewIndexerScheduleClient(c.config)
@@ -261,7 +268,6 @@ func (c *Client) init() {
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
 	c.Movie = NewMovieClient(c.config)
-	c.NamingAssignment = NewNamingAssignmentClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.NotificationDelivery = NewNotificationDeliveryClient(c.config)
 	c.NotificationJobFailure = NewNotificationJobFailureClient(c.config)
@@ -287,10 +293,12 @@ func (c *Client) init() {
 	c.Subject = NewSubjectClient(c.config)
 	c.Title = NewTitleClient(c.config)
 	c.TitleSlot = NewTitleSlotClient(c.config)
+	c.TorrentClient = NewTorrentClientClient(c.config)
 	c.TotpRecoveryCode = NewTotpRecoveryCodeClient(c.config)
 	c.TotpSecret = NewTotpSecretClient(c.config)
 	c.UnmappedFile = NewUnmappedFileClient(c.config)
 	c.User = NewUserClient(c.config)
+	c.WatcherNode = NewWatcherNodeClient(c.config)
 }
 
 type (
@@ -402,6 +410,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		GrabDecision:             NewGrabDecisionClient(cfg),
 		GrabSlot:                 NewGrabSlotClient(cfg),
 		HealthIssue:              NewHealthIssueClient(cfg),
+		IdentitySettings:         NewIdentitySettingsClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
 		IndexerSchedule:          NewIndexerScheduleClient(cfg),
@@ -417,7 +426,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
 		Movie:                    NewMovieClient(cfg),
-		NamingAssignment:         NewNamingAssignmentClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
 		NotificationJobFailure:   NewNotificationJobFailureClient(cfg),
@@ -443,10 +451,12 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Subject:                  NewSubjectClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
+		TorrentClient:            NewTorrentClientClient(cfg),
 		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:               NewTotpSecretClient(cfg),
 		UnmappedFile:             NewUnmappedFileClient(cfg),
 		User:                     NewUserClient(cfg),
+		WatcherNode:              NewWatcherNodeClient(cfg),
 	}, nil
 }
 
@@ -485,6 +495,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		GrabDecision:             NewGrabDecisionClient(cfg),
 		GrabSlot:                 NewGrabSlotClient(cfg),
 		HealthIssue:              NewHealthIssueClient(cfg),
+		IdentitySettings:         NewIdentitySettingsClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
 		IndexerSchedule:          NewIndexerScheduleClient(cfg),
@@ -500,7 +511,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
 		Movie:                    NewMovieClient(cfg),
-		NamingAssignment:         NewNamingAssignmentClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
 		NotificationJobFailure:   NewNotificationJobFailureClient(cfg),
@@ -526,10 +536,12 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Subject:                  NewSubjectClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
+		TorrentClient:            NewTorrentClientClient(cfg),
 		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:               NewTotpSecretClient(cfg),
 		UnmappedFile:             NewUnmappedFileClient(cfg),
 		User:                     NewUserClient(cfg),
+		WatcherNode:              NewWatcherNodeClient(cfg),
 	}, nil
 }
 
@@ -563,17 +575,16 @@ func (c *Client) Use(hooks ...Hook) {
 		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.Download,
 		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
 		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
-		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.Lease, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
-		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PendingGrab, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret,
-		c.UnmappedFile, c.User,
+		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
+		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.Lease,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
+		c.Solver, c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -587,17 +598,16 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.Download,
 		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
 		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
-		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.Lease, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
-		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PendingGrab, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret,
-		c.UnmappedFile, c.User,
+		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
+		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.Lease,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
+		c.Solver, c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -644,6 +654,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.GrabSlot.mutate(ctx, m)
 	case *HealthIssueMutation:
 		return c.HealthIssue.mutate(ctx, m)
+	case *IdentitySettingsMutation:
+		return c.IdentitySettings.mutate(ctx, m)
 	case *IndexerMutation:
 		return c.Indexer.mutate(ctx, m)
 	case *IndexerDiscoveredReleaseMutation:
@@ -674,8 +686,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MediaFile.mutate(ctx, m)
 	case *MovieMutation:
 		return c.Movie.mutate(ctx, m)
-	case *NamingAssignmentMutation:
-		return c.NamingAssignment.mutate(ctx, m)
 	case *NamingSchemeMutation:
 		return c.NamingScheme.mutate(ctx, m)
 	case *NotificationDeliveryMutation:
@@ -726,6 +736,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Title.mutate(ctx, m)
 	case *TitleSlotMutation:
 		return c.TitleSlot.mutate(ctx, m)
+	case *TorrentClientMutation:
+		return c.TorrentClient.mutate(ctx, m)
 	case *TotpRecoveryCodeMutation:
 		return c.TotpRecoveryCode.mutate(ctx, m)
 	case *TotpSecretMutation:
@@ -734,6 +746,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.UnmappedFile.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
+	case *WatcherNodeMutation:
+		return c.WatcherNode.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -3474,6 +3488,139 @@ func (c *HealthIssueClient) mutate(ctx context.Context, m *HealthIssueMutation) 
 	}
 }
 
+// IdentitySettingsClient is a client for the IdentitySettings schema.
+type IdentitySettingsClient struct {
+	config
+}
+
+// NewIdentitySettingsClient returns a client for the IdentitySettings from the given config.
+func NewIdentitySettingsClient(c config) *IdentitySettingsClient {
+	return &IdentitySettingsClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `identitysettings.Hooks(f(g(h())))`.
+func (c *IdentitySettingsClient) Use(hooks ...Hook) {
+	c.hooks.IdentitySettings = append(c.hooks.IdentitySettings, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `identitysettings.Intercept(f(g(h())))`.
+func (c *IdentitySettingsClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IdentitySettings = append(c.inters.IdentitySettings, interceptors...)
+}
+
+// Create returns a builder for creating a IdentitySettings entity.
+func (c *IdentitySettingsClient) Create() *IdentitySettingsCreate {
+	mutation := newIdentitySettingsMutation(c.config, OpCreate)
+	return &IdentitySettingsCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IdentitySettings entities.
+func (c *IdentitySettingsClient) CreateBulk(builders ...*IdentitySettingsCreate) *IdentitySettingsCreateBulk {
+	return &IdentitySettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IdentitySettingsClient) MapCreateBulk(slice any, setFunc func(*IdentitySettingsCreate, int)) *IdentitySettingsCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IdentitySettingsCreateBulk{err: fmt.Errorf("calling to IdentitySettingsClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IdentitySettingsCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IdentitySettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IdentitySettings.
+func (c *IdentitySettingsClient) Update() *IdentitySettingsUpdate {
+	mutation := newIdentitySettingsMutation(c.config, OpUpdate)
+	return &IdentitySettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IdentitySettingsClient) UpdateOne(_m *IdentitySettings) *IdentitySettingsUpdateOne {
+	mutation := newIdentitySettingsMutation(c.config, OpUpdateOne, withIdentitySettings(_m))
+	return &IdentitySettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IdentitySettingsClient) UpdateOneID(id string) *IdentitySettingsUpdateOne {
+	mutation := newIdentitySettingsMutation(c.config, OpUpdateOne, withIdentitySettingsID(id))
+	return &IdentitySettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IdentitySettings.
+func (c *IdentitySettingsClient) Delete() *IdentitySettingsDelete {
+	mutation := newIdentitySettingsMutation(c.config, OpDelete)
+	return &IdentitySettingsDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IdentitySettingsClient) DeleteOne(_m *IdentitySettings) *IdentitySettingsDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IdentitySettingsClient) DeleteOneID(id string) *IdentitySettingsDeleteOne {
+	builder := c.Delete().Where(identitysettings.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IdentitySettingsDeleteOne{builder}
+}
+
+// Query returns a query builder for IdentitySettings.
+func (c *IdentitySettingsClient) Query() *IdentitySettingsQuery {
+	return &IdentitySettingsQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIdentitySettings},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IdentitySettings entity by its id.
+func (c *IdentitySettingsClient) Get(ctx context.Context, id string) (*IdentitySettings, error) {
+	return c.Query().Where(identitysettings.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IdentitySettingsClient) GetX(ctx context.Context, id string) *IdentitySettings {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *IdentitySettingsClient) Hooks() []Hook {
+	return c.hooks.IdentitySettings
+}
+
+// Interceptors returns the client interceptors.
+func (c *IdentitySettingsClient) Interceptors() []Interceptor {
+	return c.inters.IdentitySettings
+}
+
+func (c *IdentitySettingsClient) mutate(ctx context.Context, m *IdentitySettingsMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IdentitySettingsCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IdentitySettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IdentitySettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IdentitySettingsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IdentitySettings mutation op: %q", m.Op())
+	}
+}
+
 // IndexerClient is a client for the Indexer schema.
 type IndexerClient struct {
 	config
@@ -5690,139 +5837,6 @@ func (c *MovieClient) mutate(ctx context.Context, m *MovieMutation) (Value, erro
 		return (&MovieDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Movie mutation op: %q", m.Op())
-	}
-}
-
-// NamingAssignmentClient is a client for the NamingAssignment schema.
-type NamingAssignmentClient struct {
-	config
-}
-
-// NewNamingAssignmentClient returns a client for the NamingAssignment from the given config.
-func NewNamingAssignmentClient(c config) *NamingAssignmentClient {
-	return &NamingAssignmentClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `namingassignment.Hooks(f(g(h())))`.
-func (c *NamingAssignmentClient) Use(hooks ...Hook) {
-	c.hooks.NamingAssignment = append(c.hooks.NamingAssignment, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `namingassignment.Intercept(f(g(h())))`.
-func (c *NamingAssignmentClient) Intercept(interceptors ...Interceptor) {
-	c.inters.NamingAssignment = append(c.inters.NamingAssignment, interceptors...)
-}
-
-// Create returns a builder for creating a NamingAssignment entity.
-func (c *NamingAssignmentClient) Create() *NamingAssignmentCreate {
-	mutation := newNamingAssignmentMutation(c.config, OpCreate)
-	return &NamingAssignmentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of NamingAssignment entities.
-func (c *NamingAssignmentClient) CreateBulk(builders ...*NamingAssignmentCreate) *NamingAssignmentCreateBulk {
-	return &NamingAssignmentCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *NamingAssignmentClient) MapCreateBulk(slice any, setFunc func(*NamingAssignmentCreate, int)) *NamingAssignmentCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &NamingAssignmentCreateBulk{err: fmt.Errorf("calling to NamingAssignmentClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*NamingAssignmentCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &NamingAssignmentCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for NamingAssignment.
-func (c *NamingAssignmentClient) Update() *NamingAssignmentUpdate {
-	mutation := newNamingAssignmentMutation(c.config, OpUpdate)
-	return &NamingAssignmentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *NamingAssignmentClient) UpdateOne(_m *NamingAssignment) *NamingAssignmentUpdateOne {
-	mutation := newNamingAssignmentMutation(c.config, OpUpdateOne, withNamingAssignment(_m))
-	return &NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *NamingAssignmentClient) UpdateOneID(id int) *NamingAssignmentUpdateOne {
-	mutation := newNamingAssignmentMutation(c.config, OpUpdateOne, withNamingAssignmentID(id))
-	return &NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for NamingAssignment.
-func (c *NamingAssignmentClient) Delete() *NamingAssignmentDelete {
-	mutation := newNamingAssignmentMutation(c.config, OpDelete)
-	return &NamingAssignmentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *NamingAssignmentClient) DeleteOne(_m *NamingAssignment) *NamingAssignmentDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *NamingAssignmentClient) DeleteOneID(id int) *NamingAssignmentDeleteOne {
-	builder := c.Delete().Where(namingassignment.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &NamingAssignmentDeleteOne{builder}
-}
-
-// Query returns a query builder for NamingAssignment.
-func (c *NamingAssignmentClient) Query() *NamingAssignmentQuery {
-	return &NamingAssignmentQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeNamingAssignment},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a NamingAssignment entity by its id.
-func (c *NamingAssignmentClient) Get(ctx context.Context, id int) (*NamingAssignment, error) {
-	return c.Query().Where(namingassignment.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *NamingAssignmentClient) GetX(ctx context.Context, id int) *NamingAssignment {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *NamingAssignmentClient) Hooks() []Hook {
-	return c.hooks.NamingAssignment
-}
-
-// Interceptors returns the client interceptors.
-func (c *NamingAssignmentClient) Interceptors() []Interceptor {
-	return c.inters.NamingAssignment
-}
-
-func (c *NamingAssignmentClient) mutate(ctx context.Context, m *NamingAssignmentMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&NamingAssignmentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&NamingAssignmentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&NamingAssignmentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown NamingAssignment mutation op: %q", m.Op())
 	}
 }
 
@@ -9407,6 +9421,139 @@ func (c *TitleSlotClient) mutate(ctx context.Context, m *TitleSlotMutation) (Val
 	}
 }
 
+// TorrentClientClient is a client for the TorrentClient schema.
+type TorrentClientClient struct {
+	config
+}
+
+// NewTorrentClientClient returns a client for the TorrentClient from the given config.
+func NewTorrentClientClient(c config) *TorrentClientClient {
+	return &TorrentClientClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `torrentclient.Hooks(f(g(h())))`.
+func (c *TorrentClientClient) Use(hooks ...Hook) {
+	c.hooks.TorrentClient = append(c.hooks.TorrentClient, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `torrentclient.Intercept(f(g(h())))`.
+func (c *TorrentClientClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TorrentClient = append(c.inters.TorrentClient, interceptors...)
+}
+
+// Create returns a builder for creating a TorrentClient entity.
+func (c *TorrentClientClient) Create() *TorrentClientCreate {
+	mutation := newTorrentClientMutation(c.config, OpCreate)
+	return &TorrentClientCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TorrentClient entities.
+func (c *TorrentClientClient) CreateBulk(builders ...*TorrentClientCreate) *TorrentClientCreateBulk {
+	return &TorrentClientCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TorrentClientClient) MapCreateBulk(slice any, setFunc func(*TorrentClientCreate, int)) *TorrentClientCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TorrentClientCreateBulk{err: fmt.Errorf("calling to TorrentClientClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TorrentClientCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TorrentClientCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TorrentClient.
+func (c *TorrentClientClient) Update() *TorrentClientUpdate {
+	mutation := newTorrentClientMutation(c.config, OpUpdate)
+	return &TorrentClientUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TorrentClientClient) UpdateOne(_m *TorrentClient) *TorrentClientUpdateOne {
+	mutation := newTorrentClientMutation(c.config, OpUpdateOne, withTorrentClient(_m))
+	return &TorrentClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TorrentClientClient) UpdateOneID(id string) *TorrentClientUpdateOne {
+	mutation := newTorrentClientMutation(c.config, OpUpdateOne, withTorrentClientID(id))
+	return &TorrentClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TorrentClient.
+func (c *TorrentClientClient) Delete() *TorrentClientDelete {
+	mutation := newTorrentClientMutation(c.config, OpDelete)
+	return &TorrentClientDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TorrentClientClient) DeleteOne(_m *TorrentClient) *TorrentClientDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TorrentClientClient) DeleteOneID(id string) *TorrentClientDeleteOne {
+	builder := c.Delete().Where(torrentclient.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TorrentClientDeleteOne{builder}
+}
+
+// Query returns a query builder for TorrentClient.
+func (c *TorrentClientClient) Query() *TorrentClientQuery {
+	return &TorrentClientQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTorrentClient},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TorrentClient entity by its id.
+func (c *TorrentClientClient) Get(ctx context.Context, id string) (*TorrentClient, error) {
+	return c.Query().Where(torrentclient.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TorrentClientClient) GetX(ctx context.Context, id string) *TorrentClient {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *TorrentClientClient) Hooks() []Hook {
+	return c.hooks.TorrentClient
+}
+
+// Interceptors returns the client interceptors.
+func (c *TorrentClientClient) Interceptors() []Interceptor {
+	return c.inters.TorrentClient
+}
+
+func (c *TorrentClientClient) mutate(ctx context.Context, m *TorrentClientMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TorrentClientCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TorrentClientUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TorrentClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TorrentClientDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TorrentClient mutation op: %q", m.Op())
+	}
+}
+
 // TotpRecoveryCodeClient is a client for the TotpRecoveryCode schema.
 type TotpRecoveryCodeClient struct {
 	config
@@ -9939,35 +10086,170 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 	}
 }
 
+// WatcherNodeClient is a client for the WatcherNode schema.
+type WatcherNodeClient struct {
+	config
+}
+
+// NewWatcherNodeClient returns a client for the WatcherNode from the given config.
+func NewWatcherNodeClient(c config) *WatcherNodeClient {
+	return &WatcherNodeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `watchernode.Hooks(f(g(h())))`.
+func (c *WatcherNodeClient) Use(hooks ...Hook) {
+	c.hooks.WatcherNode = append(c.hooks.WatcherNode, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `watchernode.Intercept(f(g(h())))`.
+func (c *WatcherNodeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WatcherNode = append(c.inters.WatcherNode, interceptors...)
+}
+
+// Create returns a builder for creating a WatcherNode entity.
+func (c *WatcherNodeClient) Create() *WatcherNodeCreate {
+	mutation := newWatcherNodeMutation(c.config, OpCreate)
+	return &WatcherNodeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WatcherNode entities.
+func (c *WatcherNodeClient) CreateBulk(builders ...*WatcherNodeCreate) *WatcherNodeCreateBulk {
+	return &WatcherNodeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WatcherNodeClient) MapCreateBulk(slice any, setFunc func(*WatcherNodeCreate, int)) *WatcherNodeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WatcherNodeCreateBulk{err: fmt.Errorf("calling to WatcherNodeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WatcherNodeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WatcherNodeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WatcherNode.
+func (c *WatcherNodeClient) Update() *WatcherNodeUpdate {
+	mutation := newWatcherNodeMutation(c.config, OpUpdate)
+	return &WatcherNodeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WatcherNodeClient) UpdateOne(_m *WatcherNode) *WatcherNodeUpdateOne {
+	mutation := newWatcherNodeMutation(c.config, OpUpdateOne, withWatcherNode(_m))
+	return &WatcherNodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WatcherNodeClient) UpdateOneID(id string) *WatcherNodeUpdateOne {
+	mutation := newWatcherNodeMutation(c.config, OpUpdateOne, withWatcherNodeID(id))
+	return &WatcherNodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WatcherNode.
+func (c *WatcherNodeClient) Delete() *WatcherNodeDelete {
+	mutation := newWatcherNodeMutation(c.config, OpDelete)
+	return &WatcherNodeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WatcherNodeClient) DeleteOne(_m *WatcherNode) *WatcherNodeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WatcherNodeClient) DeleteOneID(id string) *WatcherNodeDeleteOne {
+	builder := c.Delete().Where(watchernode.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WatcherNodeDeleteOne{builder}
+}
+
+// Query returns a query builder for WatcherNode.
+func (c *WatcherNodeClient) Query() *WatcherNodeQuery {
+	return &WatcherNodeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWatcherNode},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WatcherNode entity by its id.
+func (c *WatcherNodeClient) Get(ctx context.Context, id string) (*WatcherNode, error) {
+	return c.Query().Where(watchernode.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WatcherNodeClient) GetX(ctx context.Context, id string) *WatcherNode {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WatcherNodeClient) Hooks() []Hook {
+	return c.hooks.WatcherNode
+}
+
+// Interceptors returns the client interceptors.
+func (c *WatcherNodeClient) Interceptors() []Interceptor {
+	return c.inters.WatcherNode
+}
+
+func (c *WatcherNodeClient) mutate(ctx context.Context, m *WatcherNodeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WatcherNodeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WatcherNodeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WatcherNodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WatcherNodeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WatcherNode mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
 		DelayProfile, DelaySlot, Download, EgressProxy, Entity, EpisodeInfo,
 		EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision, GrabSlot,
-		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
-		IndexerState, IndexerUsage, Item, Lease, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
-		NamingScheme, NotificationDelivery, NotificationJobFailure,
+		HealthIssue, IdentitySettings, Indexer, IndexerDiscoveredRelease,
+		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, Lease,
+		LibraryGroup, LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle,
+		MediaFile, Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
 		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
 		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, UnmappedFile, User []ent.Hook
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User,
+		WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
 		DelayProfile, DelaySlot, Download, EgressProxy, Entity, EpisodeInfo,
 		EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision, GrabSlot,
-		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
-		IndexerState, IndexerUsage, Item, Lease, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
-		NamingScheme, NotificationDelivery, NotificationJobFailure,
+		HealthIssue, IdentitySettings, Indexer, IndexerDiscoveredRelease,
+		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, Lease,
+		LibraryGroup, LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle,
+		MediaFile, Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
 		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
 		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, UnmappedFile, User []ent.Interceptor
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User,
+		WatcherNode []ent.Interceptor
 	}
 )
 

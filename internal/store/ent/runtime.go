@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
@@ -37,7 +38,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
@@ -63,10 +63,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -335,6 +337,22 @@ func init() {
 	download.DefaultVersion = downloadDescVersion.Default.(int64)
 	// download.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	download.VersionValidator = downloadDescVersion.Validators[0].(func(int64) error)
+	// downloadDescNoProgressSeconds is the schema descriptor for no_progress_seconds field.
+	downloadDescNoProgressSeconds := downloadFields[21].Descriptor()
+	// download.DefaultNoProgressSeconds holds the default value on creation for the no_progress_seconds field.
+	download.DefaultNoProgressSeconds = downloadDescNoProgressSeconds.Default.(int64)
+	// download.NoProgressSecondsValidator is a validator for the "no_progress_seconds" field. It is called by the builders before save.
+	download.NoProgressSecondsValidator = downloadDescNoProgressSeconds.Validators[0].(func(int64) error)
+	// downloadDescProgressMarkBytes is the schema descriptor for progress_mark_bytes field.
+	downloadDescProgressMarkBytes := downloadFields[22].Descriptor()
+	// download.DefaultProgressMarkBytes holds the default value on creation for the progress_mark_bytes field.
+	download.DefaultProgressMarkBytes = downloadDescProgressMarkBytes.Default.(int64)
+	// download.ProgressMarkBytesValidator is a validator for the "progress_mark_bytes" field. It is called by the builders before save.
+	download.ProgressMarkBytesValidator = downloadDescProgressMarkBytes.Validators[0].(func(int64) error)
+	// downloadDescDataDeleted is the schema descriptor for data_deleted field.
+	downloadDescDataDeleted := downloadFields[24].Descriptor()
+	// download.DefaultDataDeleted holds the default value on creation for the data_deleted field.
+	download.DefaultDataDeleted = downloadDescDataDeleted.Default.(bool)
 	// downloadDescID is the schema descriptor for id field.
 	downloadDescID := downloadFields[0].Descriptor()
 	// download.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -605,6 +623,22 @@ func init() {
 	healthissueDescDocsURL := healthissueFields[6].Descriptor()
 	// healthissue.DefaultDocsURL holds the default value on creation for the docs_url field.
 	healthissue.DefaultDocsURL = healthissueDescDocsURL.Default.(string)
+	identitysettingsFields := schema.IdentitySettings{}.Fields()
+	_ = identitysettingsFields
+	// identitysettingsDescBreachedPasswordOnline is the schema descriptor for breached_password_online field.
+	identitysettingsDescBreachedPasswordOnline := identitysettingsFields[1].Descriptor()
+	// identitysettings.DefaultBreachedPasswordOnline holds the default value on creation for the breached_password_online field.
+	identitysettings.DefaultBreachedPasswordOnline = identitysettingsDescBreachedPasswordOnline.Default.(bool)
+	// identitysettingsDescVersion is the schema descriptor for version field.
+	identitysettingsDescVersion := identitysettingsFields[2].Descriptor()
+	// identitysettings.DefaultVersion holds the default value on creation for the version field.
+	identitysettings.DefaultVersion = identitysettingsDescVersion.Default.(int)
+	// identitysettings.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	identitysettings.VersionValidator = identitysettingsDescVersion.Validators[0].(func(int) error)
+	// identitysettingsDescID is the schema descriptor for id field.
+	identitysettingsDescID := identitysettingsFields[0].Descriptor()
+	// identitysettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	identitysettings.IDValidator = identitysettingsDescID.Validators[0].(func(string) error)
 	indexerFields := schema.Indexer{}.Fields()
 	_ = indexerFields
 	// indexerDescName is the schema descriptor for name field.
@@ -851,8 +885,14 @@ func init() {
 	libraryscan.DefaultIntervalS = libraryscanDescIntervalS.Default.(int64)
 	// libraryscan.IntervalSValidator is a validator for the "interval_s" field. It is called by the builders before save.
 	libraryscan.IntervalSValidator = libraryscanDescIntervalS.Validators[0].(func(int64) error)
+	// libraryscanDescLightIntervalS is the schema descriptor for light_interval_s field.
+	libraryscanDescLightIntervalS := libraryscanFields[12].Descriptor()
+	// libraryscan.DefaultLightIntervalS holds the default value on creation for the light_interval_s field.
+	libraryscan.DefaultLightIntervalS = libraryscanDescLightIntervalS.Default.(int64)
+	// libraryscan.LightIntervalSValidator is a validator for the "light_interval_s" field. It is called by the builders before save.
+	libraryscan.LightIntervalSValidator = libraryscanDescLightIntervalS.Validators[0].(func(int64) error)
 	// libraryscanDescVersion is the schema descriptor for version field.
-	libraryscanDescVersion := libraryscanFields[12].Descriptor()
+	libraryscanDescVersion := libraryscanFields[13].Descriptor()
 	// libraryscan.DefaultVersion holds the default value on creation for the version field.
 	libraryscan.DefaultVersion = libraryscanDescVersion.Default.(int64)
 	// libraryscan.VersionValidator is a validator for the "version" field. It is called by the builders before save.
@@ -923,6 +963,10 @@ func init() {
 	mediafileDescMtimeNs := mediafileFields[10].Descriptor()
 	// mediafile.DefaultMtimeNs holds the default value on creation for the mtime_ns field.
 	mediafile.DefaultMtimeNs = mediafileDescMtimeNs.Default.(int64)
+	// mediafileDescQuality is the schema descriptor for quality field.
+	mediafileDescQuality := mediafileFields[11].Descriptor()
+	// mediafile.DefaultQuality holds the default value on creation for the quality field.
+	mediafile.DefaultQuality = mediafileDescQuality.Default.(string)
 	movieFields := schema.Movie{}.Fields()
 	_ = movieFields
 	// movieDescMetadataID is the schema descriptor for metadata_id field.
@@ -963,20 +1007,6 @@ func init() {
 	movieDescSlotPath := movieFields[6].Descriptor()
 	// movie.SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
 	movie.SlotPathValidator = movieDescSlotPath.Validators[0].(func(string) error)
-	namingassignmentFields := schema.NamingAssignment{}.Fields()
-	_ = namingassignmentFields
-	// namingassignmentDescScopeRef is the schema descriptor for scope_ref field.
-	namingassignmentDescScopeRef := namingassignmentFields[1].Descriptor()
-	// namingassignment.ScopeRefValidator is a validator for the "scope_ref" field. It is called by the builders before save.
-	namingassignment.ScopeRefValidator = namingassignmentDescScopeRef.Validators[0].(func(string) error)
-	// namingassignmentDescSchemeID is the schema descriptor for scheme_id field.
-	namingassignmentDescSchemeID := namingassignmentFields[2].Descriptor()
-	// namingassignment.SchemeIDValidator is a validator for the "scheme_id" field. It is called by the builders before save.
-	namingassignment.SchemeIDValidator = namingassignmentDescSchemeID.Validators[0].(func(string) error)
-	// namingassignmentDescUpdatedAt is the schema descriptor for updated_at field.
-	namingassignmentDescUpdatedAt := namingassignmentFields[3].Descriptor()
-	// namingassignment.DefaultUpdatedAt holds the default value on creation for the updated_at field.
-	namingassignment.DefaultUpdatedAt = namingassignmentDescUpdatedAt.Default.(func() time.Time)
 	namingschemeFields := schema.NamingScheme{}.Fields()
 	_ = namingschemeFields
 	// namingschemeDescName is the schema descriptor for name field.
@@ -1099,6 +1129,14 @@ func init() {
 	notificationtargetDescVersion := notificationtargetFields[15].Descriptor()
 	// notificationtarget.DefaultVersion holds the default value on creation for the version field.
 	notificationtarget.DefaultVersion = notificationtargetDescVersion.Default.(int)
+	// notificationtargetDescSMTPUsername is the schema descriptor for smtp_username field.
+	notificationtargetDescSMTPUsername := notificationtargetFields[17].Descriptor()
+	// notificationtarget.DefaultSMTPUsername holds the default value on creation for the smtp_username field.
+	notificationtarget.DefaultSMTPUsername = notificationtargetDescSMTPUsername.Default.(string)
+	// notificationtargetDescSMTPPassword is the schema descriptor for smtp_password field.
+	notificationtargetDescSMTPPassword := notificationtargetFields[18].Descriptor()
+	// notificationtarget.DefaultSMTPPassword holds the default value on creation for the smtp_password field.
+	notificationtarget.DefaultSMTPPassword = notificationtargetDescSMTPPassword.Default.(string)
 	// notificationtargetDescID is the schema descriptor for id field.
 	notificationtargetDescID := notificationtargetFields[0].Descriptor()
 	// notificationtarget.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -1603,6 +1641,48 @@ func init() {
 	titleslotDescMonitored := titleslotFields[10].Descriptor()
 	// titleslot.DefaultMonitored holds the default value on creation for the monitored field.
 	titleslot.DefaultMonitored = titleslotDescMonitored.Default.(bool)
+	torrentclientFields := schema.TorrentClient{}.Fields()
+	_ = torrentclientFields
+	// torrentclientDescURL is the schema descriptor for url field.
+	torrentclientDescURL := torrentclientFields[1].Descriptor()
+	// torrentclient.URLValidator is a validator for the "url" field. It is called by the builders before save.
+	torrentclient.URLValidator = torrentclientDescURL.Validators[0].(func(string) error)
+	// torrentclientDescUsername is the schema descriptor for username field.
+	torrentclientDescUsername := torrentclientFields[3].Descriptor()
+	// torrentclient.DefaultUsername holds the default value on creation for the username field.
+	torrentclient.DefaultUsername = torrentclientDescUsername.Default.(string)
+	// torrentclientDescSecret is the schema descriptor for secret field.
+	torrentclientDescSecret := torrentclientFields[4].Descriptor()
+	// torrentclient.DefaultSecret holds the default value on creation for the secret field.
+	torrentclient.DefaultSecret = torrentclientDescSecret.Default.(string)
+	// torrentclientDescRemoveLinkedData is the schema descriptor for remove_linked_data field.
+	torrentclientDescRemoveLinkedData := torrentclientFields[6].Descriptor()
+	// torrentclient.DefaultRemoveLinkedData holds the default value on creation for the remove_linked_data field.
+	torrentclient.DefaultRemoveLinkedData = torrentclientDescRemoveLinkedData.Default.(bool)
+	// torrentclientDescSeedRatio is the schema descriptor for seed_ratio field.
+	torrentclientDescSeedRatio := torrentclientFields[8].Descriptor()
+	// torrentclient.DefaultSeedRatio holds the default value on creation for the seed_ratio field.
+	torrentclient.DefaultSeedRatio = torrentclientDescSeedRatio.Default.(float64)
+	// torrentclientDescSeedSeconds is the schema descriptor for seed_seconds field.
+	torrentclientDescSeedSeconds := torrentclientFields[9].Descriptor()
+	// torrentclient.DefaultSeedSeconds holds the default value on creation for the seed_seconds field.
+	torrentclient.DefaultSeedSeconds = torrentclientDescSeedSeconds.Default.(int64)
+	// torrentclientDescStallPublicSeconds is the schema descriptor for stall_public_seconds field.
+	torrentclientDescStallPublicSeconds := torrentclientFields[10].Descriptor()
+	// torrentclient.DefaultStallPublicSeconds holds the default value on creation for the stall_public_seconds field.
+	torrentclient.DefaultStallPublicSeconds = torrentclientDescStallPublicSeconds.Default.(int64)
+	// torrentclientDescStallPrivateSeconds is the schema descriptor for stall_private_seconds field.
+	torrentclientDescStallPrivateSeconds := torrentclientFields[11].Descriptor()
+	// torrentclient.DefaultStallPrivateSeconds holds the default value on creation for the stall_private_seconds field.
+	torrentclient.DefaultStallPrivateSeconds = torrentclientDescStallPrivateSeconds.Default.(int64)
+	// torrentclientDescSeedPollSeconds is the schema descriptor for seed_poll_seconds field.
+	torrentclientDescSeedPollSeconds := torrentclientFields[12].Descriptor()
+	// torrentclient.DefaultSeedPollSeconds holds the default value on creation for the seed_poll_seconds field.
+	torrentclient.DefaultSeedPollSeconds = torrentclientDescSeedPollSeconds.Default.(int64)
+	// torrentclientDescID is the schema descriptor for id field.
+	torrentclientDescID := torrentclientFields[0].Descriptor()
+	// torrentclient.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	torrentclient.IDValidator = torrentclientDescID.Validators[0].(func(string) error)
 	totprecoverycodeFields := schema.TotpRecoveryCode{}.Fields()
 	_ = totprecoverycodeFields
 	// totprecoverycodeDescUserID is the schema descriptor for user_id field.
@@ -1715,4 +1795,10 @@ func init() {
 	userDescID := userFields[0].Descriptor()
 	// user.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	user.IDValidator = userDescID.Validators[0].(func(string) error)
+	watchernodeFields := schema.WatcherNode{}.Fields()
+	_ = watchernodeFields
+	// watchernodeDescID is the schema descriptor for id field.
+	watchernodeDescID := watchernodeFields[0].Descriptor()
+	// watchernode.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	watchernode.IDValidator = watchernodeDescID.Validators[0].(func(string) error)
 }

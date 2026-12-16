@@ -29,6 +29,10 @@ func (MediaFile) Fields() []ent.Field {
 		// Modification time in Unix nanoseconds from the last scan; 0 until a
 		// scan has seen the file (IMP-007).
 		field.Int64("mtime_ns").Default(0),
+		// Quality id a rescan derived for a changed file from its name and
+		// probe (IMP-079 item 2, IMP-028). Empty until then: evaluation
+		// parses the imported release title or file name instead.
+		field.String("quality").Default(""),
 	}
 }
 

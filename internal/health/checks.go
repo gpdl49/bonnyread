@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/store"
 )
 
 // Issue codes raised by the built-in checks. platform.temp_space and
@@ -83,6 +84,9 @@ func (c StateCheck) Run(ctx context.Context) ([]Issue, error) {
 	// belong to the open file description, so a second open in this process
 	// conflicts while the lock is held. Acquiring it means the lock file was
 	// replaced or the lock was lost, and a second writer could start.
+	if c.DB != nil && store.IsPostgresDB(c.DB) {
+		return issues, nil // PostgreSQL connectivity is checked by readiness.
+	}
 	lock, err := storage.LockStateDir(c.Dir)
 	switch {
 	case errors.Is(err, storage.ErrWriterActive):
@@ -246,16 +250,24 @@ func ReadJobStats(ctx context.Context, db *sql.DB, now time.Time, abandonedAfter
 	var stats JobStats
 	var availableAge, runningAge sql.NullFloat64
 	at := func(t time.Time) string { return t.UTC().Format(riverTime) }
-	err := db.QueryRowContext(ctx, `
+	query := `
 		SELECT
 			coalesce(sum(state = 'available'), 0),
 			(julianday(?1) - min(CASE WHEN state = 'available' THEN julianday(scheduled_at) END)) * 86400,
 			coalesce(sum(state = 'running' AND julianday(attempted_at) < julianday(?2)), 0),
 			(julianday(?1) - min(CASE WHEN state = 'running' THEN julianday(attempted_at) END)) * 86400,
 			coalesce(sum(state = 'discarded' AND julianday(finalized_at) >= julianday(?3)), 0)
-		FROM river_job`,
-		at(now), at(now.Add(-abandonedAfter)), at(now.Add(-failedWindow)),
-	).Scan(&stats.Available, &availableAge, &stats.Abandoned, &runningAge, &stats.Discarded)
+		FROM river_job`
+	args := []any{at(now), at(now.Add(-abandonedAfter)), at(now.Add(-failedWindow))}
+	if store.IsPostgresDB(db) {
+		query = `SELECT count(*) FILTER (WHERE state = 'available'),
+			extract(epoch FROM ($1::timestamptz - min(scheduled_at) FILTER (WHERE state = 'available'))),
+			count(*) FILTER (WHERE state = 'running' AND attempted_at < $2),
+			extract(epoch FROM ($1::timestamptz - min(attempted_at) FILTER (WHERE state = 'running'))),
+			count(*) FILTER (WHERE state = 'discarded' AND finalized_at >= $3) FROM river_job`
+		args = []any{now, now.Add(-abandonedAfter), now.Add(-failedWindow)}
+	}
+	err := db.QueryRowContext(ctx, query, args...).Scan(&stats.Available, &availableAge, &stats.Abandoned, &runningAge, &stats.Discarded)
 	if err != nil {
 		return stats, err
 	}

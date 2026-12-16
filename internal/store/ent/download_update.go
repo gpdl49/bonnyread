@@ -6,12 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DownloadUpdate is the builder for updating Download entities.
@@ -217,6 +219,220 @@ func (_u *DownloadUpdate) AddVersion(v int64) *DownloadUpdate {
 	return _u
 }
 
+// SetRetention sets the "retention" field.
+func (_u *DownloadUpdate) SetRetention(v download.Retention) *DownloadUpdate {
+	_u.mutation.SetRetention(v)
+	return _u
+}
+
+// SetNillableRetention sets the "retention" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableRetention(v *download.Retention) *DownloadUpdate {
+	if v != nil {
+		_u.SetRetention(*v)
+	}
+	return _u
+}
+
+// SetTorrentTarget sets the "torrent_target" field.
+func (_u *DownloadUpdate) SetTorrentTarget(v string) *DownloadUpdate {
+	_u.mutation.SetTorrentTarget(v)
+	return _u
+}
+
+// SetNillableTorrentTarget sets the "torrent_target" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableTorrentTarget(v *string) *DownloadUpdate {
+	if v != nil {
+		_u.SetTorrentTarget(*v)
+	}
+	return _u
+}
+
+// ClearTorrentTarget clears the value of the "torrent_target" field.
+func (_u *DownloadUpdate) ClearTorrentTarget() *DownloadUpdate {
+	_u.mutation.ClearTorrentTarget()
+	return _u
+}
+
+// SetSeedObligation sets the "seed_obligation" field.
+func (_u *DownloadUpdate) SetSeedObligation(v *model.SeedObligation) *DownloadUpdate {
+	_u.mutation.SetSeedObligation(v)
+	return _u
+}
+
+// ClearSeedObligation clears the value of the "seed_obligation" field.
+func (_u *DownloadUpdate) ClearSeedObligation() *DownloadUpdate {
+	_u.mutation.ClearSeedObligation()
+	return _u
+}
+
+// SetPrivate sets the "private" field.
+func (_u *DownloadUpdate) SetPrivate(v bool) *DownloadUpdate {
+	_u.mutation.SetPrivate(v)
+	return _u
+}
+
+// SetNillablePrivate sets the "private" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillablePrivate(v *bool) *DownloadUpdate {
+	if v != nil {
+		_u.SetPrivate(*v)
+	}
+	return _u
+}
+
+// ClearPrivate clears the value of the "private" field.
+func (_u *DownloadUpdate) ClearPrivate() *DownloadUpdate {
+	_u.mutation.ClearPrivate()
+	return _u
+}
+
+// SetTorrentObservation sets the "torrent_observation" field.
+func (_u *DownloadUpdate) SetTorrentObservation(v *model.TorrentObservation) *DownloadUpdate {
+	_u.mutation.SetTorrentObservation(v)
+	return _u
+}
+
+// ClearTorrentObservation clears the value of the "torrent_observation" field.
+func (_u *DownloadUpdate) ClearTorrentObservation() *DownloadUpdate {
+	_u.mutation.ClearTorrentObservation()
+	return _u
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (_u *DownloadUpdate) SetObservedAt(v time.Time) *DownloadUpdate {
+	_u.mutation.SetObservedAt(v)
+	return _u
+}
+
+// SetNillableObservedAt sets the "observed_at" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableObservedAt(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetObservedAt(*v)
+	}
+	return _u
+}
+
+// ClearObservedAt clears the value of the "observed_at" field.
+func (_u *DownloadUpdate) ClearObservedAt() *DownloadUpdate {
+	_u.mutation.ClearObservedAt()
+	return _u
+}
+
+// SetNoProgressSeconds sets the "no_progress_seconds" field.
+func (_u *DownloadUpdate) SetNoProgressSeconds(v int64) *DownloadUpdate {
+	_u.mutation.ResetNoProgressSeconds()
+	_u.mutation.SetNoProgressSeconds(v)
+	return _u
+}
+
+// SetNillableNoProgressSeconds sets the "no_progress_seconds" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableNoProgressSeconds(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetNoProgressSeconds(*v)
+	}
+	return _u
+}
+
+// AddNoProgressSeconds adds value to the "no_progress_seconds" field.
+func (_u *DownloadUpdate) AddNoProgressSeconds(v int64) *DownloadUpdate {
+	_u.mutation.AddNoProgressSeconds(v)
+	return _u
+}
+
+// SetProgressMarkBytes sets the "progress_mark_bytes" field.
+func (_u *DownloadUpdate) SetProgressMarkBytes(v int64) *DownloadUpdate {
+	_u.mutation.ResetProgressMarkBytes()
+	_u.mutation.SetProgressMarkBytes(v)
+	return _u
+}
+
+// SetNillableProgressMarkBytes sets the "progress_mark_bytes" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableProgressMarkBytes(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetProgressMarkBytes(*v)
+	}
+	return _u
+}
+
+// AddProgressMarkBytes adds value to the "progress_mark_bytes" field.
+func (_u *DownloadUpdate) AddProgressMarkBytes(v int64) *DownloadUpdate {
+	_u.mutation.AddProgressMarkBytes(v)
+	return _u
+}
+
+// SetRemoval sets the "removal" field.
+func (_u *DownloadUpdate) SetRemoval(v download.Removal) *DownloadUpdate {
+	_u.mutation.SetRemoval(v)
+	return _u
+}
+
+// SetNillableRemoval sets the "removal" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableRemoval(v *download.Removal) *DownloadUpdate {
+	if v != nil {
+		_u.SetRemoval(*v)
+	}
+	return _u
+}
+
+// ClearRemoval clears the value of the "removal" field.
+func (_u *DownloadUpdate) ClearRemoval() *DownloadUpdate {
+	_u.mutation.ClearRemoval()
+	return _u
+}
+
+// SetDataDeleted sets the "data_deleted" field.
+func (_u *DownloadUpdate) SetDataDeleted(v bool) *DownloadUpdate {
+	_u.mutation.SetDataDeleted(v)
+	return _u
+}
+
+// SetNillableDataDeleted sets the "data_deleted" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableDataDeleted(v *bool) *DownloadUpdate {
+	if v != nil {
+		_u.SetDataDeleted(*v)
+	}
+	return _u
+}
+
+// SetRetentionDetail sets the "retention_detail" field.
+func (_u *DownloadUpdate) SetRetentionDetail(v string) *DownloadUpdate {
+	_u.mutation.SetRetentionDetail(v)
+	return _u
+}
+
+// SetNillableRetentionDetail sets the "retention_detail" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableRetentionDetail(v *string) *DownloadUpdate {
+	if v != nil {
+		_u.SetRetentionDetail(*v)
+	}
+	return _u
+}
+
+// ClearRetentionDetail clears the value of the "retention_detail" field.
+func (_u *DownloadUpdate) ClearRetentionDetail() *DownloadUpdate {
+	_u.mutation.ClearRetentionDetail()
+	return _u
+}
+
+// SetFailedAt sets the "failed_at" field.
+func (_u *DownloadUpdate) SetFailedAt(v time.Time) *DownloadUpdate {
+	_u.mutation.SetFailedAt(v)
+	return _u
+}
+
+// SetNillableFailedAt sets the "failed_at" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableFailedAt(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetFailedAt(*v)
+	}
+	return _u
+}
+
+// ClearFailedAt clears the value of the "failed_at" field.
+func (_u *DownloadUpdate) ClearFailedAt() *DownloadUpdate {
+	_u.mutation.ClearFailedAt()
+	return _u
+}
+
 // Mutation returns the DownloadMutation object of the builder.
 func (_u *DownloadUpdate) Mutation() *DownloadMutation {
 	return _u.mutation
@@ -264,6 +480,26 @@ func (_u *DownloadUpdate) check() error {
 	if v, ok := _u.mutation.Version(); ok {
 		if err := download.VersionValidator(v); err != nil {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "Download.version": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Retention(); ok {
+		if err := download.RetentionValidator(v); err != nil {
+			return &ValidationError{Name: "retention", err: fmt.Errorf(`ent: validator failed for field "Download.retention": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.NoProgressSeconds(); ok {
+		if err := download.NoProgressSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "no_progress_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.no_progress_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ProgressMarkBytes(); ok {
+		if err := download.ProgressMarkBytesValidator(v); err != nil {
+			return &ValidationError{Name: "progress_mark_bytes", err: fmt.Errorf(`ent: validator failed for field "Download.progress_mark_bytes": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Removal(); ok {
+		if err := download.RemovalValidator(v); err != nil {
+			return &ValidationError{Name: "removal", err: fmt.Errorf(`ent: validator failed for field "Download.removal": %w`, err)}
 		}
 	}
 	return nil
@@ -334,6 +570,72 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(download.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Retention(); ok {
+		_spec.SetField(download.FieldRetention, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.TorrentTarget(); ok {
+		_spec.SetField(download.FieldTorrentTarget, field.TypeString, value)
+	}
+	if _u.mutation.TorrentTargetCleared() {
+		_spec.ClearField(download.FieldTorrentTarget, field.TypeString)
+	}
+	if value, ok := _u.mutation.SeedObligation(); ok {
+		_spec.SetField(download.FieldSeedObligation, field.TypeJSON, value)
+	}
+	if _u.mutation.SeedObligationCleared() {
+		_spec.ClearField(download.FieldSeedObligation, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.Private(); ok {
+		_spec.SetField(download.FieldPrivate, field.TypeBool, value)
+	}
+	if _u.mutation.PrivateCleared() {
+		_spec.ClearField(download.FieldPrivate, field.TypeBool)
+	}
+	if value, ok := _u.mutation.TorrentObservation(); ok {
+		_spec.SetField(download.FieldTorrentObservation, field.TypeJSON, value)
+	}
+	if _u.mutation.TorrentObservationCleared() {
+		_spec.ClearField(download.FieldTorrentObservation, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.ObservedAt(); ok {
+		_spec.SetField(download.FieldObservedAt, field.TypeTime, value)
+	}
+	if _u.mutation.ObservedAtCleared() {
+		_spec.ClearField(download.FieldObservedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.NoProgressSeconds(); ok {
+		_spec.SetField(download.FieldNoProgressSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedNoProgressSeconds(); ok {
+		_spec.AddField(download.FieldNoProgressSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ProgressMarkBytes(); ok {
+		_spec.SetField(download.FieldProgressMarkBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedProgressMarkBytes(); ok {
+		_spec.AddField(download.FieldProgressMarkBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Removal(); ok {
+		_spec.SetField(download.FieldRemoval, field.TypeEnum, value)
+	}
+	if _u.mutation.RemovalCleared() {
+		_spec.ClearField(download.FieldRemoval, field.TypeEnum)
+	}
+	if value, ok := _u.mutation.DataDeleted(); ok {
+		_spec.SetField(download.FieldDataDeleted, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RetentionDetail(); ok {
+		_spec.SetField(download.FieldRetentionDetail, field.TypeString, value)
+	}
+	if _u.mutation.RetentionDetailCleared() {
+		_spec.ClearField(download.FieldRetentionDetail, field.TypeString)
+	}
+	if value, ok := _u.mutation.FailedAt(); ok {
+		_spec.SetField(download.FieldFailedAt, field.TypeTime, value)
+	}
+	if _u.mutation.FailedAtCleared() {
+		_spec.ClearField(download.FieldFailedAt, field.TypeTime)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -545,6 +847,220 @@ func (_u *DownloadUpdateOne) AddVersion(v int64) *DownloadUpdateOne {
 	return _u
 }
 
+// SetRetention sets the "retention" field.
+func (_u *DownloadUpdateOne) SetRetention(v download.Retention) *DownloadUpdateOne {
+	_u.mutation.SetRetention(v)
+	return _u
+}
+
+// SetNillableRetention sets the "retention" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableRetention(v *download.Retention) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetRetention(*v)
+	}
+	return _u
+}
+
+// SetTorrentTarget sets the "torrent_target" field.
+func (_u *DownloadUpdateOne) SetTorrentTarget(v string) *DownloadUpdateOne {
+	_u.mutation.SetTorrentTarget(v)
+	return _u
+}
+
+// SetNillableTorrentTarget sets the "torrent_target" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableTorrentTarget(v *string) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetTorrentTarget(*v)
+	}
+	return _u
+}
+
+// ClearTorrentTarget clears the value of the "torrent_target" field.
+func (_u *DownloadUpdateOne) ClearTorrentTarget() *DownloadUpdateOne {
+	_u.mutation.ClearTorrentTarget()
+	return _u
+}
+
+// SetSeedObligation sets the "seed_obligation" field.
+func (_u *DownloadUpdateOne) SetSeedObligation(v *model.SeedObligation) *DownloadUpdateOne {
+	_u.mutation.SetSeedObligation(v)
+	return _u
+}
+
+// ClearSeedObligation clears the value of the "seed_obligation" field.
+func (_u *DownloadUpdateOne) ClearSeedObligation() *DownloadUpdateOne {
+	_u.mutation.ClearSeedObligation()
+	return _u
+}
+
+// SetPrivate sets the "private" field.
+func (_u *DownloadUpdateOne) SetPrivate(v bool) *DownloadUpdateOne {
+	_u.mutation.SetPrivate(v)
+	return _u
+}
+
+// SetNillablePrivate sets the "private" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillablePrivate(v *bool) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetPrivate(*v)
+	}
+	return _u
+}
+
+// ClearPrivate clears the value of the "private" field.
+func (_u *DownloadUpdateOne) ClearPrivate() *DownloadUpdateOne {
+	_u.mutation.ClearPrivate()
+	return _u
+}
+
+// SetTorrentObservation sets the "torrent_observation" field.
+func (_u *DownloadUpdateOne) SetTorrentObservation(v *model.TorrentObservation) *DownloadUpdateOne {
+	_u.mutation.SetTorrentObservation(v)
+	return _u
+}
+
+// ClearTorrentObservation clears the value of the "torrent_observation" field.
+func (_u *DownloadUpdateOne) ClearTorrentObservation() *DownloadUpdateOne {
+	_u.mutation.ClearTorrentObservation()
+	return _u
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (_u *DownloadUpdateOne) SetObservedAt(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetObservedAt(v)
+	return _u
+}
+
+// SetNillableObservedAt sets the "observed_at" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableObservedAt(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetObservedAt(*v)
+	}
+	return _u
+}
+
+// ClearObservedAt clears the value of the "observed_at" field.
+func (_u *DownloadUpdateOne) ClearObservedAt() *DownloadUpdateOne {
+	_u.mutation.ClearObservedAt()
+	return _u
+}
+
+// SetNoProgressSeconds sets the "no_progress_seconds" field.
+func (_u *DownloadUpdateOne) SetNoProgressSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetNoProgressSeconds()
+	_u.mutation.SetNoProgressSeconds(v)
+	return _u
+}
+
+// SetNillableNoProgressSeconds sets the "no_progress_seconds" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableNoProgressSeconds(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetNoProgressSeconds(*v)
+	}
+	return _u
+}
+
+// AddNoProgressSeconds adds value to the "no_progress_seconds" field.
+func (_u *DownloadUpdateOne) AddNoProgressSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.AddNoProgressSeconds(v)
+	return _u
+}
+
+// SetProgressMarkBytes sets the "progress_mark_bytes" field.
+func (_u *DownloadUpdateOne) SetProgressMarkBytes(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetProgressMarkBytes()
+	_u.mutation.SetProgressMarkBytes(v)
+	return _u
+}
+
+// SetNillableProgressMarkBytes sets the "progress_mark_bytes" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableProgressMarkBytes(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetProgressMarkBytes(*v)
+	}
+	return _u
+}
+
+// AddProgressMarkBytes adds value to the "progress_mark_bytes" field.
+func (_u *DownloadUpdateOne) AddProgressMarkBytes(v int64) *DownloadUpdateOne {
+	_u.mutation.AddProgressMarkBytes(v)
+	return _u
+}
+
+// SetRemoval sets the "removal" field.
+func (_u *DownloadUpdateOne) SetRemoval(v download.Removal) *DownloadUpdateOne {
+	_u.mutation.SetRemoval(v)
+	return _u
+}
+
+// SetNillableRemoval sets the "removal" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableRemoval(v *download.Removal) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetRemoval(*v)
+	}
+	return _u
+}
+
+// ClearRemoval clears the value of the "removal" field.
+func (_u *DownloadUpdateOne) ClearRemoval() *DownloadUpdateOne {
+	_u.mutation.ClearRemoval()
+	return _u
+}
+
+// SetDataDeleted sets the "data_deleted" field.
+func (_u *DownloadUpdateOne) SetDataDeleted(v bool) *DownloadUpdateOne {
+	_u.mutation.SetDataDeleted(v)
+	return _u
+}
+
+// SetNillableDataDeleted sets the "data_deleted" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableDataDeleted(v *bool) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetDataDeleted(*v)
+	}
+	return _u
+}
+
+// SetRetentionDetail sets the "retention_detail" field.
+func (_u *DownloadUpdateOne) SetRetentionDetail(v string) *DownloadUpdateOne {
+	_u.mutation.SetRetentionDetail(v)
+	return _u
+}
+
+// SetNillableRetentionDetail sets the "retention_detail" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableRetentionDetail(v *string) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetRetentionDetail(*v)
+	}
+	return _u
+}
+
+// ClearRetentionDetail clears the value of the "retention_detail" field.
+func (_u *DownloadUpdateOne) ClearRetentionDetail() *DownloadUpdateOne {
+	_u.mutation.ClearRetentionDetail()
+	return _u
+}
+
+// SetFailedAt sets the "failed_at" field.
+func (_u *DownloadUpdateOne) SetFailedAt(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetFailedAt(v)
+	return _u
+}
+
+// SetNillableFailedAt sets the "failed_at" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableFailedAt(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetFailedAt(*v)
+	}
+	return _u
+}
+
+// ClearFailedAt clears the value of the "failed_at" field.
+func (_u *DownloadUpdateOne) ClearFailedAt() *DownloadUpdateOne {
+	_u.mutation.ClearFailedAt()
+	return _u
+}
+
 // Mutation returns the DownloadMutation object of the builder.
 func (_u *DownloadUpdateOne) Mutation() *DownloadMutation {
 	return _u.mutation
@@ -605,6 +1121,26 @@ func (_u *DownloadUpdateOne) check() error {
 	if v, ok := _u.mutation.Version(); ok {
 		if err := download.VersionValidator(v); err != nil {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "Download.version": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Retention(); ok {
+		if err := download.RetentionValidator(v); err != nil {
+			return &ValidationError{Name: "retention", err: fmt.Errorf(`ent: validator failed for field "Download.retention": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.NoProgressSeconds(); ok {
+		if err := download.NoProgressSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "no_progress_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.no_progress_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ProgressMarkBytes(); ok {
+		if err := download.ProgressMarkBytesValidator(v); err != nil {
+			return &ValidationError{Name: "progress_mark_bytes", err: fmt.Errorf(`ent: validator failed for field "Download.progress_mark_bytes": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Removal(); ok {
+		if err := download.RemovalValidator(v); err != nil {
+			return &ValidationError{Name: "removal", err: fmt.Errorf(`ent: validator failed for field "Download.removal": %w`, err)}
 		}
 	}
 	return nil
@@ -692,6 +1228,72 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(download.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Retention(); ok {
+		_spec.SetField(download.FieldRetention, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.TorrentTarget(); ok {
+		_spec.SetField(download.FieldTorrentTarget, field.TypeString, value)
+	}
+	if _u.mutation.TorrentTargetCleared() {
+		_spec.ClearField(download.FieldTorrentTarget, field.TypeString)
+	}
+	if value, ok := _u.mutation.SeedObligation(); ok {
+		_spec.SetField(download.FieldSeedObligation, field.TypeJSON, value)
+	}
+	if _u.mutation.SeedObligationCleared() {
+		_spec.ClearField(download.FieldSeedObligation, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.Private(); ok {
+		_spec.SetField(download.FieldPrivate, field.TypeBool, value)
+	}
+	if _u.mutation.PrivateCleared() {
+		_spec.ClearField(download.FieldPrivate, field.TypeBool)
+	}
+	if value, ok := _u.mutation.TorrentObservation(); ok {
+		_spec.SetField(download.FieldTorrentObservation, field.TypeJSON, value)
+	}
+	if _u.mutation.TorrentObservationCleared() {
+		_spec.ClearField(download.FieldTorrentObservation, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.ObservedAt(); ok {
+		_spec.SetField(download.FieldObservedAt, field.TypeTime, value)
+	}
+	if _u.mutation.ObservedAtCleared() {
+		_spec.ClearField(download.FieldObservedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.NoProgressSeconds(); ok {
+		_spec.SetField(download.FieldNoProgressSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedNoProgressSeconds(); ok {
+		_spec.AddField(download.FieldNoProgressSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ProgressMarkBytes(); ok {
+		_spec.SetField(download.FieldProgressMarkBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedProgressMarkBytes(); ok {
+		_spec.AddField(download.FieldProgressMarkBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Removal(); ok {
+		_spec.SetField(download.FieldRemoval, field.TypeEnum, value)
+	}
+	if _u.mutation.RemovalCleared() {
+		_spec.ClearField(download.FieldRemoval, field.TypeEnum)
+	}
+	if value, ok := _u.mutation.DataDeleted(); ok {
+		_spec.SetField(download.FieldDataDeleted, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RetentionDetail(); ok {
+		_spec.SetField(download.FieldRetentionDetail, field.TypeString, value)
+	}
+	if _u.mutation.RetentionDetailCleared() {
+		_spec.ClearField(download.FieldRetentionDetail, field.TypeString)
+	}
+	if value, ok := _u.mutation.FailedAt(); ok {
+		_spec.SetField(download.FieldFailedAt, field.TypeTime, value)
+	}
+	if _u.mutation.FailedAtCleared() {
+		_spec.ClearField(download.FieldFailedAt, field.TypeTime)
 	}
 	_node = &Download{config: _u.config}
 	_spec.Assign = _node.assignValues

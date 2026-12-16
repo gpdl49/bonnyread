@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/store"
 )
 
 type ClearanceStore struct{ DB *sql.DB }
@@ -17,8 +18,8 @@ func (s ClearanceStore) Get(ctx context.Context, key httpx.ClearanceKey) (httpx.
 	var c httpx.Clearance
 	var cookie string
 	var expires int64
-	err := s.DB.QueryRowContext(ctx, `SELECT cookie, user_agent, expires_at_ms, revision
-		FROM solver_clearances WHERE origin = ? AND egress = ?`, key.Origin, key.Egress).
+	err := s.DB.QueryRowContext(ctx, store.Bind(store.IsPostgresDB(s.DB), `SELECT cookie, user_agent, expires_at_ms, revision
+		FROM solver_clearances WHERE origin = ? AND egress = ?`), key.Origin, key.Egress).
 		Scan(&cookie, &c.UserAgent, &expires, &c.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, nil
@@ -37,8 +38,8 @@ func (s ClearanceStore) Solve(ctx context.Context, key httpx.ClearanceKey, stale
 	solve func(context.Context) (httpx.Clearance, error)) (httpx.Clearance, error) {
 	// Capacity is checked in the same SQLite write as the claim so requests
 	// for different origins cannot overbook the same solver.
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO solver_clearances (origin, egress)
-		VALUES (?, ?) ON CONFLICT(origin, egress) DO NOTHING`, key.Origin, key.Egress); err != nil {
+	if _, err := s.DB.ExecContext(ctx, store.Bind(store.IsPostgresDB(s.DB), `INSERT INTO solver_clearances (origin, egress)
+		VALUES (?, ?) ON CONFLICT(origin, egress) DO NOTHING`), key.Origin, key.Egress); err != nil {
 		return httpx.Clearance{}, err
 	}
 	nonce := uuid.NewString()
@@ -52,14 +53,7 @@ func (s ClearanceStore) Solve(ctx context.Context, key httpx.ClearanceKey, stale
 			return current, nil
 		}
 		now := time.Now()
-		result, err := s.DB.ExecContext(ctx, `UPDATE solver_clearances
-			SET lock_holder = ?, lock_until_ms = ?, lock_solver_id = ?
-			WHERE origin = ? AND egress = ?
-			AND (lock_holder IS NULL OR lock_until_ms <= ?)
-			AND (SELECT count(*) FROM solver_clearances
-				WHERE lock_solver_id = ? AND lock_until_ms > ?) < ?`,
-			nonce, now.Add(hold).UnixMilli(), solverID, key.Origin, key.Egress,
-			now.UnixMilli(), solverID, now.UnixMilli(), capacity)
+		result, err := s.claim(ctx, key, solverID, nonce, capacity, now, hold)
 		if err != nil {
 			return current, err
 		}
@@ -83,14 +77,43 @@ func (s ClearanceStore) Solve(ctx context.Context, key httpx.ClearanceKey, stale
 	}
 }
 
+func (s ClearanceStore) claim(ctx context.Context, key httpx.ClearanceKey, solverID, nonce string, capacity int, now time.Time, hold time.Duration) (sql.Result, error) {
+	query := `UPDATE solver_clearances
+		SET lock_holder = ?, lock_until_ms = ?, lock_solver_id = ?
+		WHERE origin = ? AND egress = ?
+		AND (lock_holder IS NULL OR lock_until_ms <= ?)
+		AND (SELECT count(*) FROM solver_clearances
+			WHERE lock_solver_id = ? AND lock_until_ms > ?) < ?`
+	args := []any{nonce, now.Add(hold).UnixMilli(), solverID, key.Origin, key.Egress,
+		now.UnixMilli(), solverID, now.UnixMilli(), capacity}
+	if !store.IsPostgresDB(s.DB) {
+		return s.DB.ExecContext(ctx, query, args...)
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	// The capacity limit spans different origin rows. Hold this lock only
+	// for the claim, releasing it before the solver request.
+	if _, err := tx.ExecContext(ctx, "LOCK TABLE solver_clearances IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+		return nil, err
+	}
+	result, err := tx.ExecContext(ctx, store.Bind(true, query), args...)
+	if err != nil {
+		return nil, err
+	}
+	return result, tx.Commit()
+}
+
 func (s ClearanceStore) solveClaim(ctx context.Context, key httpx.ClearanceKey, stale, nonce string,
 	solve func(context.Context) (httpx.Clearance, error)) (httpx.Clearance, error) {
 	defer func() {
 		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		defer cancel()
-		_, _ = s.DB.ExecContext(releaseCtx, `UPDATE solver_clearances
+		_, _ = s.DB.ExecContext(releaseCtx, store.Bind(store.IsPostgresDB(s.DB), `UPDATE solver_clearances
 			SET lock_holder = NULL, lock_solver_id = NULL, lock_until_ms = 0
-			WHERE origin = ? AND egress = ? AND lock_holder = ?`, key.Origin, key.Egress, nonce)
+			WHERE origin = ? AND egress = ? AND lock_holder = ?`), key.Origin, key.Egress, nonce)
 	}()
 	current, err := s.Get(ctx, key)
 	if err != nil || (current.Cookie != nil && current.Revision != stale) {
@@ -101,9 +124,9 @@ func (s ClearanceStore) solveClaim(ctx context.Context, key httpx.ClearanceKey, 
 		return clearance, errors.Join(httpx.ErrSolve, err)
 	}
 	clearance.Revision = nonce
-	result, err := s.DB.ExecContext(ctx, `UPDATE solver_clearances
+	result, err := s.DB.ExecContext(ctx, store.Bind(store.IsPostgresDB(s.DB), `UPDATE solver_clearances
 		SET cookie = ?, user_agent = ?, expires_at_ms = ?, revision = ?
-		WHERE origin = ? AND egress = ? AND lock_holder = ? AND lock_until_ms > ?`,
+		WHERE origin = ? AND egress = ? AND lock_holder = ? AND lock_until_ms > ?`),
 		clearance.Cookie.Value, clearance.UserAgent, clearance.ExpiresAt.UnixMilli(), nonce,
 		key.Origin, key.Egress, nonce, time.Now().UnixMilli())
 	if err != nil {

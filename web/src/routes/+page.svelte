@@ -3,6 +3,8 @@
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
+  import DownloadClient from '$lib/downloads/DownloadClient.svelte';
+  import TorrentState from '$lib/downloads/TorrentState.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
@@ -18,7 +20,8 @@
   import SecuritySection from '$lib/security/SecuritySection.svelte';
   import TotpSignIn from '$lib/security/TotpSignIn.svelte';
   import UsersPanel from '$lib/security/UsersPanel.svelte';
-  import { can } from '$lib/security/permissions';
+  import IdentitySettings from '$lib/security/IdentitySettings.svelte';
+  import { can, isOwner } from '$lib/security/permissions';
   import { Security, SignIn } from '$lib/security/security.svelte';
   import type { Schema } from '$lib/api';
   import {
@@ -147,6 +150,8 @@
         {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a>{/if}
         {#if can(security.principal, 'notification:read')}<a href="#notifications">Notifications</a>{/if}
         <a href="#files">Library files</a>
+        {#if can(security.principal, 'settings:read')}<a href="#download-client">Download client</a>{/if}
+        {#if isOwner(security.principal)}<a href="#identity-settings">Identity</a>{/if}
         {#if can(security.principal, 'library:read')}<a href="#library-scans">Library scans</a>{/if}
         <a href="#jobs">Jobs</a>
         <a href="#security">Security</a>
@@ -279,7 +284,7 @@
                       {/if}
                     </div>
                     {#if release.accepted || release.protocol === 'torrent'}
-                      <button class="button secondary" disabled={release.protocol === 'torrent' || busy || dashboard.grabbed.includes(release.id)}
+                      <button class="button secondary" disabled={!release.accepted || busy || dashboard.grabbed.includes(release.id)}
                         onclick={() => dashboard.grab(release)}>
                         {dashboard.grabbed.includes(release.id) ? 'Grab queued' : 'Grab release'}
                       </button>
@@ -315,6 +320,7 @@
                     </div>
                     <strong>{download.releaseTitle}</strong>
                     {#if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
+                    <TorrentState {download} />
                     {#if download.clientId || download.heldClientId}
                       <dl class="facts">
                         {#if download.clientId}<dt>Client ID</dt><dd><code>{download.clientId}</code></dd>{/if}
@@ -519,6 +525,8 @@
             {/if}
           </section>
 
+          {#if can(security.principal, 'settings:read')}<DownloadClient principal={security.principal} />{/if}
+          <IdentitySettings principal={security.principal} />
           {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
 
           <section id="jobs" class="panel" aria-labelledby="jobs-title">

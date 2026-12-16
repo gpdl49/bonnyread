@@ -1,0 +1,6 @@
+-- Modify "downloads" table
+ALTER TABLE "downloads" ADD COLUMN "retention" character varying NOT NULL DEFAULT 'none', ADD COLUMN "torrent_target" character varying NULL, ADD COLUMN "seed_obligation" jsonb NULL, ADD COLUMN "private" boolean NULL, ADD COLUMN "torrent_observation" jsonb NULL, ADD COLUMN "observed_at" timestamptz NULL, ADD COLUMN "no_progress_seconds" bigint NOT NULL DEFAULT 0, ADD COLUMN "progress_mark_bytes" bigint NOT NULL DEFAULT 0, ADD COLUMN "removal" character varying NULL, ADD COLUMN "data_deleted" boolean NOT NULL DEFAULT false, ADD COLUMN "retention_detail" character varying NULL, ADD COLUMN "failed_at" timestamptz NULL;
+-- Create index "download_retention" to table: "downloads"
+CREATE INDEX "download_retention" ON "downloads" ("retention");
+-- Modify "torrent_clients" table
+ALTER TABLE "torrent_clients" ADD COLUMN "removal" character varying NOT NULL DEFAULT 'remove', ADD COLUMN "remove_linked_data" boolean NOT NULL DEFAULT false, ADD COLUMN "seed_mode" character varying NOT NULL DEFAULT 'ratio_or_time', ADD COLUMN "seed_ratio" double precision NOT NULL DEFAULT 1, ADD COLUMN "seed_seconds" bigint NOT NULL DEFAULT 259200, ADD COLUMN "stall_public_seconds" bigint NOT NULL DEFAULT 21600, ADD COLUMN "stall_private_seconds" bigint NOT NULL DEFAULT 86400, ADD COLUMN "seed_poll_seconds" bigint NOT NULL DEFAULT 300;

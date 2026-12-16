@@ -246,7 +246,7 @@ paths:
     post:
       operationId: changePassword
       summary: Change your own password
-      description: Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`.
+      description: Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`. A new password found in the bundled breached-password list, or by the optional online check (`GET /api/v1/settings/identity`), returns 422 `password_breached` (IAM-022).
       x-permission: authenticated
       x-session-only: true
       requestBody:
@@ -333,7 +333,7 @@ paths:
     post:
       operationId: createUser
       summary: Create a human user
-      description: Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead.
+      description: Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead. A breached password returns 422 `password_breached` (IAM-022).
       x-permission: user:create
       x-session-only: true
       requestBody:
@@ -408,7 +408,7 @@ paths:
     put:
       operationId: setUserPassword
       summary: Set another user's password
-      description: Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one.
+      description: Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one. A breached password returns 422 `password_breached` (IAM-022).
       x-permission: user:update
       x-session-only: true
       requestBody:
@@ -1192,6 +1192,96 @@ paths:
       responses:
         '204':
           description: Deleted library group.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/download-client:
+    get:
+      operationId: getTorrentClient
+      summary: Get the movie torrent client settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Current configuration and credential presence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TorrentClient'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceTorrentClient
+      summary: Configure the movie torrent client
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TorrentClientInput'
+      responses:
+        '200':
+          description: Saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TorrentClient'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteTorrentClient
+      summary: Unconfigure the movie torrent client
+      x-permission: settings:manage
+      responses:
+        '204':
+          description: Configuration removed.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/download-client/test:
+    post:
+      operationId: testTorrentClient
+      summary: Test the configured torrent client's WebAPI
+      x-permission: settings:manage
+      responses:
+        '200':
+          description: Detected WebAPI version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TorrentClientTest'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/identity:
+    get:
+      operationId: getIdentitySettings
+      summary: Get identity settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Effective identity settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentitySettings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceIdentitySettings
+      summary: Replace identity settings
+      description: Only an Owner may change identity settings; other callers get 403 `forbidden`. The change is audited as `identity_settings.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentitySettingsInput'
+      responses:
+        '200':
+          description: Saved identity settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentitySettings'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/settings/proxies:
@@ -2748,6 +2838,44 @@ paths:
                 $ref: '#/components/schemas/NotificationDeliveryList'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/notification-templates:
+    get:
+      operationId: listNotificationTemplates
+      summary: List default notification templates and their variables
+      description: Templates are logic-less Mustache. Each event type documents the variables its template context holds.
+      x-permission: notification:read
+      responses:
+        '200':
+          description: One default template per event type, including notification.test.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTemplateCatalog'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/notification-templates/preview:
+    post:
+      operationId: previewNotificationTemplate
+      summary: Render a template against a synthetic event
+      description: |
+        Validates the template as a save would, then renders it against a synthetic event of its type.
+        No stored data is read. An invalid template returns 422 with code template_invalid and one entry per problem in errors.
+      x-permission: notification:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationTemplate'
+      responses:
+        '200':
+          description: The rendered subject and bodies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTemplatePreview'
+        default:
+          $ref: '#/components/responses/Problem'
 webhooks:
   notificationEvent:
     post:
@@ -2941,6 +3069,9 @@ components:
             - BackupCancelled
         detail:
           type: string
+        code:
+          type: string
+          description: Problem code of a failed or cancelled job when it is known, for example `schema_too_new` or `schema_unknown` for a logical export from a newer or unrecognised catalog schema.
     BackupExportRequest:
       type: object
       additionalProperties: false
@@ -4012,6 +4143,116 @@ components:
           type: string
         heldClientId:
           type: string
+        torrent:
+          $ref: '#/components/schemas/DownloadTorrent'
+    DownloadTorrent:
+      type: object
+      description: Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present for torrent downloads only.
+      required:
+        - retention
+        - dataDeleted
+        - noProgressSeconds
+      properties:
+        retention:
+          type: string
+          enum:
+            - none
+            - active
+            - seeding
+            - removed
+            - vanished
+          description: What is happening to the payload in the client, orthogonal to phase.
+        retentionDetail:
+          type: string
+          description: Stable code for the last retention change, for example data_kept_library_hardlink.
+        private:
+          type: boolean
+          description: Whether the tracker is private. Absent while unknown.
+        state:
+          type: string
+          description: Latest client state, for display only.
+        progress:
+          type: number
+          minimum: 0
+          maximum: 1
+        ratio:
+          type: number
+          minimum: 0
+        seedingSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        seeds:
+          type: integer
+          format: int64
+        peers:
+          type: integer
+          format: int64
+        observedAt:
+          type: string
+          format: date-time
+        obligation:
+          $ref: '#/components/schemas/SeedObligation'
+        obligationMet:
+          type: boolean
+        remainingRatio:
+          type: number
+          minimum: 0
+          description: Ratio still to upload before the obligation is met.
+        remainingSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Seeding seconds still required.
+        noProgressSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Seconds without progress while downloading (DLD-051).
+        stallAfterSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: No-progress threshold at which the download fails.
+        removal:
+          type: string
+          enum:
+            - remove
+            - remove_data
+          description: The removal decided by the seeding manager or the failure handler.
+        dataDeleted:
+          type: boolean
+          description: Whether the removal deleted payload data.
+    SeedObligation:
+      type: object
+      description: Seed obligation captured at grab (DLD-011, DLD-099). Zero means the component does not apply.
+      required:
+        - mode
+        - minRatio
+        - minSeconds
+        - source
+      properties:
+        mode:
+          $ref: '#/components/schemas/SeedObligationMode'
+        minRatio:
+          type: number
+          format: double
+          minimum: 0
+        minSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        source:
+          type: string
+          enum:
+            - indexer
+            - default
+    SeedObligationMode:
+      type: string
+      enum:
+        - ratio_or_time
+        - ratio_and_time
+        - time_only
     Job:
       type: object
       required:
@@ -4369,6 +4610,9 @@ components:
             - idempotency_key_reused
             - rate_limited
             - login_throttled
+            - password_breached
+            - schema_too_new
+            - schema_unknown
             - provider_unavailable
             - cursor_mismatch
             - query_credential_rejected
@@ -4399,6 +4643,7 @@ components:
             - invalid_quality_size
             - invalid_free_space
             - minimum_free_space
+            - template_invalid
             - internal_error
         errors:
           type: array
@@ -5015,6 +5260,8 @@ components:
             - 'null'
           minLength: 1
           maxLength: 64
+        scan:
+          $ref: '#/components/schemas/RootFolderScanSettingsInput'
     RootFolderResource:
       type: object
       required:
@@ -5028,6 +5275,7 @@ components:
         - addDefaults
         - importOptions
         - defaultNamingSchemeId
+        - scan
         - version
         - issues
       properties:
@@ -5074,6 +5322,8 @@ components:
             - string
             - 'null'
           description: Null selects the built-in movie naming scheme.
+        scan:
+          $ref: '#/components/schemas/RootFolderScanSettings'
         version:
           type: integer
           minimum: 1
@@ -5086,6 +5336,42 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RootFolderIssue'
+    RootFolderScanSettings:
+      type: object
+      description: Scan schedule and watcher of the root (06-import.md IMP-081, IMP-082). Periodic scans run whether or not the watcher is enabled.
+      required:
+        - watch
+        - fullIntervalSeconds
+        - lightIntervalSeconds
+      properties:
+        watch:
+          type: boolean
+          description: Run a filesystem watcher that queues targeted scans of changed folders.
+        fullIntervalSeconds:
+          type: integer
+          minimum: 3600
+          maximum: 2592000
+          description: Time between full scans of the root.
+        lightIntervalSeconds:
+          type: integer
+          minimum: 300
+          maximum: 2592000
+          description: Time between light (size and mtime only) passes; at most fullIntervalSeconds.
+    RootFolderScanSettingsInput:
+      type: object
+      additionalProperties: false
+      description: Omitted fields keep their current value. The light interval must not exceed the full interval.
+      properties:
+        watch:
+          type: boolean
+        fullIntervalSeconds:
+          type: integer
+          minimum: 3600
+          maximum: 2592000
+        lightIntervalSeconds:
+          type: integer
+          minimum: 300
+          maximum: 2592000
     RootFolderIssue:
       type: object
       required:
@@ -5387,11 +5673,14 @@ components:
             - library.unmapped_found
             - file.moved
             - file.deleted
+            - slot.moved
           x-enum-varnames:
             - ScanCompletedEvent
             - UnmappedFoundEvent
             - FileMovedEvent
             - FileDeletedEvent
+            - SlotMovedEvent
+          description: slot.moved reports that a rescan followed an adopted movie's file to another folder of its root and moved the slot path (from, to).
         rootId:
           type: string
         mode:
@@ -6073,6 +6362,144 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/QualitySize'
+    IdentitySettingsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - breachedPasswordOnlineCheck
+      properties:
+        breachedPasswordOnlineCheck:
+          type: boolean
+          description: 'Also check new and changed passwords with the Have I Been Pwned range API (k-anonymity: only the first five hexadecimal characters of the password''s SHA-1 are sent) through the default egress. If the request fails, only the bundled list applies. Off by default.'
+    TorrentClientMode:
+      type: string
+      enum:
+        - cookie
+        - bearer
+        - qui
+    TorrentClient:
+      type: object
+      additionalProperties: false
+      required:
+        - configured
+      properties:
+        configured:
+          type: boolean
+        url:
+          type: string
+        mode:
+          $ref: '#/components/schemas/TorrentClientMode'
+        seeding:
+          $ref: '#/components/schemas/TorrentSeedingSettings'
+    TorrentClientInput:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+        - mode
+        - secret
+      properties:
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        mode:
+          $ref: '#/components/schemas/TorrentClientMode'
+        username:
+          type: string
+          maxLength: 512
+          writeOnly: true
+        secret:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          writeOnly: true
+        seeding:
+          $ref: '#/components/schemas/TorrentSeedingSettings'
+          description: Omit to keep the current seeding settings, or the defaults for a new client.
+    TorrentSeedingSettings:
+      type: object
+      additionalProperties: false
+      description: Seeding and failure settings for the torrent client (05-downloads DLD-058, DLD-059, DLD-098 to DLD-100, DLD-105).
+      required:
+        - removal
+        - removeLinkedData
+        - seedMode
+        - seedRatio
+        - seedSeconds
+        - stallPublicSeconds
+        - stallPrivateSeconds
+        - seedPollSeconds
+      properties:
+        removal:
+          type: string
+          enum:
+            - remove
+            - remove_data
+          description: What happens to a torrent once its seed goal is met.
+        removeLinkedData:
+          type: boolean
+          description: Also delete payload data that a library file shares by hardlink. Off by default.
+        seedMode:
+          $ref: '#/components/schemas/SeedObligationMode'
+        seedRatio:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Default minimum ratio when the indexer advertises none.
+        seedSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 31536000
+          description: Default minimum seeding seconds when the indexer advertises none.
+        stallPublicSeconds:
+          type: integer
+          format: int64
+          minimum: 60
+          maximum: 2592000
+          description: No-progress time that fails a public torrent.
+        stallPrivateSeconds:
+          type: integer
+          format: int64
+          minimum: 60
+          maximum: 2592000
+          description: No-progress time that fails a private torrent or one whose privacy is unknown.
+        seedPollSeconds:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 86400
+          description: How often a seeding torrent is evaluated.
+    TorrentClientTest:
+      type: object
+      additionalProperties: false
+      required:
+        - webApiVersion
+      properties:
+        webApiVersion:
+          type: string
+    IdentitySettings:
+      type: object
+      additionalProperties: false
+      required:
+        - breachedPasswordOnlineCheck
+        - bundledBreachedPasswords
+        - version
+      properties:
+        breachedPasswordOnlineCheck:
+          type: boolean
+          description: Whether the online Have I Been Pwned range check is on.
+        bundledBreachedPasswords:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: Number of entries in the bundled breached-password list.
+        version:
+          type: integer
+          minimum: 1
+          readOnly: true
     FreeSpaceSettings:
       type: object
       additionalProperties: false
@@ -6630,6 +7057,7 @@ components:
         - webhook
         - script
         - alertmanager
+        - email
     NotificationTargetCreate:
       type: object
       additionalProperties: false
@@ -6691,6 +7119,14 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/NotificationSubscription'
+        email:
+          $ref: '#/components/schemas/NotificationEmailSettings'
+        templates:
+          type: array
+          maxItems: 20
+          description: Email only. Per-event overrides of the default templates; at most one per event type.
+          items:
+            $ref: '#/components/schemas/NotificationTemplate'
     NotificationTargetUpdate:
       type: object
       additionalProperties: false
@@ -6741,6 +7177,14 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/NotificationSubscription'
+        email:
+          $ref: '#/components/schemas/NotificationEmailSettings'
+        templates:
+          type: array
+          maxItems: 20
+          description: Email only. Replaces all per-event overrides of the default templates; at most one per event type.
+          items:
+            $ref: '#/components/schemas/NotificationTemplate'
     NotificationTarget:
       type: object
       additionalProperties: false
@@ -6792,6 +7236,200 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotificationSubscription'
+        email:
+          $ref: '#/components/schemas/NotificationEmail'
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTemplate'
+    NotificationEmailSecurity:
+      type: string
+      enum:
+        - implicit_tls
+        - starttls
+        - none
+      x-enum-varnames:
+        - NotificationEmailImplicitTLS
+        - NotificationEmailSTARTTLS
+        - NotificationEmailPlaintext
+      description: none (plaintext) is accepted only for localhost or a loopback address.
+    NotificationEmailSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - host
+        - security
+        - from
+        - to
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 253
+          description: SMTP server host name or IP address.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: Defaults to 465 for implicit TLS, 587 for STARTTLS and 25 for plaintext.
+        security:
+          $ref: '#/components/schemas/NotificationEmailSecurity'
+        username:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 320
+          description: On update, omit to keep the saved username or send null to clear it.
+        password:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 1024
+          description: On update, omit to keep the saved password or send null to clear it.
+        from:
+          type: string
+          minLength: 3
+          maxLength: 320
+          description: An RFC 5322 address, optionally with a display name.
+        to:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            minLength: 3
+            maxLength: 320
+        replyTo:
+          type: string
+          maxLength: 320
+    NotificationEmail:
+      type: object
+      additionalProperties: false
+      required:
+        - host
+        - port
+        - security
+        - from
+        - to
+        - usernameSet
+        - passwordSet
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        security:
+          $ref: '#/components/schemas/NotificationEmailSecurity'
+        from:
+          type: string
+        to:
+          type: array
+          items:
+            type: string
+        replyTo:
+          type: string
+        usernameSet:
+          type: boolean
+        passwordSet:
+          type: boolean
+    NotificationTemplate:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - subject
+        - text
+      description: A logic-less Mustache template. HTML bodies receive HTML-escaped values; partials are not supported.
+      properties:
+        eventType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        subject:
+          type: string
+          maxLength: 1024
+        text:
+          type: string
+          maxLength: 32768
+          description: Plain-text body. Values are inserted unescaped.
+        html:
+          type: string
+          maxLength: 65536
+          description: Optional HTML body. Every value is HTML-escaped.
+    NotificationTemplateVariable:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - type
+        - description
+      properties:
+        name:
+          type: string
+          description: Dotted path from the root; list item fields are written as list[].field and are used inside a section over the list.
+        type:
+          type: string
+          enum:
+            - string
+            - number
+            - boolean
+            - object
+            - list
+          x-enum-varnames:
+            - NotificationVariableString
+            - NotificationVariableNumber
+            - NotificationVariableBoolean
+            - NotificationVariableObject
+            - NotificationVariableList
+        description:
+          type: string
+    NotificationTemplateDefault:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - description
+        - variables
+        - template
+      properties:
+        eventType:
+          type: string
+        description:
+          type: string
+        variables:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTemplateVariable'
+        template:
+          $ref: '#/components/schemas/NotificationTemplate'
+    NotificationTemplateCatalog:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTemplateDefault'
+    NotificationTemplatePreview:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - subject
+        - text
+      properties:
+        eventType:
+          type: string
+        subject:
+          type: string
+        text:
+          type: string
+        html:
+          type: string
     NotificationTargetList:
       type: object
       required:
@@ -7020,39 +7658,66 @@ components:
           items:
             type: string
     NotificationImportData:
-      allOf:
-        - $ref: '#/components/schemas/NotificationDownloadData'
-        - type: object
+      type: object
+      description: A download import carries the download fields. A file a library scan linked in place (06-import.md IMP-079 item 3) has fromScan true, source rescan, transferMethod in_place and no download.
+      required:
+        - targets
+        - file
+        - source
+        - sourcePath
+        - transferMethod
+      properties:
+        downloadId:
+          type: string
+          format: uuid
+        releaseTitle:
+          type: string
+        reason:
+          type: string
+        targets:
+          type: array
+          items:
+            type: object
+            required:
+              - itemId
+              - slot
+            properties:
+              itemId:
+                type: string
+              slot:
+                type: string
+        actions:
+          type: array
+          items:
+            type: string
+        file:
+          type: object
           required:
-            - file
-            - source
-            - sourcePath
-            - transferMethod
+            - id
+            - rootId
+            - path
+            - sizeBytes
           properties:
-            file:
-              type: object
-              required:
-                - id
-                - rootId
-                - path
-                - sizeBytes
-              properties:
-                id:
-                  type: string
-                rootId:
-                  type: string
-                path:
-                  type: string
-                sizeBytes:
-                  type: integer
-            source:
+            id:
               type: string
-            sourcePath:
+            rootId:
               type: string
-            inode:
+            path:
               type: string
-            transferMethod:
-              type: string
+            sizeBytes:
+              type: integer
+        source:
+          type: string
+          description: download for an imported download, rescan for a file a library scan linked in place. Receivers must tolerate other values.
+        sourcePath:
+          type: string
+        inode:
+          type: string
+        transferMethod:
+          type: string
+        fromScan:
+          type: boolean
+          description: True when a library scan found and linked the file.
     NotificationHealthData:
       type: object
       required:

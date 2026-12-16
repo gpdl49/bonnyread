@@ -75,16 +75,26 @@ func (b *blockIndex) lookup(r evaluate.Release) (evaluate.Block, bool) {
 
 // blocklistDownload records the release of a failed Download. It is
 // idempotent per Download.
-func blocklistDownload(ctx context.Context, tx *store.Tx, row *ent.Download, reason string) error {
+func blocklistDownload(ctx context.Context, tx *store.Tx, row *ent.Download, reason string, torrent ...bool) error {
+	protocol := blocklist.ProtocolUsenet
+	if len(torrent) > 0 && torrent[0] {
+		protocol = blocklist.ProtocolTorrent
+	}
+	return blocklistRelease(ctx, tx, row, reason, protocol, false, time.Now())
+}
+
+// blocklistRelease records the release of a failed Download with the
+// DLD-091 expiry for its protocol and privacy. It is idempotent per
+// Download.
+func blocklistRelease(ctx context.Context, tx *store.Tx, row *ent.Download, reason string, protocol blocklist.Protocol, public bool, now time.Time) error {
 	exists, err := tx.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(row.ID)).Exist(ctx)
 	if err != nil || exists {
 		return err
 	}
 	identity := identityOf(row.ReleaseID, "")
-	protocol := blocklist.ProtocolUsenet
 	saved, err := tx.Catalog.Blocklist.Create().SetProtocol(protocol).SetIndexerID(identity.indexer).
 		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetMovieID(row.MovieID).
-		SetDownloadID(row.ID).SetNillableExpiresAt(blocklistExpiration(protocol, false, reason, time.Now())).Save(ctx)
+		SetDownloadID(row.ID).SetNillableExpiresAt(blocklistExpiration(protocol, public, reason, now)).Save(ctx)
 	if err != nil {
 		return err
 	}

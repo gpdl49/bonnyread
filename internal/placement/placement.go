@@ -43,6 +43,8 @@ type Effect struct {
 	Fingerprint Fingerprint
 	// BeforeCopy checks the opened destination directory for a fresh copy.
 	BeforeCopy func(*os.Root) error
+	// PreferHardlink retains a seeding torrent’s payload and avoids a duplicate copy.
+	PreferHardlink bool
 }
 
 type Roots struct {
@@ -198,9 +200,18 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	}
 	defer reader.Close()
 
-	// An interrupted worker may have left its own unpublished copy.
+	// An interrupted worker may have left its own unpublished file.
 	if err := removeStage(target, stage); err != nil {
 		return err
+	}
+	if effect.PreferHardlink {
+		linked, err := stageHardlink(ctx, source, target, filepath.Base(effect.Source), stage, reader, effect.Fingerprint)
+		if err != nil {
+			return err
+		}
+		if linked {
+			return publishStage(ctx, target, destination, stage, effect.Fingerprint)
+		}
 	}
 	if effect.BeforeCopy != nil {
 		if err := effect.BeforeCopy(target); err != nil {
@@ -219,6 +230,10 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	if actual != effect.Fingerprint {
 		return errors.New("source changed after import was planned")
 	}
+	return publishStage(ctx, target, destination, stage, effect.Fingerprint)
+}
+
+func publishStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -237,7 +252,7 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 		if err != nil {
 			return err
 		}
-		if got != effect.Fingerprint {
+		if got != fingerprint {
 			return ErrConflict
 		}
 	}
@@ -458,8 +473,7 @@ func (roots *Roots) DownloadFile(directory string) (string, error) {
 	}
 	var file string
 	for _, entry := range entries {
-		extension := strings.ToLower(filepath.Ext(entry.Name()))
-		if extension != ".mp4" && extension != ".mkv" {
+		if !videoPath(entry.Name()) {
 			continue
 		}
 		if !entry.Type().IsRegular() || file != "" {

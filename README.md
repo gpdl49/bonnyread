@@ -119,6 +119,115 @@ at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
 
+Check API compatibility and new catalog migrations locally with mise and Go.
+
+```fish
+git fetch origin main --tags
+mise install
+./scripts/check-api-compatibility
+./scripts/check-migrations
+```
+
+The API check runs `oasdiff breaking --fail-on WARN` against the newest stable
+P1 release tag (`vMAJOR.MINOR.PATCH`). Before the first release it uses the
+merge base with `origin/main`. Both checks accept a base ref as their optional
+first argument. It flattens `allOf` before comparing, and
+`api/oasdiff-severity.txt` lowers new response enum values to info, because
+ARC-051 requires clients to tolerate them.
+
+The migration check allows additive SQL in both Atlas directories, including
+new tables, simple indexes and new nullable or literal-defaulted columns.
+Before the first stable release, a D25 exception starts with
+`-- bonnyread: D25 <reason>` as the first nonblank line of the migration.
+An exception allows the migration through lint and makes it incompatible with
+older builds. Startup accepts unknown migrations only when they form a newer
+suffix and each completed revision carries the expand-only marker. The
+previous build must already contain this startup check for a rolling upgrade.
+
+### OpenTelemetry tracing
+
+Tracing is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to enable
+export to an OpenTelemetry collector. The default protocol is
+`http/protobuf`, which appends `/v1/traces` to the shared endpoint. Set
+`OTEL_EXPORTER_OTLP_PROTOCOL=grpc` for a gRPC collector. The trace-specific
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL`
+override their shared equivalents. Give the trace-specific HTTP endpoint
+its full path.
+
+The exporter reads the standard OTLP headers, timeout, compression and TLS
+variables. `OTEL_SERVICE_NAME` overrides the default resource name
+`bonnyread`, and `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` control
+SDK sampling. Use the OpenTelemetry variable names directly.
+
+API spans use OpenAPI operation IDs and route templates. Outbound spans
+include the redacted destination origin. Clients can enable W3C
+`traceparent` propagation for a specific origin in their HTTP policy.
+Indexer and notification webhook clients default to propagation off.
+River records `traceparent` in job metadata and links each attempt to the
+enqueuing span. SQLite and PostgreSQL query instrumentation independently
+selects 1% of queries before SDK sampling and exports a bounded statement
+shape made from SQL keywords and placeholders. Metrics are served by
+Prometheus.
+
+### PostgreSQL development
+
+SQLite is the default. Set `BONNYREAD_DB_DSN_FILE` to a file containing a
+`postgres://` or `postgresql://` URL to run on PostgreSQL 15 or newer. The
+equivalent environment variable is `BONNYREAD_DB_DSN`. Use one of these
+settings. Bonnyread applies its catalog migrations and River migrations at
+startup. Each node needs a distinct `BONNYREAD_NODE_ID` and its own state
+directory. The nodes must see the same media and download paths. Use PostgreSQL
+backup tooling such as `pg_dump` for recovery and `bonnyread db export` for a
+logical catalog archive.
+
+Watchers use PostgreSQL sessions for root and lease-release notifications.
+Use a direct or session-pooled DSN. Each node refreshes its watcher list
+every five minutes as a fallback and shares the active watchers with nodes
+that have sent a heartbeat within the last 30 seconds.
+
+On macOS, start a disposable database with Apple `container`. The script
+publishes to loopback and removes the database container when stopped. The
+credentials below belong to local test fixtures.
+
+```fish
+/usr/local/bin/container system start
+./scripts/dev-postgres start
+set -lx BONNYREAD_TEST_POSTGRES_DSN 'postgres://postgres:bonnyread_test@127.0.0.1:55432/bonnyread_test?sslmode=disable'
+./scripts/check
+./scripts/dev-postgres stop
+```
+
+Use `BONNYREAD_DEV_POSTGRES_PORT` to change the host port and use the matching
+port in the test DSN. The Postgres tests create and remove an isolated schema
+per case in the supplied database. They skip when the test DSN is unset.
+
+Generate an ent/Atlas migration for each dialect after changing the catalog
+schema. PostgreSQL generation uses the same disposable test DSN.
+
+```fish
+go generate ./internal/store
+go run ./internal/store/migrationgen -name change_name
+go run ./internal/store/migrationgen -dialect postgres -name change_name
+go run ./internal/store/migrationgen -check
+go run ./internal/store/migrationgen -dialect postgres -check
+```
+
+To test a SQLite-to-PostgreSQL move, stop SQLite and use an empty PostgreSQL
+database with no Bonnyread process attached. Prepare its schema with
+`bonnyread migrate up` and the PostgreSQL DSN configured. Then run the copy.
+
+```fish
+set -lx BONNYREAD_DB_DSN_FILE /path/to/postgres-dsn-file
+bonnyread migrate up
+read -l target_dsn < "$BONNYREAD_DB_DSN_FILE"
+bonnyread db copy --from sqlite:/path/to/bonnyread.sqlite3 --to "$target_dsn"
+```
+
+The command verifies and reports row counts for the catalog and River's job
+and queue tables. It refuses an in-use SQLite source or a target with
+installation data. For an older SQLite schema it upgrades a temporary copy
+before transferring rows.
+
 ### Browser tests
 
 `./scripts/check-web-e2e` runs the Playwright suite in `web/e2e/`. It builds

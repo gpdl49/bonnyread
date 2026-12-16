@@ -35,6 +35,8 @@ const (
 	FieldWatch = "watch"
 	// FieldIntervalS holds the string denoting the interval_s field in the database.
 	FieldIntervalS = "interval_s"
+	// FieldLightIntervalS holds the string denoting the light_interval_s field in the database.
+	FieldLightIntervalS = "light_interval_s"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
 	// Table holds the table name of the libraryscan in the database.
@@ -55,6 +57,7 @@ var Columns = []string{
 	FieldError,
 	FieldWatch,
 	FieldIntervalS,
+	FieldLightIntervalS,
 	FieldVersion,
 }
 
@@ -79,6 +82,10 @@ var (
 	DefaultIntervalS int64
 	// IntervalSValidator is a validator for the "interval_s" field. It is called by the builders before save.
 	IntervalSValidator func(int64) error
+	// DefaultLightIntervalS holds the default value on creation for the "light_interval_s" field.
+	DefaultLightIntervalS int64
+	// LightIntervalSValidator is a validator for the "light_interval_s" field. It is called by the builders before save.
+	LightIntervalSValidator func(int64) error
 	// DefaultVersion holds the default value on creation for the "version" field.
 	DefaultVersion int64
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
@@ -201,6 +208,11 @@ func ByWatch(opts ...sql.OrderTermOption) OrderOption {
 // ByIntervalS orders the results by the interval_s field.
 func ByIntervalS(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldIntervalS, opts...).ToFunc()
+}
+
+// ByLightIntervalS orders the results by the light_interval_s field.
+func ByLightIntervalS(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLightIntervalS, opts...).ToFunc()
 }
 
 // ByVersion orders the results by the version field.

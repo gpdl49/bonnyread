@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
@@ -242,6 +243,72 @@ func (_u *NotificationTargetUpdate) AddVersion(v int) *NotificationTargetUpdate 
 	return _u
 }
 
+// SetEmail sets the "email" field.
+func (_u *NotificationTargetUpdate) SetEmail(v contract.Email) *NotificationTargetUpdate {
+	_u.mutation.SetEmail(v)
+	return _u
+}
+
+// SetNillableEmail sets the "email" field if the given value is not nil.
+func (_u *NotificationTargetUpdate) SetNillableEmail(v *contract.Email) *NotificationTargetUpdate {
+	if v != nil {
+		_u.SetEmail(*v)
+	}
+	return _u
+}
+
+// ClearEmail clears the value of the "email" field.
+func (_u *NotificationTargetUpdate) ClearEmail() *NotificationTargetUpdate {
+	_u.mutation.ClearEmail()
+	return _u
+}
+
+// SetSMTPUsername sets the "smtp_username" field.
+func (_u *NotificationTargetUpdate) SetSMTPUsername(v string) *NotificationTargetUpdate {
+	_u.mutation.SetSMTPUsername(v)
+	return _u
+}
+
+// SetNillableSMTPUsername sets the "smtp_username" field if the given value is not nil.
+func (_u *NotificationTargetUpdate) SetNillableSMTPUsername(v *string) *NotificationTargetUpdate {
+	if v != nil {
+		_u.SetSMTPUsername(*v)
+	}
+	return _u
+}
+
+// SetSMTPPassword sets the "smtp_password" field.
+func (_u *NotificationTargetUpdate) SetSMTPPassword(v string) *NotificationTargetUpdate {
+	_u.mutation.SetSMTPPassword(v)
+	return _u
+}
+
+// SetNillableSMTPPassword sets the "smtp_password" field if the given value is not nil.
+func (_u *NotificationTargetUpdate) SetNillableSMTPPassword(v *string) *NotificationTargetUpdate {
+	if v != nil {
+		_u.SetSMTPPassword(*v)
+	}
+	return _u
+}
+
+// SetTemplates sets the "templates" field.
+func (_u *NotificationTargetUpdate) SetTemplates(v []contract.Template) *NotificationTargetUpdate {
+	_u.mutation.SetTemplates(v)
+	return _u
+}
+
+// AppendTemplates appends value to the "templates" field.
+func (_u *NotificationTargetUpdate) AppendTemplates(v []contract.Template) *NotificationTargetUpdate {
+	_u.mutation.AppendTemplates(v)
+	return _u
+}
+
+// ClearTemplates clears the value of the "templates" field.
+func (_u *NotificationTargetUpdate) ClearTemplates() *NotificationTargetUpdate {
+	_u.mutation.ClearTemplates()
+	return _u
+}
+
 // AddSubscriptionIDs adds the "subscriptions" edge to the NotificationSubscription entity by IDs.
 func (_u *NotificationTargetUpdate) AddSubscriptionIDs(ids ...int) *NotificationTargetUpdate {
 	_u.mutation.AddSubscriptionIDs(ids...)
@@ -436,6 +503,29 @@ func (_u *NotificationTargetUpdate) sqlSave(ctx context.Context) (_node int, err
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(notificationtarget.FieldVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Email(); ok {
+		_spec.SetField(notificationtarget.FieldEmail, field.TypeJSON, value)
+	}
+	if _u.mutation.EmailCleared() {
+		_spec.ClearField(notificationtarget.FieldEmail, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.SMTPUsername(); ok {
+		_spec.SetField(notificationtarget.FieldSMTPUsername, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SMTPPassword(); ok {
+		_spec.SetField(notificationtarget.FieldSMTPPassword, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Templates(); ok {
+		_spec.SetField(notificationtarget.FieldTemplates, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedTemplates(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, notificationtarget.FieldTemplates, value)
+		})
+	}
+	if _u.mutation.TemplatesCleared() {
+		_spec.ClearField(notificationtarget.FieldTemplates, field.TypeJSON)
 	}
 	if _u.mutation.SubscriptionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -758,6 +848,72 @@ func (_u *NotificationTargetUpdateOne) AddVersion(v int) *NotificationTargetUpda
 	return _u
 }
 
+// SetEmail sets the "email" field.
+func (_u *NotificationTargetUpdateOne) SetEmail(v contract.Email) *NotificationTargetUpdateOne {
+	_u.mutation.SetEmail(v)
+	return _u
+}
+
+// SetNillableEmail sets the "email" field if the given value is not nil.
+func (_u *NotificationTargetUpdateOne) SetNillableEmail(v *contract.Email) *NotificationTargetUpdateOne {
+	if v != nil {
+		_u.SetEmail(*v)
+	}
+	return _u
+}
+
+// ClearEmail clears the value of the "email" field.
+func (_u *NotificationTargetUpdateOne) ClearEmail() *NotificationTargetUpdateOne {
+	_u.mutation.ClearEmail()
+	return _u
+}
+
+// SetSMTPUsername sets the "smtp_username" field.
+func (_u *NotificationTargetUpdateOne) SetSMTPUsername(v string) *NotificationTargetUpdateOne {
+	_u.mutation.SetSMTPUsername(v)
+	return _u
+}
+
+// SetNillableSMTPUsername sets the "smtp_username" field if the given value is not nil.
+func (_u *NotificationTargetUpdateOne) SetNillableSMTPUsername(v *string) *NotificationTargetUpdateOne {
+	if v != nil {
+		_u.SetSMTPUsername(*v)
+	}
+	return _u
+}
+
+// SetSMTPPassword sets the "smtp_password" field.
+func (_u *NotificationTargetUpdateOne) SetSMTPPassword(v string) *NotificationTargetUpdateOne {
+	_u.mutation.SetSMTPPassword(v)
+	return _u
+}
+
+// SetNillableSMTPPassword sets the "smtp_password" field if the given value is not nil.
+func (_u *NotificationTargetUpdateOne) SetNillableSMTPPassword(v *string) *NotificationTargetUpdateOne {
+	if v != nil {
+		_u.SetSMTPPassword(*v)
+	}
+	return _u
+}
+
+// SetTemplates sets the "templates" field.
+func (_u *NotificationTargetUpdateOne) SetTemplates(v []contract.Template) *NotificationTargetUpdateOne {
+	_u.mutation.SetTemplates(v)
+	return _u
+}
+
+// AppendTemplates appends value to the "templates" field.
+func (_u *NotificationTargetUpdateOne) AppendTemplates(v []contract.Template) *NotificationTargetUpdateOne {
+	_u.mutation.AppendTemplates(v)
+	return _u
+}
+
+// ClearTemplates clears the value of the "templates" field.
+func (_u *NotificationTargetUpdateOne) ClearTemplates() *NotificationTargetUpdateOne {
+	_u.mutation.ClearTemplates()
+	return _u
+}
+
 // AddSubscriptionIDs adds the "subscriptions" edge to the NotificationSubscription entity by IDs.
 func (_u *NotificationTargetUpdateOne) AddSubscriptionIDs(ids ...int) *NotificationTargetUpdateOne {
 	_u.mutation.AddSubscriptionIDs(ids...)
@@ -982,6 +1138,29 @@ func (_u *NotificationTargetUpdateOne) sqlSave(ctx context.Context) (_node *Noti
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(notificationtarget.FieldVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Email(); ok {
+		_spec.SetField(notificationtarget.FieldEmail, field.TypeJSON, value)
+	}
+	if _u.mutation.EmailCleared() {
+		_spec.ClearField(notificationtarget.FieldEmail, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.SMTPUsername(); ok {
+		_spec.SetField(notificationtarget.FieldSMTPUsername, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SMTPPassword(); ok {
+		_spec.SetField(notificationtarget.FieldSMTPPassword, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Templates(); ok {
+		_spec.SetField(notificationtarget.FieldTemplates, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedTemplates(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, notificationtarget.FieldTemplates, value)
+		})
+	}
+	if _u.mutation.TemplatesCleared() {
+		_spec.ClearField(notificationtarget.FieldTemplates, field.TypeJSON)
 	}
 	if _u.mutation.SubscriptionsCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,6 +49,10 @@ func ScratchCleanup(ctx context.Context, stateDir string, db *sql.DB, backupKind
 			var queued bool
 			query := `SELECT EXISTS(SELECT 1 FROM river_job WHERE kind=? AND json_extract(args,'$.upload')=?
 				AND state NOT IN ('completed', 'cancelled', 'discarded'))`
+			if store.IsPostgresDB(db) {
+				query = `SELECT EXISTS(SELECT 1 FROM river_job WHERE kind=$1 AND args->>'upload'=$2
+					AND state NOT IN ('completed', 'cancelled', 'discarded'))`
+			}
 			if err := db.QueryRowContext(ctx, query, backupKind, name).Scan(&queued); err != nil {
 				return Result{}, err
 			}

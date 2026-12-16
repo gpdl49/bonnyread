@@ -54,6 +54,25 @@ func notificationResource(row *ent.NotificationTarget, showScriptPath bool) gen.
 		severity := gen.NotificationSeverity(row.MinSeverity)
 		out.MinimumSeverity = &severity
 	}
+	if row.Impl == notificationtarget.ImplEmail {
+		email := gen.NotificationEmail{
+			Host: row.Email.Host, Port: row.Email.Port, Security: gen.NotificationEmailSecurity(row.Email.Security),
+			From: row.Email.From, To: slices.Clone(row.Email.To),
+			UsernameSet: row.SMTPUsername != "", PasswordSet: row.SMTPPassword != "",
+		}
+		if email.To == nil {
+			email.To = []string{}
+		}
+		if row.Email.ReplyTo != "" {
+			email.ReplyTo = &row.Email.ReplyTo
+		}
+		out.Email = &email
+		templates := make([]gen.NotificationTemplate, 0, len(row.Templates))
+		for _, t := range row.Templates {
+			templates = append(templates, templateResource(t))
+		}
+		out.Templates = &templates
+	}
 	for _, sub := range row.Edges.Subscriptions {
 		filter := sub.Filter
 		input := gen.NotificationSubscription{EventPattern: sub.EventPattern}
@@ -178,7 +197,7 @@ func (app *App) CreateNotificationTarget(ctx context.Context, input gen.Notifica
 			Name: &input.Name, Enabled: input.Enabled, Urls: input.Urls,
 			SigningSecret: input.SigningSecret, ScriptPath: input.ScriptPath, ScriptArguments: input.ScriptArguments,
 			ScriptTimeoutSeconds: input.ScriptTimeoutSeconds, MinimumSeverity: input.MinimumSeverity,
-			Subscriptions: input.Subscriptions,
+			Subscriptions: input.Subscriptions, Email: input.Email, Templates: input.Templates,
 		}
 		if err := app.applyNotificationSettings(row, fields); err != nil {
 			return err
@@ -186,7 +205,8 @@ func (app *App) CreateNotificationTarget(ctx context.Context, input gen.Notifica
 		if err := tx.Catalog.NotificationTarget.Create().SetID(row.ID).SetImpl(row.Impl).
 			SetOwnerUserID(row.OwnerUserID).SetName(row.Name).SetEnabled(row.Enabled).SetUrls(row.Urls).
 			SetSigningSecret(row.SigningSecret).SetScriptPath(row.ScriptPath).SetScriptArgs(row.ScriptArgs).
-			SetScriptTimeout(row.ScriptTimeout).SetMinSeverity(row.MinSeverity).Exec(ctx); err != nil {
+			SetScriptTimeout(row.ScriptTimeout).SetMinSeverity(row.MinSeverity).SetEmail(row.Email).
+			SetSMTPUsername(row.SMTPUsername).SetSMTPPassword(row.SMTPPassword).SetTemplates(row.Templates).Exec(ctx); err != nil {
 			return err
 		}
 		if err := replaceSubscriptions(ctx, tx, row.ID, fields.Subscriptions); err != nil {
@@ -229,7 +249,8 @@ func (app *App) UpdateNotificationTarget(ctx context.Context, id, tag string, fi
 		if err := tx.Catalog.NotificationTarget.UpdateOneID(row.ID).
 			SetName(row.Name).SetUrls(row.Urls).SetSigningSecret(row.SigningSecret).SetEnabled(row.Enabled).
 			SetScriptPath(row.ScriptPath).SetScriptArgs(row.ScriptArgs).SetScriptTimeout(row.ScriptTimeout).
-			SetMinSeverity(row.MinSeverity).AddVersion(1).SetFailures(0).ClearDisabledUntil().SetLastError("").Exec(ctx); err != nil {
+			SetMinSeverity(row.MinSeverity).SetEmail(row.Email).SetSMTPUsername(row.SMTPUsername).SetSMTPPassword(row.SMTPPassword).
+			SetTemplates(row.Templates).AddVersion(1).SetFailures(0).ClearDisabledUntil().SetLastError("").Exec(ctx); err != nil {
 			return err
 		}
 		if err := replaceSubscriptions(ctx, tx, row.ID, fields.Subscriptions); err != nil {
@@ -315,6 +336,15 @@ func (app *App) applyNotificationSettings(row *ent.NotificationTarget, fields ge
 	if row.ScriptArgs == nil {
 		row.ScriptArgs = []string{}
 	}
+	if fields.Email != nil {
+		applyEmailSettings(row, *fields.Email)
+	}
+	if fields.Templates != nil {
+		row.Templates = make([]contract.Template, 0, len(*fields.Templates))
+		for _, t := range *fields.Templates {
+			row.Templates = append(row.Templates, contract.Template{EventType: t.EventType, Subject: t.Subject, Text: t.Text, HTML: valueOr(t.Html, "")})
+		}
+	}
 	return app.validateNotificationSettings(row, fields)
 }
 
@@ -326,6 +356,9 @@ func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields
 		return invalid("Enter a notification connection name.")
 	}
 	hasScriptFields := fields.ScriptPath != nil || fields.ScriptArguments != nil || fields.ScriptTimeoutSeconds != nil
+	if row.Impl != notificationtarget.ImplEmail && (fields.Email != nil || fields.Templates != nil) {
+		return invalid("Only email connections accept SMTP settings and templates.")
+	}
 	switch row.Impl {
 	case notificationtarget.ImplWebhook:
 		if len(row.Urls) != 1 || hasScriptFields || fields.MinimumSeverity != nil {
@@ -335,6 +368,16 @@ func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields
 		if len(row.Urls) == 0 || len(row.Urls) > 8 || hasScriptFields || fields.SigningSecret.IsSpecified() ||
 			row.OwnerUserID != "" || len(valueOr(fields.Subscriptions, nil)) != 0 {
 			return invalid("Alertmanager uses system connections with URLs and a minimum severity.")
+		}
+	case notificationtarget.ImplEmail:
+		if len(row.Urls) != 0 || hasScriptFields || fields.SigningSecret.IsSpecified() || fields.MinimumSeverity != nil {
+			return invalid("Email connections need SMTP settings, recipients and subscriptions.")
+		}
+		if err := notify.ValidateEmail(row.Email); err != nil {
+			return invalid(err.Error())
+		}
+		if err := validateTemplates(row.Templates); err != nil {
+			return err
 		}
 	case notificationtarget.ImplScript:
 		if !app.notifications.AllowScripts && row.Enabled {
@@ -402,6 +445,67 @@ func registerNotificationSecrets(row *ent.NotificationTarget) {
 	metrics.Secrets.Add(row.SigningSecret)
 	metrics.Secrets.Add(row.Urls...)
 	metrics.Secrets.Add(row.ScriptArgs...)
+	metrics.Secrets.Add(row.SMTPUsername, row.SMTPPassword)
+}
+
+func applyEmailSettings(row *ent.NotificationTarget, input gen.NotificationEmailSettings) {
+	security := string(input.Security)
+	to := make([]string, 0, len(input.To))
+	for _, address := range input.To {
+		to = append(to, strings.TrimSpace(address))
+	}
+	row.Email = contract.Email{
+		Host: strings.TrimSpace(input.Host), Port: valueOr(input.Port, notify.DefaultSMTPPort(security)), Security: security,
+		From: strings.TrimSpace(input.From), To: to, ReplyTo: strings.TrimSpace(valueOr(input.ReplyTo, "")),
+	}
+	// Credentials are write-only: omitted keeps, null clears, a value replaces.
+	if input.Username.IsSpecified() {
+		row.SMTPUsername, _ = input.Username.Get()
+	}
+	if input.Password.IsSpecified() {
+		row.SMTPPassword, _ = input.Password.Get()
+	}
+}
+
+func templateResource(t contract.Template) gen.NotificationTemplate {
+	out := gen.NotificationTemplate{EventType: t.EventType, Subject: t.Subject, Text: t.Text}
+	if t.HTML != "" {
+		out.Html = &t.HTML
+	}
+	return out
+}
+
+// templateProblem reports every template error with a stable code
+// (template_invalid) and a JSON pointer into the request body.
+func templateProblem(prefix string, errs []notify.TemplateError) error {
+	fields := make([]httpapi.FieldError, 0, len(errs))
+	for _, err := range errs {
+		fields = append(fields, httpapi.FieldError{Pointer: prefix + "/" + err.Part, Code: err.Code, Message: err.Message})
+	}
+	return &httpapi.Problem{Status: 422, Code: "template_invalid", Detail: errs[0].Message, Errors: fields}
+}
+
+func validateTemplates(templates []contract.Template) error {
+	var all []notify.TemplateError
+	var fields []httpapi.FieldError
+	seen := map[string]bool{}
+	for i, t := range templates {
+		prefix := "/templates/" + strconv.Itoa(i)
+		errs := notify.ValidateTemplate(t)
+		if seen[t.EventType] {
+			errs = append(errs, notify.TemplateError{EventType: t.EventType, Part: "eventType", Code: notify.TemplateDuplicate,
+				Message: "Use one template per event type."})
+		}
+		seen[t.EventType] = true
+		for _, err := range errs {
+			fields = append(fields, httpapi.FieldError{Pointer: prefix + "/" + err.Part, Code: err.Code, Message: err.Message})
+		}
+		all = append(all, errs...)
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	return &httpapi.Problem{Status: 422, Code: "template_invalid", Detail: all[0].Message, Errors: fields}
 }
 
 func auditNotificationRead(audit *auditLog, id string) error {

@@ -21,7 +21,7 @@ type grabRefusal struct{ problem error }
 func (r *grabRefusal) Error() string { return r.problem.Error() }
 func (r *grabRefusal) Unwrap() error { return r.problem }
 
-func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *ent.Movie, selected model.Release, clientSpace evaluate.Space) (model.Release, error) {
+func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *ent.Movie, selected model.Release, clientSpace evaluate.Space, torrentEnabled bool) (model.Release, error) {
 	snapshot, err := loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		return model.Release{}, err
@@ -29,9 +29,12 @@ func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *ent.Movie
 	if err := snapshot.loadSpace(ctx, tx.Catalog, clientSpace); err != nil {
 		return model.Release{}, err
 	}
+	snapshot.torrentConfigured = torrentEnabled
 	release := acquisition.Release{Title: selected.Title, Protocol: selected.Protocol, Size: selected.SizeBytes, Download: selected.NZBURL}
 	checked := snapshot.searchVerdict(ctx, selected.ID, identityOf(selected.ID, "").indexer, release)
 	if selected.Accepted && checked.Accepted {
+		// The seed policy came with the search result (DLD-011).
+		checked.Seed = selected.Seed
 		return checked, nil
 	}
 	checked.Accepted = false

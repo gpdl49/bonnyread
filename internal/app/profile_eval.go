@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	cfeval "github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
@@ -32,12 +33,13 @@ const ProfileMissing = "ProfileMissing"
 // (EVL-002): the compiled profile, the holders and the blocklist are read
 // once, before any release is evaluated.
 type movieEvaluation struct {
-	profile    *ent.QualityProfile
-	compiled   *evaluate.Compiled
-	target     evaluate.Target
-	options    evaluate.Options
-	libraryGen int64
-	profileGen int64
+	torrentConfigured bool
+	profile           *ent.QualityProfile
+	compiled          *evaluate.Compiled
+	target            evaluate.Target
+	options           evaluate.Options
+	libraryGen        int64
+	profileGen        int64
 }
 
 // terminal download phases (EVL-061); every other phase is InFlight.
@@ -164,8 +166,13 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *ent.Movie, 
 		if !ok {
 			name = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
 		}
-		target.Incumbents = append(target.Incumbents,
-			evaluate.NewIncumbent(evaluate.File, strconv.Itoa(f.ID), name, time.Time{}, facts.Item{}))
+		incumbent := evaluate.NewIncumbent(evaluate.File, strconv.Itoa(f.ID), name, time.Time{}, facts.Item{})
+		if f.Quality != "" {
+			// A rescan re-derived the quality of the changed file (IMP-079).
+			incumbent.Quality.Quality = f.Quality
+			incumbent.Facts.Quality = cond.Is(f.Quality)
+		}
+		target.Incumbents = append(target.Incumbents, incumbent)
 	}
 	target.Imported = func(r evaluate.Release) bool { return imported[identityOf(r.ID, r.IndexerID)] }
 	blocklist, err := loadBlocklist(ctx, client, now)
@@ -189,7 +196,8 @@ func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, rel
 		result.Reasons = []string{ProfileMissing}
 		result.Matched = evaluate.MatchesMovie(release.Title, e.target)
 	} else {
-		d := e.compiled.Evaluate(ctx, evaluateRelease(id, indexerID, release), e.target, e.options)
+		target := torrentEvaluationTarget(ctx, e.target, string(result.Protocol))
+		d := e.compiled.Evaluate(ctx, evaluateRelease(id, indexerID, release), target, e.options)
 		result.Matched = d.Matched
 		result.Accepted = d.Verdict == evaluate.Accept
 		result.Reasons = d.Reasons()
@@ -199,7 +207,10 @@ func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, rel
 		metrics.Default.ObserveUnmatchedRelease(result.Reasons[0])
 	}
 	if result.Protocol == model.ProtocolTorrent {
-		acquisition.RejectTorrent(&result)
+		result.Seed = seeding.PolicyFromAttributes(release.Attributes)
+		if !e.torrentConfigured {
+			acquisition.RejectTorrent(&result)
+		}
 	}
 	return result
 }
@@ -208,7 +219,7 @@ func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, rel
 // link; a usenet release without a trusted link cannot be grabbed.
 func (e *movieEvaluation) searchVerdict(ctx context.Context, id, indexerID string, release acquisition.Release) model.Release {
 	result := e.verdict(ctx, id, indexerID, release)
-	if result.Protocol == model.ProtocolUsenet {
+	if result.Protocol == model.ProtocolUsenet || e.torrentConfigured {
 		result.NZBURL = release.Download
 		if release.Download == "" {
 			result.Accepted = false

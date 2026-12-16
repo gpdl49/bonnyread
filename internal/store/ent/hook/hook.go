@@ -237,6 +237,18 @@ func (f HealthIssueFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.HealthIssueMutation", m)
 }
 
+// The IdentitySettingsFunc type is an adapter to allow the use of ordinary
+// function as IdentitySettings mutator.
+type IdentitySettingsFunc func(context.Context, *ent.IdentitySettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IdentitySettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IdentitySettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IdentitySettingsMutation", m)
+}
+
 // The IndexerFunc type is an adapter to allow the use of ordinary
 // function as Indexer mutator.
 type IndexerFunc func(context.Context, *ent.IndexerMutation) (ent.Value, error)
@@ -415,18 +427,6 @@ func (f MovieFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MovieMutation", m)
-}
-
-// The NamingAssignmentFunc type is an adapter to allow the use of ordinary
-// function as NamingAssignment mutator.
-type NamingAssignmentFunc func(context.Context, *ent.NamingAssignmentMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f NamingAssignmentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.NamingAssignmentMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NamingAssignmentMutation", m)
 }
 
 // The NamingSchemeFunc type is an adapter to allow the use of ordinary
@@ -729,6 +729,18 @@ func (f TitleSlotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TitleSlotMutation", m)
 }
 
+// The TorrentClientFunc type is an adapter to allow the use of ordinary
+// function as TorrentClient mutator.
+type TorrentClientFunc func(context.Context, *ent.TorrentClientMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TorrentClientFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TorrentClientMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TorrentClientMutation", m)
+}
+
 // The TotpRecoveryCodeFunc type is an adapter to allow the use of ordinary
 // function as TotpRecoveryCode mutator.
 type TotpRecoveryCodeFunc func(context.Context, *ent.TotpRecoveryCodeMutation) (ent.Value, error)
@@ -775,6 +787,18 @@ func (f UserFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserMutation", m)
+}
+
+// The WatcherNodeFunc type is an adapter to allow the use of ordinary
+// function as WatcherNode mutator.
+type WatcherNodeFunc func(context.Context, *ent.WatcherNodeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WatcherNodeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WatcherNodeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WatcherNodeMutation", m)
 }
 
 // Condition is a hook condition function.

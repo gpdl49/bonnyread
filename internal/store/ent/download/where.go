@@ -3,6 +3,8 @@
 package download
 
 import (
+	"time"
+
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
@@ -125,6 +127,46 @@ func SizeBytes(v int64) predicate.Download {
 // Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
 func Version(v int64) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldVersion, v))
+}
+
+// TorrentTarget applies equality check predicate on the "torrent_target" field. It's identical to TorrentTargetEQ.
+func TorrentTarget(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldTorrentTarget, v))
+}
+
+// Private applies equality check predicate on the "private" field. It's identical to PrivateEQ.
+func Private(v bool) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldPrivate, v))
+}
+
+// ObservedAt applies equality check predicate on the "observed_at" field. It's identical to ObservedAtEQ.
+func ObservedAt(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldObservedAt, v))
+}
+
+// NoProgressSeconds applies equality check predicate on the "no_progress_seconds" field. It's identical to NoProgressSecondsEQ.
+func NoProgressSeconds(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldNoProgressSeconds, v))
+}
+
+// ProgressMarkBytes applies equality check predicate on the "progress_mark_bytes" field. It's identical to ProgressMarkBytesEQ.
+func ProgressMarkBytes(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldProgressMarkBytes, v))
+}
+
+// DataDeleted applies equality check predicate on the "data_deleted" field. It's identical to DataDeletedEQ.
+func DataDeleted(v bool) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldDataDeleted, v))
+}
+
+// RetentionDetail applies equality check predicate on the "retention_detail" field. It's identical to RetentionDetailEQ.
+func RetentionDetail(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldRetentionDetail, v))
+}
+
+// FailedAt applies equality check predicate on the "failed_at" field. It's identical to FailedAtEQ.
+func FailedAt(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldFailedAt, v))
 }
 
 // MovieIDEQ applies the EQ predicate on the "movie_id" field.
@@ -920,6 +962,436 @@ func VersionLT(v int64) predicate.Download {
 // VersionLTE applies the LTE predicate on the "version" field.
 func VersionLTE(v int64) predicate.Download {
 	return predicate.Download(sql.FieldLTE(FieldVersion, v))
+}
+
+// RetentionEQ applies the EQ predicate on the "retention" field.
+func RetentionEQ(v Retention) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldRetention, v))
+}
+
+// RetentionNEQ applies the NEQ predicate on the "retention" field.
+func RetentionNEQ(v Retention) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldRetention, v))
+}
+
+// RetentionIn applies the In predicate on the "retention" field.
+func RetentionIn(vs ...Retention) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldRetention, vs...))
+}
+
+// RetentionNotIn applies the NotIn predicate on the "retention" field.
+func RetentionNotIn(vs ...Retention) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldRetention, vs...))
+}
+
+// TorrentTargetEQ applies the EQ predicate on the "torrent_target" field.
+func TorrentTargetEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldTorrentTarget, v))
+}
+
+// TorrentTargetNEQ applies the NEQ predicate on the "torrent_target" field.
+func TorrentTargetNEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldTorrentTarget, v))
+}
+
+// TorrentTargetIn applies the In predicate on the "torrent_target" field.
+func TorrentTargetIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldTorrentTarget, vs...))
+}
+
+// TorrentTargetNotIn applies the NotIn predicate on the "torrent_target" field.
+func TorrentTargetNotIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldTorrentTarget, vs...))
+}
+
+// TorrentTargetGT applies the GT predicate on the "torrent_target" field.
+func TorrentTargetGT(v string) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldTorrentTarget, v))
+}
+
+// TorrentTargetGTE applies the GTE predicate on the "torrent_target" field.
+func TorrentTargetGTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldTorrentTarget, v))
+}
+
+// TorrentTargetLT applies the LT predicate on the "torrent_target" field.
+func TorrentTargetLT(v string) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldTorrentTarget, v))
+}
+
+// TorrentTargetLTE applies the LTE predicate on the "torrent_target" field.
+func TorrentTargetLTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldTorrentTarget, v))
+}
+
+// TorrentTargetContains applies the Contains predicate on the "torrent_target" field.
+func TorrentTargetContains(v string) predicate.Download {
+	return predicate.Download(sql.FieldContains(FieldTorrentTarget, v))
+}
+
+// TorrentTargetHasPrefix applies the HasPrefix predicate on the "torrent_target" field.
+func TorrentTargetHasPrefix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasPrefix(FieldTorrentTarget, v))
+}
+
+// TorrentTargetHasSuffix applies the HasSuffix predicate on the "torrent_target" field.
+func TorrentTargetHasSuffix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasSuffix(FieldTorrentTarget, v))
+}
+
+// TorrentTargetIsNil applies the IsNil predicate on the "torrent_target" field.
+func TorrentTargetIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldTorrentTarget))
+}
+
+// TorrentTargetNotNil applies the NotNil predicate on the "torrent_target" field.
+func TorrentTargetNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldTorrentTarget))
+}
+
+// TorrentTargetEqualFold applies the EqualFold predicate on the "torrent_target" field.
+func TorrentTargetEqualFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldEqualFold(FieldTorrentTarget, v))
+}
+
+// TorrentTargetContainsFold applies the ContainsFold predicate on the "torrent_target" field.
+func TorrentTargetContainsFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldContainsFold(FieldTorrentTarget, v))
+}
+
+// SeedObligationIsNil applies the IsNil predicate on the "seed_obligation" field.
+func SeedObligationIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldSeedObligation))
+}
+
+// SeedObligationNotNil applies the NotNil predicate on the "seed_obligation" field.
+func SeedObligationNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldSeedObligation))
+}
+
+// PrivateEQ applies the EQ predicate on the "private" field.
+func PrivateEQ(v bool) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldPrivate, v))
+}
+
+// PrivateNEQ applies the NEQ predicate on the "private" field.
+func PrivateNEQ(v bool) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldPrivate, v))
+}
+
+// PrivateIsNil applies the IsNil predicate on the "private" field.
+func PrivateIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldPrivate))
+}
+
+// PrivateNotNil applies the NotNil predicate on the "private" field.
+func PrivateNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldPrivate))
+}
+
+// TorrentObservationIsNil applies the IsNil predicate on the "torrent_observation" field.
+func TorrentObservationIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldTorrentObservation))
+}
+
+// TorrentObservationNotNil applies the NotNil predicate on the "torrent_observation" field.
+func TorrentObservationNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldTorrentObservation))
+}
+
+// ObservedAtEQ applies the EQ predicate on the "observed_at" field.
+func ObservedAtEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldObservedAt, v))
+}
+
+// ObservedAtNEQ applies the NEQ predicate on the "observed_at" field.
+func ObservedAtNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldObservedAt, v))
+}
+
+// ObservedAtIn applies the In predicate on the "observed_at" field.
+func ObservedAtIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldObservedAt, vs...))
+}
+
+// ObservedAtNotIn applies the NotIn predicate on the "observed_at" field.
+func ObservedAtNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldObservedAt, vs...))
+}
+
+// ObservedAtGT applies the GT predicate on the "observed_at" field.
+func ObservedAtGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldObservedAt, v))
+}
+
+// ObservedAtGTE applies the GTE predicate on the "observed_at" field.
+func ObservedAtGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldObservedAt, v))
+}
+
+// ObservedAtLT applies the LT predicate on the "observed_at" field.
+func ObservedAtLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldObservedAt, v))
+}
+
+// ObservedAtLTE applies the LTE predicate on the "observed_at" field.
+func ObservedAtLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldObservedAt, v))
+}
+
+// ObservedAtIsNil applies the IsNil predicate on the "observed_at" field.
+func ObservedAtIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldObservedAt))
+}
+
+// ObservedAtNotNil applies the NotNil predicate on the "observed_at" field.
+func ObservedAtNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldObservedAt))
+}
+
+// NoProgressSecondsEQ applies the EQ predicate on the "no_progress_seconds" field.
+func NoProgressSecondsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldNoProgressSeconds, v))
+}
+
+// NoProgressSecondsNEQ applies the NEQ predicate on the "no_progress_seconds" field.
+func NoProgressSecondsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldNoProgressSeconds, v))
+}
+
+// NoProgressSecondsIn applies the In predicate on the "no_progress_seconds" field.
+func NoProgressSecondsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldNoProgressSeconds, vs...))
+}
+
+// NoProgressSecondsNotIn applies the NotIn predicate on the "no_progress_seconds" field.
+func NoProgressSecondsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldNoProgressSeconds, vs...))
+}
+
+// NoProgressSecondsGT applies the GT predicate on the "no_progress_seconds" field.
+func NoProgressSecondsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldNoProgressSeconds, v))
+}
+
+// NoProgressSecondsGTE applies the GTE predicate on the "no_progress_seconds" field.
+func NoProgressSecondsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldNoProgressSeconds, v))
+}
+
+// NoProgressSecondsLT applies the LT predicate on the "no_progress_seconds" field.
+func NoProgressSecondsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldNoProgressSeconds, v))
+}
+
+// NoProgressSecondsLTE applies the LTE predicate on the "no_progress_seconds" field.
+func NoProgressSecondsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldNoProgressSeconds, v))
+}
+
+// ProgressMarkBytesEQ applies the EQ predicate on the "progress_mark_bytes" field.
+func ProgressMarkBytesEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldProgressMarkBytes, v))
+}
+
+// ProgressMarkBytesNEQ applies the NEQ predicate on the "progress_mark_bytes" field.
+func ProgressMarkBytesNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldProgressMarkBytes, v))
+}
+
+// ProgressMarkBytesIn applies the In predicate on the "progress_mark_bytes" field.
+func ProgressMarkBytesIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldProgressMarkBytes, vs...))
+}
+
+// ProgressMarkBytesNotIn applies the NotIn predicate on the "progress_mark_bytes" field.
+func ProgressMarkBytesNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldProgressMarkBytes, vs...))
+}
+
+// ProgressMarkBytesGT applies the GT predicate on the "progress_mark_bytes" field.
+func ProgressMarkBytesGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldProgressMarkBytes, v))
+}
+
+// ProgressMarkBytesGTE applies the GTE predicate on the "progress_mark_bytes" field.
+func ProgressMarkBytesGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldProgressMarkBytes, v))
+}
+
+// ProgressMarkBytesLT applies the LT predicate on the "progress_mark_bytes" field.
+func ProgressMarkBytesLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldProgressMarkBytes, v))
+}
+
+// ProgressMarkBytesLTE applies the LTE predicate on the "progress_mark_bytes" field.
+func ProgressMarkBytesLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldProgressMarkBytes, v))
+}
+
+// RemovalEQ applies the EQ predicate on the "removal" field.
+func RemovalEQ(v Removal) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldRemoval, v))
+}
+
+// RemovalNEQ applies the NEQ predicate on the "removal" field.
+func RemovalNEQ(v Removal) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldRemoval, v))
+}
+
+// RemovalIn applies the In predicate on the "removal" field.
+func RemovalIn(vs ...Removal) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldRemoval, vs...))
+}
+
+// RemovalNotIn applies the NotIn predicate on the "removal" field.
+func RemovalNotIn(vs ...Removal) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldRemoval, vs...))
+}
+
+// RemovalIsNil applies the IsNil predicate on the "removal" field.
+func RemovalIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldRemoval))
+}
+
+// RemovalNotNil applies the NotNil predicate on the "removal" field.
+func RemovalNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldRemoval))
+}
+
+// DataDeletedEQ applies the EQ predicate on the "data_deleted" field.
+func DataDeletedEQ(v bool) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldDataDeleted, v))
+}
+
+// DataDeletedNEQ applies the NEQ predicate on the "data_deleted" field.
+func DataDeletedNEQ(v bool) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldDataDeleted, v))
+}
+
+// RetentionDetailEQ applies the EQ predicate on the "retention_detail" field.
+func RetentionDetailEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldRetentionDetail, v))
+}
+
+// RetentionDetailNEQ applies the NEQ predicate on the "retention_detail" field.
+func RetentionDetailNEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldRetentionDetail, v))
+}
+
+// RetentionDetailIn applies the In predicate on the "retention_detail" field.
+func RetentionDetailIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldRetentionDetail, vs...))
+}
+
+// RetentionDetailNotIn applies the NotIn predicate on the "retention_detail" field.
+func RetentionDetailNotIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldRetentionDetail, vs...))
+}
+
+// RetentionDetailGT applies the GT predicate on the "retention_detail" field.
+func RetentionDetailGT(v string) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldRetentionDetail, v))
+}
+
+// RetentionDetailGTE applies the GTE predicate on the "retention_detail" field.
+func RetentionDetailGTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldRetentionDetail, v))
+}
+
+// RetentionDetailLT applies the LT predicate on the "retention_detail" field.
+func RetentionDetailLT(v string) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldRetentionDetail, v))
+}
+
+// RetentionDetailLTE applies the LTE predicate on the "retention_detail" field.
+func RetentionDetailLTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldRetentionDetail, v))
+}
+
+// RetentionDetailContains applies the Contains predicate on the "retention_detail" field.
+func RetentionDetailContains(v string) predicate.Download {
+	return predicate.Download(sql.FieldContains(FieldRetentionDetail, v))
+}
+
+// RetentionDetailHasPrefix applies the HasPrefix predicate on the "retention_detail" field.
+func RetentionDetailHasPrefix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasPrefix(FieldRetentionDetail, v))
+}
+
+// RetentionDetailHasSuffix applies the HasSuffix predicate on the "retention_detail" field.
+func RetentionDetailHasSuffix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasSuffix(FieldRetentionDetail, v))
+}
+
+// RetentionDetailIsNil applies the IsNil predicate on the "retention_detail" field.
+func RetentionDetailIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldRetentionDetail))
+}
+
+// RetentionDetailNotNil applies the NotNil predicate on the "retention_detail" field.
+func RetentionDetailNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldRetentionDetail))
+}
+
+// RetentionDetailEqualFold applies the EqualFold predicate on the "retention_detail" field.
+func RetentionDetailEqualFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldEqualFold(FieldRetentionDetail, v))
+}
+
+// RetentionDetailContainsFold applies the ContainsFold predicate on the "retention_detail" field.
+func RetentionDetailContainsFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldContainsFold(FieldRetentionDetail, v))
+}
+
+// FailedAtEQ applies the EQ predicate on the "failed_at" field.
+func FailedAtEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldFailedAt, v))
+}
+
+// FailedAtNEQ applies the NEQ predicate on the "failed_at" field.
+func FailedAtNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldFailedAt, v))
+}
+
+// FailedAtIn applies the In predicate on the "failed_at" field.
+func FailedAtIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldFailedAt, vs...))
+}
+
+// FailedAtNotIn applies the NotIn predicate on the "failed_at" field.
+func FailedAtNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldFailedAt, vs...))
+}
+
+// FailedAtGT applies the GT predicate on the "failed_at" field.
+func FailedAtGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldFailedAt, v))
+}
+
+// FailedAtGTE applies the GTE predicate on the "failed_at" field.
+func FailedAtGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldFailedAt, v))
+}
+
+// FailedAtLT applies the LT predicate on the "failed_at" field.
+func FailedAtLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldFailedAt, v))
+}
+
+// FailedAtLTE applies the LTE predicate on the "failed_at" field.
+func FailedAtLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldFailedAt, v))
+}
+
+// FailedAtIsNil applies the IsNil predicate on the "failed_at" field.
+func FailedAtIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldFailedAt))
+}
+
+// FailedAtNotNil applies the NotNil predicate on the "failed_at" field.
+func FailedAtNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldFailedAt))
 }
 
 // And groups predicates with the AND operator between them.

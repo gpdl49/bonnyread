@@ -292,6 +292,18 @@ var (
 		{Name: "sha256", Type: field.TypeString, Nullable: true},
 		{Name: "size_bytes", Type: field.TypeInt64, Nullable: true},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "retention", Type: field.TypeEnum, Enums: []string{"none", "active", "seeding", "removed", "vanished"}, Default: "none"},
+		{Name: "torrent_target", Type: field.TypeString, Nullable: true},
+		{Name: "seed_obligation", Type: field.TypeJSON, Nullable: true},
+		{Name: "private", Type: field.TypeBool, Nullable: true},
+		{Name: "torrent_observation", Type: field.TypeJSON, Nullable: true},
+		{Name: "observed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "no_progress_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "progress_mark_bytes", Type: field.TypeInt64, Default: 0},
+		{Name: "removal", Type: field.TypeEnum, Nullable: true, Enums: []string{"remove", "remove_data"}},
+		{Name: "data_deleted", Type: field.TypeBool, Default: false},
+		{Name: "retention_detail", Type: field.TypeString, Nullable: true},
+		{Name: "failed_at", Type: field.TypeTime, Nullable: true},
 	}
 	// DownloadsTable holds the schema information for the "downloads" table.
 	DownloadsTable = &schema.Table{
@@ -303,6 +315,11 @@ var (
 				Name:    "download_movie_id_release_id",
 				Unique:  true,
 				Columns: []*schema.Column{DownloadsColumns[1], DownloadsColumns[3]},
+			},
+			{
+				Name:    "download_retention",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadsColumns[15]},
 			},
 		},
 	}
@@ -683,6 +700,18 @@ var (
 			},
 		},
 	}
+	// IdentitySettingsColumns holds the columns for the "identity_settings" table.
+	IdentitySettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "breached_password_online", Type: field.TypeBool, Default: false},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// IdentitySettingsTable holds the schema information for the "identity_settings" table.
+	IdentitySettingsTable = &schema.Table{
+		Name:       "identity_settings",
+		Columns:    IdentitySettingsColumns,
+		PrimaryKey: []*schema.Column{IdentitySettingsColumns[0]},
+	}
 	// IndexersColumns holds the columns for the "indexers" table.
 	IndexersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -992,6 +1021,7 @@ var (
 		{Name: "error", Type: field.TypeString, Default: ""},
 		{Name: "watch", Type: field.TypeBool, Default: true},
 		{Name: "interval_s", Type: field.TypeInt64, Default: 43200},
+		{Name: "light_interval_s", Type: field.TypeInt64, Default: 3600},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 	}
 	// LibraryScansTable holds the schema information for the "library_scans" table.
@@ -1055,6 +1085,7 @@ var (
 		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
 		{Name: "missing_since_ms", Type: field.TypeInt64, Nullable: true},
 		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
+		{Name: "quality", Type: field.TypeString, Default: ""},
 	}
 	// MediaFilesTable holds the schema information for the "media_files" table.
 	MediaFilesTable = &schema.Table{
@@ -1099,32 +1130,6 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "slot_path IS NULL",
 				},
-			},
-		},
-	}
-	// NamingAssignmentsColumns holds the columns for the "naming_assignments" table.
-	NamingAssignmentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "scope", Type: field.TypeEnum, Enums: []string{"root_folder"}},
-		{Name: "scope_ref", Type: field.TypeString},
-		{Name: "scheme_id", Type: field.TypeString},
-		{Name: "updated_at", Type: field.TypeTime},
-	}
-	// NamingAssignmentsTable holds the schema information for the "naming_assignments" table.
-	NamingAssignmentsTable = &schema.Table{
-		Name:       "naming_assignments",
-		Columns:    NamingAssignmentsColumns,
-		PrimaryKey: []*schema.Column{NamingAssignmentsColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "namingassignment_scope_scope_ref",
-				Unique:  true,
-				Columns: []*schema.Column{NamingAssignmentsColumns[1], NamingAssignmentsColumns[2]},
-			},
-			{
-				Name:    "namingassignment_scheme_id",
-				Unique:  false,
-				Columns: []*schema.Column{NamingAssignmentsColumns[3]},
 			},
 		},
 	}
@@ -1246,7 +1251,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
-		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager"}},
+		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager", "email"}},
 		{Name: "owner_user_id", Type: field.TypeString, Default: ""},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
 		{Name: "urls", Type: field.TypeJSON},
@@ -1259,6 +1264,10 @@ var (
 		{Name: "disabled_until", Type: field.TypeTime, Nullable: true},
 		{Name: "last_error", Type: field.TypeString, Default: ""},
 		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "email", Type: field.TypeJSON, Nullable: true},
+		{Name: "smtp_username", Type: field.TypeString, Default: ""},
+		{Name: "smtp_password", Type: field.TypeString, Default: ""},
+		{Name: "templates", Type: field.TypeJSON, Nullable: true},
 	}
 	// NotificationTargetsTable holds the schema information for the "notification_targets" table.
 	NotificationTargetsTable = &schema.Table{
@@ -1854,6 +1863,28 @@ var (
 			},
 		},
 	}
+	// TorrentClientsColumns holds the columns for the "torrent_clients" table.
+	TorrentClientsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "url", Type: field.TypeString},
+		{Name: "mode", Type: field.TypeEnum, Enums: []string{"cookie", "bearer", "qui"}},
+		{Name: "username", Type: field.TypeString, Default: ""},
+		{Name: "secret", Type: field.TypeString, Default: ""},
+		{Name: "removal", Type: field.TypeEnum, Enums: []string{"remove", "remove_data"}, Default: "remove"},
+		{Name: "remove_linked_data", Type: field.TypeBool, Default: false},
+		{Name: "seed_mode", Type: field.TypeEnum, Enums: []string{"ratio_or_time", "ratio_and_time", "time_only"}, Default: "ratio_or_time"},
+		{Name: "seed_ratio", Type: field.TypeFloat64, Default: 1},
+		{Name: "seed_seconds", Type: field.TypeInt64, Default: 259200},
+		{Name: "stall_public_seconds", Type: field.TypeInt64, Default: 21600},
+		{Name: "stall_private_seconds", Type: field.TypeInt64, Default: 86400},
+		{Name: "seed_poll_seconds", Type: field.TypeInt64, Default: 300},
+	}
+	// TorrentClientsTable holds the schema information for the "torrent_clients" table.
+	TorrentClientsTable = &schema.Table{
+		Name:       "torrent_clients",
+		Columns:    TorrentClientsColumns,
+		PrimaryKey: []*schema.Column{TorrentClientsColumns[0]},
+	}
 	// TotpRecoveryCodesColumns holds the columns for the "totp_recovery_codes" table.
 	TotpRecoveryCodesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1938,6 +1969,17 @@ var (
 		Columns:    UsersColumns,
 		PrimaryKey: []*schema.Column{UsersColumns[0]},
 	}
+	// WatcherNodesColumns holds the columns for the "watcher_nodes" table.
+	WatcherNodesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "heartbeat_at_ms", Type: field.TypeInt64},
+	}
+	// WatcherNodesTable holds the schema information for the "watcher_nodes" table.
+	WatcherNodesTable = &schema.Table{
+		Name:       "watcher_nodes",
+		Columns:    WatcherNodesColumns,
+		PrimaryKey: []*schema.Column{WatcherNodesColumns[0]},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APIKeysTable,
@@ -1959,6 +2001,7 @@ var (
 		GrabDecisionsTable,
 		GrabSlotsTable,
 		HealthIssuesTable,
+		IdentitySettingsTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
 		IndexerSchedulesTable,
@@ -1974,7 +2017,6 @@ var (
 		LoginThrottlesTable,
 		MediaFilesTable,
 		MoviesTable,
-		NamingAssignmentsTable,
 		NamingSchemesTable,
 		NotificationDeliveriesTable,
 		NotificationJobFailuresTable,
@@ -2000,10 +2042,12 @@ var (
 		SubjectsTable,
 		TitlesTable,
 		TitleSlotsTable,
+		TorrentClientsTable,
 		TotpRecoveryCodesTable,
 		TotpSecretsTable,
 		UnmappedFilesTable,
 		UsersTable,
+		WatcherNodesTable,
 	}
 )
 

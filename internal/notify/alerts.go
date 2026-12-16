@@ -96,9 +96,15 @@ func (w *alertsWorker) Work(ctx context.Context, job *river.Job[alertsArgs]) err
 // record publication in the same transaction as the application outbox.
 func (s *Service) publishFailures(ctx context.Context, tx *store.Tx, now time.Time) error {
 	cutoff := now.Add(-maxAge)
+	where := "julianday(finalized_at) >= julianday(@cutoff)"
+	var at any = cutoff.Format(time.RFC3339Nano)
+	if tx.IsPostgres() {
+		where = "finalized_at >= @cutoff"
+		at = cutoff
+	}
 	jobs, err := s.db.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().First(100).
 		Kinds("first_live").States(rivertype.JobStateDiscarded).
-		Where("julianday(finalized_at) >= julianday(@cutoff)", river.NamedArgs{"cutoff": cutoff.Format(time.RFC3339Nano)}).
+		Where(where, river.NamedArgs{"cutoff": at}).
 		Where("NOT EXISTS (SELECT 1 FROM notification_job_failures WHERE notification_job_failures.id = river_job.id)"))
 	if err != nil {
 		return err

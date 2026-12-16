@@ -173,14 +173,19 @@
         <form class="security-form" aria-labelledby="set-password-title" onsubmit={async (event) => {
           event.preventDefault();
           const value = newPassword;
-          newPassword = '';
-          await users.setPassword(passwordTarget, value);
+          const ok = await users.setPassword(passwordTarget, value);
+          if (ok) newPassword = '';
         }}>
           <h3 id="set-password-title" tabindex="-1" {@attach focusOnMount}>Set a password for {passwordTarget.username}</h3>
           <p>Their sessions and API keys stop working. Tell them the new password another way.</p>
           <label for="set-password">New password</label>
           <input id="set-password" type="password" bind:value={newPassword} autocomplete="new-password" minlength="12"
-            maxlength="1024" required disabled={busy} aria-describedby="set-password-hint" />
+            maxlength="1024" required disabled={busy}
+            aria-describedby={users.passwordError ? 'set-password-error set-password-hint' : 'set-password-hint'}
+            aria-invalid={users.passwordError ? 'true' : undefined} />
+          {#if users.passwordError}
+            <p id="set-password-error" class="field-error" role="alert">{users.passwordError}</p>
+          {/if}
           <small id="set-password-hint" class="field-hint">12 to 1024 characters.</small>
           <div class="form-actions">
             <button class="button primary" disabled={busy}>{users.busy.startsWith('password:') ? 'Setting…' : 'Set password'}</button>
@@ -280,8 +285,9 @@
         <form class="security-form" aria-labelledby="create-user-title" onsubmit={async (event) => {
           event.preventDefault();
           const input = { ...draft, username: draft.username.trim() };
-          draft.password = '';
+          const password = input.password;
           if (await users.create(input)) draft = { ...blank };
+          else if (users.passwordError) draft.password = password;
         }}>
           <h3 id="create-user-title">Create a user</h3>
           <label for="new-user-name">Username</label>
@@ -289,7 +295,12 @@
             disabled={busy} />
           <label for="new-user-password">Initial password</label>
           <input id="new-user-password" type="password" bind:value={draft.password} autocomplete="new-password"
-            minlength="12" maxlength="1024" required disabled={busy} aria-describedby="new-user-password-hint" />
+            minlength="12" maxlength="1024" required disabled={busy}
+            aria-describedby={users.passwordError ? 'new-user-password-error new-user-password-hint' : 'new-user-password-hint'}
+            aria-invalid={users.passwordError ? 'true' : undefined} />
+          {#if users.passwordError}
+            <p id="new-user-password-error" class="field-error" role="alert">{users.passwordError}</p>
+          {/if}
           <small id="new-user-password-hint" class="field-hint">12 to 1024 characters. Tell the user another way.</small>
           <label for="new-user-role">Role</label>
           <select id="new-user-role" bind:value={draft.role} disabled={busy}>

@@ -19,6 +19,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
 
 const maxBody = 16 << 10
@@ -140,6 +141,11 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 	recorder := &statusRecorder{ResponseWriter: w}
 	defer observe(recorder, r, route, time.Now())
 	w = recorder
+	if telemetry.Enabled() {
+		ctx, span := startRequestSpan(r, route)
+		r = r.WithContext(ctx)
+		defer finishRequestSpan(span, recorder)
+	}
 	if r.Method != route.Method {
 		w.Header().Set("Allow", route.Method)
 		writeError(w, r.Context(), &Problem{Status: 405, Code: "validation_failed", Detail: "Method is not allowed."})
@@ -294,6 +300,9 @@ func escapePointer(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
 }
 
+// FieldError is one entry of a problem's errors list.
+type FieldError = fieldError
+
 type fieldError = struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
@@ -313,7 +322,11 @@ func writeError(w http.ResponseWriter, ctx context.Context, err error) {
 	}
 	var problem *Problem
 	if errors.As(err, &problem) && problem != nil && problem.Status >= 400 && problem.Status <= 599 && gen.ProblemCode(problem.Code).Valid() {
-		writeProblem(w, ctx, *problem, nil)
+		var fields *[]fieldError
+		if len(problem.Errors) > 0 {
+			fields = &problem.Errors
+		}
+		writeProblem(w, ctx, *problem, fields)
 		return
 	}
 	writeProblem(w, ctx, Problem{Status: 500, Code: "internal_error", Detail: "The request could not be completed."}, nil)

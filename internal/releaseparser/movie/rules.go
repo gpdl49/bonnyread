@@ -40,7 +40,7 @@ var (
 
 	// A technical tag can delimit metadata when the title omits the year.
 	// The leading separator stays in the title span for trimming.
-	qualityBoundary = compile(`\b(?:[0-9]{3,4}[pi]|[0-9]{3,4}x[0-9]{3,4}|WEB[. -]?(?:DL|Rip|Mux)|Blu[. -]?Ray|[xh][. -]?26[45]|HEVC|AVC|HDTV|DVD(?:Rip|SCR)|BDRip|BRRip|Remux)\b`)
+	qualityBoundary = compile(`\b(?:[0-9]{3,4}[pi]|[0-9]{3,4}x[0-9]{3,4}|WEB[. -]?(?:DL|Rip|Mux)|Blu[. -]?Ray|[xh][. -]?26[45]|HEVC|AVC|HDTV|(?<!HD[-_. ]?)DVD(?:Rip|SCR|-?R|[59])?|BDRip|BRRip|Remux)\b`)
 
 	qualityPrefix = compile(`\b(?:DSR|[SP]D[-. ]?TV|TVRip|UHD)[. -]+$`)
 

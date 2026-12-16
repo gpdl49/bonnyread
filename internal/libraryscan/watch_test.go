@@ -12,6 +12,9 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 func TestContainer(t *testing.T) {
@@ -185,7 +188,26 @@ func leaseDB(t *testing.T) (*sql.DB, *sql.DB) {
 }
 
 func TestLeaseProtocol(t *testing.T) {
-	dbA, dbB := leaseDB(t)
+	t.Run("sqlite", func(t *testing.T) {
+		a, b := leaseDB(t)
+		checkLeaseProtocol(t, a, b, false)
+	})
+	t.Run("postgres", func(t *testing.T) {
+		database := store.PostgreSQL(storetest.PostgresDSN(t))
+		open := func() *sql.DB {
+			t.Helper()
+			catalog, err := store.OpenConfigured(t.Context(), t.TempDir(), database, store.BackupOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = catalog.Close() })
+			return catalog.State.DB
+		}
+		checkLeaseProtocol(t, open(), open(), true)
+	})
+}
+
+func checkLeaseProtocol(t *testing.T, dbA, dbB *sql.DB, postgres bool) {
 	now := time.UnixMilli(1_000_000)
 	clock := func() time.Time { return now }
 	a := &Leases{DB: dbA, Node: "a", TTL: 15 * time.Second, Now: clock}
@@ -213,6 +235,12 @@ func TestLeaseProtocol(t *testing.T) {
 	// a stops renewing: b takes the expired lease with a new token, a's
 	// renewal and fenced writes fail.
 	now = now.Add(2 * time.Second)
+	if postgres {
+		// PostgreSQL deliberately ignores the caller's injected clock.
+		if _, err := dbA.ExecContext(ctx, "UPDATE leases SET expires_at_ms = 0 WHERE id = 'watch:r1'"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	second, ok, err := b.Acquire(ctx, "watch:r1")
 	if err != nil || !ok || second.Token != 2 {
 		t.Fatalf("b acquire = %+v %v %v", second, ok, err)
@@ -226,7 +254,7 @@ func TestLeaseProtocol(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer tx.Rollback()
-		return Fence(ctx, tx, lease)
+		return Fence(ctx, tx, lease, postgres)
 	}
 	if err := fence(dbA, first); !errors.Is(err, ErrLeaseLost) {
 		t.Fatalf("stale fence = %v", err)
@@ -341,5 +369,73 @@ func TestLeaseHolderStopsWithoutRenewal(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("work never stopped")
+	}
+}
+
+// An import's own writes (folder creation, the dot-named staging file, the
+// published file and the staging cleanup) queue no scan, while an operator's
+// later change in the same folder still does (IMP-082).
+func TestWatcherIgnoresImportWrites(t *testing.T) {
+	dir := tree(t, map[string]string{"A (2020)/A (2020).mkv": "a"})
+	root, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	suppressor := &Suppressor{For: time.Minute}
+	const file = "Imported (2024)/Sub/Imported (2024).mkv"
+	suppressor.TouchWrite("r", file)
+	for rel, want := range map[string]bool{
+		file: true, "Imported (2024)": true, "Imported (2024)/Sub": true,
+		"Imported (2024)/other.srt": false, "Imported (2024)/Sub/other.srt": false, "A (2020)": false, ".": false,
+	} {
+		if got := suppressor.Suppressed("r", rel); got != want {
+			t.Errorf("Suppressed(%q) = %t, want %t", rel, got, want)
+		}
+	}
+	if suppressor.Suppressed("other", file) {
+		t.Fatal("suppression leaked to another root")
+	}
+
+	calls := newSchedules()
+	runWatcher(t, &Watcher{Root: root, Debounce: 200 * time.Millisecond, MaxDelay: time.Second, Schedule: calls.add,
+		Suppressed: func(rel string) bool { return suppressor.Suppressed("r", rel) }})
+	folder := filepath.Join(root, "Imported (2024)", "Sub")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond) // let the watcher add the new folders
+	stage := filepath.Join(folder, ".bonnyread-import-x.part")
+	if err := os.WriteFile(stage, []byte("i"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(stage, filepath.Join(root, filepath.FromSlash(file))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(stage); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(700 * time.Millisecond)
+	if n := calls.count(); n != 0 {
+		t.Fatalf("import writes scheduled %d scans", n)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "Imported (2024).en.srt"), []byte("1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls.wait(t, 5*time.Second); !slices.Equal(got, []string{"Imported (2024)"}) {
+		t.Fatalf("operator change scheduled %q", got)
+	}
+}
+
+// Suppressions expire after the window.
+func TestSuppressorWindowExpires(t *testing.T) {
+	clock := time.Unix(1000, 0)
+	suppressor := &Suppressor{For: 30 * time.Second, Now: func() time.Time { return clock }}
+	suppressor.TouchWrite("r", "M (2024)/M (2024).mkv")
+	if !suppressor.Suppressed("r", "M (2024)") || !suppressor.Suppressed("r", "M (2024)/M (2024).mkv") {
+		t.Fatal("not suppressed inside the window")
+	}
+	clock = clock.Add(31 * time.Second)
+	if suppressor.Suppressed("r", "M (2024)") || suppressor.Suppressed("r", "M (2024)/M (2024).mkv") {
+		t.Fatal("suppressed after the window")
 	}
 }

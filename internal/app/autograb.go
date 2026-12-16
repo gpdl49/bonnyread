@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -132,6 +133,11 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 		return result, err
 	}
 
+	torrentEnabled, err := torrentConfigured(ctx, tx.Catalog)
+	if err != nil {
+		return result, err
+	}
+
 	// Stages 0–5b for every candidate, then the slot's hold window (EVL-075)
 	// over the acceptable ones, then stage 5c.
 	judgedAll := make([]*judged, 0, len(pool))
@@ -141,11 +147,11 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 		opt.Mode, opt.Explain, opt.Now = evaluate.Mode(c.source), true, now
 		opt.PreferTorrent = policy.PreferTorrent()
 		r := evaluateRelease(c.key, c.indexerID, c.release)
-		j := &judged{grabCandidate: c, decision: eval.compiled.Evaluate(ctx, r, eval.target, opt)}
+		target := torrentEvaluationTarget(ctx, eval.target, r.Protocol)
+		j := &judged{grabCandidate: c, decision: eval.compiled.Evaluate(ctx, r, target, opt)}
 		j.matched = matched(j.decision)
 		switch {
-		case r.Protocol == string(model.ProtocolTorrent):
-			// No torrent client exists: torrents are never grabbed.
+		case r.Protocol == string(model.ProtocolTorrent) && !torrentEnabled:
 			j.extra = append(j.extra, acquisition.TorrentClientUnavailable)
 		case c.release.Download == "":
 			j.extra = append(j.extra, UntrustedNZBOrigin)
@@ -197,12 +203,17 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 			verdicts[j] = grabdecision.VerdictHeld
 			continue
 		}
-		grabbed := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ProtocolUsenet,
+		grabbed := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ReleaseProtocol(protocolOf(j.release.Protocol)),
 			NZBURL: j.release.Download, SizeBytes: j.release.Size, Matched: true, Accepted: true,
 			Reasons: j.decision.Reasons(), Evaluation: eval.record(j.decision),
 			LibraryGeneration: eval.libraryGen, ProfileGeneration: eval.profileGen}
+		if grabbed.Protocol == model.ProtocolTorrent {
+			grabbed.Seed = seeding.PolicyFromAttributes(j.release.Attributes)
+		}
 		row, _, err := app.startGrab(ctx, tx, movie.ID, grabbed, "")
 		switch {
+		case errors.Is(err, errTorrentNotConfigured):
+			j.extra = append(j.extra, acquisition.TorrentClientUnavailable)
 		case errors.Is(err, errDownloadExists):
 			j.extra = append(j.extra, DownloadExists)
 		case errors.Is(err, errReleaseBlocked):
@@ -400,10 +411,14 @@ func (pendingResolveArgs) Kind() string { return "pending_resolve" }
 // second so that it never runs before the hold is releasable.
 func (app *App) scheduleResolve(ctx context.Context, tx *store.Tx, movieID int, slot string, due time.Time) error {
 	args := pendingResolveArgs{MovieID: movieID, Slot: slot, Due: due.Unix() + 1}
+	var movie, dueSecond any = args.MovieID, args.Due
+	if tx.IsPostgres() {
+		movie, dueSecond = strconv.Itoa(args.MovieID), strconv.FormatInt(args.Due, 10)
+	}
 	match := river.NewJobListParams().Kinds(args.Kind()).First(1).States(
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
 	).Where(`args ->> 'movieId' = @movie AND args ->> 'slot' = @slot AND args ->> 'due' = @due`,
-		river.NamedArgs{"movie": args.MovieID, "slot": args.Slot, "due": args.Due})
+		river.NamedArgs{"movie": movie, "slot": args.Slot, "due": dueSecond})
 	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match)
 	if err != nil || len(existing.Jobs) > 0 {
 		return err
@@ -430,8 +445,32 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 		return err
 	}
 	clientSpace := w.app.downloadSpace(ctx)
+	ctx = w.app.withTorrentSpace(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
 		_, err := w.app.autograb(ctx, tx, job.Args.MovieID, grabdecision.SourceResolve, nil, clientSpace, time.Now())
 		return err
 	})
+}
+
+// promoteFallback re-evaluates a movie slot at once when a grab for it
+// failed and the slot holds unexpired Fallback holds (EVL-079; #44
+// decision 4). It queues the slot's resolve job due now, in the failing
+// transaction: the job re-runs the grab transaction on the holds, where the
+// failed Download no longer holds the slot and its release is blocklisted,
+// so the best remaining hold is grabbed through startGrab without waiting
+// for the next RSS or search run. Holds still expire after fallbackTTL.
+func (app *App) promoteFallback(ctx context.Context, tx *store.Tx, movieID int, now time.Time) error {
+	movie, err := tx.Catalog.Movie.Get(ctx, movieID)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil || movie.SlotPath != "" {
+		return err
+	}
+	held, err := tx.Catalog.PendingGrab.Query().Where(pendinggrab.MovieIDEQ(movie.ID), pendinggrab.SlotEQ(movie.Slot),
+		pendinggrab.ReasonEQ(pendinggrab.ReasonFallback), pendinggrab.ExpiresAtGT(now.UTC())).Exist(ctx)
+	if err != nil || !held {
+		return err
+	}
+	return app.scheduleResolve(ctx, tx, movie.ID, movie.Slot, now.UTC())
 }

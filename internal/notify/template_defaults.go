@@ -1,0 +1,125 @@
+package notify
+
+import (
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
+)
+
+const textFooter = "\n--\n{{instance.name}} · {{instance.url}}\nEvent {{event.type}} at {{event.time}}\n"
+
+func htmlPage(heading, body string) string {
+	return `<!doctype html>
+<html><body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #1b1b1f;">
+<h2 style="font-size: 1.15rem;">` + heading + `</h2>
+` + body + `
+<p style="color: #5f6368; font-size: .85rem;"><a href="{{instance.url}}">{{instance.name}}</a> · {{event.type}} at {{event.time}}</p>
+</body></html>
+`
+}
+
+const downloadText = "Release: {{data.releaseTitle}}\n{{#data.targets}}Item {{itemId}}, slot {{slot}}\n{{/data.targets}}Download: {{data.downloadId}}\n"
+const downloadHTML = `<p><strong>{{data.releaseTitle}}</strong></p>
+<ul>{{#data.targets}}<li>Item {{itemId}}, slot {{slot}}</li>{{/data.targets}}</ul>
+<p>Download {{data.downloadId}}</p>`
+
+const healthText = "Check: {{data.checkId}}\nCode: {{data.code}}\nSeverity: {{data.severity}}\nSubject: {{data.subject}}\n"
+const healthHTML = `<p>Check <code>{{data.checkId}}</code> reported <strong>{{data.code}}</strong> ({{data.severity}}) for {{data.subject}}.</p>`
+
+var defaultTemplates = map[string]contract.Template{
+	contract.Grabbed: {
+		Subject: "Grabbed: {{data.releaseTitle}}",
+		Text:    "Bonnyread grabbed a release.\n\n" + downloadText + textFooter,
+		HTML:    htmlPage("Release grabbed", downloadHTML),
+	},
+	contract.DownloadFailed: {
+		Subject: "Download failed: {{data.releaseTitle}}",
+		Text:    "A download failed. Open Bonnyread for the reason.\n\n" + downloadText + textFooter,
+		HTML:    htmlPage("Download failed", `<p>A download failed. Open Bonnyread for the reason.</p>`+"\n"+downloadHTML),
+	},
+	contract.ManualInteraction: {
+		Subject: "Download needs attention: {{data.releaseTitle}}",
+		Text:    "A download needs manual intervention. Open Bonnyread to resolve it.\n\n" + downloadText + textFooter,
+		HTML:    htmlPage("Download needs attention", `<p>A download needs manual intervention. Open Bonnyread to resolve it.</p>`+"\n"+downloadHTML),
+	},
+	contract.FileImported: {
+		Subject: "Imported: {{data.file.path}}",
+		Text: "Bonnyread imported a media file.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}\n\nFile: {{data.file.path}}\nSize: {{data.file.sizeBytes}} bytes\nRoot folder: {{data.file.rootId}}\n" +
+			"Transfer: {{data.transferMethod}}\n" + downloadText + textFooter,
+		HTML: htmlPage("Media file imported", `<p><strong>{{data.file.path}}</strong> ({{data.file.sizeBytes}} bytes) in root folder {{data.file.rootId}}, by {{data.transferMethod}}.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}</p>`+"\n"+downloadHTML),
+	},
+	contract.DownloadImported: {
+		Subject: "Download imported: {{data.releaseTitle}}",
+		Text:    "Bonnyread finished importing a download.\n\n" + downloadText + textFooter,
+		HTML:    htmlPage("Download imported", downloadHTML),
+	},
+	contract.HealthFailed: {
+		Subject: "[{{data.severity}}] Health issue: {{data.code}}",
+		Text:    "A health issue opened or changed severity.\n\n" + healthText + textFooter,
+		HTML:    htmlPage("Health issue", healthHTML),
+	},
+	contract.HealthRestored: {
+		Subject: "Resolved: {{data.code}}",
+		Text:    "A health issue resolved.\n\n" + healthText + textFooter,
+		HTML:    htmlPage("Health issue resolved", healthHTML),
+	},
+	contract.JobFailed: {
+		Subject: "Job failed: {{data.action}}",
+		Text:    "A workflow job exhausted its attempts.\n\nJob: {{data.jobId}}\nAction: {{data.action}}\nAttempts: {{data.attempts}}\n" + textFooter,
+		HTML:    htmlPage("Job failed", `<p>Job {{data.jobId}} ({{data.action}}) failed after {{data.attempts}} attempts.</p>`),
+	},
+	contract.Test: {
+		Subject: "Bonnyread test notification",
+		Text:    "This is a test notification from {{instance.name}}. Email delivery works.\n" + textFooter,
+		HTML:    htmlPage("Test notification", `<p>This is a test notification from {{instance.name}}. Email delivery works.</p>`),
+	},
+}
+
+// DefaultTemplate returns the built-in template of an event type.
+func DefaultTemplate(eventType string) contract.Template {
+	t, ok := defaultTemplates[eventType]
+	if !ok {
+		return contract.Template{EventType: eventType}
+	}
+	t.EventType = eventType
+	return t
+}
+
+// SyntheticEvent builds a representative event for previews. It never reads
+// stored data.
+func SyntheticEvent(eventType string, instance contract.Instance, now time.Time) contract.Envelope {
+	download := map[string]any{
+		"downloadId": "01939d2e-7c1a-7000-8000-000000000001", "releaseTitle": "Synthetic.Movie.2024.1080p.WEB-DL-GROUP",
+		"targets": []map[string]string{{"itemId": "42", "slot": "1080p"}}, "actions": []string{},
+	}
+	source := contract.Source{
+		Actor:   contract.Actor{Type: "system", ID: "download"},
+		Subject: contract.Subject{Kind: "movie", ID: "42", Slot: "1080p"},
+	}
+	var data any = map[string]any{}
+	switch eventType {
+	case contract.Grabbed, contract.DownloadFailed, contract.ManualInteraction, contract.DownloadImported:
+		data = download
+	case contract.FileImported:
+		download["file"] = map[string]any{"id": "7", "rootId": "movies", "path": "Synthetic Movie (2024)/Synthetic Movie (2024).mkv", "sizeBytes": 4294967296}
+		download["source"], download["sourcePath"], download["transferMethod"] = "download", "/downloads/Synthetic.Movie.2024.1080p.WEB-DL-GROUP", "copy"
+		data = download
+	case contract.HealthFailed, contract.HealthRestored:
+		source.Actor = contract.Actor{Type: "system", ID: "disk"}
+		source.Subject = contract.Subject{Kind: "health_issue", ID: "1"}
+		data = map[string]any{"id": "1", "type": eventType, "checkId": "disk", "code": "space.low", "severity": "warning", "subject": "movies"}
+	case contract.JobFailed:
+		source.Subject = contract.Subject{Kind: "job", ID: "17"}
+		data = map[string]any{"jobId": "17", "action": "import", "attempts": 5}
+	case contract.Test:
+		source.Actor = contract.Actor{Type: "user", ID: "preview"}
+		source.Subject = contract.Subject{Kind: "notification_target", ID: "preview"}
+	}
+	source.Data, _ = json.Marshal(data)
+	if strings.TrimSpace(instance.Name) == "" {
+		instance.Name = "Bonnyread"
+	}
+	return contract.NewEnvelope(eventType, instance, source, now)
+}

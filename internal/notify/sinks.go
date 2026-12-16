@@ -61,6 +61,8 @@ func (s *Service) send(ctx context.Context, target *ent.NotificationTarget, id s
 	switch target.Impl {
 	case notificationtarget.ImplAlertmanager:
 		return s.sendAlerts(ctx, target, test)
+	case notificationtarget.ImplEmail:
+		return s.sendEmail(ctx, target, id, event, test)
 	case notificationtarget.ImplScript:
 		if !s.AllowScripts {
 			return outcome{status: notificationdelivery.StatusSkipped, failure: "scripts_disabled"}, nil

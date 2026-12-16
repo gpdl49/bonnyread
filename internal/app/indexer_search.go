@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -110,6 +111,11 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 		return err
 	}
 	clientSpace := work.app.downloadSpace(ctx)
+	ctx = work.app.withTorrentSpace(ctx)
+	eval.torrentConfigured, err = torrentConfigured(ctx, work.app.store.Catalog)
+	if err != nil {
+		return err
+	}
 	if err := eval.loadSpace(ctx, work.app.store.Catalog, clientSpace); err != nil {
 		return err
 	}
@@ -285,6 +291,9 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client *acqu
 			seen[release.Key] = true
 			release.Protocol = acquisition.IndexerProtocol(string(row.Driver))
 			release.Priority = row.Priority
+			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
+				release.Download = ""
+			}
 			releases = append(releases, release)
 		}
 		offset += page.Count
@@ -330,7 +339,7 @@ func managedResultIndexer(resultID string) string {
 	return id
 }
 
-func managedSearchResults(ctx context.Context, catalog *ent.Client, searchID, indexerID string) ([]model.Release, error) {
+func managedSearchResults(ctx context.Context, catalog *ent.Client, searchID, indexerID string, torrentConfigured ...bool) ([]model.Release, error) {
 	query := catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(searchID), indexersearch.ExpiresAtGT(time.Now()))
 	if indexerID != "" {
 		query.Where(indexersearch.IndexerIDEQ(indexerID))
@@ -351,11 +360,13 @@ func managedSearchResults(ctx context.Context, catalog *ent.Client, searchID, in
 			continue
 		}
 		for _, release := range row.Releases {
-			// Legacy search JSON carries the torrent verdict reason but lacks
-			// protocol. The current driver must also be able to supply an NZB.
+			// Legacy search JSON can carry the torrent verdict reason without a protocol.
 			if release.Protocol == model.ProtocolTorrent || row.Edges.Indexer.Driver == indexer.DriverTorznab ||
 				slices.Contains(release.Reasons, acquisition.TorrentClientUnavailable) {
-				acquisition.RejectTorrent(&release)
+				release.Protocol = model.ProtocolTorrent
+				if len(torrentConfigured) == 0 || !torrentConfigured[0] {
+					acquisition.RejectTorrent(&release)
+				}
 			} else if release.Protocol == "" {
 				release.Protocol = model.ProtocolUsenet
 			}
@@ -366,15 +377,19 @@ func managedSearchResults(ctx context.Context, catalog *ent.Client, searchID, in
 }
 
 func (app *App) fetchIndexerNZB(ctx context.Context, download *ent.Download) ([]byte, error) {
-	id := managedResultIndexer(download.ReleaseID)
-	if id == "" {
+	if managedResultIndexer(download.ReleaseID) == "" {
 		return app.acquisition.Fetch(ctx, download.NzbURL)
 	}
+	return app.fetchManagedPayload(ctx, download, false)
+}
+
+func (app *App) fetchManagedPayload(ctx context.Context, download *ent.Download, torrent bool) ([]byte, error) {
+	id := managedResultIndexer(download.ReleaseID)
 	row, err := readIndexer(ctx, app.store.Catalog, id)
 	if err != nil {
 		return nil, err
 	}
-	if row.Driver != indexer.DriverNewznab {
+	if (torrent && row.Driver != indexer.DriverTorznab) || (!torrent && row.Driver != indexer.DriverNewznab) {
 		return nil, errTorrentClientUnavailable
 	}
 	facet := row.Edges.State.Facets["grab"]
@@ -389,7 +404,11 @@ func (app *App) fetchIndexerNZB(ctx context.Context, download *ent.Download) ([]
 	var data []byte
 	fetchErr := app.indexerRequest(ctx, row, "grab", func() error {
 		var err error
-		data, err = client.FetchNZB(ctx, download.NzbURL)
+		if torrent {
+			data, err = client.FetchTorrent(ctx, download.NzbURL)
+		} else {
+			data, err = client.FetchNZB(ctx, download.NzbURL)
+		}
 		return err
 	})
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error {

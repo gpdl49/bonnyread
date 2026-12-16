@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname -- "$0")/.."
+baseline=$(git merge-base HEAD "${1:-origin/main}")
+release=$(./scripts/p1-release-tag)
+files=$(mktemp)
+trap 'rm -f -- "$files"' EXIT
+git diff --name-only -z --no-renames "$baseline" -- 'internal/store/migrations/*.sql' 'internal/store/migrations_postgres/*.sql' > "$files"
+git ls-files --others --exclude-standard -z -- 'internal/store/migrations/*.sql' 'internal/store/migrations_postgres/*.sql' >> "$files"
+if [ -s "$files" ]; then
+    if [ -z "$release" ]; then
+        set -- -pre-release
+    else
+        set --
+    fi
+    xargs -0 go run ./scripts/migration-lint "$@" < "$files"
+fi

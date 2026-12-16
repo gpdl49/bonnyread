@@ -263,7 +263,7 @@ export interface paths {
         put?: never;
         /**
          * Change your own password
-         * @description Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`.
+         * @description Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`. A new password found in the bundled breached-password list, or by the optional online check (`GET /api/v1/settings/identity`), returns 422 `password_breached` (IAM-022).
          */
         post: operations["changePassword"];
         delete?: never;
@@ -333,7 +333,7 @@ export interface paths {
         put?: never;
         /**
          * Create a human user
-         * @description Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead.
+         * @description Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead. A breached password returns 422 `password_breached` (IAM-022).
          */
         post: operations["createUser"];
         delete?: never;
@@ -398,7 +398,7 @@ export interface paths {
         get?: never;
         /**
          * Set another user's password
-         * @description Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one.
+         * @description Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one. A breached password returns 422 `password_breached` (IAM-022).
          */
         put: operations["setUserPassword"];
         post?: never;
@@ -881,6 +881,63 @@ export interface paths {
          * @description A group named by a role assignment returns 409 `conflict`; remove or change those assignments first, so no assignment silently widens to every group.
          */
         delete: operations["deleteLibraryGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/download-client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the movie torrent client settings */
+        get: operations["getTorrentClient"];
+        /** Configure the movie torrent client */
+        put: operations["replaceTorrentClient"];
+        post?: never;
+        /** Unconfigure the movie torrent client */
+        delete: operations["deleteTorrentClient"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/download-client/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test the configured torrent client's WebAPI */
+        post: operations["testTorrentClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get identity settings */
+        get: operations["getIdentitySettings"];
+        /**
+         * Replace identity settings
+         * @description Only an Owner may change identity settings; other callers get 403 `forbidden`. The change is audited as `identity_settings.updated`.
+         */
+        put: operations["replaceIdentitySettings"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1780,6 +1837,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notification-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List default notification templates and their variables
+         * @description Templates are logic-less Mustache. Each event type documents the variables its template context holds.
+         */
+        get: operations["listNotificationTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-templates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render a template against a synthetic event
+         * @description Validates the template as a save would, then renders it against a synthetic event of its type.
+         *     No stored data is read. An invalid template returns 422 with code template_invalid and one entry per problem in errors.
+         */
+        post: operations["previewNotificationTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     notificationEvent: {
@@ -1827,6 +1925,8 @@ export interface components {
             /** @enum {string} */
             state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             detail?: string;
+            /** @description Problem code of a failed or cancelled job when it is known, for example `schema_too_new` or `schema_unknown` for a logical export from a newer or unrecognised catalog schema. */
+            code?: string;
         };
         BackupExportRequest: {
             sanitised: boolean;
@@ -2207,7 +2307,70 @@ export interface components {
             version: number;
             clientId?: string;
             heldClientId?: string;
+            torrent?: components["schemas"]["DownloadTorrent"];
         };
+        /** @description Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present for torrent downloads only. */
+        DownloadTorrent: {
+            /**
+             * @description What is happening to the payload in the client, orthogonal to phase.
+             * @enum {string}
+             */
+            retention: "none" | "active" | "seeding" | "removed" | "vanished";
+            /** @description Stable code for the last retention change, for example data_kept_library_hardlink. */
+            retentionDetail?: string;
+            /** @description Whether the tracker is private. Absent while unknown. */
+            private?: boolean;
+            /** @description Latest client state, for display only. */
+            state?: string;
+            progress?: number;
+            ratio?: number;
+            /** Format: int64 */
+            seedingSeconds?: number;
+            /** Format: int64 */
+            seeds?: number;
+            /** Format: int64 */
+            peers?: number;
+            /** Format: date-time */
+            observedAt?: string;
+            obligation?: components["schemas"]["SeedObligation"];
+            obligationMet?: boolean;
+            /** @description Ratio still to upload before the obligation is met. */
+            remainingRatio?: number;
+            /**
+             * Format: int64
+             * @description Seeding seconds still required.
+             */
+            remainingSeconds?: number;
+            /**
+             * Format: int64
+             * @description Seconds without progress while downloading (DLD-051).
+             */
+            noProgressSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress threshold at which the download fails.
+             */
+            stallAfterSeconds?: number;
+            /**
+             * @description The removal decided by the seeding manager or the failure handler.
+             * @enum {string}
+             */
+            removal?: "remove" | "remove_data";
+            /** @description Whether the removal deleted payload data. */
+            dataDeleted: boolean;
+        };
+        /** @description Seed obligation captured at grab (DLD-011, DLD-099). Zero means the component does not apply. */
+        SeedObligation: {
+            mode: components["schemas"]["SeedObligationMode"];
+            /** Format: double */
+            minRatio: number;
+            /** Format: int64 */
+            minSeconds: number;
+            /** @enum {string} */
+            source: "indexer" | "default";
+        };
+        /** @enum {string} */
+        SeedObligationMode: "ratio_or_time" | "ratio_and_time" | "time_only";
         Job: {
             id: string;
             type: string;
@@ -2351,7 +2514,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -2559,6 +2722,7 @@ export interface components {
         RootFolderUpdateInput: {
             path?: string;
             defaultNamingSchemeId?: string | null;
+            scan?: components["schemas"]["RootFolderScanSettingsInput"];
         };
         RootFolderResource: {
             id: string;
@@ -2581,6 +2745,7 @@ export interface components {
             };
             /** @description Null selects the built-in movie naming scheme. */
             defaultNamingSchemeId: string | null;
+            scan: components["schemas"]["RootFolderScanSettings"];
             version: number;
             /**
              * Format: int64
@@ -2588,6 +2753,21 @@ export interface components {
              */
             freeBytes?: number;
             issues: components["schemas"]["RootFolderIssue"][];
+        };
+        /** @description Scan schedule and watcher of the root (06-import.md IMP-081, IMP-082). Periodic scans run whether or not the watcher is enabled. */
+        RootFolderScanSettings: {
+            /** @description Run a filesystem watcher that queues targeted scans of changed folders. */
+            watch: boolean;
+            /** @description Time between full scans of the root. */
+            fullIntervalSeconds: number;
+            /** @description Time between light (size and mtime only) passes; at most fullIntervalSeconds. */
+            lightIntervalSeconds: number;
+        };
+        /** @description Omitted fields keep their current value. The light interval must not exceed the full interval. */
+        RootFolderScanSettingsInput: {
+            watch?: boolean;
+            fullIntervalSeconds?: number;
+            lightIntervalSeconds?: number;
         };
         RootFolderIssue: {
             /** @constant */
@@ -2702,7 +2882,7 @@ export interface components {
         /** @description Published on the `library` topic (06-import.md IMP-095). Only callers whose library:read scope covers the root receive it. */
         LibraryEvent: {
             /**
-             * @description discriminator enum property added by openapi-typescript
+             * @description slot.moved reports that a rescan followed an adopted movie's file to another folder of its root and moved the slot path (from, to). (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "library.scan_completed" | "library.unmapped_found" | "file.moved" | "file.deleted";
@@ -2952,6 +3132,72 @@ export interface components {
         QualitySizes: {
             items: components["schemas"]["QualitySize"][];
         };
+        IdentitySettingsInput: {
+            /** @description Also check new and changed passwords with the Have I Been Pwned range API (k-anonymity: only the first five hexadecimal characters of the password's SHA-1 are sent) through the default egress. If the request fails, only the bundled list applies. Off by default. */
+            breachedPasswordOnlineCheck: boolean;
+        };
+        /** @enum {string} */
+        TorrentClientMode: "cookie" | "bearer" | "qui";
+        TorrentClient: {
+            configured: boolean;
+            url?: string;
+            mode?: components["schemas"]["TorrentClientMode"];
+            seeding?: components["schemas"]["TorrentSeedingSettings"];
+        };
+        TorrentClientInput: {
+            url: string;
+            mode: components["schemas"]["TorrentClientMode"];
+            username?: string;
+            secret: string;
+            /** @description Omit to keep the current seeding settings, or the defaults for a new client. */
+            seeding?: components["schemas"]["TorrentSeedingSettings"];
+        };
+        /** @description Seeding and failure settings for the torrent client (05-downloads DLD-058, DLD-059, DLD-098 to DLD-100, DLD-105). */
+        TorrentSeedingSettings: {
+            /**
+             * @description What happens to a torrent once its seed goal is met.
+             * @enum {string}
+             */
+            removal: "remove" | "remove_data";
+            /** @description Also delete payload data that a library file shares by hardlink. Off by default. */
+            removeLinkedData: boolean;
+            seedMode: components["schemas"]["SeedObligationMode"];
+            /**
+             * Format: double
+             * @description Default minimum ratio when the indexer advertises none.
+             */
+            seedRatio: number;
+            /**
+             * Format: int64
+             * @description Default minimum seeding seconds when the indexer advertises none.
+             */
+            seedSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress time that fails a public torrent.
+             */
+            stallPublicSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress time that fails a private torrent or one whose privacy is unknown.
+             */
+            stallPrivateSeconds: number;
+            /**
+             * Format: int64
+             * @description How often a seeding torrent is evaluated.
+             */
+            seedPollSeconds: number;
+        };
+        TorrentClientTest: {
+            webApiVersion: string;
+        };
+        IdentitySettings: {
+            /** @description Whether the online Have I Been Pwned range check is on. */
+            breachedPasswordOnlineCheck: boolean;
+            /** @description Number of entries in the bundled breached-password list. */
+            readonly bundledBreachedPasswords: number;
+            readonly version: number;
+        };
         FreeSpaceSettings: {
             /**
              * Format: int64
@@ -3161,7 +3407,7 @@ export interface components {
             ownOnly?: boolean;
         };
         /** @enum {string} */
-        NotificationDriver: "webhook" | "script" | "alertmanager";
+        NotificationDriver: "webhook" | "script" | "alertmanager" | "email";
         NotificationTargetCreate: {
             name: string;
             driver: components["schemas"]["NotificationDriver"];
@@ -3181,6 +3427,9 @@ export interface components {
             scriptTimeoutSeconds?: number;
             minimumSeverity?: components["schemas"]["NotificationSeverity"];
             subscriptions?: components["schemas"]["NotificationSubscription"][];
+            email?: components["schemas"]["NotificationEmailSettings"];
+            /** @description Email only. Per-event overrides of the default templates; at most one per event type. */
+            templates?: components["schemas"]["NotificationTemplate"][];
         };
         NotificationTargetUpdate: {
             name?: string;
@@ -3193,6 +3442,9 @@ export interface components {
             scriptTimeoutSeconds?: number;
             minimumSeverity?: components["schemas"]["NotificationSeverity"];
             subscriptions?: components["schemas"]["NotificationSubscription"][];
+            email?: components["schemas"]["NotificationEmailSettings"];
+            /** @description Email only. Replaces all per-event overrides of the default templates; at most one per event type. */
+            templates?: components["schemas"]["NotificationTemplate"][];
         };
         NotificationTarget: {
             /** Format: uuid */
@@ -3214,6 +3466,69 @@ export interface components {
             disabledUntil?: string;
             lastError?: string;
             subscriptions: components["schemas"]["NotificationSubscription"][];
+            email?: components["schemas"]["NotificationEmail"];
+            templates?: components["schemas"]["NotificationTemplate"][];
+        };
+        /**
+         * @description none (plaintext) is accepted only for localhost or a loopback address.
+         * @enum {string}
+         */
+        NotificationEmailSecurity: "implicit_tls" | "starttls" | "none";
+        NotificationEmailSettings: {
+            /** @description SMTP server host name or IP address. */
+            host: string;
+            /** @description Defaults to 465 for implicit TLS, 587 for STARTTLS and 25 for plaintext. */
+            port?: number;
+            security: components["schemas"]["NotificationEmailSecurity"];
+            /** @description On update, omit to keep the saved username or send null to clear it. */
+            username?: string | null;
+            /** @description On update, omit to keep the saved password or send null to clear it. */
+            password?: string | null;
+            /** @description An RFC 5322 address, optionally with a display name. */
+            from: string;
+            to: string[];
+            replyTo?: string;
+        };
+        NotificationEmail: {
+            host: string;
+            port: number;
+            security: components["schemas"]["NotificationEmailSecurity"];
+            from: string;
+            to: string[];
+            replyTo?: string;
+            usernameSet: boolean;
+            passwordSet: boolean;
+        };
+        /** @description A logic-less Mustache template. HTML bodies receive HTML-escaped values; partials are not supported. */
+        NotificationTemplate: {
+            eventType: string;
+            subject: string;
+            /** @description Plain-text body. Values are inserted unescaped. */
+            text: string;
+            /** @description Optional HTML body. Every value is HTML-escaped. */
+            html?: string;
+        };
+        NotificationTemplateVariable: {
+            /** @description Dotted path from the root; list item fields are written as list[].field and are used inside a section over the list. */
+            name: string;
+            /** @enum {string} */
+            type: "string" | "number" | "boolean" | "object" | "list";
+            description: string;
+        };
+        NotificationTemplateDefault: {
+            eventType: string;
+            description: string;
+            variables: components["schemas"]["NotificationTemplateVariable"][];
+            template: components["schemas"]["NotificationTemplate"];
+        };
+        NotificationTemplateCatalog: {
+            items: components["schemas"]["NotificationTemplateDefault"][];
+        };
+        NotificationTemplatePreview: {
+            eventType: string;
+            subject: string;
+            text: string;
+            html?: string;
         };
         NotificationTargetList: {
             items: components["schemas"]["NotificationTarget"][];
@@ -3292,17 +3607,30 @@ export interface components {
             }[];
             actions?: string[];
         };
-        NotificationImportData: components["schemas"]["NotificationDownloadData"] & {
+        /** @description A download import carries the download fields. A file a library scan linked in place (06-import.md IMP-079 item 3) has fromScan true, source rescan, transferMethod in_place and no download. */
+        NotificationImportData: {
+            /** Format: uuid */
+            downloadId?: string;
+            releaseTitle?: string;
+            reason?: string;
+            targets: {
+                itemId: string;
+                slot: string;
+            }[];
+            actions?: string[];
             file: {
                 id: string;
                 rootId: string;
                 path: string;
                 sizeBytes: number;
             };
+            /** @description download for an imported download, rescan for a file a library scan linked in place. Receivers must tolerate other values. */
             source: string;
             sourcePath: string;
             inode?: string;
             transferMethod: string;
+            /** @description True when a library scan found and linked the file. */
+            fromScan?: boolean;
         };
         NotificationHealthData: {
             id: string;
@@ -4681,6 +5009,138 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTorrentClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current configuration and credential presence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TorrentClient"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceTorrentClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TorrentClientInput"];
+            };
+        };
+        responses: {
+            /** @description Saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TorrentClient"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteTorrentClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testTorrentClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detected WebAPI version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TorrentClientTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIdentitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective identity settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceIdentitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentitySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved identity settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySettings"];
+                };
             };
             default: components["responses"]["Problem"];
         };
@@ -6471,6 +6931,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationDeliveryList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNotificationTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One default template per event type, including notification.test. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateCatalog"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationTemplate"];
+            };
+        };
+        responses: {
+            /** @description The rendered subject and bodies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplatePreview"];
                 };
             };
             default: components["responses"]["Problem"];

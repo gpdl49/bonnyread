@@ -166,6 +166,20 @@ func (_c *LibraryScanCreate) SetNillableIntervalS(v *int64) *LibraryScanCreate {
 	return _c
 }
 
+// SetLightIntervalS sets the "light_interval_s" field.
+func (_c *LibraryScanCreate) SetLightIntervalS(v int64) *LibraryScanCreate {
+	_c.mutation.SetLightIntervalS(v)
+	return _c
+}
+
+// SetNillableLightIntervalS sets the "light_interval_s" field if the given value is not nil.
+func (_c *LibraryScanCreate) SetNillableLightIntervalS(v *int64) *LibraryScanCreate {
+	if v != nil {
+		_c.SetLightIntervalS(*v)
+	}
+	return _c
+}
+
 // SetVersion sets the "version" field.
 func (_c *LibraryScanCreate) SetVersion(v int64) *LibraryScanCreate {
 	_c.mutation.SetVersion(v)
@@ -245,6 +259,10 @@ func (_c *LibraryScanCreate) defaults() {
 		v := libraryscan.DefaultIntervalS
 		_c.mutation.SetIntervalS(v)
 	}
+	if _, ok := _c.mutation.LightIntervalS(); !ok {
+		v := libraryscan.DefaultLightIntervalS
+		_c.mutation.SetLightIntervalS(v)
+	}
 	if _, ok := _c.mutation.Version(); !ok {
 		v := libraryscan.DefaultVersion
 		_c.mutation.SetVersion(v)
@@ -284,6 +302,14 @@ func (_c *LibraryScanCreate) check() error {
 	if v, ok := _c.mutation.IntervalS(); ok {
 		if err := libraryscan.IntervalSValidator(v); err != nil {
 			return &ValidationError{Name: "interval_s", err: fmt.Errorf(`ent: validator failed for field "LibraryScan.interval_s": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.LightIntervalS(); !ok {
+		return &ValidationError{Name: "light_interval_s", err: errors.New(`ent: missing required field "LibraryScan.light_interval_s"`)}
+	}
+	if v, ok := _c.mutation.LightIntervalS(); ok {
+		if err := libraryscan.LightIntervalSValidator(v); err != nil {
+			return &ValidationError{Name: "light_interval_s", err: fmt.Errorf(`ent: validator failed for field "LibraryScan.light_interval_s": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Version(); !ok {
@@ -377,6 +403,10 @@ func (_c *LibraryScanCreate) createSpec() (*LibraryScan, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IntervalS(); ok {
 		_spec.SetField(libraryscan.FieldIntervalS, field.TypeInt64, value)
 		_node.IntervalS = value
+	}
+	if value, ok := _c.mutation.LightIntervalS(); ok {
+		_spec.SetField(libraryscan.FieldLightIntervalS, field.TypeInt64, value)
+		_node.LightIntervalS = value
 	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(libraryscan.FieldVersion, field.TypeInt64, value)
