@@ -77,6 +77,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -202,6 +203,7 @@ func checkColumn(t, c string) error {
 			totpsecret.Table:               totpsecret.ValidColumn,
 			unmappedfile.Table:             unmappedfile.ValidColumn,
 			user.Table:                     user.ValidColumn,
+			watchernode.Table:              watchernode.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

@@ -250,11 +250,19 @@ func (tx *Tx) Publish(ctx context.Context, topic, kind string, payload any) erro
 	}
 	create := tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body)
 	if tx.onPublish == nil {
-		return create.Exec(ctx)
+		err = create.Exec(ctx)
+	} else {
+		var row *ent.Event
+		row, err = create.Save(ctx)
+		if err == nil {
+			err = tx.onPublish(ctx, tx, row)
+		}
 	}
-	row, err := create.Save(ctx)
 	if err != nil {
 		return err
 	}
-	return tx.onPublish(ctx, tx, row)
+	if tx.postgres && topic == "root_folders" {
+		_, err = tx.SQL.ExecContext(ctx, "SELECT pg_notify($1, current_schema())", WatchRootsChannel)
+	}
+	return err
 }
