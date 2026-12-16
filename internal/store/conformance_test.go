@@ -26,7 +26,6 @@ type conformanceJob struct {
 	Target string `json:"target"`
 }
 
-
 // conformanceDeadline bounds a whole conformance test. It is a safety net,
 // not a measured limit: a loaded -race runner (parallel packages, browser
 // tests) has exceeded 10 s here while the assertions still held.
