@@ -22,6 +22,7 @@
 .security .check { display: flex; align-items: center; gap: 8px; font-weight: 620; }
 .security .check input { width: auto; min-height: 0; margin: 0; }
 .field-hint { display: block; }
+.field-error { margin: 0; font-size: .82rem; line-height: 1.5; color: #772f18; }
 .code-field { display: grid; gap: 4px; margin-bottom: 12px; }
 .code-field label { margin: 0; }
 .link-button { justify-self: start; border: 0; padding: 0; background: none; color: var(--green); font-size: .82rem; font-weight: 650; text-decoration: underline; }

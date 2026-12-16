@@ -1,4 +1,5 @@
 import { APIError, createAPI, describe, read, request, type Schema } from '$lib/api';
+import { breachedPasswordProblem } from './password-problems';
 import { roleLabels, type Role } from './permissions';
 
 export const wrongCurrentPassword = 'The current password is incorrect.';
@@ -43,6 +44,7 @@ abstract class Task {
     this.busy = action;
     this.error = '';
     this.notice = '';
+    if ('passwordError' in this) this.passwordError = '';
     try {
       await task();
       return true;
@@ -58,6 +60,8 @@ abstract class Task {
 
 /** Changing the signed-in user's own password (`POST /api/v1/auth/password`). */
 export class PasswordChange extends Task {
+  passwordError = $state('');
+
   change(currentPassword: string, newPassword: string) {
     return this.run('change', async () => {
       const { error, response } = await this.api.POST('/api/v1/auth/password', { body: { currentPassword, newPassword } });
@@ -65,11 +69,21 @@ export class PasswordChange extends Task {
       if (!response.ok) throw new APIError(response.status, error);
       this.notice = 'Your password is changed. Your other sessions are signed out.';
     }, (error) => {
+      const breached = breachedPasswordProblem(error);
+      if (breached) {
+        this.passwordError = breached;
+        return '';
+      }
       // 422 means a wrong current password unless the server points at the new one.
       const aboutNew = error instanceof APIError && error.problem?.errors?.some((item) => item.pointer.startsWith('/newPassword'));
       if (error instanceof APIError && error.status === 422 && !aboutNew) return wrongCurrentPassword;
       return describe(error);
     });
+  }
+
+  override clear() {
+    super.clear();
+    this.passwordError = '';
   }
 }
 
@@ -83,6 +97,8 @@ export class UserAdmin extends Task {
   passwordFor = $state('');
   /** The user whose role assignments are open. */
   assignmentsFor = $state('');
+  /** Shown under a password field when the server returns `password_breached`. */
+  passwordError = $state('');
 
   constructor(base: string, ended: () => void, private readonly changed: (user: Schema['User'] | Schema['UserSummary']) => void) {
     super(base, ended);
@@ -97,7 +113,7 @@ export class UserAdmin extends Task {
       const user = await read(this.api.POST('/api/v1/users', { body: input }));
       this.notice = `Created ${user.username}.`;
       await this.after(user);
-    });
+    }, (error) => this.explainPasswordProblem(error));
   }
 
   setRole(user: Schema['User'], role: Role) {
@@ -129,7 +145,7 @@ export class UserAdmin extends Task {
       this.passwordFor = '';
       this.notice = `Set a new password for ${user.username}. Their sessions are signed out.`;
       await this.after(user);
-    });
+    }, (error) => this.explainPasswordProblem(error));
   }
 
   /** Assignment changes keep the user's sessions and API keys; they carry the new rights from the next request. */
@@ -160,6 +176,7 @@ export class UserAdmin extends Task {
     this.confirming = undefined;
     this.passwordFor = '';
     this.assignmentsFor = '';
+    this.passwordError = '';
   }
 
   private async fetch() {
@@ -170,6 +187,15 @@ export class UserAdmin extends Task {
   private async after(user: Schema['User'] | Schema['UserSummary']) {
     this.changed(user);
     await this.fetch();
+  }
+
+  private explainPasswordProblem(error: unknown) {
+    const breached = breachedPasswordProblem(error);
+    if (breached) {
+      this.passwordError = breached;
+      return '';
+    }
+    return describe(error);
   }
 }
 

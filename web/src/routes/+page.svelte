@@ -19,7 +19,8 @@
   import SecuritySection from '$lib/security/SecuritySection.svelte';
   import TotpSignIn from '$lib/security/TotpSignIn.svelte';
   import UsersPanel from '$lib/security/UsersPanel.svelte';
-  import { can } from '$lib/security/permissions';
+  import IdentitySettings from '$lib/security/IdentitySettings.svelte';
+  import { can, isOwner } from '$lib/security/permissions';
   import { Security, SignIn } from '$lib/security/security.svelte';
   import type { Schema } from '$lib/api';
   import {
@@ -149,6 +150,7 @@
         {#if can(security.principal, 'notification:read')}<a href="#notifications">Notifications</a>{/if}
         <a href="#files">Library files</a>
         {#if can(security.principal, 'settings:read')}<a href="#download-client">Download client</a>{/if}
+        {#if isOwner(security.principal)}<a href="#identity-settings">Identity</a>{/if}
         {#if can(security.principal, 'library:read')}<a href="#library-scans">Library scans</a>{/if}
         <a href="#jobs">Jobs</a>
         <a href="#security">Security</a>
@@ -522,6 +524,7 @@
           </section>
 
           {#if can(security.principal, 'settings:read')}<DownloadClient principal={security.principal} />{/if}
+          <IdentitySettings principal={security.principal} />
           {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
 
           <section id="jobs" class="panel" aria-labelledby="jobs-title">
