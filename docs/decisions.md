@@ -633,3 +633,13 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - Before the first release, a table that nothing reads or writes any more may be dropped directly with one generated migration (`go run ./internal/store/migrationgen -drop-table <table>`), without an expand/contract sequence. No released installation holds data in it.
 - From the first release onward, `14-roadmap.md` RDM-001 applies: schema changes are additive or expand/contract, and data created by an earlier release is not rewritten.
 - First use: `naming_assignments` (the stand-in from `design/naming-schemes-increment.md`), replaced by `root_folders.default_naming_scheme_id` in #26–#31. Pre-release catalogs that still had a row there fall back to the built-in movie scheme.
+
+## D26. Notification templates: logic-less Mustache; email first
+
+**Status:** **Decided** (2026-12-16) by the user, closing OPN-136.
+
+- Notification templates are **logic-less Mustache**. Each event type has a default subject, plain-text body and HTML body; a target may override them per event type. The engine is `github.com/cbroglie/mustache` v1.4.2 (MIT), recorded in `internal/notify/NOTICE.mustache.md`.
+- A template sees only a context built from the event envelope and the payload fields its event type declares. Fields that backup sanitisation strips are left out. Partials, lambdas and method lookups are unavailable, and every value in an HTML body is HTML-escaped.
+- Templates are validated on save (problem `template_invalid`) and can be previewed against a synthetic event.
+- **Email (SMTP) is the first templated destination after webhooks.** It requires implicit TLS or STARTTLS, except an explicit plaintext choice for a loopback host. SMTP credentials are write-only and sanitised. Webhook and script payloads remain the canonical envelope.
+- Amended: `12-platform.md` PLT-078, PLT-154, PLT-155 and the data model; `15-open-items.md` OPN-136.

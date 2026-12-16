@@ -275,13 +275,17 @@ Changes within `bonnyread.event/1` **MUST** be additive. _Source: design/runtime
 
 **PLT-077** (MUST) Subscriptions **MUST** match on an event pattern (`media.*`) plus a filter (media kinds, tags, slots, minimum severity, `own_only`). _Source: design/runtime.md §3.7._
 
-**PLT-078** (MUST) `notify.deliver` **MUST** render the event with the target's template (default or override), send it, record a `notification_delivery` row, and apply per-target backoff along `0 s, 1 m, 5 m, 15 m, 30 m, 1 h, 3 h, 6 h, 12 h, 24 h`. While a target is backed off, deliveries **MUST** snooze rather than fail, up to a maximum age (default 6 h), after which they are dropped and a health issue is raised [OPN-136]. _Source: design/runtime.md §3.7; I8._
+**PLT-078** (MUST) `notify.deliver` **MUST** render the event with the target's template (default or override), send it, record a `notification_delivery` row, and apply per-target backoff along `0 s, 1 m, 5 m, 15 m, 30 m, 1 h, 3 h, 6 h, 12 h, 24 h`. While a target is backed off, deliveries **MUST** snooze rather than fail, up to a maximum age (default 6 h), after which they are dropped and a health issue is raised. Templates follow PLT-154 [OPN-136, resolved]. _Source: design/runtime.md §3.7; I8._
 
 **PLT-079** (MUST) Built-in targets **MUST** include Discord, Slack, Telegram, email (SMTP), ntfy, Gotify, Pushover, Apprise API, Kavita, webhook, script and Alertmanager. Media-server library refresh (Plex, Jellyfin, Emby) reuses the target registry but is triggered by the import area. WASM plug-ins **MAY** provide further targets (§20). _Source: design/runtime.md §3.7; D15._
 
 **PLT-080** (MUST) A test send **MUST** go through the same deliver path synchronously and mark the request as a test (webhooks: `X-Bonnyread-Test: true`). _Source: design/runtime.md §3.7._
 
 **PLT-081** (MUST) The last 50 deliveries per target **MUST** be retained for inspection. _Source: design/runtime.md §3.7 ("last N per target"; N chosen here)._
+
+**PLT-154** (MUST) _Placed with the notification rules; numerically it follows PLT-153._ Notification templates **MUST** be logic-less Mustache. Every event type **MUST** have a default template with a subject, a plain-text body and an HTML body; a target **MAY** override the template per event type. The template context **MUST** contain only `event` (id, type, time, description, test), `instance`, `actor`, `subject` and the `data` fields that the event type's payload schema declares, copied as plain maps, lists, strings, numbers and booleans; fields that backup sanitisation strips (for example a download `reason`, which copies the download detail) **MUST NOT** be in the context. Partials, lambdas and method lookups **MUST NOT** be available. Every value inserted into an HTML body, including through `{{{…}}}` and `{{&…}}`, **MUST** be HTML-escaped; plain-text bodies are not escaped; a rendered subject is a single line. Templates **MUST** be validated on save and the API **MUST** reject a parse error, an unknown variable, an object or list used as a value, or a partial with problem `template_invalid` and one entry per error (`syntax`, `unknown_variable`, `not_scalar`, `partial_not_allowed`, `too_large`, `required`, `unknown_event_type`, `duplicate_event_type`). `GET /api/v1/notification-templates` **MUST** list the defaults and document the variables of each event type, and `POST /api/v1/notification-templates/preview` **MUST** render a template against a synthetic event without reading stored data. Webhook and script payloads remain the envelope (PLT-075, PLT-082, PLT-085). _Source: OPN-136; D26._
+
+**PLT-155** (MUST) _Placed with the notification rules; numerically it follows PLT-154._ The email target **MUST** send through SMTP with implicit TLS or STARTTLS, verifying the server certificate. Plaintext **MUST** be refused unless the admin explicitly chooses it for `localhost` or a loopback address, and the dialled address **MUST** be checked to be loopback. A STARTTLS target **MUST** fail without sending credentials or mail when the server does not offer STARTTLS. Authentication (PLAIN or LOGIN) is optional and **MUST** only run over TLS or loopback. The SMTP username and password **MUST** be write-only, **MUST NOT** be logged or returned, and **MUST** be removed by backup sanitisation. Settings are From, 1–20 To addresses and an optional Reply-To. A 4xx reply, a connection failure or a TLS failure **MUST** be retried under the target backoff (PLT-078); a 5xx reply or an authentication failure fails the delivery. SMTP reply text **MUST NOT** be stored. Messages carry `X-Bonnyread-Event`, `X-Bonnyread-Delivery`, `Auto-Submitted: auto-generated`, a `Message-ID` derived from the delivery id and, for a test send (PLT-080), `X-Bonnyread-Test: true`. _Source: OPN-136; D26; PLT-079._
 
 ### 9. Webhooks and custom scripts
 
@@ -532,7 +536,8 @@ health_issue           id PK, check_id, subject_key, node_id NULL (cluster scope
   unique (check_id, subject_key, node_id) where resolved_at IS NULL (partial index on both dialects)
 
 notification_target        id PK, owner_user_id NULL (system), impl, name, settings JSON (secret fields flagged),
-                           enabled, template_overrides JSON, failures int, disabled_until NULL, last_error
+                           enabled, template_overrides JSON (`templates`), email JSON NULL, smtp_username (secret),
+                           smtp_password (secret), failures int, disabled_until NULL, last_error
 notification_subscription  id PK, target_id → target (CASCADE), event_pattern, filter JSON
 notification_delivery      id PK, target_id → target (CASCADE), event_id, attempt, status, http_status NULL,
                            error, output text (≤ 64 KB), sent_at

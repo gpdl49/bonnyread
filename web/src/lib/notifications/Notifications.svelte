@@ -1,7 +1,7 @@
 <script lang="ts">
   import { base } from '$app/paths';
   import { onMount } from 'svelte';
-  import { createAPI, describe, read, readPages, request, type Schema } from '$lib/api';
+  import { APIError, createAPI, describe, read, readPages, request, type Schema } from '$lib/api';
   import { can } from '$lib/security/permissions';
 
   let { principal }: { principal: Schema['Principal'] | undefined } = $props();
@@ -10,7 +10,9 @@
     assignment.role === 'owner' && assignment.adult && assignment.kinds.length === 0 &&
     assignment.libraryGroupIds.length === 0 && assignment.ownership === null
   ) ?? false);
-  const labels = { webhook: 'Webhook', script: 'Custom script', alertmanager: 'Alertmanager' };
+  const labels = { webhook: 'Webhook', email: 'Email', script: 'Custom script', alertmanager: 'Alertmanager' };
+  const securityLabels = { starttls: 'STARTTLS', implicit_tls: 'Implicit TLS', none: 'Plaintext (localhost only)' };
+  const defaultPorts = { starttls: 587, implicit_tls: 465, none: 25 };
   const severities = ['info', 'warning', 'error'] as const;
   const failureLabels: Record<string, string> = {
     receiver_rejected: 'The receiver rejected the delivery.',
@@ -22,7 +24,17 @@
     script_unavailable: 'The script executable is unavailable.',
     script_failed: 'The script exited unsuccessfully.',
     script_timed_out: 'The script exceeded its time limit.',
-    target_url_invalid: 'The receiver URL is invalid.'
+    target_url_invalid: 'The receiver URL is invalid.',
+    smtp_unreachable: 'The SMTP server could not be reached.',
+    smtp_tls_failed: 'The TLS connection to the SMTP server failed.',
+    smtp_starttls_unavailable: 'The SMTP server does not offer STARTTLS.',
+    smtp_plaintext_refused: 'Plaintext SMTP is allowed only to localhost.',
+    smtp_auth_unsupported: 'The SMTP server offers no supported sign-in method.',
+    smtp_auth_failed: 'The SMTP server rejected the username or password.',
+    smtp_temporary_failure: 'The SMTP server asked to try again later.',
+    smtp_rejected: 'The SMTP server rejected the message.',
+    template_render_failed: 'A message template could not be rendered.',
+    email_settings_invalid: 'The email settings are invalid.'
   };
   const path = '/api/v1/notification-targets/{targetId}' as const;
   const deliveriesPath = '/api/v1/notification-targets/{targetId}/deliveries' as const;
@@ -30,6 +42,10 @@
   type Filter = NonNullable<Schema['NotificationSubscription']['filter']>;
   type SubscriptionDraft = {
     key: string; pattern: string; kinds: string; tags: string; slots: string; severity: string; ownOnly: boolean;
+  };
+  type TemplateDraft = {
+    key: string; eventType: string; subject: string; text: string; html: string;
+    preview?: Schema['NotificationTemplatePreview']; errors: string[];
   };
 
   let targets = $state<Schema['NotificationTarget'][]>([]);
@@ -56,12 +72,27 @@
   let timeout = $state(60);
   let severity = $state<Schema['NotificationSeverity']>('warning');
   let subscriptions = $state<SubscriptionDraft[]>([]);
+  let templateCatalog = $state<Schema['NotificationTemplateDefault'][]>([]);
+  let templates = $state<TemplateDraft[]>([]);
+  let emailHost = $state('');
+  let emailPort = $state<number | undefined>();
+  let emailSecurity = $state<Schema['NotificationEmailSecurity']>('starttls');
+  let emailUsername = $state('');
+  let emailPassword = $state('');
+  let clearUsername = $state(false);
+  let clearPassword = $state(false);
+  let emailFrom = $state('');
+  let emailTo = $state('');
+  let emailReplyTo = $state('');
   const showEditor = $derived(editing && (driver !== 'script' || scriptOwner));
 
   onMount(() => {
     void run(async () => {
-      const [events] = await Promise.all([read(api.GET('/api/v1/notification-event-types')), refresh()]);
+      const [events, defaults] = await Promise.all([
+        read(api.GET('/api/v1/notification-event-types')), read(api.GET('/api/v1/notification-templates')), refresh()
+      ]);
       catalog = events.items;
+      templateCatalog = defaults.items;
     });
   });
 
@@ -104,11 +135,64 @@
     timeout = target?.scriptTimeoutSeconds ?? 60;
     severity = target?.minimumSeverity ?? 'warning';
     subscriptions = target?.subscriptions.map(subscription) ?? [];
+    emailHost = target?.email?.host ?? '';
+    emailPort = target?.email?.port;
+    emailSecurity = target?.email?.security ?? 'starttls';
+    emailUsername = '';
+    emailPassword = '';
+    clearUsername = false;
+    clearPassword = false;
+    emailFrom = target?.email?.from ?? '';
+    emailTo = target?.email?.to.join('\n') ?? '';
+    emailReplyTo = target?.email?.replyTo ?? '';
+    templates = target?.templates?.map((value) => templateDraft(value)) ?? [];
     editing = true;
+  }
+
+  function templateDraft(value?: Schema['NotificationTemplate']): TemplateDraft {
+    const used = new Set(templates.map((draft) => draft.eventType));
+    const fallback = templateCatalog.find((item) => !used.has(item.eventType))?.template;
+    const source = value ?? fallback;
+    return {
+      key: crypto.randomUUID(), eventType: source?.eventType ?? '', subject: source?.subject ?? '',
+      text: source?.text ?? '', html: source?.html ?? '', errors: []
+    };
+  }
+
+  function loadDefault(draft: TemplateDraft) {
+    const item = templateCatalog.find((entry) => entry.eventType === draft.eventType);
+    if (!item) return;
+    draft.subject = item.template.subject;
+    draft.text = item.template.text;
+    draft.html = item.template.html ?? '';
+    draft.preview = undefined;
+    draft.errors = [];
+  }
+
+  function templateBody(draft: TemplateDraft): Schema['NotificationTemplate'] {
+    return { eventType: draft.eventType, subject: draft.subject, text: draft.text, ...(draft.html.trim() ? { html: draft.html } : {}) };
+  }
+
+  function templateErrors(cause: unknown) {
+    return cause instanceof APIError && cause.problem?.code === 'template_invalid'
+      ? (cause.problem.errors ?? []).map((item) => item.message)
+      : [describe(cause)];
+  }
+
+  async function previewTemplate(draft: TemplateDraft) {
+    draft.errors = [];
+    draft.preview = undefined;
+    try {
+      draft.preview = await read(api.POST('/api/v1/notification-templates/preview', { body: templateBody(draft) }));
+    } catch (cause) {
+      draft.errors = templateErrors(cause);
+    }
   }
 
   function closeEditor() {
     secret = '';
+    emailPassword = '';
+    emailUsername = '';
     urls = '';
     argumentsText = '';
     editing = false;
@@ -124,6 +208,18 @@
     if (driver === 'webhook') {
       if (signing === 'shared') body.signingSecret = secret;
       if (signing === 'off') body.signingSecret = null;
+    } else if (driver === 'email') {
+      const email: Schema['NotificationEmailSettings'] = {
+        host: emailHost.trim(), security: emailSecurity, from: emailFrom.trim(), to: split(emailTo.replaceAll(',', '\n'), '\n')
+      };
+      if (emailPort) email.port = emailPort;
+      if (emailReplyTo.trim()) email.replyTo = emailReplyTo.trim();
+      if (clearUsername) email.username = null;
+      else if (emailUsername) email.username = emailUsername;
+      if (clearPassword) email.password = null;
+      else if (emailPassword) email.password = emailPassword;
+      body.email = email;
+      body.templates = templates.map(templateBody);
     } else if (driver === 'script') {
       body.scriptPath = scriptPath;
       body.scriptTimeoutSeconds = timeout;
@@ -147,6 +243,25 @@
 
   async function save() {
     const body = settings();
+    for (const draft of templates) draft.errors = [];
+    try {
+      await persist(body);
+    } catch (cause) {
+      if (cause instanceof APIError && cause.problem?.code === 'template_invalid') {
+        for (const item of cause.problem.errors ?? []) {
+          const index = Number(/^\/templates\/(\d+)\//.exec(item.pointer)?.[1]);
+          const draft = templates[index];
+          if (draft) draft.errors = [...draft.errors, item.message];
+        }
+      }
+      throw cause;
+    }
+    closeEditor();
+    await refresh();
+    notice = 'Notification connection saved.';
+  }
+
+  async function persist(body: Schema['NotificationTargetUpdate']) {
     if (selected) {
       await read(api.PATCH(path, {
         body, headers: { 'Content-Type': 'application/merge-patch+json' },
@@ -158,9 +273,6 @@
         body: { ...body, name, driver, ...(personal && driver !== 'alertmanager' ? { ownerUserId: principal?.user.id } : {}) }
       }));
     }
-    closeEditor();
-    await refresh();
-    notice = 'Notification connection saved.';
   }
 
   async function remove(target: Schema['NotificationTarget']) {
@@ -235,6 +347,84 @@
         {#if signing === 'generated'}
           <small>To verify signatures on the receiver, enter the same shared secret in both systems.</small>
         {/if}
+      {:else if driver === 'email'}
+        <div class="fields">
+          <label>SMTP host <input bind:value={emailHost} required maxlength="253" placeholder="smtp.example.com" autocomplete="off" /></label>
+          <label>Connection security
+            <select bind:value={emailSecurity}>
+              {#each Object.entries(securityLabels) as [value, label] (value)}<option {value}>{label}</option>{/each}
+            </select>
+          </label>
+          <label>SMTP port <input type="number" bind:value={emailPort} min="1" max="65535" placeholder={String(defaultPorts[emailSecurity])} /></label>
+        </div>
+        {#if emailSecurity === 'none'}
+          <small>Plaintext is accepted only for localhost or a loopback address.</small>
+        {/if}
+        <div class="fields">
+          <label>SMTP username
+            <input bind:value={emailUsername} disabled={clearUsername} autocomplete="off"
+              placeholder={selected?.email?.usernameSet ? 'Leave blank to keep the saved username' : 'Optional'} />
+          </label>
+          <label>SMTP password
+            <input type="password" bind:value={emailPassword} disabled={clearPassword} autocomplete="new-password"
+              placeholder={selected?.email?.passwordSet ? 'Leave blank to keep the saved password' : 'Optional'} />
+          </label>
+        </div>
+        {#if selected?.email?.usernameSet}
+          <label class="check"><input type="checkbox" bind:checked={clearUsername} /> Clear saved username</label>
+        {/if}
+        {#if selected?.email?.passwordSet}
+          <label class="check"><input type="checkbox" bind:checked={clearPassword} /> Clear saved password</label>
+        {/if}
+        <div class="fields">
+          <label>From address <input bind:value={emailFrom} required placeholder="Bonnyread <bonnyread@example.com>" /></label>
+          <label>Reply-To address <input bind:value={emailReplyTo} placeholder="Optional" /></label>
+        </div>
+        <label>To addresses (one per line)
+          <textarea bind:value={emailTo} rows="2" required placeholder="you@example.com"></textarea>
+        </label>
+        <fieldset>
+          <legend>Message templates</legend>
+          <small>Templates use Mustache, for example <code>{'{{data.releaseTitle}}'}</code>. Events without a template here use the default.</small>
+          {#each templates as draft, index (draft.key)}
+            {@const variables = templateCatalog.find((item) => item.eventType === draft.eventType)?.variables ?? []}
+            <div class="subscription">
+              <label>Template event
+                <select bind:value={draft.eventType} onchange={() => loadDefault(draft)}>
+                  {#each templateCatalog as item (item.eventType)}<option value={item.eventType}>{item.eventType}</option>{/each}
+                </select>
+              </label>
+              <label>Subject template <input bind:value={draft.subject} required maxlength="1024" /></label>
+              <label>Plain-text template <textarea bind:value={draft.text} rows="5" required></textarea></label>
+              <label>HTML template <textarea bind:value={draft.html} rows="5" placeholder="Optional. Values are HTML-escaped."></textarea></label>
+              <details>
+                <summary>Template variables</summary>
+                <ul class="variables">
+                  {#each variables as variable (variable.name)}
+                    <li><code>{variable.name}</code> <span class="subtle">{variable.type}</span> {variable.description}</li>
+                  {/each}
+                </ul>
+              </details>
+              {#each draft.errors as message (message)}<p class="alert">{message}</p>{/each}
+              <div class="actions">
+                <button type="button" class="button secondary" onclick={() => void previewTemplate(draft)}>Preview template</button>
+                <button type="button" class="button secondary" onclick={() => loadDefault(draft)}>Reset to default</button>
+                <button type="button" class="button secondary" onclick={() => templates.splice(index, 1)}>Remove template</button>
+              </div>
+              {#if draft.preview}
+                <div class="preview" aria-label="Template preview" role="group">
+                  <p><strong>Subject:</strong> {draft.preview.subject}</p>
+                  <pre>{draft.preview.text}</pre>
+                  {#if draft.preview.html}
+                    <iframe title="HTML preview" sandbox="" srcdoc={draft.preview.html}></iframe>
+                  {/if}
+                </div>
+              {/if}
+            </div>
+          {/each}
+          <button type="button" class="button secondary" onclick={() => templates.push(templateDraft())}
+            disabled={templates.length >= Math.min(20, templateCatalog.length)}>Add template</button>
+        </fieldset>
       {:else if driver === 'alertmanager'}
         <label>Alertmanager URLs (one per line)
           <textarea bind:value={urls} rows="3" required={!selected?.urlsSet}
@@ -391,4 +581,7 @@
   .delivery { display: grid; gap: .25rem; }
   .delivery time { font-size: .875rem; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .variables { margin: .5rem 0; padding-left: 1rem; display: grid; gap: .25rem; }
+  .preview { display: grid; gap: .5rem; }
+  .preview iframe { width: 100%; min-height: 12rem; border: 1px solid currentColor; background: #fff; }
 </style>

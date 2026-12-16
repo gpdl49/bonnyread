@@ -21,6 +21,8 @@ type NotificationBackend interface {
 	DeleteNotificationTarget(context.Context, string, string) error
 	ListNotificationDeliveries(context.Context, string, gen.ListNotificationDeliveriesParams) (gen.NotificationDeliveryList, error)
 	TestNotificationTarget(context.Context, string, NotificationPost) (gen.NotificationDelivery, bool, error)
+	ListNotificationTemplates(context.Context) (gen.NotificationTemplateCatalog, error)
+	PreviewNotificationTemplate(context.Context, gen.NotificationTemplate) (gen.NotificationTemplatePreview, error)
 }
 
 func (s *server) notificationBackend() (NotificationBackend, error) {
@@ -132,6 +134,24 @@ func (s *server) TestNotificationTarget(ctx context.Context, req gen.TestNotific
 	}
 	body, replayed, err := backend.TestNotificationTarget(ctx, req.TargetId.String(), notificationPost(ctx, req.Params.IdempotencyKey))
 	return gen.TestNotificationTarget200JSONResponse{Body: body, Headers: gen.TestNotificationTarget200ResponseHeaders{IdempotentReplayed: &replayed}}, err
+}
+
+func (s *server) ListNotificationTemplates(ctx context.Context, _ gen.ListNotificationTemplatesRequestObject) (gen.ListNotificationTemplatesResponseObject, error) {
+	backend, err := s.notificationBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ListNotificationTemplates(ctx)
+	return gen.ListNotificationTemplates200JSONResponse(body), err
+}
+
+func (s *server) PreviewNotificationTemplate(ctx context.Context, req gen.PreviewNotificationTemplateRequestObject) (gen.PreviewNotificationTemplateResponseObject, error) {
+	backend, err := s.notificationBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.PreviewNotificationTemplate(ctx, *req.Body)
+	return gen.PreviewNotificationTemplate200JSONResponse(body), err
 }
 
 type NotificationPrecondition struct{ ETag string }

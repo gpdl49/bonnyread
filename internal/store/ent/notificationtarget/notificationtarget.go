@@ -44,6 +44,14 @@ const (
 	FieldLastError = "last_error"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldEmail holds the string denoting the email field in the database.
+	FieldEmail = "email"
+	// FieldSMTPUsername holds the string denoting the smtp_username field in the database.
+	FieldSMTPUsername = "smtp_username"
+	// FieldSMTPPassword holds the string denoting the smtp_password field in the database.
+	FieldSMTPPassword = "smtp_password"
+	// FieldTemplates holds the string denoting the templates field in the database.
+	FieldTemplates = "templates"
 	// EdgeSubscriptions holds the string denoting the subscriptions edge name in mutations.
 	EdgeSubscriptions = "subscriptions"
 	// EdgeDeliveries holds the string denoting the deliveries edge name in mutations.
@@ -84,6 +92,10 @@ var Columns = []string{
 	FieldDisabledUntil,
 	FieldLastError,
 	FieldVersion,
+	FieldEmail,
+	FieldSMTPUsername,
+	FieldSMTPPassword,
+	FieldTemplates,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -115,6 +127,10 @@ var (
 	DefaultLastError string
 	// DefaultVersion holds the default value on creation for the "version" field.
 	DefaultVersion int
+	// DefaultSMTPUsername holds the default value on creation for the "smtp_username" field.
+	DefaultSMTPUsername string
+	// DefaultSMTPPassword holds the default value on creation for the "smtp_password" field.
+	DefaultSMTPPassword string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -127,6 +143,7 @@ const (
 	ImplWebhook      Impl = "webhook"
 	ImplScript       Impl = "script"
 	ImplAlertmanager Impl = "alertmanager"
+	ImplEmail        Impl = "email"
 )
 
 func (i Impl) String() string {
@@ -136,7 +153,7 @@ func (i Impl) String() string {
 // ImplValidator is a validator for the "impl" field enum values. It is called by the builders before save.
 func ImplValidator(i Impl) error {
 	switch i {
-	case ImplWebhook, ImplScript, ImplAlertmanager:
+	case ImplWebhook, ImplScript, ImplAlertmanager, ImplEmail:
 		return nil
 	default:
 		return fmt.Errorf("notificationtarget: invalid enum value for impl field: %q", i)
@@ -241,6 +258,16 @@ func ByLastError(opts ...sql.OrderTermOption) OrderOption {
 // ByVersion orders the results by the version field.
 func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// BySMTPUsername orders the results by the smtp_username field.
+func BySMTPUsername(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSMTPUsername, opts...).ToFunc()
+}
+
+// BySMTPPassword orders the results by the smtp_password field.
+func BySMTPPassword(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSMTPPassword, opts...).ToFunc()
 }
 
 // BySubscriptionsCount orders the results by subscriptions count.

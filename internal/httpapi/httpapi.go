@@ -294,6 +294,9 @@ func escapePointer(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
 }
 
+// FieldError is one entry of a problem's errors list.
+type FieldError = fieldError
+
 type fieldError = struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
@@ -313,7 +316,11 @@ func writeError(w http.ResponseWriter, ctx context.Context, err error) {
 	}
 	var problem *Problem
 	if errors.As(err, &problem) && problem != nil && problem.Status >= 400 && problem.Status <= 599 && gen.ProblemCode(problem.Code).Valid() {
-		writeProblem(w, ctx, *problem, nil)
+		var fields *[]fieldError
+		if len(problem.Errors) > 0 {
+			fields = &problem.Errors
+		}
+		writeProblem(w, ctx, *problem, fields)
 		return
 	}
 	writeProblem(w, ctx, Problem{Status: 500, Code: "internal_error", Detail: "The request could not be completed."}, nil)

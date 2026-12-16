@@ -120,6 +120,16 @@ func Version(v int) predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldEQ(FieldVersion, v))
 }
 
+// SMTPUsername applies equality check predicate on the "smtp_username" field. It's identical to SMTPUsernameEQ.
+func SMTPUsername(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldSMTPUsername, v))
+}
+
+// SMTPPassword applies equality check predicate on the "smtp_password" field. It's identical to SMTPPasswordEQ.
+func SMTPPassword(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldSMTPPassword, v))
+}
+
 // NameEQ applies the EQ predicate on the "name" field.
 func NameEQ(v string) predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldEQ(FieldName, v))
@@ -738,6 +748,156 @@ func VersionLT(v int) predicate.NotificationTarget {
 // VersionLTE applies the LTE predicate on the "version" field.
 func VersionLTE(v int) predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldLTE(FieldVersion, v))
+}
+
+// EmailIsNil applies the IsNil predicate on the "email" field.
+func EmailIsNil() predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIsNull(FieldEmail))
+}
+
+// EmailNotNil applies the NotNil predicate on the "email" field.
+func EmailNotNil() predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotNull(FieldEmail))
+}
+
+// SMTPUsernameEQ applies the EQ predicate on the "smtp_username" field.
+func SMTPUsernameEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameNEQ applies the NEQ predicate on the "smtp_username" field.
+func SMTPUsernameNEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNEQ(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameIn applies the In predicate on the "smtp_username" field.
+func SMTPUsernameIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIn(FieldSMTPUsername, vs...))
+}
+
+// SMTPUsernameNotIn applies the NotIn predicate on the "smtp_username" field.
+func SMTPUsernameNotIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotIn(FieldSMTPUsername, vs...))
+}
+
+// SMTPUsernameGT applies the GT predicate on the "smtp_username" field.
+func SMTPUsernameGT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGT(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameGTE applies the GTE predicate on the "smtp_username" field.
+func SMTPUsernameGTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGTE(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameLT applies the LT predicate on the "smtp_username" field.
+func SMTPUsernameLT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLT(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameLTE applies the LTE predicate on the "smtp_username" field.
+func SMTPUsernameLTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLTE(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameContains applies the Contains predicate on the "smtp_username" field.
+func SMTPUsernameContains(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContains(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameHasPrefix applies the HasPrefix predicate on the "smtp_username" field.
+func SMTPUsernameHasPrefix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasPrefix(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameHasSuffix applies the HasSuffix predicate on the "smtp_username" field.
+func SMTPUsernameHasSuffix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasSuffix(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameEqualFold applies the EqualFold predicate on the "smtp_username" field.
+func SMTPUsernameEqualFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEqualFold(FieldSMTPUsername, v))
+}
+
+// SMTPUsernameContainsFold applies the ContainsFold predicate on the "smtp_username" field.
+func SMTPUsernameContainsFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContainsFold(FieldSMTPUsername, v))
+}
+
+// SMTPPasswordEQ applies the EQ predicate on the "smtp_password" field.
+func SMTPPasswordEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordNEQ applies the NEQ predicate on the "smtp_password" field.
+func SMTPPasswordNEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNEQ(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordIn applies the In predicate on the "smtp_password" field.
+func SMTPPasswordIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIn(FieldSMTPPassword, vs...))
+}
+
+// SMTPPasswordNotIn applies the NotIn predicate on the "smtp_password" field.
+func SMTPPasswordNotIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotIn(FieldSMTPPassword, vs...))
+}
+
+// SMTPPasswordGT applies the GT predicate on the "smtp_password" field.
+func SMTPPasswordGT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGT(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordGTE applies the GTE predicate on the "smtp_password" field.
+func SMTPPasswordGTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGTE(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordLT applies the LT predicate on the "smtp_password" field.
+func SMTPPasswordLT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLT(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordLTE applies the LTE predicate on the "smtp_password" field.
+func SMTPPasswordLTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLTE(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordContains applies the Contains predicate on the "smtp_password" field.
+func SMTPPasswordContains(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContains(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordHasPrefix applies the HasPrefix predicate on the "smtp_password" field.
+func SMTPPasswordHasPrefix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasPrefix(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordHasSuffix applies the HasSuffix predicate on the "smtp_password" field.
+func SMTPPasswordHasSuffix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasSuffix(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordEqualFold applies the EqualFold predicate on the "smtp_password" field.
+func SMTPPasswordEqualFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEqualFold(FieldSMTPPassword, v))
+}
+
+// SMTPPasswordContainsFold applies the ContainsFold predicate on the "smtp_password" field.
+func SMTPPasswordContainsFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContainsFold(FieldSMTPPassword, v))
+}
+
+// TemplatesIsNil applies the IsNil predicate on the "templates" field.
+func TemplatesIsNil() predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIsNull(FieldTemplates))
+}
+
+// TemplatesNotNil applies the NotNil predicate on the "templates" field.
+func TemplatesNotNil() predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotNull(FieldTemplates))
 }
 
 // HasSubscriptions applies the HasEdge predicate on the "subscriptions" edge.

@@ -19,7 +19,7 @@ func (NotificationTarget) Fields() []ent.Field {
 		field.String("id").NotEmpty().Immutable(),
 		field.String("name").NotEmpty(),
 		field.String("proxy_id").Optional().Nillable(),
-		field.Enum("impl").Values("webhook", "script", "alertmanager").Immutable(),
+		field.Enum("impl").Values("webhook", "script", "alertmanager", "email").Immutable(),
 		field.String("owner_user_id").Default("").Immutable(),
 		field.Bool("enabled").Default(true),
 		field.JSON("urls", []string{}).Sensitive(),
@@ -32,6 +32,12 @@ func (NotificationTarget) Fields() []ent.Field {
 		field.Time("disabled_until").Optional().Nillable(),
 		field.String("last_error").Default(""),
 		field.Int("version").Default(1),
+		// Email targets only. SMTP credentials are write-only and sanitised.
+		field.JSON("email", contract.Email{}).Optional(),
+		field.String("smtp_username").Sensitive().Default(""),
+		field.String("smtp_password").Sensitive().Default(""),
+		// Per-event Mustache overrides of the default templates (OPN-136).
+		field.JSON("templates", []contract.Template{}).Optional(),
 	}
 }
 

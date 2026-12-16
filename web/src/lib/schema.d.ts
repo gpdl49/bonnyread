@@ -1837,6 +1837,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notification-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List default notification templates and their variables
+         * @description Templates are logic-less Mustache. Each event type documents the variables its template context holds.
+         */
+        get: operations["listNotificationTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-templates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render a template against a synthetic event
+         * @description Validates the template as a save would, then renders it against a synthetic event of its type.
+         *     No stored data is read. An invalid template returns 422 with code template_invalid and one entry per problem in errors.
+         */
+        post: operations["previewNotificationTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     notificationEvent: {
@@ -2410,7 +2451,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -3247,7 +3288,7 @@ export interface components {
             ownOnly?: boolean;
         };
         /** @enum {string} */
-        NotificationDriver: "webhook" | "script" | "alertmanager";
+        NotificationDriver: "webhook" | "script" | "alertmanager" | "email";
         NotificationTargetCreate: {
             name: string;
             driver: components["schemas"]["NotificationDriver"];
@@ -3267,6 +3308,9 @@ export interface components {
             scriptTimeoutSeconds?: number;
             minimumSeverity?: components["schemas"]["NotificationSeverity"];
             subscriptions?: components["schemas"]["NotificationSubscription"][];
+            email?: components["schemas"]["NotificationEmailSettings"];
+            /** @description Email only. Per-event overrides of the default templates; at most one per event type. */
+            templates?: components["schemas"]["NotificationTemplate"][];
         };
         NotificationTargetUpdate: {
             name?: string;
@@ -3279,6 +3323,9 @@ export interface components {
             scriptTimeoutSeconds?: number;
             minimumSeverity?: components["schemas"]["NotificationSeverity"];
             subscriptions?: components["schemas"]["NotificationSubscription"][];
+            email?: components["schemas"]["NotificationEmailSettings"];
+            /** @description Email only. Replaces all per-event overrides of the default templates; at most one per event type. */
+            templates?: components["schemas"]["NotificationTemplate"][];
         };
         NotificationTarget: {
             /** Format: uuid */
@@ -3300,6 +3347,69 @@ export interface components {
             disabledUntil?: string;
             lastError?: string;
             subscriptions: components["schemas"]["NotificationSubscription"][];
+            email?: components["schemas"]["NotificationEmail"];
+            templates?: components["schemas"]["NotificationTemplate"][];
+        };
+        /**
+         * @description none (plaintext) is accepted only for localhost or a loopback address.
+         * @enum {string}
+         */
+        NotificationEmailSecurity: "implicit_tls" | "starttls" | "none";
+        NotificationEmailSettings: {
+            /** @description SMTP server host name or IP address. */
+            host: string;
+            /** @description Defaults to 465 for implicit TLS, 587 for STARTTLS and 25 for plaintext. */
+            port?: number;
+            security: components["schemas"]["NotificationEmailSecurity"];
+            /** @description On update, omit to keep the saved username or send null to clear it. */
+            username?: string | null;
+            /** @description On update, omit to keep the saved password or send null to clear it. */
+            password?: string | null;
+            /** @description An RFC 5322 address, optionally with a display name. */
+            from: string;
+            to: string[];
+            replyTo?: string;
+        };
+        NotificationEmail: {
+            host: string;
+            port: number;
+            security: components["schemas"]["NotificationEmailSecurity"];
+            from: string;
+            to: string[];
+            replyTo?: string;
+            usernameSet: boolean;
+            passwordSet: boolean;
+        };
+        /** @description A logic-less Mustache template. HTML bodies receive HTML-escaped values; partials are not supported. */
+        NotificationTemplate: {
+            eventType: string;
+            subject: string;
+            /** @description Plain-text body. Values are inserted unescaped. */
+            text: string;
+            /** @description Optional HTML body. Every value is HTML-escaped. */
+            html?: string;
+        };
+        NotificationTemplateVariable: {
+            /** @description Dotted path from the root; list item fields are written as list[].field and are used inside a section over the list. */
+            name: string;
+            /** @enum {string} */
+            type: "string" | "number" | "boolean" | "object" | "list";
+            description: string;
+        };
+        NotificationTemplateDefault: {
+            eventType: string;
+            description: string;
+            variables: components["schemas"]["NotificationTemplateVariable"][];
+            template: components["schemas"]["NotificationTemplate"];
+        };
+        NotificationTemplateCatalog: {
+            items: components["schemas"]["NotificationTemplateDefault"][];
+        };
+        NotificationTemplatePreview: {
+            eventType: string;
+            subject: string;
+            text: string;
+            html?: string;
         };
         NotificationTargetList: {
             items: components["schemas"]["NotificationTarget"][];
@@ -6689,6 +6799,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationDeliveryList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNotificationTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One default template per event type, including notification.test. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateCatalog"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationTemplate"];
+            };
+        };
+        responses: {
+            /** @description The rendered subject and bodies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplatePreview"];
                 };
             };
             default: components["responses"]["Problem"];

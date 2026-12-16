@@ -146,3 +146,30 @@ func (f Filter) Matches(s Source, owner string) bool {
 		SeverityRank(s.Severity) >= SeverityRank(f.MinSeverity) &&
 		(!f.OwnOnly || (owner != "" && owner == s.OwnerID))
 }
+
+// Email holds the non-secret SMTP settings of an email target. The SMTP
+// username and password are separate write-only columns.
+type Email struct {
+	Host     string   `json:"host"`
+	Port     int      `json:"port"`
+	Security string   `json:"security"`
+	From     string   `json:"from"`
+	To       []string `json:"to"`
+	ReplyTo  string   `json:"replyTo,omitempty"`
+}
+
+// SMTP connection security. Plaintext is accepted only for a loopback host.
+const (
+	SecurityImplicitTLS = "implicit_tls"
+	SecuritySTARTTLS    = "starttls"
+	SecurityNone        = "none"
+)
+
+// Template is a logic-less Mustache template for one event type. An empty
+// HTML body sends a plain-text message only.
+type Template struct {
+	EventType string `json:"eventType"`
+	Subject   string `json:"subject"`
+	Text      string `json:"text"`
+	HTML      string `json:"html,omitempty"`
+}
