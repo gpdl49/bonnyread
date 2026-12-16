@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/telemetry"
 	"github.com/gpdl49/bonnyread/web"
 )
 
@@ -43,6 +44,18 @@ func run(ctx context.Context, args []string) error {
 		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
+
+	shutdownTracing, err := telemetry.Configure(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if shutdownTracing(shutdown) != nil {
+			slog.Warn("Could not flush OpenTelemetry traces")
+		}
+	}()
 
 	publicOrigin := environment("BONNYREAD_PUBLIC_ORIGIN", "http://127.0.0.1:7979")
 	listen := environment("BONNYREAD_LISTEN", "127.0.0.1:7979")

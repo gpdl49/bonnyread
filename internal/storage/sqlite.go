@@ -4,6 +4,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"net/url"
@@ -11,7 +12,9 @@ import (
 	"path/filepath"
 
 	"golang.org/x/sys/unix"
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+
+	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
 
 const DatabaseName = "bonnyread.sqlite3"
@@ -38,7 +41,16 @@ func Open(ctx context.Context, directory string) (*SQLite, error) {
 	}
 	path := filepath.Join(directory, DatabaseName)
 	state := &SQLite{lock: lock}
-	state.DB, err = sql.Open("sqlite", databaseURL(path))
+	dsn := databaseURL(path)
+	if telemetry.Enabled() {
+		var connector driver.Connector
+		connector, err = sqlite.NewConnector(dsn)
+		if err == nil {
+			state.DB = sql.OpenDB(telemetry.SQLiteConnector(connector))
+		}
+	} else {
+		state.DB, err = sql.Open("sqlite", dsn)
+	}
 	if err != nil {
 		_ = state.Close()
 		return nil, fmt.Errorf("open SQLite: %w", err)

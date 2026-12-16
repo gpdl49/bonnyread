@@ -18,9 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/trace"
+	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
 
 const DefaultUserAgent = "bonnyread/0.2.0 (+https://github.com/gpdl49/bonnyread)"
@@ -43,8 +41,7 @@ const (
 
 type Policy struct {
 	Purpose string
-	// Host is the bounded, configured metric label. Paths and query
-	// parameters from actual requests are never sent to telemetry.
+	// Host is the bounded, configured metric label.
 	Host                     string
 	UseConfiguredRequestHost bool
 	Timeout                  time.Duration
@@ -61,17 +58,30 @@ type Policy struct {
 	SPKIPin                  *[sha256.Size]byte
 	Logger                   *slog.Logger
 	Metrics                  *Metrics
+	// TracePropagationOrigin opts one HTTP(S) origin into W3C traceparent.
+	// An empty origin disables propagation.
+	TracePropagationOrigin string
 	// BeforeRequest reserves a caller-owned rate slot when required.
 	BeforeRequest func(context.Context) error
 }
 
 type Client struct {
-	policy    Policy
-	client    *http.Client
-	transport *http.Transport
+	policy      Policy
+	client      *http.Client
+	transport   *http.Transport
+	traceOrigin *url.URL
 }
 
 func New(policy Policy) (*Client, error) {
+	var traceOrigin *url.URL
+	if policy.TracePropagationOrigin != "" {
+		var err error
+		traceOrigin, err = url.Parse(policy.TracePropagationOrigin)
+		if err != nil || !validTarget(traceOrigin) || (traceOrigin.Path != "" && traceOrigin.Path != "/") ||
+			traceOrigin.ForceQuery || traceOrigin.RawQuery != "" || traceOrigin.Fragment != "" {
+			return nil, errors.New("trace propagation requires an HTTP(S) origin")
+		}
+	}
 	if policy.Timeout <= 0 {
 		policy.Timeout = 10 * time.Second
 	}
@@ -140,7 +150,7 @@ func New(policy Policy) (*Client, error) {
 		req.Header.Del("Referer")
 		return nil
 	}
-	return &Client{policy: policy, client: h, transport: t}, nil
+	return &Client{policy: policy, client: h, transport: t, traceOrigin: traceOrigin}, nil
 }
 
 func (c *Client) CloseIdleConnections() { c.transport.CloseIdleConnections() }
@@ -159,6 +169,12 @@ func (c *Client) Do(request *http.Request) (*http.Response, error) {
 	}
 	ctx, cancel := context.WithTimeout(request.Context(), c.policy.Timeout)
 	req := request.Clone(ctx)
+	for name := range req.Header {
+		switch http.CanonicalHeaderKey(name) {
+		case "Traceparent", "Tracestate", "Baggage":
+			delete(req.Header, name)
+		}
+	}
 	host := c.policy.Host
 	if c.policy.UseConfiguredRequestHost {
 		host = req.URL.Hostname()
@@ -179,12 +195,14 @@ func (c *Client) Do(request *http.Request) (*http.Response, error) {
 			}
 		}
 		start := time.Now()
-		spanCtx, span := otel.Tracer("bonnyread/httpx").Start(ctx, "outbound HTTP", trace.WithSpanKind(trace.SpanKindClient),
-			trace.WithAttributes(attribute.String("server.address", host), attribute.String("bonnyread.target_type", c.policy.Purpose)))
-		resp, err := c.client.Do(req.WithContext(spanCtx))
+		var resp *http.Response
+		var err error
+		if telemetry.Enabled() {
+			resp, err = c.traceAttempt(req)
+		} else {
+			resp, err = c.client.Do(req)
+		}
 		status, retry := classify(resp, err)
-		span.SetAttributes(attribute.String("bonnyread.status_class", status))
-		span.End()
 		elapsed := time.Since(start)
 		c.policy.Metrics.observe(c.policy.Purpose, host, status, elapsed)
 		c.policy.Logger.DebugContext(ctx, "outbound HTTP", "purpose", c.policy.Purpose,
