@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -57,8 +58,15 @@ func runDatabaseCommand(ctx context.Context, args, adoptionRoots []string, out i
 	if len(args) == 0 || (args[0] != "export" && args[0] != "import") {
 		return errors.New(dbBackupUsage)
 	}
+	database, err := databaseConfig()
+	if err != nil {
+		return err
+	}
+	if database.IsPostgres() && args[0] == "import" {
+		return store.ErrExternalBackup
+	}
 	stateDir := stateDirectory()
-	if backup.RestorePending(stateDir) {
+	if !database.IsPostgres() && backup.RestorePending(stateDir) {
 		return backup.ErrRestorePending
 	}
 	passphrase, err := backupPassphrase()
@@ -85,19 +93,32 @@ func runDatabaseCommand(ctx context.Context, args, adoptionRoots []string, out i
 		if err := adoption.CheckWrite(ctx, destination); err != nil {
 			return err
 		}
-		if _, err := os.Stat(filepath.Join(stateDir, storage.DatabaseName)); err != nil {
-			return fmt.Errorf("open catalog for export: %w", err)
+		var db *sql.DB
+		engine := backup.DialectSQLite
+		if database.IsPostgres() {
+			engine = backup.DialectPostgres
+			var closeDB func()
+			db, closeDB, err = database.OpenPostgresDB(ctx)
+			if err != nil {
+				return err
+			}
+			defer closeDB()
+		} else {
+			if _, err := os.Stat(filepath.Join(stateDir, storage.DatabaseName)); err != nil {
+				return fmt.Errorf("open catalog for export: %w", err)
+			}
+			state, err := storage.Open(ctx, stateDir)
+			if err != nil {
+				return err
+			}
+			defer state.Close()
+			db = state.DB
 		}
-		state, err := storage.Open(ctx, stateDir)
+		meta.SchemaVersion, err = backup.CurrentSchemaVersion(ctx, db)
 		if err != nil {
 			return err
 		}
-		defer state.Close()
-		meta.SchemaVersion, err = backup.CurrentSchemaVersion(ctx, state.DB)
-		if err != nil {
-			return err
-		}
-		counts, err := backup.ExportLogical(ctx, state.DB, destination, backup.LogicalOptions{Meta: meta, Dialect: backup.DialectSQLite, Sanitised: *sanitised})
+		counts, err := backup.ExportLogical(ctx, db, destination, backup.LogicalOptions{Meta: meta, Dialect: engine, Sanitised: *sanitised})
 		if err != nil {
 			return err
 		}

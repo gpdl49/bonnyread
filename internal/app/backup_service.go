@@ -141,6 +141,9 @@ func (app *App) StageBackup(ctx context.Context, name, passphrase string) error 
 	if err := checkBackupPermission(ctx); err != nil {
 		return err
 	}
+	if app.store.IsPostgres() {
+		return backupProblem(store.ErrExternalBackup)
+	}
 	app.backups.mu.Lock()
 	defer app.backups.mu.Unlock()
 	root, err := os.OpenRoot(app.backups.directory)
@@ -165,6 +168,9 @@ func (app *App) StageBackup(ctx context.Context, name, passphrase string) error 
 }
 
 func backupProblem(err error) error {
+	if errors.Is(err, store.ErrExternalBackup) {
+		return problem(http.StatusConflict, "postgres_external_backup", err.Error())
+	}
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return problem(http.StatusNotFound, "not_found", "Backup archive not found.")
@@ -187,6 +193,9 @@ func backupProblem(err error) error {
 func (app *App) QueueBackupImport(ctx context.Context, source io.Reader, length int64, confirm bool) (int64, error) {
 	if err := checkBackupPermission(ctx); err != nil {
 		return 0, err
+	}
+	if app.store.IsPostgres() {
+		return 0, backupProblem(store.ErrExternalBackup)
 	}
 	if length > app.backups.uploadLimit {
 		return 0, backupUploadTooLarge()

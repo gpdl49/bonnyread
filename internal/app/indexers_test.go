@@ -394,7 +394,7 @@ func TestIndexerBudgetAcrossConnectionsAndRestart(t *testing.T) {
 	}
 	other.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = other.Close() })
-	peer := &App{store: &store.Store{State: &storage.SQLite{DB: other},
+	peer := &App{store: &store.Store{State: &store.State{DB: other},
 		Catalog: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.SQLite, other)))}}
 	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	results := make(chan error, 2)
