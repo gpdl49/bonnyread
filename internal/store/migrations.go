@@ -91,7 +91,11 @@ func catalogMigrationDir(engine string) (*migrate.MemDir, error) {
 // SchemaVersions returns the embedded Atlas catalog migration versions in
 // migration order, without opening or migrating a database.
 func SchemaVersions() ([]string, error) {
-	dir, err := embeddedMigrationDir()
+	return schemaVersions(dialect.SQLite)
+}
+
+func schemaVersions(engine string) ([]string, error) {
+	dir, err := catalogMigrationDir(engine)
 	if err != nil {
 		return nil, err
 	}

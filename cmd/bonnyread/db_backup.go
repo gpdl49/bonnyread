@@ -20,7 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
-const dbBackupUsage = "usage: bonnyread db export [--directory DIR] [--sanitised] | bonnyread db import --archive PATH [--confirm-sanitised]"
+const dbBackupUsage = "usage: bonnyread db export [--directory DIR] [--sanitised] | bonnyread db import --archive PATH [--confirm-sanitised] | db copy --from sqlite:<path> --to postgres:<dsn>"
 
 func backupPassphrase() (string, error) {
 	const variable = "BONNYREAD_BACKUP_PASSPHRASE_FILE"
@@ -55,6 +55,9 @@ func configureBackups(config *app.Config) error {
 }
 
 func runDatabaseCommand(ctx context.Context, args, adoptionRoots []string, out io.Writer) error {
+	if len(args) != 0 && args[0] == "copy" {
+		return runDatabaseCopy(ctx, args[1:], out)
+	}
 	if len(args) == 0 || (args[0] != "export" && args[0] != "import") {
 		return errors.New(dbBackupUsage)
 	}

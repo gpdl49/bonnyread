@@ -84,6 +84,21 @@ func (config DatabaseConfig) OpenPostgresDB(ctx context.Context) (*sql.DB, func(
 	}, nil
 }
 
+// MigratePostgres prepares a catalog without starting the application or
+// creating an Owner. A copy target needs this schema and no installation data.
+func (config DatabaseConfig) MigratePostgres(ctx context.Context) error {
+	if !config.IsPostgres() {
+		return errors.New("PostgreSQL configuration is required")
+	}
+	pool, db, err := openPostgres(ctx, config.dsn)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	defer db.Close()
+	return migratePostgres(ctx, db, pool)
+}
+
 func openPostgres(ctx context.Context, dsn string) (*pgxpool.Pool, *sql.DB, error) {
 	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {

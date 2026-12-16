@@ -35,8 +35,11 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	adoptionRoots := filepath.SplitList(os.Getenv("BONNYREAD_ADOPTION_ROOTS"))
 	if len(args) > 0 {
-		if args[0] == "db" {
+		switch args[0] {
+		case "db":
 			return runDatabaseCommand(ctx, args[1:], adoptionRoots, os.Stderr)
+		case "migrate":
+			return runMigration(ctx, args[1:])
 		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}

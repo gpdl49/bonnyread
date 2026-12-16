@@ -157,6 +157,22 @@ go run ./internal/store/migrationgen -check
 go run ./internal/store/migrationgen -dialect postgres -check
 ```
 
+To test a SQLite-to-PostgreSQL move, stop SQLite and use an empty PostgreSQL
+database with no Bonnyread process attached. Prepare its schema with
+`bonnyread migrate up` and the PostgreSQL DSN configured. Then run the copy.
+
+```fish
+set -lx BONNYREAD_DB_DSN_FILE /path/to/postgres-dsn-file
+bonnyread migrate up
+read -l target_dsn < "$BONNYREAD_DB_DSN_FILE"
+bonnyread db copy --from sqlite:/path/to/bonnyread.sqlite3 --to "$target_dsn"
+```
+
+The command verifies and reports row counts for the catalog and River's job
+and queue tables. It refuses an in-use SQLite source or a target with
+installation data. For an older SQLite schema it upgrades a temporary copy
+before transferring rows.
+
 ### Browser tests
 
 `./scripts/check-web-e2e` runs the Playwright suite in `web/e2e/`. It builds
