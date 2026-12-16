@@ -262,6 +262,17 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	for _, verdict := range discovered.Verdicts {
 		assertTorrentVerdict(t, verdict)
 	}
+	history, err := app.ListReleaseDecisions(ctx, monitored.ID, gen.ListReleaseDecisionsParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := map[gen.ReleaseDecisionSource]int{}
+	for _, decision := range history.Items {
+		sources[decision.Source]++
+	}
+	if sources["search"] != 2 || sources["rss"] != 2 {
+		t.Fatalf("decision history lacks search or RSS evaluations: %v", sources)
+	}
 	if _, err := app.store.Queue.Insert(ctx, indexerAutomaticArgs{}, nil); err != nil {
 		t.Fatal(err)
 	}

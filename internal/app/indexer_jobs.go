@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -266,6 +267,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 	if err != nil {
 		return err
 	}
+	clientSpace := w.app.downloadSpace(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
 		movies, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).All(ctx)
 		if err != nil {
@@ -274,6 +276,9 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		evals := make(map[int]*movieEvaluation, len(movies))
 		for _, movie := range movies {
 			if evals[movie.ID], err = loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.RSS); err != nil {
+				return err
+			}
+			if err := evals[movie.ID].loadSpace(ctx, tx.Catalog, clientSpace); err != nil {
 				return err
 			}
 		}
@@ -289,6 +294,9 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 			verdicts := map[int]model.Release{}
 			for _, movie := range movies {
 				verdicts[movie.ID] = evals[movie.ID].verdict(ctx, row.ReleaseKey, row.IndexerID, release)
+				if err := writeReleaseDecision(ctx, tx, movie, releasedecision.SourceRss, row.IndexerID, verdicts[movie.ID], nil); err != nil {
+					return err
+				}
 			}
 			if err := row.Update().SetVerdicts(verdicts).Exec(ctx); err != nil {
 				return err

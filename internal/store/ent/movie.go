@@ -25,6 +25,8 @@ type Movie struct {
 	Title string `json:"title,omitempty"`
 	// Year holds the value of the "year" field.
 	Year int `json:"year,omitempty"`
+	// RuntimeMinutes holds the value of the "runtime_minutes" field.
+	RuntimeMinutes *int `json:"runtime_minutes,omitempty"`
 	// Slot holds the value of the "slot" field.
 	Slot string `json:"slot,omitempty"`
 	// SlotPath holds the value of the "slot_path" field.
@@ -41,7 +43,7 @@ func (*Movie) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case movie.FieldExternalIds:
 			values[i] = new([]byte)
-		case movie.FieldID, movie.FieldYear:
+		case movie.FieldID, movie.FieldYear, movie.FieldRuntimeMinutes:
 			values[i] = new(sql.NullInt64)
 		case movie.FieldKind, movie.FieldMetadataID, movie.FieldTitle, movie.FieldSlot, movie.FieldSlotPath:
 			values[i] = new(sql.NullString)
@@ -89,6 +91,13 @@ func (_m *Movie) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field year", values[i])
 			} else if value.Valid {
 				_m.Year = int(value.Int64)
+			}
+		case movie.FieldRuntimeMinutes:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field runtime_minutes", values[i])
+			} else if value.Valid {
+				_m.RuntimeMinutes = new(int)
+				*_m.RuntimeMinutes = int(value.Int64)
 			}
 		case movie.FieldSlot:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -157,6 +166,11 @@ func (_m *Movie) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("year=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Year))
+	builder.WriteString(", ")
+	if v := _m.RuntimeMinutes; v != nil {
+		builder.WriteString("runtime_minutes=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("slot=")
 	builder.WriteString(_m.Slot)

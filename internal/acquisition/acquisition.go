@@ -22,10 +22,11 @@ import (
 const maxDocument = 8 << 20
 
 type Movie struct {
-	ID          string   `json:"id"`
-	Title       string   `json:"title"`
-	Year        int      `json:"year"`
-	ExternalIDs []string `json:"externalIds,omitempty"`
+	ID             string   `json:"id"`
+	Title          string   `json:"title"`
+	Year           int      `json:"year"`
+	RuntimeMinutes *int     `json:"runtimeMinutes,omitempty"`
+	ExternalIDs    []string `json:"externalIds,omitempty"`
 }
 
 type Client struct {
@@ -69,6 +70,9 @@ func (client *Client) CatalogMovie(ctx context.Context) (Movie, error) {
 	if err := json.Unmarshal(data, &movie); err != nil || movie.ID == "" || movie.Title == "" || movie.Year < 1880 || movie.Year > 2100 {
 		return Movie{}, errors.New("invalid fixture metadata")
 	}
+	if movie.RuntimeMinutes != nil && *movie.RuntimeMinutes <= 0 {
+		movie.RuntimeMinutes = nil
+	}
 	return movie, nil
 }
 
@@ -87,9 +91,13 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error
 	var feed struct {
 		XMLName xml.Name `xml:"rss"`
 		Items   []struct {
-			ID        string `xml:"guid"`
-			Title     string `xml:"title"`
-			Link      string `xml:"link"`
+			ID         string `xml:"guid"`
+			Title      string `xml:"title"`
+			Link       string `xml:"link"`
+			Attributes []struct {
+				Name  string `xml:"name,attr"`
+				Value string `xml:"value,attr"`
+			} `xml:"attr"`
 			Enclosure struct {
 				URL string `xml:"url,attr"`
 			} `xml:"enclosure"`
@@ -110,6 +118,14 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error
 			link = item.Link
 		}
 		release := Release{Protocol: model.ProtocolUsenet, GUID: item.ID, Key: item.ID, Title: item.Title}
+		for _, attr := range item.Attributes {
+			if strings.EqualFold(attr.Name, "size") {
+				if size, err := strconv.ParseInt(attr.Value, 10, 64); err == nil && size > 0 {
+					release.Size = size
+				}
+				break
+			}
+		}
 		if nzb, err := client.nzbURL(link); err == nil {
 			q := nzb.Query()
 			q.Del("apikey")

@@ -1,0 +1,163 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/fixture"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+func TestGrabSpaceAndDecisionHistory(t *testing.T) {
+	h := openIdentityApp(t, nil)
+	ctx := t.Context()
+	login, err := h.core.Login(ctx, h.config.OwnerName, identityPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal, err := h.core.Authenticate(ctx, httpapi.CredentialSession, login.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := cookieCredential(h.login())
+	ctx = httpapi.WithPrincipal(ctx, principal)
+
+	const settings = "/api/v1/free-space"
+	h.expect(h.send("PUT", settings, `{"minimumFreeBytes":20}`, owner), 200, "")
+	if got := decode[gen.FreeSpaceSettings](t, h.send("GET", settings, "", owner)); got.MinimumFreeBytes != 20 {
+		t.Fatalf("settings %+v", got)
+	}
+
+	movie, err := h.core.store.Catalog.Movie.Create().SetMetadataID("fixture:space").SetTitle(fixture.MovieTitle).
+		SetYear(fixture.MovieYear).SetRuntimeMinutes(120).SetSlot(Slot).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected := model.Release{ID: fixture.AcceptedGUID, Title: fixture.AcceptedTitle, SizeBytes: 100,
+		NZBURL: "http://fixture.invalid/get/synthetic", Protocol: model.ProtocolUsenet, Accepted: true, Matched: true}
+	const search = "synthetic-free-space-search"
+	if err := h.core.store.Catalog.Search.Create().SetID(search).SetMovieID(movie.ID).SetState("succeeded").SetReleases([]model.Release{selected}).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	daemon := &spaceTestDownloader{downloader: h.core.downloader, bytes: 119}
+	h.core.downloader = daemon
+	grab := httpapi.Call{Operation: "grabRelease", SearchID: search, ResultID: selected.ID, IdempotencyKey: "space-test", RequestHash: "synthetic-space-test-hash"}
+	_, err = h.core.Execute(ctx, grab)
+	var p *httpapi.Problem
+	if !errors.As(err, &p) || p.Code != "minimum_free_space" {
+		t.Fatalf("grab error: %v", err)
+	}
+	if count := h.core.store.Catalog.Download.Query().CountX(ctx); count != 0 {
+		t.Fatalf("refused grab reserved %d downloads", count)
+	}
+	daemon.bytes++
+	reply, err := h.core.Execute(ctx, grab)
+	if err != nil || reply.Status != http.StatusAccepted {
+		t.Fatalf("grab at exact capacity: %+v %v", reply, err)
+	}
+	reply, err = h.core.Execute(ctx, grab)
+	if err != nil || !reply.Replayed {
+		t.Fatalf("grab replay: %+v %v", reply, err)
+	}
+
+	route := fmt.Sprintf("/api/v1/items/%d/release-decisions", movie.ID)
+	w := h.send("GET", route+"?limit=1", "", owner)
+	h.expect(w, 200, "")
+	page := decode[gen.ReleaseDecisionPage](t, w)
+	cursor, err := page.NextCursor.Get()
+	if len(page.Items) != 1 || page.Items[0].Verdict != "grabbed" || page.Items[0].DownloadId == nil || err != nil {
+		t.Fatalf("grabbed decision page %+v err=%v", page, err)
+	}
+	w = h.send("GET", route+"?limit=1&cursor="+cursor, "", owner)
+	h.expect(w, 200, "")
+	page = decode[gen.ReleaseDecisionPage](t, w)
+	if len(page.Items) != 1 || page.Items[0].Verdict != "reject" || !slices.Contains(page.Items[0].Codes, "FreeSpace") || !page.NextCursor.IsNull() {
+		t.Fatalf("refused decision page %+v", page)
+	}
+	unauthorized := httpapi.WithPrincipal(t.Context(), httpapi.Principal{})
+	if _, err := h.core.ListReleaseDecisions(unauthorized, strconv.Itoa(movie.ID), gen.ListReleaseDecisionsParams{}); err == nil {
+		t.Fatal("decision list disclosed an item outside the principal's scope")
+	}
+}
+
+func TestQualitySizeSettingsOverHTTP(t *testing.T) {
+	h := openIdentityApp(t, nil)
+	owner := cookieCredential(h.login())
+	const path = "/api/v1/quality-sizes"
+	sizes := decode[gen.QualitySizes](t, h.send("GET", path, "", owner))
+	if len(sizes.Items) == 0 {
+		t.Fatal("default sizes are missing")
+	}
+	h.expect(h.send("PUT", path+"/WEBDL-1080p",
+		`{"minMbPerMinute":5,"preferredMbPerMinute":2,"maxMbPerMinute":10}`, owner), 422, "invalid_quality_size")
+	w := h.send("PUT", path+"/WEBDL-1080p", `{"minMbPerMinute":1.5,"preferredMbPerMinute":6,"maxMbPerMinute":null}`, owner)
+	h.expect(w, 200, "")
+	saved := decode[gen.QualitySize](t, w)
+	if saved.MinMbPerMinute != 1.5 || saved.PreferredMbPerMinute != 6 || !saved.MaxMbPerMinute.IsNull() {
+		t.Fatalf("saved size %+v", saved)
+	}
+	defs, err := movieSizeDefinitions(t.Context(), h.core.store.Catalog)
+	if d := defs["WEBDL-1080p"]; err != nil || d.Max != nil || d.Min != 1.5 || d.Preferred != 6 {
+		t.Fatalf("effective size %+v err=%v", d, err)
+	}
+}
+
+func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
+	app := openIndexerTestApp(t)
+	ctx := t.Context()
+	now := time.Now().UTC().Truncate(time.Second)
+	expires := blocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now.AddDate(0, 0, -30))
+	if expires == nil || !expires.Equal(now) || blocklistExpiration(blocklist.ProtocolTorrent, false, "no_progress", now) != nil ||
+		blocklistExpiration(blocklist.ProtocolUsenet, true, "no_progress", now) != nil ||
+		blocklistExpiration(blocklist.ProtocolTorrent, true, "add_rejected", now) != nil {
+		t.Fatalf("DLD-091 expiry: %v", expires)
+	}
+	for _, row := range []struct {
+		key     string
+		expires *time.Time
+	}{{"expired", expires}, {"permanent", nil}, {"active", blocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now)}} {
+		if err := app.store.Catalog.Blocklist.Create().SetProtocol(blocklist.ProtocolTorrent).SetIndexerID("synthetic").
+			SetReleaseKey(row.key).SetTitle("Synthetic").SetReason("no_progress").SetNillableExpiresAt(row.expires).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	index, err := loadBlocklist(ctx, app.store.Catalog, now)
+	if err != nil || len(index.byKey) != 2 {
+		t.Fatalf("blocklist lookup failed to omit expired row: %+v %v", index, err)
+	}
+	for _, row := range []struct {
+		key string
+		ts  time.Time
+	}{{"expired", now.Add(-decisionRetention)}, {"active", now.Add(-decisionRetention + time.Second)}} {
+		err := app.store.Catalog.ReleaseDecision.Create().SetReleaseKey(row.key).SetIndexerID("synthetic").SetTitle("Synthetic").
+			SetTargetKind(releasedecision.TargetKindSlot).SetMovieID(1).SetSlot(Slot).SetItemIds([]int{1}).SetGainItemIds([]int{}).
+			SetVerdict(releasedecision.VerdictReject).SetCodes([]string{}).SetParams([]model.EvaluationFinding{}).
+			SetProfileGen(0).SetLibraryGen(0).SetSource(releasedecision.SourceSearch).SetCreatedAt(row.ts).Exec(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := app.store.Transact(ctx, func(tx *store.Tx) error { return pruneEvaluationHistory(ctx, tx, now) }); err != nil {
+		t.Fatal(err)
+	}
+	blocks := app.store.Catalog.Blocklist.Query().Select(blocklist.FieldReleaseKey).StringsX(ctx)
+	slices.Sort(blocks)
+	if !slices.Equal(blocks, []string{"active", "permanent"}) {
+		t.Fatalf("blocklist after prune %v", blocks)
+	}
+	decisions := app.store.Catalog.ReleaseDecision.Query().Select(releasedecision.FieldReleaseKey).StringsX(ctx)
+	if !slices.Equal(decisions, []string{"active"}) {
+		t.Fatalf("decisions after prune %v", decisions)
+	}
+}

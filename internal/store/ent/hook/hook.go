@@ -117,6 +117,18 @@ func (f EpisodeInfoFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EpisodeInfoMutation", m)
 }
 
+// The EvaluationSettingsFunc type is an adapter to allow the use of ordinary
+// function as EvaluationSettings mutator.
+type EvaluationSettingsFunc func(context.Context, *ent.EvaluationSettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EvaluationSettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EvaluationSettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EvaluationSettingsMutation", m)
+}
+
 // The EventFunc type is an adapter to allow the use of ordinary
 // function as Event mutator.
 type EventFunc func(context.Context, *ent.EventMutation) (ent.Value, error)
@@ -427,6 +439,30 @@ func (f QualityProfileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QualityProfileMutation", m)
+}
+
+// The QualitySizeFunc type is an adapter to allow the use of ordinary
+// function as QualitySize mutator.
+type QualitySizeFunc func(context.Context, *ent.QualitySizeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f QualitySizeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.QualitySizeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QualitySizeMutation", m)
+}
+
+// The ReleaseDecisionFunc type is an adapter to allow the use of ordinary
+// function as ReleaseDecision mutator.
+type ReleaseDecisionFunc func(context.Context, *ent.ReleaseDecisionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ReleaseDecisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ReleaseDecisionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ReleaseDecisionMutation", m)
 }
 
 // The RoleAssignmentFunc type is an adapter to allow the use of ordinary

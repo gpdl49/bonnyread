@@ -32,6 +32,8 @@ type Tx struct {
 	Entity *EntityClient
 	// EpisodeInfo is the client for interacting with the EpisodeInfo builders.
 	EpisodeInfo *EpisodeInfoClient
+	// EvaluationSettings is the client for interacting with the EvaluationSettings builders.
+	EvaluationSettings *EvaluationSettingsClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
 	// ExternalID is the client for interacting with the ExternalID builders.
@@ -84,6 +86,10 @@ type Tx struct {
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
 	QualityProfile *QualityProfileClient
+	// QualitySize is the client for interacting with the QualitySize builders.
+	QualitySize *QualitySizeClient
+	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
+	ReleaseDecision *ReleaseDecisionClient
 	// RoleAssignment is the client for interacting with the RoleAssignment builders.
 	RoleAssignment *RoleAssignmentClient
 	// RootFolder is the client for interacting with the RootFolder builders.
@@ -254,6 +260,7 @@ func (tx *Tx) init() {
 	tx.Download = NewDownloadClient(tx.config)
 	tx.Entity = NewEntityClient(tx.config)
 	tx.EpisodeInfo = NewEpisodeInfoClient(tx.config)
+	tx.EvaluationSettings = NewEvaluationSettingsClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.ExternalID = NewExternalIDClient(tx.config)
 	tx.ExtraFile = NewExtraFileClient(tx.config)
@@ -280,6 +287,8 @@ func (tx *Tx) init() {
 	tx.Operation = NewOperationClient(tx.config)
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
+	tx.QualitySize = NewQualitySizeClient(tx.config)
+	tx.ReleaseDecision = NewReleaseDecisionClient(tx.config)
 	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
 	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)

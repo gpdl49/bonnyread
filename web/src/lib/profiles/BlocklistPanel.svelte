@@ -29,7 +29,7 @@
             <dl class="facts">
               <dt>Reason</dt><dd><code>{entry.reason}</code></dd>
               <dt>Added</dt><dd>{time(entry.createdAt)}</dd>
-              {#if entry.expiresAt}<dt>Expires</dt><dd>{time(entry.expiresAt)}</dd>{/if}
+              <dt>Expires</dt><dd>{entry.expiresAt ? time(entry.expiresAt) : 'Permanent'}</dd>
             </dl>
           </div>
           {#if allowed('activity:delete')}

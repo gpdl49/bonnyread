@@ -1017,6 +1017,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quality-sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List effective movie quality size definitions */
+        get: operations["listQualitySizes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quality-sizes/{qualityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a movie quality size definition */
+        put: operations["replaceQualitySize"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/free-space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the movie free space reserve */
+        get: operations["getFreeSpaceSettings"];
+        /** Set the movie free space reserve */
+        put: operations["replaceFreeSpaceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{itemId}/release-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List retained release decisions for a movie */
+        get: operations["listReleaseDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quality-profiles": {
         parameters: {
             query?: never;
@@ -1978,7 +2047,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -2342,6 +2411,60 @@ export interface components {
         };
         SlotProfiles: {
             items: components["schemas"]["SlotProfile"][];
+        };
+        QualitySizeInput: {
+            /** Format: double */
+            minMbPerMinute: number;
+            /**
+             * Format: double
+             * @description Zero disables size preference.
+             */
+            preferredMbPerMinute: number;
+            /**
+             * Format: double
+             * @description Null means unlimited.
+             */
+            maxMbPerMinute: number | null;
+        };
+        QualitySize: components["schemas"]["QualitySizeInput"] & {
+            qualityId: string;
+        };
+        QualitySizes: {
+            items: components["schemas"]["QualitySize"][];
+        };
+        FreeSpaceSettings: {
+            /**
+             * Format: int64
+             * @description Space to leave free in addition to the known payload size.
+             */
+            minimumFreeBytes: number;
+        };
+        ReleaseDecision: {
+            /** Format: int64 */
+            id: number;
+            releaseKey: string;
+            indexerId: string;
+            title: string;
+            slot: string;
+            itemIds: string[];
+            gainItemIds: string[];
+            /** @enum {string} */
+            verdict: "accept" | "reject" | "defer" | "fallback" | "grabbed";
+            codes: string[];
+            findings: components["schemas"]["EvaluationFinding"][];
+            /** Format: int64 */
+            profileGeneration: number;
+            /** Format: int64 */
+            libraryGeneration: number;
+            downloadId?: string;
+            /** @enum {string} */
+            source: "search" | "rss" | "grab";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReleaseDecisionPage: {
+            items: components["schemas"]["ReleaseDecision"][];
+            nextCursor: string | null;
         };
         BlocklistEntry: {
             /** Format: int64 */
@@ -4273,6 +4396,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Qualities"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listQualitySizes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All movie qualities and their effective size definitions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualitySizes"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceQualitySize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                qualityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QualitySizeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved size definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualitySize"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFreeSpaceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective reserve. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeSpaceSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceFreeSpaceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeSpaceSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved reserve. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeSpaceSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listReleaseDecisions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retained decisions, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseDecisionPage"];
                 };
             };
             default: components["responses"]["Problem"];

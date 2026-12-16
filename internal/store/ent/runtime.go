@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
@@ -38,6 +39,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
@@ -351,6 +354,16 @@ func init() {
 	episodeinfoDescAirDate := episodeinfoFields[14].Descriptor()
 	// episodeinfo.AirDateValidator is a validator for the "air_date" field. It is called by the builders before save.
 	episodeinfo.AirDateValidator = episodeinfoDescAirDate.Validators[0].(func(string) error)
+	evaluationsettingsFields := schema.EvaluationSettings{}.Fields()
+	_ = evaluationsettingsFields
+	// evaluationsettingsDescMinimumFreeBytes is the schema descriptor for minimum_free_bytes field.
+	evaluationsettingsDescMinimumFreeBytes := evaluationsettingsFields[1].Descriptor()
+	// evaluationsettings.MinimumFreeBytesValidator is a validator for the "minimum_free_bytes" field. It is called by the builders before save.
+	evaluationsettings.MinimumFreeBytesValidator = evaluationsettingsDescMinimumFreeBytes.Validators[0].(func(int64) error)
+	// evaluationsettingsDescID is the schema descriptor for id field.
+	evaluationsettingsDescID := evaluationsettingsFields[0].Descriptor()
+	// evaluationsettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	evaluationsettings.IDValidator = evaluationsettingsDescID.Validators[0].(func(string) error)
 	eventFields := schema.Event{}.Fields()
 	_ = eventFields
 	// eventDescType is the schema descriptor for type field.
@@ -695,12 +708,16 @@ func init() {
 	movieDescYear := movieFields[3].Descriptor()
 	// movie.YearValidator is a validator for the "year" field. It is called by the builders before save.
 	movie.YearValidator = movieDescYear.Validators[0].(func(int) error)
+	// movieDescRuntimeMinutes is the schema descriptor for runtime_minutes field.
+	movieDescRuntimeMinutes := movieFields[4].Descriptor()
+	// movie.RuntimeMinutesValidator is a validator for the "runtime_minutes" field. It is called by the builders before save.
+	movie.RuntimeMinutesValidator = movieDescRuntimeMinutes.Validators[0].(func(int) error)
 	// movieDescSlot is the schema descriptor for slot field.
-	movieDescSlot := movieFields[4].Descriptor()
+	movieDescSlot := movieFields[5].Descriptor()
 	// movie.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
 	movie.SlotValidator = movieDescSlot.Validators[0].(func(string) error)
 	// movieDescSlotPath is the schema descriptor for slot_path field.
-	movieDescSlotPath := movieFields[5].Descriptor()
+	movieDescSlotPath := movieFields[6].Descriptor()
 	// movie.SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
 	movie.SlotPathValidator = movieDescSlotPath.Validators[0].(func(string) error)
 	namingassignmentFields := schema.NamingAssignment{}.Fields()
@@ -933,6 +950,58 @@ func init() {
 	qualityprofile.DefaultVersion = qualityprofileDescVersion.Default.(int64)
 	// qualityprofile.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	qualityprofile.VersionValidator = qualityprofileDescVersion.Validators[0].(func(int64) error)
+	qualitysizeFields := schema.QualitySize{}.Fields()
+	_ = qualitysizeFields
+	// qualitysizeDescMinMBPerMinute is the schema descriptor for min_mb_per_minute field.
+	qualitysizeDescMinMBPerMinute := qualitysizeFields[1].Descriptor()
+	// qualitysize.MinMBPerMinuteValidator is a validator for the "min_mb_per_minute" field. It is called by the builders before save.
+	qualitysize.MinMBPerMinuteValidator = qualitysizeDescMinMBPerMinute.Validators[0].(func(float64) error)
+	// qualitysizeDescPreferredMBPerMinute is the schema descriptor for preferred_mb_per_minute field.
+	qualitysizeDescPreferredMBPerMinute := qualitysizeFields[2].Descriptor()
+	// qualitysize.PreferredMBPerMinuteValidator is a validator for the "preferred_mb_per_minute" field. It is called by the builders before save.
+	qualitysize.PreferredMBPerMinuteValidator = qualitysizeDescPreferredMBPerMinute.Validators[0].(func(float64) error)
+	// qualitysizeDescMaxMBPerMinute is the schema descriptor for max_mb_per_minute field.
+	qualitysizeDescMaxMBPerMinute := qualitysizeFields[3].Descriptor()
+	// qualitysize.MaxMBPerMinuteValidator is a validator for the "max_mb_per_minute" field. It is called by the builders before save.
+	qualitysize.MaxMBPerMinuteValidator = qualitysizeDescMaxMBPerMinute.Validators[0].(func(float64) error)
+	// qualitysizeDescID is the schema descriptor for id field.
+	qualitysizeDescID := qualitysizeFields[0].Descriptor()
+	// qualitysize.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	qualitysize.IDValidator = qualitysizeDescID.Validators[0].(func(string) error)
+	releasedecisionFields := schema.ReleaseDecision{}.Fields()
+	_ = releasedecisionFields
+	// releasedecisionDescReleaseKey is the schema descriptor for release_key field.
+	releasedecisionDescReleaseKey := releasedecisionFields[1].Descriptor()
+	// releasedecision.ReleaseKeyValidator is a validator for the "release_key" field. It is called by the builders before save.
+	releasedecision.ReleaseKeyValidator = releasedecisionDescReleaseKey.Validators[0].(func(string) error)
+	// releasedecisionDescIndexerID is the schema descriptor for indexer_id field.
+	releasedecisionDescIndexerID := releasedecisionFields[2].Descriptor()
+	// releasedecision.IndexerIDValidator is a validator for the "indexer_id" field. It is called by the builders before save.
+	releasedecision.IndexerIDValidator = releasedecisionDescIndexerID.Validators[0].(func(string) error)
+	// releasedecisionDescTitle is the schema descriptor for title field.
+	releasedecisionDescTitle := releasedecisionFields[3].Descriptor()
+	// releasedecision.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	releasedecision.TitleValidator = releasedecisionDescTitle.Validators[0].(func(string) error)
+	// releasedecisionDescMovieID is the schema descriptor for movie_id field.
+	releasedecisionDescMovieID := releasedecisionFields[5].Descriptor()
+	// releasedecision.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
+	releasedecision.MovieIDValidator = releasedecisionDescMovieID.Validators[0].(func(int) error)
+	// releasedecisionDescSlot is the schema descriptor for slot field.
+	releasedecisionDescSlot := releasedecisionFields[6].Descriptor()
+	// releasedecision.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
+	releasedecision.SlotValidator = releasedecisionDescSlot.Validators[0].(func(string) error)
+	// releasedecisionDescProfileGen is the schema descriptor for profile_gen field.
+	releasedecisionDescProfileGen := releasedecisionFields[14].Descriptor()
+	// releasedecision.ProfileGenValidator is a validator for the "profile_gen" field. It is called by the builders before save.
+	releasedecision.ProfileGenValidator = releasedecisionDescProfileGen.Validators[0].(func(int64) error)
+	// releasedecisionDescLibraryGen is the schema descriptor for library_gen field.
+	releasedecisionDescLibraryGen := releasedecisionFields[15].Descriptor()
+	// releasedecision.LibraryGenValidator is a validator for the "library_gen" field. It is called by the builders before save.
+	releasedecision.LibraryGenValidator = releasedecisionDescLibraryGen.Validators[0].(func(int64) error)
+	// releasedecisionDescCreatedAt is the schema descriptor for created_at field.
+	releasedecisionDescCreatedAt := releasedecisionFields[18].Descriptor()
+	// releasedecision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasedecision.DefaultCreatedAt = releasedecisionDescCreatedAt.Default.(func() time.Time)
 	roleassignmentFields := schema.RoleAssignment{}.Fields()
 	_ = roleassignmentFields
 	// roleassignmentDescUserID is the schema descriptor for user_id field.

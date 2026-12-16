@@ -169,7 +169,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if _, err := core.ReplaceSlotProfile(ctx, "1080p", gen.SlotProfileInput{ProfileId: profile.Id}); err != nil {
 		t.Fatal(err)
 	}
-	movie, err := core.store.Catalog.Movie.Create().SetMetadataID("fixture:ranked").SetTitle("Lantern Harbor").SetYear(2024).SetSlot("1080p").Save(ctx)
+	movie, err := core.store.Catalog.Movie.Create().SetMetadataID("fixture:ranked").SetTitle("Lantern Harbor").SetYear(2024).SetSlot("1080p").SetRuntimeMinutes(120).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

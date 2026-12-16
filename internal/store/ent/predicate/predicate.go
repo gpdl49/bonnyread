@@ -33,6 +33,9 @@ type Entity func(*sql.Selector)
 // EpisodeInfo is the predicate function for episodeinfo builders.
 type EpisodeInfo func(*sql.Selector)
 
+// EvaluationSettings is the predicate function for evaluationsettings builders.
+type EvaluationSettings func(*sql.Selector)
+
 // Event is the predicate function for event builders.
 type Event func(*sql.Selector)
 
@@ -110,6 +113,12 @@ type ProfileScore func(*sql.Selector)
 
 // QualityProfile is the predicate function for qualityprofile builders.
 type QualityProfile func(*sql.Selector)
+
+// QualitySize is the predicate function for qualitysize builders.
+type QualitySize func(*sql.Selector)
+
+// ReleaseDecision is the predicate function for releasedecision builders.
+type ReleaseDecision func(*sql.Selector)
 
 // RoleAssignment is the predicate function for roleassignment builders.
 type RoleAssignment func(*sql.Selector)

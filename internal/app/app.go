@@ -184,6 +184,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
+	river.AddWorker(workers, &evaluationPruneWorker{app: app})
 	if err := app.store.ConfigureQueue(workers, notify.Queue, notify.ScriptQueue); err != nil {
 		return err
 	}
@@ -192,6 +193,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.scheduleHealth()
 	app.scheduleIndexerJobs()
 	app.scheduleBackups()
+	app.scheduleEvaluationPrune()
 	return app.scheduleIdentityJobs()
 }
 
