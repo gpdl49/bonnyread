@@ -18,6 +18,7 @@ func (NotificationTarget) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty().Immutable(),
 		field.String("name").NotEmpty(),
+		field.String("proxy_id").Optional().Nillable(),
 		field.Enum("impl").Values("webhook", "script", "alertmanager").Immutable(),
 		field.String("owner_user_id").Default("").Immutable(),
 		field.Bool("enabled").Default(true),

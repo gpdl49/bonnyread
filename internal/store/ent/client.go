@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
@@ -59,6 +60,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/solverclearance"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -88,6 +91,8 @@ type Client struct {
 	CustomFormatCondition *CustomFormatConditionClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// EgressProxy is the client for interacting with the EgressProxy builders.
+	EgressProxy *EgressProxyClient
 	// Entity is the client for interacting with the Entity builders.
 	Entity *EntityClient
 	// EpisodeInfo is the client for interacting with the EpisodeInfo builders.
@@ -162,6 +167,10 @@ type Client struct {
 	SlotDefinition *SlotDefinitionClient
 	// SlotProfile is the client for interacting with the SlotProfile builders.
 	SlotProfile *SlotProfileClient
+	// Solver is the client for interacting with the Solver builders.
+	Solver *SolverClient
+	// SolverClearance is the client for interacting with the SolverClearance builders.
+	SolverClearance *SolverClearanceClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
 	// Title is the client for interacting with the Title builders.
@@ -192,6 +201,7 @@ func (c *Client) init() {
 	c.CustomFormat = NewCustomFormatClient(c.config)
 	c.CustomFormatCondition = NewCustomFormatConditionClient(c.config)
 	c.Download = NewDownloadClient(c.config)
+	c.EgressProxy = NewEgressProxyClient(c.config)
 	c.Entity = NewEntityClient(c.config)
 	c.EpisodeInfo = NewEpisodeInfoClient(c.config)
 	c.Event = NewEventClient(c.config)
@@ -229,6 +239,8 @@ func (c *Client) init() {
 	c.Session = NewSessionClient(c.config)
 	c.SlotDefinition = NewSlotDefinitionClient(c.config)
 	c.SlotProfile = NewSlotProfileClient(c.config)
+	c.Solver = NewSolverClient(c.config)
+	c.SolverClearance = NewSolverClearanceClient(c.config)
 	c.Subject = NewSubjectClient(c.config)
 	c.Title = NewTitleClient(c.config)
 	c.TitleSlot = NewTitleSlotClient(c.config)
@@ -334,6 +346,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
 		Download:                 NewDownloadClient(cfg),
+		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
 		EpisodeInfo:              NewEpisodeInfoClient(cfg),
 		Event:                    NewEventClient(cfg),
@@ -371,6 +384,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Session:                  NewSessionClient(cfg),
 		SlotDefinition:           NewSlotDefinitionClient(cfg),
 		SlotProfile:              NewSlotProfileClient(cfg),
+		Solver:                   NewSolverClient(cfg),
+		SolverClearance:          NewSolverClearanceClient(cfg),
 		Subject:                  NewSubjectClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
@@ -403,6 +418,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
 		Download:                 NewDownloadClient(cfg),
+		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
 		EpisodeInfo:              NewEpisodeInfoClient(cfg),
 		Event:                    NewEventClient(cfg),
@@ -440,6 +456,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Session:                  NewSessionClient(cfg),
 		SlotDefinition:           NewSlotDefinitionClient(cfg),
 		SlotProfile:              NewSlotProfileClient(cfg),
+		Solver:                   NewSolverClient(cfg),
+		SolverClearance:          NewSolverClearanceClient(cfg),
 		Subject:                  NewSubjectClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
@@ -476,16 +494,17 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CustomFormat,
-		c.CustomFormatCondition, c.Download, c.Entity, c.EpisodeInfo, c.Event,
-		c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
+		c.CustomFormatCondition, c.Download, c.EgressProxy, c.Entity, c.EpisodeInfo,
+		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
 		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
 		c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
 		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
 		c.NotificationTarget, c.Operation, c.ProfileScore, c.QualityProfile,
 		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Subject, c.Title,
-		c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode,
+		c.TotpSecret, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -496,16 +515,17 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CustomFormat,
-		c.CustomFormatCondition, c.Download, c.Entity, c.EpisodeInfo, c.Event,
-		c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
+		c.CustomFormatCondition, c.Download, c.EgressProxy, c.Entity, c.EpisodeInfo,
+		c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue, c.Indexer,
 		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
 		c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
 		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
 		c.NotificationTarget, c.Operation, c.ProfileScore, c.QualityProfile,
 		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Subject, c.Title,
-		c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode,
+		c.TotpSecret, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -528,6 +548,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.CustomFormatCondition.mutate(ctx, m)
 	case *DownloadMutation:
 		return c.Download.mutate(ctx, m)
+	case *EgressProxyMutation:
+		return c.EgressProxy.mutate(ctx, m)
 	case *EntityMutation:
 		return c.Entity.mutate(ctx, m)
 	case *EpisodeInfoMutation:
@@ -602,6 +624,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SlotDefinition.mutate(ctx, m)
 	case *SlotProfileMutation:
 		return c.SlotProfile.mutate(ctx, m)
+	case *SolverMutation:
+		return c.Solver.mutate(ctx, m)
+	case *SolverClearanceMutation:
+		return c.SolverClearance.mutate(ctx, m)
 	case *SubjectMutation:
 		return c.Subject.mutate(ctx, m)
 	case *TitleMutation:
@@ -1595,6 +1621,139 @@ func (c *DownloadClient) mutate(ctx context.Context, m *DownloadMutation) (Value
 		return (&DownloadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Download mutation op: %q", m.Op())
+	}
+}
+
+// EgressProxyClient is a client for the EgressProxy schema.
+type EgressProxyClient struct {
+	config
+}
+
+// NewEgressProxyClient returns a client for the EgressProxy from the given config.
+func NewEgressProxyClient(c config) *EgressProxyClient {
+	return &EgressProxyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `egressproxy.Hooks(f(g(h())))`.
+func (c *EgressProxyClient) Use(hooks ...Hook) {
+	c.hooks.EgressProxy = append(c.hooks.EgressProxy, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `egressproxy.Intercept(f(g(h())))`.
+func (c *EgressProxyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EgressProxy = append(c.inters.EgressProxy, interceptors...)
+}
+
+// Create returns a builder for creating a EgressProxy entity.
+func (c *EgressProxyClient) Create() *EgressProxyCreate {
+	mutation := newEgressProxyMutation(c.config, OpCreate)
+	return &EgressProxyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EgressProxy entities.
+func (c *EgressProxyClient) CreateBulk(builders ...*EgressProxyCreate) *EgressProxyCreateBulk {
+	return &EgressProxyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EgressProxyClient) MapCreateBulk(slice any, setFunc func(*EgressProxyCreate, int)) *EgressProxyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EgressProxyCreateBulk{err: fmt.Errorf("calling to EgressProxyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EgressProxyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EgressProxyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EgressProxy.
+func (c *EgressProxyClient) Update() *EgressProxyUpdate {
+	mutation := newEgressProxyMutation(c.config, OpUpdate)
+	return &EgressProxyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EgressProxyClient) UpdateOne(_m *EgressProxy) *EgressProxyUpdateOne {
+	mutation := newEgressProxyMutation(c.config, OpUpdateOne, withEgressProxy(_m))
+	return &EgressProxyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EgressProxyClient) UpdateOneID(id string) *EgressProxyUpdateOne {
+	mutation := newEgressProxyMutation(c.config, OpUpdateOne, withEgressProxyID(id))
+	return &EgressProxyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EgressProxy.
+func (c *EgressProxyClient) Delete() *EgressProxyDelete {
+	mutation := newEgressProxyMutation(c.config, OpDelete)
+	return &EgressProxyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EgressProxyClient) DeleteOne(_m *EgressProxy) *EgressProxyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EgressProxyClient) DeleteOneID(id string) *EgressProxyDeleteOne {
+	builder := c.Delete().Where(egressproxy.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EgressProxyDeleteOne{builder}
+}
+
+// Query returns a query builder for EgressProxy.
+func (c *EgressProxyClient) Query() *EgressProxyQuery {
+	return &EgressProxyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEgressProxy},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EgressProxy entity by its id.
+func (c *EgressProxyClient) Get(ctx context.Context, id string) (*EgressProxy, error) {
+	return c.Query().Where(egressproxy.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EgressProxyClient) GetX(ctx context.Context, id string) *EgressProxy {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *EgressProxyClient) Hooks() []Hook {
+	return c.hooks.EgressProxy
+}
+
+// Interceptors returns the client interceptors.
+func (c *EgressProxyClient) Interceptors() []Interceptor {
+	return c.inters.EgressProxy
+}
+
+func (c *EgressProxyClient) mutate(ctx context.Context, m *EgressProxyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EgressProxyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EgressProxyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EgressProxyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EgressProxyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EgressProxy mutation op: %q", m.Op())
 	}
 }
 
@@ -6999,6 +7158,272 @@ func (c *SlotProfileClient) mutate(ctx context.Context, m *SlotProfileMutation) 
 	}
 }
 
+// SolverClient is a client for the Solver schema.
+type SolverClient struct {
+	config
+}
+
+// NewSolverClient returns a client for the Solver from the given config.
+func NewSolverClient(c config) *SolverClient {
+	return &SolverClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `solver.Hooks(f(g(h())))`.
+func (c *SolverClient) Use(hooks ...Hook) {
+	c.hooks.Solver = append(c.hooks.Solver, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `solver.Intercept(f(g(h())))`.
+func (c *SolverClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Solver = append(c.inters.Solver, interceptors...)
+}
+
+// Create returns a builder for creating a Solver entity.
+func (c *SolverClient) Create() *SolverCreate {
+	mutation := newSolverMutation(c.config, OpCreate)
+	return &SolverCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Solver entities.
+func (c *SolverClient) CreateBulk(builders ...*SolverCreate) *SolverCreateBulk {
+	return &SolverCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SolverClient) MapCreateBulk(slice any, setFunc func(*SolverCreate, int)) *SolverCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SolverCreateBulk{err: fmt.Errorf("calling to SolverClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SolverCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SolverCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Solver.
+func (c *SolverClient) Update() *SolverUpdate {
+	mutation := newSolverMutation(c.config, OpUpdate)
+	return &SolverUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SolverClient) UpdateOne(_m *Solver) *SolverUpdateOne {
+	mutation := newSolverMutation(c.config, OpUpdateOne, withSolver(_m))
+	return &SolverUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SolverClient) UpdateOneID(id string) *SolverUpdateOne {
+	mutation := newSolverMutation(c.config, OpUpdateOne, withSolverID(id))
+	return &SolverUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Solver.
+func (c *SolverClient) Delete() *SolverDelete {
+	mutation := newSolverMutation(c.config, OpDelete)
+	return &SolverDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SolverClient) DeleteOne(_m *Solver) *SolverDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SolverClient) DeleteOneID(id string) *SolverDeleteOne {
+	builder := c.Delete().Where(solver.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SolverDeleteOne{builder}
+}
+
+// Query returns a query builder for Solver.
+func (c *SolverClient) Query() *SolverQuery {
+	return &SolverQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSolver},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Solver entity by its id.
+func (c *SolverClient) Get(ctx context.Context, id string) (*Solver, error) {
+	return c.Query().Where(solver.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SolverClient) GetX(ctx context.Context, id string) *Solver {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SolverClient) Hooks() []Hook {
+	return c.hooks.Solver
+}
+
+// Interceptors returns the client interceptors.
+func (c *SolverClient) Interceptors() []Interceptor {
+	return c.inters.Solver
+}
+
+func (c *SolverClient) mutate(ctx context.Context, m *SolverMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SolverCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SolverUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SolverUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SolverDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Solver mutation op: %q", m.Op())
+	}
+}
+
+// SolverClearanceClient is a client for the SolverClearance schema.
+type SolverClearanceClient struct {
+	config
+}
+
+// NewSolverClearanceClient returns a client for the SolverClearance from the given config.
+func NewSolverClearanceClient(c config) *SolverClearanceClient {
+	return &SolverClearanceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `solverclearance.Hooks(f(g(h())))`.
+func (c *SolverClearanceClient) Use(hooks ...Hook) {
+	c.hooks.SolverClearance = append(c.hooks.SolverClearance, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `solverclearance.Intercept(f(g(h())))`.
+func (c *SolverClearanceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SolverClearance = append(c.inters.SolverClearance, interceptors...)
+}
+
+// Create returns a builder for creating a SolverClearance entity.
+func (c *SolverClearanceClient) Create() *SolverClearanceCreate {
+	mutation := newSolverClearanceMutation(c.config, OpCreate)
+	return &SolverClearanceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SolverClearance entities.
+func (c *SolverClearanceClient) CreateBulk(builders ...*SolverClearanceCreate) *SolverClearanceCreateBulk {
+	return &SolverClearanceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SolverClearanceClient) MapCreateBulk(slice any, setFunc func(*SolverClearanceCreate, int)) *SolverClearanceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SolverClearanceCreateBulk{err: fmt.Errorf("calling to SolverClearanceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SolverClearanceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SolverClearanceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SolverClearance.
+func (c *SolverClearanceClient) Update() *SolverClearanceUpdate {
+	mutation := newSolverClearanceMutation(c.config, OpUpdate)
+	return &SolverClearanceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SolverClearanceClient) UpdateOne(_m *SolverClearance) *SolverClearanceUpdateOne {
+	mutation := newSolverClearanceMutation(c.config, OpUpdateOne, withSolverClearance(_m))
+	return &SolverClearanceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SolverClearanceClient) UpdateOneID(id int) *SolverClearanceUpdateOne {
+	mutation := newSolverClearanceMutation(c.config, OpUpdateOne, withSolverClearanceID(id))
+	return &SolverClearanceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SolverClearance.
+func (c *SolverClearanceClient) Delete() *SolverClearanceDelete {
+	mutation := newSolverClearanceMutation(c.config, OpDelete)
+	return &SolverClearanceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SolverClearanceClient) DeleteOne(_m *SolverClearance) *SolverClearanceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SolverClearanceClient) DeleteOneID(id int) *SolverClearanceDeleteOne {
+	builder := c.Delete().Where(solverclearance.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SolverClearanceDeleteOne{builder}
+}
+
+// Query returns a query builder for SolverClearance.
+func (c *SolverClearanceClient) Query() *SolverClearanceQuery {
+	return &SolverClearanceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSolverClearance},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SolverClearance entity by its id.
+func (c *SolverClearanceClient) Get(ctx context.Context, id int) (*SolverClearance, error) {
+	return c.Query().Where(solverclearance.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SolverClearanceClient) GetX(ctx context.Context, id int) *SolverClearance {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SolverClearanceClient) Hooks() []Hook {
+	return c.hooks.SolverClearance
+}
+
+// Interceptors returns the client interceptors.
+func (c *SolverClearanceClient) Interceptors() []Interceptor {
+	return c.inters.SolverClearance
+}
+
+func (c *SolverClearanceClient) mutate(ctx context.Context, m *SolverClearanceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SolverClearanceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SolverClearanceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SolverClearanceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SolverClearanceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SolverClearance mutation op: %q", m.Op())
+	}
+}
+
 // SubjectClient is a client for the Subject schema.
 type SubjectClient struct {
 	config
@@ -7897,27 +8322,29 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 type (
 	hooks struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
-		Download, Entity, EpisodeInfo, Event, ExternalID, ExtraFile, HealthIssue,
-		Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
+		Download, EgressProxy, Entity, EpisodeInfo, Event, ExternalID, ExtraFile,
+		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
 		IndexerState, IndexerUsage, Item, LibraryGroup, LibraryGroupMember,
 		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
 		NamingScheme, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, ProfileScore,
 		QualityProfile, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Hook
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Title, TitleSlot, TotpRecoveryCode, TotpSecret,
+		User []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
-		Download, Entity, EpisodeInfo, Event, ExternalID, ExtraFile, HealthIssue,
-		Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
+		Download, EgressProxy, Entity, EpisodeInfo, Event, ExternalID, ExtraFile,
+		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
 		IndexerState, IndexerUsage, Item, LibraryGroup, LibraryGroupMember,
 		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
 		NamingScheme, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, ProfileScore,
 		QualityProfile, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Interceptor
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Title, TitleSlot, TotpRecoveryCode, TotpSecret,
+		User []ent.Interceptor
 	}
 )
 

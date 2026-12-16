@@ -810,6 +810,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List outbound proxy settings */
+        get: operations["listOutboundProxies"];
+        put?: never;
+        /** Add an outbound proxy */
+        post: operations["createOutboundProxy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unassigned outbound proxy */
+        delete: operations["deleteOutboundProxy"];
+        options?: never;
+        head?: never;
+        /** Update an outbound proxy */
+        patch: operations["updateOutboundProxy"];
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/indexers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read the outbound assignment for a indexer connection */
+        get: operations["getIndexerOutboundAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the outbound assignment for a indexer connection */
+        patch: operations["updateIndexerOutboundAssignment"];
+        trace?: never;
+    };
+    "/api/v1/settings/proxies/notification-targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read the outbound assignment for a notification connection */
+        get: operations["getNotificationOutboundAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the outbound assignment for a notification connection */
+        patch: operations["updateNotificationOutboundAssignment"];
+        trace?: never;
+    };
+    "/api/v1/settings/solvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List outbound solver settings */
+        get: operations["listOutboundSolvers"];
+        put?: never;
+        /** Add an outbound solver */
+        post: operations["createOutboundSolver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/solvers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unassigned outbound solver */
+        delete: operations["deleteOutboundSolver"];
+        options?: never;
+        head?: never;
+        /** Update an outbound solver */
+        patch: operations["updateOutboundSolver"];
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -1988,6 +2104,100 @@ export interface components {
             issues?: components["schemas"]["NamingIssue"][];
             /** @description Per-field mapping outcome; present with `naming_fields_manual`. */
             fields?: components["schemas"]["NamingFieldOutcome"][];
+        };
+        OutboundIndexerAssignment: {
+            version: number;
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Null disables solver use.
+             */
+            solverId?: string | null;
+        };
+        OutboundIndexerAssignmentUpdate: {
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Null disables solver use.
+             */
+            solverId?: string | null;
+        };
+        OutboundNotificationAssignment: {
+            version: number;
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+        };
+        OutboundNotificationAssignmentUpdate: {
+            /**
+             * Format: uuid
+             * @description Null uses the default egress.
+             */
+            proxyId?: string | null;
+        };
+        /** @enum {string} */
+        OutboundProxyKind: "http" | "socks5";
+        /** @enum {string} */
+        OutboundSolverKind: "flaresolverr" | "byparr";
+        OutboundProxyCreate: {
+            name: string;
+            kind: components["schemas"]["OutboundProxyKind"];
+            url: string;
+            isDefault?: boolean;
+            username?: string | null;
+            password?: string | null;
+        };
+        OutboundProxyUpdate: {
+            name?: string;
+            kind?: components["schemas"]["OutboundProxyKind"];
+            url?: string;
+            isDefault?: boolean;
+            username?: string | null;
+            password?: string | null;
+        };
+        OutboundProxy: {
+            name: string;
+            kind: components["schemas"]["OutboundProxyKind"];
+            url: string;
+            isDefault: boolean;
+            /** Format: uuid */
+            id: string;
+            version: number;
+            credentialsSet: boolean;
+        };
+        OutboundSolverCreate: {
+            name: string;
+            kind: components["schemas"]["OutboundSolverKind"];
+            url: string;
+            maxSessions?: number;
+            timeoutSeconds?: number;
+        };
+        OutboundSolverUpdate: {
+            name?: string;
+            kind?: components["schemas"]["OutboundSolverKind"];
+            url?: string;
+            maxSessions?: number;
+            timeoutSeconds?: number;
+        };
+        OutboundSolver: {
+            name: string;
+            kind: components["schemas"]["OutboundSolverKind"];
+            url: string;
+            maxSessions: number;
+            timeoutSeconds: number;
+            /** Format: uuid */
+            id: string;
+            version: number;
         };
         IndexerFields: {
             name?: string;
@@ -3848,6 +4058,308 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listOutboundProxies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured outbound proxy settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createOutboundProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundProxyCreate"];
+            };
+        };
+        responses: {
+            /** @description Settings created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteOutboundProxy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateOutboundProxy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundProxyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIndexerOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current outbound assignment and settings version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundIndexerAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateIndexerOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The settings version from the current assignment, as a quoted integer. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundIndexerAssignmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated outbound assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundIndexerAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNotificationOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current outbound assignment and settings version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundNotificationAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateNotificationOutboundAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The settings version from the current assignment, as a quoted integer. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundNotificationAssignmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated outbound assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundNotificationAssignment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listOutboundSolvers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured outbound solver settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createOutboundSolver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundSolverCreate"];
+            };
+        };
+        responses: {
+            /** @description Settings created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteOutboundSolver: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateOutboundSolver: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundSolverUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSolver"];
+                };
             };
             default: components["responses"]["Problem"];
         };

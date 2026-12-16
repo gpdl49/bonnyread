@@ -45,6 +45,26 @@ func (_u *NotificationTargetUpdate) SetNillableName(v *string) *NotificationTarg
 	return _u
 }
 
+// SetProxyID sets the "proxy_id" field.
+func (_u *NotificationTargetUpdate) SetProxyID(v string) *NotificationTargetUpdate {
+	_u.mutation.SetProxyID(v)
+	return _u
+}
+
+// SetNillableProxyID sets the "proxy_id" field if the given value is not nil.
+func (_u *NotificationTargetUpdate) SetNillableProxyID(v *string) *NotificationTargetUpdate {
+	if v != nil {
+		_u.SetProxyID(*v)
+	}
+	return _u
+}
+
+// ClearProxyID clears the value of the "proxy_id" field.
+func (_u *NotificationTargetUpdate) ClearProxyID() *NotificationTargetUpdate {
+	_u.mutation.ClearProxyID()
+	return _u
+}
+
 // SetEnabled sets the "enabled" field.
 func (_u *NotificationTargetUpdate) SetEnabled(v bool) *NotificationTargetUpdate {
 	_u.mutation.SetEnabled(v)
@@ -356,6 +376,12 @@ func (_u *NotificationTargetUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(notificationtarget.FieldName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.ProxyID(); ok {
+		_spec.SetField(notificationtarget.FieldProxyID, field.TypeString, value)
+	}
+	if _u.mutation.ProxyIDCleared() {
+		_spec.ClearField(notificationtarget.FieldProxyID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Enabled(); ok {
 		_spec.SetField(notificationtarget.FieldEnabled, field.TypeBool, value)
 	}
@@ -532,6 +558,26 @@ func (_u *NotificationTargetUpdateOne) SetNillableName(v *string) *NotificationT
 	if v != nil {
 		_u.SetName(*v)
 	}
+	return _u
+}
+
+// SetProxyID sets the "proxy_id" field.
+func (_u *NotificationTargetUpdateOne) SetProxyID(v string) *NotificationTargetUpdateOne {
+	_u.mutation.SetProxyID(v)
+	return _u
+}
+
+// SetNillableProxyID sets the "proxy_id" field if the given value is not nil.
+func (_u *NotificationTargetUpdateOne) SetNillableProxyID(v *string) *NotificationTargetUpdateOne {
+	if v != nil {
+		_u.SetProxyID(*v)
+	}
+	return _u
+}
+
+// ClearProxyID clears the value of the "proxy_id" field.
+func (_u *NotificationTargetUpdateOne) ClearProxyID() *NotificationTargetUpdateOne {
+	_u.mutation.ClearProxyID()
 	return _u
 }
 
@@ -875,6 +921,12 @@ func (_u *NotificationTargetUpdateOne) sqlSave(ctx context.Context) (_node *Noti
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(notificationtarget.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ProxyID(); ok {
+		_spec.SetField(notificationtarget.FieldProxyID, field.TypeString, value)
+	}
+	if _u.mutation.ProxyIDCleared() {
+		_spec.ClearField(notificationtarget.FieldProxyID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Enabled(); ok {
 		_spec.SetField(notificationtarget.FieldEnabled, field.TypeBool, value)

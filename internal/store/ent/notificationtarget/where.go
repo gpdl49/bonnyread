@@ -70,6 +70,11 @@ func Name(v string) predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldEQ(FieldName, v))
 }
 
+// ProxyID applies equality check predicate on the "proxy_id" field. It's identical to ProxyIDEQ.
+func ProxyID(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldProxyID, v))
+}
+
 // OwnerUserID applies equality check predicate on the "owner_user_id" field. It's identical to OwnerUserIDEQ.
 func OwnerUserID(v string) predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldEQ(FieldOwnerUserID, v))
@@ -178,6 +183,81 @@ func NameEqualFold(v string) predicate.NotificationTarget {
 // NameContainsFold applies the ContainsFold predicate on the "name" field.
 func NameContainsFold(v string) predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldContainsFold(FieldName, v))
+}
+
+// ProxyIDEQ applies the EQ predicate on the "proxy_id" field.
+func ProxyIDEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldProxyID, v))
+}
+
+// ProxyIDNEQ applies the NEQ predicate on the "proxy_id" field.
+func ProxyIDNEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNEQ(FieldProxyID, v))
+}
+
+// ProxyIDIn applies the In predicate on the "proxy_id" field.
+func ProxyIDIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIn(FieldProxyID, vs...))
+}
+
+// ProxyIDNotIn applies the NotIn predicate on the "proxy_id" field.
+func ProxyIDNotIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotIn(FieldProxyID, vs...))
+}
+
+// ProxyIDGT applies the GT predicate on the "proxy_id" field.
+func ProxyIDGT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGT(FieldProxyID, v))
+}
+
+// ProxyIDGTE applies the GTE predicate on the "proxy_id" field.
+func ProxyIDGTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGTE(FieldProxyID, v))
+}
+
+// ProxyIDLT applies the LT predicate on the "proxy_id" field.
+func ProxyIDLT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLT(FieldProxyID, v))
+}
+
+// ProxyIDLTE applies the LTE predicate on the "proxy_id" field.
+func ProxyIDLTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLTE(FieldProxyID, v))
+}
+
+// ProxyIDContains applies the Contains predicate on the "proxy_id" field.
+func ProxyIDContains(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContains(FieldProxyID, v))
+}
+
+// ProxyIDHasPrefix applies the HasPrefix predicate on the "proxy_id" field.
+func ProxyIDHasPrefix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasPrefix(FieldProxyID, v))
+}
+
+// ProxyIDHasSuffix applies the HasSuffix predicate on the "proxy_id" field.
+func ProxyIDHasSuffix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasSuffix(FieldProxyID, v))
+}
+
+// ProxyIDIsNil applies the IsNil predicate on the "proxy_id" field.
+func ProxyIDIsNil() predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIsNull(FieldProxyID))
+}
+
+// ProxyIDNotNil applies the NotNil predicate on the "proxy_id" field.
+func ProxyIDNotNil() predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotNull(FieldProxyID))
+}
+
+// ProxyIDEqualFold applies the EqualFold predicate on the "proxy_id" field.
+func ProxyIDEqualFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEqualFold(FieldProxyID, v))
+}
+
+// ProxyIDContainsFold applies the ContainsFold predicate on the "proxy_id" field.
+func ProxyIDContainsFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContainsFold(FieldProxyID, v))
 }
 
 // ImplEQ applies the EQ predicate on the "impl" field.
