@@ -80,7 +80,6 @@ func (worker *scanWorker) Work(ctx context.Context, job *river.Job[scanArgs]) er
 
 // scanService holds this node's watcher supervisor (IMP-082).
 type scanService struct {
-	node       string
 	leases     *libraryscan.Leases
 	supervisor *libraryscan.Supervisor
 	suppressor *libraryscan.Suppressor
@@ -88,14 +87,17 @@ type scanService struct {
 	mu     sync.Mutex
 	ctx    context.Context
 	cancel context.CancelFunc
+	done   chan struct{}
 }
 
 func (app *App) addScanWorkers(workers *river.Workers, nodeID string) {
 	if nodeID == "" {
 		nodeID = "local"
 	}
-	service := &scanService{node: nodeID, suppressor: &libraryscan.Suppressor{}}
-	service.leases = &libraryscan.Leases{DB: app.store.State.DB, Node: nodeID, TTL: scanLeaseTTL}
+	service := &scanService{suppressor: &libraryscan.Suppressor{}}
+	service.leases = &libraryscan.Leases{
+		DB: app.store.State.DB, Node: nodeID, TTL: scanLeaseTTL, BalanceWatchers: app.store.IsPostgres(),
+	}
 	service.supervisor = &libraryscan.Supervisor{
 		Leases: service.leases, Follow: scanLeaseFollow, Debounce: scanDebounce, Suppressor: service.suppressor,
 		Acquired: app.watcherAcquired, Schedule: app.watcherSchedule,
@@ -118,8 +120,16 @@ func (app *App) startScans(ctx context.Context) {
 		return
 	}
 	service.mu.Lock()
-	if service.cancel == nil {
-		service.ctx, service.cancel = context.WithCancel(context.WithoutCancel(ctx))
+	if service.cancel != nil {
+		service.mu.Unlock()
+		return
+	}
+	service.ctx, service.cancel = context.WithCancel(context.WithoutCancel(ctx))
+	if app.store.IsPostgres() {
+		service.done = make(chan struct{})
+		go app.runPostgresWatchers(service.ctx, service.done)
+		service.mu.Unlock()
+		return
 	}
 	service.mu.Unlock()
 	if err := app.syncWatchers(ctx); err != nil {
@@ -133,18 +143,20 @@ func (app *App) stopScans() {
 		return
 	}
 	service.mu.Lock()
-	cancel := service.cancel
-	service.cancel = nil
+	cancel, done := service.cancel, service.done
+	service.cancel, service.done = nil, nil
 	service.mu.Unlock()
 	if cancel != nil {
 		cancel()
+		if done != nil {
+			<-done
+		}
 		service.supervisor.Stop()
 	}
 }
 
 // syncWatchers follows the watcher lease of every movie root that allows
-// watching. It runs at start and on every schedule tick, so added and
-// removed roots are picked up within scanScheduleInterval.
+// watching. Each PostgreSQL watcher refreshes independently.
 func (app *App) syncWatchers(ctx context.Context) error {
 	service := app.scans
 	if service == nil {
@@ -172,7 +184,9 @@ func (app *App) syncWatchers(ctx context.Context) error {
 			watched = append(watched, libraryscan.WatchRoot{ID: root.ID, Path: root.Path})
 		}
 	}
-	service.supervisor.Sync(running, watched)
+	if running.Err() == nil {
+		service.supervisor.Sync(running, watched)
+	}
 	return nil
 }
 
@@ -225,8 +239,10 @@ func (app *App) SuppressWatch(rootID, rel string) {
 // queueDueScans queues a full scan of each root whose interval elapsed, or
 // else a light pass when the last scan is older than scanLightInterval.
 func (app *App) queueDueScans(ctx context.Context) error {
-	if err := app.syncWatchers(ctx); err != nil {
-		slog.Warn("Could not refresh library watchers", "error", err)
+	if !app.store.IsPostgres() {
+		if err := app.syncWatchers(ctx); err != nil {
+			slog.Warn("Could not refresh library watchers", "error", err)
+		}
 	}
 	app.rootMu.RLock()
 	roots, err := movieRoots(app.store.Catalog).IDs(ctx)

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname -- "$0")/.."
+baseline=$(./scripts/p1-release-tag)
+if [ -z "$baseline" ]; then
+    baseline=$(git merge-base HEAD "${1:-origin/main}")
+fi
+printf 'Comparing OpenAPI against %s\n' "$baseline"
+spec=$(mktemp)
+trap 'rm -f -- "$spec"' EXIT
+git show "$baseline:api/openapi.yaml" > "$spec"
+mise exec -- oasdiff breaking --fail-on WARN "$spec" api/openapi.yaml

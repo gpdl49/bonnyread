@@ -68,6 +68,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -1744,4 +1745,10 @@ func init() {
 	userDescID := userFields[0].Descriptor()
 	// user.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	user.IDValidator = userDescID.Validators[0].(func(string) error)
+	watchernodeFields := schema.WatcherNode{}.Fields()
+	_ = watchernodeFields
+	// watchernodeDescID is the schema descriptor for id field.
+	watchernodeDescID := watchernodeFields[0].Descriptor()
+	// watchernode.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	watchernode.IDValidator = watchernodeDescID.Validators[0].(func(string) error)
 }
