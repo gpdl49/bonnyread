@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"sync"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/store"
 )
 
 // ErrLeaseLost is returned by Fence when the holder no longer owns the
@@ -32,8 +34,15 @@ type Leases struct {
 	DB   *sql.DB
 	Node string
 	TTL  time.Duration
+	// BalanceWatchers applies the PostgreSQL movie-root quota to the app's
+	// watcher supervisors. Bare lease callers can use the fencing protocol
+	// without registering as watcher nodes.
+	BalanceWatchers bool
 	// Now is the wall clock written to the table. Tests replace it.
 	Now func() time.Time
+
+	wakeMu sync.Mutex
+	wake   chan struct{}
 }
 
 func (leases *Leases) ttl() time.Duration {
@@ -59,17 +68,33 @@ func (leases *Leases) Acquire(ctx context.Context, name string) (Lease, bool, er
 	}
 	defer tx.Rollback()
 	postgres := store.IsPostgresDB(leases.DB)
+	if postgres && leases.BalanceWatchers {
+		// Serialize the count-and-acquire decision across followers. Use the
+		// same lock order as store.Transact followed by Fence.
+		if _, err := tx.ExecContext(ctx, "SELECT version FROM bonnyread_atlas_revisions ORDER BY version LIMIT 1 FOR UPDATE"); err != nil {
+			return Lease{}, false, err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, store.Bind(postgres, "INSERT INTO leases (id, holder_node, token, acquired_at_ms, renewed_at_ms, expires_at_ms) VALUES (?, '', 0, 0, 0, 0) ON CONFLICT (id) DO NOTHING"), name); err != nil {
 		return Lease{}, false, err
 	}
 	now := leases.now()
 	var token int64
 	if postgres {
-		err = tx.QueryRowContext(ctx, `WITH instant AS (SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS ms)
+		query := `WITH instant AS (SELECT ` + databaseMillis + ` AS ms)
 			UPDATE leases SET holder_node = $1, token = token + 1, acquired_at_ms = ms, renewed_at_ms = ms,
 				expires_at_ms = ms + $2 FROM instant
-			WHERE id = $3 AND (expires_at_ms < ms OR holder_node = $1) RETURNING token`,
-			leases.Node, leases.ttl().Milliseconds(), name).Scan(&token)
+			WHERE id = $3 AND (expires_at_ms < ms OR holder_node = $1) RETURNING token`
+		if leases.BalanceWatchers {
+			query = watcherCapacity + `
+			UPDATE leases SET holder_node = $1, token = token + 1, acquired_at_ms = ms, renewed_at_ms = ms,
+				expires_at_ms = ms + $2 FROM capacity
+			WHERE id = $3 AND live AND id IN (SELECT name FROM watched)
+				AND (holder_node = $1 AND expires_at_ms >= ms OR
+					expires_at_ms < ms AND (SELECT count(*) FROM held) < max_held)
+			RETURNING token`
+		}
+		err = tx.QueryRowContext(ctx, query, leases.Node, leases.ttl().Milliseconds(), name).Scan(&token)
 	} else {
 		err = tx.QueryRowContext(ctx, `UPDATE leases SET holder_node = ?, token = token + 1, acquired_at_ms = ?, renewed_at_ms = ?, expires_at_ms = ?
 			WHERE id = ? AND (expires_at_ms < ? OR holder_node = ?) RETURNING token`,
@@ -93,10 +118,16 @@ func (leases *Leases) Renew(ctx context.Context, lease Lease) (bool, error) {
 	query := "UPDATE leases SET renewed_at_ms = ?, expires_at_ms = ? WHERE id = ? AND holder_node = ? AND token = ?"
 	args := []any{now, now + leases.ttl().Milliseconds(), lease.Name, leases.Node, lease.Token}
 	if store.IsPostgresDB(leases.DB) {
-		query = `WITH instant AS (SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS ms)
-			UPDATE leases SET renewed_at_ms = ms, expires_at_ms = ms + $1 FROM instant
-			WHERE id = $2 AND holder_node = $3 AND token = $4 AND expires_at_ms >= ms`
-		args = []any{leases.ttl().Milliseconds(), lease.Name, leases.Node, lease.Token}
+		query = `WITH instant AS (SELECT ` + databaseMillis + ` AS ms)
+			UPDATE leases SET renewed_at_ms = ms, expires_at_ms = ms + $2 FROM instant
+			WHERE id = $3 AND holder_node = $1 AND token = $4 AND expires_at_ms >= ms`
+		if leases.BalanceWatchers {
+			query = watcherCapacity + `
+			UPDATE leases SET renewed_at_ms = ms, expires_at_ms = ms + $2 FROM capacity
+			WHERE id = $3 AND holder_node = $1 AND token = $4 AND expires_at_ms >= ms AND live
+				AND id IN (SELECT id FROM held ORDER BY id LIMIT (SELECT max_held FROM capacity))`
+		}
+		args = []any{leases.Node, leases.ttl().Milliseconds(), lease.Name, lease.Token}
 	}
 	result, err := leases.DB.ExecContext(ctx, query, args...)
 	if err != nil {
@@ -108,8 +139,14 @@ func (leases *Leases) Renew(ctx context.Context, lease Lease) (bool, error) {
 
 // Release frees a held lease so a follower can take it at once.
 func (leases *Leases) Release(ctx context.Context, lease Lease) error {
-	_, err := leases.DB.ExecContext(ctx, store.Bind(store.IsPostgresDB(leases.DB), "UPDATE leases SET holder_node = '', expires_at_ms = 0 WHERE id = ? AND holder_node = ? AND token = ?"),
-		lease.Name, leases.Node, lease.Token)
+	update := "UPDATE leases SET holder_node = '', expires_at_ms = 0 WHERE id = ? AND holder_node = ? AND token = ?"
+	if store.IsPostgresDB(leases.DB) {
+		// Publish only when this token actually released the row. PostgreSQL
+		// sends the notice when the statement commits.
+		update = "WITH released AS (" + store.Bind(true, update) +
+			" RETURNING id) SELECT pg_notify('bonnyread_lease', current_schema()) FROM released"
+	}
+	_, err := leases.DB.ExecContext(ctx, update, lease.Name, leases.Node, lease.Token)
 	return err
 }
 
@@ -159,9 +196,10 @@ func (leases *Leases) Hold(ctx context.Context, name string, follow time.Duratio
 	}
 	ttl := leases.ttl()
 	for ctx.Err() == nil {
+		wake := leases.wakeChannel()
 		lease, ok, err := leases.Acquire(ctx, name)
 		if err != nil || !ok {
-			sleep(ctx, follow)
+			waitForLease(ctx, follow, wake)
 			continue
 		}
 		leases.run(ctx, lease, ttl, work)
@@ -172,6 +210,25 @@ func (leases *Leases) Hold(ctx context.Context, name string, follow time.Duratio
 		cancel()
 		sleep(ctx, follow)
 	}
+}
+
+// Wake has broadcast semantics so all local followers recheck their leases.
+func (leases *Leases) Wake() {
+	leases.wakeMu.Lock()
+	defer leases.wakeMu.Unlock()
+	if leases.wake != nil {
+		close(leases.wake)
+		leases.wake = nil
+	}
+}
+
+func (leases *Leases) wakeChannel() <-chan struct{} {
+	leases.wakeMu.Lock()
+	defer leases.wakeMu.Unlock()
+	if leases.wake == nil {
+		leases.wake = make(chan struct{})
+	}
+	return leases.wake
 }
 
 func (leases *Leases) run(ctx context.Context, lease Lease, ttl time.Duration, work func(context.Context, Lease)) {
@@ -210,10 +267,15 @@ func (leases *Leases) run(ctx context.Context, lease Lease, ttl time.Duration, w
 }
 
 func sleep(ctx context.Context, d time.Duration) {
+	waitForLease(ctx, d, nil)
+}
+
+func waitForLease(ctx context.Context, d time.Duration, wake <-chan struct{}) {
 	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
+	case <-wake:
 	case <-timer.C:
 	}
 }

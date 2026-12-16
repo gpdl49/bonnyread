@@ -119,6 +119,29 @@ at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
 
+Check API compatibility and new catalog migrations locally with mise and Go.
+
+```fish
+git fetch origin main --tags
+mise install
+./scripts/check-api-compatibility
+./scripts/check-migrations
+```
+
+The API check runs `oasdiff breaking --fail-on WARN` against the newest stable
+P1 release tag (`vMAJOR.MINOR.PATCH`). Before the first release it uses the
+merge base with `origin/main`. Both checks accept a base ref as their optional
+first argument.
+
+The migration check allows additive SQL in both Atlas directories, including
+new tables, simple indexes and new nullable or literal-defaulted columns.
+Before the first stable release, a D25 exception starts with
+`-- bonnyread: D25 <reason>` as the first nonblank line of the migration.
+An exception allows the migration through lint and makes it incompatible with
+older builds. Startup accepts unknown migrations only when they form a newer
+suffix and each completed revision carries the expand-only marker. The
+previous build must already contain this startup check for a rolling upgrade.
+
 ### PostgreSQL development
 
 SQLite is the default. Set `BONNYREAD_DB_DSN_FILE` to a file containing a
@@ -129,6 +152,11 @@ startup. Each node needs a distinct `BONNYREAD_NODE_ID` and its own state
 directory. The nodes must see the same media and download paths. Use PostgreSQL
 backup tooling such as `pg_dump` for recovery and `bonnyread db export` for a
 logical catalog archive.
+
+Watchers use PostgreSQL sessions for root and lease-release notifications.
+Use a direct or session-pooled DSN. Each node refreshes its watcher list
+every five minutes as a fallback and shares the active watchers with nodes
+that have sent a heartbeat within the last 30 seconds.
 
 On macOS, start a disposable database with Apple `container`. The script
 publishes to loopback and removes the database container when stopped. The

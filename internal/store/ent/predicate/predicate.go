@@ -200,3 +200,6 @@ type UnmappedFile func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
+
+// WatcherNode is the predicate function for watchernode builders.
+type WatcherNode func(*sql.Selector)

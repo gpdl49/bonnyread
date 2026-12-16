@@ -1,4 +1,4 @@
-h1:ohaXByTR2HDjNU9A82vJMXQjDlBOHUf2LCR0Z7gvmMM=
+h1:1UwcPz9/8uytJcv/vVfKgPydQr6tyu0kZV7sOfROEvc=
 20261212161723_first_live.sql h1:67uEXS7OJ+pdLtchrJYnI0CF/x2qdm25KnQQTDI9upU=
 20261212165440_library_adoption.sql h1:RH/ZCPwsqiQIvlk8aaO9JRi68lNOzfKP2r2mKTRpGNU=
 20261214082653_naming_schemes.sql h1:LHt0sLAvICvASzVna6WAta6KJboFXaySNCd+NeE6Z4A=
@@ -19,3 +19,4 @@ h1:ohaXByTR2HDjNU9A82vJMXQjDlBOHUf2LCR0Z7gvmMM=
 20261216094000_identity_settings.sql h1:pacnCRaZzlPsFx01sU5TNy7ve/vsM+I4mkfSM999v2c=
 20261216110000_torrent_client.sql h1:Uq033DZC5Y5Dux4nUG2OUWbwRhdZueGRLrTvAx+mVak=
 20261216120000_notification_email.sql h1:wwovFWnQ+pmgyxJfsFRU8fJPWIScS7sqI+bk3GwxEAw=
+20261216130000_watcher_nodes.sql h1:0Ujui6yDCmocqUeBHLUaDHmil6yt/+Uv2BYllOen9/s=
