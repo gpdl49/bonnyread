@@ -210,6 +210,9 @@ func Reconcile(in Input) Result {
 		(in.Mode == ModeFull && videos == 0 || in.Mode == ModeLight && len(listed) == 0)
 
 	// Moves: a new video whose inode was a catalogued file now absent.
+	// Filesystems reuse inodes after a delete, so the key alone is not
+	// proof: the size and the recorded mtime (which a rename keeps) must
+	// match too. Otherwise the file is new.
 	moved := map[int]bool{}
 	claimed := map[string]bool{}
 	if in.Mode != ModeLight {
@@ -218,7 +221,7 @@ func Reconcile(in Input) Result {
 				continue
 			}
 			known := gone[entry.Key]
-			if known == nil || moved[known.ID] || known.Size != entry.Size {
+			if known == nil || moved[known.ID] || !sameFile(known, entry) {
 				continue
 			}
 			moved[known.ID] = true
@@ -433,4 +436,11 @@ func reconcileExtras(in *Input, out *Result, listed map[string]Entry) {
 	for _, key := range keys {
 		out.ExtrasAdd = append(out.ExtrasAdd, want[key])
 	}
+}
+
+// sameFile reports whether entry is plausibly known's file under another
+// name: same size and the same recorded mtime. A row without a recorded
+// mtime cannot be matched safely.
+func sameFile(known *Known, entry Entry) bool {
+	return known.Size == entry.Size && known.MtimeNs != 0 && known.MtimeNs == entry.MtimeNs
 }

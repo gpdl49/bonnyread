@@ -408,3 +408,35 @@ func TestReconcileExtras(t *testing.T) {
 		t.Fatalf("moved folder = moves %d, add %d, remove %d", len(moved.Moves), len(moved.ExtrasAdd), len(moved.ExtrasRemove))
 	}
 }
+
+// TestReconcileInodeReuseIsNotAMove feeds synthetic listings so the inode
+// collision does not depend on the filesystem: a new file that reuses a
+// deleted file's dev:inode key and size, but not its mtime, is new.
+func TestReconcileInodeReuseIsNotAMove(t *testing.T) {
+	const key = "1:2a"
+	movies := []Movie{{ID: 1, Title: "Alpha", Year: 2001}, {ID: 2, Title: "Gamma", Year: 2003}}
+	known := []Known{{ID: 7, MovieID: 1, Path: "Alpha (2001)/Alpha (2001).mkv", Size: 5, MtimeNs: 1_000, Key: key}}
+	gamma := Entry{Path: "Gamma (2003)/Gamma (2003).mkv", Size: 5, MtimeNs: 2_000, Key: key, Class: ClassVideo}
+
+	result := Reconcile(Input{Mode: ModeFull, Known: known, Movies: movies,
+		Listing: Listing{Entries: []Entry{gamma}}, NowMs: 10, Grace: DefaultGrace})
+	if len(result.Moves) != 0 || len(result.Missing) != 1 || result.Missing[0].ID != 7 || len(result.Unmapped) != 1 || result.Unmapped[0].Path != gamma.Path {
+		t.Fatalf("inode reuse = %+v", result)
+	}
+
+	// The same key, size and mtime is a rename.
+	gamma.MtimeNs = 1_000
+	result = Reconcile(Input{Mode: ModeFull, Known: known, Movies: movies,
+		Listing: Listing{Entries: []Entry{gamma}}, NowMs: 10, Grace: DefaultGrace})
+	if len(result.Moves) != 1 || result.Moves[0].ID != 7 || result.Moves[0].To != gamma.Path || len(result.Missing) != 0 {
+		t.Fatalf("rename = %+v", result)
+	}
+
+	// A row without a recorded mtime is never matched by key alone.
+	known[0].MtimeNs = 0
+	result = Reconcile(Input{Mode: ModeFull, Known: known, Movies: movies,
+		Listing: Listing{Entries: []Entry{gamma}}, NowMs: 10, Grace: DefaultGrace})
+	if len(result.Moves) != 0 || len(result.Missing) != 1 {
+		t.Fatalf("unrecorded mtime = %+v", result)
+	}
+}
