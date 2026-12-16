@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -30,6 +31,19 @@ func catalogFixture(t *testing.T) (*store.Store, backup.Meta) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = catalog.Close() })
+	seedSyntheticCatalog(t, catalog.State.DB)
+	version, err := backup.CurrentSchemaVersion(ctx, catalog.State.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return catalog, backup.Meta{AppVersion: "test", Node: "test", SchemaVersion: version, CreatedAt: time.Now().UTC()}
+}
+
+// seedSyntheticCatalog inserts rows that every catalog schema since the
+// outbound HTTP settings migration accepts.
+func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
+	t.Helper()
+	ctx := context.Background()
 	commands := []struct {
 		sql  string
 		args []any
@@ -41,24 +55,29 @@ func catalogFixture(t *testing.T) (*store.Store, backup.Meta) {
 		{`INSERT INTO totp_secrets(user_id,secret,created_at) VALUES('user-1',?,CURRENT_TIMESTAMP)`, []any{[]byte(syntheticSecret + "-totp")}},
 		{`INSERT INTO indexers(id,name,driver,base_url,api_key,movie_categories,tags,search_parameters,limits)
 			VALUES('idx','Synthetic','newznab', ?, ?, '[2000]','[]','{}','{}')`, []any{"https://synthetic.invalid/" + syntheticSecret + "-path", syntheticSecret + "-api-key"}},
-		{`INSERT INTO torrent_clients(id,url,mode,username,secret)
-			VALUES('movie','http://127.0.0.1:8080','cookie',?,?)`, []any{syntheticSecret + "-torrent-user", syntheticSecret + "-torrent-password"}},
 		{`INSERT INTO indexer_schedules(next_at,indexer_id) VALUES(CURRENT_TIMESTAMP,'idx')`, nil},
 		{`INSERT INTO movies(id,metadata_id,title,year,slot) VALUES(10,'synthetic:42','Lanterns',2025,'1080p')`, nil},
 		{`INSERT INTO media_files(movie_id,path,size_bytes,source) VALUES(10,'Lanterns.mkv',42,'reindex')`, nil},
 		{`INSERT INTO downloads(id,movie_id,release_title,release_id,nzb_url) VALUES('d1',10,'Lanterns.2025','release-1',?)`, []any{"https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-url"}},
 		{`INSERT INTO events(type,topic,data,created_at) VALUES('fixture','fixture',?,CURRENT_TIMESTAMP)`, []any{`{"opaque":"` + syntheticSecret + `-event"}`}},
 	}
+	// Older-schema fixtures predate the torrent client table.
+	var torrentClients int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'torrent_clients'`).Scan(&torrentClients); err != nil {
+		t.Fatalf("seed catalog: %v", err)
+	}
+	if torrentClients == 1 {
+		commands = append(commands, struct {
+			sql  string
+			args []any
+		}{`INSERT INTO torrent_clients(id,url,mode,username,secret)
+			VALUES('movie','http://127.0.0.1:8080','cookie',?,?)`, []any{syntheticSecret + "-torrent-user", syntheticSecret + "-torrent-password"}})
+	}
 	for _, command := range commands {
-		if _, err := catalog.State.DB.ExecContext(ctx, command.sql, command.args...); err != nil {
+		if _, err := db.ExecContext(ctx, command.sql, command.args...); err != nil {
 			t.Fatalf("seed catalog: %v", err)
 		}
 	}
-	version, err := backup.CurrentSchemaVersion(ctx, catalog.State.DB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return catalog, backup.Meta{AppVersion: "test", Node: "test", SchemaVersion: version, CreatedAt: time.Now().UTC()}
 }
 
 func TestLogicalExportImportRoundTrip(t *testing.T) {

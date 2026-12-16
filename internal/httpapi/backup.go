@@ -21,6 +21,7 @@ type BackupJobStatus struct {
 	ID     string
 	State  string
 	Detail string
+	Code   string // problem code of a failed or cancelled job, when known
 }
 
 type BackupBackend interface {
@@ -140,6 +141,9 @@ func (s *server) GetBackupJob(ctx context.Context, req gen.GetBackupJobRequestOb
 	body := gen.BackupJob{Id: status.ID, State: gen.BackupJobState(status.State)}
 	if status.Detail != "" {
 		body.Detail = &status.Detail
+	}
+	if status.Code != "" {
+		body.Code = &status.Code
 	}
 	return gen.GetBackupJob200JSONResponse(body), err
 }

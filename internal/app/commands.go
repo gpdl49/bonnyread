@@ -393,9 +393,13 @@ func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay 
 	// The immediate write transaction serializes this lookup with both
 	// River claims and other enqueues. It also finds jobs inserted by older
 	// binaries that did not set a River uniqueness key.
+	var movie any = args.MovieID
+	if tx.IsPostgres() {
+		movie = strconv.Itoa(args.MovieID) // PostgreSQL's JSON ->> returns text.
+	}
 	match := river.NewJobListParams().Kinds(args.Kind()).First(1).Where(
 		`args ->> 'action' = @action AND args ->> 'movieId' = @movie AND args ->> 'target' = @target AND args ->> 'owner' = @owner`,
-		river.NamedArgs{"action": args.Action, "movie": args.MovieID, "target": args.Target, "owner": args.Owner},
+		river.NamedArgs{"action": args.Action, "movie": movie, "target": args.Target, "owner": args.Owner},
 	)
 	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match.States(states...))
 	if err != nil {

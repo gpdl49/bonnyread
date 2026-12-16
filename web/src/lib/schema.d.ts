@@ -263,7 +263,7 @@ export interface paths {
         put?: never;
         /**
          * Change your own password
-         * @description Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`.
+         * @description Requires the current password. The new password must be 12 to 1024 bytes. Bumps the user's `principal_version`, which signs out the user's other sessions and invalidates its API keys; the calling session stays valid. A wrong current password returns 422 `validation_failed` and counts as a failed sign-in for login throttling (IAM-058), which may return 429 `login_throttled`. A new password found in the bundled breached-password list, or by the optional online check (`GET /api/v1/settings/identity`), returns 422 `password_breached` (IAM-022).
          */
         post: operations["changePassword"];
         delete?: never;
@@ -333,7 +333,7 @@ export interface paths {
         put?: never;
         /**
          * Create a human user
-         * @description Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead.
+         * @description Creates a human user with a password and a built-in role. Usernames are unique after Unicode NFKC case folding (IAM-013); a taken name returns 409 `conflict`. Only an Owner may create an Owner or an Admin (IAM-073). Service accounts are created with an API key instead. A breached password returns 422 `password_breached` (IAM-022).
          */
         post: operations["createUser"];
         delete?: never;
@@ -398,7 +398,7 @@ export interface paths {
         get?: never;
         /**
          * Set another user's password
-         * @description Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one.
+         * @description Sets a new password for a human user (IAM-025 a) and bumps its `principal_version`, which signs out all its sessions and invalidates its API keys. An Admin may not change an Owner's password (IAM-073). To change your own password, use `POST /api/v1/auth/password`, which requires the current one. A breached password returns 422 `password_breached` (IAM-022).
          */
         put: operations["setUserPassword"];
         post?: never;
@@ -916,6 +916,27 @@ export interface paths {
         put?: never;
         /** Test the configured torrent client's WebAPI */
         post: operations["testTorrentClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get identity settings */
+        get: operations["getIdentitySettings"];
+        /**
+         * Replace identity settings
+         * @description Only an Owner may change identity settings; other callers get 403 `forbidden`. The change is audited as `identity_settings.updated`.
+         */
+        put: operations["replaceIdentitySettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1843,22 +1864,6 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
-        /** @enum {string} */
-        TorrentClientMode: "cookie" | "bearer" | "qui";
-        TorrentClient: {
-            configured: boolean;
-            url?: string;
-            mode?: components["schemas"]["TorrentClientMode"];
-        };
-        TorrentClientInput: {
-            url: string;
-            mode: components["schemas"]["TorrentClientMode"];
-            username?: string;
-            secret: string;
-        };
-        TorrentClientTest: {
-            webApiVersion: string;
-        };
         BackupArchive: {
             name: string;
             /** @enum {string} */
@@ -1879,6 +1884,8 @@ export interface components {
             /** @enum {string} */
             state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             detail?: string;
+            /** @description Problem code of a failed or cancelled job when it is known, for example `schema_too_new` or `schema_unknown` for a logical export from a newer or unrecognised catalog schema. */
+            code?: string;
         };
         BackupExportRequest: {
             sanitised: boolean;
@@ -2403,7 +2410,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -3003,6 +3010,33 @@ export interface components {
         };
         QualitySizes: {
             items: components["schemas"]["QualitySize"][];
+        };
+        IdentitySettingsInput: {
+            /** @description Also check new and changed passwords with the Have I Been Pwned range API (k-anonymity: only the first five hexadecimal characters of the password's SHA-1 are sent) through the default egress. If the request fails, only the bundled list applies. Off by default. */
+            breachedPasswordOnlineCheck: boolean;
+        };
+        /** @enum {string} */
+        TorrentClientMode: "cookie" | "bearer" | "qui";
+        TorrentClient: {
+            configured: boolean;
+            url?: string;
+            mode?: components["schemas"]["TorrentClientMode"];
+        };
+        TorrentClientInput: {
+            url: string;
+            mode: components["schemas"]["TorrentClientMode"];
+            username?: string;
+            secret: string;
+        };
+        TorrentClientTest: {
+            webApiVersion: string;
+        };
+        IdentitySettings: {
+            /** @description Whether the online Have I Been Pwned range check is on. */
+            breachedPasswordOnlineCheck: boolean;
+            /** @description Number of entries in the bundled breached-password list. */
+            readonly bundledBreachedPasswords: number;
+            readonly version: number;
         };
         FreeSpaceSettings: {
             /**
@@ -4818,6 +4852,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TorrentClientTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIdentitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective identity settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceIdentitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentitySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved identity settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySettings"];
                 };
             };
             default: components["responses"]["Problem"];

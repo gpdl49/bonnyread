@@ -407,10 +407,14 @@ func (pendingResolveArgs) Kind() string { return "pending_resolve" }
 // second so that it never runs before the hold is releasable.
 func (app *App) scheduleResolve(ctx context.Context, tx *store.Tx, movieID int, slot string, due time.Time) error {
 	args := pendingResolveArgs{MovieID: movieID, Slot: slot, Due: due.Unix() + 1}
+	var movie, dueSecond any = args.MovieID, args.Due
+	if tx.IsPostgres() {
+		movie, dueSecond = strconv.Itoa(args.MovieID), strconv.FormatInt(args.Due, 10)
+	}
 	match := river.NewJobListParams().Kinds(args.Kind()).First(1).States(
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
 	).Where(`args ->> 'movieId' = @movie AND args ->> 'slot' = @slot AND args ->> 'due' = @due`,
-		river.NamedArgs{"movie": args.MovieID, "slot": args.Slot, "due": args.Due})
+		river.NamedArgs{"movie": movie, "slot": args.Slot, "due": dueSecond})
 	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match)
 	if err != nil || len(existing.Jobs) > 0 {
 		return err

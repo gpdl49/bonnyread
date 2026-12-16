@@ -72,7 +72,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 			Settings: func(ctx context.Context) error { return app.downloader.Verify(ctx, app.downloadDir) },
 		})
 	}
-	if config.BackupMaxAge > 0 {
+	if config.BackupMaxAge > 0 && !app.store.IsPostgres() {
 		dir := config.BackupDir
 		if dir == "" {
 			dir = backup.BackupsDir(config.StateDir)

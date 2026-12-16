@@ -7,16 +7,19 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver"
+	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 type conformanceJob struct {
@@ -46,7 +49,12 @@ func (worker *conformanceWorker) NextRetry(*river.Job[conformanceJob]) time.Time
 
 func openConformanceStore(t *testing.T, ctx context.Context, dir string, worker *conformanceWorker) *Store {
 	t.Helper()
-	db, err := Open(ctx, dir)
+	return openConformanceStoreConfig(t, ctx, dir, worker, DatabaseConfig{})
+}
+
+func openConformanceStoreConfig(t *testing.T, ctx context.Context, dir string, worker *conformanceWorker, config DatabaseConfig) *Store {
+	t.Helper()
+	db, err := OpenConfigured(ctx, dir, config, BackupOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,8 +92,13 @@ func claimConformanceJob(t *testing.T, ctx context.Context, db *Store) *river.Jo
 	t.Helper()
 	// Run River's real claim statement directly so the test controls when
 	// attempts are handed out, without River also finalizing them.
-	result, err := riversqlite.New(db.State.DB).GetExecutor().JobGetAvailable(ctx, &riverdriver.JobGetAvailableParams{
-		ClientID: "conformance", Queue: river.QueueDefault, MaxToLock: 1, MaxAttemptedBy: 5,
+	var driver riverdriver.Driver[*sql.Tx] = riversqlite.New(db.State.DB)
+	if db.IsPostgres() {
+		driver = riverdatabasesql.New(db.State.DB)
+	}
+	now := time.Now().UTC().Add(time.Second)
+	result, err := driver.GetExecutor().JobGetAvailable(ctx, &riverdriver.JobGetAvailableParams{
+		ClientID: "conformance", Queue: river.QueueDefault, MaxToLock: 1, MaxAttemptedBy: 5, Now: &now,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +109,7 @@ func claimConformanceJob(t *testing.T, ctx context.Context, db *Store) *river.Jo
 	return &river.Job[conformanceJob]{JobRow: result.Jobs[0]}
 }
 
-func TestSQLiteConformanceTransaction(t *testing.T) {
+func checkTransaction(t *testing.T, config DatabaseConfig) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	var db *Store
@@ -131,7 +144,7 @@ func TestSQLiteConformanceTransaction(t *testing.T) {
 		finalCompletion <- err
 		return err
 	}}
-	db = openConformanceStore(t, ctx, t.TempDir(), worker)
+	db = openConformanceStoreConfig(t, ctx, t.TempDir(), worker, config)
 
 	insert := func(tx *Tx) error {
 		movie, err := tx.Catalog.Movie.Create().SetMetadataID("initial").SetTitle("Original").SetYear(2026).SetSlot("test").Save(ctx)
@@ -172,13 +185,24 @@ func TestSQLiteConformanceTransaction(t *testing.T) {
 	}
 	// Abort at the River update, after the domain write, event and enqueue
 	// have all run. A transaction split would leave partial effects behind.
-	if _, err := db.State.DB.ExecContext(ctx, `
+	inject := []string{`
 		CREATE TRIGGER fail_completion BEFORE UPDATE OF state ON river_job
 		WHEN NEW.state = 'completed'
-		BEGIN SELECT RAISE(ABORT, 'conformance completion failure'); END
-	`); err != nil {
-		t.Fatal(err)
+		BEGIN SELECT RAISE(ABORT, 'conformance completion failure'); END`}
+	drop := "DROP TRIGGER fail_completion"
+	if db.IsPostgres() {
+		inject = []string{`CREATE FUNCTION fail_completion() RETURNS trigger LANGUAGE plpgsql AS $$
+			BEGIN RAISE EXCEPTION 'conformance completion failure'; END; $$`,
+			`CREATE TRIGGER fail_completion BEFORE UPDATE OF state ON river_job
+			 FOR EACH ROW WHEN (NEW.state = 'completed') EXECUTE FUNCTION fail_completion()`}
+		drop += " ON river_job"
 	}
+	for _, stmt := range inject {
+		if _, err := db.State.DB.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	startConformanceQueue(t, ctx, db)
 	select {
 	case err := <-firstCompletion:
@@ -190,7 +214,7 @@ func TestSQLiteConformanceTransaction(t *testing.T) {
 	}
 	assertConformanceRows(t, ctx, db.State.DB, conformanceRows{movies: 1, searches: 1, events: 1, running: 1})
 	assertSearchState(search.StateQueued)
-	if _, err := db.State.DB.ExecContext(ctx, "DROP TRIGGER fail_completion"); err != nil {
+	if _, err := db.State.DB.ExecContext(ctx, drop); err != nil {
 		t.Fatal(err)
 	}
 	close(retryCompletion)
@@ -230,10 +254,10 @@ func assertConformanceRows(t *testing.T, ctx context.Context, db *sql.DB, want c
 	}
 }
 
-func TestSQLiteConformancePendingDedupe(t *testing.T) {
+func checkPendingDedupe(t *testing.T, config DatabaseConfig) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	db := openConformanceStore(t, ctx, t.TempDir(), nil)
+	db := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
 	followUp := conformanceJob{Target: "observe this download"}
 	opts := &river.InsertOpts{
 		ScheduledAt: time.Now().Add(time.Hour),
@@ -390,9 +414,9 @@ func TestSQLiteConformanceBackupWhileRunning(t *testing.T) {
 	}
 }
 
-func TestSQLiteConformanceCancellationFence(t *testing.T) {
+func checkCancellationFence(t *testing.T, config DatabaseConfig) {
 	ctx := t.Context()
-	db := openConformanceStore(t, ctx, t.TempDir(), nil)
+	db := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
 	if _, err := db.Queue.Insert(ctx, conformanceJob{Target: "cancelled"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -414,9 +438,9 @@ func TestSQLiteConformanceCancellationFence(t *testing.T) {
 	assertConformanceRows(t, ctx, db.State.DB, conformanceRows{running: 1})
 }
 
-func TestSQLiteConformanceSubjectFence(t *testing.T) {
+func checkSubjectFence(t *testing.T, config DatabaseConfig) {
 	ctx := t.Context()
-	db := openConformanceStore(t, ctx, t.TempDir(), nil)
+	db := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
 	if _, err := db.Queue.Insert(ctx, conformanceJob{Target: "first"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -562,4 +586,84 @@ func TestSQLiteConformanceSubjectSerialization(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertConformanceRows(t, ctx, db.State.DB, conformanceRows{events: 2, completed: 2})
+}
+
+func TestPlatformStoreConformance(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		check func(*testing.T, DatabaseConfig)
+	}{
+		{"transaction", checkTransaction},
+		{"pending_dedupe", checkPendingDedupe},
+		{"cancellation_fence", checkCancellationFence},
+		{"subject_fence", checkSubjectFence},
+		{"periodic_schedule", checkPeriodicSchedule},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Run("sqlite", func(t *testing.T) { tc.check(t, DatabaseConfig{}) })
+			t.Run("postgres", func(t *testing.T) { tc.check(t, PostgreSQL(storetest.PostgresDSN(t))) })
+		})
+	}
+}
+
+type conformanceSchedule struct{ first atomic.Bool }
+
+func (schedule *conformanceSchedule) Next(now time.Time) time.Time {
+	if schedule.first.CompareAndSwap(false, true) {
+		return now.Add(time.Second)
+	}
+	return now.Add(time.Hour)
+}
+
+func checkPeriodicSchedule(t *testing.T, config DatabaseConfig) {
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	ran := make(chan int64, 8)
+	worker := &conformanceWorker{run: func(_ context.Context, job *river.Job[conformanceJob]) error {
+		ran <- job.ID
+		return nil
+	}}
+	one := openConformanceStoreConfig(t, ctx, t.TempDir(), worker, config)
+	stores := []*Store{one}
+	if config.IsPostgres() {
+		two := openConformanceStoreConfig(t, ctx, t.TempDir(), worker, config)
+		stores = append(stores, two)
+	}
+	for _, db := range stores {
+		db.Queue.PeriodicJobs().Add(river.NewPeriodicJob(&conformanceSchedule{}, func() (river.JobArgs, *river.InsertOpts) {
+			return conformanceJob{Target: "scheduled"}, nil
+		}, &river.PeriodicJobOpts{ID: "conformance.once"}))
+		startConformanceQueue(t, ctx, db)
+	}
+	select {
+	case id := <-ran:
+		for {
+			job, err := one.Queue.JobGet(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if job.State == rivertype.JobStateCompleted {
+				if job.Attempt != 1 {
+					t.Fatalf("periodic job took %d attempts", job.Attempt)
+				}
+				break
+			}
+			select {
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			case <-time.After(25 * time.Millisecond):
+			}
+		}
+	case <-ctx.Done():
+		t.Fatal("the periodic job did not run")
+	}
+	select {
+	case id := <-ran:
+		t.Fatalf("duplicate scheduled execution: job %d", id)
+	case <-time.After(600 * time.Millisecond):
+	}
+	jobs, err := one.Queue.JobList(ctx, river.NewJobListParams().Kinds(conformanceJob{}.Kind()))
+	if err != nil || len(jobs.Jobs) != 1 {
+		t.Fatalf("periodic jobs = %v, %v", jobs, err)
+	}
 }

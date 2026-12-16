@@ -33,7 +33,16 @@ type LogicalOptions struct {
 	Dialect          string
 	Sanitised        bool
 	ConfirmSanitised bool
+	// SchemaVersions lists the catalog migrations this binary ships. On import,
+	// an export recorded at an older listed version is loaded into a scratch
+	// catalog from OpenScratch and migrated forward. Other versions are refused.
+	SchemaVersions []string
+	OpenScratch    func(ctx context.Context, version string) (*LogicalScratch, error)
 }
+
+// testHookLogicalTables lets tests write an export as a binary built at an
+// older catalog schema would have written it.
+var testHookLogicalTables func([]*schema.Table) []*schema.Table
 
 // logicalTables orders the ent catalog by foreign keys and the first-live
 // logical references that predate ent edges. River and Atlas own their own
@@ -44,7 +53,6 @@ func logicalTables() ([]*schema.Table, error) {
 		"media_files":         {catalogschema.MoviesTable},
 		"extra_files":         {catalogschema.MediaFilesTable},
 		"searches":            {catalogschema.MoviesTable},
-		"naming_assignments":  {catalogschema.NamingSchemesTable},
 		"root_folders":        {catalogschema.SlotDefinitionsTable},
 		"users":               {catalogschema.ServersTable},
 		"api_keys":            {catalogschema.UsersTable},
@@ -133,6 +141,9 @@ func ExportLogical(ctx context.Context, db *sql.DB, destination string, options 
 	if err != nil {
 		return nil, err
 	}
+	if testHookLogicalTables != nil {
+		tables = testHookLogicalTables(tables)
+	}
 	txOptions := &sql.TxOptions{ReadOnly: true}
 	if options.Dialect == DialectPostgres {
 		txOptions.Isolation = sql.LevelRepeatableRead
@@ -179,13 +190,20 @@ func (spool *logicalSpool) Write(frame []byte) (int, error) {
 }
 
 func exportTable(ctx context.Context, tx *sql.Tx, enc *json.Encoder, table *schema.Table, sanitised bool) (int64, error) {
-	names, columns := tableColumns(table)
+	names, _ := tableColumns(table)
 	if err := enc.Encode(tableFrame{Table: table.Name, Columns: names}); err != nil {
 		return 0, err
 	}
 	if sanitised && omitSanitisedTable(table.Name) {
 		return 0, nil
 	}
+	return readLogicalRows(ctx, tx, table, sanitised, func(row []any) error { return enc.Encode(row) })
+}
+
+// readLogicalRows reuses its row buffer. Consumers must finish reading a row
+// before returning from the callback.
+func readLogicalRows(ctx context.Context, tx *sql.Tx, table *schema.Table, sanitised bool, consume func([]any) error) (int64, error) {
+	_, columns := tableColumns(table)
 	var order []string
 	for _, fk := range table.ForeignKeys {
 		if fk.RefTable == table {
@@ -221,7 +239,7 @@ func exportTable(ctx context.Context, tx *sql.Tx, enc *json.Encoder, table *sche
 				return 0, fmt.Errorf("%s: %w", column.Name, err)
 			}
 		}
-		if err := enc.Encode(values); err != nil {
+		if err := consume(values); err != nil {
 			return 0, err
 		}
 		count++
@@ -254,8 +272,11 @@ func ImportLogical(ctx context.Context, db *sql.DB, source io.Reader, options Lo
 		manifest.FormatVersion != FormatVersion || !validDialect(manifest.Dialect) {
 		return Manifest{}, nil, ErrUnsupportedManifest
 	}
-	if manifest.SchemaVersion != options.SchemaVersion {
-		return Manifest{}, nil, fmt.Errorf("%w: logical import requires catalog schema %s", ErrSchemaUnknown, options.SchemaVersion)
+	older := manifest.SchemaVersion != options.SchemaVersion
+	if older {
+		if err := checkOlderSchema(manifest.SchemaVersion, options); err != nil {
+			return Manifest{}, nil, err
+		}
 	}
 	if manifest.Sanitised && !options.ConfirmSanitised {
 		return Manifest{}, nil, ErrSanitisedConfirmation
@@ -266,6 +287,13 @@ func ImportLogical(ctx context.Context, db *sql.DB, source io.Reader, options Lo
 	}
 	if err := checkMember(header, LogicalMemberName, DefaultMaxDatabaseBytes); err != nil {
 		return Manifest{}, nil, err
+	}
+	if older {
+		counts, err := importOlderLogical(ctx, db, archive, stream, manifest, options)
+		if err != nil {
+			return Manifest{}, nil, err
+		}
+		return manifest, counts, nil
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

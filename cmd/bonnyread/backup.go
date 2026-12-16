@@ -25,6 +25,13 @@ func runBackupCommand(ctx context.Context, args, adoptionRoots []string) error {
 	if len(args) < 2 || args[0] != "backup" {
 		return errors.New(backupUsage)
 	}
+	database, err := databaseConfig()
+	if err != nil {
+		return err
+	}
+	if database.IsPostgres() {
+		return store.ErrExternalBackup
+	}
 	if args[1] == "restore" {
 		return runRestore(ctx, args[2:], os.Stderr)
 	}

@@ -260,15 +260,6 @@ func validUsername(name string) error {
 	return nil
 }
 
-// checkPasswordPolicy applies the length rules of IAM-022: 12 to 1024 bytes,
-// no composition rules.
-func checkPasswordPolicy(password string) error {
-	if len(password) < 12 || len(password) > 1024 {
-		return problem(422, "validation_failed", "A password has 12 to 1024 bytes.")
-	}
-	return nil
-}
-
 func userBody(u *ent.User, assignments []*ent.RoleAssignment) (gen.User, error) {
 	id, err := uuid.Parse(u.ID)
 	if err != nil {
@@ -327,7 +318,7 @@ func (app *App) CreateUser(ctx context.Context, input gen.UserInput) (gen.User, 
 		return gen.User{}, problem(422, "validation_failed", "Choose a built-in role other than Service.")
 	}
 	password := deref(input.Password)
-	if err := checkPasswordPolicy(password); err != nil {
+	if err := app.checkPasswordPolicy(ctx, password); err != nil {
 		return gen.User{}, err
 	}
 	// Hash before the transaction, so the slow hash does not hold the writer.
@@ -482,7 +473,7 @@ func (app *App) EnableUser(ctx context.Context, userID string) (gen.User, error)
 // all its sessions and bumps its principal_version, which also invalidates
 // its API keys.
 func (app *App) SetUserPassword(ctx context.Context, userID, password string) error {
-	if err := checkPasswordPolicy(password); err != nil {
+	if err := app.checkPasswordPolicy(ctx, password); err != nil {
 		return err
 	}
 	hash, err := newPasswordHash(password)
@@ -548,7 +539,7 @@ func (app *App) ChangePassword(ctx context.Context, current, replacement string)
 	if retry > 0 {
 		return throttled(retry)
 	}
-	if err := checkPasswordPolicy(replacement); err != nil {
+	if err := app.checkPasswordPolicy(ctx, replacement); err != nil {
 		return err
 	}
 	ok, _, err := verifyPassword(ctx, u.PasswordHash, current)

@@ -87,12 +87,12 @@ func (app *App) reserveIndexerRequest(ctx context.Context, row *ent.Indexer, pur
 			incrementOther = 1
 		}
 		for _, size := range []int64{3600, 86400} {
-			if _, err := tx.SQL.ExecContext(ctx, `
+			if _, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), `
 				INSERT INTO indexer_usages (indexer_id, kind, window_seconds, bucket, used, non_rss_used)
 				VALUES (?, ?, ?, ?, 1, ?)
 				ON CONFLICT (indexer_id, kind, window_seconds, bucket) DO UPDATE
-				SET used = used + 1, non_rss_used = non_rss_used + excluded.non_rss_used
-			`, row.ID, kind, size, slot.Unix()/size, incrementOther); err != nil {
+				SET used = indexer_usages.used + 1, non_rss_used = indexer_usages.non_rss_used + excluded.non_rss_used
+			`), row.ID, kind, size, slot.Unix()/size, incrementOther); err != nil {
 				return err
 			}
 		}
