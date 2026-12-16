@@ -46,7 +46,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
@@ -170,7 +169,6 @@ func checkColumn(t, c string) error {
 			loginthrottle.Table:            loginthrottle.ValidColumn,
 			mediafile.Table:                mediafile.ValidColumn,
 			movie.Table:                    movie.ValidColumn,
-			namingassignment.Table:         namingassignment.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
 			notificationdelivery.Table:     notificationdelivery.ValidColumn,
 			notificationjobfailure.Table:   notificationjobfailure.ValidColumn,

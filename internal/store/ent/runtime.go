@@ -37,7 +37,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
@@ -963,20 +962,6 @@ func init() {
 	movieDescSlotPath := movieFields[6].Descriptor()
 	// movie.SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
 	movie.SlotPathValidator = movieDescSlotPath.Validators[0].(func(string) error)
-	namingassignmentFields := schema.NamingAssignment{}.Fields()
-	_ = namingassignmentFields
-	// namingassignmentDescScopeRef is the schema descriptor for scope_ref field.
-	namingassignmentDescScopeRef := namingassignmentFields[1].Descriptor()
-	// namingassignment.ScopeRefValidator is a validator for the "scope_ref" field. It is called by the builders before save.
-	namingassignment.ScopeRefValidator = namingassignmentDescScopeRef.Validators[0].(func(string) error)
-	// namingassignmentDescSchemeID is the schema descriptor for scheme_id field.
-	namingassignmentDescSchemeID := namingassignmentFields[2].Descriptor()
-	// namingassignment.SchemeIDValidator is a validator for the "scheme_id" field. It is called by the builders before save.
-	namingassignment.SchemeIDValidator = namingassignmentDescSchemeID.Validators[0].(func(string) error)
-	// namingassignmentDescUpdatedAt is the schema descriptor for updated_at field.
-	namingassignmentDescUpdatedAt := namingassignmentFields[3].Descriptor()
-	// namingassignment.DefaultUpdatedAt holds the default value on creation for the updated_at field.
-	namingassignment.DefaultUpdatedAt = namingassignmentDescUpdatedAt.Default.(func() time.Time)
 	namingschemeFields := schema.NamingScheme{}.Fields()
 	_ = namingschemeFields
 	// namingschemeDescName is the schema descriptor for name field.

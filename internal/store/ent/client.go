@@ -49,7 +49,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
@@ -156,8 +155,6 @@ type Client struct {
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
 	Movie *MovieClient
-	// NamingAssignment is the client for interacting with the NamingAssignment builders.
-	NamingAssignment *NamingAssignmentClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// NotificationDelivery is the client for interacting with the NotificationDelivery builders.
@@ -261,7 +258,6 @@ func (c *Client) init() {
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
 	c.Movie = NewMovieClient(c.config)
-	c.NamingAssignment = NewNamingAssignmentClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.NotificationDelivery = NewNotificationDeliveryClient(c.config)
 	c.NotificationJobFailure = NewNotificationJobFailureClient(c.config)
@@ -417,7 +413,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
 		Movie:                    NewMovieClient(cfg),
-		NamingAssignment:         NewNamingAssignmentClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
 		NotificationJobFailure:   NewNotificationJobFailureClient(cfg),
@@ -500,7 +495,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
 		Movie:                    NewMovieClient(cfg),
-		NamingAssignment:         NewNamingAssignmentClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
 		NotificationJobFailure:   NewNotificationJobFailureClient(cfg),
@@ -566,14 +560,13 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
 		c.IndexerState, c.IndexerUsage, c.Item, c.Lease, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
-		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PendingGrab, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret,
-		c.UnmappedFile, c.User,
+		c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
+		c.Solver, c.SolverClearance, c.Subject, c.Title, c.TitleSlot,
+		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -590,14 +583,13 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
 		c.IndexerState, c.IndexerUsage, c.Item, c.Lease, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
-		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PendingGrab, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret,
-		c.UnmappedFile, c.User,
+		c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
+		c.Solver, c.SolverClearance, c.Subject, c.Title, c.TitleSlot,
+		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -674,8 +666,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MediaFile.mutate(ctx, m)
 	case *MovieMutation:
 		return c.Movie.mutate(ctx, m)
-	case *NamingAssignmentMutation:
-		return c.NamingAssignment.mutate(ctx, m)
 	case *NamingSchemeMutation:
 		return c.NamingScheme.mutate(ctx, m)
 	case *NotificationDeliveryMutation:
@@ -5693,139 +5683,6 @@ func (c *MovieClient) mutate(ctx context.Context, m *MovieMutation) (Value, erro
 	}
 }
 
-// NamingAssignmentClient is a client for the NamingAssignment schema.
-type NamingAssignmentClient struct {
-	config
-}
-
-// NewNamingAssignmentClient returns a client for the NamingAssignment from the given config.
-func NewNamingAssignmentClient(c config) *NamingAssignmentClient {
-	return &NamingAssignmentClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `namingassignment.Hooks(f(g(h())))`.
-func (c *NamingAssignmentClient) Use(hooks ...Hook) {
-	c.hooks.NamingAssignment = append(c.hooks.NamingAssignment, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `namingassignment.Intercept(f(g(h())))`.
-func (c *NamingAssignmentClient) Intercept(interceptors ...Interceptor) {
-	c.inters.NamingAssignment = append(c.inters.NamingAssignment, interceptors...)
-}
-
-// Create returns a builder for creating a NamingAssignment entity.
-func (c *NamingAssignmentClient) Create() *NamingAssignmentCreate {
-	mutation := newNamingAssignmentMutation(c.config, OpCreate)
-	return &NamingAssignmentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of NamingAssignment entities.
-func (c *NamingAssignmentClient) CreateBulk(builders ...*NamingAssignmentCreate) *NamingAssignmentCreateBulk {
-	return &NamingAssignmentCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *NamingAssignmentClient) MapCreateBulk(slice any, setFunc func(*NamingAssignmentCreate, int)) *NamingAssignmentCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &NamingAssignmentCreateBulk{err: fmt.Errorf("calling to NamingAssignmentClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*NamingAssignmentCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &NamingAssignmentCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for NamingAssignment.
-func (c *NamingAssignmentClient) Update() *NamingAssignmentUpdate {
-	mutation := newNamingAssignmentMutation(c.config, OpUpdate)
-	return &NamingAssignmentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *NamingAssignmentClient) UpdateOne(_m *NamingAssignment) *NamingAssignmentUpdateOne {
-	mutation := newNamingAssignmentMutation(c.config, OpUpdateOne, withNamingAssignment(_m))
-	return &NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *NamingAssignmentClient) UpdateOneID(id int) *NamingAssignmentUpdateOne {
-	mutation := newNamingAssignmentMutation(c.config, OpUpdateOne, withNamingAssignmentID(id))
-	return &NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for NamingAssignment.
-func (c *NamingAssignmentClient) Delete() *NamingAssignmentDelete {
-	mutation := newNamingAssignmentMutation(c.config, OpDelete)
-	return &NamingAssignmentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *NamingAssignmentClient) DeleteOne(_m *NamingAssignment) *NamingAssignmentDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *NamingAssignmentClient) DeleteOneID(id int) *NamingAssignmentDeleteOne {
-	builder := c.Delete().Where(namingassignment.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &NamingAssignmentDeleteOne{builder}
-}
-
-// Query returns a query builder for NamingAssignment.
-func (c *NamingAssignmentClient) Query() *NamingAssignmentQuery {
-	return &NamingAssignmentQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeNamingAssignment},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a NamingAssignment entity by its id.
-func (c *NamingAssignmentClient) Get(ctx context.Context, id int) (*NamingAssignment, error) {
-	return c.Query().Where(namingassignment.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *NamingAssignmentClient) GetX(ctx context.Context, id int) *NamingAssignment {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *NamingAssignmentClient) Hooks() []Hook {
-	return c.hooks.NamingAssignment
-}
-
-// Interceptors returns the client interceptors.
-func (c *NamingAssignmentClient) Interceptors() []Interceptor {
-	return c.inters.NamingAssignment
-}
-
-func (c *NamingAssignmentClient) mutate(ctx context.Context, m *NamingAssignmentMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&NamingAssignmentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&NamingAssignmentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&NamingAssignmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&NamingAssignmentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown NamingAssignment mutation op: %q", m.Op())
-	}
-}
-
 // NamingSchemeClient is a client for the NamingScheme schema.
 type NamingSchemeClient struct {
 	config
@@ -9947,13 +9804,13 @@ type (
 		EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision, GrabSlot,
 		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
 		IndexerState, IndexerUsage, Item, Lease, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
-		NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, UnmappedFile, User []ent.Hook
+		LibraryScan, LoginChallenge, LoginThrottle, MediaFile, Movie, NamingScheme,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, Operation, PendingGrab, ProfileScore, QualityProfile,
+		QualitySize, ReleaseDecision, RoleAssignment, RootFolder, RootFolderBootstrap,
+		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Title, TitleSlot, TotpRecoveryCode, TotpSecret,
+		UnmappedFile, User []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
@@ -9961,13 +9818,13 @@ type (
 		EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision, GrabSlot,
 		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
 		IndexerState, IndexerUsage, Item, Lease, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
-		NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, UnmappedFile, User []ent.Interceptor
+		LibraryScan, LoginChallenge, LoginThrottle, MediaFile, Movie, NamingScheme,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, Operation, PendingGrab, ProfileScore, QualityProfile,
+		QualitySize, ReleaseDecision, RoleAssignment, RootFolder, RootFolderBootstrap,
+		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Title, TitleSlot, TotpRecoveryCode, TotpSecret,
+		UnmappedFile, User []ent.Interceptor
 	}
 )
 

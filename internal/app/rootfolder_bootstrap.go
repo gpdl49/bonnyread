@@ -14,8 +14,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 )
 
@@ -84,15 +82,6 @@ func (app *App) bootstrapRootFolders(ctx context.Context, config Config) error {
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
 		create := tx.Catalog.RootFolder.Create().SetID(legacyLibraryRootID).SetPath(library).
 			SetMediaKind(rootfolder.MediaKindMovie).SetMarker(marker).SetDefaultImport(true)
-		assignment, err := tx.Catalog.NamingAssignment.Query().Where(
-			namingassignment.ScopeEQ(namingassignment.ScopeRootFolder), namingassignment.ScopeRefEQ(legacyLibraryRootID),
-		).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return err
-		}
-		if assignment != nil {
-			create.SetDefaultNamingSchemeID(assignment.SchemeID)
-		}
 		if err := create.Exec(ctx); err != nil {
 			return err
 		}

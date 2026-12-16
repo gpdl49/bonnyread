@@ -82,8 +82,6 @@ type Tx struct {
 	MediaFile *MediaFileClient
 	// Movie is the client for interacting with the Movie builders.
 	Movie *MovieClient
-	// NamingAssignment is the client for interacting with the NamingAssignment builders.
-	NamingAssignment *NamingAssignmentClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// NotificationDelivery is the client for interacting with the NotificationDelivery builders.
@@ -307,7 +305,6 @@ func (tx *Tx) init() {
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)
 	tx.Movie = NewMovieClient(tx.config)
-	tx.NamingAssignment = NewNamingAssignmentClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
 	tx.NotificationDelivery = NewNotificationDeliveryClient(tx.config)
 	tx.NotificationJobFailure = NewNotificationJobFailureClient(tx.config)

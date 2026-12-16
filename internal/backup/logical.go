@@ -44,7 +44,6 @@ func logicalTables() ([]*schema.Table, error) {
 		"media_files":         {catalogschema.MoviesTable},
 		"extra_files":         {catalogschema.MediaFilesTable},
 		"searches":            {catalogschema.MoviesTable},
-		"naming_assignments":  {catalogschema.NamingSchemesTable},
 		"root_folders":        {catalogschema.SlotDefinitionsTable},
 		"users":               {catalogschema.ServersTable},
 		"api_keys":            {catalogschema.UsersTable},
