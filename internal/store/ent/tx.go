@@ -66,10 +66,14 @@ type Tx struct {
 	IndexerUsage *IndexerUsageClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
+	// Lease is the client for interacting with the Lease builders.
+	Lease *LeaseClient
 	// LibraryGroup is the client for interacting with the LibraryGroup builders.
 	LibraryGroup *LibraryGroupClient
 	// LibraryGroupMember is the client for interacting with the LibraryGroupMember builders.
 	LibraryGroupMember *LibraryGroupMemberClient
+	// LibraryScan is the client for interacting with the LibraryScan builders.
+	LibraryScan *LibraryScanClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
@@ -134,6 +138,8 @@ type Tx struct {
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
 	TotpSecret *TotpSecretClient
+	// UnmappedFile is the client for interacting with the UnmappedFile builders.
+	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 
@@ -293,8 +299,10 @@ func (tx *Tx) init() {
 	tx.IndexerState = NewIndexerStateClient(tx.config)
 	tx.IndexerUsage = NewIndexerUsageClient(tx.config)
 	tx.Item = NewItemClient(tx.config)
+	tx.Lease = NewLeaseClient(tx.config)
 	tx.LibraryGroup = NewLibraryGroupClient(tx.config)
 	tx.LibraryGroupMember = NewLibraryGroupMemberClient(tx.config)
+	tx.LibraryScan = NewLibraryScanClient(tx.config)
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)
@@ -327,6 +335,7 @@ func (tx *Tx) init() {
 	tx.TitleSlot = NewTitleSlotClient(tx.config)
 	tx.TotpRecoveryCode = NewTotpRecoveryCodeClient(tx.config)
 	tx.TotpSecret = NewTotpSecretClient(tx.config)
+	tx.UnmappedFile = NewUnmappedFileClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 }
 

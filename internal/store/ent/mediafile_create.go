@@ -99,6 +99,48 @@ func (_c *MediaFileCreate) SetSource(v mediafile.Source) *MediaFileCreate {
 	return _c
 }
 
+// SetState sets the "state" field.
+func (_c *MediaFileCreate) SetState(v mediafile.State) *MediaFileCreate {
+	_c.mutation.SetState(v)
+	return _c
+}
+
+// SetNillableState sets the "state" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableState(v *mediafile.State) *MediaFileCreate {
+	if v != nil {
+		_c.SetState(*v)
+	}
+	return _c
+}
+
+// SetMissingSinceMs sets the "missing_since_ms" field.
+func (_c *MediaFileCreate) SetMissingSinceMs(v int64) *MediaFileCreate {
+	_c.mutation.SetMissingSinceMs(v)
+	return _c
+}
+
+// SetNillableMissingSinceMs sets the "missing_since_ms" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableMissingSinceMs(v *int64) *MediaFileCreate {
+	if v != nil {
+		_c.SetMissingSinceMs(*v)
+	}
+	return _c
+}
+
+// SetMtimeNs sets the "mtime_ns" field.
+func (_c *MediaFileCreate) SetMtimeNs(v int64) *MediaFileCreate {
+	_c.mutation.SetMtimeNs(v)
+	return _c
+}
+
+// SetNillableMtimeNs sets the "mtime_ns" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableMtimeNs(v *int64) *MediaFileCreate {
+	if v != nil {
+		_c.SetMtimeNs(*v)
+	}
+	return _c
+}
+
 // Mutation returns the MediaFileMutation object of the builder.
 func (_c *MediaFileCreate) Mutation() *MediaFileMutation {
 	return _c.mutation
@@ -137,6 +179,14 @@ func (_c *MediaFileCreate) defaults() {
 	if _, ok := _c.mutation.RootID(); !ok {
 		v := mediafile.DefaultRootID
 		_c.mutation.SetRootID(v)
+	}
+	if _, ok := _c.mutation.State(); !ok {
+		v := mediafile.DefaultState
+		_c.mutation.SetState(v)
+	}
+	if _, ok := _c.mutation.MtimeNs(); !ok {
+		v := mediafile.DefaultMtimeNs
+		_c.mutation.SetMtimeNs(v)
 	}
 }
 
@@ -181,6 +231,17 @@ func (_c *MediaFileCreate) check() error {
 		if err := mediafile.SourceValidator(v); err != nil {
 			return &ValidationError{Name: "source", err: fmt.Errorf(`ent: validator failed for field "MediaFile.source": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.State(); !ok {
+		return &ValidationError{Name: "state", err: errors.New(`ent: missing required field "MediaFile.state"`)}
+	}
+	if v, ok := _c.mutation.State(); ok {
+		if err := mediafile.StateValidator(v); err != nil {
+			return &ValidationError{Name: "state", err: fmt.Errorf(`ent: validator failed for field "MediaFile.state": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.MtimeNs(); !ok {
+		return &ValidationError{Name: "mtime_ns", err: errors.New(`ent: missing required field "MediaFile.mtime_ns"`)}
 	}
 	return nil
 }
@@ -239,6 +300,18 @@ func (_c *MediaFileCreate) createSpec() (*MediaFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Source(); ok {
 		_spec.SetField(mediafile.FieldSource, field.TypeEnum, value)
 		_node.Source = value
+	}
+	if value, ok := _c.mutation.State(); ok {
+		_spec.SetField(mediafile.FieldState, field.TypeEnum, value)
+		_node.State = value
+	}
+	if value, ok := _c.mutation.MissingSinceMs(); ok {
+		_spec.SetField(mediafile.FieldMissingSinceMs, field.TypeInt64, value)
+		_node.MissingSinceMs = &value
+	}
+	if value, ok := _c.mutation.MtimeNs(); ok {
+		_spec.SetField(mediafile.FieldMtimeNs, field.TypeInt64, value)
+		_node.MtimeNs = value
 	}
 	return _node, _spec
 }

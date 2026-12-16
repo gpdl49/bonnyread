@@ -41,8 +41,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
+	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -75,6 +77,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 
 	stdsql "database/sql"
@@ -137,10 +140,14 @@ type Client struct {
 	IndexerUsage *IndexerUsageClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
+	// Lease is the client for interacting with the Lease builders.
+	Lease *LeaseClient
 	// LibraryGroup is the client for interacting with the LibraryGroup builders.
 	LibraryGroup *LibraryGroupClient
 	// LibraryGroupMember is the client for interacting with the LibraryGroupMember builders.
 	LibraryGroupMember *LibraryGroupMemberClient
+	// LibraryScan is the client for interacting with the LibraryScan builders.
+	LibraryScan *LibraryScanClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
@@ -205,6 +212,8 @@ type Client struct {
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
 	TotpSecret *TotpSecretClient
+	// UnmappedFile is the client for interacting with the UnmappedFile builders.
+	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 }
@@ -244,8 +253,10 @@ func (c *Client) init() {
 	c.IndexerState = NewIndexerStateClient(c.config)
 	c.IndexerUsage = NewIndexerUsageClient(c.config)
 	c.Item = NewItemClient(c.config)
+	c.Lease = NewLeaseClient(c.config)
 	c.LibraryGroup = NewLibraryGroupClient(c.config)
 	c.LibraryGroupMember = NewLibraryGroupMemberClient(c.config)
+	c.LibraryScan = NewLibraryScanClient(c.config)
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
@@ -278,6 +289,7 @@ func (c *Client) init() {
 	c.TitleSlot = NewTitleSlotClient(c.config)
 	c.TotpRecoveryCode = NewTotpRecoveryCodeClient(c.config)
 	c.TotpSecret = NewTotpSecretClient(c.config)
+	c.UnmappedFile = NewUnmappedFileClient(c.config)
 	c.User = NewUserClient(c.config)
 }
 
@@ -397,8 +409,10 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		IndexerState:             NewIndexerStateClient(cfg),
 		IndexerUsage:             NewIndexerUsageClient(cfg),
 		Item:                     NewItemClient(cfg),
+		Lease:                    NewLeaseClient(cfg),
 		LibraryGroup:             NewLibraryGroupClient(cfg),
 		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
+		LibraryScan:              NewLibraryScanClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
@@ -431,6 +445,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		TitleSlot:                NewTitleSlotClient(cfg),
 		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:               NewTotpSecretClient(cfg),
+		UnmappedFile:             NewUnmappedFileClient(cfg),
 		User:                     NewUserClient(cfg),
 	}, nil
 }
@@ -477,8 +492,10 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		IndexerState:             NewIndexerStateClient(cfg),
 		IndexerUsage:             NewIndexerUsageClient(cfg),
 		Item:                     NewItemClient(cfg),
+		Lease:                    NewLeaseClient(cfg),
 		LibraryGroup:             NewLibraryGroupClient(cfg),
 		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
+		LibraryScan:              NewLibraryScanClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
@@ -511,6 +528,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		TitleSlot:                NewTitleSlotClient(cfg),
 		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:               NewTotpSecretClient(cfg),
+		UnmappedFile:             NewUnmappedFileClient(cfg),
 		User:                     NewUserClient(cfg),
 	}, nil
 }
@@ -546,15 +564,16 @@ func (c *Client) Use(hooks ...Hook) {
 		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
 		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember,
-		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment,
-		c.NamingScheme, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PendingGrab,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.ReleaseDecision,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode,
-		c.TotpSecret, c.User,
+		c.IndexerState, c.IndexerUsage, c.Item, c.Lease, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
+		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.Operation, c.PendingGrab, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret,
+		c.UnmappedFile, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -569,15 +588,16 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
 		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember,
-		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment,
-		c.NamingScheme, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PendingGrab,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.ReleaseDecision,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode,
-		c.TotpSecret, c.User,
+		c.IndexerState, c.IndexerUsage, c.Item, c.Lease, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
+		c.MediaFile, c.Movie, c.NamingAssignment, c.NamingScheme,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.Operation, c.PendingGrab, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret,
+		c.UnmappedFile, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -638,10 +658,14 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.IndexerUsage.mutate(ctx, m)
 	case *ItemMutation:
 		return c.Item.mutate(ctx, m)
+	case *LeaseMutation:
+		return c.Lease.mutate(ctx, m)
 	case *LibraryGroupMutation:
 		return c.LibraryGroup.mutate(ctx, m)
 	case *LibraryGroupMemberMutation:
 		return c.LibraryGroupMember.mutate(ctx, m)
+	case *LibraryScanMutation:
+		return c.LibraryScan.mutate(ctx, m)
 	case *LoginChallengeMutation:
 		return c.LoginChallenge.mutate(ctx, m)
 	case *LoginThrottleMutation:
@@ -706,6 +730,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TotpRecoveryCode.mutate(ctx, m)
 	case *TotpSecretMutation:
 		return c.TotpSecret.mutate(ctx, m)
+	case *UnmappedFileMutation:
+		return c.UnmappedFile.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
 	default:
@@ -4571,6 +4597,139 @@ func (c *ItemClient) mutate(ctx context.Context, m *ItemMutation) (Value, error)
 	}
 }
 
+// LeaseClient is a client for the Lease schema.
+type LeaseClient struct {
+	config
+}
+
+// NewLeaseClient returns a client for the Lease from the given config.
+func NewLeaseClient(c config) *LeaseClient {
+	return &LeaseClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `lease.Hooks(f(g(h())))`.
+func (c *LeaseClient) Use(hooks ...Hook) {
+	c.hooks.Lease = append(c.hooks.Lease, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `lease.Intercept(f(g(h())))`.
+func (c *LeaseClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Lease = append(c.inters.Lease, interceptors...)
+}
+
+// Create returns a builder for creating a Lease entity.
+func (c *LeaseClient) Create() *LeaseCreate {
+	mutation := newLeaseMutation(c.config, OpCreate)
+	return &LeaseCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Lease entities.
+func (c *LeaseClient) CreateBulk(builders ...*LeaseCreate) *LeaseCreateBulk {
+	return &LeaseCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LeaseClient) MapCreateBulk(slice any, setFunc func(*LeaseCreate, int)) *LeaseCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LeaseCreateBulk{err: fmt.Errorf("calling to LeaseClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LeaseCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LeaseCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Lease.
+func (c *LeaseClient) Update() *LeaseUpdate {
+	mutation := newLeaseMutation(c.config, OpUpdate)
+	return &LeaseUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LeaseClient) UpdateOne(_m *Lease) *LeaseUpdateOne {
+	mutation := newLeaseMutation(c.config, OpUpdateOne, withLease(_m))
+	return &LeaseUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LeaseClient) UpdateOneID(id string) *LeaseUpdateOne {
+	mutation := newLeaseMutation(c.config, OpUpdateOne, withLeaseID(id))
+	return &LeaseUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Lease.
+func (c *LeaseClient) Delete() *LeaseDelete {
+	mutation := newLeaseMutation(c.config, OpDelete)
+	return &LeaseDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LeaseClient) DeleteOne(_m *Lease) *LeaseDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LeaseClient) DeleteOneID(id string) *LeaseDeleteOne {
+	builder := c.Delete().Where(lease.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LeaseDeleteOne{builder}
+}
+
+// Query returns a query builder for Lease.
+func (c *LeaseClient) Query() *LeaseQuery {
+	return &LeaseQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLease},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Lease entity by its id.
+func (c *LeaseClient) Get(ctx context.Context, id string) (*Lease, error) {
+	return c.Query().Where(lease.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LeaseClient) GetX(ctx context.Context, id string) *Lease {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *LeaseClient) Hooks() []Hook {
+	return c.hooks.Lease
+}
+
+// Interceptors returns the client interceptors.
+func (c *LeaseClient) Interceptors() []Interceptor {
+	return c.inters.Lease
+}
+
+func (c *LeaseClient) mutate(ctx context.Context, m *LeaseMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LeaseCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LeaseUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LeaseUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LeaseDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Lease mutation op: %q", m.Op())
+	}
+}
+
 // LibraryGroupClient is a client for the LibraryGroup schema.
 type LibraryGroupClient struct {
 	config
@@ -4866,6 +5025,139 @@ func (c *LibraryGroupMemberClient) mutate(ctx context.Context, m *LibraryGroupMe
 		return (&LibraryGroupMemberDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown LibraryGroupMember mutation op: %q", m.Op())
+	}
+}
+
+// LibraryScanClient is a client for the LibraryScan schema.
+type LibraryScanClient struct {
+	config
+}
+
+// NewLibraryScanClient returns a client for the LibraryScan from the given config.
+func NewLibraryScanClient(c config) *LibraryScanClient {
+	return &LibraryScanClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `libraryscan.Hooks(f(g(h())))`.
+func (c *LibraryScanClient) Use(hooks ...Hook) {
+	c.hooks.LibraryScan = append(c.hooks.LibraryScan, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `libraryscan.Intercept(f(g(h())))`.
+func (c *LibraryScanClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LibraryScan = append(c.inters.LibraryScan, interceptors...)
+}
+
+// Create returns a builder for creating a LibraryScan entity.
+func (c *LibraryScanClient) Create() *LibraryScanCreate {
+	mutation := newLibraryScanMutation(c.config, OpCreate)
+	return &LibraryScanCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LibraryScan entities.
+func (c *LibraryScanClient) CreateBulk(builders ...*LibraryScanCreate) *LibraryScanCreateBulk {
+	return &LibraryScanCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LibraryScanClient) MapCreateBulk(slice any, setFunc func(*LibraryScanCreate, int)) *LibraryScanCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LibraryScanCreateBulk{err: fmt.Errorf("calling to LibraryScanClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LibraryScanCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LibraryScanCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LibraryScan.
+func (c *LibraryScanClient) Update() *LibraryScanUpdate {
+	mutation := newLibraryScanMutation(c.config, OpUpdate)
+	return &LibraryScanUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LibraryScanClient) UpdateOne(_m *LibraryScan) *LibraryScanUpdateOne {
+	mutation := newLibraryScanMutation(c.config, OpUpdateOne, withLibraryScan(_m))
+	return &LibraryScanUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LibraryScanClient) UpdateOneID(id string) *LibraryScanUpdateOne {
+	mutation := newLibraryScanMutation(c.config, OpUpdateOne, withLibraryScanID(id))
+	return &LibraryScanUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LibraryScan.
+func (c *LibraryScanClient) Delete() *LibraryScanDelete {
+	mutation := newLibraryScanMutation(c.config, OpDelete)
+	return &LibraryScanDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LibraryScanClient) DeleteOne(_m *LibraryScan) *LibraryScanDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LibraryScanClient) DeleteOneID(id string) *LibraryScanDeleteOne {
+	builder := c.Delete().Where(libraryscan.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LibraryScanDeleteOne{builder}
+}
+
+// Query returns a query builder for LibraryScan.
+func (c *LibraryScanClient) Query() *LibraryScanQuery {
+	return &LibraryScanQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLibraryScan},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LibraryScan entity by its id.
+func (c *LibraryScanClient) Get(ctx context.Context, id string) (*LibraryScan, error) {
+	return c.Query().Where(libraryscan.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LibraryScanClient) GetX(ctx context.Context, id string) *LibraryScan {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *LibraryScanClient) Hooks() []Hook {
+	return c.hooks.LibraryScan
+}
+
+// Interceptors returns the client interceptors.
+func (c *LibraryScanClient) Interceptors() []Interceptor {
+	return c.inters.LibraryScan
+}
+
+func (c *LibraryScanClient) mutate(ctx context.Context, m *LibraryScanMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LibraryScanCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LibraryScanUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LibraryScanUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LibraryScanDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LibraryScan mutation op: %q", m.Op())
 	}
 }
 
@@ -9381,6 +9673,139 @@ func (c *TotpSecretClient) mutate(ctx context.Context, m *TotpSecretMutation) (V
 	}
 }
 
+// UnmappedFileClient is a client for the UnmappedFile schema.
+type UnmappedFileClient struct {
+	config
+}
+
+// NewUnmappedFileClient returns a client for the UnmappedFile from the given config.
+func NewUnmappedFileClient(c config) *UnmappedFileClient {
+	return &UnmappedFileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `unmappedfile.Hooks(f(g(h())))`.
+func (c *UnmappedFileClient) Use(hooks ...Hook) {
+	c.hooks.UnmappedFile = append(c.hooks.UnmappedFile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `unmappedfile.Intercept(f(g(h())))`.
+func (c *UnmappedFileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UnmappedFile = append(c.inters.UnmappedFile, interceptors...)
+}
+
+// Create returns a builder for creating a UnmappedFile entity.
+func (c *UnmappedFileClient) Create() *UnmappedFileCreate {
+	mutation := newUnmappedFileMutation(c.config, OpCreate)
+	return &UnmappedFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UnmappedFile entities.
+func (c *UnmappedFileClient) CreateBulk(builders ...*UnmappedFileCreate) *UnmappedFileCreateBulk {
+	return &UnmappedFileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UnmappedFileClient) MapCreateBulk(slice any, setFunc func(*UnmappedFileCreate, int)) *UnmappedFileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UnmappedFileCreateBulk{err: fmt.Errorf("calling to UnmappedFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UnmappedFileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UnmappedFileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UnmappedFile.
+func (c *UnmappedFileClient) Update() *UnmappedFileUpdate {
+	mutation := newUnmappedFileMutation(c.config, OpUpdate)
+	return &UnmappedFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UnmappedFileClient) UpdateOne(_m *UnmappedFile) *UnmappedFileUpdateOne {
+	mutation := newUnmappedFileMutation(c.config, OpUpdateOne, withUnmappedFile(_m))
+	return &UnmappedFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UnmappedFileClient) UpdateOneID(id int) *UnmappedFileUpdateOne {
+	mutation := newUnmappedFileMutation(c.config, OpUpdateOne, withUnmappedFileID(id))
+	return &UnmappedFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UnmappedFile.
+func (c *UnmappedFileClient) Delete() *UnmappedFileDelete {
+	mutation := newUnmappedFileMutation(c.config, OpDelete)
+	return &UnmappedFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UnmappedFileClient) DeleteOne(_m *UnmappedFile) *UnmappedFileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UnmappedFileClient) DeleteOneID(id int) *UnmappedFileDeleteOne {
+	builder := c.Delete().Where(unmappedfile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UnmappedFileDeleteOne{builder}
+}
+
+// Query returns a query builder for UnmappedFile.
+func (c *UnmappedFileClient) Query() *UnmappedFileQuery {
+	return &UnmappedFileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUnmappedFile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UnmappedFile entity by its id.
+func (c *UnmappedFileClient) Get(ctx context.Context, id int) (*UnmappedFile, error) {
+	return c.Query().Where(unmappedfile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UnmappedFileClient) GetX(ctx context.Context, id int) *UnmappedFile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *UnmappedFileClient) Hooks() []Hook {
+	return c.hooks.UnmappedFile
+}
+
+// Interceptors returns the client interceptors.
+func (c *UnmappedFileClient) Interceptors() []Interceptor {
+	return c.inters.UnmappedFile
+}
+
+func (c *UnmappedFileClient) mutate(ctx context.Context, m *UnmappedFileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UnmappedFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UnmappedFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UnmappedFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UnmappedFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UnmappedFile mutation op: %q", m.Op())
+	}
+}
+
 // UserClient is a client for the User schema.
 type UserClient struct {
 	config
@@ -9521,28 +9946,28 @@ type (
 		DelayProfile, DelaySlot, Download, EgressProxy, Entity, EpisodeInfo,
 		EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision, GrabSlot,
 		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
-		IndexerState, IndexerUsage, Item, LibraryGroup, LibraryGroupMember,
-		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
+		IndexerState, IndexerUsage, Item, Lease, LibraryGroup, LibraryGroupMember,
+		LibraryScan, LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
 		NamingScheme, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
 		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
 		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Hook
+		TitleSlot, TotpRecoveryCode, TotpSecret, UnmappedFile, User []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
 		DelayProfile, DelaySlot, Download, EgressProxy, Entity, EpisodeInfo,
 		EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision, GrabSlot,
 		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
-		IndexerState, IndexerUsage, Item, LibraryGroup, LibraryGroupMember,
-		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
+		IndexerState, IndexerUsage, Item, Lease, LibraryGroup, LibraryGroupMember,
+		LibraryScan, LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
 		NamingScheme, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
 		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
 		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Interceptor
+		TitleSlot, TotpRecoveryCode, TotpSecret, UnmappedFile, User []ent.Interceptor
 	}
 )
 

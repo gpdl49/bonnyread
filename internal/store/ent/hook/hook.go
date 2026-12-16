@@ -321,6 +321,18 @@ func (f ItemFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ItemMutation", m)
 }
 
+// The LeaseFunc type is an adapter to allow the use of ordinary
+// function as Lease mutator.
+type LeaseFunc func(context.Context, *ent.LeaseMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LeaseFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LeaseMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LeaseMutation", m)
+}
+
 // The LibraryGroupFunc type is an adapter to allow the use of ordinary
 // function as LibraryGroup mutator.
 type LibraryGroupFunc func(context.Context, *ent.LibraryGroupMutation) (ent.Value, error)
@@ -343,6 +355,18 @@ func (f LibraryGroupMemberFunc) Mutate(ctx context.Context, m ent.Mutation) (ent
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LibraryGroupMemberMutation", m)
+}
+
+// The LibraryScanFunc type is an adapter to allow the use of ordinary
+// function as LibraryScan mutator.
+type LibraryScanFunc func(context.Context, *ent.LibraryScanMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LibraryScanFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LibraryScanMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LibraryScanMutation", m)
 }
 
 // The LoginChallengeFunc type is an adapter to allow the use of ordinary
@@ -727,6 +751,18 @@ func (f TotpSecretFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TotpSecretMutation", m)
+}
+
+// The UnmappedFileFunc type is an adapter to allow the use of ordinary
+// function as UnmappedFile mutator.
+type UnmappedFileFunc func(context.Context, *ent.UnmappedFileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f UnmappedFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.UnmappedFileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UnmappedFileMutation", m)
 }
 
 // The UserFunc type is an adapter to allow the use of ordinary

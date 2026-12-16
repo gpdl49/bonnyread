@@ -1,0 +1,776 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"os"
+	"slices"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
+)
+
+// scanQueue runs library scans beside the workflow queue so a long walk
+// never delays an import (IMP-093 places scans on the io queue).
+const scanQueue = "library_scan"
+
+// Scan timing. Tests replace the variables.
+var (
+	// scanScheduleInterval is how often due scans are queued (IMP-081).
+	scanScheduleInterval = 5 * time.Minute
+	// scanLightInterval separates light passes between full scans.
+	scanLightInterval = time.Hour
+	scanGrace         = libraryscan.DefaultGrace
+	scanDebounce      = libraryscan.DefaultDebounce
+	scanLeaseTTL      = libraryscan.DefaultLeaseTTL
+	scanLeaseFollow   = libraryscan.DefaultLeaseFollow
+)
+
+// Scan triggers recorded on the LibraryScan row.
+const (
+	scanTriggerManual   = "manual"
+	scanTriggerSchedule = "schedule"
+	scanTriggerWatcher  = "watcher"
+	scanTriggerTakeover = "watcher_takeover"
+	scanModeSchedule    = "schedule"
+)
+
+type scanArgs struct {
+	RootID  string `json:"rootId,omitempty"`
+	Mode    string `json:"mode"`
+	Scope   string `json:"scope,omitempty"`
+	Trigger string `json:"trigger"`
+}
+
+func (scanArgs) Kind() string { return "library_scan" }
+
+func (scanArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: scanQueue, MaxAttempts: 3}
+}
+
+type scanWorker struct {
+	river.WorkerDefaults[scanArgs]
+	app *App
+}
+
+func (scanWorker) Timeout(*river.Job[scanArgs]) time.Duration { return 30 * time.Minute }
+
+func (worker *scanWorker) Work(ctx context.Context, job *river.Job[scanArgs]) error {
+	if job.Args.Mode == scanModeSchedule {
+		return worker.app.queueDueScans(ctx)
+	}
+	return worker.app.runScan(ctx, job.Args)
+}
+
+// scanService holds this node's watcher supervisor (IMP-082).
+type scanService struct {
+	node       string
+	leases     *libraryscan.Leases
+	supervisor *libraryscan.Supervisor
+	suppressor *libraryscan.Suppressor
+
+	mu     sync.Mutex
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+func (app *App) addScanWorkers(workers *river.Workers, nodeID string) {
+	if nodeID == "" {
+		nodeID = "local"
+	}
+	service := &scanService{node: nodeID, suppressor: &libraryscan.Suppressor{}}
+	service.leases = &libraryscan.Leases{DB: app.store.State.DB, Node: nodeID, TTL: scanLeaseTTL}
+	service.supervisor = &libraryscan.Supervisor{
+		Leases: service.leases, Follow: scanLeaseFollow, Debounce: scanDebounce, Suppressor: service.suppressor,
+		Acquired: app.watcherAcquired, Schedule: app.watcherSchedule,
+	}
+	app.scans = service
+	river.AddWorker(workers, &scanWorker{app: app})
+}
+
+func (app *App) scheduleScans() {
+	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(river.PeriodicInterval(scanScheduleInterval),
+		func() (river.JobArgs, *river.InsertOpts) {
+			return scanArgs{Mode: scanModeSchedule, Trigger: scanTriggerSchedule}, nil
+		}, nil))
+}
+
+// startScans starts the watcher followers for the movie roots.
+func (app *App) startScans(ctx context.Context) {
+	service := app.scans
+	if service == nil {
+		return
+	}
+	service.mu.Lock()
+	if service.cancel == nil {
+		service.ctx, service.cancel = context.WithCancel(context.WithoutCancel(ctx))
+	}
+	service.mu.Unlock()
+	if err := app.syncWatchers(ctx); err != nil {
+		slog.Warn("Library watchers did not start; periodic scans continue", "error", err)
+	}
+}
+
+func (app *App) stopScans() {
+	service := app.scans
+	if service == nil {
+		return
+	}
+	service.mu.Lock()
+	cancel := service.cancel
+	service.cancel = nil
+	service.mu.Unlock()
+	if cancel != nil {
+		cancel()
+		service.supervisor.Stop()
+	}
+}
+
+// syncWatchers follows the watcher lease of every movie root that allows
+// watching. It runs at start and on every schedule tick, so added and
+// removed roots are picked up within scanScheduleInterval.
+func (app *App) syncWatchers(ctx context.Context) error {
+	service := app.scans
+	if service == nil {
+		return nil
+	}
+	service.mu.Lock()
+	running := service.ctx
+	service.mu.Unlock()
+	if running == nil || running.Err() != nil {
+		return nil
+	}
+	app.rootMu.RLock()
+	roots, err := movieRoots(app.store.Catalog).All(ctx)
+	app.rootMu.RUnlock()
+	if err != nil {
+		return err
+	}
+	disabled, err := app.store.Catalog.LibraryScan.Query().Where(scanrow.WatchEQ(false)).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	var watched []libraryscan.WatchRoot
+	for _, root := range roots {
+		if !slices.Contains(disabled, root.ID) {
+			watched = append(watched, libraryscan.WatchRoot{ID: root.ID, Path: root.Path})
+		}
+	}
+	service.supervisor.Sync(running, watched)
+	return nil
+}
+
+// watcherAcquired schedules a light scan of a root whose watcher lease this
+// node just took (IMP-082), fenced by the lease (PLT-058).
+func (app *App) watcherAcquired(ctx context.Context, root libraryscan.WatchRoot, lease libraryscan.Lease) {
+	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := libraryscan.Fence(ctx, tx.SQL, lease); err != nil {
+			return err
+		}
+		_, err := app.enqueueScan(ctx, tx, scanArgs{RootID: root.ID, Mode: string(libraryscan.ModeLight), Trigger: scanTriggerTakeover})
+		return err
+	})
+	if err != nil && ctx.Err() == nil {
+		slog.Warn("Could not queue the watcher takeover scan", "root", root.ID, "error", err)
+	}
+}
+
+// watcherSchedule queues targeted scans of the folders the watcher saw
+// change. A change directly in the root queues a full scan.
+func (app *App) watcherSchedule(ctx context.Context, root libraryscan.WatchRoot, lease libraryscan.Lease, folders []string) {
+	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := libraryscan.Fence(ctx, tx.SQL, lease); err != nil {
+			return err
+		}
+		for _, folder := range folders {
+			args := scanArgs{RootID: root.ID, Mode: string(libraryscan.ModeTargeted), Scope: folder, Trigger: scanTriggerWatcher}
+			if folder == "." {
+				args.Mode, args.Scope = string(libraryscan.ModeFull), ""
+			}
+			if _, err := app.enqueueScan(ctx, tx, args); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil && ctx.Err() == nil {
+		slog.Warn("Could not queue watcher scans", "root", root.ID, "error", err)
+	}
+}
+
+// SuppressWatch makes the watcher ignore events for a root-relative path
+// that the import executor is about to touch (IMP-082).
+func (app *App) SuppressWatch(rootID, rel string) {
+	if app.scans != nil {
+		app.scans.suppressor.Touch(rootID, rel)
+	}
+}
+
+// queueDueScans queues a full scan of each root whose interval elapsed, or
+// else a light pass when the last scan is older than scanLightInterval.
+func (app *App) queueDueScans(ctx context.Context) error {
+	if err := app.syncWatchers(ctx); err != nil {
+		slog.Warn("Could not refresh library watchers", "error", err)
+	}
+	app.rootMu.RLock()
+	roots, err := movieRoots(app.store.Catalog).IDs(ctx)
+	app.rootMu.RUnlock()
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	for _, id := range roots {
+		err := app.store.Transact(ctx, func(tx *store.Tx) error {
+			row, err := tx.Catalog.LibraryScan.Get(ctx, id)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			mode := ""
+			switch {
+			case row == nil || row.LastFullAtMs == nil:
+				mode = string(libraryscan.ModeFull)
+			case now.Sub(time.UnixMilli(*row.LastFullAtMs)) >= time.Duration(row.IntervalS)*time.Second:
+				mode = string(libraryscan.ModeFull)
+			case row.FinishedAtMs == nil || now.Sub(time.UnixMilli(*row.FinishedAtMs)) >= scanLightInterval:
+				mode = string(libraryscan.ModeLight)
+			default:
+				return nil
+			}
+			_, err = app.enqueueScan(ctx, tx, scanArgs{RootID: id, Mode: mode, Trigger: scanTriggerSchedule})
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+var pendingJobStates = []rivertype.JobState{
+	rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
+}
+
+// enqueueScan queues a scan unless the same scan, or a full scan of the
+// root, is already waiting. A running scan does not absorb a request: the
+// disk may have changed after its walk.
+func (app *App) enqueueScan(ctx context.Context, tx *store.Tx, args scanArgs) (*rivertype.JobRow, error) {
+	match := river.NewJobListParams().Kinds(args.Kind()).First(1).States(pendingJobStates...).Where(
+		`args ->> 'rootId' = @root AND (args ->> 'mode' = 'full' OR (args ->> 'mode' = @mode AND coalesce(args ->> 'scope', '') = @scope))`,
+		river.NamedArgs{"root": args.RootID, "mode": args.Mode, "scope": args.Scope},
+	)
+	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match)
+	if err != nil {
+		return nil, err
+	}
+	if len(existing.Jobs) != 0 {
+		return existing.Jobs[0], nil
+	}
+	result, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, nil)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UnixMilli()
+	row, err := tx.Catalog.LibraryScan.Get(ctx, args.RootID)
+	switch {
+	case ent.IsNotFound(err):
+		return result.Job, tx.Catalog.LibraryScan.Create().SetID(args.RootID).SetStatus(scanrow.StatusQueued).
+			SetMode(scanrow.Mode(args.Mode)).SetTrigger(args.Trigger).SetQueuedAtMs(now).Exec(ctx)
+	case err != nil:
+		return nil, err
+	case row.Status == scanrow.StatusRunning:
+		return result.Job, row.Update().SetQueuedAtMs(now).AddVersion(1).Exec(ctx)
+	default:
+		return result.Job, row.Update().SetStatus(scanrow.StatusQueued).SetMode(scanrow.Mode(args.Mode)).
+			SetTrigger(args.Trigger).SetQueuedAtMs(now).AddVersion(1).Exec(ctx)
+	}
+}
+
+// scanOutcome is what one scan of one root found and applied.
+type scanOutcome struct {
+	status scanrow.Status
+	result libraryscan.Result
+	err    string
+}
+
+// runScan scans one root and applies the result to the catalog in one
+// transaction. It only reads the root.
+func (app *App) runScan(ctx context.Context, args scanArgs) error {
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
+	root, err := getMovieRoot(ctx, app.store.Catalog, args.RootID)
+	if err != nil {
+		return river.JobCancel(err)
+	}
+	started := time.Now().UnixMilli()
+	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		row, err := app.scanRow(ctx, tx, root.ID)
+		if err != nil {
+			return err
+		}
+		return row.Update().SetStatus(scanrow.StatusRunning).SetMode(scanrow.Mode(args.Mode)).
+			SetTrigger(args.Trigger).SetStartedAtMs(started).AddVersion(1).Exec(ctx)
+	}); err != nil {
+		return err
+	}
+	outcome := scanOutcome{status: scanrow.StatusCompleted}
+	dir, openErr := openScanRoot(root)
+	if openErr != "" {
+		outcome = scanOutcome{status: scanrow.StatusRootUnavailable, err: openErr}
+		return app.finishScan(ctx, root, args, outcome, nil, nil)
+	}
+	defer dir.Close()
+	input, err := app.scanInput(ctx, root, dir, args)
+	if err != nil {
+		if ctx.Err() != nil {
+			return err
+		}
+		outcome = scanOutcome{status: scanrow.StatusFailed, err: "unreadable_root"}
+		_ = app.finishScan(ctx, root, args, outcome, nil, nil)
+		return err
+	}
+	outcome.result = libraryscan.Reconcile(input)
+	if outcome.result.RootEmpty {
+		outcome.status = scanrow.StatusRootEmpty
+	}
+	return app.finishScan(ctx, root, args, outcome, dir, input.Known)
+}
+
+func (app *App) scanRow(ctx context.Context, tx *store.Tx, rootID string) (*ent.LibraryScan, error) {
+	row, err := tx.Catalog.LibraryScan.Get(ctx, rootID)
+	if ent.IsNotFound(err) {
+		return tx.Catalog.LibraryScan.Create().SetID(rootID).Save(ctx)
+	}
+	return row, err
+}
+
+// openScanRoot opens a root for reading and checks its marker, so an
+// unmounted root is never mistaken for an empty one. Legacy adoption roots
+// may lack the marker.
+func openScanRoot(root *ent.RootFolder) (*os.Root, string) {
+	dir, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return nil, "root_unavailable"
+	}
+	switch err := placement.VerifyMarker(dir, root.Marker); {
+	case err == nil:
+	case errors.Is(err, placement.ErrRootMarkerMissing) && root.LegacyUnmarked:
+	case errors.Is(err, placement.ErrRootMarkerMissing):
+		dir.Close()
+		return nil, "missing_marker"
+	default:
+		dir.Close()
+		return nil, "marker_mismatch"
+	}
+	return dir, ""
+}
+
+func (app *App) scanInput(ctx context.Context, root *ent.RootFolder, dir *os.Root, args scanArgs) (libraryscan.Input, error) {
+	input := libraryscan.Input{Mode: libraryscan.Mode(args.Mode), Scope: args.Scope, Grace: scanGrace}
+	files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID)).All(ctx)
+	if err != nil {
+		return input, err
+	}
+	ids := make([]int, 0, len(files))
+	movieIDs := make([]int, 0, len(files))
+	for _, file := range files {
+		known := libraryscan.Known{ID: file.ID, MovieID: file.MovieID, Path: file.Path, Size: file.SizeBytes,
+			MtimeNs: file.MtimeNs, Key: file.FileKey, Missing: file.State == mediafile.StateMissing}
+		if file.MissingSinceMs != nil {
+			known.MissingSinceMs = *file.MissingSinceMs
+		}
+		input.Known = append(input.Known, known)
+		ids = append(ids, file.ID)
+		movieIDs = append(movieIDs, file.MovieID)
+	}
+	extras, err := app.store.Catalog.ExtraFile.Query().Where(extrafile.MediaFileIDIn(ids...)).All(ctx)
+	if err != nil {
+		return input, err
+	}
+	for _, extra := range extras {
+		input.Extras = append(input.Extras, libraryscan.KnownExtra{ID: extra.ID, MediaFileID: extra.MediaFileID, Path: extra.Path})
+	}
+	movies, err := app.store.Catalog.Movie.Query().Where(movie.IDIn(movieIDs...)).All(ctx)
+	if err != nil {
+		return input, err
+	}
+	for _, m := range movies {
+		input.Movies = append(input.Movies, libraryscan.Movie{ID: m.ID, Title: m.Title, Year: m.Year})
+	}
+	if input.Mode == libraryscan.ModeLight {
+		for _, known := range input.Known {
+			entry, ok, err := libraryscan.Stat(dir, known.Path)
+			if err != nil {
+				return input, err
+			}
+			if ok {
+				input.Listing.Entries = append(input.Listing.Entries, entry)
+			}
+		}
+	} else {
+		input.Listing, err = libraryscan.Walk(ctx, dir, libraryscan.WalkOptions{Scope: args.Scope})
+		if err != nil {
+			return input, err
+		}
+	}
+	input.NowMs = time.Now().UnixMilli()
+	return input, nil
+}
+
+// finishScan applies a scan result and records the scan in one
+// transaction. Every change is re-checked against the current catalog (an
+// import may have committed during the walk) and, for missing files,
+// against the disk.
+func (app *App) finishScan(ctx context.Context, root *ent.RootFolder, args scanArgs, outcome scanOutcome, dir *os.Root, known []libraryscan.Known) error {
+	now := time.Now().UnixMilli()
+	return app.store.Transact(ctx, func(tx *store.Tx) error {
+		row, err := app.scanRow(ctx, tx, root.ID)
+		if err != nil {
+			return err
+		}
+		previous := row.Status
+		counts := outcome.result.Counts
+		changed := false
+		if dir != nil {
+			applied, newUnmapped, err := app.applyScan(ctx, tx, root.ID, args, outcome.result, dir, known, now)
+			if err != nil {
+				return err
+			}
+			counts = applied
+			changed = newUnmapped > 0 || applied.New+applied.Changed+applied.Moved+applied.Missing+applied.Reappeared+
+				applied.Deleted+applied.ExtrasAdded+applied.ExtrasRemoved > 0
+		}
+		update := row.Update().SetStatus(outcome.status).SetMode(scanrow.Mode(args.Mode)).SetTrigger(args.Trigger).
+			SetFinishedAtMs(now).SetError(outcome.err).AddVersion(1)
+		if outcome.status == scanrow.StatusCompleted || outcome.status == scanrow.StatusRootEmpty {
+			raw, err := json.Marshal(counts)
+			if err != nil {
+				return err
+			}
+			update.SetCounts(raw)
+			if args.Mode == string(libraryscan.ModeFull) {
+				update.SetLastFullAtMs(now)
+			}
+		}
+		if err := update.Exec(ctx); err != nil {
+			return err
+		}
+		// Unattended scans that found nothing new publish no event, so an
+		// idle library does not grow the event log every hour.
+		if args.Trigger != scanTriggerManual && !changed && previous == outcome.status {
+			return nil
+		}
+		mode := gen.LibraryScanMode(args.Mode)
+		status := gen.LibraryScanStatus(outcome.status)
+		event := gen.LibraryEvent{Type: gen.ScanCompletedEvent, RootId: root.ID, Mode: &mode, Status: &status, Counts: genCounts(counts)}
+		if args.Scope != "" {
+			event.Scope = &args.Scope
+		}
+		return tx.Publish(ctx, "library", string(event.Type), event)
+	})
+}
+
+func genCounts(counts libraryscan.Counts) *gen.LibraryScanCounts {
+	return &gen.LibraryScanCounts{
+		Scanned: counts.Scanned, New: counts.New, Changed: counts.Changed, Moved: counts.Moved, Missing: counts.Missing,
+		Reappeared: counts.Reappeared, Deleted: counts.Deleted, Unmapped: counts.Unmapped,
+		ExtrasAdded: counts.ExtrasAdded, ExtrasRemoved: counts.ExtrasRemoved,
+	}
+}
+
+// applyScan writes a reconciliation. It never touches the disk except to
+// re-check that a file it is about to mark missing is still absent. The
+// returned counts describe what was applied.
+func (app *App) applyScan(ctx context.Context, tx *store.Tx, rootID string, args scanArgs, result libraryscan.Result,
+	dir *os.Root, known []libraryscan.Known, now int64) (counts libraryscan.Counts, newUnmapped int, err error) {
+	counts = libraryscan.Counts{Scanned: result.Counts.Scanned}
+	byID := make(map[int]libraryscan.Known, len(known))
+	for _, row := range known {
+		byID[row.ID] = row
+	}
+	affected := map[int]bool{}
+	client := tx.Catalog
+	// keyFor returns key unless another row already records it.
+	keyFor := func(id int, key string) (string, error) {
+		if key == "" {
+			return "", nil
+		}
+		taken, err := client.MediaFile.Query().Where(mediafile.FileKeyEQ(key), mediafile.IDNEQ(id)).Exist(ctx)
+		if taken || err != nil {
+			return "", err
+		}
+		return key, nil
+	}
+	setPresent := func(update libraryscan.Update, state mediafile.State) (bool, error) {
+		key, err := keyFor(update.ID, update.Key)
+		if err != nil {
+			return false, err
+		}
+		builder := client.MediaFile.Update().Where(mediafile.IDEQ(update.ID), mediafile.PathEQ(update.Path), mediafile.StateEQ(state)).
+			SetSizeBytes(update.Size).SetMtimeNs(update.MtimeNs).SetState(mediafile.StatePresent).ClearMissingSinceMs()
+		if key != "" {
+			builder.SetFileKey(key)
+		}
+		n, err := builder.Save(ctx)
+		return n == 1, err
+	}
+	for _, update := range result.Updates {
+		ok, err := setPresent(update, mediafile.StatePresent)
+		if err != nil {
+			return counts, 0, err
+		}
+		if ok && !update.Quiet {
+			counts.Changed++
+			affected[byID[update.ID].MovieID] = true
+		}
+	}
+	for _, update := range result.Reappeared {
+		ok, err := setPresent(update, mediafile.StateMissing)
+		if err != nil {
+			return counts, 0, err
+		}
+		if ok {
+			counts.Reappeared++
+			affected[byID[update.ID].MovieID] = true
+		}
+	}
+	for _, move := range result.Moves {
+		taken, err := client.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(move.To)).Exist(ctx)
+		if err != nil {
+			return counts, 0, err
+		}
+		if taken {
+			continue
+		}
+		key, err := keyFor(move.ID, move.Key)
+		if err != nil {
+			return counts, 0, err
+		}
+		builder := client.MediaFile.Update().Where(mediafile.IDEQ(move.ID), mediafile.PathEQ(move.From)).
+			SetPath(move.To).SetSizeBytes(move.Size).SetMtimeNs(move.MtimeNs).SetState(mediafile.StatePresent).ClearMissingSinceMs()
+		if key != "" {
+			builder.SetFileKey(key)
+		}
+		n, err := builder.Save(ctx)
+		if err != nil {
+			return counts, 0, err
+		}
+		if n == 0 {
+			continue
+		}
+		counts.Moved++
+		affected[move.MovieID] = true
+		id, item := strconv.Itoa(move.ID), strconv.Itoa(move.MovieID)
+		if err := tx.Publish(ctx, "library", string(gen.FileMovedEvent), gen.LibraryEvent{
+			Type: gen.FileMovedEvent, RootId: rootID, MediaFileId: &id, ItemId: &item, From: &move.From, To: &move.To,
+		}); err != nil {
+			return counts, 0, err
+		}
+	}
+	for _, missing := range result.Missing {
+		// A file re-created since the walk is not missing.
+		if _, present, err := libraryscan.Stat(dir, missing.Path); err != nil || present {
+			continue
+		}
+		n, err := client.MediaFile.Update().Where(mediafile.IDEQ(missing.ID), mediafile.PathEQ(missing.Path), mediafile.StateEQ(mediafile.StatePresent)).
+			SetState(mediafile.StateMissing).SetMissingSinceMs(now).Save(ctx)
+		if err != nil {
+			return counts, 0, err
+		}
+		if n == 1 {
+			counts.Missing++
+			affected[missing.MovieID] = true
+		}
+	}
+	for _, expired := range result.Expired {
+		cutoff := now - scanGrace.Milliseconds()
+		row, err := client.MediaFile.Query().Where(mediafile.IDEQ(expired.ID), mediafile.StateEQ(mediafile.StateMissing),
+			mediafile.MissingSinceMsLTE(cutoff)).Only(ctx)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return counts, 0, err
+		}
+		if _, err := client.ExtraFile.Delete().Where(extrafile.MediaFileIDEQ(row.ID)).Exec(ctx); err != nil {
+			return counts, 0, err
+		}
+		if err := client.MediaFile.DeleteOne(row).Exec(ctx); err != nil {
+			return counts, 0, err
+		}
+		counts.Deleted++
+		affected[row.MovieID] = true
+		id, item, reason := strconv.Itoa(row.ID), strconv.Itoa(row.MovieID), gen.LibraryFileDeletedMissing
+		if err := tx.Publish(ctx, "library", string(gen.FileDeletedEvent), gen.LibraryEvent{
+			Type: gen.FileDeletedEvent, RootId: rootID, MediaFileId: &id, ItemId: &item, Path: &row.Path, Reason: &reason,
+		}); err != nil {
+			return counts, 0, err
+		}
+	}
+	for _, link := range result.Links {
+		taken, err := client.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(link.Path)).Exist(ctx)
+		if err != nil {
+			return counts, 0, err
+		}
+		if taken {
+			continue
+		}
+		key, err := keyFor(0, link.Key)
+		if err != nil {
+			return counts, 0, err
+		}
+		create := client.MediaFile.Create().SetMovieID(link.MovieID).SetRootID(rootID).SetPath(link.Path).
+			SetSizeBytes(link.Size).SetMtimeNs(link.MtimeNs).SetSource(mediafile.SourceRescan).SetTransfer(mediafile.TransferInPlace)
+		if key != "" {
+			create.SetFileKey(key)
+		}
+		if err := create.Exec(ctx); err != nil {
+			return counts, 0, err
+		}
+		counts.New++
+		affected[link.MovieID] = true
+	}
+	if result.ReplaceUnmapped {
+		counts.Unmapped, newUnmapped, err = app.replaceUnmapped(ctx, tx, rootID, args, result.Unmapped, now)
+		if err != nil {
+			return counts, 0, err
+		}
+	}
+	if err := applyExtras(ctx, tx, rootID, result, &counts, affected, byID); err != nil {
+		return counts, 0, err
+	}
+	movies := make([]int, 0, len(affected))
+	for id := range affected {
+		movies = append(movies, id)
+	}
+	slices.Sort(movies)
+	for _, id := range movies {
+		if err := publishFiles(ctx, tx, id); err != nil {
+			return counts, 0, err
+		}
+	}
+	return counts, newUnmapped, nil
+}
+
+func applyExtras(ctx context.Context, tx *store.Tx, rootID string, result libraryscan.Result, counts *libraryscan.Counts,
+	affected map[int]bool, byID map[int]libraryscan.Known) error {
+	client := tx.Catalog
+	for _, extra := range result.ExtrasRemove {
+		n, err := client.ExtraFile.Delete().Where(extrafile.IDEQ(extra.ID)).Exec(ctx)
+		if err != nil {
+			return err
+		}
+		if n == 1 {
+			counts.ExtrasRemoved++
+			affected[byID[extra.MediaFileID].MovieID] = true
+		}
+	}
+	owners := map[string]*ent.MediaFile{}
+	for _, extra := range result.ExtrasAdd {
+		owner, ok := owners[extra.OwnerPath]
+		if !ok {
+			var err error
+			owner, err = client.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(extra.OwnerPath),
+				mediafile.StateEQ(mediafile.StatePresent)).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			owners[extra.OwnerPath] = owner
+		}
+		if owner == nil {
+			continue
+		}
+		exists, err := client.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(owner.ID), extrafile.PathEQ(extra.Path)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		create := client.ExtraFile.Create().SetMediaFileID(owner.ID).SetPath(extra.Path).SetKind(extrafile.Kind(extra.Kind)).
+			SetManaged(extra.Managed)
+		if extra.Kind == libraryscan.ExtraSubtitle {
+			create.SetLanguage(extra.Language).SetForced(extra.Forced).SetHearingImpaired(extra.HearingImpaired)
+		}
+		if err := create.Exec(ctx); err != nil {
+			return err
+		}
+		counts.ExtrasAdded++
+		affected[owner.MovieID] = true
+	}
+	return nil
+}
+
+// replaceUnmapped replaces the unmapped rows in the scanned scope, keeping
+// first-seen times, and publishes library.unmapped_found for new paths.
+func (app *App) replaceUnmapped(ctx context.Context, tx *store.Tx, rootID string, args scanArgs, found []libraryscan.Unmapped, now int64) (total, added int, err error) {
+	client := tx.Catalog
+	query := client.UnmappedFile.Query().Where(unmappedfile.RootIDEQ(rootID))
+	if args.Mode == string(libraryscan.ModeTargeted) && args.Scope != "" && args.Scope != "." {
+		query = query.Where(unmappedfile.Or(unmappedfile.PathEQ(args.Scope), unmappedfile.PathHasPrefix(args.Scope+"/")))
+	}
+	previous, err := query.All(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	firstSeen := make(map[string]int64, len(previous))
+	ids := make([]int, 0, len(previous))
+	for _, row := range previous {
+		firstSeen[row.Path] = row.FirstSeenMs
+		ids = append(ids, row.ID)
+	}
+	if _, err := client.UnmappedFile.Delete().Where(unmappedfile.IDIn(ids...)).Exec(ctx); err != nil {
+		return 0, 0, err
+	}
+	var folders []string
+	for _, file := range found {
+		seen, ok := firstSeen[file.Path]
+		if !ok {
+			seen = now
+			added++
+			if !slices.Contains(folders, file.Folder) {
+				folders = append(folders, file.Folder)
+			}
+		}
+		create := client.UnmappedFile.Create().SetRootID(rootID).SetPath(file.Path).SetFolder(file.Folder).
+			SetReason(unmappedfile.Reason(file.Reason)).SetSizeBytes(file.Size).SetMtimeNs(file.MtimeNs).
+			SetFirstSeenMs(seen).SetLastSeenMs(now)
+		if file.MovieID != 0 {
+			create.SetMovieID(file.MovieID)
+		}
+		if err := create.Exec(ctx); err != nil {
+			return 0, 0, err
+		}
+	}
+	if len(folders) != 0 {
+		slices.Sort(folders)
+		if err := tx.Publish(ctx, "library", string(gen.UnmappedFoundEvent), gen.LibraryEvent{
+			Type: gen.UnmappedFoundEvent, RootId: rootID, Folders: &folders,
+		}); err != nil {
+			return 0, 0, err
+		}
+	}
+	return len(found), added, nil
+}
+
+// scanEventTypes are the events filtered by root scope (EventVisible).
+var scanEventTypes = []string{
+	string(gen.ScanCompletedEvent), string(gen.UnmappedFoundEvent), string(gen.FileMovedEvent), string(gen.FileDeletedEvent),
+}
+
+func isScanEvent(kind string) bool { return slices.Contains(scanEventTypes, kind) }

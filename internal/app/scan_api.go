@@ -1,0 +1,288 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
+)
+
+var (
+	_ httpapi.ScanBackend = (*App)(nil)
+	_ health.Check        = libraryScanCheck{}
+)
+
+// ScanRootFolder queues a rescan of a movie root (06-import.md §18). The
+// caller needs library:execute:import on the root's library groups.
+func (app *App) ScanRootFolder(ctx context.Context, rootID string, mode gen.LibraryScanRequestMode) (gen.LibraryScanAccepted, error) {
+	ctx, cancel := callContext(ctx)
+	defer cancel()
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
+	root, err := getMovieRoot(ctx, app.store.Catalog, rootID)
+	if err != nil {
+		return gen.LibraryScanAccepted{}, err
+	}
+	target, err := rootTarget(ctx, app.store.Catalog, root.ID)
+	if err != nil {
+		return gen.LibraryScanAccepted{}, err
+	}
+	if err := authorizeTarget(ctx, "library:execute:import", target); err != nil {
+		return gen.LibraryScanAccepted{}, app.recordScopeDenied(ctx, err)
+	}
+	if mode != gen.LibraryScanRequestLight {
+		mode = gen.LibraryScanRequestFull
+	}
+	var job *rivertype.JobRow
+	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		job, err = app.enqueueScan(ctx, tx, scanArgs{RootID: root.ID, Mode: string(mode), Trigger: scanTriggerManual})
+		return err
+	})
+	if err != nil {
+		return gen.LibraryScanAccepted{}, err
+	}
+	accepted := gen.LibraryScanAccepted{JobId: strconv.FormatInt(job.ID, 10), RootId: root.ID,
+		Mode: gen.LibraryScanMode(mode), State: gen.LibraryScanAcceptedQueued}
+	if job.State == rivertype.JobStateRunning {
+		accepted.State = gen.LibraryScanAcceptedRunning
+	}
+	return accepted, nil
+}
+
+// visibleRoots returns the movie roots whose rows are in the caller's
+// library:read scope (IAM-064), ordered by path.
+func (app *App) visibleRoots(ctx context.Context) ([]*ent.RootFolder, error) {
+	all, roots, err := rootsInScope(ctx, app.store.Catalog, httpapi.ScopeFilter(requestPrincipal(ctx), "library:read"))
+	if err != nil {
+		return nil, err
+	}
+	query := movieRoots(app.store.Catalog).Order(ent.Asc(rootfolder.FieldPath))
+	if !all {
+		query = query.Where(rootfolder.IDIn(roots...))
+	}
+	return query.All(ctx)
+}
+
+func scanTime(ms *int64) *time.Time {
+	if ms == nil {
+		return nil
+	}
+	t := time.UnixMilli(*ms).UTC()
+	return &t
+}
+
+// ListLibraryScans reports the scan status of each visible movie root.
+func (app *App) ListLibraryScans(ctx context.Context) (gen.LibraryScanList, error) {
+	ctx, cancel := callContext(ctx)
+	defer cancel()
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
+	result := gen.LibraryScanList{Roots: []gen.LibraryScanResource{}}
+	roots, err := app.visibleRoots(ctx)
+	if err != nil {
+		return result, err
+	}
+	for _, root := range roots {
+		body := gen.LibraryScanResource{RootId: root.ID, Path: root.Path, ReadOnly: root.ReadOnly, Status: gen.ScanIdle,
+			Watch: true, IntervalSeconds: 12 * 60 * 60}
+		row, err := app.store.Catalog.LibraryScan.Get(ctx, root.ID)
+		switch {
+		case ent.IsNotFound(err):
+		case err != nil:
+			return result, err
+		default:
+			mode := gen.LibraryScanMode(row.Mode)
+			body.Status, body.Mode, body.Watch, body.IntervalSeconds = gen.LibraryScanStatus(row.Status), &mode, row.Watch, int(row.IntervalS)
+			body.QueuedAt, body.StartedAt = scanTime(row.QueuedAtMs), scanTime(row.StartedAtMs)
+			body.FinishedAt, body.LastFullScanAt = scanTime(row.FinishedAtMs), scanTime(row.LastFullAtMs)
+			if row.Trigger != "" {
+				body.Trigger = &row.Trigger
+			}
+			if row.Error != "" {
+				body.Error = &row.Error
+			}
+			if len(row.Counts) != 0 {
+				var counts gen.LibraryScanCounts
+				if err := json.Unmarshal(row.Counts, &counts); err == nil {
+					body.Counts = &counts
+				}
+			}
+		}
+		if body.MissingFiles, err = app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID),
+			mediafile.StateEQ(mediafile.StateMissing)).Count(ctx); err != nil {
+			return result, err
+		}
+		if body.UnmappedFiles, err = app.store.Catalog.UnmappedFile.Query().Where(unmappedfile.RootIDEQ(root.ID)).Count(ctx); err != nil {
+			return result, err
+		}
+		if app.scans != nil {
+			if node, live, err := app.scans.leases.Holder(ctx, libraryscan.LeaseName(root.ID)); err == nil && live {
+				body.WatcherNode = &node
+			}
+		}
+		result.Roots = append(result.Roots, body)
+	}
+	return result, nil
+}
+
+// rootFilter narrows the visible roots to one requested root. An unknown or
+// invisible root yields no rows rather than an error.
+func (app *App) rootFilter(ctx context.Context, rootID string) ([]string, error) {
+	roots, err := app.visibleRoots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(roots))
+	for _, root := range roots {
+		if rootID == "" || root.ID == rootID {
+			ids = append(ids, root.ID)
+		}
+	}
+	return ids, nil
+}
+
+// ListMissingFiles lists catalogued files a scan no longer finds (DOM-064).
+func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.MissingFileList, error) {
+	ctx, cancel := callContext(ctx)
+	defer cancel()
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
+	result := gen.MissingFileList{Files: []gen.MissingFile{}}
+	roots, err := app.rootFilter(ctx, rootID)
+	if err != nil || len(roots) == 0 {
+		return result, err
+	}
+	files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDIn(roots...), mediafile.StateEQ(mediafile.StateMissing)).
+		Order(ent.Asc(mediafile.FieldMissingSinceMs), ent.Asc(mediafile.FieldID)).All(ctx)
+	if err != nil {
+		return result, err
+	}
+	ids := make([]int, 0, len(files))
+	for _, file := range files {
+		ids = append(ids, file.MovieID)
+	}
+	movies, err := app.store.Catalog.Movie.Query().Where(movie.IDIn(ids...)).All(ctx)
+	if err != nil {
+		return result, err
+	}
+	byID := make(map[int]*ent.Movie, len(movies))
+	for _, m := range movies {
+		byID[m.ID] = m
+	}
+	for _, file := range files {
+		since := time.UnixMilli(0).UTC()
+		if file.MissingSinceMs != nil {
+			since = time.UnixMilli(*file.MissingSinceMs).UTC()
+		}
+		item := gen.MissingFile{Id: strconv.Itoa(file.ID), RootId: file.RootID, Path: file.Path, ItemId: strconv.Itoa(file.MovieID),
+			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace)}
+		if m := byID[file.MovieID]; m != nil {
+			item.Title, item.Year = m.Title, m.Year
+		}
+		result.Files = append(result.Files, item)
+	}
+	return result, nil
+}
+
+// ListUnmappedFiles lists video files no movie owns. Paths catalogued since
+// the last scan are left out.
+func (app *App) ListUnmappedFiles(ctx context.Context, rootID string) (gen.UnmappedFileList, error) {
+	ctx, cancel := callContext(ctx)
+	defer cancel()
+	app.rootMu.RLock()
+	defer app.rootMu.RUnlock()
+	result := gen.UnmappedFileList{Files: []gen.UnmappedFile{}}
+	roots, err := app.rootFilter(ctx, rootID)
+	if err != nil || len(roots) == 0 {
+		return result, err
+	}
+	rows, err := app.store.Catalog.UnmappedFile.Query().Where(unmappedfile.RootIDIn(roots...)).
+		Order(ent.Asc(unmappedfile.FieldRootID), ent.Asc(unmappedfile.FieldPath)).All(ctx)
+	if err != nil {
+		return result, err
+	}
+	for _, row := range rows {
+		known, err := app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(row.RootID), mediafile.PathEQ(row.Path)).Exist(ctx)
+		if err != nil {
+			return result, err
+		}
+		if known {
+			continue
+		}
+		item := gen.UnmappedFile{RootId: row.RootID, Path: row.Path, Folder: row.Folder, Reason: gen.UnmappedFileReason(row.Reason),
+			SizeBytes: row.SizeBytes, FirstSeen: time.UnixMilli(row.FirstSeenMs).UTC()}
+		if row.MovieID != nil {
+			id := strconv.Itoa(*row.MovieID)
+			item.ItemId = &id
+		}
+		result.Files = append(result.Files, item)
+	}
+	return result, nil
+}
+
+// scanEventVisible shows library events only to callers whose library:read
+// scope covers the event's root (IAM-064).
+func (app *App) scanEventVisible(ctx context.Context, principal httpapi.Principal, event httpapi.Event) (bool, error) {
+	scope := httpapi.ScopeFilter(principal, "library:read")
+	if all, _ := scope.LibraryGroups(httpapi.KindMovie); all {
+		return true, nil
+	}
+	var body struct {
+		RootID string `json:"rootId"`
+	}
+	if err := json.Unmarshal(event.Data, &body); err != nil || body.RootID == "" {
+		return false, nil
+	}
+	target, err := rootTarget(ctx, app.store.Catalog, body.RootID)
+	return err == nil && scope.Contains(target), err
+}
+
+// libraryScanCheck raises library.root_empty while a root's last scan saw
+// none of its catalogued files (IMP-079). Unreachable roots are reported by
+// the roots check.
+type libraryScanCheck struct{ app *App }
+
+func (libraryScanCheck) ID() string              { return "library_scan" }
+func (libraryScanCheck) Scope() health.Scope     { return health.ScopeCluster }
+func (libraryScanCheck) Triggers() []string      { return []string{string(gen.ScanCompletedEvent)} }
+func (libraryScanCheck) Interval() time.Duration { return 15 * time.Minute }
+func (check libraryScanCheck) Run(ctx context.Context) ([]health.Issue, error) {
+	rows, err := check.app.store.Catalog.LibraryScan.Query().Where(scanrow.StatusEQ(scanrow.StatusRootEmpty)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	issues := make([]health.Issue, 0, len(rows))
+	for _, row := range rows {
+		root, err := check.app.store.Catalog.RootFolder.Get(ctx, row.ID)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		issues = append(issues, health.Issue{Code: "library.root_empty", Severity: health.SeverityWarning,
+			Subject: "root_folder:" + root.ID, Args: map[string]any{"rootId": root.ID, "path": root.Path}})
+	}
+	slices.SortFunc(issues, func(a, b health.Issue) int {
+		if a.Subject < b.Subject {
+			return -1
+		}
+		return 1
+	})
+	return issues, nil
+}

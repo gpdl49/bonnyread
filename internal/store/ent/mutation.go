@@ -41,8 +41,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
+	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -75,6 +77,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -114,8 +117,10 @@ const (
 	TypeIndexerState             = "IndexerState"
 	TypeIndexerUsage             = "IndexerUsage"
 	TypeItem                     = "Item"
+	TypeLease                    = "Lease"
 	TypeLibraryGroup             = "LibraryGroup"
 	TypeLibraryGroupMember       = "LibraryGroupMember"
+	TypeLibraryScan              = "LibraryScan"
 	TypeLoginChallenge           = "LoginChallenge"
 	TypeLoginThrottle            = "LoginThrottle"
 	TypeMediaFile                = "MediaFile"
@@ -148,6 +153,7 @@ const (
 	TypeTitleSlot                = "TitleSlot"
 	TypeTotpRecoveryCode         = "TotpRecoveryCode"
 	TypeTotpSecret               = "TotpSecret"
+	TypeUnmappedFile             = "UnmappedFile"
 	TypeUser                     = "User"
 )
 
@@ -24289,6 +24295,689 @@ func (m *ItemMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Item edge %s", name)
 }
 
+// LeaseMutation represents an operation that mutates the Lease nodes in the graph.
+type LeaseMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *string
+	holder_node       *string
+	token             *int64
+	addtoken          *int64
+	acquired_at_ms    *int64
+	addacquired_at_ms *int64
+	renewed_at_ms     *int64
+	addrenewed_at_ms  *int64
+	expires_at_ms     *int64
+	addexpires_at_ms  *int64
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*Lease, error)
+	predicates        []predicate.Lease
+}
+
+var _ ent.Mutation = (*LeaseMutation)(nil)
+
+// leaseOption allows management of the mutation configuration using functional options.
+type leaseOption func(*LeaseMutation)
+
+// newLeaseMutation creates new mutation for the Lease entity.
+func newLeaseMutation(c config, op Op, opts ...leaseOption) *LeaseMutation {
+	m := &LeaseMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLease,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLeaseID sets the ID field of the mutation.
+func withLeaseID(id string) leaseOption {
+	return func(m *LeaseMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Lease
+		)
+		m.oldValue = func(ctx context.Context) (*Lease, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Lease.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLease sets the old Lease of the mutation.
+func withLease(node *Lease) leaseOption {
+	return func(m *LeaseMutation) {
+		m.oldValue = func(context.Context) (*Lease, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LeaseMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LeaseMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Lease entities.
+func (m *LeaseMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LeaseMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LeaseMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Lease.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetHolderNode sets the "holder_node" field.
+func (m *LeaseMutation) SetHolderNode(s string) {
+	m.holder_node = &s
+}
+
+// HolderNode returns the value of the "holder_node" field in the mutation.
+func (m *LeaseMutation) HolderNode() (r string, exists bool) {
+	v := m.holder_node
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHolderNode returns the old "holder_node" field's value of the Lease entity.
+// If the Lease object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMutation) OldHolderNode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHolderNode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHolderNode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHolderNode: %w", err)
+	}
+	return oldValue.HolderNode, nil
+}
+
+// ResetHolderNode resets all changes to the "holder_node" field.
+func (m *LeaseMutation) ResetHolderNode() {
+	m.holder_node = nil
+}
+
+// SetToken sets the "token" field.
+func (m *LeaseMutation) SetToken(i int64) {
+	m.token = &i
+	m.addtoken = nil
+}
+
+// Token returns the value of the "token" field in the mutation.
+func (m *LeaseMutation) Token() (r int64, exists bool) {
+	v := m.token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldToken returns the old "token" field's value of the Lease entity.
+// If the Lease object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMutation) OldToken(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldToken: %w", err)
+	}
+	return oldValue.Token, nil
+}
+
+// AddToken adds i to the "token" field.
+func (m *LeaseMutation) AddToken(i int64) {
+	if m.addtoken != nil {
+		*m.addtoken += i
+	} else {
+		m.addtoken = &i
+	}
+}
+
+// AddedToken returns the value that was added to the "token" field in this mutation.
+func (m *LeaseMutation) AddedToken() (r int64, exists bool) {
+	v := m.addtoken
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetToken resets all changes to the "token" field.
+func (m *LeaseMutation) ResetToken() {
+	m.token = nil
+	m.addtoken = nil
+}
+
+// SetAcquiredAtMs sets the "acquired_at_ms" field.
+func (m *LeaseMutation) SetAcquiredAtMs(i int64) {
+	m.acquired_at_ms = &i
+	m.addacquired_at_ms = nil
+}
+
+// AcquiredAtMs returns the value of the "acquired_at_ms" field in the mutation.
+func (m *LeaseMutation) AcquiredAtMs() (r int64, exists bool) {
+	v := m.acquired_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAcquiredAtMs returns the old "acquired_at_ms" field's value of the Lease entity.
+// If the Lease object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMutation) OldAcquiredAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAcquiredAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAcquiredAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAcquiredAtMs: %w", err)
+	}
+	return oldValue.AcquiredAtMs, nil
+}
+
+// AddAcquiredAtMs adds i to the "acquired_at_ms" field.
+func (m *LeaseMutation) AddAcquiredAtMs(i int64) {
+	if m.addacquired_at_ms != nil {
+		*m.addacquired_at_ms += i
+	} else {
+		m.addacquired_at_ms = &i
+	}
+}
+
+// AddedAcquiredAtMs returns the value that was added to the "acquired_at_ms" field in this mutation.
+func (m *LeaseMutation) AddedAcquiredAtMs() (r int64, exists bool) {
+	v := m.addacquired_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAcquiredAtMs resets all changes to the "acquired_at_ms" field.
+func (m *LeaseMutation) ResetAcquiredAtMs() {
+	m.acquired_at_ms = nil
+	m.addacquired_at_ms = nil
+}
+
+// SetRenewedAtMs sets the "renewed_at_ms" field.
+func (m *LeaseMutation) SetRenewedAtMs(i int64) {
+	m.renewed_at_ms = &i
+	m.addrenewed_at_ms = nil
+}
+
+// RenewedAtMs returns the value of the "renewed_at_ms" field in the mutation.
+func (m *LeaseMutation) RenewedAtMs() (r int64, exists bool) {
+	v := m.renewed_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRenewedAtMs returns the old "renewed_at_ms" field's value of the Lease entity.
+// If the Lease object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMutation) OldRenewedAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRenewedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRenewedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRenewedAtMs: %w", err)
+	}
+	return oldValue.RenewedAtMs, nil
+}
+
+// AddRenewedAtMs adds i to the "renewed_at_ms" field.
+func (m *LeaseMutation) AddRenewedAtMs(i int64) {
+	if m.addrenewed_at_ms != nil {
+		*m.addrenewed_at_ms += i
+	} else {
+		m.addrenewed_at_ms = &i
+	}
+}
+
+// AddedRenewedAtMs returns the value that was added to the "renewed_at_ms" field in this mutation.
+func (m *LeaseMutation) AddedRenewedAtMs() (r int64, exists bool) {
+	v := m.addrenewed_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRenewedAtMs resets all changes to the "renewed_at_ms" field.
+func (m *LeaseMutation) ResetRenewedAtMs() {
+	m.renewed_at_ms = nil
+	m.addrenewed_at_ms = nil
+}
+
+// SetExpiresAtMs sets the "expires_at_ms" field.
+func (m *LeaseMutation) SetExpiresAtMs(i int64) {
+	m.expires_at_ms = &i
+	m.addexpires_at_ms = nil
+}
+
+// ExpiresAtMs returns the value of the "expires_at_ms" field in the mutation.
+func (m *LeaseMutation) ExpiresAtMs() (r int64, exists bool) {
+	v := m.expires_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAtMs returns the old "expires_at_ms" field's value of the Lease entity.
+// If the Lease object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMutation) OldExpiresAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAtMs: %w", err)
+	}
+	return oldValue.ExpiresAtMs, nil
+}
+
+// AddExpiresAtMs adds i to the "expires_at_ms" field.
+func (m *LeaseMutation) AddExpiresAtMs(i int64) {
+	if m.addexpires_at_ms != nil {
+		*m.addexpires_at_ms += i
+	} else {
+		m.addexpires_at_ms = &i
+	}
+}
+
+// AddedExpiresAtMs returns the value that was added to the "expires_at_ms" field in this mutation.
+func (m *LeaseMutation) AddedExpiresAtMs() (r int64, exists bool) {
+	v := m.addexpires_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExpiresAtMs resets all changes to the "expires_at_ms" field.
+func (m *LeaseMutation) ResetExpiresAtMs() {
+	m.expires_at_ms = nil
+	m.addexpires_at_ms = nil
+}
+
+// Where appends a list predicates to the LeaseMutation builder.
+func (m *LeaseMutation) Where(ps ...predicate.Lease) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LeaseMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LeaseMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Lease, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LeaseMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LeaseMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Lease).
+func (m *LeaseMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LeaseMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.holder_node != nil {
+		fields = append(fields, lease.FieldHolderNode)
+	}
+	if m.token != nil {
+		fields = append(fields, lease.FieldToken)
+	}
+	if m.acquired_at_ms != nil {
+		fields = append(fields, lease.FieldAcquiredAtMs)
+	}
+	if m.renewed_at_ms != nil {
+		fields = append(fields, lease.FieldRenewedAtMs)
+	}
+	if m.expires_at_ms != nil {
+		fields = append(fields, lease.FieldExpiresAtMs)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LeaseMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case lease.FieldHolderNode:
+		return m.HolderNode()
+	case lease.FieldToken:
+		return m.Token()
+	case lease.FieldAcquiredAtMs:
+		return m.AcquiredAtMs()
+	case lease.FieldRenewedAtMs:
+		return m.RenewedAtMs()
+	case lease.FieldExpiresAtMs:
+		return m.ExpiresAtMs()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LeaseMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case lease.FieldHolderNode:
+		return m.OldHolderNode(ctx)
+	case lease.FieldToken:
+		return m.OldToken(ctx)
+	case lease.FieldAcquiredAtMs:
+		return m.OldAcquiredAtMs(ctx)
+	case lease.FieldRenewedAtMs:
+		return m.OldRenewedAtMs(ctx)
+	case lease.FieldExpiresAtMs:
+		return m.OldExpiresAtMs(ctx)
+	}
+	return nil, fmt.Errorf("unknown Lease field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LeaseMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case lease.FieldHolderNode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHolderNode(v)
+		return nil
+	case lease.FieldToken:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetToken(v)
+		return nil
+	case lease.FieldAcquiredAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAcquiredAtMs(v)
+		return nil
+	case lease.FieldRenewedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRenewedAtMs(v)
+		return nil
+	case lease.FieldExpiresAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Lease field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LeaseMutation) AddedFields() []string {
+	var fields []string
+	if m.addtoken != nil {
+		fields = append(fields, lease.FieldToken)
+	}
+	if m.addacquired_at_ms != nil {
+		fields = append(fields, lease.FieldAcquiredAtMs)
+	}
+	if m.addrenewed_at_ms != nil {
+		fields = append(fields, lease.FieldRenewedAtMs)
+	}
+	if m.addexpires_at_ms != nil {
+		fields = append(fields, lease.FieldExpiresAtMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LeaseMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case lease.FieldToken:
+		return m.AddedToken()
+	case lease.FieldAcquiredAtMs:
+		return m.AddedAcquiredAtMs()
+	case lease.FieldRenewedAtMs:
+		return m.AddedRenewedAtMs()
+	case lease.FieldExpiresAtMs:
+		return m.AddedExpiresAtMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LeaseMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case lease.FieldToken:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddToken(v)
+		return nil
+	case lease.FieldAcquiredAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAcquiredAtMs(v)
+		return nil
+	case lease.FieldRenewedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRenewedAtMs(v)
+		return nil
+	case lease.FieldExpiresAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExpiresAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Lease numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LeaseMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LeaseMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LeaseMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Lease nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LeaseMutation) ResetField(name string) error {
+	switch name {
+	case lease.FieldHolderNode:
+		m.ResetHolderNode()
+		return nil
+	case lease.FieldToken:
+		m.ResetToken()
+		return nil
+	case lease.FieldAcquiredAtMs:
+		m.ResetAcquiredAtMs()
+		return nil
+	case lease.FieldRenewedAtMs:
+		m.ResetRenewedAtMs()
+		return nil
+	case lease.FieldExpiresAtMs:
+		m.ResetExpiresAtMs()
+		return nil
+	}
+	return fmt.Errorf("unknown Lease field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LeaseMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LeaseMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LeaseMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LeaseMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LeaseMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LeaseMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LeaseMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown Lease unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LeaseMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown Lease edge %s", name)
+}
+
 // LibraryGroupMutation represents an operation that mutates the LibraryGroup nodes in the graph.
 type LibraryGroupMutation struct {
 	config
@@ -25351,6 +26040,1252 @@ func (m *LibraryGroupMemberMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown LibraryGroupMember edge %s", name)
+}
+
+// LibraryScanMutation represents an operation that mutates the LibraryScan nodes in the graph.
+type LibraryScanMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *string
+	status             *libraryscan.Status
+	mode               *libraryscan.Mode
+	trigger            *string
+	queued_at_ms       *int64
+	addqueued_at_ms    *int64
+	started_at_ms      *int64
+	addstarted_at_ms   *int64
+	finished_at_ms     *int64
+	addfinished_at_ms  *int64
+	last_full_at_ms    *int64
+	addlast_full_at_ms *int64
+	counts             *jsontext.Value
+	appendcounts       jsontext.Value
+	error              *string
+	watch              *bool
+	interval_s         *int64
+	addinterval_s      *int64
+	version            *int64
+	addversion         *int64
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*LibraryScan, error)
+	predicates         []predicate.LibraryScan
+}
+
+var _ ent.Mutation = (*LibraryScanMutation)(nil)
+
+// libraryscanOption allows management of the mutation configuration using functional options.
+type libraryscanOption func(*LibraryScanMutation)
+
+// newLibraryScanMutation creates new mutation for the LibraryScan entity.
+func newLibraryScanMutation(c config, op Op, opts ...libraryscanOption) *LibraryScanMutation {
+	m := &LibraryScanMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLibraryScan,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLibraryScanID sets the ID field of the mutation.
+func withLibraryScanID(id string) libraryscanOption {
+	return func(m *LibraryScanMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LibraryScan
+		)
+		m.oldValue = func(ctx context.Context) (*LibraryScan, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LibraryScan.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLibraryScan sets the old LibraryScan of the mutation.
+func withLibraryScan(node *LibraryScan) libraryscanOption {
+	return func(m *LibraryScanMutation) {
+		m.oldValue = func(context.Context) (*LibraryScan, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LibraryScanMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LibraryScanMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LibraryScan entities.
+func (m *LibraryScanMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LibraryScanMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LibraryScanMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LibraryScan.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetStatus sets the "status" field.
+func (m *LibraryScanMutation) SetStatus(l libraryscan.Status) {
+	m.status = &l
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *LibraryScanMutation) Status() (r libraryscan.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldStatus(ctx context.Context) (v libraryscan.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *LibraryScanMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetMode sets the "mode" field.
+func (m *LibraryScanMutation) SetMode(l libraryscan.Mode) {
+	m.mode = &l
+}
+
+// Mode returns the value of the "mode" field in the mutation.
+func (m *LibraryScanMutation) Mode() (r libraryscan.Mode, exists bool) {
+	v := m.mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMode returns the old "mode" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldMode(ctx context.Context) (v libraryscan.Mode, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMode: %w", err)
+	}
+	return oldValue.Mode, nil
+}
+
+// ResetMode resets all changes to the "mode" field.
+func (m *LibraryScanMutation) ResetMode() {
+	m.mode = nil
+}
+
+// SetTrigger sets the "trigger" field.
+func (m *LibraryScanMutation) SetTrigger(s string) {
+	m.trigger = &s
+}
+
+// Trigger returns the value of the "trigger" field in the mutation.
+func (m *LibraryScanMutation) Trigger() (r string, exists bool) {
+	v := m.trigger
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTrigger returns the old "trigger" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldTrigger(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTrigger is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTrigger requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTrigger: %w", err)
+	}
+	return oldValue.Trigger, nil
+}
+
+// ResetTrigger resets all changes to the "trigger" field.
+func (m *LibraryScanMutation) ResetTrigger() {
+	m.trigger = nil
+}
+
+// SetQueuedAtMs sets the "queued_at_ms" field.
+func (m *LibraryScanMutation) SetQueuedAtMs(i int64) {
+	m.queued_at_ms = &i
+	m.addqueued_at_ms = nil
+}
+
+// QueuedAtMs returns the value of the "queued_at_ms" field in the mutation.
+func (m *LibraryScanMutation) QueuedAtMs() (r int64, exists bool) {
+	v := m.queued_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQueuedAtMs returns the old "queued_at_ms" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldQueuedAtMs(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQueuedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQueuedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQueuedAtMs: %w", err)
+	}
+	return oldValue.QueuedAtMs, nil
+}
+
+// AddQueuedAtMs adds i to the "queued_at_ms" field.
+func (m *LibraryScanMutation) AddQueuedAtMs(i int64) {
+	if m.addqueued_at_ms != nil {
+		*m.addqueued_at_ms += i
+	} else {
+		m.addqueued_at_ms = &i
+	}
+}
+
+// AddedQueuedAtMs returns the value that was added to the "queued_at_ms" field in this mutation.
+func (m *LibraryScanMutation) AddedQueuedAtMs() (r int64, exists bool) {
+	v := m.addqueued_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearQueuedAtMs clears the value of the "queued_at_ms" field.
+func (m *LibraryScanMutation) ClearQueuedAtMs() {
+	m.queued_at_ms = nil
+	m.addqueued_at_ms = nil
+	m.clearedFields[libraryscan.FieldQueuedAtMs] = struct{}{}
+}
+
+// QueuedAtMsCleared returns if the "queued_at_ms" field was cleared in this mutation.
+func (m *LibraryScanMutation) QueuedAtMsCleared() bool {
+	_, ok := m.clearedFields[libraryscan.FieldQueuedAtMs]
+	return ok
+}
+
+// ResetQueuedAtMs resets all changes to the "queued_at_ms" field.
+func (m *LibraryScanMutation) ResetQueuedAtMs() {
+	m.queued_at_ms = nil
+	m.addqueued_at_ms = nil
+	delete(m.clearedFields, libraryscan.FieldQueuedAtMs)
+}
+
+// SetStartedAtMs sets the "started_at_ms" field.
+func (m *LibraryScanMutation) SetStartedAtMs(i int64) {
+	m.started_at_ms = &i
+	m.addstarted_at_ms = nil
+}
+
+// StartedAtMs returns the value of the "started_at_ms" field in the mutation.
+func (m *LibraryScanMutation) StartedAtMs() (r int64, exists bool) {
+	v := m.started_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartedAtMs returns the old "started_at_ms" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldStartedAtMs(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartedAtMs: %w", err)
+	}
+	return oldValue.StartedAtMs, nil
+}
+
+// AddStartedAtMs adds i to the "started_at_ms" field.
+func (m *LibraryScanMutation) AddStartedAtMs(i int64) {
+	if m.addstarted_at_ms != nil {
+		*m.addstarted_at_ms += i
+	} else {
+		m.addstarted_at_ms = &i
+	}
+}
+
+// AddedStartedAtMs returns the value that was added to the "started_at_ms" field in this mutation.
+func (m *LibraryScanMutation) AddedStartedAtMs() (r int64, exists bool) {
+	v := m.addstarted_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearStartedAtMs clears the value of the "started_at_ms" field.
+func (m *LibraryScanMutation) ClearStartedAtMs() {
+	m.started_at_ms = nil
+	m.addstarted_at_ms = nil
+	m.clearedFields[libraryscan.FieldStartedAtMs] = struct{}{}
+}
+
+// StartedAtMsCleared returns if the "started_at_ms" field was cleared in this mutation.
+func (m *LibraryScanMutation) StartedAtMsCleared() bool {
+	_, ok := m.clearedFields[libraryscan.FieldStartedAtMs]
+	return ok
+}
+
+// ResetStartedAtMs resets all changes to the "started_at_ms" field.
+func (m *LibraryScanMutation) ResetStartedAtMs() {
+	m.started_at_ms = nil
+	m.addstarted_at_ms = nil
+	delete(m.clearedFields, libraryscan.FieldStartedAtMs)
+}
+
+// SetFinishedAtMs sets the "finished_at_ms" field.
+func (m *LibraryScanMutation) SetFinishedAtMs(i int64) {
+	m.finished_at_ms = &i
+	m.addfinished_at_ms = nil
+}
+
+// FinishedAtMs returns the value of the "finished_at_ms" field in the mutation.
+func (m *LibraryScanMutation) FinishedAtMs() (r int64, exists bool) {
+	v := m.finished_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFinishedAtMs returns the old "finished_at_ms" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldFinishedAtMs(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFinishedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFinishedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFinishedAtMs: %w", err)
+	}
+	return oldValue.FinishedAtMs, nil
+}
+
+// AddFinishedAtMs adds i to the "finished_at_ms" field.
+func (m *LibraryScanMutation) AddFinishedAtMs(i int64) {
+	if m.addfinished_at_ms != nil {
+		*m.addfinished_at_ms += i
+	} else {
+		m.addfinished_at_ms = &i
+	}
+}
+
+// AddedFinishedAtMs returns the value that was added to the "finished_at_ms" field in this mutation.
+func (m *LibraryScanMutation) AddedFinishedAtMs() (r int64, exists bool) {
+	v := m.addfinished_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearFinishedAtMs clears the value of the "finished_at_ms" field.
+func (m *LibraryScanMutation) ClearFinishedAtMs() {
+	m.finished_at_ms = nil
+	m.addfinished_at_ms = nil
+	m.clearedFields[libraryscan.FieldFinishedAtMs] = struct{}{}
+}
+
+// FinishedAtMsCleared returns if the "finished_at_ms" field was cleared in this mutation.
+func (m *LibraryScanMutation) FinishedAtMsCleared() bool {
+	_, ok := m.clearedFields[libraryscan.FieldFinishedAtMs]
+	return ok
+}
+
+// ResetFinishedAtMs resets all changes to the "finished_at_ms" field.
+func (m *LibraryScanMutation) ResetFinishedAtMs() {
+	m.finished_at_ms = nil
+	m.addfinished_at_ms = nil
+	delete(m.clearedFields, libraryscan.FieldFinishedAtMs)
+}
+
+// SetLastFullAtMs sets the "last_full_at_ms" field.
+func (m *LibraryScanMutation) SetLastFullAtMs(i int64) {
+	m.last_full_at_ms = &i
+	m.addlast_full_at_ms = nil
+}
+
+// LastFullAtMs returns the value of the "last_full_at_ms" field in the mutation.
+func (m *LibraryScanMutation) LastFullAtMs() (r int64, exists bool) {
+	v := m.last_full_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastFullAtMs returns the old "last_full_at_ms" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldLastFullAtMs(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastFullAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastFullAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastFullAtMs: %w", err)
+	}
+	return oldValue.LastFullAtMs, nil
+}
+
+// AddLastFullAtMs adds i to the "last_full_at_ms" field.
+func (m *LibraryScanMutation) AddLastFullAtMs(i int64) {
+	if m.addlast_full_at_ms != nil {
+		*m.addlast_full_at_ms += i
+	} else {
+		m.addlast_full_at_ms = &i
+	}
+}
+
+// AddedLastFullAtMs returns the value that was added to the "last_full_at_ms" field in this mutation.
+func (m *LibraryScanMutation) AddedLastFullAtMs() (r int64, exists bool) {
+	v := m.addlast_full_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearLastFullAtMs clears the value of the "last_full_at_ms" field.
+func (m *LibraryScanMutation) ClearLastFullAtMs() {
+	m.last_full_at_ms = nil
+	m.addlast_full_at_ms = nil
+	m.clearedFields[libraryscan.FieldLastFullAtMs] = struct{}{}
+}
+
+// LastFullAtMsCleared returns if the "last_full_at_ms" field was cleared in this mutation.
+func (m *LibraryScanMutation) LastFullAtMsCleared() bool {
+	_, ok := m.clearedFields[libraryscan.FieldLastFullAtMs]
+	return ok
+}
+
+// ResetLastFullAtMs resets all changes to the "last_full_at_ms" field.
+func (m *LibraryScanMutation) ResetLastFullAtMs() {
+	m.last_full_at_ms = nil
+	m.addlast_full_at_ms = nil
+	delete(m.clearedFields, libraryscan.FieldLastFullAtMs)
+}
+
+// SetCounts sets the "counts" field.
+func (m *LibraryScanMutation) SetCounts(j jsontext.Value) {
+	m.counts = &j
+	m.appendcounts = nil
+}
+
+// Counts returns the value of the "counts" field in the mutation.
+func (m *LibraryScanMutation) Counts() (r jsontext.Value, exists bool) {
+	v := m.counts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCounts returns the old "counts" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldCounts(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCounts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCounts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCounts: %w", err)
+	}
+	return oldValue.Counts, nil
+}
+
+// AppendCounts adds j to the "counts" field.
+func (m *LibraryScanMutation) AppendCounts(j jsontext.Value) {
+	m.appendcounts = append(m.appendcounts, j...)
+}
+
+// AppendedCounts returns the list of values that were appended to the "counts" field in this mutation.
+func (m *LibraryScanMutation) AppendedCounts() (jsontext.Value, bool) {
+	if len(m.appendcounts) == 0 {
+		return nil, false
+	}
+	return m.appendcounts, true
+}
+
+// ClearCounts clears the value of the "counts" field.
+func (m *LibraryScanMutation) ClearCounts() {
+	m.counts = nil
+	m.appendcounts = nil
+	m.clearedFields[libraryscan.FieldCounts] = struct{}{}
+}
+
+// CountsCleared returns if the "counts" field was cleared in this mutation.
+func (m *LibraryScanMutation) CountsCleared() bool {
+	_, ok := m.clearedFields[libraryscan.FieldCounts]
+	return ok
+}
+
+// ResetCounts resets all changes to the "counts" field.
+func (m *LibraryScanMutation) ResetCounts() {
+	m.counts = nil
+	m.appendcounts = nil
+	delete(m.clearedFields, libraryscan.FieldCounts)
+}
+
+// SetError sets the "error" field.
+func (m *LibraryScanMutation) SetError(s string) {
+	m.error = &s
+}
+
+// Error returns the value of the "error" field in the mutation.
+func (m *LibraryScanMutation) Error() (r string, exists bool) {
+	v := m.error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldError returns the old "error" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldError: %w", err)
+	}
+	return oldValue.Error, nil
+}
+
+// ResetError resets all changes to the "error" field.
+func (m *LibraryScanMutation) ResetError() {
+	m.error = nil
+}
+
+// SetWatch sets the "watch" field.
+func (m *LibraryScanMutation) SetWatch(b bool) {
+	m.watch = &b
+}
+
+// Watch returns the value of the "watch" field in the mutation.
+func (m *LibraryScanMutation) Watch() (r bool, exists bool) {
+	v := m.watch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWatch returns the old "watch" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldWatch(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWatch is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWatch requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWatch: %w", err)
+	}
+	return oldValue.Watch, nil
+}
+
+// ResetWatch resets all changes to the "watch" field.
+func (m *LibraryScanMutation) ResetWatch() {
+	m.watch = nil
+}
+
+// SetIntervalS sets the "interval_s" field.
+func (m *LibraryScanMutation) SetIntervalS(i int64) {
+	m.interval_s = &i
+	m.addinterval_s = nil
+}
+
+// IntervalS returns the value of the "interval_s" field in the mutation.
+func (m *LibraryScanMutation) IntervalS() (r int64, exists bool) {
+	v := m.interval_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIntervalS returns the old "interval_s" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldIntervalS(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIntervalS is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIntervalS requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIntervalS: %w", err)
+	}
+	return oldValue.IntervalS, nil
+}
+
+// AddIntervalS adds i to the "interval_s" field.
+func (m *LibraryScanMutation) AddIntervalS(i int64) {
+	if m.addinterval_s != nil {
+		*m.addinterval_s += i
+	} else {
+		m.addinterval_s = &i
+	}
+}
+
+// AddedIntervalS returns the value that was added to the "interval_s" field in this mutation.
+func (m *LibraryScanMutation) AddedIntervalS() (r int64, exists bool) {
+	v := m.addinterval_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetIntervalS resets all changes to the "interval_s" field.
+func (m *LibraryScanMutation) ResetIntervalS() {
+	m.interval_s = nil
+	m.addinterval_s = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *LibraryScanMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *LibraryScanMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *LibraryScanMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *LibraryScanMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *LibraryScanMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the LibraryScanMutation builder.
+func (m *LibraryScanMutation) Where(ps ...predicate.LibraryScan) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LibraryScanMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LibraryScanMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LibraryScan, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LibraryScanMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LibraryScanMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LibraryScan).
+func (m *LibraryScanMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LibraryScanMutation) Fields() []string {
+	fields := make([]string, 0, 12)
+	if m.status != nil {
+		fields = append(fields, libraryscan.FieldStatus)
+	}
+	if m.mode != nil {
+		fields = append(fields, libraryscan.FieldMode)
+	}
+	if m.trigger != nil {
+		fields = append(fields, libraryscan.FieldTrigger)
+	}
+	if m.queued_at_ms != nil {
+		fields = append(fields, libraryscan.FieldQueuedAtMs)
+	}
+	if m.started_at_ms != nil {
+		fields = append(fields, libraryscan.FieldStartedAtMs)
+	}
+	if m.finished_at_ms != nil {
+		fields = append(fields, libraryscan.FieldFinishedAtMs)
+	}
+	if m.last_full_at_ms != nil {
+		fields = append(fields, libraryscan.FieldLastFullAtMs)
+	}
+	if m.counts != nil {
+		fields = append(fields, libraryscan.FieldCounts)
+	}
+	if m.error != nil {
+		fields = append(fields, libraryscan.FieldError)
+	}
+	if m.watch != nil {
+		fields = append(fields, libraryscan.FieldWatch)
+	}
+	if m.interval_s != nil {
+		fields = append(fields, libraryscan.FieldIntervalS)
+	}
+	if m.version != nil {
+		fields = append(fields, libraryscan.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LibraryScanMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case libraryscan.FieldStatus:
+		return m.Status()
+	case libraryscan.FieldMode:
+		return m.Mode()
+	case libraryscan.FieldTrigger:
+		return m.Trigger()
+	case libraryscan.FieldQueuedAtMs:
+		return m.QueuedAtMs()
+	case libraryscan.FieldStartedAtMs:
+		return m.StartedAtMs()
+	case libraryscan.FieldFinishedAtMs:
+		return m.FinishedAtMs()
+	case libraryscan.FieldLastFullAtMs:
+		return m.LastFullAtMs()
+	case libraryscan.FieldCounts:
+		return m.Counts()
+	case libraryscan.FieldError:
+		return m.Error()
+	case libraryscan.FieldWatch:
+		return m.Watch()
+	case libraryscan.FieldIntervalS:
+		return m.IntervalS()
+	case libraryscan.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LibraryScanMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case libraryscan.FieldStatus:
+		return m.OldStatus(ctx)
+	case libraryscan.FieldMode:
+		return m.OldMode(ctx)
+	case libraryscan.FieldTrigger:
+		return m.OldTrigger(ctx)
+	case libraryscan.FieldQueuedAtMs:
+		return m.OldQueuedAtMs(ctx)
+	case libraryscan.FieldStartedAtMs:
+		return m.OldStartedAtMs(ctx)
+	case libraryscan.FieldFinishedAtMs:
+		return m.OldFinishedAtMs(ctx)
+	case libraryscan.FieldLastFullAtMs:
+		return m.OldLastFullAtMs(ctx)
+	case libraryscan.FieldCounts:
+		return m.OldCounts(ctx)
+	case libraryscan.FieldError:
+		return m.OldError(ctx)
+	case libraryscan.FieldWatch:
+		return m.OldWatch(ctx)
+	case libraryscan.FieldIntervalS:
+		return m.OldIntervalS(ctx)
+	case libraryscan.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown LibraryScan field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LibraryScanMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case libraryscan.FieldStatus:
+		v, ok := value.(libraryscan.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case libraryscan.FieldMode:
+		v, ok := value.(libraryscan.Mode)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMode(v)
+		return nil
+	case libraryscan.FieldTrigger:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTrigger(v)
+		return nil
+	case libraryscan.FieldQueuedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQueuedAtMs(v)
+		return nil
+	case libraryscan.FieldStartedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartedAtMs(v)
+		return nil
+	case libraryscan.FieldFinishedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFinishedAtMs(v)
+		return nil
+	case libraryscan.FieldLastFullAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastFullAtMs(v)
+		return nil
+	case libraryscan.FieldCounts:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCounts(v)
+		return nil
+	case libraryscan.FieldError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetError(v)
+		return nil
+	case libraryscan.FieldWatch:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWatch(v)
+		return nil
+	case libraryscan.FieldIntervalS:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIntervalS(v)
+		return nil
+	case libraryscan.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryScan field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LibraryScanMutation) AddedFields() []string {
+	var fields []string
+	if m.addqueued_at_ms != nil {
+		fields = append(fields, libraryscan.FieldQueuedAtMs)
+	}
+	if m.addstarted_at_ms != nil {
+		fields = append(fields, libraryscan.FieldStartedAtMs)
+	}
+	if m.addfinished_at_ms != nil {
+		fields = append(fields, libraryscan.FieldFinishedAtMs)
+	}
+	if m.addlast_full_at_ms != nil {
+		fields = append(fields, libraryscan.FieldLastFullAtMs)
+	}
+	if m.addinterval_s != nil {
+		fields = append(fields, libraryscan.FieldIntervalS)
+	}
+	if m.addversion != nil {
+		fields = append(fields, libraryscan.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LibraryScanMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case libraryscan.FieldQueuedAtMs:
+		return m.AddedQueuedAtMs()
+	case libraryscan.FieldStartedAtMs:
+		return m.AddedStartedAtMs()
+	case libraryscan.FieldFinishedAtMs:
+		return m.AddedFinishedAtMs()
+	case libraryscan.FieldLastFullAtMs:
+		return m.AddedLastFullAtMs()
+	case libraryscan.FieldIntervalS:
+		return m.AddedIntervalS()
+	case libraryscan.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LibraryScanMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case libraryscan.FieldQueuedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddQueuedAtMs(v)
+		return nil
+	case libraryscan.FieldStartedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStartedAtMs(v)
+		return nil
+	case libraryscan.FieldFinishedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFinishedAtMs(v)
+		return nil
+	case libraryscan.FieldLastFullAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastFullAtMs(v)
+		return nil
+	case libraryscan.FieldIntervalS:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddIntervalS(v)
+		return nil
+	case libraryscan.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryScan numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LibraryScanMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(libraryscan.FieldQueuedAtMs) {
+		fields = append(fields, libraryscan.FieldQueuedAtMs)
+	}
+	if m.FieldCleared(libraryscan.FieldStartedAtMs) {
+		fields = append(fields, libraryscan.FieldStartedAtMs)
+	}
+	if m.FieldCleared(libraryscan.FieldFinishedAtMs) {
+		fields = append(fields, libraryscan.FieldFinishedAtMs)
+	}
+	if m.FieldCleared(libraryscan.FieldLastFullAtMs) {
+		fields = append(fields, libraryscan.FieldLastFullAtMs)
+	}
+	if m.FieldCleared(libraryscan.FieldCounts) {
+		fields = append(fields, libraryscan.FieldCounts)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LibraryScanMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LibraryScanMutation) ClearField(name string) error {
+	switch name {
+	case libraryscan.FieldQueuedAtMs:
+		m.ClearQueuedAtMs()
+		return nil
+	case libraryscan.FieldStartedAtMs:
+		m.ClearStartedAtMs()
+		return nil
+	case libraryscan.FieldFinishedAtMs:
+		m.ClearFinishedAtMs()
+		return nil
+	case libraryscan.FieldLastFullAtMs:
+		m.ClearLastFullAtMs()
+		return nil
+	case libraryscan.FieldCounts:
+		m.ClearCounts()
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryScan nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LibraryScanMutation) ResetField(name string) error {
+	switch name {
+	case libraryscan.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case libraryscan.FieldMode:
+		m.ResetMode()
+		return nil
+	case libraryscan.FieldTrigger:
+		m.ResetTrigger()
+		return nil
+	case libraryscan.FieldQueuedAtMs:
+		m.ResetQueuedAtMs()
+		return nil
+	case libraryscan.FieldStartedAtMs:
+		m.ResetStartedAtMs()
+		return nil
+	case libraryscan.FieldFinishedAtMs:
+		m.ResetFinishedAtMs()
+		return nil
+	case libraryscan.FieldLastFullAtMs:
+		m.ResetLastFullAtMs()
+		return nil
+	case libraryscan.FieldCounts:
+		m.ResetCounts()
+		return nil
+	case libraryscan.FieldError:
+		m.ResetError()
+		return nil
+	case libraryscan.FieldWatch:
+		m.ResetWatch()
+		return nil
+	case libraryscan.FieldIntervalS:
+		m.ResetIntervalS()
+		return nil
+	case libraryscan.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown LibraryScan field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LibraryScanMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LibraryScanMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LibraryScanMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LibraryScanMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LibraryScanMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LibraryScanMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LibraryScanMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown LibraryScan unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LibraryScanMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown LibraryScan edge %s", name)
 }
 
 // LoginChallengeMutation represents an operation that mutates the LoginChallenge nodes in the graph.
@@ -26417,23 +28352,28 @@ func (m *LoginThrottleMutation) ResetEdge(name string) error {
 // MediaFileMutation represents an operation that mutates the MediaFile nodes in the graph.
 type MediaFileMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *int
-	movie_id      *int
-	addmovie_id   *int
-	_path         *string
-	root_id       *string
-	candidate_id  *string
-	file_key      *string
-	transfer      *mediafile.Transfer
-	size_bytes    *int64
-	addsize_bytes *int64
-	source        *mediafile.Source
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*MediaFile, error)
-	predicates    []predicate.MediaFile
+	op                  Op
+	typ                 string
+	id                  *int
+	movie_id            *int
+	addmovie_id         *int
+	_path               *string
+	root_id             *string
+	candidate_id        *string
+	file_key            *string
+	transfer            *mediafile.Transfer
+	size_bytes          *int64
+	addsize_bytes       *int64
+	source              *mediafile.Source
+	state               *mediafile.State
+	missing_since_ms    *int64
+	addmissing_since_ms *int64
+	mtime_ns            *int64
+	addmtime_ns         *int64
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*MediaFile, error)
+	predicates          []predicate.MediaFile
 }
 
 var _ ent.Mutation = (*MediaFileMutation)(nil)
@@ -26901,6 +28841,168 @@ func (m *MediaFileMutation) ResetSource() {
 	m.source = nil
 }
 
+// SetState sets the "state" field.
+func (m *MediaFileMutation) SetState(value mediafile.State) {
+	m.state = &value
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *MediaFileMutation) State() (r mediafile.State, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldState(ctx context.Context) (v mediafile.State, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *MediaFileMutation) ResetState() {
+	m.state = nil
+}
+
+// SetMissingSinceMs sets the "missing_since_ms" field.
+func (m *MediaFileMutation) SetMissingSinceMs(i int64) {
+	m.missing_since_ms = &i
+	m.addmissing_since_ms = nil
+}
+
+// MissingSinceMs returns the value of the "missing_since_ms" field in the mutation.
+func (m *MediaFileMutation) MissingSinceMs() (r int64, exists bool) {
+	v := m.missing_since_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMissingSinceMs returns the old "missing_since_ms" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldMissingSinceMs(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMissingSinceMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMissingSinceMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMissingSinceMs: %w", err)
+	}
+	return oldValue.MissingSinceMs, nil
+}
+
+// AddMissingSinceMs adds i to the "missing_since_ms" field.
+func (m *MediaFileMutation) AddMissingSinceMs(i int64) {
+	if m.addmissing_since_ms != nil {
+		*m.addmissing_since_ms += i
+	} else {
+		m.addmissing_since_ms = &i
+	}
+}
+
+// AddedMissingSinceMs returns the value that was added to the "missing_since_ms" field in this mutation.
+func (m *MediaFileMutation) AddedMissingSinceMs() (r int64, exists bool) {
+	v := m.addmissing_since_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMissingSinceMs clears the value of the "missing_since_ms" field.
+func (m *MediaFileMutation) ClearMissingSinceMs() {
+	m.missing_since_ms = nil
+	m.addmissing_since_ms = nil
+	m.clearedFields[mediafile.FieldMissingSinceMs] = struct{}{}
+}
+
+// MissingSinceMsCleared returns if the "missing_since_ms" field was cleared in this mutation.
+func (m *MediaFileMutation) MissingSinceMsCleared() bool {
+	_, ok := m.clearedFields[mediafile.FieldMissingSinceMs]
+	return ok
+}
+
+// ResetMissingSinceMs resets all changes to the "missing_since_ms" field.
+func (m *MediaFileMutation) ResetMissingSinceMs() {
+	m.missing_since_ms = nil
+	m.addmissing_since_ms = nil
+	delete(m.clearedFields, mediafile.FieldMissingSinceMs)
+}
+
+// SetMtimeNs sets the "mtime_ns" field.
+func (m *MediaFileMutation) SetMtimeNs(i int64) {
+	m.mtime_ns = &i
+	m.addmtime_ns = nil
+}
+
+// MtimeNs returns the value of the "mtime_ns" field in the mutation.
+func (m *MediaFileMutation) MtimeNs() (r int64, exists bool) {
+	v := m.mtime_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMtimeNs returns the old "mtime_ns" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldMtimeNs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMtimeNs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMtimeNs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMtimeNs: %w", err)
+	}
+	return oldValue.MtimeNs, nil
+}
+
+// AddMtimeNs adds i to the "mtime_ns" field.
+func (m *MediaFileMutation) AddMtimeNs(i int64) {
+	if m.addmtime_ns != nil {
+		*m.addmtime_ns += i
+	} else {
+		m.addmtime_ns = &i
+	}
+}
+
+// AddedMtimeNs returns the value that was added to the "mtime_ns" field in this mutation.
+func (m *MediaFileMutation) AddedMtimeNs() (r int64, exists bool) {
+	v := m.addmtime_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMtimeNs resets all changes to the "mtime_ns" field.
+func (m *MediaFileMutation) ResetMtimeNs() {
+	m.mtime_ns = nil
+	m.addmtime_ns = nil
+}
+
 // Where appends a list predicates to the MediaFileMutation builder.
 func (m *MediaFileMutation) Where(ps ...predicate.MediaFile) {
 	m.predicates = append(m.predicates, ps...)
@@ -26935,7 +29037,7 @@ func (m *MediaFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaFileMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 11)
 	if m.movie_id != nil {
 		fields = append(fields, mediafile.FieldMovieID)
 	}
@@ -26959,6 +29061,15 @@ func (m *MediaFileMutation) Fields() []string {
 	}
 	if m.source != nil {
 		fields = append(fields, mediafile.FieldSource)
+	}
+	if m.state != nil {
+		fields = append(fields, mediafile.FieldState)
+	}
+	if m.missing_since_ms != nil {
+		fields = append(fields, mediafile.FieldMissingSinceMs)
+	}
+	if m.mtime_ns != nil {
+		fields = append(fields, mediafile.FieldMtimeNs)
 	}
 	return fields
 }
@@ -26984,6 +29095,12 @@ func (m *MediaFileMutation) Field(name string) (ent.Value, bool) {
 		return m.SizeBytes()
 	case mediafile.FieldSource:
 		return m.Source()
+	case mediafile.FieldState:
+		return m.State()
+	case mediafile.FieldMissingSinceMs:
+		return m.MissingSinceMs()
+	case mediafile.FieldMtimeNs:
+		return m.MtimeNs()
 	}
 	return nil, false
 }
@@ -27009,6 +29126,12 @@ func (m *MediaFileMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldSizeBytes(ctx)
 	case mediafile.FieldSource:
 		return m.OldSource(ctx)
+	case mediafile.FieldState:
+		return m.OldState(ctx)
+	case mediafile.FieldMissingSinceMs:
+		return m.OldMissingSinceMs(ctx)
+	case mediafile.FieldMtimeNs:
+		return m.OldMtimeNs(ctx)
 	}
 	return nil, fmt.Errorf("unknown MediaFile field %s", name)
 }
@@ -27074,6 +29197,27 @@ func (m *MediaFileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSource(v)
 		return nil
+	case mediafile.FieldState:
+		v, ok := value.(mediafile.State)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case mediafile.FieldMissingSinceMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMissingSinceMs(v)
+		return nil
+	case mediafile.FieldMtimeNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMtimeNs(v)
+		return nil
 	}
 	return fmt.Errorf("unknown MediaFile field %s", name)
 }
@@ -27088,6 +29232,12 @@ func (m *MediaFileMutation) AddedFields() []string {
 	if m.addsize_bytes != nil {
 		fields = append(fields, mediafile.FieldSizeBytes)
 	}
+	if m.addmissing_since_ms != nil {
+		fields = append(fields, mediafile.FieldMissingSinceMs)
+	}
+	if m.addmtime_ns != nil {
+		fields = append(fields, mediafile.FieldMtimeNs)
+	}
 	return fields
 }
 
@@ -27100,6 +29250,10 @@ func (m *MediaFileMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedMovieID()
 	case mediafile.FieldSizeBytes:
 		return m.AddedSizeBytes()
+	case mediafile.FieldMissingSinceMs:
+		return m.AddedMissingSinceMs()
+	case mediafile.FieldMtimeNs:
+		return m.AddedMtimeNs()
 	}
 	return nil, false
 }
@@ -27123,6 +29277,20 @@ func (m *MediaFileMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddSizeBytes(v)
 		return nil
+	case mediafile.FieldMissingSinceMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMissingSinceMs(v)
+		return nil
+	case mediafile.FieldMtimeNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMtimeNs(v)
+		return nil
 	}
 	return fmt.Errorf("unknown MediaFile numeric field %s", name)
 }
@@ -27139,6 +29307,9 @@ func (m *MediaFileMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(mediafile.FieldTransfer) {
 		fields = append(fields, mediafile.FieldTransfer)
+	}
+	if m.FieldCleared(mediafile.FieldMissingSinceMs) {
+		fields = append(fields, mediafile.FieldMissingSinceMs)
 	}
 	return fields
 }
@@ -27162,6 +29333,9 @@ func (m *MediaFileMutation) ClearField(name string) error {
 		return nil
 	case mediafile.FieldTransfer:
 		m.ClearTransfer()
+		return nil
+	case mediafile.FieldMissingSinceMs:
+		m.ClearMissingSinceMs()
 		return nil
 	}
 	return fmt.Errorf("unknown MediaFile nullable field %s", name)
@@ -27194,6 +29368,15 @@ func (m *MediaFileMutation) ResetField(name string) error {
 		return nil
 	case mediafile.FieldSource:
 		m.ResetSource()
+		return nil
+	case mediafile.FieldState:
+		m.ResetState()
+		return nil
+	case mediafile.FieldMissingSinceMs:
+		m.ResetMissingSinceMs()
+		return nil
+	case mediafile.FieldMtimeNs:
+		m.ResetMtimeNs()
 		return nil
 	}
 	return fmt.Errorf("unknown MediaFile field %s", name)
@@ -49877,6 +52060,955 @@ func (m *TotpSecretMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *TotpSecretMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown TotpSecret edge %s", name)
+}
+
+// UnmappedFileMutation represents an operation that mutates the UnmappedFile nodes in the graph.
+type UnmappedFileMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int
+	root_id          *string
+	_path            *string
+	folder           *string
+	reason           *unmappedfile.Reason
+	movie_id         *int
+	addmovie_id      *int
+	size_bytes       *int64
+	addsize_bytes    *int64
+	mtime_ns         *int64
+	addmtime_ns      *int64
+	first_seen_ms    *int64
+	addfirst_seen_ms *int64
+	last_seen_ms     *int64
+	addlast_seen_ms  *int64
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*UnmappedFile, error)
+	predicates       []predicate.UnmappedFile
+}
+
+var _ ent.Mutation = (*UnmappedFileMutation)(nil)
+
+// unmappedfileOption allows management of the mutation configuration using functional options.
+type unmappedfileOption func(*UnmappedFileMutation)
+
+// newUnmappedFileMutation creates new mutation for the UnmappedFile entity.
+func newUnmappedFileMutation(c config, op Op, opts ...unmappedfileOption) *UnmappedFileMutation {
+	m := &UnmappedFileMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeUnmappedFile,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withUnmappedFileID sets the ID field of the mutation.
+func withUnmappedFileID(id int) unmappedfileOption {
+	return func(m *UnmappedFileMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *UnmappedFile
+		)
+		m.oldValue = func(ctx context.Context) (*UnmappedFile, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().UnmappedFile.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withUnmappedFile sets the old UnmappedFile of the mutation.
+func withUnmappedFile(node *UnmappedFile) unmappedfileOption {
+	return func(m *UnmappedFileMutation) {
+		m.oldValue = func(context.Context) (*UnmappedFile, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m UnmappedFileMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m UnmappedFileMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *UnmappedFileMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *UnmappedFileMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().UnmappedFile.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetRootID sets the "root_id" field.
+func (m *UnmappedFileMutation) SetRootID(s string) {
+	m.root_id = &s
+}
+
+// RootID returns the value of the "root_id" field in the mutation.
+func (m *UnmappedFileMutation) RootID() (r string, exists bool) {
+	v := m.root_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootID returns the old "root_id" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldRootID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootID: %w", err)
+	}
+	return oldValue.RootID, nil
+}
+
+// ResetRootID resets all changes to the "root_id" field.
+func (m *UnmappedFileMutation) ResetRootID() {
+	m.root_id = nil
+}
+
+// SetPath sets the "path" field.
+func (m *UnmappedFileMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *UnmappedFileMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *UnmappedFileMutation) ResetPath() {
+	m._path = nil
+}
+
+// SetFolder sets the "folder" field.
+func (m *UnmappedFileMutation) SetFolder(s string) {
+	m.folder = &s
+}
+
+// Folder returns the value of the "folder" field in the mutation.
+func (m *UnmappedFileMutation) Folder() (r string, exists bool) {
+	v := m.folder
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFolder returns the old "folder" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldFolder(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFolder is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFolder requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFolder: %w", err)
+	}
+	return oldValue.Folder, nil
+}
+
+// ResetFolder resets all changes to the "folder" field.
+func (m *UnmappedFileMutation) ResetFolder() {
+	m.folder = nil
+}
+
+// SetReason sets the "reason" field.
+func (m *UnmappedFileMutation) SetReason(u unmappedfile.Reason) {
+	m.reason = &u
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *UnmappedFileMutation) Reason() (r unmappedfile.Reason, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldReason(ctx context.Context) (v unmappedfile.Reason, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *UnmappedFileMutation) ResetReason() {
+	m.reason = nil
+}
+
+// SetMovieID sets the "movie_id" field.
+func (m *UnmappedFileMutation) SetMovieID(i int) {
+	m.movie_id = &i
+	m.addmovie_id = nil
+}
+
+// MovieID returns the value of the "movie_id" field in the mutation.
+func (m *UnmappedFileMutation) MovieID() (r int, exists bool) {
+	v := m.movie_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMovieID returns the old "movie_id" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldMovieID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMovieID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+	}
+	return oldValue.MovieID, nil
+}
+
+// AddMovieID adds i to the "movie_id" field.
+func (m *UnmappedFileMutation) AddMovieID(i int) {
+	if m.addmovie_id != nil {
+		*m.addmovie_id += i
+	} else {
+		m.addmovie_id = &i
+	}
+}
+
+// AddedMovieID returns the value that was added to the "movie_id" field in this mutation.
+func (m *UnmappedFileMutation) AddedMovieID() (r int, exists bool) {
+	v := m.addmovie_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMovieID clears the value of the "movie_id" field.
+func (m *UnmappedFileMutation) ClearMovieID() {
+	m.movie_id = nil
+	m.addmovie_id = nil
+	m.clearedFields[unmappedfile.FieldMovieID] = struct{}{}
+}
+
+// MovieIDCleared returns if the "movie_id" field was cleared in this mutation.
+func (m *UnmappedFileMutation) MovieIDCleared() bool {
+	_, ok := m.clearedFields[unmappedfile.FieldMovieID]
+	return ok
+}
+
+// ResetMovieID resets all changes to the "movie_id" field.
+func (m *UnmappedFileMutation) ResetMovieID() {
+	m.movie_id = nil
+	m.addmovie_id = nil
+	delete(m.clearedFields, unmappedfile.FieldMovieID)
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (m *UnmappedFileMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *UnmappedFileMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldSizeBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *UnmappedFileMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *UnmappedFileMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *UnmappedFileMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+}
+
+// SetMtimeNs sets the "mtime_ns" field.
+func (m *UnmappedFileMutation) SetMtimeNs(i int64) {
+	m.mtime_ns = &i
+	m.addmtime_ns = nil
+}
+
+// MtimeNs returns the value of the "mtime_ns" field in the mutation.
+func (m *UnmappedFileMutation) MtimeNs() (r int64, exists bool) {
+	v := m.mtime_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMtimeNs returns the old "mtime_ns" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldMtimeNs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMtimeNs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMtimeNs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMtimeNs: %w", err)
+	}
+	return oldValue.MtimeNs, nil
+}
+
+// AddMtimeNs adds i to the "mtime_ns" field.
+func (m *UnmappedFileMutation) AddMtimeNs(i int64) {
+	if m.addmtime_ns != nil {
+		*m.addmtime_ns += i
+	} else {
+		m.addmtime_ns = &i
+	}
+}
+
+// AddedMtimeNs returns the value that was added to the "mtime_ns" field in this mutation.
+func (m *UnmappedFileMutation) AddedMtimeNs() (r int64, exists bool) {
+	v := m.addmtime_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMtimeNs resets all changes to the "mtime_ns" field.
+func (m *UnmappedFileMutation) ResetMtimeNs() {
+	m.mtime_ns = nil
+	m.addmtime_ns = nil
+}
+
+// SetFirstSeenMs sets the "first_seen_ms" field.
+func (m *UnmappedFileMutation) SetFirstSeenMs(i int64) {
+	m.first_seen_ms = &i
+	m.addfirst_seen_ms = nil
+}
+
+// FirstSeenMs returns the value of the "first_seen_ms" field in the mutation.
+func (m *UnmappedFileMutation) FirstSeenMs() (r int64, exists bool) {
+	v := m.first_seen_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFirstSeenMs returns the old "first_seen_ms" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldFirstSeenMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFirstSeenMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFirstSeenMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFirstSeenMs: %w", err)
+	}
+	return oldValue.FirstSeenMs, nil
+}
+
+// AddFirstSeenMs adds i to the "first_seen_ms" field.
+func (m *UnmappedFileMutation) AddFirstSeenMs(i int64) {
+	if m.addfirst_seen_ms != nil {
+		*m.addfirst_seen_ms += i
+	} else {
+		m.addfirst_seen_ms = &i
+	}
+}
+
+// AddedFirstSeenMs returns the value that was added to the "first_seen_ms" field in this mutation.
+func (m *UnmappedFileMutation) AddedFirstSeenMs() (r int64, exists bool) {
+	v := m.addfirst_seen_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFirstSeenMs resets all changes to the "first_seen_ms" field.
+func (m *UnmappedFileMutation) ResetFirstSeenMs() {
+	m.first_seen_ms = nil
+	m.addfirst_seen_ms = nil
+}
+
+// SetLastSeenMs sets the "last_seen_ms" field.
+func (m *UnmappedFileMutation) SetLastSeenMs(i int64) {
+	m.last_seen_ms = &i
+	m.addlast_seen_ms = nil
+}
+
+// LastSeenMs returns the value of the "last_seen_ms" field in the mutation.
+func (m *UnmappedFileMutation) LastSeenMs() (r int64, exists bool) {
+	v := m.last_seen_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSeenMs returns the old "last_seen_ms" field's value of the UnmappedFile entity.
+// If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UnmappedFileMutation) OldLastSeenMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSeenMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSeenMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSeenMs: %w", err)
+	}
+	return oldValue.LastSeenMs, nil
+}
+
+// AddLastSeenMs adds i to the "last_seen_ms" field.
+func (m *UnmappedFileMutation) AddLastSeenMs(i int64) {
+	if m.addlast_seen_ms != nil {
+		*m.addlast_seen_ms += i
+	} else {
+		m.addlast_seen_ms = &i
+	}
+}
+
+// AddedLastSeenMs returns the value that was added to the "last_seen_ms" field in this mutation.
+func (m *UnmappedFileMutation) AddedLastSeenMs() (r int64, exists bool) {
+	v := m.addlast_seen_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastSeenMs resets all changes to the "last_seen_ms" field.
+func (m *UnmappedFileMutation) ResetLastSeenMs() {
+	m.last_seen_ms = nil
+	m.addlast_seen_ms = nil
+}
+
+// Where appends a list predicates to the UnmappedFileMutation builder.
+func (m *UnmappedFileMutation) Where(ps ...predicate.UnmappedFile) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the UnmappedFileMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *UnmappedFileMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.UnmappedFile, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *UnmappedFileMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *UnmappedFileMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (UnmappedFile).
+func (m *UnmappedFileMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *UnmappedFileMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.root_id != nil {
+		fields = append(fields, unmappedfile.FieldRootID)
+	}
+	if m._path != nil {
+		fields = append(fields, unmappedfile.FieldPath)
+	}
+	if m.folder != nil {
+		fields = append(fields, unmappedfile.FieldFolder)
+	}
+	if m.reason != nil {
+		fields = append(fields, unmappedfile.FieldReason)
+	}
+	if m.movie_id != nil {
+		fields = append(fields, unmappedfile.FieldMovieID)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, unmappedfile.FieldSizeBytes)
+	}
+	if m.mtime_ns != nil {
+		fields = append(fields, unmappedfile.FieldMtimeNs)
+	}
+	if m.first_seen_ms != nil {
+		fields = append(fields, unmappedfile.FieldFirstSeenMs)
+	}
+	if m.last_seen_ms != nil {
+		fields = append(fields, unmappedfile.FieldLastSeenMs)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *UnmappedFileMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case unmappedfile.FieldRootID:
+		return m.RootID()
+	case unmappedfile.FieldPath:
+		return m.Path()
+	case unmappedfile.FieldFolder:
+		return m.Folder()
+	case unmappedfile.FieldReason:
+		return m.Reason()
+	case unmappedfile.FieldMovieID:
+		return m.MovieID()
+	case unmappedfile.FieldSizeBytes:
+		return m.SizeBytes()
+	case unmappedfile.FieldMtimeNs:
+		return m.MtimeNs()
+	case unmappedfile.FieldFirstSeenMs:
+		return m.FirstSeenMs()
+	case unmappedfile.FieldLastSeenMs:
+		return m.LastSeenMs()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *UnmappedFileMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case unmappedfile.FieldRootID:
+		return m.OldRootID(ctx)
+	case unmappedfile.FieldPath:
+		return m.OldPath(ctx)
+	case unmappedfile.FieldFolder:
+		return m.OldFolder(ctx)
+	case unmappedfile.FieldReason:
+		return m.OldReason(ctx)
+	case unmappedfile.FieldMovieID:
+		return m.OldMovieID(ctx)
+	case unmappedfile.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
+	case unmappedfile.FieldMtimeNs:
+		return m.OldMtimeNs(ctx)
+	case unmappedfile.FieldFirstSeenMs:
+		return m.OldFirstSeenMs(ctx)
+	case unmappedfile.FieldLastSeenMs:
+		return m.OldLastSeenMs(ctx)
+	}
+	return nil, fmt.Errorf("unknown UnmappedFile field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UnmappedFileMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case unmappedfile.FieldRootID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootID(v)
+		return nil
+	case unmappedfile.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
+		return nil
+	case unmappedfile.FieldFolder:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFolder(v)
+		return nil
+	case unmappedfile.FieldReason:
+		v, ok := value.(unmappedfile.Reason)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case unmappedfile.FieldMovieID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMovieID(v)
+		return nil
+	case unmappedfile.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
+	case unmappedfile.FieldMtimeNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMtimeNs(v)
+		return nil
+	case unmappedfile.FieldFirstSeenMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFirstSeenMs(v)
+		return nil
+	case unmappedfile.FieldLastSeenMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSeenMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UnmappedFile field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *UnmappedFileMutation) AddedFields() []string {
+	var fields []string
+	if m.addmovie_id != nil {
+		fields = append(fields, unmappedfile.FieldMovieID)
+	}
+	if m.addsize_bytes != nil {
+		fields = append(fields, unmappedfile.FieldSizeBytes)
+	}
+	if m.addmtime_ns != nil {
+		fields = append(fields, unmappedfile.FieldMtimeNs)
+	}
+	if m.addfirst_seen_ms != nil {
+		fields = append(fields, unmappedfile.FieldFirstSeenMs)
+	}
+	if m.addlast_seen_ms != nil {
+		fields = append(fields, unmappedfile.FieldLastSeenMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *UnmappedFileMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case unmappedfile.FieldMovieID:
+		return m.AddedMovieID()
+	case unmappedfile.FieldSizeBytes:
+		return m.AddedSizeBytes()
+	case unmappedfile.FieldMtimeNs:
+		return m.AddedMtimeNs()
+	case unmappedfile.FieldFirstSeenMs:
+		return m.AddedFirstSeenMs()
+	case unmappedfile.FieldLastSeenMs:
+		return m.AddedLastSeenMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UnmappedFileMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case unmappedfile.FieldMovieID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMovieID(v)
+		return nil
+	case unmappedfile.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
+	case unmappedfile.FieldMtimeNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMtimeNs(v)
+		return nil
+	case unmappedfile.FieldFirstSeenMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFirstSeenMs(v)
+		return nil
+	case unmappedfile.FieldLastSeenMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastSeenMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UnmappedFile numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *UnmappedFileMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(unmappedfile.FieldMovieID) {
+		fields = append(fields, unmappedfile.FieldMovieID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *UnmappedFileMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *UnmappedFileMutation) ClearField(name string) error {
+	switch name {
+	case unmappedfile.FieldMovieID:
+		m.ClearMovieID()
+		return nil
+	}
+	return fmt.Errorf("unknown UnmappedFile nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *UnmappedFileMutation) ResetField(name string) error {
+	switch name {
+	case unmappedfile.FieldRootID:
+		m.ResetRootID()
+		return nil
+	case unmappedfile.FieldPath:
+		m.ResetPath()
+		return nil
+	case unmappedfile.FieldFolder:
+		m.ResetFolder()
+		return nil
+	case unmappedfile.FieldReason:
+		m.ResetReason()
+		return nil
+	case unmappedfile.FieldMovieID:
+		m.ResetMovieID()
+		return nil
+	case unmappedfile.FieldSizeBytes:
+		m.ResetSizeBytes()
+		return nil
+	case unmappedfile.FieldMtimeNs:
+		m.ResetMtimeNs()
+		return nil
+	case unmappedfile.FieldFirstSeenMs:
+		m.ResetFirstSeenMs()
+		return nil
+	case unmappedfile.FieldLastSeenMs:
+		m.ResetLastSeenMs()
+		return nil
+	}
+	return fmt.Errorf("unknown UnmappedFile field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *UnmappedFileMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *UnmappedFileMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *UnmappedFileMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *UnmappedFileMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *UnmappedFileMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *UnmappedFileMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *UnmappedFileMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown UnmappedFile unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *UnmappedFileMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown UnmappedFile edge %s", name)
 }
 
 // UserMutation represents an operation that mutates the User nodes in the graph.

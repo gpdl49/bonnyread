@@ -27,6 +27,40 @@ func (_u *MediaFileUpdate) Where(ps ...predicate.MediaFile) *MediaFileUpdate {
 	return _u
 }
 
+// SetPath sets the "path" field.
+func (_u *MediaFileUpdate) SetPath(v string) *MediaFileUpdate {
+	_u.mutation.SetPath(v)
+	return _u
+}
+
+// SetNillablePath sets the "path" field if the given value is not nil.
+func (_u *MediaFileUpdate) SetNillablePath(v *string) *MediaFileUpdate {
+	if v != nil {
+		_u.SetPath(*v)
+	}
+	return _u
+}
+
+// SetFileKey sets the "file_key" field.
+func (_u *MediaFileUpdate) SetFileKey(v string) *MediaFileUpdate {
+	_u.mutation.SetFileKey(v)
+	return _u
+}
+
+// SetNillableFileKey sets the "file_key" field if the given value is not nil.
+func (_u *MediaFileUpdate) SetNillableFileKey(v *string) *MediaFileUpdate {
+	if v != nil {
+		_u.SetFileKey(*v)
+	}
+	return _u
+}
+
+// ClearFileKey clears the value of the "file_key" field.
+func (_u *MediaFileUpdate) ClearFileKey() *MediaFileUpdate {
+	_u.mutation.ClearFileKey()
+	return _u
+}
+
 // SetSizeBytes sets the "size_bytes" field.
 func (_u *MediaFileUpdate) SetSizeBytes(v int64) *MediaFileUpdate {
 	_u.mutation.ResetSizeBytes()
@@ -45,6 +79,68 @@ func (_u *MediaFileUpdate) SetNillableSizeBytes(v *int64) *MediaFileUpdate {
 // AddSizeBytes adds value to the "size_bytes" field.
 func (_u *MediaFileUpdate) AddSizeBytes(v int64) *MediaFileUpdate {
 	_u.mutation.AddSizeBytes(v)
+	return _u
+}
+
+// SetState sets the "state" field.
+func (_u *MediaFileUpdate) SetState(v mediafile.State) *MediaFileUpdate {
+	_u.mutation.SetState(v)
+	return _u
+}
+
+// SetNillableState sets the "state" field if the given value is not nil.
+func (_u *MediaFileUpdate) SetNillableState(v *mediafile.State) *MediaFileUpdate {
+	if v != nil {
+		_u.SetState(*v)
+	}
+	return _u
+}
+
+// SetMissingSinceMs sets the "missing_since_ms" field.
+func (_u *MediaFileUpdate) SetMissingSinceMs(v int64) *MediaFileUpdate {
+	_u.mutation.ResetMissingSinceMs()
+	_u.mutation.SetMissingSinceMs(v)
+	return _u
+}
+
+// SetNillableMissingSinceMs sets the "missing_since_ms" field if the given value is not nil.
+func (_u *MediaFileUpdate) SetNillableMissingSinceMs(v *int64) *MediaFileUpdate {
+	if v != nil {
+		_u.SetMissingSinceMs(*v)
+	}
+	return _u
+}
+
+// AddMissingSinceMs adds value to the "missing_since_ms" field.
+func (_u *MediaFileUpdate) AddMissingSinceMs(v int64) *MediaFileUpdate {
+	_u.mutation.AddMissingSinceMs(v)
+	return _u
+}
+
+// ClearMissingSinceMs clears the value of the "missing_since_ms" field.
+func (_u *MediaFileUpdate) ClearMissingSinceMs() *MediaFileUpdate {
+	_u.mutation.ClearMissingSinceMs()
+	return _u
+}
+
+// SetMtimeNs sets the "mtime_ns" field.
+func (_u *MediaFileUpdate) SetMtimeNs(v int64) *MediaFileUpdate {
+	_u.mutation.ResetMtimeNs()
+	_u.mutation.SetMtimeNs(v)
+	return _u
+}
+
+// SetNillableMtimeNs sets the "mtime_ns" field if the given value is not nil.
+func (_u *MediaFileUpdate) SetNillableMtimeNs(v *int64) *MediaFileUpdate {
+	if v != nil {
+		_u.SetMtimeNs(*v)
+	}
+	return _u
+}
+
+// AddMtimeNs adds value to the "mtime_ns" field.
+func (_u *MediaFileUpdate) AddMtimeNs(v int64) *MediaFileUpdate {
+	_u.mutation.AddMtimeNs(v)
 	return _u
 }
 
@@ -82,9 +178,19 @@ func (_u *MediaFileUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *MediaFileUpdate) check() error {
+	if v, ok := _u.mutation.Path(); ok {
+		if err := mediafile.PathValidator(v); err != nil {
+			return &ValidationError{Name: "path", err: fmt.Errorf(`ent: validator failed for field "MediaFile.path": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.SizeBytes(); ok {
 		if err := mediafile.SizeBytesValidator(v); err != nil {
 			return &ValidationError{Name: "size_bytes", err: fmt.Errorf(`ent: validator failed for field "MediaFile.size_bytes": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.State(); ok {
+		if err := mediafile.StateValidator(v); err != nil {
+			return &ValidationError{Name: "state", err: fmt.Errorf(`ent: validator failed for field "MediaFile.state": %w`, err)}
 		}
 	}
 	return nil
@@ -102,8 +208,14 @@ func (_u *MediaFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.Path(); ok {
+		_spec.SetField(mediafile.FieldPath, field.TypeString, value)
+	}
 	if _u.mutation.CandidateIDCleared() {
 		_spec.ClearField(mediafile.FieldCandidateID, field.TypeString)
+	}
+	if value, ok := _u.mutation.FileKey(); ok {
+		_spec.SetField(mediafile.FieldFileKey, field.TypeString, value)
 	}
 	if _u.mutation.FileKeyCleared() {
 		_spec.ClearField(mediafile.FieldFileKey, field.TypeString)
@@ -116,6 +228,24 @@ func (_u *MediaFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedSizeBytes(); ok {
 		_spec.AddField(mediafile.FieldSizeBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.State(); ok {
+		_spec.SetField(mediafile.FieldState, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.MissingSinceMs(); ok {
+		_spec.SetField(mediafile.FieldMissingSinceMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMissingSinceMs(); ok {
+		_spec.AddField(mediafile.FieldMissingSinceMs, field.TypeInt64, value)
+	}
+	if _u.mutation.MissingSinceMsCleared() {
+		_spec.ClearField(mediafile.FieldMissingSinceMs, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.MtimeNs(); ok {
+		_spec.SetField(mediafile.FieldMtimeNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMtimeNs(); ok {
+		_spec.AddField(mediafile.FieldMtimeNs, field.TypeInt64, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -137,6 +267,40 @@ type MediaFileUpdateOne struct {
 	mutation *MediaFileMutation
 }
 
+// SetPath sets the "path" field.
+func (_u *MediaFileUpdateOne) SetPath(v string) *MediaFileUpdateOne {
+	_u.mutation.SetPath(v)
+	return _u
+}
+
+// SetNillablePath sets the "path" field if the given value is not nil.
+func (_u *MediaFileUpdateOne) SetNillablePath(v *string) *MediaFileUpdateOne {
+	if v != nil {
+		_u.SetPath(*v)
+	}
+	return _u
+}
+
+// SetFileKey sets the "file_key" field.
+func (_u *MediaFileUpdateOne) SetFileKey(v string) *MediaFileUpdateOne {
+	_u.mutation.SetFileKey(v)
+	return _u
+}
+
+// SetNillableFileKey sets the "file_key" field if the given value is not nil.
+func (_u *MediaFileUpdateOne) SetNillableFileKey(v *string) *MediaFileUpdateOne {
+	if v != nil {
+		_u.SetFileKey(*v)
+	}
+	return _u
+}
+
+// ClearFileKey clears the value of the "file_key" field.
+func (_u *MediaFileUpdateOne) ClearFileKey() *MediaFileUpdateOne {
+	_u.mutation.ClearFileKey()
+	return _u
+}
+
 // SetSizeBytes sets the "size_bytes" field.
 func (_u *MediaFileUpdateOne) SetSizeBytes(v int64) *MediaFileUpdateOne {
 	_u.mutation.ResetSizeBytes()
@@ -155,6 +319,68 @@ func (_u *MediaFileUpdateOne) SetNillableSizeBytes(v *int64) *MediaFileUpdateOne
 // AddSizeBytes adds value to the "size_bytes" field.
 func (_u *MediaFileUpdateOne) AddSizeBytes(v int64) *MediaFileUpdateOne {
 	_u.mutation.AddSizeBytes(v)
+	return _u
+}
+
+// SetState sets the "state" field.
+func (_u *MediaFileUpdateOne) SetState(v mediafile.State) *MediaFileUpdateOne {
+	_u.mutation.SetState(v)
+	return _u
+}
+
+// SetNillableState sets the "state" field if the given value is not nil.
+func (_u *MediaFileUpdateOne) SetNillableState(v *mediafile.State) *MediaFileUpdateOne {
+	if v != nil {
+		_u.SetState(*v)
+	}
+	return _u
+}
+
+// SetMissingSinceMs sets the "missing_since_ms" field.
+func (_u *MediaFileUpdateOne) SetMissingSinceMs(v int64) *MediaFileUpdateOne {
+	_u.mutation.ResetMissingSinceMs()
+	_u.mutation.SetMissingSinceMs(v)
+	return _u
+}
+
+// SetNillableMissingSinceMs sets the "missing_since_ms" field if the given value is not nil.
+func (_u *MediaFileUpdateOne) SetNillableMissingSinceMs(v *int64) *MediaFileUpdateOne {
+	if v != nil {
+		_u.SetMissingSinceMs(*v)
+	}
+	return _u
+}
+
+// AddMissingSinceMs adds value to the "missing_since_ms" field.
+func (_u *MediaFileUpdateOne) AddMissingSinceMs(v int64) *MediaFileUpdateOne {
+	_u.mutation.AddMissingSinceMs(v)
+	return _u
+}
+
+// ClearMissingSinceMs clears the value of the "missing_since_ms" field.
+func (_u *MediaFileUpdateOne) ClearMissingSinceMs() *MediaFileUpdateOne {
+	_u.mutation.ClearMissingSinceMs()
+	return _u
+}
+
+// SetMtimeNs sets the "mtime_ns" field.
+func (_u *MediaFileUpdateOne) SetMtimeNs(v int64) *MediaFileUpdateOne {
+	_u.mutation.ResetMtimeNs()
+	_u.mutation.SetMtimeNs(v)
+	return _u
+}
+
+// SetNillableMtimeNs sets the "mtime_ns" field if the given value is not nil.
+func (_u *MediaFileUpdateOne) SetNillableMtimeNs(v *int64) *MediaFileUpdateOne {
+	if v != nil {
+		_u.SetMtimeNs(*v)
+	}
+	return _u
+}
+
+// AddMtimeNs adds value to the "mtime_ns" field.
+func (_u *MediaFileUpdateOne) AddMtimeNs(v int64) *MediaFileUpdateOne {
+	_u.mutation.AddMtimeNs(v)
 	return _u
 }
 
@@ -205,9 +431,19 @@ func (_u *MediaFileUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *MediaFileUpdateOne) check() error {
+	if v, ok := _u.mutation.Path(); ok {
+		if err := mediafile.PathValidator(v); err != nil {
+			return &ValidationError{Name: "path", err: fmt.Errorf(`ent: validator failed for field "MediaFile.path": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.SizeBytes(); ok {
 		if err := mediafile.SizeBytesValidator(v); err != nil {
 			return &ValidationError{Name: "size_bytes", err: fmt.Errorf(`ent: validator failed for field "MediaFile.size_bytes": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.State(); ok {
+		if err := mediafile.StateValidator(v); err != nil {
+			return &ValidationError{Name: "state", err: fmt.Errorf(`ent: validator failed for field "MediaFile.state": %w`, err)}
 		}
 	}
 	return nil
@@ -242,8 +478,14 @@ func (_u *MediaFileUpdateOne) sqlSave(ctx context.Context) (_node *MediaFile, er
 			}
 		}
 	}
+	if value, ok := _u.mutation.Path(); ok {
+		_spec.SetField(mediafile.FieldPath, field.TypeString, value)
+	}
 	if _u.mutation.CandidateIDCleared() {
 		_spec.ClearField(mediafile.FieldCandidateID, field.TypeString)
+	}
+	if value, ok := _u.mutation.FileKey(); ok {
+		_spec.SetField(mediafile.FieldFileKey, field.TypeString, value)
 	}
 	if _u.mutation.FileKeyCleared() {
 		_spec.ClearField(mediafile.FieldFileKey, field.TypeString)
@@ -256,6 +498,24 @@ func (_u *MediaFileUpdateOne) sqlSave(ctx context.Context) (_node *MediaFile, er
 	}
 	if value, ok := _u.mutation.AddedSizeBytes(); ok {
 		_spec.AddField(mediafile.FieldSizeBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.State(); ok {
+		_spec.SetField(mediafile.FieldState, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.MissingSinceMs(); ok {
+		_spec.SetField(mediafile.FieldMissingSinceMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMissingSinceMs(); ok {
+		_spec.AddField(mediafile.FieldMissingSinceMs, field.TypeInt64, value)
+	}
+	if _u.mutation.MissingSinceMsCleared() {
+		_spec.ClearField(mediafile.FieldMissingSinceMs, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.MtimeNs(); ok {
+		_spec.SetField(mediafile.FieldMtimeNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMtimeNs(); ok {
+		_spec.AddField(mediafile.FieldMtimeNs, field.TypeInt64, value)
 	}
 	_node = &MediaFile{config: _u.config}
 	_spec.Assign = _node.assignValues
