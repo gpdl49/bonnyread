@@ -119,6 +119,44 @@ at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
 
+### PostgreSQL development
+
+SQLite is the default. Set `BONNYREAD_DB_DSN_FILE` to a file containing a
+`postgres://` or `postgresql://` URL to run on PostgreSQL 15 or newer. The
+equivalent environment variable is `BONNYREAD_DB_DSN`. Use one of these
+settings. Bonnyread applies its catalog migrations and River migrations at
+startup. Each node needs a distinct `BONNYREAD_NODE_ID` and its own state
+directory. The nodes must see the same media and download paths. Use PostgreSQL
+backup tooling such as `pg_dump` for recovery and `bonnyread db export` for a
+logical catalog archive.
+
+On macOS, start a disposable database with Apple `container`. The script
+publishes to loopback and removes the database container when stopped. The
+credentials below belong to local test fixtures.
+
+```fish
+/usr/local/bin/container system start
+./scripts/dev-postgres start
+set -lx BONNYREAD_TEST_POSTGRES_DSN 'postgres://postgres:bonnyread_test@127.0.0.1:55432/bonnyread_test?sslmode=disable'
+./scripts/check
+./scripts/dev-postgres stop
+```
+
+Use `BONNYREAD_DEV_POSTGRES_PORT` to change the host port and use the matching
+port in the test DSN. The Postgres tests create and remove an isolated schema
+per case in the supplied database. They skip when the test DSN is unset.
+
+Generate an ent/Atlas migration for each dialect after changing the catalog
+schema. PostgreSQL generation uses the same disposable test DSN.
+
+```fish
+go generate ./internal/store
+go run ./internal/store/migrationgen -name change_name
+go run ./internal/store/migrationgen -dialect postgres -name change_name
+go run ./internal/store/migrationgen -check
+go run ./internal/store/migrationgen -dialect postgres -check
+```
+
 ### Browser tests
 
 `./scripts/check-web-e2e` runs the Playwright suite in `web/e2e/`. It builds

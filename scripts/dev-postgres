@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+container=/usr/local/bin/container
+name=bonnyread-dev-postgres
+port=${BONNYREAD_DEV_POSTGRES_PORT:-55432}
+image=postgres:15@sha256:02a881146a11991876f2cdabee286fab4bacdea14250daab39a0da1aa8462ae1
+
+case "${1:-}" in
+    start)
+        "$container" run --detach --rm --name "$name" \
+            --publish "127.0.0.1:$port:5432" \
+            --env POSTGRES_DB=bonnyread_test \
+            --env POSTGRES_USER=postgres \
+            --env POSTGRES_PASSWORD=bonnyread_test \
+            "$image"
+        remaining=30
+        until "$container" exec "$name" pg_isready -h 127.0.0.1 -U postgres -d bonnyread_test >/dev/null 2>&1; do
+            if [ "$remaining" -eq 0 ]; then
+                printf 'PostgreSQL did not become ready. Check: %s logs %s\n' "$container" "$name" >&2
+                exit 1
+            fi
+            remaining=$((remaining - 1))
+            sleep 1
+        done
+        printf 'PostgreSQL 15 is ready on 127.0.0.1:%s.\n' "$port"
+        ;;
+    stop)
+        "$container" stop "$name"
+        ;;
+    *)
+        printf 'Usage: %s start | stop\n' "$0" >&2
+        exit 2
+        ;;
+esac
