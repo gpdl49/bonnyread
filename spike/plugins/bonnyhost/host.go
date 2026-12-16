@@ -230,3 +230,6 @@ func (i *Instance) Call(ctx context.Context, fn uint32, in []byte) ([]byte, erro
 
 // Close closes the instance.
 func (i *Instance) Close(ctx context.Context) error { return i.mod.Close(ctx) }
+
+// MemoryPages reports the instance's current linear memory size in pages.
+func (i *Instance) MemoryPages() uint32 { return i.mod.Memory().Size() / 65536 }

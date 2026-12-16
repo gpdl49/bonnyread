@@ -3,6 +3,9 @@
 # (default: ./results). Usage: run-measurements.sh [section ...]
 # Sections: env build tests timeout hang hotpath start throughput size
 # (default: all, in that order). Each command is echoed before it runs.
+# Benchmarks are sensitive to other load on the machine; the report also
+# uses interleaved re-runs (see interleave_* below) to spread drifting load
+# evenly over both options.
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -34,7 +37,7 @@ section_build() {
 }
 
 section_tests() {
-    run tests.txt go test -count=1 -v -run 'TestScoreParity|TestABIRoundtrip|TestMemoryCap|TestPoolDiscardsBrokenInstance' .
+    run tests.txt go test -count=1 -v -run 'TestScoreParity|TestABIRoundtrip|TestMemoryCap|TestPoolDiscardsBrokenInstance|TestGuestFootprint' .
     run tests-guest.txt sh -c 'cd guest && go test -count=1 ./... && GOOS=wasip1 GOARCH=wasm go vet ./...'
 }
 
@@ -67,6 +70,24 @@ section_start() {
 section_throughput() {
     run throughput.txt go test -run '^$' -bench 'Throughput' -count=10 .
     run throughput-benchstat.txt benchstat -col /abi "$out/throughput.txt"
+}
+
+# Ten -count=1 passes from one test binary, so both options see the same load.
+section_interleave() {
+    go test -c -o bin/plugins.test .
+    for spec in "hotpath-interleaved|NativeScore|HotPath|1s" "throughput-interleaved|Throughput|1s" \
+        "start-interleaved|Start/.*/mode=(cold|cached)\$|5x" "start-interleaved|Start/.*/mode=(instance|pooled)\$|1s"; do
+        name=${spec%%|*}
+        rest=${spec#*|}
+        bench=${rest%|*}
+        bt=${rest##*|}
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            ./bin/plugins.test -test.run '^$' -test.bench "$bench" -test.benchtime "$bt" -test.count 1
+        done >>"$out/$name.txt"
+    done
+    benchstat -col /close -filter '/close:(off OR on)' "$out/hotpath-interleaved.txt" | tee "$out/hotpath-interleaved-benchstat.txt"
+    benchstat -col /abi "$out/throughput-interleaved.txt" | tee "$out/throughput-interleaved-benchstat.txt"
+    benchstat -col /abi "$out/start-interleaved.txt" | tee "$out/start-interleaved-benchstat.txt"
 }
 
 section_size() {
