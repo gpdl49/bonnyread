@@ -21,6 +21,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -29,6 +31,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
@@ -50,6 +54,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -92,6 +97,10 @@ type Client struct {
 	CustomFormat *CustomFormatClient
 	// CustomFormatCondition is the client for interacting with the CustomFormatCondition builders.
 	CustomFormatCondition *CustomFormatConditionClient
+	// DelayProfile is the client for interacting with the DelayProfile builders.
+	DelayProfile *DelayProfileClient
+	// DelaySlot is the client for interacting with the DelaySlot builders.
+	DelaySlot *DelaySlotClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
@@ -108,6 +117,10 @@ type Client struct {
 	ExternalID *ExternalIDClient
 	// ExtraFile is the client for interacting with the ExtraFile builders.
 	ExtraFile *ExtraFileClient
+	// GrabDecision is the client for interacting with the GrabDecision builders.
+	GrabDecision *GrabDecisionClient
+	// GrabSlot is the client for interacting with the GrabSlot builders.
+	GrabSlot *GrabSlotClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
 	// Indexer is the client for interacting with the Indexer builders.
@@ -150,6 +163,8 @@ type Client struct {
 	NotificationTarget *NotificationTargetClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// PendingGrab is the client for interacting with the PendingGrab builders.
+	PendingGrab *PendingGrabClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
@@ -209,6 +224,8 @@ func (c *Client) init() {
 	c.Blocklist = NewBlocklistClient(c.config)
 	c.CustomFormat = NewCustomFormatClient(c.config)
 	c.CustomFormatCondition = NewCustomFormatConditionClient(c.config)
+	c.DelayProfile = NewDelayProfileClient(c.config)
+	c.DelaySlot = NewDelaySlotClient(c.config)
 	c.Download = NewDownloadClient(c.config)
 	c.EgressProxy = NewEgressProxyClient(c.config)
 	c.Entity = NewEntityClient(c.config)
@@ -217,6 +234,8 @@ func (c *Client) init() {
 	c.Event = NewEventClient(c.config)
 	c.ExternalID = NewExternalIDClient(c.config)
 	c.ExtraFile = NewExtraFileClient(c.config)
+	c.GrabDecision = NewGrabDecisionClient(c.config)
+	c.GrabSlot = NewGrabSlotClient(c.config)
 	c.HealthIssue = NewHealthIssueClient(c.config)
 	c.Indexer = NewIndexerClient(c.config)
 	c.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(c.config)
@@ -238,6 +257,7 @@ func (c *Client) init() {
 	c.NotificationSubscription = NewNotificationSubscriptionClient(c.config)
 	c.NotificationTarget = NewNotificationTargetClient(c.config)
 	c.Operation = NewOperationClient(c.config)
+	c.PendingGrab = NewPendingGrabClient(c.config)
 	c.ProfileScore = NewProfileScoreClient(c.config)
 	c.QualityProfile = NewQualityProfileClient(c.config)
 	c.QualitySize = NewQualitySizeClient(c.config)
@@ -357,6 +377,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Blocklist:                NewBlocklistClient(cfg),
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
+		DelayProfile:             NewDelayProfileClient(cfg),
+		DelaySlot:                NewDelaySlotClient(cfg),
 		Download:                 NewDownloadClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
@@ -365,6 +387,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Event:                    NewEventClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
 		ExtraFile:                NewExtraFileClient(cfg),
+		GrabDecision:             NewGrabDecisionClient(cfg),
+		GrabSlot:                 NewGrabSlotClient(cfg),
 		HealthIssue:              NewHealthIssueClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
@@ -386,6 +410,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		NotificationSubscription: NewNotificationSubscriptionClient(cfg),
 		NotificationTarget:       NewNotificationTargetClient(cfg),
 		Operation:                NewOperationClient(cfg),
+		PendingGrab:              NewPendingGrabClient(cfg),
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
@@ -432,6 +457,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Blocklist:                NewBlocklistClient(cfg),
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
+		DelayProfile:             NewDelayProfileClient(cfg),
+		DelaySlot:                NewDelaySlotClient(cfg),
 		Download:                 NewDownloadClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
@@ -440,6 +467,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Event:                    NewEventClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
 		ExtraFile:                NewExtraFileClient(cfg),
+		GrabDecision:             NewGrabDecisionClient(cfg),
+		GrabSlot:                 NewGrabSlotClient(cfg),
 		HealthIssue:              NewHealthIssueClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
@@ -461,6 +490,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		NotificationSubscription: NewNotificationSubscriptionClient(cfg),
 		NotificationTarget:       NewNotificationTargetClient(cfg),
 		Operation:                NewOperationClient(cfg),
+		PendingGrab:              NewPendingGrabClient(cfg),
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
@@ -512,17 +542,19 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CustomFormat,
-		c.CustomFormatCondition, c.Download, c.EgressProxy, c.Entity, c.EpisodeInfo,
-		c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue,
+		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.Download,
+		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
+		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
 		c.IndexerState, c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember,
 		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment,
 		c.NamingScheme, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PendingGrab,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.ReleaseDecision,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode,
+		c.TotpSecret, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -533,17 +565,19 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CustomFormat,
-		c.CustomFormatCondition, c.Download, c.EgressProxy, c.Entity, c.EpisodeInfo,
-		c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile, c.HealthIssue,
+		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.Download,
+		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
+		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
 		c.IndexerState, c.IndexerUsage, c.Item, c.LibraryGroup, c.LibraryGroupMember,
 		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingAssignment,
 		c.NamingScheme, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode, c.TotpSecret, c.User,
+		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PendingGrab,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.ReleaseDecision,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TotpRecoveryCode,
+		c.TotpSecret, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -564,6 +598,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.CustomFormat.mutate(ctx, m)
 	case *CustomFormatConditionMutation:
 		return c.CustomFormatCondition.mutate(ctx, m)
+	case *DelayProfileMutation:
+		return c.DelayProfile.mutate(ctx, m)
+	case *DelaySlotMutation:
+		return c.DelaySlot.mutate(ctx, m)
 	case *DownloadMutation:
 		return c.Download.mutate(ctx, m)
 	case *EgressProxyMutation:
@@ -580,6 +618,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ExternalID.mutate(ctx, m)
 	case *ExtraFileMutation:
 		return c.ExtraFile.mutate(ctx, m)
+	case *GrabDecisionMutation:
+		return c.GrabDecision.mutate(ctx, m)
+	case *GrabSlotMutation:
+		return c.GrabSlot.mutate(ctx, m)
 	case *HealthIssueMutation:
 		return c.HealthIssue.mutate(ctx, m)
 	case *IndexerMutation:
@@ -622,6 +664,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.NotificationTarget.mutate(ctx, m)
 	case *OperationMutation:
 		return c.Operation.mutate(ctx, m)
+	case *PendingGrabMutation:
+		return c.PendingGrab.mutate(ctx, m)
 	case *ProfileScoreMutation:
 		return c.ProfileScore.mutate(ctx, m)
 	case *QualityProfileMutation:
@@ -1512,6 +1556,288 @@ func (c *CustomFormatConditionClient) mutate(ctx context.Context, m *CustomForma
 		return (&CustomFormatConditionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown CustomFormatCondition mutation op: %q", m.Op())
+	}
+}
+
+// DelayProfileClient is a client for the DelayProfile schema.
+type DelayProfileClient struct {
+	config
+}
+
+// NewDelayProfileClient returns a client for the DelayProfile from the given config.
+func NewDelayProfileClient(c config) *DelayProfileClient {
+	return &DelayProfileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `delayprofile.Hooks(f(g(h())))`.
+func (c *DelayProfileClient) Use(hooks ...Hook) {
+	c.hooks.DelayProfile = append(c.hooks.DelayProfile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `delayprofile.Intercept(f(g(h())))`.
+func (c *DelayProfileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DelayProfile = append(c.inters.DelayProfile, interceptors...)
+}
+
+// Create returns a builder for creating a DelayProfile entity.
+func (c *DelayProfileClient) Create() *DelayProfileCreate {
+	mutation := newDelayProfileMutation(c.config, OpCreate)
+	return &DelayProfileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DelayProfile entities.
+func (c *DelayProfileClient) CreateBulk(builders ...*DelayProfileCreate) *DelayProfileCreateBulk {
+	return &DelayProfileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DelayProfileClient) MapCreateBulk(slice any, setFunc func(*DelayProfileCreate, int)) *DelayProfileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DelayProfileCreateBulk{err: fmt.Errorf("calling to DelayProfileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DelayProfileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DelayProfileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DelayProfile.
+func (c *DelayProfileClient) Update() *DelayProfileUpdate {
+	mutation := newDelayProfileMutation(c.config, OpUpdate)
+	return &DelayProfileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DelayProfileClient) UpdateOne(_m *DelayProfile) *DelayProfileUpdateOne {
+	mutation := newDelayProfileMutation(c.config, OpUpdateOne, withDelayProfile(_m))
+	return &DelayProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DelayProfileClient) UpdateOneID(id int64) *DelayProfileUpdateOne {
+	mutation := newDelayProfileMutation(c.config, OpUpdateOne, withDelayProfileID(id))
+	return &DelayProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DelayProfile.
+func (c *DelayProfileClient) Delete() *DelayProfileDelete {
+	mutation := newDelayProfileMutation(c.config, OpDelete)
+	return &DelayProfileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DelayProfileClient) DeleteOne(_m *DelayProfile) *DelayProfileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DelayProfileClient) DeleteOneID(id int64) *DelayProfileDeleteOne {
+	builder := c.Delete().Where(delayprofile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DelayProfileDeleteOne{builder}
+}
+
+// Query returns a query builder for DelayProfile.
+func (c *DelayProfileClient) Query() *DelayProfileQuery {
+	return &DelayProfileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDelayProfile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DelayProfile entity by its id.
+func (c *DelayProfileClient) Get(ctx context.Context, id int64) (*DelayProfile, error) {
+	return c.Query().Where(delayprofile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DelayProfileClient) GetX(ctx context.Context, id int64) *DelayProfile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DelayProfileClient) Hooks() []Hook {
+	return c.hooks.DelayProfile
+}
+
+// Interceptors returns the client interceptors.
+func (c *DelayProfileClient) Interceptors() []Interceptor {
+	return c.inters.DelayProfile
+}
+
+func (c *DelayProfileClient) mutate(ctx context.Context, m *DelayProfileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DelayProfileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DelayProfileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DelayProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DelayProfileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DelayProfile mutation op: %q", m.Op())
+	}
+}
+
+// DelaySlotClient is a client for the DelaySlot schema.
+type DelaySlotClient struct {
+	config
+}
+
+// NewDelaySlotClient returns a client for the DelaySlot from the given config.
+func NewDelaySlotClient(c config) *DelaySlotClient {
+	return &DelaySlotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `delayslot.Hooks(f(g(h())))`.
+func (c *DelaySlotClient) Use(hooks ...Hook) {
+	c.hooks.DelaySlot = append(c.hooks.DelaySlot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `delayslot.Intercept(f(g(h())))`.
+func (c *DelaySlotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DelaySlot = append(c.inters.DelaySlot, interceptors...)
+}
+
+// Create returns a builder for creating a DelaySlot entity.
+func (c *DelaySlotClient) Create() *DelaySlotCreate {
+	mutation := newDelaySlotMutation(c.config, OpCreate)
+	return &DelaySlotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DelaySlot entities.
+func (c *DelaySlotClient) CreateBulk(builders ...*DelaySlotCreate) *DelaySlotCreateBulk {
+	return &DelaySlotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DelaySlotClient) MapCreateBulk(slice any, setFunc func(*DelaySlotCreate, int)) *DelaySlotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DelaySlotCreateBulk{err: fmt.Errorf("calling to DelaySlotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DelaySlotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DelaySlotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DelaySlot.
+func (c *DelaySlotClient) Update() *DelaySlotUpdate {
+	mutation := newDelaySlotMutation(c.config, OpUpdate)
+	return &DelaySlotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DelaySlotClient) UpdateOne(_m *DelaySlot) *DelaySlotUpdateOne {
+	mutation := newDelaySlotMutation(c.config, OpUpdateOne, withDelaySlot(_m))
+	return &DelaySlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DelaySlotClient) UpdateOneID(id int) *DelaySlotUpdateOne {
+	mutation := newDelaySlotMutation(c.config, OpUpdateOne, withDelaySlotID(id))
+	return &DelaySlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DelaySlot.
+func (c *DelaySlotClient) Delete() *DelaySlotDelete {
+	mutation := newDelaySlotMutation(c.config, OpDelete)
+	return &DelaySlotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DelaySlotClient) DeleteOne(_m *DelaySlot) *DelaySlotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DelaySlotClient) DeleteOneID(id int) *DelaySlotDeleteOne {
+	builder := c.Delete().Where(delayslot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DelaySlotDeleteOne{builder}
+}
+
+// Query returns a query builder for DelaySlot.
+func (c *DelaySlotClient) Query() *DelaySlotQuery {
+	return &DelaySlotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDelaySlot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DelaySlot entity by its id.
+func (c *DelaySlotClient) Get(ctx context.Context, id int) (*DelaySlot, error) {
+	return c.Query().Where(delayslot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DelaySlotClient) GetX(ctx context.Context, id int) *DelaySlot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDelayProfile queries the delay_profile edge of a DelaySlot.
+func (c *DelaySlotClient) QueryDelayProfile(_m *DelaySlot) *DelayProfileQuery {
+	query := (&DelayProfileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(delayslot.Table, delayslot.FieldID, id),
+			sqlgraph.To(delayprofile.Table, delayprofile.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, delayslot.DelayProfileTable, delayslot.DelayProfileColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DelaySlotClient) Hooks() []Hook {
+	return c.hooks.DelaySlot
+}
+
+// Interceptors returns the client interceptors.
+func (c *DelaySlotClient) Interceptors() []Interceptor {
+	return c.inters.DelaySlot
+}
+
+func (c *DelaySlotClient) mutate(ctx context.Context, m *DelaySlotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DelaySlotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DelaySlotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DelaySlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DelaySlotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DelaySlot mutation op: %q", m.Op())
 	}
 }
 
@@ -2688,6 +3014,304 @@ func (c *ExtraFileClient) mutate(ctx context.Context, m *ExtraFileMutation) (Val
 		return (&ExtraFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ExtraFile mutation op: %q", m.Op())
+	}
+}
+
+// GrabDecisionClient is a client for the GrabDecision schema.
+type GrabDecisionClient struct {
+	config
+}
+
+// NewGrabDecisionClient returns a client for the GrabDecision from the given config.
+func NewGrabDecisionClient(c config) *GrabDecisionClient {
+	return &GrabDecisionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `grabdecision.Hooks(f(g(h())))`.
+func (c *GrabDecisionClient) Use(hooks ...Hook) {
+	c.hooks.GrabDecision = append(c.hooks.GrabDecision, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `grabdecision.Intercept(f(g(h())))`.
+func (c *GrabDecisionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.GrabDecision = append(c.inters.GrabDecision, interceptors...)
+}
+
+// Create returns a builder for creating a GrabDecision entity.
+func (c *GrabDecisionClient) Create() *GrabDecisionCreate {
+	mutation := newGrabDecisionMutation(c.config, OpCreate)
+	return &GrabDecisionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of GrabDecision entities.
+func (c *GrabDecisionClient) CreateBulk(builders ...*GrabDecisionCreate) *GrabDecisionCreateBulk {
+	return &GrabDecisionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *GrabDecisionClient) MapCreateBulk(slice any, setFunc func(*GrabDecisionCreate, int)) *GrabDecisionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &GrabDecisionCreateBulk{err: fmt.Errorf("calling to GrabDecisionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*GrabDecisionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &GrabDecisionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for GrabDecision.
+func (c *GrabDecisionClient) Update() *GrabDecisionUpdate {
+	mutation := newGrabDecisionMutation(c.config, OpUpdate)
+	return &GrabDecisionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *GrabDecisionClient) UpdateOne(_m *GrabDecision) *GrabDecisionUpdateOne {
+	mutation := newGrabDecisionMutation(c.config, OpUpdateOne, withGrabDecision(_m))
+	return &GrabDecisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *GrabDecisionClient) UpdateOneID(id int64) *GrabDecisionUpdateOne {
+	mutation := newGrabDecisionMutation(c.config, OpUpdateOne, withGrabDecisionID(id))
+	return &GrabDecisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for GrabDecision.
+func (c *GrabDecisionClient) Delete() *GrabDecisionDelete {
+	mutation := newGrabDecisionMutation(c.config, OpDelete)
+	return &GrabDecisionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *GrabDecisionClient) DeleteOne(_m *GrabDecision) *GrabDecisionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *GrabDecisionClient) DeleteOneID(id int64) *GrabDecisionDeleteOne {
+	builder := c.Delete().Where(grabdecision.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &GrabDecisionDeleteOne{builder}
+}
+
+// Query returns a query builder for GrabDecision.
+func (c *GrabDecisionClient) Query() *GrabDecisionQuery {
+	return &GrabDecisionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeGrabDecision},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a GrabDecision entity by its id.
+func (c *GrabDecisionClient) Get(ctx context.Context, id int64) (*GrabDecision, error) {
+	return c.Query().Where(grabdecision.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *GrabDecisionClient) GetX(ctx context.Context, id int64) *GrabDecision {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryMovie queries the movie edge of a GrabDecision.
+func (c *GrabDecisionClient) QueryMovie(_m *GrabDecision) *MovieQuery {
+	query := (&MovieClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(grabdecision.Table, grabdecision.FieldID, id),
+			sqlgraph.To(movie.Table, movie.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, grabdecision.MovieTable, grabdecision.MovieColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *GrabDecisionClient) Hooks() []Hook {
+	return c.hooks.GrabDecision
+}
+
+// Interceptors returns the client interceptors.
+func (c *GrabDecisionClient) Interceptors() []Interceptor {
+	return c.inters.GrabDecision
+}
+
+func (c *GrabDecisionClient) mutate(ctx context.Context, m *GrabDecisionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&GrabDecisionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&GrabDecisionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&GrabDecisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&GrabDecisionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown GrabDecision mutation op: %q", m.Op())
+	}
+}
+
+// GrabSlotClient is a client for the GrabSlot schema.
+type GrabSlotClient struct {
+	config
+}
+
+// NewGrabSlotClient returns a client for the GrabSlot from the given config.
+func NewGrabSlotClient(c config) *GrabSlotClient {
+	return &GrabSlotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `grabslot.Hooks(f(g(h())))`.
+func (c *GrabSlotClient) Use(hooks ...Hook) {
+	c.hooks.GrabSlot = append(c.hooks.GrabSlot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `grabslot.Intercept(f(g(h())))`.
+func (c *GrabSlotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.GrabSlot = append(c.inters.GrabSlot, interceptors...)
+}
+
+// Create returns a builder for creating a GrabSlot entity.
+func (c *GrabSlotClient) Create() *GrabSlotCreate {
+	mutation := newGrabSlotMutation(c.config, OpCreate)
+	return &GrabSlotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of GrabSlot entities.
+func (c *GrabSlotClient) CreateBulk(builders ...*GrabSlotCreate) *GrabSlotCreateBulk {
+	return &GrabSlotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *GrabSlotClient) MapCreateBulk(slice any, setFunc func(*GrabSlotCreate, int)) *GrabSlotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &GrabSlotCreateBulk{err: fmt.Errorf("calling to GrabSlotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*GrabSlotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &GrabSlotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for GrabSlot.
+func (c *GrabSlotClient) Update() *GrabSlotUpdate {
+	mutation := newGrabSlotMutation(c.config, OpUpdate)
+	return &GrabSlotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *GrabSlotClient) UpdateOne(_m *GrabSlot) *GrabSlotUpdateOne {
+	mutation := newGrabSlotMutation(c.config, OpUpdateOne, withGrabSlot(_m))
+	return &GrabSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *GrabSlotClient) UpdateOneID(id int) *GrabSlotUpdateOne {
+	mutation := newGrabSlotMutation(c.config, OpUpdateOne, withGrabSlotID(id))
+	return &GrabSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for GrabSlot.
+func (c *GrabSlotClient) Delete() *GrabSlotDelete {
+	mutation := newGrabSlotMutation(c.config, OpDelete)
+	return &GrabSlotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *GrabSlotClient) DeleteOne(_m *GrabSlot) *GrabSlotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *GrabSlotClient) DeleteOneID(id int) *GrabSlotDeleteOne {
+	builder := c.Delete().Where(grabslot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &GrabSlotDeleteOne{builder}
+}
+
+// Query returns a query builder for GrabSlot.
+func (c *GrabSlotClient) Query() *GrabSlotQuery {
+	return &GrabSlotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeGrabSlot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a GrabSlot entity by its id.
+func (c *GrabSlotClient) Get(ctx context.Context, id int) (*GrabSlot, error) {
+	return c.Query().Where(grabslot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *GrabSlotClient) GetX(ctx context.Context, id int) *GrabSlot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryMovie queries the movie edge of a GrabSlot.
+func (c *GrabSlotClient) QueryMovie(_m *GrabSlot) *MovieQuery {
+	query := (&MovieClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(grabslot.Table, grabslot.FieldID, id),
+			sqlgraph.To(movie.Table, movie.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, grabslot.MovieTable, grabslot.MovieColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *GrabSlotClient) Hooks() []Hook {
+	return c.hooks.GrabSlot
+}
+
+// Interceptors returns the client interceptors.
+func (c *GrabSlotClient) Interceptors() []Interceptor {
+	return c.inters.GrabSlot
+}
+
+func (c *GrabSlotClient) mutate(ctx context.Context, m *GrabSlotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&GrabSlotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&GrabSlotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&GrabSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&GrabSlotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown GrabSlot mutation op: %q", m.Op())
 	}
 }
 
@@ -5772,6 +6396,155 @@ func (c *OperationClient) mutate(ctx context.Context, m *OperationMutation) (Val
 	}
 }
 
+// PendingGrabClient is a client for the PendingGrab schema.
+type PendingGrabClient struct {
+	config
+}
+
+// NewPendingGrabClient returns a client for the PendingGrab from the given config.
+func NewPendingGrabClient(c config) *PendingGrabClient {
+	return &PendingGrabClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pendinggrab.Hooks(f(g(h())))`.
+func (c *PendingGrabClient) Use(hooks ...Hook) {
+	c.hooks.PendingGrab = append(c.hooks.PendingGrab, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pendinggrab.Intercept(f(g(h())))`.
+func (c *PendingGrabClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PendingGrab = append(c.inters.PendingGrab, interceptors...)
+}
+
+// Create returns a builder for creating a PendingGrab entity.
+func (c *PendingGrabClient) Create() *PendingGrabCreate {
+	mutation := newPendingGrabMutation(c.config, OpCreate)
+	return &PendingGrabCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PendingGrab entities.
+func (c *PendingGrabClient) CreateBulk(builders ...*PendingGrabCreate) *PendingGrabCreateBulk {
+	return &PendingGrabCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PendingGrabClient) MapCreateBulk(slice any, setFunc func(*PendingGrabCreate, int)) *PendingGrabCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PendingGrabCreateBulk{err: fmt.Errorf("calling to PendingGrabClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PendingGrabCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PendingGrabCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PendingGrab.
+func (c *PendingGrabClient) Update() *PendingGrabUpdate {
+	mutation := newPendingGrabMutation(c.config, OpUpdate)
+	return &PendingGrabUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PendingGrabClient) UpdateOne(_m *PendingGrab) *PendingGrabUpdateOne {
+	mutation := newPendingGrabMutation(c.config, OpUpdateOne, withPendingGrab(_m))
+	return &PendingGrabUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PendingGrabClient) UpdateOneID(id int64) *PendingGrabUpdateOne {
+	mutation := newPendingGrabMutation(c.config, OpUpdateOne, withPendingGrabID(id))
+	return &PendingGrabUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PendingGrab.
+func (c *PendingGrabClient) Delete() *PendingGrabDelete {
+	mutation := newPendingGrabMutation(c.config, OpDelete)
+	return &PendingGrabDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PendingGrabClient) DeleteOne(_m *PendingGrab) *PendingGrabDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PendingGrabClient) DeleteOneID(id int64) *PendingGrabDeleteOne {
+	builder := c.Delete().Where(pendinggrab.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PendingGrabDeleteOne{builder}
+}
+
+// Query returns a query builder for PendingGrab.
+func (c *PendingGrabClient) Query() *PendingGrabQuery {
+	return &PendingGrabQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePendingGrab},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PendingGrab entity by its id.
+func (c *PendingGrabClient) Get(ctx context.Context, id int64) (*PendingGrab, error) {
+	return c.Query().Where(pendinggrab.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PendingGrabClient) GetX(ctx context.Context, id int64) *PendingGrab {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryMovie queries the movie edge of a PendingGrab.
+func (c *PendingGrabClient) QueryMovie(_m *PendingGrab) *MovieQuery {
+	query := (&MovieClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(pendinggrab.Table, pendinggrab.FieldID, id),
+			sqlgraph.To(movie.Table, movie.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, pendinggrab.MovieTable, pendinggrab.MovieColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PendingGrabClient) Hooks() []Hook {
+	return c.hooks.PendingGrab
+}
+
+// Interceptors returns the client interceptors.
+func (c *PendingGrabClient) Interceptors() []Interceptor {
+	return c.inters.PendingGrab
+}
+
+func (c *PendingGrabClient) mutate(ctx context.Context, m *PendingGrabMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PendingGrabCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PendingGrabUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PendingGrabUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PendingGrabDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PendingGrab mutation op: %q", m.Op())
+	}
+}
+
 // ProfileScoreClient is a client for the ProfileScore schema.
 type ProfileScoreClient struct {
 	config
@@ -8745,29 +9518,31 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 type (
 	hooks struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
-		Download, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
-		ExternalID, ExtraFile, HealthIssue, Indexer, IndexerDiscoveredRelease,
-		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, LibraryGroup,
-		LibraryGroupMember, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingAssignment, NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, ProfileScore,
-		QualityProfile, QualitySize, ReleaseDecision, RoleAssignment, RootFolder,
-		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
-		SlotProfile, Solver, SolverClearance, Subject, Title, TitleSlot,
-		TotpRecoveryCode, TotpSecret, User []ent.Hook
+		DelayProfile, DelaySlot, Download, EgressProxy, Entity, EpisodeInfo,
+		EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision, GrabSlot,
+		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
+		IndexerState, IndexerUsage, Item, LibraryGroup, LibraryGroupMember,
+		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
+		NamingScheme, NotificationDelivery, NotificationJobFailure,
+		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
+		TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CustomFormat, CustomFormatCondition,
-		Download, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
-		ExternalID, ExtraFile, HealthIssue, Indexer, IndexerDiscoveredRelease,
-		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, LibraryGroup,
-		LibraryGroupMember, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingAssignment, NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, ProfileScore,
-		QualityProfile, QualitySize, ReleaseDecision, RoleAssignment, RootFolder,
-		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
-		SlotProfile, Solver, SolverClearance, Subject, Title, TitleSlot,
-		TotpRecoveryCode, TotpSecret, User []ent.Interceptor
+		DelayProfile, DelaySlot, Download, EgressProxy, Entity, EpisodeInfo,
+		EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision, GrabSlot,
+		HealthIssue, Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
+		IndexerState, IndexerUsage, Item, LibraryGroup, LibraryGroupMember,
+		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingAssignment,
+		NamingScheme, NotificationDelivery, NotificationJobFailure,
+		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
+		TitleSlot, TotpRecoveryCode, TotpSecret, User []ent.Interceptor
 	}
 )
 

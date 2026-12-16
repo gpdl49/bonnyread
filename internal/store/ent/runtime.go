@@ -11,6 +11,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -19,6 +21,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
@@ -38,6 +42,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -229,6 +234,68 @@ func init() {
 	customformatconditionDescRequired := customformatconditionFields[7].Descriptor()
 	// customformatcondition.DefaultRequired holds the default value on creation for the required field.
 	customformatcondition.DefaultRequired = customformatconditionDescRequired.Default.(bool)
+	delayprofileFields := schema.DelayProfile{}.Fields()
+	_ = delayprofileFields
+	// delayprofileDescCreatedAt is the schema descriptor for created_at field.
+	delayprofileDescCreatedAt := delayprofileFields[0].Descriptor()
+	// delayprofile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	delayprofile.DefaultCreatedAt = delayprofileDescCreatedAt.Default.(func() time.Time)
+	// delayprofileDescUpdatedAt is the schema descriptor for updated_at field.
+	delayprofileDescUpdatedAt := delayprofileFields[1].Descriptor()
+	// delayprofile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	delayprofile.DefaultUpdatedAt = delayprofileDescUpdatedAt.Default.(func() time.Time)
+	// delayprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	delayprofile.UpdateDefaultUpdatedAt = delayprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// delayprofileDescName is the schema descriptor for name field.
+	delayprofileDescName := delayprofileFields[3].Descriptor()
+	// delayprofile.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	delayprofile.NameValidator = delayprofileDescName.Validators[0].(func(string) error)
+	// delayprofileDescUsenetDelaySeconds is the schema descriptor for usenet_delay_seconds field.
+	delayprofileDescUsenetDelaySeconds := delayprofileFields[5].Descriptor()
+	// delayprofile.DefaultUsenetDelaySeconds holds the default value on creation for the usenet_delay_seconds field.
+	delayprofile.DefaultUsenetDelaySeconds = delayprofileDescUsenetDelaySeconds.Default.(int64)
+	// delayprofile.UsenetDelaySecondsValidator is a validator for the "usenet_delay_seconds" field. It is called by the builders before save.
+	delayprofile.UsenetDelaySecondsValidator = delayprofileDescUsenetDelaySeconds.Validators[0].(func(int64) error)
+	// delayprofileDescTorrentDelaySeconds is the schema descriptor for torrent_delay_seconds field.
+	delayprofileDescTorrentDelaySeconds := delayprofileFields[6].Descriptor()
+	// delayprofile.DefaultTorrentDelaySeconds holds the default value on creation for the torrent_delay_seconds field.
+	delayprofile.DefaultTorrentDelaySeconds = delayprofileDescTorrentDelaySeconds.Default.(int64)
+	// delayprofile.TorrentDelaySecondsValidator is a validator for the "torrent_delay_seconds" field. It is called by the builders before save.
+	delayprofile.TorrentDelaySecondsValidator = delayprofileDescTorrentDelaySeconds.Validators[0].(func(int64) error)
+	// delayprofileDescBypassIfHighestQuality is the schema descriptor for bypass_if_highest_quality field.
+	delayprofileDescBypassIfHighestQuality := delayprofileFields[7].Descriptor()
+	// delayprofile.DefaultBypassIfHighestQuality holds the default value on creation for the bypass_if_highest_quality field.
+	delayprofile.DefaultBypassIfHighestQuality = delayprofileDescBypassIfHighestQuality.Default.(bool)
+	// delayprofileDescBypassIfAboveScore is the schema descriptor for bypass_if_above_score field.
+	delayprofileDescBypassIfAboveScore := delayprofileFields[8].Descriptor()
+	// delayprofile.DefaultBypassIfAboveScore holds the default value on creation for the bypass_if_above_score field.
+	delayprofile.DefaultBypassIfAboveScore = delayprofileDescBypassIfAboveScore.Default.(bool)
+	// delayprofileDescBypassMinScore is the schema descriptor for bypass_min_score field.
+	delayprofileDescBypassMinScore := delayprofileFields[9].Descriptor()
+	// delayprofile.DefaultBypassMinScore holds the default value on creation for the bypass_min_score field.
+	delayprofile.DefaultBypassMinScore = delayprofileDescBypassMinScore.Default.(int)
+	// delayprofileDescVersion is the schema descriptor for version field.
+	delayprofileDescVersion := delayprofileFields[10].Descriptor()
+	// delayprofile.DefaultVersion holds the default value on creation for the version field.
+	delayprofile.DefaultVersion = delayprofileDescVersion.Default.(int64)
+	// delayprofile.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	delayprofile.VersionValidator = delayprofileDescVersion.Validators[0].(func(int64) error)
+	delayslotFields := schema.DelaySlot{}.Fields()
+	_ = delayslotFields
+	// delayslotDescCreatedAt is the schema descriptor for created_at field.
+	delayslotDescCreatedAt := delayslotFields[0].Descriptor()
+	// delayslot.DefaultCreatedAt holds the default value on creation for the created_at field.
+	delayslot.DefaultCreatedAt = delayslotDescCreatedAt.Default.(func() time.Time)
+	// delayslotDescUpdatedAt is the schema descriptor for updated_at field.
+	delayslotDescUpdatedAt := delayslotFields[1].Descriptor()
+	// delayslot.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	delayslot.DefaultUpdatedAt = delayslotDescUpdatedAt.Default.(func() time.Time)
+	// delayslot.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	delayslot.UpdateDefaultUpdatedAt = delayslotDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// delayslotDescSlot is the schema descriptor for slot field.
+	delayslotDescSlot := delayslotFields[3].Descriptor()
+	// delayslot.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
+	delayslot.SlotValidator = delayslotDescSlot.Validators[0].(func(string) error)
 	downloadFields := schema.Download{}.Fields()
 	_ = downloadFields
 	// downloadDescMovieID is the schema descriptor for movie_id field.
@@ -463,6 +530,56 @@ func init() {
 	extrafileDescHearingImpaired := extrafileFields[6].Descriptor()
 	// extrafile.DefaultHearingImpaired holds the default value on creation for the hearing_impaired field.
 	extrafile.DefaultHearingImpaired = extrafileDescHearingImpaired.Default.(bool)
+	grabdecisionFields := schema.GrabDecision{}.Fields()
+	_ = grabdecisionFields
+	// grabdecisionDescMovieID is the schema descriptor for movie_id field.
+	grabdecisionDescMovieID := grabdecisionFields[1].Descriptor()
+	// grabdecision.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
+	grabdecision.MovieIDValidator = grabdecisionDescMovieID.Validators[0].(func(int) error)
+	// grabdecisionDescSlot is the schema descriptor for slot field.
+	grabdecisionDescSlot := grabdecisionFields[2].Descriptor()
+	// grabdecision.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
+	grabdecision.SlotValidator = grabdecisionDescSlot.Validators[0].(func(string) error)
+	// grabdecisionDescReleaseKey is the schema descriptor for release_key field.
+	grabdecisionDescReleaseKey := grabdecisionFields[3].Descriptor()
+	// grabdecision.ReleaseKeyValidator is a validator for the "release_key" field. It is called by the builders before save.
+	grabdecision.ReleaseKeyValidator = grabdecisionDescReleaseKey.Validators[0].(func(string) error)
+	// grabdecisionDescTitle is the schema descriptor for title field.
+	grabdecisionDescTitle := grabdecisionFields[5].Descriptor()
+	// grabdecision.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	grabdecision.TitleValidator = grabdecisionDescTitle.Validators[0].(func(string) error)
+	// grabdecisionDescProtocol is the schema descriptor for protocol field.
+	grabdecisionDescProtocol := grabdecisionFields[6].Descriptor()
+	// grabdecision.ProtocolValidator is a validator for the "protocol" field. It is called by the builders before save.
+	grabdecision.ProtocolValidator = grabdecisionDescProtocol.Validators[0].(func(string) error)
+	// grabdecisionDescQuality is the schema descriptor for quality field.
+	grabdecisionDescQuality := grabdecisionFields[11].Descriptor()
+	// grabdecision.DefaultQuality holds the default value on creation for the quality field.
+	grabdecision.DefaultQuality = grabdecisionDescQuality.Default.(string)
+	// grabdecisionDescScore is the schema descriptor for score field.
+	grabdecisionDescScore := grabdecisionFields[12].Descriptor()
+	// grabdecision.DefaultScore holds the default value on creation for the score field.
+	grabdecision.DefaultScore = grabdecisionDescScore.Default.(int)
+	// grabdecisionDescCreatedAt is the schema descriptor for created_at field.
+	grabdecisionDescCreatedAt := grabdecisionFields[19].Descriptor()
+	// grabdecision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	grabdecision.DefaultCreatedAt = grabdecisionDescCreatedAt.Default.(func() time.Time)
+	grabslotFields := schema.GrabSlot{}.Fields()
+	_ = grabslotFields
+	// grabslotDescMovieID is the schema descriptor for movie_id field.
+	grabslotDescMovieID := grabslotFields[0].Descriptor()
+	// grabslot.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
+	grabslot.MovieIDValidator = grabslotDescMovieID.Validators[0].(func(int) error)
+	// grabslotDescSlot is the schema descriptor for slot field.
+	grabslotDescSlot := grabslotFields[1].Descriptor()
+	// grabslot.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
+	grabslot.SlotValidator = grabslotDescSlot.Validators[0].(func(string) error)
+	// grabslotDescVersion is the schema descriptor for version field.
+	grabslotDescVersion := grabslotFields[2].Descriptor()
+	// grabslot.DefaultVersion holds the default value on creation for the version field.
+	grabslot.DefaultVersion = grabslotDescVersion.Default.(int64)
+	// grabslot.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	grabslot.VersionValidator = grabslotDescVersion.Validators[0].(func(int64) error)
 	healthissueFields := schema.HealthIssue{}.Fields()
 	_ = healthissueFields
 	// healthissueDescCheckID is the schema descriptor for check_id field.
@@ -927,6 +1044,38 @@ func init() {
 			return nil
 		}
 	}()
+	pendinggrabFields := schema.PendingGrab{}.Fields()
+	_ = pendinggrabFields
+	// pendinggrabDescMovieID is the schema descriptor for movie_id field.
+	pendinggrabDescMovieID := pendinggrabFields[1].Descriptor()
+	// pendinggrab.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
+	pendinggrab.MovieIDValidator = pendinggrabDescMovieID.Validators[0].(func(int) error)
+	// pendinggrabDescSlot is the schema descriptor for slot field.
+	pendinggrabDescSlot := pendinggrabFields[2].Descriptor()
+	// pendinggrab.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
+	pendinggrab.SlotValidator = pendinggrabDescSlot.Validators[0].(func(string) error)
+	// pendinggrabDescReleaseKey is the schema descriptor for release_key field.
+	pendinggrabDescReleaseKey := pendinggrabFields[3].Descriptor()
+	// pendinggrab.ReleaseKeyValidator is a validator for the "release_key" field. It is called by the builders before save.
+	pendinggrab.ReleaseKeyValidator = pendinggrabDescReleaseKey.Validators[0].(func(string) error)
+	// pendinggrabDescIndexerID is the schema descriptor for indexer_id field.
+	pendinggrabDescIndexerID := pendinggrabFields[4].Descriptor()
+	// pendinggrab.IndexerIDValidator is a validator for the "indexer_id" field. It is called by the builders before save.
+	pendinggrab.IndexerIDValidator = pendinggrabDescIndexerID.Validators[0].(func(string) error)
+	// pendinggrabDescTitle is the schema descriptor for title field.
+	pendinggrabDescTitle := pendinggrabFields[5].Descriptor()
+	// pendinggrab.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	pendinggrab.TitleValidator = pendinggrabDescTitle.Validators[0].(func(string) error)
+	// pendinggrabDescCreatedAt is the schema descriptor for created_at field.
+	pendinggrabDescCreatedAt := pendinggrabFields[14].Descriptor()
+	// pendinggrab.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pendinggrab.DefaultCreatedAt = pendinggrabDescCreatedAt.Default.(func() time.Time)
+	// pendinggrabDescUpdatedAt is the schema descriptor for updated_at field.
+	pendinggrabDescUpdatedAt := pendinggrabFields[15].Descriptor()
+	// pendinggrab.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	pendinggrab.DefaultUpdatedAt = pendinggrabDescUpdatedAt.Default.(func() time.Time)
+	// pendinggrab.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	pendinggrab.UpdateDefaultUpdatedAt = pendinggrabDescUpdatedAt.UpdateDefault.(func() time.Time)
 	profilescoreFields := schema.ProfileScore{}.Fields()
 	_ = profilescoreFields
 	// profilescoreDescDomain is the schema descriptor for domain field.

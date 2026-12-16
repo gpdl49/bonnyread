@@ -6,6 +6,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 )
 
@@ -19,8 +20,8 @@ func blocklistExpiration(protocol blocklist.Protocol, public bool, reason string
 	return nil
 }
 
-// pruneEvaluationHistory removes expired blocklist entries and release
-// decisions older than decisionRetention. It runs as the
+// pruneEvaluationHistory removes expired blocklist entries, and release and
+// grab decisions older than decisionRetention. It runs as the
 // evaluation.history housekeeper.
 func pruneEvaluationHistory(ctx context.Context, tx *store.Tx, now time.Time) (int, error) {
 	expired, err := tx.Catalog.Blocklist.Delete().Where(blocklist.ExpiresAtLTE(now)).Exec(ctx)
@@ -32,6 +33,11 @@ func pruneEvaluationHistory(ctx context.Context, tx *store.Tx, now time.Time) (i
 			return 0, err
 		}
 	}
-	decisions, err := tx.Catalog.ReleaseDecision.Delete().Where(releasedecision.CreatedAtLTE(now.Add(-decisionRetention))).Exec(ctx)
-	return expired + decisions, err
+	cutoff := now.Add(-decisionRetention)
+	decisions, err := tx.Catalog.ReleaseDecision.Delete().Where(releasedecision.CreatedAtLTE(cutoff)).Exec(ctx)
+	if err != nil {
+		return 0, err
+	}
+	grabs, err := tx.Catalog.GrabDecision.Delete().Where(grabdecision.CreatedAtLTE(cutoff)).Exec(ctx)
+	return expired + decisions + grabs, err
 }

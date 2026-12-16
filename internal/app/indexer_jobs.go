@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"hash/fnv"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,11 +15,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -42,6 +45,10 @@ func (indexerCapsArgs) Kind() string { return "indexer_caps" }
 
 type indexerEvaluateArgs struct {
 	IDs []int `json:"ids"`
+	// Links carries each new Usenet release's NZB link, API key removed, by
+	// discovered release ID. The discovered rows stay link-free audit
+	// records; automatic grab needs the link (EVL-093).
+	Links map[string]string `json:"links,omitempty"`
 }
 
 func (indexerEvaluateArgs) Kind() string { return "indexer_evaluate_rss" }
@@ -56,6 +63,7 @@ func (app *App) addIndexerWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &indexerCapsWorker{app: app})
 	river.AddWorker(workers, &indexerEvaluateWorker{app: app})
 	river.AddWorker(workers, &indexerAutomaticWorker{app: app})
+	app.addAutograbWorkers(workers)
 }
 
 func (app *App) scheduleIndexerJobs() {
@@ -212,6 +220,7 @@ func (app *App) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.Inde
 	state := row.Edges.State
 	update := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetRssGap(gap)
 	var ids []int
+	links := map[string]string{}
 	for i, release := range releases {
 		if i == 0 {
 			update.SetRssGUID(release.Key)
@@ -231,6 +240,7 @@ func (app *App) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.Inde
 			continue
 		}
 		// This row is both the GUID deduplication key and the redacted audit record.
+		link := release.Download
 		release.Download = ""
 		delete(release.Attributes, "magneturl")
 		saved, err := tx.Catalog.IndexerDiscoveredRelease.Create().SetIndexerID(row.ID).SetReleaseKey(key).SetRelease(release).Save(ctx)
@@ -238,9 +248,12 @@ func (app *App) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.Inde
 			return err
 		}
 		ids = append(ids, saved.ID)
+		if link != "" && release.Protocol != model.ProtocolTorrent {
+			links[strconv.Itoa(saved.ID)] = link
+		}
 	}
 	if len(ids) > 0 {
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, indexerEvaluateArgs{IDs: ids}, nil); err != nil {
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, indexerEvaluateArgs{IDs: ids, Links: links}, nil); err != nil {
 			return err
 		}
 	}
@@ -287,6 +300,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		if err != nil {
 			return err
 		}
+		var candidates []grabCandidate
 		for _, row := range rows {
 			release := row.Release
 			if release.Protocol == "" {
@@ -300,6 +314,14 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 				}
 			}
 			if err := row.Update().SetVerdicts(verdicts).Exec(ctx); err != nil {
+				return err
+			}
+			release.Download = job.Args.Links[strconv.Itoa(row.ID)]
+			candidates = append(candidates, newGrabCandidate(row.ReleaseKey, row.IndexerID, release, pendinggrab.SourceRss, row.DiscoveredAt))
+		}
+		// Automatic grab of the best accepted release per movie slot (§5.1).
+		for _, movie := range movies {
+			if _, err := w.app.autograb(ctx, tx, movie.ID, grabdecision.SourceRss, candidates, clientSpace, time.Now()); err != nil {
 				return err
 			}
 		}

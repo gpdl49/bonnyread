@@ -18,6 +18,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -26,6 +28,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
@@ -47,6 +51,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -134,6 +139,8 @@ func checkColumn(t, c string) error {
 			blocklist.Table:                blocklist.ValidColumn,
 			customformat.Table:             customformat.ValidColumn,
 			customformatcondition.Table:    customformatcondition.ValidColumn,
+			delayprofile.Table:             delayprofile.ValidColumn,
+			delayslot.Table:                delayslot.ValidColumn,
 			download.Table:                 download.ValidColumn,
 			egressproxy.Table:              egressproxy.ValidColumn,
 			entity.Table:                   entity.ValidColumn,
@@ -142,6 +149,8 @@ func checkColumn(t, c string) error {
 			event.Table:                    event.ValidColumn,
 			externalid.Table:               externalid.ValidColumn,
 			extrafile.Table:                extrafile.ValidColumn,
+			grabdecision.Table:             grabdecision.ValidColumn,
+			grabslot.Table:                 grabslot.ValidColumn,
 			healthissue.Table:              healthissue.ValidColumn,
 			indexer.Table:                  indexer.ValidColumn,
 			indexerdiscoveredrelease.Table: indexerdiscoveredrelease.ValidColumn,
@@ -163,6 +172,7 @@ func checkColumn(t, c string) error {
 			notificationsubscription.Table: notificationsubscription.ValidColumn,
 			notificationtarget.Table:       notificationtarget.ValidColumn,
 			operation.Table:                operation.ValidColumn,
+			pendinggrab.Table:              pendinggrab.ValidColumn,
 			profilescore.Table:             profilescore.ValidColumn,
 			qualityprofile.Table:           qualityprofile.ValidColumn,
 			qualitysize.Table:              qualitysize.ValidColumn,

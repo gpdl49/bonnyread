@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -117,6 +118,11 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 	app := openIndexerTestApp(t)
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Second)
+	movie, err := app.store.Catalog.Movie.Create().SetMetadataID("fixture:prune-harbor").SetTitle("Prune Harbor").
+		SetYear(2024).SetSlot(Slot).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	expires := blocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now.AddDate(0, 0, -30))
 	if expires == nil || !expires.Equal(now) || blocklistExpiration(blocklist.ProtocolTorrent, false, "no_progress", now) != nil ||
 		blocklistExpiration(blocklist.ProtocolUsenet, true, "no_progress", now) != nil ||
@@ -147,6 +153,13 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		err = app.store.Catalog.GrabDecision.Create().SetMovieID(movie.ID).SetSlot(Slot).SetReleaseKey(row.key).SetIndexerID("synthetic").
+			SetTitle("Synthetic").SetProtocol(string(model.ProtocolUsenet)).SetSource(grabdecision.SourceRss).
+			SetVerdict(grabdecision.VerdictRejected).SetCodes([]string{}).SetFindings([]model.EvaluationFinding{}).
+			SetSlotVersion(1).SetCreatedAt(row.ts).Exec(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error { _, err := pruneEvaluationHistory(ctx, tx, now); return err }); err != nil {
 		t.Fatal(err)
@@ -159,5 +172,9 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 	decisions := app.store.Catalog.ReleaseDecision.Query().Select(releasedecision.FieldReleaseKey).StringsX(ctx)
 	if !slices.Equal(decisions, []string{"active"}) {
 		t.Fatalf("decisions after prune %v", decisions)
+	}
+	grabs := app.store.Catalog.GrabDecision.Query().Select(grabdecision.FieldReleaseKey).StringsX(ctx)
+	if !slices.Equal(grabs, []string{"active"}) {
+		t.Fatalf("grab decisions after prune %v", grabs)
 	}
 }

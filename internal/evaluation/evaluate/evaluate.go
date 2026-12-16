@@ -4,9 +4,10 @@
 // rank key. It is pure: profiles, incumbents and the blocklist arrive in the
 // caller's snapshot, and nothing here reads the database (EVL-002).
 //
-// Outstanding: stage 5c timing
-// (delay profiles and availability holds), persisted PendingGrab holds and
-// the grab transaction.
+// Stage 5c delay timing is Compiled.Timing (delay.go); persisted holds and
+// the grab transaction live with the caller, which owns the database.
+//
+// Outstanding: availability holds.
 package evaluate
 
 import (
@@ -149,6 +150,8 @@ type Decision struct {
 	Score    int
 	Formats  []FormatScore
 	Key      rank.Key
+	// Until is when a Deferred decision becomes releasable (EVL-075).
+	Until time.Time
 }
 
 // Reasons returns the codes of the non-pass findings; for an accepted

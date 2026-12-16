@@ -1373,6 +1373,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delay-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List delay profiles
+         * @description Delay profiles hold automatic grabs per protocol (EVL-073, EVL-074).
+         */
+        get: operations["listDelayProfiles"];
+        put?: never;
+        /**
+         * Create a delay profile
+         * @description A taken name returns 409 `conflict`.
+         */
+        post: operations["createDelayProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delay-profiles/{delayProfileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delayProfileId: number;
+            };
+            cookie?: never;
+        };
+        /** Read a delay profile */
+        get: operations["getDelayProfile"];
+        /**
+         * Replace a delay profile
+         * @description Existing holds are re-evaluated with the new policy when they are next resolved (EVL-079).
+         */
+        put: operations["replaceDelayProfile"];
+        post?: never;
+        /**
+         * Delete a delay profile
+         * @description A profile a slot uses returns 409 `profile_in_use`.
+         */
+        delete: operations["deleteDelayProfile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delay-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List movie slot delay profiles
+         * @description The delay profile each movie slot uses (PRF-073 slot override). A slot without one has no delay.
+         */
+        get: operations["listDelaySlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delay-slots/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: "480p" | "720p" | "1080p" | "2160p";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or clear a movie slot's delay profile */
+        put: operations["replaceDelaySlot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{itemId}/grab-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Explain automatic grabs for a movie
+         * @description The movie's pending holds and its latest automatic grab decision per release, newest first: why a release was grabbed, held or skipped (EVL-099, EVL-100). Decisions are kept 7 days.
+         */
+        get: operations["listGrabDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backups": {
         parameters: {
             query?: never;
@@ -2698,6 +2810,102 @@ export interface components {
         BlocklistPage: {
             items: components["schemas"]["BlocklistEntry"][];
             nextCursor: string | null;
+        };
+        DelayProfileInput: {
+            name: string;
+            /** @enum {string} */
+            preferredProtocol: "usenet" | "torrent";
+            /** Format: int64 */
+            usenetDelaySeconds: number;
+            /** Format: int64 */
+            torrentDelaySeconds: number;
+            /** @description Grab at once a release of the profile's highest allowed quality on the preferred protocol. */
+            bypassIfHighestQuality: boolean;
+            /** @description Grab at once a release on the preferred protocol whose format score reaches bypassMinScore. */
+            bypassIfAboveScore: boolean;
+            bypassMinScore: number;
+        };
+        DelayProfile: components["schemas"]["DelayProfileInput"] & {
+            /** Format: int64 */
+            id: number;
+            version: number;
+            /** @description Movie slots that use this delay profile. */
+            slots: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DelayProfiles: {
+            items: components["schemas"]["DelayProfile"][];
+        };
+        DelaySlotInput: {
+            /**
+             * Format: int64
+             * @description Null clears the slot's delay.
+             */
+            delayProfileId: number | null;
+        };
+        DelaySlot: {
+            slot: string;
+            /** Format: int64 */
+            delayProfileId: number | null;
+            delayProfileName?: string;
+        };
+        DelaySlots: {
+            items: components["schemas"]["DelaySlot"][];
+        };
+        /** @description A persisted hold (EVL-077). A delay hold is grabbed at dueAt if it still wins; a fallback replaces a failed grab and expires at expiresAt. */
+        GrabHold: {
+            releaseId: string;
+            title: string;
+            /** @enum {string} */
+            protocol: "usenet" | "torrent";
+            /** @enum {string} */
+            reason: "delay" | "fallback";
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: date-time */
+            windowStart: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GrabDecision: {
+            /** Format: int64 */
+            id: number;
+            releaseId: string;
+            title: string;
+            /** @enum {string} */
+            protocol: "usenet" | "torrent";
+            /**
+             * @description What evaluated the release; resolve is a hold coming due.
+             * @enum {string}
+             */
+            source: "rss" | "automatic" | "resolve";
+            /** @enum {string} */
+            verdict: "grabbed" | "held" | "fallback" | "rejected";
+            /** @description Non-pass reason codes (EVL-111), then grab refusals and the selection code. */
+            codes: string[];
+            findings: components["schemas"]["EvaluationFinding"][];
+            quality: string;
+            score: number;
+            /**
+             * Format: date-time
+             * @description When a held release becomes releasable.
+             */
+            until?: string;
+            downloadId?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GrabDecisions: {
+            holds: components["schemas"]["GrabHold"][];
+            decisions: components["schemas"]["GrabDecision"][];
         };
         /** @description One typed check (EVL-097). Parameters carry values, never rendered text (EVL-099). */
         EvaluationFinding: {
@@ -5370,6 +5578,201 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDelayProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delay profiles ordered by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayProfiles"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createDelayProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelayProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Created delay profile. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDelayProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delayProfileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delay profile. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceDelayProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                delayProfileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelayProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Updated delay profile. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteDelayProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                delayProfileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted delay profile. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDelaySlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Slot delay links ordered by slot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelaySlots"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceDelaySlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: "480p" | "720p" | "1080p" | "2160p";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelaySlotInput"];
+            };
+        };
+        responses: {
+            /** @description The slot's delay link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelaySlot"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listGrabDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Holds and decisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrabDecisions"];
+                };
             };
             default: components["responses"]["Problem"];
         };

@@ -26,6 +26,10 @@ type Tx struct {
 	CustomFormat *CustomFormatClient
 	// CustomFormatCondition is the client for interacting with the CustomFormatCondition builders.
 	CustomFormatCondition *CustomFormatConditionClient
+	// DelayProfile is the client for interacting with the DelayProfile builders.
+	DelayProfile *DelayProfileClient
+	// DelaySlot is the client for interacting with the DelaySlot builders.
+	DelaySlot *DelaySlotClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
@@ -42,6 +46,10 @@ type Tx struct {
 	ExternalID *ExternalIDClient
 	// ExtraFile is the client for interacting with the ExtraFile builders.
 	ExtraFile *ExtraFileClient
+	// GrabDecision is the client for interacting with the GrabDecision builders.
+	GrabDecision *GrabDecisionClient
+	// GrabSlot is the client for interacting with the GrabSlot builders.
+	GrabSlot *GrabSlotClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
 	// Indexer is the client for interacting with the Indexer builders.
@@ -84,6 +92,8 @@ type Tx struct {
 	NotificationTarget *NotificationTargetClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// PendingGrab is the client for interacting with the PendingGrab builders.
+	PendingGrab *PendingGrabClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
@@ -263,6 +273,8 @@ func (tx *Tx) init() {
 	tx.Blocklist = NewBlocklistClient(tx.config)
 	tx.CustomFormat = NewCustomFormatClient(tx.config)
 	tx.CustomFormatCondition = NewCustomFormatConditionClient(tx.config)
+	tx.DelayProfile = NewDelayProfileClient(tx.config)
+	tx.DelaySlot = NewDelaySlotClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
 	tx.EgressProxy = NewEgressProxyClient(tx.config)
 	tx.Entity = NewEntityClient(tx.config)
@@ -271,6 +283,8 @@ func (tx *Tx) init() {
 	tx.Event = NewEventClient(tx.config)
 	tx.ExternalID = NewExternalIDClient(tx.config)
 	tx.ExtraFile = NewExtraFileClient(tx.config)
+	tx.GrabDecision = NewGrabDecisionClient(tx.config)
+	tx.GrabSlot = NewGrabSlotClient(tx.config)
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
 	tx.Indexer = NewIndexerClient(tx.config)
 	tx.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(tx.config)
@@ -292,6 +306,7 @@ func (tx *Tx) init() {
 	tx.NotificationSubscription = NewNotificationSubscriptionClient(tx.config)
 	tx.NotificationTarget = NewNotificationTargetClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
+	tx.PendingGrab = NewPendingGrabClient(tx.config)
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
 	tx.QualitySize = NewQualitySizeClient(tx.config)

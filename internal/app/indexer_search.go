@@ -14,8 +14,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -82,6 +84,8 @@ type indexerSearchResult struct {
 	releases []model.Release
 	outcome  acquisition.Outcome
 	err      error
+	// candidates are the automatic search's releases for automatic grab.
+	candidates []grabCandidate
 }
 
 func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []*ent.Indexer) error {
@@ -105,7 +109,8 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 	if err != nil {
 		return err
 	}
-	if err := eval.loadSpace(ctx, work.app.store.Catalog, work.app.downloadSpace(ctx)); err != nil {
+	clientSpace := work.app.downloadSpace(ctx)
+	if err := eval.loadSpace(ctx, work.app.store.Catalog, clientSpace); err != nil {
 		return err
 	}
 	criteria := movieCriteria(movie)
@@ -134,6 +139,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 		}()
 	}
 	var firstErr error
+	var candidates []grabCandidate
 	for range pending {
 		result := <-results
 		if ctx.Err() != nil || firstErr != nil {
@@ -144,7 +150,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 				return err
 			}
 			if err := currentIndexer(ctx, tx.Catalog, result.row); errors.Is(err, errIndexerChanged) {
-				result.releases = []model.Release{}
+				result.releases, result.candidates = []model.Release{}, nil
 				result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "settings_changed"}
 				result.err = nil
 			} else if err != nil {
@@ -170,6 +176,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 				return err
 			}
 			if purpose == "automatic" {
+				candidates = append(candidates, result.candidates...)
 				return nil
 			}
 			payload := struct {
@@ -189,7 +196,16 @@ func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []
 		return firstErr
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		return tx.Catalog.Search.UpdateOneID(search.ID).SetState("succeeded").Exec(ctx)
+		if err := tx.Catalog.Search.UpdateOneID(search.ID).SetState("succeeded").Exec(ctx); err != nil {
+			return err
+		}
+		if !work.job.Args.Automatic {
+			return nil
+		}
+		// Automatic grab of the best accepted release (§5.1). Indexers
+		// searched by an earlier attempt of this job are not offered again.
+		_, err := work.app.autograb(ctx, tx, movie.ID, grabdecision.SourceAutomatic, candidates, clientSpace, time.Now())
+		return err
 	})
 }
 
@@ -230,6 +246,10 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 				continue
 			}
 			result.releases = append(result.releases, eval.searchVerdict(ctx, managedResultID(row.ID, release.Key), row.ID, release))
+			if purpose == "automatic" {
+				result.candidates = append(result.candidates, newGrabCandidate(managedResultID(row.ID, release.Key), row.ID,
+					release, pendinggrab.SourceAutomatic, time.Now()))
+			}
 		}
 		if err != nil || len(result.releases) > 0 {
 			result.outcome, result.err = indexerOutcome(err, len(result.releases)), err

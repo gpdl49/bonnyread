@@ -1,0 +1,12 @@
+/* Delay profiles (settings) and the automatic grab panel (dashboard). */
+.delay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 20px; align-items: start; }
+.delay-grid > .panel { margin: 0; }
+.delay-profile .facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0 0; font-size: .84rem; }
+.delay-profile .facts dt { color: var(--muted, #52615c); }
+.delay-profile .facts dd { margin: 0; }
+.grab-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.grab-list li { border-top: 1px solid var(--line); padding-top: 8px; }
+.grab-list li:first-child { border-top: 0; padding-top: 0; }
+.grab-list .title { overflow-wrap: anywhere; font-weight: 600; }
+.grab-list .codes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; font: .76rem ui-monospace, "SFMono-Regular", Consolas, monospace; }
+.grab-list h3 { font-size: .9rem; margin: 0 0 6px; }

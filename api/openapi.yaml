@@ -2110,6 +2110,180 @@ paths:
           description: Removed entry; the release can be grabbed again.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/delay-profiles:
+    get:
+      operationId: listDelayProfiles
+      summary: List delay profiles
+      description: Delay profiles hold automatic grabs per protocol (EVL-073, EVL-074).
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Delay profiles ordered by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelayProfiles'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createDelayProfile
+      summary: Create a delay profile
+      description: A taken name returns 409 `conflict`.
+      x-permission: profile:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelayProfileInput'
+      responses:
+        '201':
+          description: Created delay profile.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelayProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/delay-profiles/{delayProfileId}:
+    parameters:
+      - name: delayProfileId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      operationId: getDelayProfile
+      summary: Read a delay profile
+      x-permission: profile:read
+      responses:
+        '200':
+          description: The delay profile.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelayProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceDelayProfile
+      summary: Replace a delay profile
+      description: Existing holds are re-evaluated with the new policy when they are next resolved (EVL-079).
+      x-permission: profile:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelayProfileInput'
+      responses:
+        '200':
+          description: Updated delay profile.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelayProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteDelayProfile
+      summary: Delete a delay profile
+      description: A profile a slot uses returns 409 `profile_in_use`.
+      x-permission: profile:delete
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted delay profile.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/delay-slots:
+    get:
+      operationId: listDelaySlots
+      summary: List movie slot delay profiles
+      description: The delay profile each movie slot uses (PRF-073 slot override). A slot without one has no delay.
+      x-permission: profile:read
+      responses:
+        '200':
+          description: Slot delay links ordered by slot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelaySlots'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/delay-slots/{slot}:
+    parameters:
+      - name: slot
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+            - 480p
+            - 720p
+            - 1080p
+            - 2160p
+    put:
+      operationId: replaceDelaySlot
+      summary: Set or clear a movie slot's delay profile
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelaySlotInput'
+      responses:
+        '200':
+          description: The slot's delay link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelaySlot'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/items/{itemId}/grab-decisions:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 32
+    get:
+      operationId: listGrabDecisions
+      summary: Explain automatic grabs for a movie
+      description: 'The movie''s pending holds and its latest automatic grab decision per release, newest first: why a release was grabbed, held or skipped (EVL-099, EVL-100). Decisions are kept 7 days.'
+      x-permission: library:read
+      x-scope:
+        kind: movie
+      responses:
+        '200':
+          description: Holds and decisions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrabDecisions'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/backups:
     get:
       operationId: listBackups
@@ -5639,6 +5813,239 @@ components:
           type:
             - string
             - 'null'
+    DelayProfileInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - preferredProtocol
+        - usenetDelaySeconds
+        - torrentDelaySeconds
+        - bypassIfHighestQuality
+        - bypassIfAboveScore
+        - bypassMinScore
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        preferredProtocol:
+          type: string
+          enum:
+            - usenet
+            - torrent
+        usenetDelaySeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 2592000
+        torrentDelaySeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 2592000
+        bypassIfHighestQuality:
+          type: boolean
+          description: Grab at once a release of the profile's highest allowed quality on the preferred protocol.
+        bypassIfAboveScore:
+          type: boolean
+          description: Grab at once a release on the preferred protocol whose format score reaches bypassMinScore.
+        bypassMinScore:
+          type: integer
+          minimum: -1000000
+          maximum: 1000000
+    DelayProfile:
+      allOf:
+        - $ref: '#/components/schemas/DelayProfileInput'
+        - type: object
+          required:
+            - id
+            - version
+            - slots
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: integer
+              format: int64
+            version:
+              type: integer
+              minimum: 1
+            slots:
+              type: array
+              description: Movie slots that use this delay profile.
+              items:
+                type: string
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    DelayProfiles:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DelayProfile'
+    DelaySlotInput:
+      type: object
+      additionalProperties: false
+      required:
+        - delayProfileId
+      properties:
+        delayProfileId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          minimum: 1
+          description: Null clears the slot's delay.
+    DelaySlot:
+      type: object
+      required:
+        - slot
+        - delayProfileId
+      properties:
+        slot:
+          type: string
+        delayProfileId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        delayProfileName:
+          type: string
+    DelaySlots:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DelaySlot'
+    GrabHold:
+      type: object
+      required:
+        - releaseId
+        - title
+        - protocol
+        - reason
+        - dueAt
+        - windowStart
+        - createdAt
+      description: A persisted hold (EVL-077). A delay hold is grabbed at dueAt if it still wins; a fallback replaces a failed grab and expires at expiresAt.
+      properties:
+        releaseId:
+          type: string
+        title:
+          type: string
+        protocol:
+          type: string
+          enum:
+            - usenet
+            - torrent
+        reason:
+          type: string
+          enum:
+            - delay
+            - fallback
+        params:
+          type: object
+          additionalProperties: true
+        dueAt:
+          type: string
+          format: date-time
+        windowStart:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    GrabDecision:
+      type: object
+      required:
+        - id
+        - releaseId
+        - title
+        - protocol
+        - source
+        - verdict
+        - codes
+        - findings
+        - quality
+        - score
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        releaseId:
+          type: string
+        title:
+          type: string
+        protocol:
+          type: string
+          enum:
+            - usenet
+            - torrent
+        source:
+          type: string
+          enum:
+            - rss
+            - automatic
+            - resolve
+          description: What evaluated the release; resolve is a hold coming due.
+        verdict:
+          type: string
+          enum:
+            - grabbed
+            - held
+            - fallback
+            - rejected
+        codes:
+          type: array
+          description: Non-pass reason codes (EVL-111), then grab refusals and the selection code.
+          items:
+            type: string
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationFinding'
+        quality:
+          type: string
+        score:
+          type: integer
+        until:
+          type: string
+          format: date-time
+          description: When a held release becomes releasable.
+        downloadId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    GrabDecisions:
+      type: object
+      required:
+        - holds
+        - decisions
+      properties:
+        holds:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrabHold'
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrabDecision'
     EvaluationFinding:
       type: object
       required:
