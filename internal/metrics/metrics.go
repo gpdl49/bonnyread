@@ -49,6 +49,7 @@ func NewProcess() *Process {
 		p.requests, p.duration,
 	)
 	registerRegexMetrics(p.registry)
+	registerHousekeepingMetrics(p.registry)
 	return p
 }
 
