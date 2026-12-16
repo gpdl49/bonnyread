@@ -216,6 +216,7 @@ func (app *App) Stop(ctx context.Context) error {
 	return app.store.Queue.StopAndCancel(ctx)
 }
 func (app *App) Close() error {
+	app.closeOutboundHTTP()
 	if app.notifications != nil {
 		app.notifications.Close()
 	}

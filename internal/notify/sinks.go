@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -37,15 +39,20 @@ type outcome struct {
 	attempted  bool
 }
 
-func outboundClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	return &http.Client{
-		Transport: transport,
-		Timeout:   httpTimeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
+func notificationPolicy(proxy *httpx.Proxy) httpx.Policy {
+	return httpx.Policy{
+		Purpose: "notification", UseConfiguredRequestHost: true, Class: httpx.AdminConfigured,
+		Timeout: httpTimeout, MaxResponseBytes: 4096, DisableRetries: true,
+		Proxy: proxy, EnvironmentProxy: proxy == nil, UserAgent: "Go-http-client/1.1",
 	}
+}
+
+func outboundClient() *httpx.Client {
+	client, err := httpx.New(notificationPolicy(nil))
+	if err != nil {
+		panic(err) // Constant policy with no configurable proxy.
+	}
+	return client
 }
 
 func (s *Service) Close() { s.client.CloseIdleConnections() }
@@ -84,7 +91,7 @@ func (s *Service) send(ctx context.Context, target *ent.NotificationTarget, id s
 		if len(target.Urls) != 1 {
 			return outcome{status: notificationdelivery.StatusFailed, failure: "target_url_invalid"}, nil
 		}
-		result, err := s.post(ctx, target.Urls[0], payload, headers)
+		result, err := s.post(ctx, target.ProxyID, target.Urls[0], payload, headers)
 		if result.httpStatus == http.StatusGone {
 			result.status, result.failure, result.gone = notificationdelivery.StatusFailed, "receiver_gone", true
 		}
@@ -92,7 +99,7 @@ func (s *Service) send(ctx context.Context, target *ent.NotificationTarget, id s
 	}
 }
 
-func (s *Service) post(ctx context.Context, endpoint string, payload []byte, headers http.Header) (outcome, error) {
+func (s *Service) post(ctx context.Context, proxyID *string, endpoint string, payload []byte, headers http.Header) (outcome, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return outcome{status: notificationdelivery.StatusFailed, failure: "target_url_invalid"}, nil
@@ -101,7 +108,19 @@ func (s *Service) post(ctx context.Context, endpoint string, payload []byte, hea
 		request.Header = headers.Clone()
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := s.client.Do(request)
+	proxy, _, err := settings.Proxy(ctx, s.db.Catalog, proxyID)
+	if err != nil {
+		return outcome{}, err
+	}
+	client := s.client
+	if proxy != nil {
+		client, err = httpx.New(notificationPolicy(proxy))
+		if err != nil {
+			return outcome{}, err
+		}
+		defer client.CloseIdleConnections()
+	}
+	response, err := client.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
 			return outcome{}, ctx.Err()
@@ -110,7 +129,7 @@ func (s *Service) post(ctx context.Context, endpoint string, payload []byte, hea
 	}
 	defer response.Body.Close()
 	// Do not persist or log remote response text. It may reflect credentials.
-	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+	_, _ = io.Copy(io.Discard, response.Body)
 	result := outcome{httpStatus: response.StatusCode, attempted: true}
 	if response.StatusCode >= 200 && response.StatusCode < 300 {
 		result.status = notificationdelivery.StatusSent

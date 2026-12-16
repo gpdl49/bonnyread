@@ -19,6 +19,8 @@ func (Indexer) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty().Immutable(),
 		field.String("name").NotEmpty(),
+		field.String("proxy_id").Optional().Nillable(),
+		field.String("solver_id").Optional().Nillable(),
 		field.Enum("driver").Values("newznab", "torznab"),
 		field.String("base_url").NotEmpty(),
 		field.String("api_key").Sensitive().Default(""),

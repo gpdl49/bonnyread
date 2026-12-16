@@ -34,10 +34,11 @@ func (app *App) indexerCaps(ctx context.Context, row *ent.Indexer, purpose strin
 	if !force && state.CapsFetchedAt != nil && time.Since(*state.CapsFetchedAt) < 24*time.Hour {
 		return state.Caps, nil
 	}
-	client, err := acquisition.NewIndexer(row.BaseURL, row.APIKey)
+	client, err := app.outboundIndexer(ctx, row, purpose)
 	if err != nil {
 		return acquisition.Caps{}, err
 	}
+	defer client.CloseIdleConnections()
 	var caps acquisition.Caps
 	probeErr := app.indexerRequest(ctx, row, purpose, func() error {
 		var err error
@@ -203,11 +204,12 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 		result.outcome, result.err = indexerOutcome(err, 0), err
 		return result
 	}
-	client, err := acquisition.NewIndexer(row.BaseURL, row.APIKey)
+	client, err := app.outboundIndexer(ctx, row, purpose)
 	if err != nil {
 		result.outcome, result.err = indexerOutcome(err, 0), err
 		return result
 	}
+	defer client.CloseIdleConnections()
 	categories := acquisition.ExpandCategories(row.MovieCategories, caps)
 	queries := acquisition.MovieQueries(criteria, caps, row.SearchParameters, categories)
 	if len(queries) == 0 {
@@ -352,10 +354,11 @@ func (app *App) fetchIndexerNZB(ctx context.Context, download *ent.Download) ([]
 	if indexerFacetBlocked(facet, time.Now()) {
 		return nil, &acquisition.RequestError{Class: facet.Class, RetryAt: facet.Until}
 	}
-	client, err := acquisition.NewIndexer(row.BaseURL, row.APIKey)
+	client, err := app.outboundIndexer(ctx, row, "grab")
 	if err != nil {
 		return nil, err
 	}
+	defer client.CloseIdleConnections()
 	var data []byte
 	fetchErr := app.indexerRequest(ctx, row, "grab", func() error {
 		var err error

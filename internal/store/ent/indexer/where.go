@@ -68,6 +68,16 @@ func Name(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldName, v))
 }
 
+// ProxyID applies equality check predicate on the "proxy_id" field. It's identical to ProxyIDEQ.
+func ProxyID(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldProxyID, v))
+}
+
+// SolverID applies equality check predicate on the "solver_id" field. It's identical to SolverIDEQ.
+func SolverID(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldSolverID, v))
+}
+
 // BaseURL applies equality check predicate on the "base_url" field. It's identical to BaseURLEQ.
 func BaseURL(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldBaseURL, v))
@@ -171,6 +181,156 @@ func NameEqualFold(v string) predicate.Indexer {
 // NameContainsFold applies the ContainsFold predicate on the "name" field.
 func NameContainsFold(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldContainsFold(FieldName, v))
+}
+
+// ProxyIDEQ applies the EQ predicate on the "proxy_id" field.
+func ProxyIDEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldProxyID, v))
+}
+
+// ProxyIDNEQ applies the NEQ predicate on the "proxy_id" field.
+func ProxyIDNEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNEQ(FieldProxyID, v))
+}
+
+// ProxyIDIn applies the In predicate on the "proxy_id" field.
+func ProxyIDIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldIn(FieldProxyID, vs...))
+}
+
+// ProxyIDNotIn applies the NotIn predicate on the "proxy_id" field.
+func ProxyIDNotIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotIn(FieldProxyID, vs...))
+}
+
+// ProxyIDGT applies the GT predicate on the "proxy_id" field.
+func ProxyIDGT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGT(FieldProxyID, v))
+}
+
+// ProxyIDGTE applies the GTE predicate on the "proxy_id" field.
+func ProxyIDGTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGTE(FieldProxyID, v))
+}
+
+// ProxyIDLT applies the LT predicate on the "proxy_id" field.
+func ProxyIDLT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLT(FieldProxyID, v))
+}
+
+// ProxyIDLTE applies the LTE predicate on the "proxy_id" field.
+func ProxyIDLTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLTE(FieldProxyID, v))
+}
+
+// ProxyIDContains applies the Contains predicate on the "proxy_id" field.
+func ProxyIDContains(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContains(FieldProxyID, v))
+}
+
+// ProxyIDHasPrefix applies the HasPrefix predicate on the "proxy_id" field.
+func ProxyIDHasPrefix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasPrefix(FieldProxyID, v))
+}
+
+// ProxyIDHasSuffix applies the HasSuffix predicate on the "proxy_id" field.
+func ProxyIDHasSuffix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasSuffix(FieldProxyID, v))
+}
+
+// ProxyIDIsNil applies the IsNil predicate on the "proxy_id" field.
+func ProxyIDIsNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldIsNull(FieldProxyID))
+}
+
+// ProxyIDNotNil applies the NotNil predicate on the "proxy_id" field.
+func ProxyIDNotNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotNull(FieldProxyID))
+}
+
+// ProxyIDEqualFold applies the EqualFold predicate on the "proxy_id" field.
+func ProxyIDEqualFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEqualFold(FieldProxyID, v))
+}
+
+// ProxyIDContainsFold applies the ContainsFold predicate on the "proxy_id" field.
+func ProxyIDContainsFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContainsFold(FieldProxyID, v))
+}
+
+// SolverIDEQ applies the EQ predicate on the "solver_id" field.
+func SolverIDEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldSolverID, v))
+}
+
+// SolverIDNEQ applies the NEQ predicate on the "solver_id" field.
+func SolverIDNEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNEQ(FieldSolverID, v))
+}
+
+// SolverIDIn applies the In predicate on the "solver_id" field.
+func SolverIDIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldIn(FieldSolverID, vs...))
+}
+
+// SolverIDNotIn applies the NotIn predicate on the "solver_id" field.
+func SolverIDNotIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotIn(FieldSolverID, vs...))
+}
+
+// SolverIDGT applies the GT predicate on the "solver_id" field.
+func SolverIDGT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGT(FieldSolverID, v))
+}
+
+// SolverIDGTE applies the GTE predicate on the "solver_id" field.
+func SolverIDGTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGTE(FieldSolverID, v))
+}
+
+// SolverIDLT applies the LT predicate on the "solver_id" field.
+func SolverIDLT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLT(FieldSolverID, v))
+}
+
+// SolverIDLTE applies the LTE predicate on the "solver_id" field.
+func SolverIDLTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLTE(FieldSolverID, v))
+}
+
+// SolverIDContains applies the Contains predicate on the "solver_id" field.
+func SolverIDContains(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContains(FieldSolverID, v))
+}
+
+// SolverIDHasPrefix applies the HasPrefix predicate on the "solver_id" field.
+func SolverIDHasPrefix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasPrefix(FieldSolverID, v))
+}
+
+// SolverIDHasSuffix applies the HasSuffix predicate on the "solver_id" field.
+func SolverIDHasSuffix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasSuffix(FieldSolverID, v))
+}
+
+// SolverIDIsNil applies the IsNil predicate on the "solver_id" field.
+func SolverIDIsNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldIsNull(FieldSolverID))
+}
+
+// SolverIDNotNil applies the NotNil predicate on the "solver_id" field.
+func SolverIDNotNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotNull(FieldSolverID))
+}
+
+// SolverIDEqualFold applies the EqualFold predicate on the "solver_id" field.
+func SolverIDEqualFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEqualFold(FieldSolverID, v))
+}
+
+// SolverIDContainsFold applies the ContainsFold predicate on the "solver_id" field.
+func SolverIDContainsFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContainsFold(FieldSolverID, v))
 }
 
 // DriverEQ applies the EQ predicate on the "driver" field.

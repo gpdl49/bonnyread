@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
@@ -59,6 +60,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/solverclearance"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -84,6 +87,7 @@ const (
 	TypeCustomFormat             = "CustomFormat"
 	TypeCustomFormatCondition    = "CustomFormatCondition"
 	TypeDownload                 = "Download"
+	TypeEgressProxy              = "EgressProxy"
 	TypeEntity                   = "Entity"
 	TypeEpisodeInfo              = "EpisodeInfo"
 	TypeEvent                    = "Event"
@@ -121,6 +125,8 @@ const (
 	TypeSession                  = "Session"
 	TypeSlotDefinition           = "SlotDefinition"
 	TypeSlotProfile              = "SlotProfile"
+	TypeSolver                   = "Solver"
+	TypeSolverClearance          = "SolverClearance"
 	TypeSubject                  = "Subject"
 	TypeTitle                    = "Title"
 	TypeTitleSlot                = "TitleSlot"
@@ -7199,6 +7205,698 @@ func (m *DownloadMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Download edge %s", name)
 }
 
+// EgressProxyMutation represents an operation that mutates the EgressProxy nodes in the graph.
+type EgressProxyMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	name          *string
+	kind          *egressproxy.Kind
+	url           *string
+	username      *string
+	password      *string
+	is_default    *bool
+	version       *int
+	addversion    *int
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*EgressProxy, error)
+	predicates    []predicate.EgressProxy
+}
+
+var _ ent.Mutation = (*EgressProxyMutation)(nil)
+
+// egressproxyOption allows management of the mutation configuration using functional options.
+type egressproxyOption func(*EgressProxyMutation)
+
+// newEgressProxyMutation creates new mutation for the EgressProxy entity.
+func newEgressProxyMutation(c config, op Op, opts ...egressproxyOption) *EgressProxyMutation {
+	m := &EgressProxyMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeEgressProxy,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withEgressProxyID sets the ID field of the mutation.
+func withEgressProxyID(id string) egressproxyOption {
+	return func(m *EgressProxyMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *EgressProxy
+		)
+		m.oldValue = func(ctx context.Context) (*EgressProxy, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().EgressProxy.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withEgressProxy sets the old EgressProxy of the mutation.
+func withEgressProxy(node *EgressProxy) egressproxyOption {
+	return func(m *EgressProxyMutation) {
+		m.oldValue = func(context.Context) (*EgressProxy, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m EgressProxyMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m EgressProxyMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of EgressProxy entities.
+func (m *EgressProxyMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *EgressProxyMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *EgressProxyMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().EgressProxy.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *EgressProxyMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *EgressProxyMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the EgressProxy entity.
+// If the EgressProxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EgressProxyMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *EgressProxyMutation) ResetName() {
+	m.name = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *EgressProxyMutation) SetKind(e egressproxy.Kind) {
+	m.kind = &e
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *EgressProxyMutation) Kind() (r egressproxy.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the EgressProxy entity.
+// If the EgressProxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EgressProxyMutation) OldKind(ctx context.Context) (v egressproxy.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *EgressProxyMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetURL sets the "url" field.
+func (m *EgressProxyMutation) SetURL(s string) {
+	m.url = &s
+}
+
+// URL returns the value of the "url" field in the mutation.
+func (m *EgressProxyMutation) URL() (r string, exists bool) {
+	v := m.url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldURL returns the old "url" field's value of the EgressProxy entity.
+// If the EgressProxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EgressProxyMutation) OldURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldURL: %w", err)
+	}
+	return oldValue.URL, nil
+}
+
+// ResetURL resets all changes to the "url" field.
+func (m *EgressProxyMutation) ResetURL() {
+	m.url = nil
+}
+
+// SetUsername sets the "username" field.
+func (m *EgressProxyMutation) SetUsername(s string) {
+	m.username = &s
+}
+
+// Username returns the value of the "username" field in the mutation.
+func (m *EgressProxyMutation) Username() (r string, exists bool) {
+	v := m.username
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUsername returns the old "username" field's value of the EgressProxy entity.
+// If the EgressProxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EgressProxyMutation) OldUsername(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUsername is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUsername requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUsername: %w", err)
+	}
+	return oldValue.Username, nil
+}
+
+// ResetUsername resets all changes to the "username" field.
+func (m *EgressProxyMutation) ResetUsername() {
+	m.username = nil
+}
+
+// SetPassword sets the "password" field.
+func (m *EgressProxyMutation) SetPassword(s string) {
+	m.password = &s
+}
+
+// Password returns the value of the "password" field in the mutation.
+func (m *EgressProxyMutation) Password() (r string, exists bool) {
+	v := m.password
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPassword returns the old "password" field's value of the EgressProxy entity.
+// If the EgressProxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EgressProxyMutation) OldPassword(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPassword is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPassword requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPassword: %w", err)
+	}
+	return oldValue.Password, nil
+}
+
+// ResetPassword resets all changes to the "password" field.
+func (m *EgressProxyMutation) ResetPassword() {
+	m.password = nil
+}
+
+// SetIsDefault sets the "is_default" field.
+func (m *EgressProxyMutation) SetIsDefault(b bool) {
+	m.is_default = &b
+}
+
+// IsDefault returns the value of the "is_default" field in the mutation.
+func (m *EgressProxyMutation) IsDefault() (r bool, exists bool) {
+	v := m.is_default
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsDefault returns the old "is_default" field's value of the EgressProxy entity.
+// If the EgressProxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EgressProxyMutation) OldIsDefault(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsDefault is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsDefault requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsDefault: %w", err)
+	}
+	return oldValue.IsDefault, nil
+}
+
+// ResetIsDefault resets all changes to the "is_default" field.
+func (m *EgressProxyMutation) ResetIsDefault() {
+	m.is_default = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *EgressProxyMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *EgressProxyMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the EgressProxy entity.
+// If the EgressProxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EgressProxyMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *EgressProxyMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *EgressProxyMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *EgressProxyMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the EgressProxyMutation builder.
+func (m *EgressProxyMutation) Where(ps ...predicate.EgressProxy) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the EgressProxyMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *EgressProxyMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.EgressProxy, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *EgressProxyMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *EgressProxyMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (EgressProxy).
+func (m *EgressProxyMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *EgressProxyMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.name != nil {
+		fields = append(fields, egressproxy.FieldName)
+	}
+	if m.kind != nil {
+		fields = append(fields, egressproxy.FieldKind)
+	}
+	if m.url != nil {
+		fields = append(fields, egressproxy.FieldURL)
+	}
+	if m.username != nil {
+		fields = append(fields, egressproxy.FieldUsername)
+	}
+	if m.password != nil {
+		fields = append(fields, egressproxy.FieldPassword)
+	}
+	if m.is_default != nil {
+		fields = append(fields, egressproxy.FieldIsDefault)
+	}
+	if m.version != nil {
+		fields = append(fields, egressproxy.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *EgressProxyMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case egressproxy.FieldName:
+		return m.Name()
+	case egressproxy.FieldKind:
+		return m.Kind()
+	case egressproxy.FieldURL:
+		return m.URL()
+	case egressproxy.FieldUsername:
+		return m.Username()
+	case egressproxy.FieldPassword:
+		return m.Password()
+	case egressproxy.FieldIsDefault:
+		return m.IsDefault()
+	case egressproxy.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *EgressProxyMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case egressproxy.FieldName:
+		return m.OldName(ctx)
+	case egressproxy.FieldKind:
+		return m.OldKind(ctx)
+	case egressproxy.FieldURL:
+		return m.OldURL(ctx)
+	case egressproxy.FieldUsername:
+		return m.OldUsername(ctx)
+	case egressproxy.FieldPassword:
+		return m.OldPassword(ctx)
+	case egressproxy.FieldIsDefault:
+		return m.OldIsDefault(ctx)
+	case egressproxy.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown EgressProxy field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EgressProxyMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case egressproxy.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case egressproxy.FieldKind:
+		v, ok := value.(egressproxy.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case egressproxy.FieldURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetURL(v)
+		return nil
+	case egressproxy.FieldUsername:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUsername(v)
+		return nil
+	case egressproxy.FieldPassword:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPassword(v)
+		return nil
+	case egressproxy.FieldIsDefault:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsDefault(v)
+		return nil
+	case egressproxy.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown EgressProxy field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *EgressProxyMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, egressproxy.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *EgressProxyMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case egressproxy.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EgressProxyMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case egressproxy.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown EgressProxy numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *EgressProxyMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *EgressProxyMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *EgressProxyMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown EgressProxy nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *EgressProxyMutation) ResetField(name string) error {
+	switch name {
+	case egressproxy.FieldName:
+		m.ResetName()
+		return nil
+	case egressproxy.FieldKind:
+		m.ResetKind()
+		return nil
+	case egressproxy.FieldURL:
+		m.ResetURL()
+		return nil
+	case egressproxy.FieldUsername:
+		m.ResetUsername()
+		return nil
+	case egressproxy.FieldPassword:
+		m.ResetPassword()
+		return nil
+	case egressproxy.FieldIsDefault:
+		m.ResetIsDefault()
+		return nil
+	case egressproxy.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown EgressProxy field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *EgressProxyMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *EgressProxyMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *EgressProxyMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *EgressProxyMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *EgressProxyMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *EgressProxyMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *EgressProxyMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown EgressProxy unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *EgressProxyMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown EgressProxy edge %s", name)
+}
+
 // EntityMutation represents an operation that mutates the Entity nodes in the graph.
 type EntityMutation struct {
 	config
@@ -13295,6 +13993,8 @@ type IndexerMutation struct {
 	typ                       string
 	id                        *string
 	name                      *string
+	proxy_id                  *string
+	solver_id                 *string
 	_driver                   *indexer.Driver
 	base_url                  *string
 	api_key                   *string
@@ -13470,6 +14170,104 @@ func (m *IndexerMutation) OldName(ctx context.Context) (v string, err error) {
 // ResetName resets all changes to the "name" field.
 func (m *IndexerMutation) ResetName() {
 	m.name = nil
+}
+
+// SetProxyID sets the "proxy_id" field.
+func (m *IndexerMutation) SetProxyID(s string) {
+	m.proxy_id = &s
+}
+
+// ProxyID returns the value of the "proxy_id" field in the mutation.
+func (m *IndexerMutation) ProxyID() (r string, exists bool) {
+	v := m.proxy_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProxyID returns the old "proxy_id" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldProxyID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProxyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProxyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProxyID: %w", err)
+	}
+	return oldValue.ProxyID, nil
+}
+
+// ClearProxyID clears the value of the "proxy_id" field.
+func (m *IndexerMutation) ClearProxyID() {
+	m.proxy_id = nil
+	m.clearedFields[indexer.FieldProxyID] = struct{}{}
+}
+
+// ProxyIDCleared returns if the "proxy_id" field was cleared in this mutation.
+func (m *IndexerMutation) ProxyIDCleared() bool {
+	_, ok := m.clearedFields[indexer.FieldProxyID]
+	return ok
+}
+
+// ResetProxyID resets all changes to the "proxy_id" field.
+func (m *IndexerMutation) ResetProxyID() {
+	m.proxy_id = nil
+	delete(m.clearedFields, indexer.FieldProxyID)
+}
+
+// SetSolverID sets the "solver_id" field.
+func (m *IndexerMutation) SetSolverID(s string) {
+	m.solver_id = &s
+}
+
+// SolverID returns the value of the "solver_id" field in the mutation.
+func (m *IndexerMutation) SolverID() (r string, exists bool) {
+	v := m.solver_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSolverID returns the old "solver_id" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldSolverID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSolverID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSolverID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSolverID: %w", err)
+	}
+	return oldValue.SolverID, nil
+}
+
+// ClearSolverID clears the value of the "solver_id" field.
+func (m *IndexerMutation) ClearSolverID() {
+	m.solver_id = nil
+	m.clearedFields[indexer.FieldSolverID] = struct{}{}
+}
+
+// SolverIDCleared returns if the "solver_id" field was cleared in this mutation.
+func (m *IndexerMutation) SolverIDCleared() bool {
+	_, ok := m.clearedFields[indexer.FieldSolverID]
+	return ok
+}
+
+// ResetSolverID resets all changes to the "solver_id" field.
+func (m *IndexerMutation) ResetSolverID() {
+	m.solver_id = nil
+	delete(m.clearedFields, indexer.FieldSolverID)
 }
 
 // SetDriver sets the "driver" field.
@@ -14304,9 +15102,15 @@ func (m *IndexerMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IndexerMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 16)
 	if m.name != nil {
 		fields = append(fields, indexer.FieldName)
+	}
+	if m.proxy_id != nil {
+		fields = append(fields, indexer.FieldProxyID)
+	}
+	if m.solver_id != nil {
+		fields = append(fields, indexer.FieldSolverID)
 	}
 	if m._driver != nil {
 		fields = append(fields, indexer.FieldDriver)
@@ -14357,6 +15161,10 @@ func (m *IndexerMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case indexer.FieldName:
 		return m.Name()
+	case indexer.FieldProxyID:
+		return m.ProxyID()
+	case indexer.FieldSolverID:
+		return m.SolverID()
 	case indexer.FieldDriver:
 		return m.Driver()
 	case indexer.FieldBaseURL:
@@ -14394,6 +15202,10 @@ func (m *IndexerMutation) OldField(ctx context.Context, name string) (ent.Value,
 	switch name {
 	case indexer.FieldName:
 		return m.OldName(ctx)
+	case indexer.FieldProxyID:
+		return m.OldProxyID(ctx)
+	case indexer.FieldSolverID:
+		return m.OldSolverID(ctx)
 	case indexer.FieldDriver:
 		return m.OldDriver(ctx)
 	case indexer.FieldBaseURL:
@@ -14435,6 +15247,20 @@ func (m *IndexerMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetName(v)
+		return nil
+	case indexer.FieldProxyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProxyID(v)
+		return nil
+	case indexer.FieldSolverID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSolverID(v)
 		return nil
 	case indexer.FieldDriver:
 		v, ok := value.(indexer.Driver)
@@ -14595,7 +15421,14 @@ func (m *IndexerMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *IndexerMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(indexer.FieldProxyID) {
+		fields = append(fields, indexer.FieldProxyID)
+	}
+	if m.FieldCleared(indexer.FieldSolverID) {
+		fields = append(fields, indexer.FieldSolverID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -14608,6 +15441,14 @@ func (m *IndexerMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *IndexerMutation) ClearField(name string) error {
+	switch name {
+	case indexer.FieldProxyID:
+		m.ClearProxyID()
+		return nil
+	case indexer.FieldSolverID:
+		m.ClearSolverID()
+		return nil
+	}
 	return fmt.Errorf("unknown Indexer nullable field %s", name)
 }
 
@@ -14617,6 +15458,12 @@ func (m *IndexerMutation) ResetField(name string) error {
 	switch name {
 	case indexer.FieldName:
 		m.ResetName()
+		return nil
+	case indexer.FieldProxyID:
+		m.ResetProxyID()
+		return nil
+	case indexer.FieldSolverID:
+		m.ResetSolverID()
 		return nil
 	case indexer.FieldDriver:
 		m.ResetDriver()
@@ -26227,6 +27074,7 @@ type NotificationTargetMutation struct {
 	typ                  string
 	id                   *string
 	name                 *string
+	proxy_id             *string
 	impl                 *notificationtarget.Impl
 	owner_user_id        *string
 	enabled              *bool
@@ -26395,6 +27243,55 @@ func (m *NotificationTargetMutation) OldName(ctx context.Context) (v string, err
 // ResetName resets all changes to the "name" field.
 func (m *NotificationTargetMutation) ResetName() {
 	m.name = nil
+}
+
+// SetProxyID sets the "proxy_id" field.
+func (m *NotificationTargetMutation) SetProxyID(s string) {
+	m.proxy_id = &s
+}
+
+// ProxyID returns the value of the "proxy_id" field in the mutation.
+func (m *NotificationTargetMutation) ProxyID() (r string, exists bool) {
+	v := m.proxy_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProxyID returns the old "proxy_id" field's value of the NotificationTarget entity.
+// If the NotificationTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationTargetMutation) OldProxyID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProxyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProxyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProxyID: %w", err)
+	}
+	return oldValue.ProxyID, nil
+}
+
+// ClearProxyID clears the value of the "proxy_id" field.
+func (m *NotificationTargetMutation) ClearProxyID() {
+	m.proxy_id = nil
+	m.clearedFields[notificationtarget.FieldProxyID] = struct{}{}
+}
+
+// ProxyIDCleared returns if the "proxy_id" field was cleared in this mutation.
+func (m *NotificationTargetMutation) ProxyIDCleared() bool {
+	_, ok := m.clearedFields[notificationtarget.FieldProxyID]
+	return ok
+}
+
+// ResetProxyID resets all changes to the "proxy_id" field.
+func (m *NotificationTargetMutation) ResetProxyID() {
+	m.proxy_id = nil
+	delete(m.clearedFields, notificationtarget.FieldProxyID)
 }
 
 // SetImpl sets the "impl" field.
@@ -27110,9 +28007,12 @@ func (m *NotificationTargetMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *NotificationTargetMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 15)
 	if m.name != nil {
 		fields = append(fields, notificationtarget.FieldName)
+	}
+	if m.proxy_id != nil {
+		fields = append(fields, notificationtarget.FieldProxyID)
 	}
 	if m.impl != nil {
 		fields = append(fields, notificationtarget.FieldImpl)
@@ -27163,6 +28063,8 @@ func (m *NotificationTargetMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case notificationtarget.FieldName:
 		return m.Name()
+	case notificationtarget.FieldProxyID:
+		return m.ProxyID()
 	case notificationtarget.FieldImpl:
 		return m.Impl()
 	case notificationtarget.FieldOwnerUserID:
@@ -27200,6 +28102,8 @@ func (m *NotificationTargetMutation) OldField(ctx context.Context, name string) 
 	switch name {
 	case notificationtarget.FieldName:
 		return m.OldName(ctx)
+	case notificationtarget.FieldProxyID:
+		return m.OldProxyID(ctx)
 	case notificationtarget.FieldImpl:
 		return m.OldImpl(ctx)
 	case notificationtarget.FieldOwnerUserID:
@@ -27241,6 +28145,13 @@ func (m *NotificationTargetMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetName(v)
+		return nil
+	case notificationtarget.FieldProxyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProxyID(v)
 		return nil
 	case notificationtarget.FieldImpl:
 		v, ok := value.(notificationtarget.Impl)
@@ -27402,6 +28313,9 @@ func (m *NotificationTargetMutation) AddField(name string, value ent.Value) erro
 // mutation.
 func (m *NotificationTargetMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(notificationtarget.FieldProxyID) {
+		fields = append(fields, notificationtarget.FieldProxyID)
+	}
 	if m.FieldCleared(notificationtarget.FieldDisabledUntil) {
 		fields = append(fields, notificationtarget.FieldDisabledUntil)
 	}
@@ -27419,6 +28333,9 @@ func (m *NotificationTargetMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *NotificationTargetMutation) ClearField(name string) error {
 	switch name {
+	case notificationtarget.FieldProxyID:
+		m.ClearProxyID()
+		return nil
 	case notificationtarget.FieldDisabledUntil:
 		m.ClearDisabledUntil()
 		return nil
@@ -27432,6 +28349,9 @@ func (m *NotificationTargetMutation) ResetField(name string) error {
 	switch name {
 	case notificationtarget.FieldName:
 		m.ResetName()
+		return nil
+	case notificationtarget.FieldProxyID:
+		m.ResetProxyID()
 		return nil
 	case notificationtarget.FieldImpl:
 		m.ResetImpl()
@@ -36067,6 +36987,1578 @@ func (m *SlotProfileMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown SlotProfile edge %s", name)
+}
+
+// SolverMutation represents an operation that mutates the Solver nodes in the graph.
+type SolverMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *string
+	name               *string
+	kind               *solver.Kind
+	url                *string
+	max_sessions       *int
+	addmax_sessions    *int
+	timeout_seconds    *int
+	addtimeout_seconds *int
+	version            *int
+	addversion         *int
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*Solver, error)
+	predicates         []predicate.Solver
+}
+
+var _ ent.Mutation = (*SolverMutation)(nil)
+
+// solverOption allows management of the mutation configuration using functional options.
+type solverOption func(*SolverMutation)
+
+// newSolverMutation creates new mutation for the Solver entity.
+func newSolverMutation(c config, op Op, opts ...solverOption) *SolverMutation {
+	m := &SolverMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSolver,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSolverID sets the ID field of the mutation.
+func withSolverID(id string) solverOption {
+	return func(m *SolverMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Solver
+		)
+		m.oldValue = func(ctx context.Context) (*Solver, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Solver.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSolver sets the old Solver of the mutation.
+func withSolver(node *Solver) solverOption {
+	return func(m *SolverMutation) {
+		m.oldValue = func(context.Context) (*Solver, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SolverMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SolverMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Solver entities.
+func (m *SolverMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SolverMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SolverMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Solver.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *SolverMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *SolverMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the Solver entity.
+// If the Solver object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *SolverMutation) ResetName() {
+	m.name = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *SolverMutation) SetKind(s solver.Kind) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *SolverMutation) Kind() (r solver.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the Solver entity.
+// If the Solver object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverMutation) OldKind(ctx context.Context) (v solver.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *SolverMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetURL sets the "url" field.
+func (m *SolverMutation) SetURL(s string) {
+	m.url = &s
+}
+
+// URL returns the value of the "url" field in the mutation.
+func (m *SolverMutation) URL() (r string, exists bool) {
+	v := m.url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldURL returns the old "url" field's value of the Solver entity.
+// If the Solver object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverMutation) OldURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldURL: %w", err)
+	}
+	return oldValue.URL, nil
+}
+
+// ResetURL resets all changes to the "url" field.
+func (m *SolverMutation) ResetURL() {
+	m.url = nil
+}
+
+// SetMaxSessions sets the "max_sessions" field.
+func (m *SolverMutation) SetMaxSessions(i int) {
+	m.max_sessions = &i
+	m.addmax_sessions = nil
+}
+
+// MaxSessions returns the value of the "max_sessions" field in the mutation.
+func (m *SolverMutation) MaxSessions() (r int, exists bool) {
+	v := m.max_sessions
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxSessions returns the old "max_sessions" field's value of the Solver entity.
+// If the Solver object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverMutation) OldMaxSessions(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxSessions is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxSessions requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxSessions: %w", err)
+	}
+	return oldValue.MaxSessions, nil
+}
+
+// AddMaxSessions adds i to the "max_sessions" field.
+func (m *SolverMutation) AddMaxSessions(i int) {
+	if m.addmax_sessions != nil {
+		*m.addmax_sessions += i
+	} else {
+		m.addmax_sessions = &i
+	}
+}
+
+// AddedMaxSessions returns the value that was added to the "max_sessions" field in this mutation.
+func (m *SolverMutation) AddedMaxSessions() (r int, exists bool) {
+	v := m.addmax_sessions
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxSessions resets all changes to the "max_sessions" field.
+func (m *SolverMutation) ResetMaxSessions() {
+	m.max_sessions = nil
+	m.addmax_sessions = nil
+}
+
+// SetTimeoutSeconds sets the "timeout_seconds" field.
+func (m *SolverMutation) SetTimeoutSeconds(i int) {
+	m.timeout_seconds = &i
+	m.addtimeout_seconds = nil
+}
+
+// TimeoutSeconds returns the value of the "timeout_seconds" field in the mutation.
+func (m *SolverMutation) TimeoutSeconds() (r int, exists bool) {
+	v := m.timeout_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTimeoutSeconds returns the old "timeout_seconds" field's value of the Solver entity.
+// If the Solver object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverMutation) OldTimeoutSeconds(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTimeoutSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTimeoutSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTimeoutSeconds: %w", err)
+	}
+	return oldValue.TimeoutSeconds, nil
+}
+
+// AddTimeoutSeconds adds i to the "timeout_seconds" field.
+func (m *SolverMutation) AddTimeoutSeconds(i int) {
+	if m.addtimeout_seconds != nil {
+		*m.addtimeout_seconds += i
+	} else {
+		m.addtimeout_seconds = &i
+	}
+}
+
+// AddedTimeoutSeconds returns the value that was added to the "timeout_seconds" field in this mutation.
+func (m *SolverMutation) AddedTimeoutSeconds() (r int, exists bool) {
+	v := m.addtimeout_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTimeoutSeconds resets all changes to the "timeout_seconds" field.
+func (m *SolverMutation) ResetTimeoutSeconds() {
+	m.timeout_seconds = nil
+	m.addtimeout_seconds = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *SolverMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *SolverMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the Solver entity.
+// If the Solver object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *SolverMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *SolverMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *SolverMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the SolverMutation builder.
+func (m *SolverMutation) Where(ps ...predicate.Solver) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SolverMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SolverMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Solver, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SolverMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SolverMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Solver).
+func (m *SolverMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SolverMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.name != nil {
+		fields = append(fields, solver.FieldName)
+	}
+	if m.kind != nil {
+		fields = append(fields, solver.FieldKind)
+	}
+	if m.url != nil {
+		fields = append(fields, solver.FieldURL)
+	}
+	if m.max_sessions != nil {
+		fields = append(fields, solver.FieldMaxSessions)
+	}
+	if m.timeout_seconds != nil {
+		fields = append(fields, solver.FieldTimeoutSeconds)
+	}
+	if m.version != nil {
+		fields = append(fields, solver.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SolverMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case solver.FieldName:
+		return m.Name()
+	case solver.FieldKind:
+		return m.Kind()
+	case solver.FieldURL:
+		return m.URL()
+	case solver.FieldMaxSessions:
+		return m.MaxSessions()
+	case solver.FieldTimeoutSeconds:
+		return m.TimeoutSeconds()
+	case solver.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SolverMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case solver.FieldName:
+		return m.OldName(ctx)
+	case solver.FieldKind:
+		return m.OldKind(ctx)
+	case solver.FieldURL:
+		return m.OldURL(ctx)
+	case solver.FieldMaxSessions:
+		return m.OldMaxSessions(ctx)
+	case solver.FieldTimeoutSeconds:
+		return m.OldTimeoutSeconds(ctx)
+	case solver.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown Solver field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SolverMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case solver.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case solver.FieldKind:
+		v, ok := value.(solver.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case solver.FieldURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetURL(v)
+		return nil
+	case solver.FieldMaxSessions:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxSessions(v)
+		return nil
+	case solver.FieldTimeoutSeconds:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTimeoutSeconds(v)
+		return nil
+	case solver.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Solver field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SolverMutation) AddedFields() []string {
+	var fields []string
+	if m.addmax_sessions != nil {
+		fields = append(fields, solver.FieldMaxSessions)
+	}
+	if m.addtimeout_seconds != nil {
+		fields = append(fields, solver.FieldTimeoutSeconds)
+	}
+	if m.addversion != nil {
+		fields = append(fields, solver.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SolverMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case solver.FieldMaxSessions:
+		return m.AddedMaxSessions()
+	case solver.FieldTimeoutSeconds:
+		return m.AddedTimeoutSeconds()
+	case solver.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SolverMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case solver.FieldMaxSessions:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxSessions(v)
+		return nil
+	case solver.FieldTimeoutSeconds:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTimeoutSeconds(v)
+		return nil
+	case solver.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Solver numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SolverMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SolverMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SolverMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Solver nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SolverMutation) ResetField(name string) error {
+	switch name {
+	case solver.FieldName:
+		m.ResetName()
+		return nil
+	case solver.FieldKind:
+		m.ResetKind()
+		return nil
+	case solver.FieldURL:
+		m.ResetURL()
+		return nil
+	case solver.FieldMaxSessions:
+		m.ResetMaxSessions()
+		return nil
+	case solver.FieldTimeoutSeconds:
+		m.ResetTimeoutSeconds()
+		return nil
+	case solver.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown Solver field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SolverMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SolverMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SolverMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SolverMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SolverMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SolverMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SolverMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown Solver unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SolverMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown Solver edge %s", name)
+}
+
+// SolverClearanceMutation represents an operation that mutates the SolverClearance nodes in the graph.
+type SolverClearanceMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int
+	origin           *string
+	egress           *string
+	cookie           *string
+	user_agent       *string
+	expires_at_ms    *int64
+	addexpires_at_ms *int64
+	revision         *string
+	lock_holder      *string
+	lock_solver_id   *string
+	lock_until_ms    *int64
+	addlock_until_ms *int64
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*SolverClearance, error)
+	predicates       []predicate.SolverClearance
+}
+
+var _ ent.Mutation = (*SolverClearanceMutation)(nil)
+
+// solverclearanceOption allows management of the mutation configuration using functional options.
+type solverclearanceOption func(*SolverClearanceMutation)
+
+// newSolverClearanceMutation creates new mutation for the SolverClearance entity.
+func newSolverClearanceMutation(c config, op Op, opts ...solverclearanceOption) *SolverClearanceMutation {
+	m := &SolverClearanceMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSolverClearance,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSolverClearanceID sets the ID field of the mutation.
+func withSolverClearanceID(id int) solverclearanceOption {
+	return func(m *SolverClearanceMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SolverClearance
+		)
+		m.oldValue = func(ctx context.Context) (*SolverClearance, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SolverClearance.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSolverClearance sets the old SolverClearance of the mutation.
+func withSolverClearance(node *SolverClearance) solverclearanceOption {
+	return func(m *SolverClearanceMutation) {
+		m.oldValue = func(context.Context) (*SolverClearance, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SolverClearanceMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SolverClearanceMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SolverClearanceMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SolverClearanceMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SolverClearance.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOrigin sets the "origin" field.
+func (m *SolverClearanceMutation) SetOrigin(s string) {
+	m.origin = &s
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *SolverClearanceMutation) Origin() (r string, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldOrigin(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *SolverClearanceMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetEgress sets the "egress" field.
+func (m *SolverClearanceMutation) SetEgress(s string) {
+	m.egress = &s
+}
+
+// Egress returns the value of the "egress" field in the mutation.
+func (m *SolverClearanceMutation) Egress() (r string, exists bool) {
+	v := m.egress
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEgress returns the old "egress" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldEgress(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEgress is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEgress requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEgress: %w", err)
+	}
+	return oldValue.Egress, nil
+}
+
+// ResetEgress resets all changes to the "egress" field.
+func (m *SolverClearanceMutation) ResetEgress() {
+	m.egress = nil
+}
+
+// SetCookie sets the "cookie" field.
+func (m *SolverClearanceMutation) SetCookie(s string) {
+	m.cookie = &s
+}
+
+// Cookie returns the value of the "cookie" field in the mutation.
+func (m *SolverClearanceMutation) Cookie() (r string, exists bool) {
+	v := m.cookie
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCookie returns the old "cookie" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldCookie(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCookie is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCookie requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCookie: %w", err)
+	}
+	return oldValue.Cookie, nil
+}
+
+// ResetCookie resets all changes to the "cookie" field.
+func (m *SolverClearanceMutation) ResetCookie() {
+	m.cookie = nil
+}
+
+// SetUserAgent sets the "user_agent" field.
+func (m *SolverClearanceMutation) SetUserAgent(s string) {
+	m.user_agent = &s
+}
+
+// UserAgent returns the value of the "user_agent" field in the mutation.
+func (m *SolverClearanceMutation) UserAgent() (r string, exists bool) {
+	v := m.user_agent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserAgent returns the old "user_agent" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldUserAgent(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserAgent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserAgent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserAgent: %w", err)
+	}
+	return oldValue.UserAgent, nil
+}
+
+// ResetUserAgent resets all changes to the "user_agent" field.
+func (m *SolverClearanceMutation) ResetUserAgent() {
+	m.user_agent = nil
+}
+
+// SetExpiresAtMs sets the "expires_at_ms" field.
+func (m *SolverClearanceMutation) SetExpiresAtMs(i int64) {
+	m.expires_at_ms = &i
+	m.addexpires_at_ms = nil
+}
+
+// ExpiresAtMs returns the value of the "expires_at_ms" field in the mutation.
+func (m *SolverClearanceMutation) ExpiresAtMs() (r int64, exists bool) {
+	v := m.expires_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAtMs returns the old "expires_at_ms" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldExpiresAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAtMs: %w", err)
+	}
+	return oldValue.ExpiresAtMs, nil
+}
+
+// AddExpiresAtMs adds i to the "expires_at_ms" field.
+func (m *SolverClearanceMutation) AddExpiresAtMs(i int64) {
+	if m.addexpires_at_ms != nil {
+		*m.addexpires_at_ms += i
+	} else {
+		m.addexpires_at_ms = &i
+	}
+}
+
+// AddedExpiresAtMs returns the value that was added to the "expires_at_ms" field in this mutation.
+func (m *SolverClearanceMutation) AddedExpiresAtMs() (r int64, exists bool) {
+	v := m.addexpires_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExpiresAtMs resets all changes to the "expires_at_ms" field.
+func (m *SolverClearanceMutation) ResetExpiresAtMs() {
+	m.expires_at_ms = nil
+	m.addexpires_at_ms = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *SolverClearanceMutation) SetRevision(s string) {
+	m.revision = &s
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *SolverClearanceMutation) Revision() (r string, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldRevision(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *SolverClearanceMutation) ResetRevision() {
+	m.revision = nil
+}
+
+// SetLockHolder sets the "lock_holder" field.
+func (m *SolverClearanceMutation) SetLockHolder(s string) {
+	m.lock_holder = &s
+}
+
+// LockHolder returns the value of the "lock_holder" field in the mutation.
+func (m *SolverClearanceMutation) LockHolder() (r string, exists bool) {
+	v := m.lock_holder
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLockHolder returns the old "lock_holder" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldLockHolder(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLockHolder is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLockHolder requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLockHolder: %w", err)
+	}
+	return oldValue.LockHolder, nil
+}
+
+// ClearLockHolder clears the value of the "lock_holder" field.
+func (m *SolverClearanceMutation) ClearLockHolder() {
+	m.lock_holder = nil
+	m.clearedFields[solverclearance.FieldLockHolder] = struct{}{}
+}
+
+// LockHolderCleared returns if the "lock_holder" field was cleared in this mutation.
+func (m *SolverClearanceMutation) LockHolderCleared() bool {
+	_, ok := m.clearedFields[solverclearance.FieldLockHolder]
+	return ok
+}
+
+// ResetLockHolder resets all changes to the "lock_holder" field.
+func (m *SolverClearanceMutation) ResetLockHolder() {
+	m.lock_holder = nil
+	delete(m.clearedFields, solverclearance.FieldLockHolder)
+}
+
+// SetLockSolverID sets the "lock_solver_id" field.
+func (m *SolverClearanceMutation) SetLockSolverID(s string) {
+	m.lock_solver_id = &s
+}
+
+// LockSolverID returns the value of the "lock_solver_id" field in the mutation.
+func (m *SolverClearanceMutation) LockSolverID() (r string, exists bool) {
+	v := m.lock_solver_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLockSolverID returns the old "lock_solver_id" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldLockSolverID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLockSolverID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLockSolverID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLockSolverID: %w", err)
+	}
+	return oldValue.LockSolverID, nil
+}
+
+// ClearLockSolverID clears the value of the "lock_solver_id" field.
+func (m *SolverClearanceMutation) ClearLockSolverID() {
+	m.lock_solver_id = nil
+	m.clearedFields[solverclearance.FieldLockSolverID] = struct{}{}
+}
+
+// LockSolverIDCleared returns if the "lock_solver_id" field was cleared in this mutation.
+func (m *SolverClearanceMutation) LockSolverIDCleared() bool {
+	_, ok := m.clearedFields[solverclearance.FieldLockSolverID]
+	return ok
+}
+
+// ResetLockSolverID resets all changes to the "lock_solver_id" field.
+func (m *SolverClearanceMutation) ResetLockSolverID() {
+	m.lock_solver_id = nil
+	delete(m.clearedFields, solverclearance.FieldLockSolverID)
+}
+
+// SetLockUntilMs sets the "lock_until_ms" field.
+func (m *SolverClearanceMutation) SetLockUntilMs(i int64) {
+	m.lock_until_ms = &i
+	m.addlock_until_ms = nil
+}
+
+// LockUntilMs returns the value of the "lock_until_ms" field in the mutation.
+func (m *SolverClearanceMutation) LockUntilMs() (r int64, exists bool) {
+	v := m.lock_until_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLockUntilMs returns the old "lock_until_ms" field's value of the SolverClearance entity.
+// If the SolverClearance object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SolverClearanceMutation) OldLockUntilMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLockUntilMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLockUntilMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLockUntilMs: %w", err)
+	}
+	return oldValue.LockUntilMs, nil
+}
+
+// AddLockUntilMs adds i to the "lock_until_ms" field.
+func (m *SolverClearanceMutation) AddLockUntilMs(i int64) {
+	if m.addlock_until_ms != nil {
+		*m.addlock_until_ms += i
+	} else {
+		m.addlock_until_ms = &i
+	}
+}
+
+// AddedLockUntilMs returns the value that was added to the "lock_until_ms" field in this mutation.
+func (m *SolverClearanceMutation) AddedLockUntilMs() (r int64, exists bool) {
+	v := m.addlock_until_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLockUntilMs resets all changes to the "lock_until_ms" field.
+func (m *SolverClearanceMutation) ResetLockUntilMs() {
+	m.lock_until_ms = nil
+	m.addlock_until_ms = nil
+}
+
+// Where appends a list predicates to the SolverClearanceMutation builder.
+func (m *SolverClearanceMutation) Where(ps ...predicate.SolverClearance) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SolverClearanceMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SolverClearanceMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SolverClearance, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SolverClearanceMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SolverClearanceMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SolverClearance).
+func (m *SolverClearanceMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SolverClearanceMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.origin != nil {
+		fields = append(fields, solverclearance.FieldOrigin)
+	}
+	if m.egress != nil {
+		fields = append(fields, solverclearance.FieldEgress)
+	}
+	if m.cookie != nil {
+		fields = append(fields, solverclearance.FieldCookie)
+	}
+	if m.user_agent != nil {
+		fields = append(fields, solverclearance.FieldUserAgent)
+	}
+	if m.expires_at_ms != nil {
+		fields = append(fields, solverclearance.FieldExpiresAtMs)
+	}
+	if m.revision != nil {
+		fields = append(fields, solverclearance.FieldRevision)
+	}
+	if m.lock_holder != nil {
+		fields = append(fields, solverclearance.FieldLockHolder)
+	}
+	if m.lock_solver_id != nil {
+		fields = append(fields, solverclearance.FieldLockSolverID)
+	}
+	if m.lock_until_ms != nil {
+		fields = append(fields, solverclearance.FieldLockUntilMs)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SolverClearanceMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case solverclearance.FieldOrigin:
+		return m.Origin()
+	case solverclearance.FieldEgress:
+		return m.Egress()
+	case solverclearance.FieldCookie:
+		return m.Cookie()
+	case solverclearance.FieldUserAgent:
+		return m.UserAgent()
+	case solverclearance.FieldExpiresAtMs:
+		return m.ExpiresAtMs()
+	case solverclearance.FieldRevision:
+		return m.Revision()
+	case solverclearance.FieldLockHolder:
+		return m.LockHolder()
+	case solverclearance.FieldLockSolverID:
+		return m.LockSolverID()
+	case solverclearance.FieldLockUntilMs:
+		return m.LockUntilMs()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SolverClearanceMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case solverclearance.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case solverclearance.FieldEgress:
+		return m.OldEgress(ctx)
+	case solverclearance.FieldCookie:
+		return m.OldCookie(ctx)
+	case solverclearance.FieldUserAgent:
+		return m.OldUserAgent(ctx)
+	case solverclearance.FieldExpiresAtMs:
+		return m.OldExpiresAtMs(ctx)
+	case solverclearance.FieldRevision:
+		return m.OldRevision(ctx)
+	case solverclearance.FieldLockHolder:
+		return m.OldLockHolder(ctx)
+	case solverclearance.FieldLockSolverID:
+		return m.OldLockSolverID(ctx)
+	case solverclearance.FieldLockUntilMs:
+		return m.OldLockUntilMs(ctx)
+	}
+	return nil, fmt.Errorf("unknown SolverClearance field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SolverClearanceMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case solverclearance.FieldOrigin:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case solverclearance.FieldEgress:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEgress(v)
+		return nil
+	case solverclearance.FieldCookie:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCookie(v)
+		return nil
+	case solverclearance.FieldUserAgent:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserAgent(v)
+		return nil
+	case solverclearance.FieldExpiresAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAtMs(v)
+		return nil
+	case solverclearance.FieldRevision:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case solverclearance.FieldLockHolder:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLockHolder(v)
+		return nil
+	case solverclearance.FieldLockSolverID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLockSolverID(v)
+		return nil
+	case solverclearance.FieldLockUntilMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLockUntilMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SolverClearance field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SolverClearanceMutation) AddedFields() []string {
+	var fields []string
+	if m.addexpires_at_ms != nil {
+		fields = append(fields, solverclearance.FieldExpiresAtMs)
+	}
+	if m.addlock_until_ms != nil {
+		fields = append(fields, solverclearance.FieldLockUntilMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SolverClearanceMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case solverclearance.FieldExpiresAtMs:
+		return m.AddedExpiresAtMs()
+	case solverclearance.FieldLockUntilMs:
+		return m.AddedLockUntilMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SolverClearanceMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case solverclearance.FieldExpiresAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExpiresAtMs(v)
+		return nil
+	case solverclearance.FieldLockUntilMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLockUntilMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SolverClearance numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SolverClearanceMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(solverclearance.FieldLockHolder) {
+		fields = append(fields, solverclearance.FieldLockHolder)
+	}
+	if m.FieldCleared(solverclearance.FieldLockSolverID) {
+		fields = append(fields, solverclearance.FieldLockSolverID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SolverClearanceMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SolverClearanceMutation) ClearField(name string) error {
+	switch name {
+	case solverclearance.FieldLockHolder:
+		m.ClearLockHolder()
+		return nil
+	case solverclearance.FieldLockSolverID:
+		m.ClearLockSolverID()
+		return nil
+	}
+	return fmt.Errorf("unknown SolverClearance nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SolverClearanceMutation) ResetField(name string) error {
+	switch name {
+	case solverclearance.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case solverclearance.FieldEgress:
+		m.ResetEgress()
+		return nil
+	case solverclearance.FieldCookie:
+		m.ResetCookie()
+		return nil
+	case solverclearance.FieldUserAgent:
+		m.ResetUserAgent()
+		return nil
+	case solverclearance.FieldExpiresAtMs:
+		m.ResetExpiresAtMs()
+		return nil
+	case solverclearance.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case solverclearance.FieldLockHolder:
+		m.ResetLockHolder()
+		return nil
+	case solverclearance.FieldLockSolverID:
+		m.ResetLockSolverID()
+		return nil
+	case solverclearance.FieldLockUntilMs:
+		m.ResetLockUntilMs()
+		return nil
+	}
+	return fmt.Errorf("unknown SolverClearance field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SolverClearanceMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SolverClearanceMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SolverClearanceMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SolverClearanceMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SolverClearanceMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SolverClearanceMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SolverClearanceMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SolverClearance unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SolverClearanceMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SolverClearance edge %s", name)
 }
 
 // SubjectMutation represents an operation that mutates the Subject nodes in the graph.

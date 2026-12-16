@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -29,9 +30,10 @@ type Movie struct {
 }
 
 type Client struct {
-	base *url.URL
-	key  string
-	http *http.Client
+	base     *url.URL
+	key      string
+	http     *httpx.Client
+	metadata *httpx.Client
 }
 
 func New(origin, key string) (*Client, error) {
@@ -40,12 +42,24 @@ func New(origin, key string) (*Client, error) {
 		return nil, errors.New("invalid fixture indexer origin or credential")
 	}
 	base.Path = "/" + strings.Trim(base.Path, "/")
-	return &Client{
-		base: base, key: key,
-		http: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		}},
-	}, nil
+	policy := httpx.Policy{Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured,
+		Timeout: 10 * time.Second, MaxResponseBytes: maxDocument, DisableRetries: true, EnvironmentProxy: true,
+		UserAgent: "Go-http-client/1.1"}
+	indexer, err := httpx.New(policy)
+	if err != nil {
+		return nil, err
+	}
+	policy.Purpose = "metadata"
+	metadata, err := httpx.New(policy)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{base: base, key: key, http: indexer, metadata: metadata}, nil
+}
+
+func (client *Client) CloseIdleConnections() {
+	client.http.CloseIdleConnections()
+	client.metadata.CloseIdleConnections()
 }
 
 func (client *Client) Metadata(ctx context.Context, metadataID string) (Movie, error) {
@@ -61,13 +75,18 @@ func (client *Client) Metadata(ctx context.Context, metadataID string) (Movie, e
 
 // CatalogMovie returns the single movie exposed by the configured fixture catalog.
 func (client *Client) CatalogMovie(ctx context.Context) (Movie, error) {
-	data, err := client.get(ctx, client.base.JoinPath("metadata", "movie"))
+	data, err := client.get(ctx, client.metadata, client.base.JoinPath("metadata", "movie"))
 	if err != nil {
 		return Movie{}, err
 	}
 	var movie Movie
 	if err := json.Unmarshal(data, &movie); err != nil || movie.ID == "" || movie.Title == "" || movie.Year < 1880 || movie.Year > 2100 {
 		return Movie{}, errors.New("invalid fixture metadata")
+	}
+	redact := httpx.Redactor(client.key)
+	movie.ID, movie.Title = redact(movie.ID), redact(movie.Title)
+	for i, id := range movie.ExternalIDs {
+		movie.ExternalIDs[i] = redact(id)
 	}
 	return movie, nil
 }
@@ -80,7 +99,7 @@ var ErrNotFound = errors.New("fixture metadata ID not found")
 func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error) {
 	path := client.base.JoinPath("api")
 	path.RawQuery = url.Values{"t": {"movie"}, "q": {movie.Title}, "year": {strconv.Itoa(movie.Year)}, "apikey": {client.key}}.Encode()
-	data, err := client.get(ctx, path)
+	data, err := client.get(ctx, client.http, path)
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +119,7 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error
 	}
 	releases := make([]Release, 0, len(feed.Items))
 	ids := make(map[string]bool, len(feed.Items))
+	redact := httpx.Redactor(client.key)
 	for _, item := range feed.Items {
 		if item.ID == "" || item.Title == "" || ids[item.ID] {
 			return nil, errors.New("invalid fixture release identity")
@@ -109,12 +129,18 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error
 		if link == "" {
 			link = item.Link
 		}
-		release := Release{Protocol: model.ProtocolUsenet, GUID: item.ID, Key: item.ID, Title: item.Title}
+		release := Release{Protocol: model.ProtocolUsenet, GUID: redact(item.ID), Key: redact(item.ID), Title: redact(item.Title)}
 		if nzb, err := client.nzbURL(link); err == nil {
 			q := nzb.Query()
-			q.Del("apikey")
+			for name := range q {
+				if strings.EqualFold(name, "apikey") {
+					q.Del(name)
+				}
+			}
 			nzb.RawQuery = q.Encode()
-			release.Download = nzb.String()
+			if address := nzb.String(); redact(address) == address {
+				release.Download = address
+			}
 		}
 		releases = append(releases, release)
 	}
@@ -140,7 +166,7 @@ func (client *Client) Fetch(ctx context.Context, raw string) ([]byte, error) {
 	query := path.Query()
 	query.Set("apikey", client.key)
 	path.RawQuery = query.Encode()
-	data, err := client.get(ctx, path)
+	data, err := client.get(ctx, client.http, path)
 	if err != nil {
 		return nil, err
 	}
@@ -168,12 +194,12 @@ func validateNZB(data []byte) error {
 	return nil
 }
 
-func (client *Client) get(ctx context.Context, path *url.URL) ([]byte, error) {
+func (client *Client) get(ctx context.Context, outbound *httpx.Client, path *url.URL) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, path.String(), nil)
 	if err != nil {
 		return nil, errors.New("invalid fixture HTTP request")
 	}
-	response, err := client.http.Do(request)
+	response, err := outbound.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -184,8 +210,8 @@ func (client *Client) get(ctx context.Context, path *url.URL) ([]byte, error) {
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fixture provider HTTP status %d", response.StatusCode)
 	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxDocument+1))
-	if err != nil || len(data) > maxDocument {
+	data, err := io.ReadAll(response.Body)
+	if err != nil {
 		return nil, errors.New("could not read bounded fixture response")
 	}
 	return data, nil

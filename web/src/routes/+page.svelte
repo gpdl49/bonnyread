@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
+  import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
@@ -415,6 +416,7 @@
 
           {#if can(security.principal, 'indexer:read')}<Indexers principal={security.principal} />{/if}
           {#if can(security.principal, 'notification:read')}<Notifications principal={security.principal} />{/if}
+          {#if can(security.principal, 'settings:read')}<OutboundSettings principal={security.principal} />{/if}
           <section id="settings-preview" class="panel" aria-labelledby="settings-preview-title">
             <header class="panel-head">
               <h2 id="settings-preview-title">Settings preview</h2>

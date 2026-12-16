@@ -16,6 +16,10 @@ const (
 	FieldID = "id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
+	// FieldProxyID holds the string denoting the proxy_id field in the database.
+	FieldProxyID = "proxy_id"
+	// FieldSolverID holds the string denoting the solver_id field in the database.
+	FieldSolverID = "solver_id"
 	// FieldDriver holds the string denoting the driver field in the database.
 	FieldDriver = "driver"
 	// FieldBaseURL holds the string denoting the base_url field in the database.
@@ -95,6 +99,8 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldName,
+	FieldProxyID,
+	FieldSolverID,
 	FieldDriver,
 	FieldBaseURL,
 	FieldAPIKey,
@@ -183,6 +189,16 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByName orders the results by the name field.
 func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
+}
+
+// ByProxyID orders the results by the proxy_id field.
+func ByProxyID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProxyID, opts...).ToFunc()
+}
+
+// BySolverID orders the results by the solver_id field.
+func BySolverID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSolverID, opts...).ToFunc()
 }
 
 // ByDriver orders the results by the driver field.

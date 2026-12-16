@@ -1140,6 +1140,236 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /api/v1/settings/proxies:
+    get:
+      operationId: listOutboundProxies
+      summary: List outbound proxy settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Configured outbound proxy settings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/OutboundProxy'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createOutboundProxy
+      summary: Add an outbound proxy
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundProxyCreate'}
+      responses:
+        '201':
+          description: Settings created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundProxy'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    patch:
+      operationId: updateOutboundProxy
+      summary: Update an outbound proxy
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/OutboundProxyUpdate'}
+      responses:
+        '200':
+          description: Updated settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundProxy'}
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteOutboundProxy
+      summary: Delete an unassigned outbound proxy
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Settings deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/indexers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getIndexerOutboundAssignment
+      summary: Read the outbound assignment for a indexer connection
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: Current outbound assignment and settings version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundIndexerAssignment'}
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateIndexerOutboundAssignment
+      summary: Update the outbound assignment for a indexer connection
+      x-permission: indexer:update
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: The settings version from the current assignment, as a quoted integer.
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/OutboundIndexerAssignmentUpdate'}
+      responses:
+        '200':
+          description: Updated outbound assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundIndexerAssignment'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/proxies/notification-targets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getNotificationOutboundAssignment
+      summary: Read the outbound assignment for a notification connection
+      x-permission: notification:read
+      responses:
+        '200':
+          description: Current outbound assignment and settings version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundNotificationAssignment'}
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateNotificationOutboundAssignment
+      summary: Update the outbound assignment for a notification connection
+      x-permission: notification:update
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: The settings version from the current assignment, as a quoted integer.
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/OutboundNotificationAssignmentUpdate'}
+      responses:
+        '200':
+          description: Updated outbound assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundNotificationAssignment'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/solvers:
+    get:
+      operationId: listOutboundSolvers
+      summary: List outbound solver settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Configured outbound solver settings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/OutboundSolver'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createOutboundSolver
+      summary: Add an outbound solver
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundSolverCreate'}
+      responses:
+        '201':
+          description: Settings created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundSolver'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/solvers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    patch:
+      operationId: updateOutboundSolver
+      summary: Update an outbound solver
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/OutboundSolverUpdate'}
+      responses:
+        '200':
+          description: Updated settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundSolver'}
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteOutboundSolver
+      summary: Delete an unassigned outbound solver
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Settings deleted.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/indexers:
     get:
       operationId: listIndexers
@@ -2975,6 +3205,104 @@ components:
           description: Per-field mapping outcome; present with `naming_fields_manual`.
           items:
             $ref: '#/components/schemas/NamingFieldOutcome'
+    OutboundIndexerAssignment:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+        proxyId: {type: [string, 'null'], format: uuid, description: Null uses the default egress.}
+        solverId: {type: [string, 'null'], format: uuid, description: Null disables solver use.}
+    OutboundIndexerAssignmentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        proxyId: {type: [string, 'null'], format: uuid, description: Null uses the default egress.}
+        solverId: {type: [string, 'null'], format: uuid, description: Null disables solver use.}
+    OutboundNotificationAssignment:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+        proxyId: {type: [string, 'null'], format: uuid, description: Null uses the default egress.}
+    OutboundNotificationAssignmentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        proxyId: {type: [string, 'null'], format: uuid, description: Null uses the default egress.}
+    OutboundProxyKind:
+      type: string
+      enum: [http, socks5]
+      x-enum-varnames: [ProxyHTTP, ProxySOCKS5]
+    OutboundSolverKind:
+      type: string
+      enum: [flaresolverr, byparr]
+      x-enum-varnames: [SolverFlareSolverr, SolverByparr]
+    OutboundProxyCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind, url]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundProxyKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        isDefault: {type: boolean}
+        username: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+        password: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+    OutboundProxyUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundProxyKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        isDefault: {type: boolean}
+        username: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+        password: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+    OutboundProxy:
+      type: object
+      additionalProperties: false
+      required: [id, version, name, kind, url, isDefault, credentialsSet]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundProxyKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        isDefault: {type: boolean}
+        id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        credentialsSet: {type: boolean}
+    OutboundSolverCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind, url]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundSolverKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        maxSessions: {type: integer, minimum: 1, maximum: 16}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
+    OutboundSolverUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundSolverKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        maxSessions: {type: integer, minimum: 1, maximum: 16}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
+    OutboundSolver:
+      type: object
+      additionalProperties: false
+      required: [id, version, name, kind, url, maxSessions, timeoutSeconds]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        kind: {$ref: '#/components/schemas/OutboundSolverKind'}
+        url: {type: string, minLength: 1, maxLength: 2048}
+        maxSessions: {type: integer, minimum: 1, maximum: 16}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
+        id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
     IndexerFields:
       type: object
       properties:

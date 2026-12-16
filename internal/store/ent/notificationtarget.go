@@ -20,6 +20,8 @@ type NotificationTarget struct {
 	ID string `json:"id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
+	// ProxyID holds the value of the "proxy_id" field.
+	ProxyID *string `json:"proxy_id,omitempty"`
 	// Impl holds the value of the "impl" field.
 	Impl notificationtarget.Impl `json:"impl,omitempty"`
 	// OwnerUserID holds the value of the "owner_user_id" field.
@@ -92,7 +94,7 @@ func (*NotificationTarget) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case notificationtarget.FieldScriptTimeout, notificationtarget.FieldFailures, notificationtarget.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case notificationtarget.FieldID, notificationtarget.FieldName, notificationtarget.FieldImpl, notificationtarget.FieldOwnerUserID, notificationtarget.FieldSigningSecret, notificationtarget.FieldScriptPath, notificationtarget.FieldMinSeverity, notificationtarget.FieldLastError:
+		case notificationtarget.FieldID, notificationtarget.FieldName, notificationtarget.FieldProxyID, notificationtarget.FieldImpl, notificationtarget.FieldOwnerUserID, notificationtarget.FieldSigningSecret, notificationtarget.FieldScriptPath, notificationtarget.FieldMinSeverity, notificationtarget.FieldLastError:
 			values[i] = new(sql.NullString)
 		case notificationtarget.FieldDisabledUntil:
 			values[i] = new(sql.NullTime)
@@ -122,6 +124,13 @@ func (_m *NotificationTarget) assignValues(columns []string, values []any) error
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
+			}
+		case notificationtarget.FieldProxyID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field proxy_id", values[i])
+			} else if value.Valid {
+				_m.ProxyID = new(string)
+				*_m.ProxyID = value.String
 			}
 		case notificationtarget.FieldImpl:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -254,6 +263,11 @@ func (_m *NotificationTarget) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
+	builder.WriteString(", ")
+	if v := _m.ProxyID; v != nil {
+		builder.WriteString("proxy_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("impl=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Impl))
