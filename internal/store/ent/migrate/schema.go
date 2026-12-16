@@ -1021,6 +1021,7 @@ var (
 		{Name: "error", Type: field.TypeString, Default: ""},
 		{Name: "watch", Type: field.TypeBool, Default: true},
 		{Name: "interval_s", Type: field.TypeInt64, Default: 43200},
+		{Name: "light_interval_s", Type: field.TypeInt64, Default: 3600},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 	}
 	// LibraryScansTable holds the schema information for the "library_scans" table.
@@ -1084,6 +1085,7 @@ var (
 		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
 		{Name: "missing_since_ms", Type: field.TypeInt64, Nullable: true},
 		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
+		{Name: "quality", Type: field.TypeString, Default: ""},
 	}
 	// MediaFilesTable holds the schema information for the "media_files" table.
 	MediaFilesTable = &schema.Table{
@@ -1967,6 +1969,17 @@ var (
 		Columns:    UsersColumns,
 		PrimaryKey: []*schema.Column{UsersColumns[0]},
 	}
+	// WatcherNodesColumns holds the columns for the "watcher_nodes" table.
+	WatcherNodesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "heartbeat_at_ms", Type: field.TypeInt64},
+	}
+	// WatcherNodesTable holds the schema information for the "watcher_nodes" table.
+	WatcherNodesTable = &schema.Table{
+		Name:       "watcher_nodes",
+		Columns:    WatcherNodesColumns,
+		PrimaryKey: []*schema.Column{WatcherNodesColumns[0]},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APIKeysTable,
@@ -2034,6 +2047,7 @@ var (
 		TotpSecretsTable,
 		UnmappedFilesTable,
 		UsersTable,
+		WatcherNodesTable,
 	}
 )
 

@@ -141,6 +141,20 @@ func (_c *MediaFileCreate) SetNillableMtimeNs(v *int64) *MediaFileCreate {
 	return _c
 }
 
+// SetQuality sets the "quality" field.
+func (_c *MediaFileCreate) SetQuality(v string) *MediaFileCreate {
+	_c.mutation.SetQuality(v)
+	return _c
+}
+
+// SetNillableQuality sets the "quality" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableQuality(v *string) *MediaFileCreate {
+	if v != nil {
+		_c.SetQuality(*v)
+	}
+	return _c
+}
+
 // Mutation returns the MediaFileMutation object of the builder.
 func (_c *MediaFileCreate) Mutation() *MediaFileMutation {
 	return _c.mutation
@@ -187,6 +201,10 @@ func (_c *MediaFileCreate) defaults() {
 	if _, ok := _c.mutation.MtimeNs(); !ok {
 		v := mediafile.DefaultMtimeNs
 		_c.mutation.SetMtimeNs(v)
+	}
+	if _, ok := _c.mutation.Quality(); !ok {
+		v := mediafile.DefaultQuality
+		_c.mutation.SetQuality(v)
 	}
 }
 
@@ -242,6 +260,9 @@ func (_c *MediaFileCreate) check() error {
 	}
 	if _, ok := _c.mutation.MtimeNs(); !ok {
 		return &ValidationError{Name: "mtime_ns", err: errors.New(`ent: missing required field "MediaFile.mtime_ns"`)}
+	}
+	if _, ok := _c.mutation.Quality(); !ok {
+		return &ValidationError{Name: "quality", err: errors.New(`ent: missing required field "MediaFile.quality"`)}
 	}
 	return nil
 }
@@ -312,6 +333,10 @@ func (_c *MediaFileCreate) createSpec() (*MediaFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.MtimeNs(); ok {
 		_spec.SetField(mediafile.FieldMtimeNs, field.TypeInt64, value)
 		_node.MtimeNs = value
+	}
+	if value, ok := _c.mutation.Quality(); ok {
+		_spec.SetField(mediafile.FieldQuality, field.TypeString, value)
+		_node.Quality = value
 	}
 	return _node, _spec
 }

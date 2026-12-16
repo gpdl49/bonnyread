@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river/rivermigrate"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
 
 // DatabaseConfig is bootstrap-only. Its connection string is kept out of
@@ -106,6 +107,9 @@ func openPostgres(ctx context.Context, dsn string) (*pgxpool.Pool, *sql.DB, erro
 	}
 	config.MaxConns = 20
 	config.ConnConfig.RuntimeParams["timezone"] = "UTC"
+	if telemetry.Enabled() {
+		config.ConnConfig.Tracer = telemetry.PostgresQueries()
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, nil, errors.New("could not initialize PostgreSQL pool")

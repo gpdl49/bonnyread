@@ -49,7 +49,11 @@ func (app *App) ListRootFolders(ctx context.Context) (gen.RootFolders, error) {
 	rows, err := movieRoots(app.store.Catalog).Order(ent.Asc(rootfolder.FieldPath)).All(ctx)
 	result := gen.RootFolders{Roots: make([]gen.RootFolderResource, 0, len(rows))}
 	for _, row := range rows {
-		result.Roots = append(result.Roots, rootResource(row))
+		resource := rootResource(row)
+		if err == nil {
+			err = withScanSettings(ctx, app.store.Catalog, &resource)
+		}
+		result.Roots = append(result.Roots, resource)
 	}
 	return result, err
 }
@@ -61,10 +65,13 @@ func (app *App) GetRootFolder(ctx context.Context, id string) (gen.RootFolderRes
 	if err != nil {
 		return gen.RootFolderResource{}, err
 	}
-	return rootResource(row), nil
+	resource := rootResource(row)
+	return resource, withScanSettings(ctx, app.store.Catalog, &resource)
 }
 
 func (app *App) CreateRootFolder(ctx context.Context, input gen.RootFolderCreateInput) (gen.RootFolderResource, error) {
+	// Runs after the unlock below: watchers follow the new settings now.
+	defer app.refreshWatchers(context.WithoutCancel(ctx))
 	app.rootMu.Lock()
 	defer app.rootMu.Unlock()
 	if string(input.Kind) != string(rootfolder.MediaKindMovie) {
@@ -128,10 +135,16 @@ func (app *App) CreateRootFolder(ctx context.Context, input gen.RootFolderCreate
 		return gen.RootFolderResource{}, err
 	}
 	app.setAdoptionRoots(append(rows, row))
-	return rootResource(row), nil
+	resource := rootResource(row)
+	if err := withScanSettings(ctx, app.store.Catalog, &resource); err != nil {
+		return gen.RootFolderResource{}, err
+	}
+	return resource, nil
 }
 
 func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen.RootFolderUpdateInput) (gen.RootFolderResource, error) {
+	// Runs after the unlock below: watchers follow the new settings now.
+	defer app.refreshWatchers(context.WithoutCancel(ctx))
 	app.rootMu.Lock()
 	defer app.rootMu.Unlock()
 	var updated *ent.RootFolder
@@ -172,6 +185,9 @@ func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen
 		} else {
 			update.SetDefaultNamingSchemeID(*scheme)
 		}
+		if _, err := app.applyRootScanSettings(ctx, tx, id, input.Scan); err != nil {
+			return err
+		}
 		updated, err = update.AddVersion(1).Save(ctx)
 		if err != nil {
 			return err
@@ -198,10 +214,16 @@ func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen
 		}
 	}
 	app.setAdoptionRoots(rows)
-	return rootResource(updated), nil
+	resource := rootResource(updated)
+	if err := withScanSettings(ctx, app.store.Catalog, &resource); err != nil {
+		return gen.RootFolderResource{}, err
+	}
+	return resource, nil
 }
 
 func (app *App) DeleteRootFolder(ctx context.Context, id, tag string) error {
+	// Runs after the unlock below: watchers follow the new settings now.
+	defer app.refreshWatchers(context.WithoutCancel(ctx))
 	app.rootMu.Lock()
 	defer app.rootMu.Unlock()
 	var rows []*ent.RootFolder

@@ -132,10 +132,11 @@ A media file was imported.
 | `data.file.rootId` | string | Root folder ID. |
 | `data.file.path` | string | Path relative to the root folder. |
 | `data.file.sizeBytes` | number | File size in bytes. |
-| `data.source` | string | Import source. |
+| `data.source` | string | Import source: download or rescan. |
 | `data.sourcePath` | string | Path the file was imported from. |
 | `data.inode` | string | Source inode, when known. |
 | `data.transferMethod` | string | How the file was placed. |
+| `data.fromScan` | boolean | True when a library scan found the file in place; the download fields are then empty. |
 
 Default subject: `Imported: {{data.file.path}}`
 

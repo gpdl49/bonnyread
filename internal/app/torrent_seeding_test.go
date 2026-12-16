@@ -407,8 +407,6 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	h := newAutograbHarness(t)
 	autoSearchIndexer(t, h.app)

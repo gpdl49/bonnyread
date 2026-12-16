@@ -298,6 +298,12 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 					return failed
 				}
 			}
+			// A failed grab promotes the slot's best fallback hold now (EVL-079).
+			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed {
+				if err := work.app.promoteFallback(ctx, tx, row.MovieID, time.Now()); err != nil {
+					return err
+				}
+			}
 		}
 		if next != "" {
 			args := work.job.Args
@@ -434,6 +440,7 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, effec
 		}
 	}
 	effect.RootPath, effect.RootMarker = root.Path, root.Marker
+	work.app.SuppressWatch(root.ID, effect.Destination)
 	return work.app.files.Commit(ctx, effect)
 }
 
@@ -501,7 +508,9 @@ func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int
 	case existing.MovieID != movieID:
 		return errors.New("catalog path belongs to another movie")
 	case existing.SizeBytes != size:
-		return existing.Update().SetSizeBytes(size).Exec(ctx)
+		// A new file at a known path: drop the quality a rescan derived for
+		// the old one, so evaluation parses the new name again.
+		return existing.Update().SetSizeBytes(size).SetQuality("").Exec(ctx)
 	default:
 		return nil
 	}

@@ -68,6 +68,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -884,8 +885,14 @@ func init() {
 	libraryscan.DefaultIntervalS = libraryscanDescIntervalS.Default.(int64)
 	// libraryscan.IntervalSValidator is a validator for the "interval_s" field. It is called by the builders before save.
 	libraryscan.IntervalSValidator = libraryscanDescIntervalS.Validators[0].(func(int64) error)
+	// libraryscanDescLightIntervalS is the schema descriptor for light_interval_s field.
+	libraryscanDescLightIntervalS := libraryscanFields[12].Descriptor()
+	// libraryscan.DefaultLightIntervalS holds the default value on creation for the light_interval_s field.
+	libraryscan.DefaultLightIntervalS = libraryscanDescLightIntervalS.Default.(int64)
+	// libraryscan.LightIntervalSValidator is a validator for the "light_interval_s" field. It is called by the builders before save.
+	libraryscan.LightIntervalSValidator = libraryscanDescLightIntervalS.Validators[0].(func(int64) error)
 	// libraryscanDescVersion is the schema descriptor for version field.
-	libraryscanDescVersion := libraryscanFields[12].Descriptor()
+	libraryscanDescVersion := libraryscanFields[13].Descriptor()
 	// libraryscan.DefaultVersion holds the default value on creation for the version field.
 	libraryscan.DefaultVersion = libraryscanDescVersion.Default.(int64)
 	// libraryscan.VersionValidator is a validator for the "version" field. It is called by the builders before save.
@@ -956,6 +963,10 @@ func init() {
 	mediafileDescMtimeNs := mediafileFields[10].Descriptor()
 	// mediafile.DefaultMtimeNs holds the default value on creation for the mtime_ns field.
 	mediafile.DefaultMtimeNs = mediafileDescMtimeNs.Default.(int64)
+	// mediafileDescQuality is the schema descriptor for quality field.
+	mediafileDescQuality := mediafileFields[11].Descriptor()
+	// mediafile.DefaultQuality holds the default value on creation for the quality field.
+	mediafile.DefaultQuality = mediafileDescQuality.Default.(string)
 	movieFields := schema.Movie{}.Fields()
 	_ = movieFields
 	// movieDescMetadataID is the schema descriptor for metadata_id field.
@@ -1784,4 +1795,10 @@ func init() {
 	userDescID := userFields[0].Descriptor()
 	// user.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	user.IDValidator = userDescID.Validators[0].(func(string) error)
+	watchernodeFields := schema.WatcherNode{}.Fields()
+	_ = watchernodeFields
+	// watchernodeDescID is the schema descriptor for id field.
+	watchernodeDescID := watchernodeFields[0].Descriptor()
+	// watchernode.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	watchernode.IDValidator = watchernodeDescID.Validators[0].(func(string) error)
 }

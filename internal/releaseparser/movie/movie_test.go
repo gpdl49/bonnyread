@@ -166,6 +166,33 @@ func TestParseMovieQualityNearTitleBoundary(t *testing.T) {
 	}
 }
 
+// Radarr's QualityParser returns DVD for a DVD source match before any
+// remux handling, so a DVD remux keeps the DVD source. Blu-ray and HD DVD
+// remuxes stay Blu-ray remuxes. A yearless title must see the DVD tag too.
+func TestParseMovieDVDRemuxKeepsDVDSource(t *testing.T) {
+	tests := []struct {
+		release, title, source, modifier string
+		year                             int
+	}{
+		{"Copper Kettle AKA The Kettle S01 NTSC DVD DD5.1 MPEG-2 REMUX-GRP", "Copper Kettle", "dvd", "none", 0},
+		{"Copper.Kettle.1998.PAL.DVD9.REMUX.DD5.1-GRP", "Copper Kettle", "dvd", "none", 1998},
+		{"Copper.Kettle.2007.1080p.HD.DVD.REMUX.VC-1-GRP", "Copper Kettle", "bluray", "remux", 2007},
+		{"Copper.Kettle.2007.1080p.BluRay.REMUX.AVC-GRP", "Copper Kettle", "bluray", "remux", 2007},
+	}
+	for _, tt := range tests {
+		t.Run(tt.release, func(t *testing.T) {
+			got, err := movie.Parse(tt.release)
+			if err != nil {
+				t.Fatal(err)
+			}
+			attrs := got.Attributes
+			if got.Title != tt.title || got.Year != tt.year || attrs.Source != tt.source || attrs.Modifier != tt.modifier {
+				t.Fatalf("unexpected parse: %+v", got)
+			}
+		})
+	}
+}
+
 func TestParseMovieGroupBeforeTrailingAnnotation(t *testing.T) {
 	tests := []struct {
 		suffix, group string

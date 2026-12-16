@@ -35,6 +35,8 @@ const (
 	FieldMissingSinceMs = "missing_since_ms"
 	// FieldMtimeNs holds the string denoting the mtime_ns field in the database.
 	FieldMtimeNs = "mtime_ns"
+	// FieldQuality holds the string denoting the quality field in the database.
+	FieldQuality = "quality"
 	// Table holds the table name of the mediafile in the database.
 	Table = "media_files"
 )
@@ -53,6 +55,7 @@ var Columns = []string{
 	FieldState,
 	FieldMissingSinceMs,
 	FieldMtimeNs,
+	FieldQuality,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -76,6 +79,8 @@ var (
 	SizeBytesValidator func(int64) error
 	// DefaultMtimeNs holds the default value on creation for the "mtime_ns" field.
 	DefaultMtimeNs int64
+	// DefaultQuality holds the default value on creation for the "quality" field.
+	DefaultQuality string
 )
 
 // Transfer defines the type for the "transfer" enum field.
@@ -212,4 +217,9 @@ func ByMissingSinceMs(opts ...sql.OrderTermOption) OrderOption {
 // ByMtimeNs orders the results by the mtime_ns field.
 func ByMtimeNs(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMtimeNs, opts...).ToFunc()
+}
+
+// ByQuality orders the results by the quality field.
+func ByQuality(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuality, opts...).ToFunc()
 }

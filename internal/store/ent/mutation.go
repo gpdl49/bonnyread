@@ -80,6 +80,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -157,6 +158,7 @@ const (
 	TypeTotpSecret               = "TotpSecret"
 	TypeUnmappedFile             = "UnmappedFile"
 	TypeUser                     = "User"
+	TypeWatcherNode              = "WatcherNode"
 )
 
 // APIKeyMutation represents an operation that mutates the APIKey nodes in the graph.
@@ -27335,32 +27337,34 @@ func (m *LibraryGroupMemberMutation) ResetEdge(name string) error {
 // LibraryScanMutation represents an operation that mutates the LibraryScan nodes in the graph.
 type LibraryScanMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *string
-	status             *libraryscan.Status
-	mode               *libraryscan.Mode
-	trigger            *string
-	queued_at_ms       *int64
-	addqueued_at_ms    *int64
-	started_at_ms      *int64
-	addstarted_at_ms   *int64
-	finished_at_ms     *int64
-	addfinished_at_ms  *int64
-	last_full_at_ms    *int64
-	addlast_full_at_ms *int64
-	counts             *jsontext.Value
-	appendcounts       jsontext.Value
-	error              *string
-	watch              *bool
-	interval_s         *int64
-	addinterval_s      *int64
-	version            *int64
-	addversion         *int64
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*LibraryScan, error)
-	predicates         []predicate.LibraryScan
+	op                  Op
+	typ                 string
+	id                  *string
+	status              *libraryscan.Status
+	mode                *libraryscan.Mode
+	trigger             *string
+	queued_at_ms        *int64
+	addqueued_at_ms     *int64
+	started_at_ms       *int64
+	addstarted_at_ms    *int64
+	finished_at_ms      *int64
+	addfinished_at_ms   *int64
+	last_full_at_ms     *int64
+	addlast_full_at_ms  *int64
+	counts              *jsontext.Value
+	appendcounts        jsontext.Value
+	error               *string
+	watch               *bool
+	interval_s          *int64
+	addinterval_s       *int64
+	light_interval_s    *int64
+	addlight_interval_s *int64
+	version             *int64
+	addversion          *int64
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*LibraryScan, error)
+	predicates          []predicate.LibraryScan
 }
 
 var _ ent.Mutation = (*LibraryScanMutation)(nil)
@@ -28048,6 +28052,62 @@ func (m *LibraryScanMutation) ResetIntervalS() {
 	m.addinterval_s = nil
 }
 
+// SetLightIntervalS sets the "light_interval_s" field.
+func (m *LibraryScanMutation) SetLightIntervalS(i int64) {
+	m.light_interval_s = &i
+	m.addlight_interval_s = nil
+}
+
+// LightIntervalS returns the value of the "light_interval_s" field in the mutation.
+func (m *LibraryScanMutation) LightIntervalS() (r int64, exists bool) {
+	v := m.light_interval_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLightIntervalS returns the old "light_interval_s" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldLightIntervalS(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLightIntervalS is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLightIntervalS requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLightIntervalS: %w", err)
+	}
+	return oldValue.LightIntervalS, nil
+}
+
+// AddLightIntervalS adds i to the "light_interval_s" field.
+func (m *LibraryScanMutation) AddLightIntervalS(i int64) {
+	if m.addlight_interval_s != nil {
+		*m.addlight_interval_s += i
+	} else {
+		m.addlight_interval_s = &i
+	}
+}
+
+// AddedLightIntervalS returns the value that was added to the "light_interval_s" field in this mutation.
+func (m *LibraryScanMutation) AddedLightIntervalS() (r int64, exists bool) {
+	v := m.addlight_interval_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLightIntervalS resets all changes to the "light_interval_s" field.
+func (m *LibraryScanMutation) ResetLightIntervalS() {
+	m.light_interval_s = nil
+	m.addlight_interval_s = nil
+}
+
 // SetVersion sets the "version" field.
 func (m *LibraryScanMutation) SetVersion(i int64) {
 	m.version = &i
@@ -28138,7 +28198,7 @@ func (m *LibraryScanMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *LibraryScanMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.status != nil {
 		fields = append(fields, libraryscan.FieldStatus)
 	}
@@ -28171,6 +28231,9 @@ func (m *LibraryScanMutation) Fields() []string {
 	}
 	if m.interval_s != nil {
 		fields = append(fields, libraryscan.FieldIntervalS)
+	}
+	if m.light_interval_s != nil {
+		fields = append(fields, libraryscan.FieldLightIntervalS)
 	}
 	if m.version != nil {
 		fields = append(fields, libraryscan.FieldVersion)
@@ -28205,6 +28268,8 @@ func (m *LibraryScanMutation) Field(name string) (ent.Value, bool) {
 		return m.Watch()
 	case libraryscan.FieldIntervalS:
 		return m.IntervalS()
+	case libraryscan.FieldLightIntervalS:
+		return m.LightIntervalS()
 	case libraryscan.FieldVersion:
 		return m.Version()
 	}
@@ -28238,6 +28303,8 @@ func (m *LibraryScanMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldWatch(ctx)
 	case libraryscan.FieldIntervalS:
 		return m.OldIntervalS(ctx)
+	case libraryscan.FieldLightIntervalS:
+		return m.OldLightIntervalS(ctx)
 	case libraryscan.FieldVersion:
 		return m.OldVersion(ctx)
 	}
@@ -28326,6 +28393,13 @@ func (m *LibraryScanMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetIntervalS(v)
 		return nil
+	case libraryscan.FieldLightIntervalS:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLightIntervalS(v)
+		return nil
 	case libraryscan.FieldVersion:
 		v, ok := value.(int64)
 		if !ok {
@@ -28356,6 +28430,9 @@ func (m *LibraryScanMutation) AddedFields() []string {
 	if m.addinterval_s != nil {
 		fields = append(fields, libraryscan.FieldIntervalS)
 	}
+	if m.addlight_interval_s != nil {
+		fields = append(fields, libraryscan.FieldLightIntervalS)
+	}
 	if m.addversion != nil {
 		fields = append(fields, libraryscan.FieldVersion)
 	}
@@ -28377,6 +28454,8 @@ func (m *LibraryScanMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedLastFullAtMs()
 	case libraryscan.FieldIntervalS:
 		return m.AddedIntervalS()
+	case libraryscan.FieldLightIntervalS:
+		return m.AddedLightIntervalS()
 	case libraryscan.FieldVersion:
 		return m.AddedVersion()
 	}
@@ -28422,6 +28501,13 @@ func (m *LibraryScanMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddIntervalS(v)
+		return nil
+	case libraryscan.FieldLightIntervalS:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLightIntervalS(v)
 		return nil
 	case libraryscan.FieldVersion:
 		v, ok := value.(int64)
@@ -28522,6 +28608,9 @@ func (m *LibraryScanMutation) ResetField(name string) error {
 		return nil
 	case libraryscan.FieldIntervalS:
 		m.ResetIntervalS()
+		return nil
+	case libraryscan.FieldLightIntervalS:
+		m.ResetLightIntervalS()
 		return nil
 	case libraryscan.FieldVersion:
 		m.ResetVersion()
@@ -29660,6 +29749,7 @@ type MediaFileMutation struct {
 	addmissing_since_ms *int64
 	mtime_ns            *int64
 	addmtime_ns         *int64
+	quality             *string
 	clearedFields       map[string]struct{}
 	done                bool
 	oldValue            func(context.Context) (*MediaFile, error)
@@ -30293,6 +30383,42 @@ func (m *MediaFileMutation) ResetMtimeNs() {
 	m.addmtime_ns = nil
 }
 
+// SetQuality sets the "quality" field.
+func (m *MediaFileMutation) SetQuality(s string) {
+	m.quality = &s
+}
+
+// Quality returns the value of the "quality" field in the mutation.
+func (m *MediaFileMutation) Quality() (r string, exists bool) {
+	v := m.quality
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuality returns the old "quality" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldQuality(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuality is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuality requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuality: %w", err)
+	}
+	return oldValue.Quality, nil
+}
+
+// ResetQuality resets all changes to the "quality" field.
+func (m *MediaFileMutation) ResetQuality() {
+	m.quality = nil
+}
+
 // Where appends a list predicates to the MediaFileMutation builder.
 func (m *MediaFileMutation) Where(ps ...predicate.MediaFile) {
 	m.predicates = append(m.predicates, ps...)
@@ -30327,7 +30453,7 @@ func (m *MediaFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaFileMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.movie_id != nil {
 		fields = append(fields, mediafile.FieldMovieID)
 	}
@@ -30361,6 +30487,9 @@ func (m *MediaFileMutation) Fields() []string {
 	if m.mtime_ns != nil {
 		fields = append(fields, mediafile.FieldMtimeNs)
 	}
+	if m.quality != nil {
+		fields = append(fields, mediafile.FieldQuality)
+	}
 	return fields
 }
 
@@ -30391,6 +30520,8 @@ func (m *MediaFileMutation) Field(name string) (ent.Value, bool) {
 		return m.MissingSinceMs()
 	case mediafile.FieldMtimeNs:
 		return m.MtimeNs()
+	case mediafile.FieldQuality:
+		return m.Quality()
 	}
 	return nil, false
 }
@@ -30422,6 +30553,8 @@ func (m *MediaFileMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldMissingSinceMs(ctx)
 	case mediafile.FieldMtimeNs:
 		return m.OldMtimeNs(ctx)
+	case mediafile.FieldQuality:
+		return m.OldQuality(ctx)
 	}
 	return nil, fmt.Errorf("unknown MediaFile field %s", name)
 }
@@ -30507,6 +30640,13 @@ func (m *MediaFileMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMtimeNs(v)
+		return nil
+	case mediafile.FieldQuality:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuality(v)
 		return nil
 	}
 	return fmt.Errorf("unknown MediaFile field %s", name)
@@ -30667,6 +30807,9 @@ func (m *MediaFileMutation) ResetField(name string) error {
 		return nil
 	case mediafile.FieldMtimeNs:
 		m.ResetMtimeNs()
+		return nil
+	case mediafile.FieldQuality:
+		m.ResetQuality()
 		return nil
 	}
 	return fmt.Errorf("unknown MediaFile field %s", name)
@@ -56234,4 +56377,372 @@ func (m *UserMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *UserMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown User edge %s", name)
+}
+
+// WatcherNodeMutation represents an operation that mutates the WatcherNode nodes in the graph.
+type WatcherNodeMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *string
+	heartbeat_at_ms    *int64
+	addheartbeat_at_ms *int64
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*WatcherNode, error)
+	predicates         []predicate.WatcherNode
+}
+
+var _ ent.Mutation = (*WatcherNodeMutation)(nil)
+
+// watchernodeOption allows management of the mutation configuration using functional options.
+type watchernodeOption func(*WatcherNodeMutation)
+
+// newWatcherNodeMutation creates new mutation for the WatcherNode entity.
+func newWatcherNodeMutation(c config, op Op, opts ...watchernodeOption) *WatcherNodeMutation {
+	m := &WatcherNodeMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWatcherNode,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWatcherNodeID sets the ID field of the mutation.
+func withWatcherNodeID(id string) watchernodeOption {
+	return func(m *WatcherNodeMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WatcherNode
+		)
+		m.oldValue = func(ctx context.Context) (*WatcherNode, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WatcherNode.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWatcherNode sets the old WatcherNode of the mutation.
+func withWatcherNode(node *WatcherNode) watchernodeOption {
+	return func(m *WatcherNodeMutation) {
+		m.oldValue = func(context.Context) (*WatcherNode, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WatcherNodeMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WatcherNodeMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WatcherNode entities.
+func (m *WatcherNodeMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WatcherNodeMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WatcherNodeMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WatcherNode.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetHeartbeatAtMs sets the "heartbeat_at_ms" field.
+func (m *WatcherNodeMutation) SetHeartbeatAtMs(i int64) {
+	m.heartbeat_at_ms = &i
+	m.addheartbeat_at_ms = nil
+}
+
+// HeartbeatAtMs returns the value of the "heartbeat_at_ms" field in the mutation.
+func (m *WatcherNodeMutation) HeartbeatAtMs() (r int64, exists bool) {
+	v := m.heartbeat_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHeartbeatAtMs returns the old "heartbeat_at_ms" field's value of the WatcherNode entity.
+// If the WatcherNode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WatcherNodeMutation) OldHeartbeatAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHeartbeatAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHeartbeatAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHeartbeatAtMs: %w", err)
+	}
+	return oldValue.HeartbeatAtMs, nil
+}
+
+// AddHeartbeatAtMs adds i to the "heartbeat_at_ms" field.
+func (m *WatcherNodeMutation) AddHeartbeatAtMs(i int64) {
+	if m.addheartbeat_at_ms != nil {
+		*m.addheartbeat_at_ms += i
+	} else {
+		m.addheartbeat_at_ms = &i
+	}
+}
+
+// AddedHeartbeatAtMs returns the value that was added to the "heartbeat_at_ms" field in this mutation.
+func (m *WatcherNodeMutation) AddedHeartbeatAtMs() (r int64, exists bool) {
+	v := m.addheartbeat_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetHeartbeatAtMs resets all changes to the "heartbeat_at_ms" field.
+func (m *WatcherNodeMutation) ResetHeartbeatAtMs() {
+	m.heartbeat_at_ms = nil
+	m.addheartbeat_at_ms = nil
+}
+
+// Where appends a list predicates to the WatcherNodeMutation builder.
+func (m *WatcherNodeMutation) Where(ps ...predicate.WatcherNode) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WatcherNodeMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WatcherNodeMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WatcherNode, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WatcherNodeMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WatcherNodeMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WatcherNode).
+func (m *WatcherNodeMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WatcherNodeMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.heartbeat_at_ms != nil {
+		fields = append(fields, watchernode.FieldHeartbeatAtMs)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WatcherNodeMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case watchernode.FieldHeartbeatAtMs:
+		return m.HeartbeatAtMs()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WatcherNodeMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case watchernode.FieldHeartbeatAtMs:
+		return m.OldHeartbeatAtMs(ctx)
+	}
+	return nil, fmt.Errorf("unknown WatcherNode field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WatcherNodeMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case watchernode.FieldHeartbeatAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHeartbeatAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WatcherNode field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WatcherNodeMutation) AddedFields() []string {
+	var fields []string
+	if m.addheartbeat_at_ms != nil {
+		fields = append(fields, watchernode.FieldHeartbeatAtMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WatcherNodeMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case watchernode.FieldHeartbeatAtMs:
+		return m.AddedHeartbeatAtMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WatcherNodeMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case watchernode.FieldHeartbeatAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHeartbeatAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WatcherNode numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WatcherNodeMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WatcherNodeMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WatcherNodeMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WatcherNode nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WatcherNodeMutation) ResetField(name string) error {
+	switch name {
+	case watchernode.FieldHeartbeatAtMs:
+		m.ResetHeartbeatAtMs()
+		return nil
+	}
+	return fmt.Errorf("unknown WatcherNode field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WatcherNodeMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WatcherNodeMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WatcherNodeMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WatcherNodeMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WatcherNodeMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WatcherNodeMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WatcherNodeMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown WatcherNode unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WatcherNodeMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown WatcherNode edge %s", name)
 }

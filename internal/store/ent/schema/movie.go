@@ -18,7 +18,9 @@ func (Movie) Fields() []ent.Field {
 		field.Int("year").Positive().Immutable(),
 		field.Int("runtime_minutes").Positive().Optional().Nillable(),
 		field.String("slot").NotEmpty().Immutable(),
-		field.String("slot_path").Optional().NotEmpty().Immutable(),
+		// A rescan follows an adopted file moved to another folder of its
+		// root, so the slot path is mutable (IMP-079).
+		field.String("slot_path").Optional().NotEmpty(),
 		field.Strings("external_ids").Optional().Immutable(),
 	}
 }

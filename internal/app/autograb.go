@@ -451,3 +451,26 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 		return err
 	})
 }
+
+// promoteFallback re-evaluates a movie slot at once when a grab for it
+// failed and the slot holds unexpired Fallback holds (EVL-079; #44
+// decision 4). It queues the slot's resolve job due now, in the failing
+// transaction: the job re-runs the grab transaction on the holds, where the
+// failed Download no longer holds the slot and its release is blocklisted,
+// so the best remaining hold is grabbed through startGrab without waiting
+// for the next RSS or search run. Holds still expire after fallbackTTL.
+func (app *App) promoteFallback(ctx context.Context, tx *store.Tx, movieID int, now time.Time) error {
+	movie, err := tx.Catalog.Movie.Get(ctx, movieID)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil || movie.SlotPath != "" {
+		return err
+	}
+	held, err := tx.Catalog.PendingGrab.Query().Where(pendinggrab.MovieIDEQ(movie.ID), pendinggrab.SlotEQ(movie.Slot),
+		pendinggrab.ReasonEQ(pendinggrab.ReasonFallback), pendinggrab.ExpiresAtGT(now.UTC())).Exist(ctx)
+	if err != nil || !held {
+		return err
+	}
+	return app.scheduleResolve(ctx, tx, movie.ID, movie.Slot, now.UTC())
+}
