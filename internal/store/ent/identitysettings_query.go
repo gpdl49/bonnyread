@@ -11,68 +11,68 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
-// NamingAssignmentQuery is the builder for querying NamingAssignment entities.
-type NamingAssignmentQuery struct {
+// IdentitySettingsQuery is the builder for querying IdentitySettings entities.
+type IdentitySettingsQuery struct {
 	config
 	ctx        *QueryContext
-	order      []namingassignment.OrderOption
+	order      []identitysettings.OrderOption
 	inters     []Interceptor
-	predicates []predicate.NamingAssignment
+	predicates []predicate.IdentitySettings
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
 }
 
-// Where adds a new predicate for the NamingAssignmentQuery builder.
-func (_q *NamingAssignmentQuery) Where(ps ...predicate.NamingAssignment) *NamingAssignmentQuery {
+// Where adds a new predicate for the IdentitySettingsQuery builder.
+func (_q *IdentitySettingsQuery) Where(ps ...predicate.IdentitySettings) *IdentitySettingsQuery {
 	_q.predicates = append(_q.predicates, ps...)
 	return _q
 }
 
 // Limit the number of records to be returned by this query.
-func (_q *NamingAssignmentQuery) Limit(limit int) *NamingAssignmentQuery {
+func (_q *IdentitySettingsQuery) Limit(limit int) *IdentitySettingsQuery {
 	_q.ctx.Limit = &limit
 	return _q
 }
 
 // Offset to start from.
-func (_q *NamingAssignmentQuery) Offset(offset int) *NamingAssignmentQuery {
+func (_q *IdentitySettingsQuery) Offset(offset int) *IdentitySettingsQuery {
 	_q.ctx.Offset = &offset
 	return _q
 }
 
 // Unique configures the query builder to filter duplicate records on query.
 // By default, unique is set to true, and can be disabled using this method.
-func (_q *NamingAssignmentQuery) Unique(unique bool) *NamingAssignmentQuery {
+func (_q *IdentitySettingsQuery) Unique(unique bool) *IdentitySettingsQuery {
 	_q.ctx.Unique = &unique
 	return _q
 }
 
 // Order specifies how the records should be ordered.
-func (_q *NamingAssignmentQuery) Order(o ...namingassignment.OrderOption) *NamingAssignmentQuery {
+func (_q *IdentitySettingsQuery) Order(o ...identitysettings.OrderOption) *IdentitySettingsQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
 
-// First returns the first NamingAssignment entity from the query.
-// Returns a *NotFoundError when no NamingAssignment was found.
-func (_q *NamingAssignmentQuery) First(ctx context.Context) (*NamingAssignment, error) {
+// First returns the first IdentitySettings entity from the query.
+// Returns a *NotFoundError when no IdentitySettings was found.
+func (_q *IdentitySettingsQuery) First(ctx context.Context) (*IdentitySettings, error) {
 	nodes, err := _q.Limit(1).All(setContextOp(ctx, _q.ctx, ent.OpQueryFirst))
 	if err != nil {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{namingassignment.Label}
+		return nil, &NotFoundError{identitysettings.Label}
 	}
 	return nodes[0], nil
 }
 
 // FirstX is like First, but panics if an error occurs.
-func (_q *NamingAssignmentQuery) FirstX(ctx context.Context) *NamingAssignment {
+func (_q *IdentitySettingsQuery) FirstX(ctx context.Context) *IdentitySettings {
 	node, err := _q.First(ctx)
 	if err != nil && !IsNotFound(err) {
 		panic(err)
@@ -80,22 +80,22 @@ func (_q *NamingAssignmentQuery) FirstX(ctx context.Context) *NamingAssignment {
 	return node
 }
 
-// FirstID returns the first NamingAssignment ID from the query.
-// Returns a *NotFoundError when no NamingAssignment ID was found.
-func (_q *NamingAssignmentQuery) FirstID(ctx context.Context) (id int, err error) {
-	var ids []int
+// FirstID returns the first IdentitySettings ID from the query.
+// Returns a *NotFoundError when no IdentitySettings ID was found.
+func (_q *IdentitySettingsQuery) FirstID(ctx context.Context) (id string, err error) {
+	var ids []string
 	if ids, err = _q.Limit(1).IDs(setContextOp(ctx, _q.ctx, ent.OpQueryFirstID)); err != nil {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{namingassignment.Label}
+		err = &NotFoundError{identitysettings.Label}
 		return
 	}
 	return ids[0], nil
 }
 
 // FirstIDX is like FirstID, but panics if an error occurs.
-func (_q *NamingAssignmentQuery) FirstIDX(ctx context.Context) int {
+func (_q *IdentitySettingsQuery) FirstIDX(ctx context.Context) string {
 	id, err := _q.FirstID(ctx)
 	if err != nil && !IsNotFound(err) {
 		panic(err)
@@ -103,10 +103,10 @@ func (_q *NamingAssignmentQuery) FirstIDX(ctx context.Context) int {
 	return id
 }
 
-// Only returns a single NamingAssignment entity found by the query, ensuring it only returns one.
-// Returns a *NotSingularError when more than one NamingAssignment entity is found.
-// Returns a *NotFoundError when no NamingAssignment entities are found.
-func (_q *NamingAssignmentQuery) Only(ctx context.Context) (*NamingAssignment, error) {
+// Only returns a single IdentitySettings entity found by the query, ensuring it only returns one.
+// Returns a *NotSingularError when more than one IdentitySettings entity is found.
+// Returns a *NotFoundError when no IdentitySettings entities are found.
+func (_q *IdentitySettingsQuery) Only(ctx context.Context) (*IdentitySettings, error) {
 	nodes, err := _q.Limit(2).All(setContextOp(ctx, _q.ctx, ent.OpQueryOnly))
 	if err != nil {
 		return nil, err
@@ -115,14 +115,14 @@ func (_q *NamingAssignmentQuery) Only(ctx context.Context) (*NamingAssignment, e
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{namingassignment.Label}
+		return nil, &NotFoundError{identitysettings.Label}
 	default:
-		return nil, &NotSingularError{namingassignment.Label}
+		return nil, &NotSingularError{identitysettings.Label}
 	}
 }
 
 // OnlyX is like Only, but panics if an error occurs.
-func (_q *NamingAssignmentQuery) OnlyX(ctx context.Context) *NamingAssignment {
+func (_q *IdentitySettingsQuery) OnlyX(ctx context.Context) *IdentitySettings {
 	node, err := _q.Only(ctx)
 	if err != nil {
 		panic(err)
@@ -130,11 +130,11 @@ func (_q *NamingAssignmentQuery) OnlyX(ctx context.Context) *NamingAssignment {
 	return node
 }
 
-// OnlyID is like Only, but returns the only NamingAssignment ID in the query.
-// Returns a *NotSingularError when more than one NamingAssignment ID is found.
+// OnlyID is like Only, but returns the only IdentitySettings ID in the query.
+// Returns a *NotSingularError when more than one IdentitySettings ID is found.
 // Returns a *NotFoundError when no entities are found.
-func (_q *NamingAssignmentQuery) OnlyID(ctx context.Context) (id int, err error) {
-	var ids []int
+func (_q *IdentitySettingsQuery) OnlyID(ctx context.Context) (id string, err error) {
+	var ids []string
 	if ids, err = _q.Limit(2).IDs(setContextOp(ctx, _q.ctx, ent.OpQueryOnlyID)); err != nil {
 		return
 	}
@@ -142,15 +142,15 @@ func (_q *NamingAssignmentQuery) OnlyID(ctx context.Context) (id int, err error)
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{namingassignment.Label}
+		err = &NotFoundError{identitysettings.Label}
 	default:
-		err = &NotSingularError{namingassignment.Label}
+		err = &NotSingularError{identitysettings.Label}
 	}
 	return
 }
 
 // OnlyIDX is like OnlyID, but panics if an error occurs.
-func (_q *NamingAssignmentQuery) OnlyIDX(ctx context.Context) int {
+func (_q *IdentitySettingsQuery) OnlyIDX(ctx context.Context) string {
 	id, err := _q.OnlyID(ctx)
 	if err != nil {
 		panic(err)
@@ -158,18 +158,18 @@ func (_q *NamingAssignmentQuery) OnlyIDX(ctx context.Context) int {
 	return id
 }
 
-// All executes the query and returns a list of NamingAssignments.
-func (_q *NamingAssignmentQuery) All(ctx context.Context) ([]*NamingAssignment, error) {
+// All executes the query and returns a list of IdentitySettingsSlice.
+func (_q *IdentitySettingsQuery) All(ctx context.Context) ([]*IdentitySettings, error) {
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryAll)
 	if err := _q.prepareQuery(ctx); err != nil {
 		return nil, err
 	}
-	qr := querierAll[[]*NamingAssignment, *NamingAssignmentQuery]()
-	return withInterceptors[[]*NamingAssignment](ctx, _q, qr, _q.inters)
+	qr := querierAll[[]*IdentitySettings, *IdentitySettingsQuery]()
+	return withInterceptors[[]*IdentitySettings](ctx, _q, qr, _q.inters)
 }
 
 // AllX is like All, but panics if an error occurs.
-func (_q *NamingAssignmentQuery) AllX(ctx context.Context) []*NamingAssignment {
+func (_q *IdentitySettingsQuery) AllX(ctx context.Context) []*IdentitySettings {
 	nodes, err := _q.All(ctx)
 	if err != nil {
 		panic(err)
@@ -177,20 +177,20 @@ func (_q *NamingAssignmentQuery) AllX(ctx context.Context) []*NamingAssignment {
 	return nodes
 }
 
-// IDs executes the query and returns a list of NamingAssignment IDs.
-func (_q *NamingAssignmentQuery) IDs(ctx context.Context) (ids []int, err error) {
+// IDs executes the query and returns a list of IdentitySettings IDs.
+func (_q *IdentitySettingsQuery) IDs(ctx context.Context) (ids []string, err error) {
 	if _q.ctx.Unique == nil && _q.path != nil {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIDs)
-	if err = _q.Select(namingassignment.FieldID).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(identitysettings.FieldID).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
 }
 
 // IDsX is like IDs, but panics if an error occurs.
-func (_q *NamingAssignmentQuery) IDsX(ctx context.Context) []int {
+func (_q *IdentitySettingsQuery) IDsX(ctx context.Context) []string {
 	ids, err := _q.IDs(ctx)
 	if err != nil {
 		panic(err)
@@ -199,16 +199,16 @@ func (_q *NamingAssignmentQuery) IDsX(ctx context.Context) []int {
 }
 
 // Count returns the count of the given query.
-func (_q *NamingAssignmentQuery) Count(ctx context.Context) (int, error) {
+func (_q *IdentitySettingsQuery) Count(ctx context.Context) (int, error) {
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryCount)
 	if err := _q.prepareQuery(ctx); err != nil {
 		return 0, err
 	}
-	return withInterceptors[int](ctx, _q, querierCount[*NamingAssignmentQuery](), _q.inters)
+	return withInterceptors[int](ctx, _q, querierCount[*IdentitySettingsQuery](), _q.inters)
 }
 
 // CountX is like Count, but panics if an error occurs.
-func (_q *NamingAssignmentQuery) CountX(ctx context.Context) int {
+func (_q *IdentitySettingsQuery) CountX(ctx context.Context) int {
 	count, err := _q.Count(ctx)
 	if err != nil {
 		panic(err)
@@ -217,7 +217,7 @@ func (_q *NamingAssignmentQuery) CountX(ctx context.Context) int {
 }
 
 // Exist returns true if the query has elements in the graph.
-func (_q *NamingAssignmentQuery) Exist(ctx context.Context) (bool, error) {
+func (_q *IdentitySettingsQuery) Exist(ctx context.Context) (bool, error) {
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryExist)
 	switch _, err := _q.FirstID(ctx); {
 	case IsNotFound(err):
@@ -230,7 +230,7 @@ func (_q *NamingAssignmentQuery) Exist(ctx context.Context) (bool, error) {
 }
 
 // ExistX is like Exist, but panics if an error occurs.
-func (_q *NamingAssignmentQuery) ExistX(ctx context.Context) bool {
+func (_q *IdentitySettingsQuery) ExistX(ctx context.Context) bool {
 	exist, err := _q.Exist(ctx)
 	if err != nil {
 		panic(err)
@@ -238,18 +238,18 @@ func (_q *NamingAssignmentQuery) ExistX(ctx context.Context) bool {
 	return exist
 }
 
-// Clone returns a duplicate of the NamingAssignmentQuery builder, including all associated steps. It can be
+// Clone returns a duplicate of the IdentitySettingsQuery builder, including all associated steps. It can be
 // used to prepare common query builders and use them differently after the clone is made.
-func (_q *NamingAssignmentQuery) Clone() *NamingAssignmentQuery {
+func (_q *IdentitySettingsQuery) Clone() *IdentitySettingsQuery {
 	if _q == nil {
 		return nil
 	}
-	return &NamingAssignmentQuery{
+	return &IdentitySettingsQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]namingassignment.OrderOption{}, _q.order...),
+		order:      append([]identitysettings.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.NamingAssignment{}, _q.predicates...),
+		predicates: append([]predicate.IdentitySettings{}, _q.predicates...),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -262,19 +262,19 @@ func (_q *NamingAssignmentQuery) Clone() *NamingAssignmentQuery {
 // Example:
 //
 //	var v []struct {
-//		Scope namingassignment.Scope `json:"scope,omitempty"`
+//		BreachedPasswordOnline bool `json:"breached_password_online,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
-//	client.NamingAssignment.Query().
-//		GroupBy(namingassignment.FieldScope).
+//	client.IdentitySettings.Query().
+//		GroupBy(identitysettings.FieldBreachedPasswordOnline).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
-func (_q *NamingAssignmentQuery) GroupBy(field string, fields ...string) *NamingAssignmentGroupBy {
+func (_q *IdentitySettingsQuery) GroupBy(field string, fields ...string) *IdentitySettingsGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
-	grbuild := &NamingAssignmentGroupBy{build: _q}
+	grbuild := &IdentitySettingsGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = namingassignment.Label
+	grbuild.label = identitysettings.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -285,26 +285,26 @@ func (_q *NamingAssignmentQuery) GroupBy(field string, fields ...string) *Naming
 // Example:
 //
 //	var v []struct {
-//		Scope namingassignment.Scope `json:"scope,omitempty"`
+//		BreachedPasswordOnline bool `json:"breached_password_online,omitempty"`
 //	}
 //
-//	client.NamingAssignment.Query().
-//		Select(namingassignment.FieldScope).
+//	client.IdentitySettings.Query().
+//		Select(identitysettings.FieldBreachedPasswordOnline).
 //		Scan(ctx, &v)
-func (_q *NamingAssignmentQuery) Select(fields ...string) *NamingAssignmentSelect {
+func (_q *IdentitySettingsQuery) Select(fields ...string) *IdentitySettingsSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
-	sbuild := &NamingAssignmentSelect{NamingAssignmentQuery: _q}
-	sbuild.label = namingassignment.Label
+	sbuild := &IdentitySettingsSelect{IdentitySettingsQuery: _q}
+	sbuild.label = identitysettings.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
 
-// Aggregate returns a NamingAssignmentSelect configured with the given aggregations.
-func (_q *NamingAssignmentQuery) Aggregate(fns ...AggregateFunc) *NamingAssignmentSelect {
+// Aggregate returns a IdentitySettingsSelect configured with the given aggregations.
+func (_q *IdentitySettingsQuery) Aggregate(fns ...AggregateFunc) *IdentitySettingsSelect {
 	return _q.Select().Aggregate(fns...)
 }
 
-func (_q *NamingAssignmentQuery) prepareQuery(ctx context.Context) error {
+func (_q *IdentitySettingsQuery) prepareQuery(ctx context.Context) error {
 	for _, inter := range _q.inters {
 		if inter == nil {
 			return fmt.Errorf("ent: uninitialized interceptor (forgotten import ent/runtime?)")
@@ -316,7 +316,7 @@ func (_q *NamingAssignmentQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !namingassignment.ValidColumn(f) {
+		if !identitysettings.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -330,16 +330,16 @@ func (_q *NamingAssignmentQuery) prepareQuery(ctx context.Context) error {
 	return nil
 }
 
-func (_q *NamingAssignmentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*NamingAssignment, error) {
+func (_q *IdentitySettingsQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*IdentitySettings, error) {
 	var (
-		nodes = []*NamingAssignment{}
+		nodes = []*IdentitySettings{}
 		_spec = _q.querySpec()
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
-		return (*NamingAssignment).scanValues(nil, columns)
+		return (*IdentitySettings).scanValues(nil, columns)
 	}
 	_spec.Assign = func(columns []string, values []any) error {
-		node := &NamingAssignment{config: _q.config}
+		node := &IdentitySettings{config: _q.config}
 		nodes = append(nodes, node)
 		return node.assignValues(columns, values)
 	}
@@ -355,7 +355,7 @@ func (_q *NamingAssignmentQuery) sqlAll(ctx context.Context, hooks ...queryHook)
 	return nodes, nil
 }
 
-func (_q *NamingAssignmentQuery) sqlCount(ctx context.Context) (int, error) {
+func (_q *IdentitySettingsQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
@@ -364,8 +364,8 @@ func (_q *NamingAssignmentQuery) sqlCount(ctx context.Context) (int, error) {
 	return sqlgraph.CountNodes(ctx, _q.driver, _spec)
 }
 
-func (_q *NamingAssignmentQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(namingassignment.Table, namingassignment.Columns, sqlgraph.NewFieldSpec(namingassignment.FieldID, field.TypeInt))
+func (_q *IdentitySettingsQuery) querySpec() *sqlgraph.QuerySpec {
+	_spec := sqlgraph.NewQuerySpec(identitysettings.Table, identitysettings.Columns, sqlgraph.NewFieldSpec(identitysettings.FieldID, field.TypeString))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -374,9 +374,9 @@ func (_q *NamingAssignmentQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, namingassignment.FieldID)
+		_spec.Node.Columns = append(_spec.Node.Columns, identitysettings.FieldID)
 		for i := range fields {
-			if fields[i] != namingassignment.FieldID {
+			if fields[i] != identitysettings.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
@@ -404,12 +404,12 @@ func (_q *NamingAssignmentQuery) querySpec() *sqlgraph.QuerySpec {
 	return _spec
 }
 
-func (_q *NamingAssignmentQuery) sqlQuery(ctx context.Context) *sql.Selector {
+func (_q *IdentitySettingsQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(namingassignment.Table)
+	t1 := builder.Table(identitysettings.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = namingassignment.Columns
+		columns = identitysettings.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {
@@ -436,28 +436,28 @@ func (_q *NamingAssignmentQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	return selector
 }
 
-// NamingAssignmentGroupBy is the group-by builder for NamingAssignment entities.
-type NamingAssignmentGroupBy struct {
+// IdentitySettingsGroupBy is the group-by builder for IdentitySettings entities.
+type IdentitySettingsGroupBy struct {
 	selector
-	build *NamingAssignmentQuery
+	build *IdentitySettingsQuery
 }
 
 // Aggregate adds the given aggregation functions to the group-by query.
-func (_g *NamingAssignmentGroupBy) Aggregate(fns ...AggregateFunc) *NamingAssignmentGroupBy {
+func (_g *IdentitySettingsGroupBy) Aggregate(fns ...AggregateFunc) *IdentitySettingsGroupBy {
 	_g.fns = append(_g.fns, fns...)
 	return _g
 }
 
 // Scan applies the selector query and scans the result into the given value.
-func (_g *NamingAssignmentGroupBy) Scan(ctx context.Context, v any) error {
+func (_g *IdentitySettingsGroupBy) Scan(ctx context.Context, v any) error {
 	ctx = setContextOp(ctx, _g.build.ctx, ent.OpQueryGroupBy)
 	if err := _g.build.prepareQuery(ctx); err != nil {
 		return err
 	}
-	return scanWithInterceptors[*NamingAssignmentQuery, *NamingAssignmentGroupBy](ctx, _g.build, _g, _g.build.inters, v)
+	return scanWithInterceptors[*IdentitySettingsQuery, *IdentitySettingsGroupBy](ctx, _g.build, _g, _g.build.inters, v)
 }
 
-func (_g *NamingAssignmentGroupBy) sqlScan(ctx context.Context, root *NamingAssignmentQuery, v any) error {
+func (_g *IdentitySettingsGroupBy) sqlScan(ctx context.Context, root *IdentitySettingsQuery, v any) error {
 	selector := root.sqlQuery(ctx).Select()
 	aggregation := make([]string, 0, len(_g.fns))
 	for _, fn := range _g.fns {
@@ -484,28 +484,28 @@ func (_g *NamingAssignmentGroupBy) sqlScan(ctx context.Context, root *NamingAssi
 	return sql.ScanSlice(rows, v)
 }
 
-// NamingAssignmentSelect is the builder for selecting fields of NamingAssignment entities.
-type NamingAssignmentSelect struct {
-	*NamingAssignmentQuery
+// IdentitySettingsSelect is the builder for selecting fields of IdentitySettings entities.
+type IdentitySettingsSelect struct {
+	*IdentitySettingsQuery
 	selector
 }
 
 // Aggregate adds the given aggregation functions to the selector query.
-func (_s *NamingAssignmentSelect) Aggregate(fns ...AggregateFunc) *NamingAssignmentSelect {
+func (_s *IdentitySettingsSelect) Aggregate(fns ...AggregateFunc) *IdentitySettingsSelect {
 	_s.fns = append(_s.fns, fns...)
 	return _s
 }
 
 // Scan applies the selector query and scans the result into the given value.
-func (_s *NamingAssignmentSelect) Scan(ctx context.Context, v any) error {
+func (_s *IdentitySettingsSelect) Scan(ctx context.Context, v any) error {
 	ctx = setContextOp(ctx, _s.ctx, ent.OpQuerySelect)
 	if err := _s.prepareQuery(ctx); err != nil {
 		return err
 	}
-	return scanWithInterceptors[*NamingAssignmentQuery, *NamingAssignmentSelect](ctx, _s.NamingAssignmentQuery, _s, _s.inters, v)
+	return scanWithInterceptors[*IdentitySettingsQuery, *IdentitySettingsSelect](ctx, _s.IdentitySettingsQuery, _s, _s.inters, v)
 }
 
-func (_s *NamingAssignmentSelect) sqlScan(ctx context.Context, root *NamingAssignmentQuery, v any) error {
+func (_s *IdentitySettingsSelect) sqlScan(ctx context.Context, root *IdentitySettingsQuery, v any) error {
 	selector := root.sqlQuery(ctx)
 	aggregation := make([]string, 0, len(_s.fns))
 	for _, fn := range _s.fns {

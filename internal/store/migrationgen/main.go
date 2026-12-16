@@ -1,4 +1,13 @@
 // Command migrationgen writes or checks versioned ent/Atlas catalog migrations.
+//
+// ent never plans DROP TABLE. Pass -drop-table for each table whose ent schema
+// was removed (SQLite only; write the PostgreSQL drop by hand); the table must
+// exist in the replayed migration directory and must no longer be part of the
+// ent schema.
+//
+// Pass -rehash after renaming a migration file (for example to give it a
+// version later than every existing one) to rewrite atlas.sum for the
+// selected dialect.
 package main
 
 import (
@@ -10,9 +19,11 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"strings"
 
 	"ariga.io/atlas/sql/migrate"
 	atlas "ariga.io/atlas/sql/schema"
+	atlassqlite "ariga.io/atlas/sql/sqlite"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/schema"
@@ -29,8 +40,22 @@ func main() {
 	name := flag.String("name", "first_live", "migration name")
 	engine := flag.String("dialect", dialect.SQLite, "sqlite or postgres")
 	check := flag.Bool("check", false, "fail on schema drift without writing a migration")
+	version := flag.String("version", "", "migration version for -drop-table (default: current UTC time)")
+	var drops tableList
+	flag.Var(&drops, "drop-table", "table to drop; repeatable; SQLite only; the ent schema must no longer define it")
+	rehash := flag.Bool("rehash", false, "only rewrite atlas.sum for the selected dialect's directory")
 	flag.Parse()
-	if err := run(context.Background(), *engine, *name, *check, os.Getenv("BONNYREAD_TEST_POSTGRES_DSN"), "internal/store"); err != nil {
+	ctx := context.Background()
+	if *rehash || len(drops) > 0 {
+		if err := maintain(ctx, *engine, *name, *version, drops, *rehash, "internal/store"); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if *version != "" {
+		log.Fatal("-version is only supported with -drop-table")
+	}
+	if err := run(ctx, *engine, *name, *check, os.Getenv("BONNYREAD_TEST_POSTGRES_DSN"), "internal/store"); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -114,4 +139,87 @@ func postgresDev(ctx context.Context, dsn string) (string, func(), error) {
 		defer admin.Close()
 		_, _ = admin.ExecContext(context.Background(), "DROP SCHEMA "+quoted+" CASCADE")
 	}, nil
+}
+
+type tableList []string
+
+func (l *tableList) String() string { return strings.Join(*l, ",") }
+
+func (l *tableList) Set(value string) error {
+	if value == "" {
+		return errors.New("table name must not be empty")
+	}
+	*l = append(*l, value)
+	return nil
+}
+
+// maintain rewrites atlas.sum (-rehash) or writes a SQLite DROP TABLE
+// migration (-drop-table).
+func maintain(ctx context.Context, engine, name, version string, drops []string, rehash bool, root string) error {
+	path := root + "/migrations"
+	if engine == dialect.Postgres {
+		path += "_postgres"
+	}
+	dir, err := migrate.NewLocalDir(path)
+	if err != nil {
+		return err
+	}
+	if rehash {
+		sum, err := dir.Checksum()
+		if err != nil {
+			return err
+		}
+		return migrate.WriteSumFile(dir, sum)
+	}
+	if engine != dialect.SQLite {
+		return errors.New("-drop-table supports SQLite only; write the PostgreSQL DROP TABLE migration by hand")
+	}
+	dev, err := sql.Open("sqlite", "file:atlas-dev?mode=memory&_pragma=foreign_keys(1)")
+	if err != nil {
+		return err
+	}
+	defer dev.Close()
+	dev.SetMaxOpenConns(1)
+	return dropTables(ctx, dev, dir, name, version, drops)
+}
+
+// dropTables replays the directory, checks each requested table against the
+// replayed schema and the ent schema, and writes a DROP TABLE migration.
+func dropTables(ctx context.Context, dev *sql.DB, dir migrate.Dir, name, version string, drops []string) error {
+	driver, err := atlassqlite.Open(dev)
+	if err != nil {
+		return err
+	}
+	executor, err := migrate.NewExecutor(driver, dir, &migrate.NopRevisionReadWriter{})
+	if err != nil {
+		return err
+	}
+	if err := executor.ExecuteN(ctx, 0); err != nil {
+		return fmt.Errorf("replay migrations: %w", err)
+	}
+	current, err := driver.InspectSchema(ctx, "", nil)
+	if err != nil {
+		return err
+	}
+	desired := make(map[string]bool, len(entmigrate.Tables))
+	for _, table := range entmigrate.Tables {
+		desired[table.Name] = true
+	}
+	changes := make([]atlas.Change, 0, len(drops))
+	for _, drop := range drops {
+		if desired[drop] {
+			return fmt.Errorf("table %q is still defined by the ent schema", drop)
+		}
+		table, ok := current.Table(drop)
+		if !ok {
+			return fmt.Errorf("table %q does not exist after replaying the migration directory", drop)
+		}
+		changes = append(changes, &atlas.DropTable{T: table})
+	}
+	plan, err := driver.PlanChanges(ctx, name, changes)
+	if err != nil {
+		return err
+	}
+	plan.Version = version
+	return migrate.NewPlanner(driver, dir, migrate.PlanFormat(migrate.DefaultFormatter)).WritePlan(plan)
 }

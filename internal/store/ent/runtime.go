@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
@@ -37,7 +38,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
@@ -605,6 +605,22 @@ func init() {
 	healthissueDescDocsURL := healthissueFields[6].Descriptor()
 	// healthissue.DefaultDocsURL holds the default value on creation for the docs_url field.
 	healthissue.DefaultDocsURL = healthissueDescDocsURL.Default.(string)
+	identitysettingsFields := schema.IdentitySettings{}.Fields()
+	_ = identitysettingsFields
+	// identitysettingsDescBreachedPasswordOnline is the schema descriptor for breached_password_online field.
+	identitysettingsDescBreachedPasswordOnline := identitysettingsFields[1].Descriptor()
+	// identitysettings.DefaultBreachedPasswordOnline holds the default value on creation for the breached_password_online field.
+	identitysettings.DefaultBreachedPasswordOnline = identitysettingsDescBreachedPasswordOnline.Default.(bool)
+	// identitysettingsDescVersion is the schema descriptor for version field.
+	identitysettingsDescVersion := identitysettingsFields[2].Descriptor()
+	// identitysettings.DefaultVersion holds the default value on creation for the version field.
+	identitysettings.DefaultVersion = identitysettingsDescVersion.Default.(int)
+	// identitysettings.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	identitysettings.VersionValidator = identitysettingsDescVersion.Validators[0].(func(int) error)
+	// identitysettingsDescID is the schema descriptor for id field.
+	identitysettingsDescID := identitysettingsFields[0].Descriptor()
+	// identitysettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	identitysettings.IDValidator = identitysettingsDescID.Validators[0].(func(string) error)
 	indexerFields := schema.Indexer{}.Fields()
 	_ = indexerFields
 	// indexerDescName is the schema descriptor for name field.
@@ -963,20 +979,6 @@ func init() {
 	movieDescSlotPath := movieFields[6].Descriptor()
 	// movie.SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
 	movie.SlotPathValidator = movieDescSlotPath.Validators[0].(func(string) error)
-	namingassignmentFields := schema.NamingAssignment{}.Fields()
-	_ = namingassignmentFields
-	// namingassignmentDescScopeRef is the schema descriptor for scope_ref field.
-	namingassignmentDescScopeRef := namingassignmentFields[1].Descriptor()
-	// namingassignment.ScopeRefValidator is a validator for the "scope_ref" field. It is called by the builders before save.
-	namingassignment.ScopeRefValidator = namingassignmentDescScopeRef.Validators[0].(func(string) error)
-	// namingassignmentDescSchemeID is the schema descriptor for scheme_id field.
-	namingassignmentDescSchemeID := namingassignmentFields[2].Descriptor()
-	// namingassignment.SchemeIDValidator is a validator for the "scheme_id" field. It is called by the builders before save.
-	namingassignment.SchemeIDValidator = namingassignmentDescSchemeID.Validators[0].(func(string) error)
-	// namingassignmentDescUpdatedAt is the schema descriptor for updated_at field.
-	namingassignmentDescUpdatedAt := namingassignmentFields[3].Descriptor()
-	// namingassignment.DefaultUpdatedAt holds the default value on creation for the updated_at field.
-	namingassignment.DefaultUpdatedAt = namingassignmentDescUpdatedAt.Default.(func() time.Time)
 	namingschemeFields := schema.NamingScheme{}.Fields()
 	_ = namingschemeFields
 	// namingschemeDescName is the schema descriptor for name field.

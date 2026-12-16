@@ -683,6 +683,18 @@ var (
 			},
 		},
 	}
+	// IdentitySettingsColumns holds the columns for the "identity_settings" table.
+	IdentitySettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "breached_password_online", Type: field.TypeBool, Default: false},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// IdentitySettingsTable holds the schema information for the "identity_settings" table.
+	IdentitySettingsTable = &schema.Table{
+		Name:       "identity_settings",
+		Columns:    IdentitySettingsColumns,
+		PrimaryKey: []*schema.Column{IdentitySettingsColumns[0]},
+	}
 	// IndexersColumns holds the columns for the "indexers" table.
 	IndexersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1099,32 +1111,6 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "slot_path IS NULL",
 				},
-			},
-		},
-	}
-	// NamingAssignmentsColumns holds the columns for the "naming_assignments" table.
-	NamingAssignmentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "scope", Type: field.TypeEnum, Enums: []string{"root_folder"}},
-		{Name: "scope_ref", Type: field.TypeString},
-		{Name: "scheme_id", Type: field.TypeString},
-		{Name: "updated_at", Type: field.TypeTime},
-	}
-	// NamingAssignmentsTable holds the schema information for the "naming_assignments" table.
-	NamingAssignmentsTable = &schema.Table{
-		Name:       "naming_assignments",
-		Columns:    NamingAssignmentsColumns,
-		PrimaryKey: []*schema.Column{NamingAssignmentsColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "namingassignment_scope_scope_ref",
-				Unique:  true,
-				Columns: []*schema.Column{NamingAssignmentsColumns[1], NamingAssignmentsColumns[2]},
-			},
-			{
-				Name:    "namingassignment_scheme_id",
-				Unique:  false,
-				Columns: []*schema.Column{NamingAssignmentsColumns[3]},
 			},
 		},
 	}
@@ -1959,6 +1945,7 @@ var (
 		GrabDecisionsTable,
 		GrabSlotsTable,
 		HealthIssuesTable,
+		IdentitySettingsTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
 		IndexerSchedulesTable,
@@ -1974,7 +1961,6 @@ var (
 		LoginThrottlesTable,
 		MediaFilesTable,
 		MoviesTable,
-		NamingAssignmentsTable,
 		NamingSchemesTable,
 		NotificationDeliveriesTable,
 		NotificationJobFailuresTable,

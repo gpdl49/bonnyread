@@ -88,6 +88,7 @@ type App struct {
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
+	breachedOnlineURL  string           // HIBP range API base; tests replace it (auth_password.go)
 	scans              *scanService     // library scan and watch (scan.go)
 }
 

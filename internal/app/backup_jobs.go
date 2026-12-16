@@ -90,10 +90,11 @@ func (app *App) BackupJob(ctx context.Context, id int64) (httpapi.BackupJobStatu
 	status := httpapi.BackupJobStatus{ID: strconv.FormatInt(id, 10), State: appJobState(job.State)}
 	if (status.State == "failed" || status.State == "cancelled") && len(job.Errors) > 0 {
 		last := job.Errors[len(job.Errors)-1].Error
-		for _, candidate := range []error{backup.ErrSanitisedConfirmation, backup.ErrEncryptedArchive, backup.ErrRestorePending, backup.ErrCorruptArchive} {
+		for _, candidate := range []error{backup.ErrSanitisedConfirmation, backup.ErrEncryptedArchive, backup.ErrRestorePending,
+			backup.ErrCorruptArchive, backup.ErrSchemaTooNew, backup.ErrSchemaUnknown} {
 			p := backupProblem(candidate).(*httpapi.Problem)
 			if strings.Contains(last, p.Detail) {
-				status.Detail = p.Detail
+				status.Detail, status.Code = p.Detail, p.Code
 				break
 			}
 		}
@@ -269,8 +270,8 @@ func (app *App) recoverSanitisedOwner(ctx context.Context, name, passwordFile st
 		return errors.New("could not read the Owner password file for the sanitised import")
 	}
 	password := strings.TrimRight(string(data), "\r\n")
-	if len(password) < 12 || len(password) > 1024 {
-		return errors.New("invalid Owner password length for the sanitised import")
+	if err := checkOfflinePasswordPolicy(password); err != nil {
+		return fmt.Errorf("sanitised import: %w", err)
 	}
 	var salt [16]byte
 	if _, err := rand.Read(salt[:]); err != nil {

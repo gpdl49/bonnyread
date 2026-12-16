@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
@@ -46,7 +47,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
@@ -155,6 +155,7 @@ func checkColumn(t, c string) error {
 			grabdecision.Table:             grabdecision.ValidColumn,
 			grabslot.Table:                 grabslot.ValidColumn,
 			healthissue.Table:              healthissue.ValidColumn,
+			identitysettings.Table:         identitysettings.ValidColumn,
 			indexer.Table:                  indexer.ValidColumn,
 			indexerdiscoveredrelease.Table: indexerdiscoveredrelease.ValidColumn,
 			indexerschedule.Table:          indexerschedule.ValidColumn,
@@ -170,7 +171,6 @@ func checkColumn(t, c string) error {
 			loginthrottle.Table:            loginthrottle.ValidColumn,
 			mediafile.Table:                mediafile.ValidColumn,
 			movie.Table:                    movie.ValidColumn,
-			namingassignment.Table:         namingassignment.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
 			notificationdelivery.Table:     notificationdelivery.ValidColumn,
 			notificationjobfailure.Table:   notificationjobfailure.ValidColumn,

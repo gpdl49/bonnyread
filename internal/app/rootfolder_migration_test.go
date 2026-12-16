@@ -34,7 +34,9 @@ func TestRootFolderUpgradeFromAB28FB1(t *testing.T) {
 		t.Fatalf("backfilled roots = %+v, %v", roots, err)
 	}
 	root, err := defaultMovieRoot(ctx, app.store.Catalog)
-	if err != nil || root.Path != config.LibraryDir || root.DefaultNamingSchemeID == nil || *root.DefaultNamingSchemeID != "ns_legacy" {
+	// naming_assignments is dropped before the root bootstrap runs (pre-release,
+	// see docs/decisions.md), so the legacy selection is not carried over.
+	if err != nil || root.Path != config.LibraryDir || root.DefaultNamingSchemeID != nil {
 		t.Fatalf("backfilled default = %v, %v", root, err)
 	}
 	legacy, err := app.store.Catalog.RootFolder.Get(ctx, legacyRootID)
@@ -51,15 +53,15 @@ func TestRootFolderUpgradeFromAB28FB1(t *testing.T) {
 		}
 	}
 	selected, err := app.GetNamingAssignment(ctx)
-	if err != nil || selected.EffectiveSchemeId != "ns_legacy" {
-		t.Fatalf("legacy assignment = %+v, %v", selected, err)
+	if err != nil || !selected.SchemeId.IsNull() {
+		t.Fatalf("assignment after upgrade = %+v, %v", selected, err)
 	}
-	if _, err := app.store.State.DB.ExecContext(ctx, "DELETE FROM naming_schemes WHERE id = 'ns_legacy'"); err == nil {
-		t.Fatal("database allowed deletion of a scheme referenced by a root")
+	var tables int
+	if err := app.store.State.DB.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE tbl_name = 'naming_assignments'").Scan(&tables); err != nil || tables != 0 {
+		t.Fatalf("naming_assignments objects after upgrade = %d, %v", tables, err)
 	}
-	assignment, err := app.store.Catalog.NamingAssignment.Query().Only(ctx)
-	if err != nil || assignment.SchemeID != "ns_legacy" {
-		t.Fatalf("legacy source row = %v, %v", assignment, err)
+	if _, err := app.store.Catalog.NamingScheme.Get(ctx, "ns_legacy"); err != nil {
+		t.Fatalf("legacy scheme after upgrade: %v", err)
 	}
 }
 

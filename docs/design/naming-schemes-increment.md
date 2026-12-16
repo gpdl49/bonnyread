@@ -63,6 +63,9 @@ extra_file += language text default '', forced bool default false,
 - `naming_assignment` stands in for `RootFolder.default_naming_scheme` until
   DOM-098 RootFolders exist. When they land, an expand/contract migration
   copies each assignment into the FK column and drops the table (RDM-001).
+  _Update 2026-12-16:_ RootFolders landed in #26–#31 and
+  `naming_assignments` was dropped directly before the first release
+  (`decisions.md` D25).
 - Writes validate with `naming.Validate` and `naming.ValidateOptions` in the
   same transaction and reject any error-level issue. Container templates
   reject file-scoped tokens (IMP-065).

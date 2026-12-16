@@ -143,7 +143,7 @@ func migratePostgres(ctx context.Context, db *sql.DB, pool *pgxpool.Pool) error 
 	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLock); err != nil {
 		return fmt.Errorf("lock PostgreSQL migrations: %w", err)
 	}
-	if err := migrateCatalogDialect(ctx, db, dialect.Postgres); err != nil {
+	if err := migrateCatalogDialect(ctx, db, dialect.Postgres, ""); err != nil {
 		return fmt.Errorf("migrate PostgreSQL catalog: %w", err)
 	}
 	migrations, err := rivermigrate.New(riverdatabasesql.New(db), nil)

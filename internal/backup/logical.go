@@ -33,7 +33,16 @@ type LogicalOptions struct {
 	Dialect          string
 	Sanitised        bool
 	ConfirmSanitised bool
+	// SchemaVersions lists the catalog migrations this binary ships. On import,
+	// an export recorded at an older listed version is loaded into a scratch
+	// catalog from OpenScratch and migrated forward. Other versions are refused.
+	SchemaVersions []string
+	OpenScratch    func(ctx context.Context, version string) (*LogicalScratch, error)
 }
+
+// testHookLogicalTables lets tests write an export as a binary built at an
+// older catalog schema would have written it.
+var testHookLogicalTables func([]*schema.Table) []*schema.Table
 
 // logicalTables orders the ent catalog by foreign keys and the first-live
 // logical references that predate ent edges. River and Atlas own their own
@@ -44,7 +53,6 @@ func logicalTables() ([]*schema.Table, error) {
 		"media_files":         {catalogschema.MoviesTable},
 		"extra_files":         {catalogschema.MediaFilesTable},
 		"searches":            {catalogschema.MoviesTable},
-		"naming_assignments":  {catalogschema.NamingSchemesTable},
 		"root_folders":        {catalogschema.SlotDefinitionsTable},
 		"users":               {catalogschema.ServersTable},
 		"api_keys":            {catalogschema.UsersTable},
@@ -132,6 +140,9 @@ func ExportLogical(ctx context.Context, db *sql.DB, destination string, options 
 	tables, err := logicalTables()
 	if err != nil {
 		return nil, err
+	}
+	if testHookLogicalTables != nil {
+		tables = testHookLogicalTables(tables)
 	}
 	txOptions := &sql.TxOptions{ReadOnly: true}
 	if options.Dialect == DialectPostgres {
@@ -261,8 +272,11 @@ func ImportLogical(ctx context.Context, db *sql.DB, source io.Reader, options Lo
 		manifest.FormatVersion != FormatVersion || !validDialect(manifest.Dialect) {
 		return Manifest{}, nil, ErrUnsupportedManifest
 	}
-	if manifest.SchemaVersion != options.SchemaVersion {
-		return Manifest{}, nil, fmt.Errorf("%w: logical import requires catalog schema %s", ErrSchemaUnknown, options.SchemaVersion)
+	older := manifest.SchemaVersion != options.SchemaVersion
+	if older {
+		if err := checkOlderSchema(manifest.SchemaVersion, options); err != nil {
+			return Manifest{}, nil, err
+		}
 	}
 	if manifest.Sanitised && !options.ConfirmSanitised {
 		return Manifest{}, nil, ErrSanitisedConfirmation
@@ -273,6 +287,13 @@ func ImportLogical(ctx context.Context, db *sql.DB, source io.Reader, options Lo
 	}
 	if err := checkMember(header, LogicalMemberName, DefaultMaxDatabaseBytes); err != nil {
 		return Manifest{}, nil, err
+	}
+	if older {
+		counts, err := importOlderLogical(ctx, db, archive, stream, manifest, options)
+		if err != nil {
+			return Manifest{}, nil, err
+		}
+		return manifest, counts, nil
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

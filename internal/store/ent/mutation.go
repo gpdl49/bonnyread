@@ -34,6 +34,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
@@ -49,7 +50,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
@@ -110,6 +110,7 @@ const (
 	TypeGrabDecision             = "GrabDecision"
 	TypeGrabSlot                 = "GrabSlot"
 	TypeHealthIssue              = "HealthIssue"
+	TypeIdentitySettings         = "IdentitySettings"
 	TypeIndexer                  = "Indexer"
 	TypeIndexerDiscoveredRelease = "IndexerDiscoveredRelease"
 	TypeIndexerSchedule          = "IndexerSchedule"
@@ -125,7 +126,6 @@ const (
 	TypeLoginThrottle            = "LoginThrottle"
 	TypeMediaFile                = "MediaFile"
 	TypeMovie                    = "Movie"
-	TypeNamingAssignment         = "NamingAssignment"
 	TypeNamingScheme             = "NamingScheme"
 	TypeNotificationDelivery     = "NotificationDelivery"
 	TypeNotificationJobFailure   = "NotificationJobFailure"
@@ -18077,6 +18077,428 @@ func (m *HealthIssueMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown HealthIssue edge %s", name)
 }
 
+// IdentitySettingsMutation represents an operation that mutates the IdentitySettings nodes in the graph.
+type IdentitySettingsMutation struct {
+	config
+	op                       Op
+	typ                      string
+	id                       *string
+	breached_password_online *bool
+	version                  *int
+	addversion               *int
+	clearedFields            map[string]struct{}
+	done                     bool
+	oldValue                 func(context.Context) (*IdentitySettings, error)
+	predicates               []predicate.IdentitySettings
+}
+
+var _ ent.Mutation = (*IdentitySettingsMutation)(nil)
+
+// identitysettingsOption allows management of the mutation configuration using functional options.
+type identitysettingsOption func(*IdentitySettingsMutation)
+
+// newIdentitySettingsMutation creates new mutation for the IdentitySettings entity.
+func newIdentitySettingsMutation(c config, op Op, opts ...identitysettingsOption) *IdentitySettingsMutation {
+	m := &IdentitySettingsMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeIdentitySettings,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withIdentitySettingsID sets the ID field of the mutation.
+func withIdentitySettingsID(id string) identitysettingsOption {
+	return func(m *IdentitySettingsMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *IdentitySettings
+		)
+		m.oldValue = func(ctx context.Context) (*IdentitySettings, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().IdentitySettings.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withIdentitySettings sets the old IdentitySettings of the mutation.
+func withIdentitySettings(node *IdentitySettings) identitysettingsOption {
+	return func(m *IdentitySettingsMutation) {
+		m.oldValue = func(context.Context) (*IdentitySettings, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m IdentitySettingsMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m IdentitySettingsMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of IdentitySettings entities.
+func (m *IdentitySettingsMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *IdentitySettingsMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *IdentitySettingsMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().IdentitySettings.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetBreachedPasswordOnline sets the "breached_password_online" field.
+func (m *IdentitySettingsMutation) SetBreachedPasswordOnline(b bool) {
+	m.breached_password_online = &b
+}
+
+// BreachedPasswordOnline returns the value of the "breached_password_online" field in the mutation.
+func (m *IdentitySettingsMutation) BreachedPasswordOnline() (r bool, exists bool) {
+	v := m.breached_password_online
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBreachedPasswordOnline returns the old "breached_password_online" field's value of the IdentitySettings entity.
+// If the IdentitySettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentitySettingsMutation) OldBreachedPasswordOnline(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBreachedPasswordOnline is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBreachedPasswordOnline requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBreachedPasswordOnline: %w", err)
+	}
+	return oldValue.BreachedPasswordOnline, nil
+}
+
+// ResetBreachedPasswordOnline resets all changes to the "breached_password_online" field.
+func (m *IdentitySettingsMutation) ResetBreachedPasswordOnline() {
+	m.breached_password_online = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *IdentitySettingsMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *IdentitySettingsMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the IdentitySettings entity.
+// If the IdentitySettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentitySettingsMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *IdentitySettingsMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *IdentitySettingsMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *IdentitySettingsMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the IdentitySettingsMutation builder.
+func (m *IdentitySettingsMutation) Where(ps ...predicate.IdentitySettings) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the IdentitySettingsMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *IdentitySettingsMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.IdentitySettings, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *IdentitySettingsMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *IdentitySettingsMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (IdentitySettings).
+func (m *IdentitySettingsMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *IdentitySettingsMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.breached_password_online != nil {
+		fields = append(fields, identitysettings.FieldBreachedPasswordOnline)
+	}
+	if m.version != nil {
+		fields = append(fields, identitysettings.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *IdentitySettingsMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case identitysettings.FieldBreachedPasswordOnline:
+		return m.BreachedPasswordOnline()
+	case identitysettings.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *IdentitySettingsMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case identitysettings.FieldBreachedPasswordOnline:
+		return m.OldBreachedPasswordOnline(ctx)
+	case identitysettings.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown IdentitySettings field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IdentitySettingsMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case identitysettings.FieldBreachedPasswordOnline:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBreachedPasswordOnline(v)
+		return nil
+	case identitysettings.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown IdentitySettings field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *IdentitySettingsMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, identitysettings.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *IdentitySettingsMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case identitysettings.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IdentitySettingsMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case identitysettings.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown IdentitySettings numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *IdentitySettingsMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *IdentitySettingsMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *IdentitySettingsMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown IdentitySettings nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *IdentitySettingsMutation) ResetField(name string) error {
+	switch name {
+	case identitysettings.FieldBreachedPasswordOnline:
+		m.ResetBreachedPasswordOnline()
+		return nil
+	case identitysettings.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown IdentitySettings field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *IdentitySettingsMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *IdentitySettingsMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *IdentitySettingsMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *IdentitySettingsMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *IdentitySettingsMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *IdentitySettingsMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *IdentitySettingsMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown IdentitySettings unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *IdentitySettingsMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown IdentitySettings edge %s", name)
+}
+
 // IndexerMutation represents an operation that mutates the Indexer nodes in the graph.
 type IndexerMutation struct {
 	config
@@ -30279,494 +30701,6 @@ func (m *MovieMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *MovieMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Movie edge %s", name)
-}
-
-// NamingAssignmentMutation represents an operation that mutates the NamingAssignment nodes in the graph.
-type NamingAssignmentMutation struct {
-	config
-	op            Op
-	typ           string
-	id            *int
-	scope         *namingassignment.Scope
-	scope_ref     *string
-	scheme_id     *string
-	updated_at    *time.Time
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*NamingAssignment, error)
-	predicates    []predicate.NamingAssignment
-}
-
-var _ ent.Mutation = (*NamingAssignmentMutation)(nil)
-
-// namingassignmentOption allows management of the mutation configuration using functional options.
-type namingassignmentOption func(*NamingAssignmentMutation)
-
-// newNamingAssignmentMutation creates new mutation for the NamingAssignment entity.
-func newNamingAssignmentMutation(c config, op Op, opts ...namingassignmentOption) *NamingAssignmentMutation {
-	m := &NamingAssignmentMutation{
-		config:        c,
-		op:            op,
-		typ:           TypeNamingAssignment,
-		clearedFields: make(map[string]struct{}),
-	}
-	for _, opt := range opts {
-		opt(m)
-	}
-	return m
-}
-
-// withNamingAssignmentID sets the ID field of the mutation.
-func withNamingAssignmentID(id int) namingassignmentOption {
-	return func(m *NamingAssignmentMutation) {
-		var (
-			err   error
-			once  sync.Once
-			value *NamingAssignment
-		)
-		m.oldValue = func(ctx context.Context) (*NamingAssignment, error) {
-			once.Do(func() {
-				if m.done {
-					err = errors.New("querying old values post mutation is not allowed")
-				} else {
-					value, err = m.Client().NamingAssignment.Get(ctx, id)
-				}
-			})
-			return value, err
-		}
-		m.id = &id
-	}
-}
-
-// withNamingAssignment sets the old NamingAssignment of the mutation.
-func withNamingAssignment(node *NamingAssignment) namingassignmentOption {
-	return func(m *NamingAssignmentMutation) {
-		m.oldValue = func(context.Context) (*NamingAssignment, error) {
-			return node, nil
-		}
-		m.id = &node.ID
-	}
-}
-
-// Client returns a new `ent.Client` from the mutation. If the mutation was
-// executed in a transaction (ent.Tx), a transactional client is returned.
-func (m NamingAssignmentMutation) Client() *Client {
-	client := &Client{config: m.config}
-	client.init()
-	return client
-}
-
-// Tx returns an `ent.Tx` for mutations that were executed in transactions;
-// it returns an error otherwise.
-func (m NamingAssignmentMutation) Tx() (*Tx, error) {
-	if _, ok := m.driver.(*txDriver); !ok {
-		return nil, errors.New("ent: mutation is not running in a transaction")
-	}
-	tx := &Tx{config: m.config}
-	tx.init()
-	return tx, nil
-}
-
-// ID returns the ID value in the mutation. Note that the ID is only available
-// if it was provided to the builder or after it was returned from the database.
-func (m *NamingAssignmentMutation) ID() (id int, exists bool) {
-	if m.id == nil {
-		return
-	}
-	return *m.id, true
-}
-
-// IDs queries the database and returns the entity ids that match the mutation's predicate.
-// That means, if the mutation is applied within a transaction with an isolation level such
-// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
-// or updated by the mutation.
-func (m *NamingAssignmentMutation) IDs(ctx context.Context) ([]int, error) {
-	switch {
-	case m.op.Is(OpUpdateOne | OpDeleteOne):
-		id, exists := m.ID()
-		if exists {
-			return []int{id}, nil
-		}
-		fallthrough
-	case m.op.Is(OpUpdate | OpDelete):
-		return m.Client().NamingAssignment.Query().Where(m.predicates...).IDs(ctx)
-	default:
-		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
-	}
-}
-
-// SetScope sets the "scope" field.
-func (m *NamingAssignmentMutation) SetScope(n namingassignment.Scope) {
-	m.scope = &n
-}
-
-// Scope returns the value of the "scope" field in the mutation.
-func (m *NamingAssignmentMutation) Scope() (r namingassignment.Scope, exists bool) {
-	v := m.scope
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldScope returns the old "scope" field's value of the NamingAssignment entity.
-// If the NamingAssignment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *NamingAssignmentMutation) OldScope(ctx context.Context) (v namingassignment.Scope, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldScope is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldScope requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldScope: %w", err)
-	}
-	return oldValue.Scope, nil
-}
-
-// ResetScope resets all changes to the "scope" field.
-func (m *NamingAssignmentMutation) ResetScope() {
-	m.scope = nil
-}
-
-// SetScopeRef sets the "scope_ref" field.
-func (m *NamingAssignmentMutation) SetScopeRef(s string) {
-	m.scope_ref = &s
-}
-
-// ScopeRef returns the value of the "scope_ref" field in the mutation.
-func (m *NamingAssignmentMutation) ScopeRef() (r string, exists bool) {
-	v := m.scope_ref
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldScopeRef returns the old "scope_ref" field's value of the NamingAssignment entity.
-// If the NamingAssignment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *NamingAssignmentMutation) OldScopeRef(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldScopeRef is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldScopeRef requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldScopeRef: %w", err)
-	}
-	return oldValue.ScopeRef, nil
-}
-
-// ResetScopeRef resets all changes to the "scope_ref" field.
-func (m *NamingAssignmentMutation) ResetScopeRef() {
-	m.scope_ref = nil
-}
-
-// SetSchemeID sets the "scheme_id" field.
-func (m *NamingAssignmentMutation) SetSchemeID(s string) {
-	m.scheme_id = &s
-}
-
-// SchemeID returns the value of the "scheme_id" field in the mutation.
-func (m *NamingAssignmentMutation) SchemeID() (r string, exists bool) {
-	v := m.scheme_id
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldSchemeID returns the old "scheme_id" field's value of the NamingAssignment entity.
-// If the NamingAssignment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *NamingAssignmentMutation) OldSchemeID(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSchemeID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSchemeID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSchemeID: %w", err)
-	}
-	return oldValue.SchemeID, nil
-}
-
-// ResetSchemeID resets all changes to the "scheme_id" field.
-func (m *NamingAssignmentMutation) ResetSchemeID() {
-	m.scheme_id = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *NamingAssignmentMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *NamingAssignmentMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the NamingAssignment entity.
-// If the NamingAssignment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *NamingAssignmentMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *NamingAssignmentMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
-// Where appends a list predicates to the NamingAssignmentMutation builder.
-func (m *NamingAssignmentMutation) Where(ps ...predicate.NamingAssignment) {
-	m.predicates = append(m.predicates, ps...)
-}
-
-// WhereP appends storage-level predicates to the NamingAssignmentMutation builder. Using this method,
-// users can use type-assertion to append predicates that do not depend on any generated package.
-func (m *NamingAssignmentMutation) WhereP(ps ...func(*sql.Selector)) {
-	p := make([]predicate.NamingAssignment, len(ps))
-	for i := range ps {
-		p[i] = ps[i]
-	}
-	m.Where(p...)
-}
-
-// Op returns the operation name.
-func (m *NamingAssignmentMutation) Op() Op {
-	return m.op
-}
-
-// SetOp allows setting the mutation operation.
-func (m *NamingAssignmentMutation) SetOp(op Op) {
-	m.op = op
-}
-
-// Type returns the node type of this mutation (NamingAssignment).
-func (m *NamingAssignmentMutation) Type() string {
-	return m.typ
-}
-
-// Fields returns all fields that were changed during this mutation. Note that in
-// order to get all numeric fields that were incremented/decremented, call
-// AddedFields().
-func (m *NamingAssignmentMutation) Fields() []string {
-	fields := make([]string, 0, 4)
-	if m.scope != nil {
-		fields = append(fields, namingassignment.FieldScope)
-	}
-	if m.scope_ref != nil {
-		fields = append(fields, namingassignment.FieldScopeRef)
-	}
-	if m.scheme_id != nil {
-		fields = append(fields, namingassignment.FieldSchemeID)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, namingassignment.FieldUpdatedAt)
-	}
-	return fields
-}
-
-// Field returns the value of a field with the given name. The second boolean
-// return value indicates that this field was not set, or was not defined in the
-// schema.
-func (m *NamingAssignmentMutation) Field(name string) (ent.Value, bool) {
-	switch name {
-	case namingassignment.FieldScope:
-		return m.Scope()
-	case namingassignment.FieldScopeRef:
-		return m.ScopeRef()
-	case namingassignment.FieldSchemeID:
-		return m.SchemeID()
-	case namingassignment.FieldUpdatedAt:
-		return m.UpdatedAt()
-	}
-	return nil, false
-}
-
-// OldField returns the old value of the field from the database. An error is
-// returned if the mutation operation is not UpdateOne, or the query to the
-// database failed.
-func (m *NamingAssignmentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
-	switch name {
-	case namingassignment.FieldScope:
-		return m.OldScope(ctx)
-	case namingassignment.FieldScopeRef:
-		return m.OldScopeRef(ctx)
-	case namingassignment.FieldSchemeID:
-		return m.OldSchemeID(ctx)
-	case namingassignment.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
-	}
-	return nil, fmt.Errorf("unknown NamingAssignment field %s", name)
-}
-
-// SetField sets the value of a field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *NamingAssignmentMutation) SetField(name string, value ent.Value) error {
-	switch name {
-	case namingassignment.FieldScope:
-		v, ok := value.(namingassignment.Scope)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetScope(v)
-		return nil
-	case namingassignment.FieldScopeRef:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetScopeRef(v)
-		return nil
-	case namingassignment.FieldSchemeID:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetSchemeID(v)
-		return nil
-	case namingassignment.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
-	}
-	return fmt.Errorf("unknown NamingAssignment field %s", name)
-}
-
-// AddedFields returns all numeric fields that were incremented/decremented during
-// this mutation.
-func (m *NamingAssignmentMutation) AddedFields() []string {
-	return nil
-}
-
-// AddedField returns the numeric value that was incremented/decremented on a field
-// with the given name. The second boolean return value indicates that this field
-// was not set, or was not defined in the schema.
-func (m *NamingAssignmentMutation) AddedField(name string) (ent.Value, bool) {
-	return nil, false
-}
-
-// AddField adds the value to the field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *NamingAssignmentMutation) AddField(name string, value ent.Value) error {
-	switch name {
-	}
-	return fmt.Errorf("unknown NamingAssignment numeric field %s", name)
-}
-
-// ClearedFields returns all nullable fields that were cleared during this
-// mutation.
-func (m *NamingAssignmentMutation) ClearedFields() []string {
-	return nil
-}
-
-// FieldCleared returns a boolean indicating if a field with the given name was
-// cleared in this mutation.
-func (m *NamingAssignmentMutation) FieldCleared(name string) bool {
-	_, ok := m.clearedFields[name]
-	return ok
-}
-
-// ClearField clears the value of the field with the given name. It returns an
-// error if the field is not defined in the schema.
-func (m *NamingAssignmentMutation) ClearField(name string) error {
-	return fmt.Errorf("unknown NamingAssignment nullable field %s", name)
-}
-
-// ResetField resets all changes in the mutation for the field with the given name.
-// It returns an error if the field is not defined in the schema.
-func (m *NamingAssignmentMutation) ResetField(name string) error {
-	switch name {
-	case namingassignment.FieldScope:
-		m.ResetScope()
-		return nil
-	case namingassignment.FieldScopeRef:
-		m.ResetScopeRef()
-		return nil
-	case namingassignment.FieldSchemeID:
-		m.ResetSchemeID()
-		return nil
-	case namingassignment.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
-	}
-	return fmt.Errorf("unknown NamingAssignment field %s", name)
-}
-
-// AddedEdges returns all edge names that were set/added in this mutation.
-func (m *NamingAssignmentMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// AddedIDs returns all IDs (to other nodes) that were added for the given edge
-// name in this mutation.
-func (m *NamingAssignmentMutation) AddedIDs(name string) []ent.Value {
-	return nil
-}
-
-// RemovedEdges returns all edge names that were removed in this mutation.
-func (m *NamingAssignmentMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
-// the given name in this mutation.
-func (m *NamingAssignmentMutation) RemovedIDs(name string) []ent.Value {
-	return nil
-}
-
-// ClearedEdges returns all edge names that were cleared in this mutation.
-func (m *NamingAssignmentMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// EdgeCleared returns a boolean which indicates if the edge with the given name
-// was cleared in this mutation.
-func (m *NamingAssignmentMutation) EdgeCleared(name string) bool {
-	return false
-}
-
-// ClearEdge clears the value of the edge with the given name. It returns an error
-// if that edge is not defined in the schema.
-func (m *NamingAssignmentMutation) ClearEdge(name string) error {
-	return fmt.Errorf("unknown NamingAssignment unique edge %s", name)
-}
-
-// ResetEdge resets all changes to the edge with the given name in this mutation.
-// It returns an error if the edge is not defined in the schema.
-func (m *NamingAssignmentMutation) ResetEdge(name string) error {
-	return fmt.Errorf("unknown NamingAssignment edge %s", name)
 }
 
 // NamingSchemeMutation represents an operation that mutates the NamingScheme nodes in the graph.
