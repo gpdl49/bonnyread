@@ -16,6 +16,7 @@ func TestSensitiveEntFieldsHaveSanitisationRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	tables := map[string]string{
+		"EgressProxy": "egress_proxies", "SolverClearance": "solver_clearances",
 		"APIKey": "api_keys", "Indexer": "indexers", "NotificationTarget": "notification_targets", "Server": "servers",
 		"TotpRecoveryCode": "totp_recovery_codes", "TotpSecret": "totp_secrets", "User": "users",
 	}

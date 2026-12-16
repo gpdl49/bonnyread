@@ -148,7 +148,7 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := app.store.Transact(ctx, func(tx *store.Tx) error { return pruneEvaluationHistory(ctx, tx, now) }); err != nil {
+	if err := app.store.Transact(ctx, func(tx *store.Tx) error { _, err := pruneEvaluationHistory(ctx, tx, now); return err }); err != nil {
 		t.Fatal(err)
 	}
 	blocks := app.store.Catalog.Blocklist.Query().Select(blocklist.FieldReleaseKey).StringsX(ctx)

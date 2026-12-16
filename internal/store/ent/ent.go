@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
@@ -59,6 +60,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/solverclearance"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -132,6 +135,7 @@ func checkColumn(t, c string) error {
 			customformat.Table:             customformat.ValidColumn,
 			customformatcondition.Table:    customformatcondition.ValidColumn,
 			download.Table:                 download.ValidColumn,
+			egressproxy.Table:              egressproxy.ValidColumn,
 			entity.Table:                   entity.ValidColumn,
 			episodeinfo.Table:              episodeinfo.ValidColumn,
 			evaluationsettings.Table:       evaluationsettings.ValidColumn,
@@ -172,6 +176,8 @@ func checkColumn(t, c string) error {
 			session.Table:                  session.ValidColumn,
 			slotdefinition.Table:           slotdefinition.ValidColumn,
 			slotprofile.Table:              slotprofile.ValidColumn,
+			solver.Table:                   solver.ValidColumn,
+			solverclearance.Table:          solverclearance.ValidColumn,
 			subject.Table:                  subject.ValidColumn,
 			title.Table:                    title.ValidColumn,
 			titleslot.Table:                titleslot.ValidColumn,

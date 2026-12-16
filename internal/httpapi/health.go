@@ -5,9 +5,11 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 )
 
@@ -39,7 +41,7 @@ func (s *server) ListHealth(ctx context.Context, _ gen.ListHealthRequestObject) 
 
 // GetMetrics serves this process's registry (PLT-096).
 func (s *server) GetMetrics(context.Context, gen.GetMetricsRequestObject) (gen.GetMetricsResponseObject, error) {
-	families, err := metrics.Default.Gather()
+	families, err := (prometheus.Gatherers{metrics.Default, httpx.DefaultGatherer}).Gather()
 	if err != nil {
 		return nil, err
 	}

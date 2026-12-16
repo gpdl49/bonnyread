@@ -251,6 +251,33 @@ var (
 			},
 		},
 	}
+	// EgressProxiesColumns holds the columns for the "egress_proxies" table.
+	EgressProxiesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"http", "socks5"}},
+		{Name: "url", Type: field.TypeString},
+		{Name: "username", Type: field.TypeString, Default: ""},
+		{Name: "password", Type: field.TypeString, Default: ""},
+		{Name: "is_default", Type: field.TypeBool, Default: false},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// EgressProxiesTable holds the schema information for the "egress_proxies" table.
+	EgressProxiesTable = &schema.Table{
+		Name:       "egress_proxies",
+		Columns:    EgressProxiesColumns,
+		PrimaryKey: []*schema.Column{EgressProxiesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "egressproxy_is_default",
+				Unique:  true,
+				Columns: []*schema.Column{EgressProxiesColumns[6]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "is_default",
+				},
+			},
+		},
+	}
 	// EntitiesColumns holds the columns for the "entities" table.
 	EntitiesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -523,6 +550,8 @@ var (
 	IndexersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
+		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
+		{Name: "solver_id", Type: field.TypeString, Nullable: true},
 		{Name: "driver", Type: field.TypeEnum, Enums: []string{"newznab", "torznab"}},
 		{Name: "base_url", Type: field.TypeString},
 		{Name: "api_key", Type: field.TypeString, Default: ""},
@@ -1034,6 +1063,7 @@ var (
 	NotificationTargetsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
+		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
 		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager"}},
 		{Name: "owner_user_id", Type: field.TypeString, Default: ""},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
@@ -1421,6 +1451,53 @@ var (
 			},
 		},
 	}
+	// SolversColumns holds the columns for the "solvers" table.
+	SolversColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"flaresolverr", "byparr"}},
+		{Name: "url", Type: field.TypeString},
+		{Name: "max_sessions", Type: field.TypeInt, Default: 2},
+		{Name: "timeout_seconds", Type: field.TypeInt, Default: 30},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// SolversTable holds the schema information for the "solvers" table.
+	SolversTable = &schema.Table{
+		Name:       "solvers",
+		Columns:    SolversColumns,
+		PrimaryKey: []*schema.Column{SolversColumns[0]},
+	}
+	// SolverClearancesColumns holds the columns for the "solver_clearances" table.
+	SolverClearancesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "origin", Type: field.TypeString},
+		{Name: "egress", Type: field.TypeString},
+		{Name: "cookie", Type: field.TypeString, Default: ""},
+		{Name: "user_agent", Type: field.TypeString, Default: ""},
+		{Name: "expires_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "revision", Type: field.TypeString, Default: ""},
+		{Name: "lock_holder", Type: field.TypeString, Nullable: true},
+		{Name: "lock_solver_id", Type: field.TypeString, Nullable: true},
+		{Name: "lock_until_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// SolverClearancesTable holds the schema information for the "solver_clearances" table.
+	SolverClearancesTable = &schema.Table{
+		Name:       "solver_clearances",
+		Columns:    SolverClearancesColumns,
+		PrimaryKey: []*schema.Column{SolverClearancesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "solverclearance_origin_egress",
+				Unique:  true,
+				Columns: []*schema.Column{SolverClearancesColumns[1], SolverClearancesColumns[2]},
+			},
+			{
+				Name:    "solverclearance_lock_solver_id_lock_until_ms",
+				Unique:  false,
+				Columns: []*schema.Column{SolverClearancesColumns[8], SolverClearancesColumns[9]},
+			},
+		},
+	}
 	// SubjectsColumns holds the columns for the "subjects" table.
 	SubjectsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1617,6 +1694,7 @@ var (
 		CustomFormatsTable,
 		CustomFormatConditionsTable,
 		DownloadsTable,
+		EgressProxiesTable,
 		EntitiesTable,
 		EpisodeInfosTable,
 		EvaluationSettingsTable,
@@ -1657,6 +1735,8 @@ var (
 		SessionsTable,
 		SlotDefinitionsTable,
 		SlotProfilesTable,
+		SolversTable,
+		SolverClearancesTable,
 		SubjectsTable,
 		TitlesTable,
 		TitleSlotsTable,

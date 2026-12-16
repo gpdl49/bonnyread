@@ -31,6 +31,34 @@ func (_c *IndexerCreate) SetName(v string) *IndexerCreate {
 	return _c
 }
 
+// SetProxyID sets the "proxy_id" field.
+func (_c *IndexerCreate) SetProxyID(v string) *IndexerCreate {
+	_c.mutation.SetProxyID(v)
+	return _c
+}
+
+// SetNillableProxyID sets the "proxy_id" field if the given value is not nil.
+func (_c *IndexerCreate) SetNillableProxyID(v *string) *IndexerCreate {
+	if v != nil {
+		_c.SetProxyID(*v)
+	}
+	return _c
+}
+
+// SetSolverID sets the "solver_id" field.
+func (_c *IndexerCreate) SetSolverID(v string) *IndexerCreate {
+	_c.mutation.SetSolverID(v)
+	return _c
+}
+
+// SetNillableSolverID sets the "solver_id" field if the given value is not nil.
+func (_c *IndexerCreate) SetNillableSolverID(v *string) *IndexerCreate {
+	if v != nil {
+		_c.SetSolverID(*v)
+	}
+	return _c
+}
+
 // SetDriver sets the "driver" field.
 func (_c *IndexerCreate) SetDriver(v indexer.Driver) *IndexerCreate {
 	_c.mutation.SetDriver(v)
@@ -436,6 +464,14 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(indexer.FieldName, field.TypeString, value)
 		_node.Name = value
+	}
+	if value, ok := _c.mutation.ProxyID(); ok {
+		_spec.SetField(indexer.FieldProxyID, field.TypeString, value)
+		_node.ProxyID = &value
+	}
+	if value, ok := _c.mutation.SolverID(); ok {
+		_spec.SetField(indexer.FieldSolverID, field.TypeString, value)
+		_node.SolverID = &value
 	}
 	if value, ok := _c.mutation.Driver(); ok {
 		_spec.SetField(indexer.FieldDriver, field.TypeEnum, value)

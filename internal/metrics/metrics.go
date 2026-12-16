@@ -51,6 +51,7 @@ func NewProcess() *Process {
 	)
 	registerRegexMetrics(p.registry)
 	p.evaluationRejections = registerEvaluationMetrics(p.registry)
+	registerHousekeepingMetrics(p.registry)
 	return p
 }
 

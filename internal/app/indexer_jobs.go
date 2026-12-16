@@ -188,10 +188,11 @@ func (app *App) pollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acquisi
 	if err != nil {
 		return nil, false, err
 	}
-	client, err := acquisition.NewIndexer(row.BaseURL, row.APIKey)
+	client, err := app.outboundIndexer(ctx, row, "rss")
 	if err != nil {
 		return nil, false, err
 	}
+	defer client.CloseIdleConnections()
 	categories := acquisition.ExpandCategories(row.MovieCategories, caps)
 	state := row.Edges.State
 	reached, capped := false, false

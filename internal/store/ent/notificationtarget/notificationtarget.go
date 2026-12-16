@@ -16,6 +16,8 @@ const (
 	FieldID = "id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
+	// FieldProxyID holds the string denoting the proxy_id field in the database.
+	FieldProxyID = "proxy_id"
 	// FieldImpl holds the string denoting the impl field in the database.
 	FieldImpl = "impl"
 	// FieldOwnerUserID holds the string denoting the owner_user_id field in the database.
@@ -68,6 +70,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldName,
+	FieldProxyID,
 	FieldImpl,
 	FieldOwnerUserID,
 	FieldEnabled,
@@ -178,6 +181,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByName orders the results by the name field.
 func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
+}
+
+// ByProxyID orders the results by the proxy_id field.
+func ByProxyID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProxyID, opts...).ToFunc()
 }
 
 // ByImpl orders the results by the impl field.

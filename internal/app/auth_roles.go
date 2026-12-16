@@ -25,7 +25,7 @@ var roleGrants = map[user.Role][]string{
 		"library:*", "discover:read", "request:*", "issue:*", "activity:*",
 		"indexer:*", "download_client:*", "media_management:*", "import_list:*", "subtitle:*", "notification:*", "media_server:*",
 		"profile:*", "user:*", "role:read", "auth_settings:read", "credential:*", "system:*", "metrics:read", "audit:read",
-		"settings:read",
+		"settings:read", "settings:manage",
 	},
 	user.RoleManager: {
 		"library:*", "discover:read", "request:*", "issue:*", "activity:*",

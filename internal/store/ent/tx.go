@@ -28,6 +28,8 @@ type Tx struct {
 	CustomFormatCondition *CustomFormatConditionClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// EgressProxy is the client for interacting with the EgressProxy builders.
+	EgressProxy *EgressProxyClient
 	// Entity is the client for interacting with the Entity builders.
 	Entity *EntityClient
 	// EpisodeInfo is the client for interacting with the EpisodeInfo builders.
@@ -108,6 +110,10 @@ type Tx struct {
 	SlotDefinition *SlotDefinitionClient
 	// SlotProfile is the client for interacting with the SlotProfile builders.
 	SlotProfile *SlotProfileClient
+	// Solver is the client for interacting with the Solver builders.
+	Solver *SolverClient
+	// SolverClearance is the client for interacting with the SolverClearance builders.
+	SolverClearance *SolverClearanceClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
 	// Title is the client for interacting with the Title builders.
@@ -258,6 +264,7 @@ func (tx *Tx) init() {
 	tx.CustomFormat = NewCustomFormatClient(tx.config)
 	tx.CustomFormatCondition = NewCustomFormatConditionClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
+	tx.EgressProxy = NewEgressProxyClient(tx.config)
 	tx.Entity = NewEntityClient(tx.config)
 	tx.EpisodeInfo = NewEpisodeInfoClient(tx.config)
 	tx.EvaluationSettings = NewEvaluationSettingsClient(tx.config)
@@ -298,6 +305,8 @@ func (tx *Tx) init() {
 	tx.Session = NewSessionClient(tx.config)
 	tx.SlotDefinition = NewSlotDefinitionClient(tx.config)
 	tx.SlotProfile = NewSlotProfileClient(tx.config)
+	tx.Solver = NewSolverClient(tx.config)
+	tx.SolverClearance = NewSolverClearanceClient(tx.config)
 	tx.Subject = NewSubjectClient(tx.config)
 	tx.Title = NewTitleClient(tx.config)
 	tx.TitleSlot = NewTitleSlotClient(tx.config)

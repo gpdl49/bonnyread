@@ -4,11 +4,11 @@ package notify
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -33,7 +33,7 @@ type Options struct {
 type Service struct {
 	db *store.Store
 	Options
-	client *http.Client
+	client *httpx.Client
 	now    func() time.Time
 	// Each River queue has one worker in the SQLite runtime. The test endpoint
 	// can run concurrently, but the same target must be sent serially.

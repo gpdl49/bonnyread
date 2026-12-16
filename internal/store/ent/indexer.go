@@ -22,6 +22,10 @@ type Indexer struct {
 	ID string `json:"id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
+	// ProxyID holds the value of the "proxy_id" field.
+	ProxyID *string `json:"proxy_id,omitempty"`
+	// SolverID holds the value of the "solver_id" field.
+	SolverID *string `json:"solver_id,omitempty"`
 	// Driver holds the value of the "driver" field.
 	Driver indexer.Driver `json:"driver,omitempty"`
 	// BaseURL holds the value of the "base_url" field.
@@ -131,7 +135,7 @@ func (*Indexer) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case indexer.FieldPriority, indexer.FieldRssIntervalMinutes, indexer.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case indexer.FieldID, indexer.FieldName, indexer.FieldDriver, indexer.FieldBaseURL, indexer.FieldAPIKey:
+		case indexer.FieldID, indexer.FieldName, indexer.FieldProxyID, indexer.FieldSolverID, indexer.FieldDriver, indexer.FieldBaseURL, indexer.FieldAPIKey:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -159,6 +163,20 @@ func (_m *Indexer) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
+			}
+		case indexer.FieldProxyID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field proxy_id", values[i])
+			} else if value.Valid {
+				_m.ProxyID = new(string)
+				*_m.ProxyID = value.String
+			}
+		case indexer.FieldSolverID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field solver_id", values[i])
+			} else if value.Valid {
+				_m.SolverID = new(string)
+				*_m.SolverID = value.String
 			}
 		case indexer.FieldDriver:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -309,6 +327,16 @@ func (_m *Indexer) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
+	builder.WriteString(", ")
+	if v := _m.ProxyID; v != nil {
+		builder.WriteString("proxy_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.SolverID; v != nil {
+		builder.WriteString("solver_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("driver=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Driver))

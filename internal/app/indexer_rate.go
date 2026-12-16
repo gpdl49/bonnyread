@@ -103,18 +103,10 @@ func (app *App) reserveIndexerRequest(ctx context.Context, row *ent.Indexer, pur
 
 func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose string, request func() error) error {
 	for attempt := range 3 {
-		slot, err := app.reserveIndexerRequest(ctx, row, purpose, time.Now())
-		if err != nil {
+		if err := app.awaitIndexerSlot(ctx, row, purpose); err != nil {
 			return err
 		}
-		if err := waitIndexer(ctx, time.Until(slot)); err != nil {
-			return err
-		}
-		// A configuration edit can occur while a queued slot is waiting.
-		if err := currentIndexer(ctx, app.store.Catalog, row); err != nil {
-			return err
-		}
-		err = request()
+		err := request()
 		var upstream *acquisition.RequestError
 		if !errors.As(err, &upstream) || upstream.Class != "transient" || attempt == 2 {
 			return err
@@ -124,6 +116,18 @@ func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose st
 		}
 	}
 	panic("unreachable indexer retry state")
+}
+
+func (app *App) awaitIndexerSlot(ctx context.Context, row *ent.Indexer, purpose string) error {
+	slot, err := app.reserveIndexerRequest(ctx, row, purpose, time.Now())
+	if err != nil {
+		return err
+	}
+	if err := waitIndexer(ctx, time.Until(slot)); err != nil {
+		return err
+	}
+	// A configuration edit can occur while a queued slot is waiting.
+	return currentIndexer(ctx, app.store.Catalog, row)
 }
 
 func waitIndexer(ctx context.Context, delay time.Duration) error {
