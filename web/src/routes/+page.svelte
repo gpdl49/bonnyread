@@ -4,6 +4,7 @@
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
   import DownloadClient from '$lib/downloads/DownloadClient.svelte';
+  import TorrentState from '$lib/downloads/TorrentState.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
@@ -317,6 +318,7 @@
                     </div>
                     <strong>{download.releaseTitle}</strong>
                     {#if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
+                    <TorrentState {download} />
                     {#if download.clientId || download.heldClientId}
                       <dl class="facts">
                         {#if download.clientId}<dt>Client ID</dt><dd><code>{download.clientId}</code></dd>{/if}

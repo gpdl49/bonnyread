@@ -65,7 +65,7 @@ func TestWebAPI(t *testing.T) {
 			if space, err := client.FreeSpace(ctx); err != nil || space.Available == nil || *space.Available != 987654321 || space.DefaultSavePath != root {
 				t.Fatalf("space = %+v (%v)", space, err)
 			}
-			if err := client.Remove(ctx, qbtest.Hash); err != nil {
+			if err := client.Remove(ctx, qbtest.Hash, false); err != nil {
 				t.Fatal(err)
 			}
 			if logins, adds, deletes := fake.Counts(); adds != 3 || deletes != 1 ||

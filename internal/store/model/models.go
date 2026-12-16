@@ -22,6 +22,48 @@ type Release struct {
 	// Evaluation is the profile evaluation of the release for its movie slot
 	// (EVL-097 to EVL-100). Records written before profiles existed have none.
 	Evaluation *ReleaseEvaluation `json:"evaluation,omitempty"`
+	// Seed is the indexer's seed policy for a torrent release (Torznab or
+	// Cardigann minimumratio and minimumseedtime). A grab captures it into
+	// Download.seed_obligation (DLD-011).
+	Seed *SeedPolicy `json:"seed,omitempty"`
+}
+
+// SeedPolicy holds the seed requirements an indexer advertised. Nil fields
+// were not advertised.
+type SeedPolicy struct {
+	MinRatio   *float64 `json:"minRatio,omitempty"`
+	MinSeconds *int64   `json:"minSeconds,omitempty"`
+}
+
+// Seed obligation modes (DLD-099).
+const (
+	SeedRatioOrTime  = "ratio_or_time"
+	SeedRatioAndTime = "ratio_and_time"
+	SeedTimeOnly     = "time_only"
+)
+
+// SeedObligation is the seeding requirement captured at grab (DLD-011). A
+// zero ratio or zero seconds means that component does not apply.
+type SeedObligation struct {
+	Mode       string  `json:"mode"`
+	MinRatio   float64 `json:"minRatio"`
+	MinSeconds int64   `json:"minSeconds"`
+	// Source is "indexer" when any value came from the indexer, otherwise
+	// "default".
+	Source string `json:"source"`
+}
+
+// TorrentObservation is the latest torrent state bonnyread read from the
+// client. It is display state; behaviour reads the typed Download fields.
+type TorrentObservation struct {
+	State          string  `json:"state"`
+	Progress       float64 `json:"progress"`
+	Ratio          float64 `json:"ratio"`
+	SeedingSeconds int64   `json:"seedingSeconds"`
+	Seeds          int64   `json:"seeds"`
+	Peers          int64   `json:"peers"`
+	Downloaded     int64   `json:"downloaded"`
+	Size           int64   `json:"size"`
 }
 
 // ReleaseEvaluation persists one explainable decision with its rank key, so

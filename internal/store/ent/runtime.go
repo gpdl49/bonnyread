@@ -336,6 +336,22 @@ func init() {
 	download.DefaultVersion = downloadDescVersion.Default.(int64)
 	// download.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	download.VersionValidator = downloadDescVersion.Validators[0].(func(int64) error)
+	// downloadDescNoProgressSeconds is the schema descriptor for no_progress_seconds field.
+	downloadDescNoProgressSeconds := downloadFields[21].Descriptor()
+	// download.DefaultNoProgressSeconds holds the default value on creation for the no_progress_seconds field.
+	download.DefaultNoProgressSeconds = downloadDescNoProgressSeconds.Default.(int64)
+	// download.NoProgressSecondsValidator is a validator for the "no_progress_seconds" field. It is called by the builders before save.
+	download.NoProgressSecondsValidator = downloadDescNoProgressSeconds.Validators[0].(func(int64) error)
+	// downloadDescProgressMarkBytes is the schema descriptor for progress_mark_bytes field.
+	downloadDescProgressMarkBytes := downloadFields[22].Descriptor()
+	// download.DefaultProgressMarkBytes holds the default value on creation for the progress_mark_bytes field.
+	download.DefaultProgressMarkBytes = downloadDescProgressMarkBytes.Default.(int64)
+	// download.ProgressMarkBytesValidator is a validator for the "progress_mark_bytes" field. It is called by the builders before save.
+	download.ProgressMarkBytesValidator = downloadDescProgressMarkBytes.Validators[0].(func(int64) error)
+	// downloadDescDataDeleted is the schema descriptor for data_deleted field.
+	downloadDescDataDeleted := downloadFields[24].Descriptor()
+	// download.DefaultDataDeleted holds the default value on creation for the data_deleted field.
+	download.DefaultDataDeleted = downloadDescDataDeleted.Default.(bool)
 	// downloadDescID is the schema descriptor for id field.
 	downloadDescID := downloadFields[0].Descriptor()
 	// download.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -1628,6 +1644,30 @@ func init() {
 	torrentclientDescSecret := torrentclientFields[4].Descriptor()
 	// torrentclient.DefaultSecret holds the default value on creation for the secret field.
 	torrentclient.DefaultSecret = torrentclientDescSecret.Default.(string)
+	// torrentclientDescRemoveLinkedData is the schema descriptor for remove_linked_data field.
+	torrentclientDescRemoveLinkedData := torrentclientFields[6].Descriptor()
+	// torrentclient.DefaultRemoveLinkedData holds the default value on creation for the remove_linked_data field.
+	torrentclient.DefaultRemoveLinkedData = torrentclientDescRemoveLinkedData.Default.(bool)
+	// torrentclientDescSeedRatio is the schema descriptor for seed_ratio field.
+	torrentclientDescSeedRatio := torrentclientFields[8].Descriptor()
+	// torrentclient.DefaultSeedRatio holds the default value on creation for the seed_ratio field.
+	torrentclient.DefaultSeedRatio = torrentclientDescSeedRatio.Default.(float64)
+	// torrentclientDescSeedSeconds is the schema descriptor for seed_seconds field.
+	torrentclientDescSeedSeconds := torrentclientFields[9].Descriptor()
+	// torrentclient.DefaultSeedSeconds holds the default value on creation for the seed_seconds field.
+	torrentclient.DefaultSeedSeconds = torrentclientDescSeedSeconds.Default.(int64)
+	// torrentclientDescStallPublicSeconds is the schema descriptor for stall_public_seconds field.
+	torrentclientDescStallPublicSeconds := torrentclientFields[10].Descriptor()
+	// torrentclient.DefaultStallPublicSeconds holds the default value on creation for the stall_public_seconds field.
+	torrentclient.DefaultStallPublicSeconds = torrentclientDescStallPublicSeconds.Default.(int64)
+	// torrentclientDescStallPrivateSeconds is the schema descriptor for stall_private_seconds field.
+	torrentclientDescStallPrivateSeconds := torrentclientFields[11].Descriptor()
+	// torrentclient.DefaultStallPrivateSeconds holds the default value on creation for the stall_private_seconds field.
+	torrentclient.DefaultStallPrivateSeconds = torrentclientDescStallPrivateSeconds.Default.(int64)
+	// torrentclientDescSeedPollSeconds is the schema descriptor for seed_poll_seconds field.
+	torrentclientDescSeedPollSeconds := torrentclientFields[12].Descriptor()
+	// torrentclient.DefaultSeedPollSeconds holds the default value on creation for the seed_poll_seconds field.
+	torrentclient.DefaultSeedPollSeconds = torrentclientDescSeedPollSeconds.Default.(int64)
 	// torrentclientDescID is the schema descriptor for id field.
 	torrentclientDescID := torrentclientFields[0].Descriptor()
 	// torrentclient.IDValidator is a validator for the "id" field. It is called by the builders before save.

@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -206,6 +207,9 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 			NZBURL: j.release.Download, SizeBytes: j.release.Size, Matched: true, Accepted: true,
 			Reasons: j.decision.Reasons(), Evaluation: eval.record(j.decision),
 			LibraryGeneration: eval.libraryGen, ProfileGeneration: eval.profileGen}
+		if grabbed.Protocol == model.ProtocolTorrent {
+			grabbed.Seed = seeding.PolicyFromAttributes(j.release.Attributes)
+		}
 		row, _, err := app.startGrab(ctx, tx, movie.ID, grabbed, "")
 		switch {
 		case errors.Is(err, errTorrentNotConfigured):

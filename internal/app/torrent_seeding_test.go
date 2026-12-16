@@ -1,0 +1,512 @@
+package app
+
+import (
+	"context"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+// seedingHarness grabs one torrent release through automatic grab and runs
+// the application against the fake qBittorrent WebAPI.
+type seedingHarness struct {
+	*autograbHarness
+	t    *testing.T
+	ctx  context.Context
+	fake *qbtest.Server
+	id   string
+}
+
+func boolPointer(v bool) *bool { return &v }
+
+func newSeedingHarness(t *testing.T, attributes map[string]string, private *bool, configure func(*ent.TorrentClientUpdateOne)) *seedingHarness {
+	t.Helper()
+	h := newAutograbHarness(t)
+	fake := qbtest.New(h.app.downloadDir, qbittorrent.Cookie)
+	t.Cleanup(fake.Close)
+	fake.SetPrivate(private)
+	configureFakeTorrent(t, h.app, fake)
+	update := h.app.store.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID).SetSeedPollSeconds(1)
+	if configure != nil {
+		configure(update)
+	}
+	if err := update.Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	release := h.candidate(webAlpha, h.now)
+	release.release.Protocol = model.ProtocolTorrent
+	release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+	release.release.Attributes = attributes
+	result := h.run(grabdecision.SourceRss, h.now, release)
+	if result.Grabbed == nil {
+		t.Fatal("torrent release was not grabbed")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	t.Cleanup(cancel)
+	if err := h.app.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := h.app.Stop(stop); err != nil {
+			t.Error(err)
+		}
+	})
+	s := &seedingHarness{autograbHarness: h, t: t, ctx: ctx, fake: fake, id: result.Grabbed.ID}
+	waitUntil(t, ctx, func() bool {
+		_, adds, _ := fake.Counts()
+		return adds == 1
+	})
+	return s
+}
+
+func (s *seedingHarness) row() *ent.Download {
+	s.t.Helper()
+	row, err := s.app.store.Catalog.Download.Get(s.ctx, s.id)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return row
+}
+
+func (s *seedingHarness) waitFor(condition func(*ent.Download) bool) *ent.Download {
+	s.t.Helper()
+	var last *ent.Download
+	waitUntil(s.t, s.ctx, func() bool {
+		row, err := s.app.store.Catalog.Download.Get(s.ctx, s.id)
+		if err != nil {
+			return false
+		}
+		last = row
+		return condition(row)
+	})
+	return last
+}
+
+// importAndSeed completes the torrent and waits for the seeding manager to
+// own the imported Download. It returns the payload and library paths.
+func (s *seedingHarness) importAndSeed() (string, string) {
+	s.t.Helper()
+	payload := filepath.Join(s.fake.LastAdd().SavePath, "movie.mp4")
+	if err := os.MkdirAll(filepath.Dir(payload), 0700); err != nil {
+		s.t.Fatal(err)
+	}
+	if err := os.WriteFile(payload, []byte("movie payload"), 0600); err != nil {
+		s.t.Fatal(err)
+	}
+	s.fake.SetState("uploading", 1, 0)
+	row := s.waitFor(func(row *ent.Download) bool {
+		return row.Phase == download.PhaseImported && row.Retention == download.RetentionSeeding && row.TorrentObservation != nil
+	})
+	root, err := defaultMovieRoot(s.ctx, s.app.store.Catalog)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return payload, filepath.Join(root.Path, row.LibraryPath)
+}
+
+// seedTo reports new seeding progress and waits until the manager read it.
+func (s *seedingHarness) seedTo(ratio float64, seconds int64) *ent.Download {
+	s.t.Helper()
+	s.fake.SetSeeding(ratio, seconds)
+	return s.waitFor(func(row *ent.Download) bool {
+		observed := row.TorrentObservation
+		return row.Retention != download.RetentionSeeding || (observed != nil && observed.Ratio == ratio && observed.SeedingSeconds == seconds)
+	})
+}
+
+func TestTorrentSeedObligationCapturedAtGrab(t *testing.T) {
+	h := newAutograbHarness(t)
+	fake := qbtest.New(h.app.downloadDir, qbittorrent.Cookie)
+	defer fake.Close()
+	configureFakeTorrent(t, h.app, fake)
+	if err := h.app.store.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID).SetSeedMode(torrentclient.SeedModeRatioAndTime).
+		SetSeedRatio(1.5).SetSeedSeconds(7200).Exec(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	grab := func(title string, attributes map[string]string) *ent.Download {
+		t.Helper()
+		release := h.candidate(title, h.now)
+		release.release.Protocol = model.ProtocolTorrent
+		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.release.Attributes = attributes
+		result := h.run(grabdecision.SourceRss, h.now, release)
+		if result.Grabbed == nil {
+			t.Fatalf("%s was not grabbed", title)
+		}
+		return result.Grabbed
+	}
+	indexer := grab(webAlpha, map[string]string{"minimumratio": "0.8", "minimumseedtime": "172800", "seeders": "12"})
+	want := model.SeedObligation{Mode: model.SeedRatioAndTime, MinRatio: 0.8, MinSeconds: 172800, Source: "indexer"}
+	if indexer.SeedObligation == nil || *indexer.SeedObligation != want {
+		t.Fatalf("indexer obligation = %+v", indexer.SeedObligation)
+	}
+	if indexer.TorrentTarget == "" {
+		t.Fatal("torrent target was not recorded")
+	}
+	// Changing the client defaults later must not change the captured value.
+	if err := h.app.store.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID).SetSeedRatio(9).SetSeedMode(torrentclient.SeedModeTimeOnly).Exec(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := h.app.store.Catalog.Download.Get(h.ctx, indexer.ID)
+	if err != nil || *stored.SeedObligation != want {
+		t.Fatalf("captured obligation changed: %+v %v", stored.SeedObligation, err)
+	}
+	if _, err := h.app.store.Catalog.Download.Delete().Exec(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Without indexer values, the client defaults at grab time apply.
+	defaults := grab(webBeta, nil)
+	if defaults.SeedObligation == nil || *defaults.SeedObligation != (model.SeedObligation{Mode: model.SeedTimeOnly, MinRatio: 9, MinSeconds: 7200, Source: "default"}) {
+		t.Fatalf("default obligation = %+v", defaults.SeedObligation)
+	}
+
+	// A search verdict carries the policy to an interactive grab.
+	eval := &movieEvaluation{torrentConfigured: true}
+	verdict := eval.verdict(h.ctx, "id", "indexer", acquisition.Release{Protocol: model.ProtocolTorrent, Title: webAlpha,
+		Attributes: map[string]string{"minimumratio": "1", "minimumseedtime": "3600"}})
+	if verdict.Seed == nil || *verdict.Seed.MinRatio != 1 || *verdict.Seed.MinSeconds != 3600 {
+		t.Fatalf("search verdict seed policy = %+v", verdict.Seed)
+	}
+}
+
+func TestTorrentSeedGoalPerObligationMode(t *testing.T) {
+	attributes := map[string]string{"minimumratio": "1", "minimumseedtime": "3600"}
+	type step struct {
+		ratio   float64
+		seconds int64
+		removed bool
+	}
+	for _, tc := range []struct {
+		mode  torrentclient.SeedMode
+		steps []step
+	}{
+		{torrentclient.SeedModeRatioOrTime, []step{{0.5, 60, false}, {1, 60, true}}},
+		{torrentclient.SeedModeRatioOrTime, []step{{0.2, 1800, false}, {0.2, 3600, true}}},
+		{torrentclient.SeedModeRatioAndTime, []step{{2, 60, false}, {0.5, 7200, false}, {1, 3600, true}}},
+		{torrentclient.SeedModeTimeOnly, []step{{5, 60, false}, {0, 3600, true}}},
+	} {
+		t.Run(string(tc.mode), func(t *testing.T) {
+			s := newSeedingHarness(t, attributes, boolPointer(false), func(update *ent.TorrentClientUpdateOne) {
+				update.SetSeedMode(tc.mode)
+			})
+			s.importAndSeed()
+			if got := s.row().SeedObligation; got == nil || got.Mode != string(tc.mode) || got.MinRatio != 1 || got.MinSeconds != 3600 {
+				t.Fatalf("obligation = %+v", got)
+			}
+			for _, step := range tc.steps {
+				row := s.seedTo(step.ratio, step.seconds)
+				if !step.removed {
+					if row.Retention != download.RetentionSeeding || !s.fake.Present() {
+						t.Fatalf("ratio %v, %ds: removed before the obligation was met (%s)", step.ratio, step.seconds, row.Retention)
+					}
+					continue
+				}
+				row = s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
+				if s.fake.Present() || row.DataDeleted || row.RetentionDetail != retentionRemoved || row.Phase != download.PhaseImported {
+					t.Fatalf("goal removal = %+v", row)
+				}
+			}
+		})
+	}
+}
+
+func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
+	met := map[string]string{"minimumratio": "1", "minimumseedtime": "0"}
+	t.Run("remove keeps data", func(t *testing.T) {
+		s := newSeedingHarness(t, met, boolPointer(false), nil)
+		payload, library := s.importAndSeed()
+		s.fake.SetSeeding(1, 10)
+		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
+		if _, _, deletes := s.fake.Counts(); deletes != 1 || s.fake.DataDeletes() != 0 || row.DataDeleted {
+			t.Fatalf("deletes=%d data=%d", deletes, s.fake.DataDeletes())
+		}
+		assertFile(t, payload, true)
+		assertFile(t, library, true)
+	})
+	t.Run("remove_data is demoted while a hardlink shares the data", func(t *testing.T) {
+		s := newSeedingHarness(t, met, boolPointer(false), func(update *ent.TorrentClientUpdateOne) {
+			update.SetRemoval(torrentclient.RemovalRemoveData)
+		})
+		payload, library := s.importAndSeed()
+		assertSameFile(t, payload, library)
+		s.fake.SetSeeding(1, 10)
+		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
+		if s.fake.DataDeletes() != 0 || row.DataDeleted || row.RetentionDetail != retentionKeptLinked {
+			t.Fatalf("hardlinked data removed: %+v", row)
+		}
+		assertFile(t, payload, true)
+		assertFile(t, library, true)
+	})
+	t.Run("remove_data with linked data allowed", func(t *testing.T) {
+		s := newSeedingHarness(t, met, boolPointer(false), func(update *ent.TorrentClientUpdateOne) {
+			update.SetRemoval(torrentclient.RemovalRemoveData).SetRemoveLinkedData(true)
+		})
+		payload, library := s.importAndSeed()
+		s.fake.SetSeeding(1, 10)
+		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
+		if s.fake.DataDeletes() != 1 || !row.DataDeleted || row.RetentionDetail != retentionRemovedData {
+			t.Fatalf("data removal = %+v", row)
+		}
+		assertFile(t, payload, false)
+		// The library file is never touched: its hardlink keeps the content.
+		data, err := os.ReadFile(library)
+		if err != nil || string(data) != "movie payload" {
+			t.Fatalf("library file changed: %q %v", data, err)
+		}
+	})
+	t.Run("remove_data once the library no longer shares the data", func(t *testing.T) {
+		s := newSeedingHarness(t, met, boolPointer(false), func(update *ent.TorrentClientUpdateOne) {
+			update.SetRemoval(torrentclient.RemovalRemoveData)
+		})
+		payload, library := s.importAndSeed()
+		// The library file was replaced by a separate copy (for example an
+		// upgrade or a copy import): no storage is shared any more.
+		if err := os.Remove(library); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(library, []byte("movie payload"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		s.fake.SetSeeding(1, 10)
+		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
+		if s.fake.DataDeletes() != 1 || !row.DataDeleted {
+			t.Fatalf("unlinked data was kept: %+v", row)
+		}
+		assertFile(t, payload, false)
+		assertFile(t, library, true)
+		if exists, err := s.app.store.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(row.MovieID)).Exist(s.ctx); err != nil || !exists {
+			t.Fatalf("library record changed: %v", err)
+		}
+	})
+	t.Run("a torrent removed in the client vanishes", func(t *testing.T) {
+		s := newSeedingHarness(t, map[string]string{"minimumratio": "5"}, boolPointer(false), nil)
+		s.importAndSeed()
+		s.fake.Drop()
+		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionVanished })
+		if row.RetentionDetail != retentionVanished || row.Phase != download.PhaseImported {
+			t.Fatalf("vanished = %+v", row)
+		}
+	})
+}
+
+// autoSearchIndexer adds an indexer that automatic search uses. Its origin
+// refuses connections, so the redownload search ends quickly.
+func autoSearchIndexer(t *testing.T, app *App) {
+	t.Helper()
+	closed := httptest.NewServer(nil)
+	closed.Close()
+	if err := app.store.Catalog.Indexer.Create().SetID(uuid.NewString()).SetName("Redownload").SetDriver("torznab").
+		SetBaseURL(closed.URL).SetMovieCategories([]int{2000}).SetTags([]string{}).SetSearchParameters(map[string][]string{}).
+		SetLimits(acquisition.Limits{}).SetEnableRss(false).Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		private  *bool
+		fail     func(*seedingHarness)
+		reason   string
+		expiring bool
+		removal  *download.Removal
+		detail   string
+	}{
+		{name: "public stall", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("stalledDL", 0.4, 600) },
+			reason: "no_progress", expiring: true, removal: ptr(download.RemovalRemoveData), detail: retentionRemovedData},
+		{name: "private stall", private: boolPointer(true), fail: func(s *seedingHarness) { s.fake.SetState("stalledDL", 0.4, 600) },
+			reason: "no_progress", detail: retentionKeptFailure},
+		{name: "public errored torrent", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("error", 0.4, 600) },
+			reason: "torrent_error", removal: ptr(download.RemovalRemoveData), detail: retentionRemovedData},
+		{name: "unknown privacy errored torrent", fail: func(s *seedingHarness) { s.fake.SetState("error", 0.4, 600) },
+			reason: "torrent_error", detail: retentionKeptFailure},
+		{name: "missing files", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("missingFiles", 0.4, 600) },
+			reason: "missing_files", removal: ptr(download.RemovalRemove), detail: retentionRemoved},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSeedingHarness(t, nil, tc.private, func(update *ent.TorrentClientUpdateOne) {
+				update.SetStallPublicSeconds(3).SetStallPrivateSeconds(3)
+			})
+			autoSearchIndexer(t, s.app)
+			before := time.Now()
+			tc.fail(s)
+			row := s.waitFor(func(row *ent.Download) bool { return row.Phase == download.PhaseFailed })
+			if row.Detail != tc.reason || row.FailedAt == nil {
+				t.Fatalf("failure = %s (%v)", row.Detail, row.FailedAt)
+			}
+			if tc.reason == "no_progress" && row.NoProgressSeconds < 3 {
+				t.Fatalf("no-progress clock = %d", row.NoProgressSeconds)
+			}
+			entry, err := s.app.store.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(row.ID)).Only(s.ctx)
+			if err != nil || entry.Reason != tc.reason || entry.Protocol != blocklist.ProtocolTorrent {
+				t.Fatalf("blocklist entry = %+v %v", entry, err)
+			}
+			if tc.expiring {
+				want := before.Add(30 * 24 * time.Hour)
+				if entry.ExpiresAt == nil || entry.ExpiresAt.Before(want.Add(-time.Minute)) || entry.ExpiresAt.After(want.Add(time.Minute)) {
+					t.Fatalf("expiry = %v, want about %v", entry.ExpiresAt, want)
+				}
+			} else if entry.ExpiresAt != nil {
+				t.Fatalf("permanent entry expires at %v", entry.ExpiresAt)
+			}
+			searches, err := s.app.store.Catalog.Search.Query().Where(search.MovieIDEQ(row.MovieID)).Count(s.ctx)
+			if err != nil || searches != 1 {
+				t.Fatalf("redownload searches = %d (%v)", searches, err)
+			}
+			if tc.removal == nil {
+				if row.Retention != download.RetentionSeeding || row.Removal != nil || row.RetentionDetail != tc.detail || !s.fake.Present() {
+					t.Fatalf("kept failure = %+v", row)
+				}
+				return
+			}
+			row = s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
+			if *row.Removal != *tc.removal || row.RetentionDetail != tc.detail || row.DataDeleted != (*tc.removal == download.RemovalRemoveData) || s.fake.Present() {
+				t.Fatalf("failure removal = %+v", row)
+			}
+		})
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
+	h := newAutograbHarness(t)
+	autoSearchIndexer(t, h.app)
+	now := time.Now().UTC()
+	for i := range redownloadLimit {
+		if err := h.app.store.Catalog.Download.Create().SetID(uuid.NewString()).SetMovieID(h.movie).SetReleaseID(uuid.NewString()).
+			SetReleaseTitle(webAlpha).SetNzbURL("magnet:?xt=urn:btih:x").SetPhase(download.PhaseFailed).
+			SetFailedAt(now.Add(-time.Duration(i) * time.Hour)).Exec(h.ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	searches := func() int {
+		count, err := h.app.store.Catalog.Search.Query().Count(h.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error { return h.app.requestRedownload(h.ctx, tx, h.movie, now) }); err != nil {
+		t.Fatal(err)
+	}
+	if got := searches(); got != 0 {
+		t.Fatalf("recurrence guard allowed %d searches", got)
+	}
+	// Outside the window the failures no longer count.
+	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
+		return h.app.requestRedownload(h.ctx, tx, h.movie, now.Add(redownloadWindow+time.Hour))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := searches(); got != 1 {
+		t.Fatalf("searches after the window = %d", got)
+	}
+}
+
+func assertFile(t *testing.T, path string, exists bool) {
+	t.Helper()
+	_, err := os.Stat(path)
+	if exists && err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	if !exists && !os.IsNotExist(err) {
+		t.Fatalf("%s still exists (%v)", path, err)
+	}
+}
+
+func assertSameFile(t *testing.T, a, b string) {
+	t.Helper()
+	left, leftErr := os.Stat(a)
+	right, rightErr := os.Stat(b)
+	if leftErr != nil || rightErr != nil || !os.SameFile(left, right) {
+		t.Fatalf("%s and %s do not share an inode: %v, %v", a, b, leftErr, rightErr)
+	}
+}
+
+func TestTorrentSeedingSettings(t *testing.T) {
+	app := openIndexerTestApp(t)
+	fake := qbtest.New(app.downloadDir, qbittorrent.Bearer)
+	defer fake.Close()
+	configureFakeTorrent(t, app, fake)
+	got, err := app.GetTorrentClient(t.Context())
+	if err != nil || got.Seeding == nil || *got.Seeding != defaultSeedingSettings() {
+		t.Fatalf("defaults = %+v %v", got.Seeding, err)
+	}
+	custom := gen.TorrentSeedingSettings{Removal: gen.TorrentSeedingSettingsRemovalRemoveData, RemoveLinkedData: true,
+		SeedMode: gen.TimeOnly, SeedRatio: 0, SeedSeconds: 3600, StallPublicSeconds: 600, StallPrivateSeconds: 7200, SeedPollSeconds: 60}
+	config := fake.Config()
+	input := gen.TorrentClientInput{Url: config.URL, Mode: gen.TorrentClientMode(config.Mode), Secret: &config.Secret, Seeding: &custom}
+	if saved, err := app.ReplaceTorrentClient(t.Context(), input); err != nil || *saved.Seeding != custom {
+		t.Fatalf("saved = %+v %v", saved.Seeding, err)
+	}
+	// Credentials can be replaced without resending the seeding settings.
+	input.Seeding = nil
+	if saved, err := app.ReplaceTorrentClient(t.Context(), input); err != nil || *saved.Seeding != custom {
+		t.Fatalf("seeding settings were not kept: %+v %v", saved.Seeding, err)
+	}
+	if got, err := app.GetTorrentClient(t.Context()); err != nil || *got.Seeding != custom {
+		t.Fatalf("read back = %+v %v", got.Seeding, err)
+	}
+	invalid := custom
+	invalid.StallPublicSeconds = 59
+	input.Seeding = &invalid
+	if _, err := app.ReplaceTorrentClient(t.Context(), input); err == nil {
+		t.Fatal("a stall threshold below one minute was accepted")
+	}
+	invalid = custom
+	invalid.SeedMode = "window"
+	if _, err := app.ReplaceTorrentClient(t.Context(), input); err == nil {
+		t.Fatal("an unknown obligation mode was accepted")
+	}
+}
+
+func TestTorrentActivityBody(t *testing.T) {
+	settings := &ent.TorrentClient{StallPublicSeconds: 21600, StallPrivateSeconds: 86400}
+	if torrentBody(&ent.Download{Phase: download.PhaseImported}, settings) != nil {
+		t.Fatal("a Usenet download has torrent state")
+	}
+	observed := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	seeding := &ent.Download{Phase: download.PhaseImported, TorrentTarget: "x", Retention: download.RetentionSeeding,
+		SeedObligation:     &model.SeedObligation{Mode: model.SeedRatioOrTime, MinRatio: 1, MinSeconds: 7200, Source: "indexer"},
+		TorrentObservation: &model.TorrentObservation{State: "uploading", Progress: 1, Ratio: 0.25, SeedingSeconds: 1800, Seeds: 3, Peers: 2},
+		Private:            boolPointer(true), ObservedAt: &observed}
+	body := torrentBody(seeding, settings)
+	if body["retention"] != download.RetentionSeeding || body["ratio"] != 0.25 || body["seedingSeconds"] != int64(1800) ||
+		body["remainingRatio"] != 0.75 || body["remainingSeconds"] != int64(5400) || body["obligationMet"] != false || body["private"] != true {
+		t.Fatalf("seeding body = %+v", body)
+	}
+	if _, ok := body["stallAfterSeconds"]; ok {
+		t.Fatal("an imported download shows a stall threshold")
+	}
+	downloading := &ent.Download{Phase: download.PhaseDownloading, TorrentTarget: "x", Retention: download.RetentionActive,
+		NoProgressSeconds: 600, Private: boolPointer(false)}
+	body = torrentBody(downloading, settings)
+	if body["noProgressSeconds"] != int64(600) || body["stallAfterSeconds"] != int64(21600) {
+		t.Fatalf("downloading body = %+v", body)
+	}
+	downloading.Private = nil
+	if body = torrentBody(downloading, settings); body["stallAfterSeconds"] != int64(86400) {
+		t.Fatalf("unknown privacy threshold = %v", body["stallAfterSeconds"])
+	}
+}

@@ -2307,7 +2307,70 @@ export interface components {
             version: number;
             clientId?: string;
             heldClientId?: string;
+            torrent?: components["schemas"]["DownloadTorrent"];
         };
+        /** @description Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present for torrent downloads only. */
+        DownloadTorrent: {
+            /**
+             * @description What is happening to the payload in the client, orthogonal to phase.
+             * @enum {string}
+             */
+            retention: "none" | "active" | "seeding" | "removed" | "vanished";
+            /** @description Stable code for the last retention change, for example data_kept_library_hardlink. */
+            retentionDetail?: string;
+            /** @description Whether the tracker is private. Absent while unknown. */
+            private?: boolean;
+            /** @description Latest client state, for display only. */
+            state?: string;
+            progress?: number;
+            ratio?: number;
+            /** Format: int64 */
+            seedingSeconds?: number;
+            /** Format: int64 */
+            seeds?: number;
+            /** Format: int64 */
+            peers?: number;
+            /** Format: date-time */
+            observedAt?: string;
+            obligation?: components["schemas"]["SeedObligation"];
+            obligationMet?: boolean;
+            /** @description Ratio still to upload before the obligation is met. */
+            remainingRatio?: number;
+            /**
+             * Format: int64
+             * @description Seeding seconds still required.
+             */
+            remainingSeconds?: number;
+            /**
+             * Format: int64
+             * @description Seconds without progress while downloading (DLD-051).
+             */
+            noProgressSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress threshold at which the download fails.
+             */
+            stallAfterSeconds?: number;
+            /**
+             * @description The removal decided by the seeding manager or the failure handler.
+             * @enum {string}
+             */
+            removal?: "remove" | "remove_data";
+            /** @description Whether the removal deleted payload data. */
+            dataDeleted: boolean;
+        };
+        /** @description Seed obligation captured at grab (DLD-011, DLD-099). Zero means the component does not apply. */
+        SeedObligation: {
+            mode: components["schemas"]["SeedObligationMode"];
+            /** Format: double */
+            minRatio: number;
+            /** Format: int64 */
+            minSeconds: number;
+            /** @enum {string} */
+            source: "indexer" | "default";
+        };
+        /** @enum {string} */
+        SeedObligationMode: "ratio_or_time" | "ratio_and_time" | "time_only";
         Job: {
             id: string;
             type: string;
@@ -3062,12 +3125,51 @@ export interface components {
             configured: boolean;
             url?: string;
             mode?: components["schemas"]["TorrentClientMode"];
+            seeding?: components["schemas"]["TorrentSeedingSettings"];
         };
         TorrentClientInput: {
             url: string;
             mode: components["schemas"]["TorrentClientMode"];
             username?: string;
             secret: string;
+            /** @description Omit to keep the current seeding settings, or the defaults for a new client. */
+            seeding?: components["schemas"]["TorrentSeedingSettings"];
+        };
+        /** @description Seeding and failure settings for the torrent client (05-downloads DLD-058, DLD-059, DLD-098 to DLD-100, DLD-105). */
+        TorrentSeedingSettings: {
+            /**
+             * @description What happens to a torrent once its seed goal is met.
+             * @enum {string}
+             */
+            removal: "remove" | "remove_data";
+            /** @description Also delete payload data that a library file shares by hardlink. Off by default. */
+            removeLinkedData: boolean;
+            seedMode: components["schemas"]["SeedObligationMode"];
+            /**
+             * Format: double
+             * @description Default minimum ratio when the indexer advertises none.
+             */
+            seedRatio: number;
+            /**
+             * Format: int64
+             * @description Default minimum seeding seconds when the indexer advertises none.
+             */
+            seedSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress time that fails a public torrent.
+             */
+            stallPublicSeconds: number;
+            /**
+             * Format: int64
+             * @description No-progress time that fails a private torrent or one whose privacy is unknown.
+             */
+            stallPrivateSeconds: number;
+            /**
+             * Format: int64
+             * @description How often a seeding torrent is evaluated.
+             */
+            seedPollSeconds: number;
         };
         TorrentClientTest: {
             webApiVersion: string;

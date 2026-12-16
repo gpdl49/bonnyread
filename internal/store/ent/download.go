@@ -3,12 +3,15 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // Download is the model entity for the Download schema.
@@ -43,7 +46,31 @@ type Download struct {
 	// SizeBytes holds the value of the "size_bytes" field.
 	SizeBytes int64 `json:"size_bytes,omitempty"`
 	// Version holds the value of the "version" field.
-	Version      int64 `json:"version,omitempty"`
+	Version int64 `json:"version,omitempty"`
+	// Retention holds the value of the "retention" field.
+	Retention download.Retention `json:"retention,omitempty"`
+	// TorrentTarget holds the value of the "torrent_target" field.
+	TorrentTarget string `json:"torrent_target,omitempty"`
+	// SeedObligation holds the value of the "seed_obligation" field.
+	SeedObligation *model.SeedObligation `json:"seed_obligation,omitempty"`
+	// Private holds the value of the "private" field.
+	Private *bool `json:"private,omitempty"`
+	// TorrentObservation holds the value of the "torrent_observation" field.
+	TorrentObservation *model.TorrentObservation `json:"torrent_observation,omitempty"`
+	// ObservedAt holds the value of the "observed_at" field.
+	ObservedAt *time.Time `json:"observed_at,omitempty"`
+	// NoProgressSeconds holds the value of the "no_progress_seconds" field.
+	NoProgressSeconds int64 `json:"no_progress_seconds,omitempty"`
+	// ProgressMarkBytes holds the value of the "progress_mark_bytes" field.
+	ProgressMarkBytes int64 `json:"progress_mark_bytes,omitempty"`
+	// Removal holds the value of the "removal" field.
+	Removal *download.Removal `json:"removal,omitempty"`
+	// DataDeleted holds the value of the "data_deleted" field.
+	DataDeleted bool `json:"data_deleted,omitempty"`
+	// RetentionDetail holds the value of the "retention_detail" field.
+	RetentionDetail string `json:"retention_detail,omitempty"`
+	// FailedAt holds the value of the "failed_at" field.
+	FailedAt     *time.Time `json:"failed_at,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -52,12 +79,16 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case download.FieldAddIntent:
+		case download.FieldSeedObligation, download.FieldTorrentObservation:
+			values[i] = new([]byte)
+		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted:
 			values[i] = new(sql.NullBool)
-		case download.FieldMovieID, download.FieldSizeBytes, download.FieldVersion:
+		case download.FieldMovieID, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes:
 			values[i] = new(sql.NullInt64)
-		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256:
+		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail:
 			values[i] = new(sql.NullString)
+		case download.FieldObservedAt, download.FieldFailedAt:
+			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -163,6 +194,86 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Version = value.Int64
 			}
+		case download.FieldRetention:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field retention", values[i])
+			} else if value.Valid {
+				_m.Retention = download.Retention(value.String)
+			}
+		case download.FieldTorrentTarget:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field torrent_target", values[i])
+			} else if value.Valid {
+				_m.TorrentTarget = value.String
+			}
+		case download.FieldSeedObligation:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field seed_obligation", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.SeedObligation); err != nil {
+					return fmt.Errorf("unmarshal field seed_obligation: %w", err)
+				}
+			}
+		case download.FieldPrivate:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field private", values[i])
+			} else if value.Valid {
+				_m.Private = new(bool)
+				*_m.Private = value.Bool
+			}
+		case download.FieldTorrentObservation:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field torrent_observation", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.TorrentObservation); err != nil {
+					return fmt.Errorf("unmarshal field torrent_observation: %w", err)
+				}
+			}
+		case download.FieldObservedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field observed_at", values[i])
+			} else if value.Valid {
+				_m.ObservedAt = new(time.Time)
+				*_m.ObservedAt = value.Time
+			}
+		case download.FieldNoProgressSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field no_progress_seconds", values[i])
+			} else if value.Valid {
+				_m.NoProgressSeconds = value.Int64
+			}
+		case download.FieldProgressMarkBytes:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field progress_mark_bytes", values[i])
+			} else if value.Valid {
+				_m.ProgressMarkBytes = value.Int64
+			}
+		case download.FieldRemoval:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field removal", values[i])
+			} else if value.Valid {
+				_m.Removal = new(download.Removal)
+				*_m.Removal = download.Removal(value.String)
+			}
+		case download.FieldDataDeleted:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field data_deleted", values[i])
+			} else if value.Valid {
+				_m.DataDeleted = value.Bool
+			}
+		case download.FieldRetentionDetail:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field retention_detail", values[i])
+			} else if value.Valid {
+				_m.RetentionDetail = value.String
+			}
+		case download.FieldFailedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field failed_at", values[i])
+			} else if value.Valid {
+				_m.FailedAt = new(time.Time)
+				*_m.FailedAt = value.Time
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -240,6 +351,50 @@ func (_m *Download) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))
+	builder.WriteString(", ")
+	builder.WriteString("retention=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Retention))
+	builder.WriteString(", ")
+	builder.WriteString("torrent_target=")
+	builder.WriteString(_m.TorrentTarget)
+	builder.WriteString(", ")
+	builder.WriteString("seed_obligation=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SeedObligation))
+	builder.WriteString(", ")
+	if v := _m.Private; v != nil {
+		builder.WriteString("private=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("torrent_observation=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TorrentObservation))
+	builder.WriteString(", ")
+	if v := _m.ObservedAt; v != nil {
+		builder.WriteString("observed_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("no_progress_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.NoProgressSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("progress_mark_bytes=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ProgressMarkBytes))
+	builder.WriteString(", ")
+	if v := _m.Removal; v != nil {
+		builder.WriteString("removal=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("data_deleted=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DataDeleted))
+	builder.WriteString(", ")
+	builder.WriteString("retention_detail=")
+	builder.WriteString(_m.RetentionDetail)
+	builder.WriteString(", ")
+	if v := _m.FailedAt; v != nil {
+		builder.WriteString("failed_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

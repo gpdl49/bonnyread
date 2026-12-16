@@ -7530,30 +7530,44 @@ func (m *DelaySlotMutation) ResetEdge(name string) error {
 // DownloadMutation represents an operation that mutates the Download nodes in the graph.
 type DownloadMutation struct {
 	config
-	op             Op
-	typ            string
-	id             *string
-	movie_id       *int
-	addmovie_id    *int
-	release_title  *string
-	release_id     *string
-	nzb_url        *string
-	phase          *download.Phase
-	detail         *string
-	add_intent     *bool
-	client_id      *string
-	held_client_id *string
-	library_path   *string
-	source_path    *string
-	sha256         *string
-	size_bytes     *int64
-	addsize_bytes  *int64
-	version        *int64
-	addversion     *int64
-	clearedFields  map[string]struct{}
-	done           bool
-	oldValue       func(context.Context) (*Download, error)
-	predicates     []predicate.Download
+	op                     Op
+	typ                    string
+	id                     *string
+	movie_id               *int
+	addmovie_id            *int
+	release_title          *string
+	release_id             *string
+	nzb_url                *string
+	phase                  *download.Phase
+	detail                 *string
+	add_intent             *bool
+	client_id              *string
+	held_client_id         *string
+	library_path           *string
+	source_path            *string
+	sha256                 *string
+	size_bytes             *int64
+	addsize_bytes          *int64
+	version                *int64
+	addversion             *int64
+	retention              *download.Retention
+	torrent_target         *string
+	seed_obligation        **model.SeedObligation
+	private                *bool
+	torrent_observation    **model.TorrentObservation
+	observed_at            *time.Time
+	no_progress_seconds    *int64
+	addno_progress_seconds *int64
+	progress_mark_bytes    *int64
+	addprogress_mark_bytes *int64
+	removal                *download.Removal
+	data_deleted           *bool
+	retention_detail       *string
+	failed_at              *time.Time
+	clearedFields          map[string]struct{}
+	done                   bool
+	oldValue               func(context.Context) (*Download, error)
+	predicates             []predicate.Download
 }
 
 var _ ent.Mutation = (*DownloadMutation)(nil)
@@ -8303,6 +8317,582 @@ func (m *DownloadMutation) ResetVersion() {
 	m.addversion = nil
 }
 
+// SetRetention sets the "retention" field.
+func (m *DownloadMutation) SetRetention(d download.Retention) {
+	m.retention = &d
+}
+
+// Retention returns the value of the "retention" field in the mutation.
+func (m *DownloadMutation) Retention() (r download.Retention, exists bool) {
+	v := m.retention
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetention returns the old "retention" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldRetention(ctx context.Context) (v download.Retention, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetention is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetention requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetention: %w", err)
+	}
+	return oldValue.Retention, nil
+}
+
+// ResetRetention resets all changes to the "retention" field.
+func (m *DownloadMutation) ResetRetention() {
+	m.retention = nil
+}
+
+// SetTorrentTarget sets the "torrent_target" field.
+func (m *DownloadMutation) SetTorrentTarget(s string) {
+	m.torrent_target = &s
+}
+
+// TorrentTarget returns the value of the "torrent_target" field in the mutation.
+func (m *DownloadMutation) TorrentTarget() (r string, exists bool) {
+	v := m.torrent_target
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTorrentTarget returns the old "torrent_target" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldTorrentTarget(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTorrentTarget is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTorrentTarget requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTorrentTarget: %w", err)
+	}
+	return oldValue.TorrentTarget, nil
+}
+
+// ClearTorrentTarget clears the value of the "torrent_target" field.
+func (m *DownloadMutation) ClearTorrentTarget() {
+	m.torrent_target = nil
+	m.clearedFields[download.FieldTorrentTarget] = struct{}{}
+}
+
+// TorrentTargetCleared returns if the "torrent_target" field was cleared in this mutation.
+func (m *DownloadMutation) TorrentTargetCleared() bool {
+	_, ok := m.clearedFields[download.FieldTorrentTarget]
+	return ok
+}
+
+// ResetTorrentTarget resets all changes to the "torrent_target" field.
+func (m *DownloadMutation) ResetTorrentTarget() {
+	m.torrent_target = nil
+	delete(m.clearedFields, download.FieldTorrentTarget)
+}
+
+// SetSeedObligation sets the "seed_obligation" field.
+func (m *DownloadMutation) SetSeedObligation(mo *model.SeedObligation) {
+	m.seed_obligation = &mo
+}
+
+// SeedObligation returns the value of the "seed_obligation" field in the mutation.
+func (m *DownloadMutation) SeedObligation() (r *model.SeedObligation, exists bool) {
+	v := m.seed_obligation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeedObligation returns the old "seed_obligation" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldSeedObligation(ctx context.Context) (v *model.SeedObligation, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeedObligation is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeedObligation requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeedObligation: %w", err)
+	}
+	return oldValue.SeedObligation, nil
+}
+
+// ClearSeedObligation clears the value of the "seed_obligation" field.
+func (m *DownloadMutation) ClearSeedObligation() {
+	m.seed_obligation = nil
+	m.clearedFields[download.FieldSeedObligation] = struct{}{}
+}
+
+// SeedObligationCleared returns if the "seed_obligation" field was cleared in this mutation.
+func (m *DownloadMutation) SeedObligationCleared() bool {
+	_, ok := m.clearedFields[download.FieldSeedObligation]
+	return ok
+}
+
+// ResetSeedObligation resets all changes to the "seed_obligation" field.
+func (m *DownloadMutation) ResetSeedObligation() {
+	m.seed_obligation = nil
+	delete(m.clearedFields, download.FieldSeedObligation)
+}
+
+// SetPrivate sets the "private" field.
+func (m *DownloadMutation) SetPrivate(b bool) {
+	m.private = &b
+}
+
+// Private returns the value of the "private" field in the mutation.
+func (m *DownloadMutation) Private() (r bool, exists bool) {
+	v := m.private
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrivate returns the old "private" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldPrivate(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrivate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrivate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrivate: %w", err)
+	}
+	return oldValue.Private, nil
+}
+
+// ClearPrivate clears the value of the "private" field.
+func (m *DownloadMutation) ClearPrivate() {
+	m.private = nil
+	m.clearedFields[download.FieldPrivate] = struct{}{}
+}
+
+// PrivateCleared returns if the "private" field was cleared in this mutation.
+func (m *DownloadMutation) PrivateCleared() bool {
+	_, ok := m.clearedFields[download.FieldPrivate]
+	return ok
+}
+
+// ResetPrivate resets all changes to the "private" field.
+func (m *DownloadMutation) ResetPrivate() {
+	m.private = nil
+	delete(m.clearedFields, download.FieldPrivate)
+}
+
+// SetTorrentObservation sets the "torrent_observation" field.
+func (m *DownloadMutation) SetTorrentObservation(mo *model.TorrentObservation) {
+	m.torrent_observation = &mo
+}
+
+// TorrentObservation returns the value of the "torrent_observation" field in the mutation.
+func (m *DownloadMutation) TorrentObservation() (r *model.TorrentObservation, exists bool) {
+	v := m.torrent_observation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTorrentObservation returns the old "torrent_observation" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldTorrentObservation(ctx context.Context) (v *model.TorrentObservation, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTorrentObservation is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTorrentObservation requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTorrentObservation: %w", err)
+	}
+	return oldValue.TorrentObservation, nil
+}
+
+// ClearTorrentObservation clears the value of the "torrent_observation" field.
+func (m *DownloadMutation) ClearTorrentObservation() {
+	m.torrent_observation = nil
+	m.clearedFields[download.FieldTorrentObservation] = struct{}{}
+}
+
+// TorrentObservationCleared returns if the "torrent_observation" field was cleared in this mutation.
+func (m *DownloadMutation) TorrentObservationCleared() bool {
+	_, ok := m.clearedFields[download.FieldTorrentObservation]
+	return ok
+}
+
+// ResetTorrentObservation resets all changes to the "torrent_observation" field.
+func (m *DownloadMutation) ResetTorrentObservation() {
+	m.torrent_observation = nil
+	delete(m.clearedFields, download.FieldTorrentObservation)
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (m *DownloadMutation) SetObservedAt(t time.Time) {
+	m.observed_at = &t
+}
+
+// ObservedAt returns the value of the "observed_at" field in the mutation.
+func (m *DownloadMutation) ObservedAt() (r time.Time, exists bool) {
+	v := m.observed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldObservedAt returns the old "observed_at" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldObservedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldObservedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldObservedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldObservedAt: %w", err)
+	}
+	return oldValue.ObservedAt, nil
+}
+
+// ClearObservedAt clears the value of the "observed_at" field.
+func (m *DownloadMutation) ClearObservedAt() {
+	m.observed_at = nil
+	m.clearedFields[download.FieldObservedAt] = struct{}{}
+}
+
+// ObservedAtCleared returns if the "observed_at" field was cleared in this mutation.
+func (m *DownloadMutation) ObservedAtCleared() bool {
+	_, ok := m.clearedFields[download.FieldObservedAt]
+	return ok
+}
+
+// ResetObservedAt resets all changes to the "observed_at" field.
+func (m *DownloadMutation) ResetObservedAt() {
+	m.observed_at = nil
+	delete(m.clearedFields, download.FieldObservedAt)
+}
+
+// SetNoProgressSeconds sets the "no_progress_seconds" field.
+func (m *DownloadMutation) SetNoProgressSeconds(i int64) {
+	m.no_progress_seconds = &i
+	m.addno_progress_seconds = nil
+}
+
+// NoProgressSeconds returns the value of the "no_progress_seconds" field in the mutation.
+func (m *DownloadMutation) NoProgressSeconds() (r int64, exists bool) {
+	v := m.no_progress_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNoProgressSeconds returns the old "no_progress_seconds" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldNoProgressSeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNoProgressSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNoProgressSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNoProgressSeconds: %w", err)
+	}
+	return oldValue.NoProgressSeconds, nil
+}
+
+// AddNoProgressSeconds adds i to the "no_progress_seconds" field.
+func (m *DownloadMutation) AddNoProgressSeconds(i int64) {
+	if m.addno_progress_seconds != nil {
+		*m.addno_progress_seconds += i
+	} else {
+		m.addno_progress_seconds = &i
+	}
+}
+
+// AddedNoProgressSeconds returns the value that was added to the "no_progress_seconds" field in this mutation.
+func (m *DownloadMutation) AddedNoProgressSeconds() (r int64, exists bool) {
+	v := m.addno_progress_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetNoProgressSeconds resets all changes to the "no_progress_seconds" field.
+func (m *DownloadMutation) ResetNoProgressSeconds() {
+	m.no_progress_seconds = nil
+	m.addno_progress_seconds = nil
+}
+
+// SetProgressMarkBytes sets the "progress_mark_bytes" field.
+func (m *DownloadMutation) SetProgressMarkBytes(i int64) {
+	m.progress_mark_bytes = &i
+	m.addprogress_mark_bytes = nil
+}
+
+// ProgressMarkBytes returns the value of the "progress_mark_bytes" field in the mutation.
+func (m *DownloadMutation) ProgressMarkBytes() (r int64, exists bool) {
+	v := m.progress_mark_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProgressMarkBytes returns the old "progress_mark_bytes" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldProgressMarkBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProgressMarkBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProgressMarkBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProgressMarkBytes: %w", err)
+	}
+	return oldValue.ProgressMarkBytes, nil
+}
+
+// AddProgressMarkBytes adds i to the "progress_mark_bytes" field.
+func (m *DownloadMutation) AddProgressMarkBytes(i int64) {
+	if m.addprogress_mark_bytes != nil {
+		*m.addprogress_mark_bytes += i
+	} else {
+		m.addprogress_mark_bytes = &i
+	}
+}
+
+// AddedProgressMarkBytes returns the value that was added to the "progress_mark_bytes" field in this mutation.
+func (m *DownloadMutation) AddedProgressMarkBytes() (r int64, exists bool) {
+	v := m.addprogress_mark_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetProgressMarkBytes resets all changes to the "progress_mark_bytes" field.
+func (m *DownloadMutation) ResetProgressMarkBytes() {
+	m.progress_mark_bytes = nil
+	m.addprogress_mark_bytes = nil
+}
+
+// SetRemoval sets the "removal" field.
+func (m *DownloadMutation) SetRemoval(d download.Removal) {
+	m.removal = &d
+}
+
+// Removal returns the value of the "removal" field in the mutation.
+func (m *DownloadMutation) Removal() (r download.Removal, exists bool) {
+	v := m.removal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoval returns the old "removal" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldRemoval(ctx context.Context) (v *download.Removal, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoval is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoval requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoval: %w", err)
+	}
+	return oldValue.Removal, nil
+}
+
+// ClearRemoval clears the value of the "removal" field.
+func (m *DownloadMutation) ClearRemoval() {
+	m.removal = nil
+	m.clearedFields[download.FieldRemoval] = struct{}{}
+}
+
+// RemovalCleared returns if the "removal" field was cleared in this mutation.
+func (m *DownloadMutation) RemovalCleared() bool {
+	_, ok := m.clearedFields[download.FieldRemoval]
+	return ok
+}
+
+// ResetRemoval resets all changes to the "removal" field.
+func (m *DownloadMutation) ResetRemoval() {
+	m.removal = nil
+	delete(m.clearedFields, download.FieldRemoval)
+}
+
+// SetDataDeleted sets the "data_deleted" field.
+func (m *DownloadMutation) SetDataDeleted(b bool) {
+	m.data_deleted = &b
+}
+
+// DataDeleted returns the value of the "data_deleted" field in the mutation.
+func (m *DownloadMutation) DataDeleted() (r bool, exists bool) {
+	v := m.data_deleted
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDataDeleted returns the old "data_deleted" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldDataDeleted(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDataDeleted is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDataDeleted requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDataDeleted: %w", err)
+	}
+	return oldValue.DataDeleted, nil
+}
+
+// ResetDataDeleted resets all changes to the "data_deleted" field.
+func (m *DownloadMutation) ResetDataDeleted() {
+	m.data_deleted = nil
+}
+
+// SetRetentionDetail sets the "retention_detail" field.
+func (m *DownloadMutation) SetRetentionDetail(s string) {
+	m.retention_detail = &s
+}
+
+// RetentionDetail returns the value of the "retention_detail" field in the mutation.
+func (m *DownloadMutation) RetentionDetail() (r string, exists bool) {
+	v := m.retention_detail
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetentionDetail returns the old "retention_detail" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldRetentionDetail(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetentionDetail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetentionDetail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetentionDetail: %w", err)
+	}
+	return oldValue.RetentionDetail, nil
+}
+
+// ClearRetentionDetail clears the value of the "retention_detail" field.
+func (m *DownloadMutation) ClearRetentionDetail() {
+	m.retention_detail = nil
+	m.clearedFields[download.FieldRetentionDetail] = struct{}{}
+}
+
+// RetentionDetailCleared returns if the "retention_detail" field was cleared in this mutation.
+func (m *DownloadMutation) RetentionDetailCleared() bool {
+	_, ok := m.clearedFields[download.FieldRetentionDetail]
+	return ok
+}
+
+// ResetRetentionDetail resets all changes to the "retention_detail" field.
+func (m *DownloadMutation) ResetRetentionDetail() {
+	m.retention_detail = nil
+	delete(m.clearedFields, download.FieldRetentionDetail)
+}
+
+// SetFailedAt sets the "failed_at" field.
+func (m *DownloadMutation) SetFailedAt(t time.Time) {
+	m.failed_at = &t
+}
+
+// FailedAt returns the value of the "failed_at" field in the mutation.
+func (m *DownloadMutation) FailedAt() (r time.Time, exists bool) {
+	v := m.failed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFailedAt returns the old "failed_at" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldFailedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFailedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFailedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFailedAt: %w", err)
+	}
+	return oldValue.FailedAt, nil
+}
+
+// ClearFailedAt clears the value of the "failed_at" field.
+func (m *DownloadMutation) ClearFailedAt() {
+	m.failed_at = nil
+	m.clearedFields[download.FieldFailedAt] = struct{}{}
+}
+
+// FailedAtCleared returns if the "failed_at" field was cleared in this mutation.
+func (m *DownloadMutation) FailedAtCleared() bool {
+	_, ok := m.clearedFields[download.FieldFailedAt]
+	return ok
+}
+
+// ResetFailedAt resets all changes to the "failed_at" field.
+func (m *DownloadMutation) ResetFailedAt() {
+	m.failed_at = nil
+	delete(m.clearedFields, download.FieldFailedAt)
+}
+
 // Where appends a list predicates to the DownloadMutation builder.
 func (m *DownloadMutation) Where(ps ...predicate.Download) {
 	m.predicates = append(m.predicates, ps...)
@@ -8337,7 +8927,7 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 26)
 	if m.movie_id != nil {
 		fields = append(fields, download.FieldMovieID)
 	}
@@ -8380,6 +8970,42 @@ func (m *DownloadMutation) Fields() []string {
 	if m.version != nil {
 		fields = append(fields, download.FieldVersion)
 	}
+	if m.retention != nil {
+		fields = append(fields, download.FieldRetention)
+	}
+	if m.torrent_target != nil {
+		fields = append(fields, download.FieldTorrentTarget)
+	}
+	if m.seed_obligation != nil {
+		fields = append(fields, download.FieldSeedObligation)
+	}
+	if m.private != nil {
+		fields = append(fields, download.FieldPrivate)
+	}
+	if m.torrent_observation != nil {
+		fields = append(fields, download.FieldTorrentObservation)
+	}
+	if m.observed_at != nil {
+		fields = append(fields, download.FieldObservedAt)
+	}
+	if m.no_progress_seconds != nil {
+		fields = append(fields, download.FieldNoProgressSeconds)
+	}
+	if m.progress_mark_bytes != nil {
+		fields = append(fields, download.FieldProgressMarkBytes)
+	}
+	if m.removal != nil {
+		fields = append(fields, download.FieldRemoval)
+	}
+	if m.data_deleted != nil {
+		fields = append(fields, download.FieldDataDeleted)
+	}
+	if m.retention_detail != nil {
+		fields = append(fields, download.FieldRetentionDetail)
+	}
+	if m.failed_at != nil {
+		fields = append(fields, download.FieldFailedAt)
+	}
 	return fields
 }
 
@@ -8416,6 +9042,30 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.SizeBytes()
 	case download.FieldVersion:
 		return m.Version()
+	case download.FieldRetention:
+		return m.Retention()
+	case download.FieldTorrentTarget:
+		return m.TorrentTarget()
+	case download.FieldSeedObligation:
+		return m.SeedObligation()
+	case download.FieldPrivate:
+		return m.Private()
+	case download.FieldTorrentObservation:
+		return m.TorrentObservation()
+	case download.FieldObservedAt:
+		return m.ObservedAt()
+	case download.FieldNoProgressSeconds:
+		return m.NoProgressSeconds()
+	case download.FieldProgressMarkBytes:
+		return m.ProgressMarkBytes()
+	case download.FieldRemoval:
+		return m.Removal()
+	case download.FieldDataDeleted:
+		return m.DataDeleted()
+	case download.FieldRetentionDetail:
+		return m.RetentionDetail()
+	case download.FieldFailedAt:
+		return m.FailedAt()
 	}
 	return nil, false
 }
@@ -8453,6 +9103,30 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldSizeBytes(ctx)
 	case download.FieldVersion:
 		return m.OldVersion(ctx)
+	case download.FieldRetention:
+		return m.OldRetention(ctx)
+	case download.FieldTorrentTarget:
+		return m.OldTorrentTarget(ctx)
+	case download.FieldSeedObligation:
+		return m.OldSeedObligation(ctx)
+	case download.FieldPrivate:
+		return m.OldPrivate(ctx)
+	case download.FieldTorrentObservation:
+		return m.OldTorrentObservation(ctx)
+	case download.FieldObservedAt:
+		return m.OldObservedAt(ctx)
+	case download.FieldNoProgressSeconds:
+		return m.OldNoProgressSeconds(ctx)
+	case download.FieldProgressMarkBytes:
+		return m.OldProgressMarkBytes(ctx)
+	case download.FieldRemoval:
+		return m.OldRemoval(ctx)
+	case download.FieldDataDeleted:
+		return m.OldDataDeleted(ctx)
+	case download.FieldRetentionDetail:
+		return m.OldRetentionDetail(ctx)
+	case download.FieldFailedAt:
+		return m.OldFailedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Download field %s", name)
 }
@@ -8560,6 +9234,90 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVersion(v)
 		return nil
+	case download.FieldRetention:
+		v, ok := value.(download.Retention)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetention(v)
+		return nil
+	case download.FieldTorrentTarget:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTorrentTarget(v)
+		return nil
+	case download.FieldSeedObligation:
+		v, ok := value.(*model.SeedObligation)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeedObligation(v)
+		return nil
+	case download.FieldPrivate:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrivate(v)
+		return nil
+	case download.FieldTorrentObservation:
+		v, ok := value.(*model.TorrentObservation)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTorrentObservation(v)
+		return nil
+	case download.FieldObservedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetObservedAt(v)
+		return nil
+	case download.FieldNoProgressSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNoProgressSeconds(v)
+		return nil
+	case download.FieldProgressMarkBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProgressMarkBytes(v)
+		return nil
+	case download.FieldRemoval:
+		v, ok := value.(download.Removal)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoval(v)
+		return nil
+	case download.FieldDataDeleted:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDataDeleted(v)
+		return nil
+	case download.FieldRetentionDetail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetentionDetail(v)
+		return nil
+	case download.FieldFailedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFailedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Download field %s", name)
 }
@@ -8577,6 +9335,12 @@ func (m *DownloadMutation) AddedFields() []string {
 	if m.addversion != nil {
 		fields = append(fields, download.FieldVersion)
 	}
+	if m.addno_progress_seconds != nil {
+		fields = append(fields, download.FieldNoProgressSeconds)
+	}
+	if m.addprogress_mark_bytes != nil {
+		fields = append(fields, download.FieldProgressMarkBytes)
+	}
 	return fields
 }
 
@@ -8591,6 +9355,10 @@ func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedSizeBytes()
 	case download.FieldVersion:
 		return m.AddedVersion()
+	case download.FieldNoProgressSeconds:
+		return m.AddedNoProgressSeconds()
+	case download.FieldProgressMarkBytes:
+		return m.AddedProgressMarkBytes()
 	}
 	return nil, false
 }
@@ -8621,6 +9389,20 @@ func (m *DownloadMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddVersion(v)
 		return nil
+	case download.FieldNoProgressSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddNoProgressSeconds(v)
+		return nil
+	case download.FieldProgressMarkBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddProgressMarkBytes(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Download numeric field %s", name)
 }
@@ -8646,6 +9428,30 @@ func (m *DownloadMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(download.FieldSizeBytes) {
 		fields = append(fields, download.FieldSizeBytes)
+	}
+	if m.FieldCleared(download.FieldTorrentTarget) {
+		fields = append(fields, download.FieldTorrentTarget)
+	}
+	if m.FieldCleared(download.FieldSeedObligation) {
+		fields = append(fields, download.FieldSeedObligation)
+	}
+	if m.FieldCleared(download.FieldPrivate) {
+		fields = append(fields, download.FieldPrivate)
+	}
+	if m.FieldCleared(download.FieldTorrentObservation) {
+		fields = append(fields, download.FieldTorrentObservation)
+	}
+	if m.FieldCleared(download.FieldObservedAt) {
+		fields = append(fields, download.FieldObservedAt)
+	}
+	if m.FieldCleared(download.FieldRemoval) {
+		fields = append(fields, download.FieldRemoval)
+	}
+	if m.FieldCleared(download.FieldRetentionDetail) {
+		fields = append(fields, download.FieldRetentionDetail)
+	}
+	if m.FieldCleared(download.FieldFailedAt) {
+		fields = append(fields, download.FieldFailedAt)
 	}
 	return fields
 }
@@ -8678,6 +9484,30 @@ func (m *DownloadMutation) ClearField(name string) error {
 		return nil
 	case download.FieldSizeBytes:
 		m.ClearSizeBytes()
+		return nil
+	case download.FieldTorrentTarget:
+		m.ClearTorrentTarget()
+		return nil
+	case download.FieldSeedObligation:
+		m.ClearSeedObligation()
+		return nil
+	case download.FieldPrivate:
+		m.ClearPrivate()
+		return nil
+	case download.FieldTorrentObservation:
+		m.ClearTorrentObservation()
+		return nil
+	case download.FieldObservedAt:
+		m.ClearObservedAt()
+		return nil
+	case download.FieldRemoval:
+		m.ClearRemoval()
+		return nil
+	case download.FieldRetentionDetail:
+		m.ClearRetentionDetail()
+		return nil
+	case download.FieldFailedAt:
+		m.ClearFailedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Download nullable field %s", name)
@@ -8728,6 +9558,42 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldVersion:
 		m.ResetVersion()
+		return nil
+	case download.FieldRetention:
+		m.ResetRetention()
+		return nil
+	case download.FieldTorrentTarget:
+		m.ResetTorrentTarget()
+		return nil
+	case download.FieldSeedObligation:
+		m.ResetSeedObligation()
+		return nil
+	case download.FieldPrivate:
+		m.ResetPrivate()
+		return nil
+	case download.FieldTorrentObservation:
+		m.ResetTorrentObservation()
+		return nil
+	case download.FieldObservedAt:
+		m.ResetObservedAt()
+		return nil
+	case download.FieldNoProgressSeconds:
+		m.ResetNoProgressSeconds()
+		return nil
+	case download.FieldProgressMarkBytes:
+		m.ResetProgressMarkBytes()
+		return nil
+	case download.FieldRemoval:
+		m.ResetRemoval()
+		return nil
+	case download.FieldDataDeleted:
+		m.ResetDataDeleted()
+		return nil
+	case download.FieldRetentionDetail:
+		m.ResetRetentionDetail()
+		return nil
+	case download.FieldFailedAt:
+		m.ResetFailedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Download field %s", name)
@@ -51162,17 +52028,30 @@ func (m *TitleSlotMutation) ResetEdge(name string) error {
 // TorrentClientMutation represents an operation that mutates the TorrentClient nodes in the graph.
 type TorrentClientMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	url           *string
-	mode          *torrentclient.Mode
-	username      *string
-	secret        *string
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*TorrentClient, error)
-	predicates    []predicate.TorrentClient
+	op                       Op
+	typ                      string
+	id                       *string
+	url                      *string
+	mode                     *torrentclient.Mode
+	username                 *string
+	secret                   *string
+	removal                  *torrentclient.Removal
+	remove_linked_data       *bool
+	seed_mode                *torrentclient.SeedMode
+	seed_ratio               *float64
+	addseed_ratio            *float64
+	seed_seconds             *int64
+	addseed_seconds          *int64
+	stall_public_seconds     *int64
+	addstall_public_seconds  *int64
+	stall_private_seconds    *int64
+	addstall_private_seconds *int64
+	seed_poll_seconds        *int64
+	addseed_poll_seconds     *int64
+	clearedFields            map[string]struct{}
+	done                     bool
+	oldValue                 func(context.Context) (*TorrentClient, error)
+	predicates               []predicate.TorrentClient
 }
 
 var _ ent.Mutation = (*TorrentClientMutation)(nil)
@@ -51423,6 +52302,394 @@ func (m *TorrentClientMutation) ResetSecret() {
 	m.secret = nil
 }
 
+// SetRemoval sets the "removal" field.
+func (m *TorrentClientMutation) SetRemoval(t torrentclient.Removal) {
+	m.removal = &t
+}
+
+// Removal returns the value of the "removal" field in the mutation.
+func (m *TorrentClientMutation) Removal() (r torrentclient.Removal, exists bool) {
+	v := m.removal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoval returns the old "removal" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldRemoval(ctx context.Context) (v torrentclient.Removal, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoval is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoval requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoval: %w", err)
+	}
+	return oldValue.Removal, nil
+}
+
+// ResetRemoval resets all changes to the "removal" field.
+func (m *TorrentClientMutation) ResetRemoval() {
+	m.removal = nil
+}
+
+// SetRemoveLinkedData sets the "remove_linked_data" field.
+func (m *TorrentClientMutation) SetRemoveLinkedData(b bool) {
+	m.remove_linked_data = &b
+}
+
+// RemoveLinkedData returns the value of the "remove_linked_data" field in the mutation.
+func (m *TorrentClientMutation) RemoveLinkedData() (r bool, exists bool) {
+	v := m.remove_linked_data
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoveLinkedData returns the old "remove_linked_data" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldRemoveLinkedData(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoveLinkedData is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoveLinkedData requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoveLinkedData: %w", err)
+	}
+	return oldValue.RemoveLinkedData, nil
+}
+
+// ResetRemoveLinkedData resets all changes to the "remove_linked_data" field.
+func (m *TorrentClientMutation) ResetRemoveLinkedData() {
+	m.remove_linked_data = nil
+}
+
+// SetSeedMode sets the "seed_mode" field.
+func (m *TorrentClientMutation) SetSeedMode(tm torrentclient.SeedMode) {
+	m.seed_mode = &tm
+}
+
+// SeedMode returns the value of the "seed_mode" field in the mutation.
+func (m *TorrentClientMutation) SeedMode() (r torrentclient.SeedMode, exists bool) {
+	v := m.seed_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeedMode returns the old "seed_mode" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldSeedMode(ctx context.Context) (v torrentclient.SeedMode, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeedMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeedMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeedMode: %w", err)
+	}
+	return oldValue.SeedMode, nil
+}
+
+// ResetSeedMode resets all changes to the "seed_mode" field.
+func (m *TorrentClientMutation) ResetSeedMode() {
+	m.seed_mode = nil
+}
+
+// SetSeedRatio sets the "seed_ratio" field.
+func (m *TorrentClientMutation) SetSeedRatio(f float64) {
+	m.seed_ratio = &f
+	m.addseed_ratio = nil
+}
+
+// SeedRatio returns the value of the "seed_ratio" field in the mutation.
+func (m *TorrentClientMutation) SeedRatio() (r float64, exists bool) {
+	v := m.seed_ratio
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeedRatio returns the old "seed_ratio" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldSeedRatio(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeedRatio is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeedRatio requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeedRatio: %w", err)
+	}
+	return oldValue.SeedRatio, nil
+}
+
+// AddSeedRatio adds f to the "seed_ratio" field.
+func (m *TorrentClientMutation) AddSeedRatio(f float64) {
+	if m.addseed_ratio != nil {
+		*m.addseed_ratio += f
+	} else {
+		m.addseed_ratio = &f
+	}
+}
+
+// AddedSeedRatio returns the value that was added to the "seed_ratio" field in this mutation.
+func (m *TorrentClientMutation) AddedSeedRatio() (r float64, exists bool) {
+	v := m.addseed_ratio
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSeedRatio resets all changes to the "seed_ratio" field.
+func (m *TorrentClientMutation) ResetSeedRatio() {
+	m.seed_ratio = nil
+	m.addseed_ratio = nil
+}
+
+// SetSeedSeconds sets the "seed_seconds" field.
+func (m *TorrentClientMutation) SetSeedSeconds(i int64) {
+	m.seed_seconds = &i
+	m.addseed_seconds = nil
+}
+
+// SeedSeconds returns the value of the "seed_seconds" field in the mutation.
+func (m *TorrentClientMutation) SeedSeconds() (r int64, exists bool) {
+	v := m.seed_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeedSeconds returns the old "seed_seconds" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldSeedSeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeedSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeedSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeedSeconds: %w", err)
+	}
+	return oldValue.SeedSeconds, nil
+}
+
+// AddSeedSeconds adds i to the "seed_seconds" field.
+func (m *TorrentClientMutation) AddSeedSeconds(i int64) {
+	if m.addseed_seconds != nil {
+		*m.addseed_seconds += i
+	} else {
+		m.addseed_seconds = &i
+	}
+}
+
+// AddedSeedSeconds returns the value that was added to the "seed_seconds" field in this mutation.
+func (m *TorrentClientMutation) AddedSeedSeconds() (r int64, exists bool) {
+	v := m.addseed_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSeedSeconds resets all changes to the "seed_seconds" field.
+func (m *TorrentClientMutation) ResetSeedSeconds() {
+	m.seed_seconds = nil
+	m.addseed_seconds = nil
+}
+
+// SetStallPublicSeconds sets the "stall_public_seconds" field.
+func (m *TorrentClientMutation) SetStallPublicSeconds(i int64) {
+	m.stall_public_seconds = &i
+	m.addstall_public_seconds = nil
+}
+
+// StallPublicSeconds returns the value of the "stall_public_seconds" field in the mutation.
+func (m *TorrentClientMutation) StallPublicSeconds() (r int64, exists bool) {
+	v := m.stall_public_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStallPublicSeconds returns the old "stall_public_seconds" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldStallPublicSeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStallPublicSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStallPublicSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStallPublicSeconds: %w", err)
+	}
+	return oldValue.StallPublicSeconds, nil
+}
+
+// AddStallPublicSeconds adds i to the "stall_public_seconds" field.
+func (m *TorrentClientMutation) AddStallPublicSeconds(i int64) {
+	if m.addstall_public_seconds != nil {
+		*m.addstall_public_seconds += i
+	} else {
+		m.addstall_public_seconds = &i
+	}
+}
+
+// AddedStallPublicSeconds returns the value that was added to the "stall_public_seconds" field in this mutation.
+func (m *TorrentClientMutation) AddedStallPublicSeconds() (r int64, exists bool) {
+	v := m.addstall_public_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStallPublicSeconds resets all changes to the "stall_public_seconds" field.
+func (m *TorrentClientMutation) ResetStallPublicSeconds() {
+	m.stall_public_seconds = nil
+	m.addstall_public_seconds = nil
+}
+
+// SetStallPrivateSeconds sets the "stall_private_seconds" field.
+func (m *TorrentClientMutation) SetStallPrivateSeconds(i int64) {
+	m.stall_private_seconds = &i
+	m.addstall_private_seconds = nil
+}
+
+// StallPrivateSeconds returns the value of the "stall_private_seconds" field in the mutation.
+func (m *TorrentClientMutation) StallPrivateSeconds() (r int64, exists bool) {
+	v := m.stall_private_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStallPrivateSeconds returns the old "stall_private_seconds" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldStallPrivateSeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStallPrivateSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStallPrivateSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStallPrivateSeconds: %w", err)
+	}
+	return oldValue.StallPrivateSeconds, nil
+}
+
+// AddStallPrivateSeconds adds i to the "stall_private_seconds" field.
+func (m *TorrentClientMutation) AddStallPrivateSeconds(i int64) {
+	if m.addstall_private_seconds != nil {
+		*m.addstall_private_seconds += i
+	} else {
+		m.addstall_private_seconds = &i
+	}
+}
+
+// AddedStallPrivateSeconds returns the value that was added to the "stall_private_seconds" field in this mutation.
+func (m *TorrentClientMutation) AddedStallPrivateSeconds() (r int64, exists bool) {
+	v := m.addstall_private_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStallPrivateSeconds resets all changes to the "stall_private_seconds" field.
+func (m *TorrentClientMutation) ResetStallPrivateSeconds() {
+	m.stall_private_seconds = nil
+	m.addstall_private_seconds = nil
+}
+
+// SetSeedPollSeconds sets the "seed_poll_seconds" field.
+func (m *TorrentClientMutation) SetSeedPollSeconds(i int64) {
+	m.seed_poll_seconds = &i
+	m.addseed_poll_seconds = nil
+}
+
+// SeedPollSeconds returns the value of the "seed_poll_seconds" field in the mutation.
+func (m *TorrentClientMutation) SeedPollSeconds() (r int64, exists bool) {
+	v := m.seed_poll_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeedPollSeconds returns the old "seed_poll_seconds" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldSeedPollSeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeedPollSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeedPollSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeedPollSeconds: %w", err)
+	}
+	return oldValue.SeedPollSeconds, nil
+}
+
+// AddSeedPollSeconds adds i to the "seed_poll_seconds" field.
+func (m *TorrentClientMutation) AddSeedPollSeconds(i int64) {
+	if m.addseed_poll_seconds != nil {
+		*m.addseed_poll_seconds += i
+	} else {
+		m.addseed_poll_seconds = &i
+	}
+}
+
+// AddedSeedPollSeconds returns the value that was added to the "seed_poll_seconds" field in this mutation.
+func (m *TorrentClientMutation) AddedSeedPollSeconds() (r int64, exists bool) {
+	v := m.addseed_poll_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSeedPollSeconds resets all changes to the "seed_poll_seconds" field.
+func (m *TorrentClientMutation) ResetSeedPollSeconds() {
+	m.seed_poll_seconds = nil
+	m.addseed_poll_seconds = nil
+}
+
 // Where appends a list predicates to the TorrentClientMutation builder.
 func (m *TorrentClientMutation) Where(ps ...predicate.TorrentClient) {
 	m.predicates = append(m.predicates, ps...)
@@ -51457,7 +52724,7 @@ func (m *TorrentClientMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TorrentClientMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 12)
 	if m.url != nil {
 		fields = append(fields, torrentclient.FieldURL)
 	}
@@ -51469,6 +52736,30 @@ func (m *TorrentClientMutation) Fields() []string {
 	}
 	if m.secret != nil {
 		fields = append(fields, torrentclient.FieldSecret)
+	}
+	if m.removal != nil {
+		fields = append(fields, torrentclient.FieldRemoval)
+	}
+	if m.remove_linked_data != nil {
+		fields = append(fields, torrentclient.FieldRemoveLinkedData)
+	}
+	if m.seed_mode != nil {
+		fields = append(fields, torrentclient.FieldSeedMode)
+	}
+	if m.seed_ratio != nil {
+		fields = append(fields, torrentclient.FieldSeedRatio)
+	}
+	if m.seed_seconds != nil {
+		fields = append(fields, torrentclient.FieldSeedSeconds)
+	}
+	if m.stall_public_seconds != nil {
+		fields = append(fields, torrentclient.FieldStallPublicSeconds)
+	}
+	if m.stall_private_seconds != nil {
+		fields = append(fields, torrentclient.FieldStallPrivateSeconds)
+	}
+	if m.seed_poll_seconds != nil {
+		fields = append(fields, torrentclient.FieldSeedPollSeconds)
 	}
 	return fields
 }
@@ -51486,6 +52777,22 @@ func (m *TorrentClientMutation) Field(name string) (ent.Value, bool) {
 		return m.Username()
 	case torrentclient.FieldSecret:
 		return m.Secret()
+	case torrentclient.FieldRemoval:
+		return m.Removal()
+	case torrentclient.FieldRemoveLinkedData:
+		return m.RemoveLinkedData()
+	case torrentclient.FieldSeedMode:
+		return m.SeedMode()
+	case torrentclient.FieldSeedRatio:
+		return m.SeedRatio()
+	case torrentclient.FieldSeedSeconds:
+		return m.SeedSeconds()
+	case torrentclient.FieldStallPublicSeconds:
+		return m.StallPublicSeconds()
+	case torrentclient.FieldStallPrivateSeconds:
+		return m.StallPrivateSeconds()
+	case torrentclient.FieldSeedPollSeconds:
+		return m.SeedPollSeconds()
 	}
 	return nil, false
 }
@@ -51503,6 +52810,22 @@ func (m *TorrentClientMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldUsername(ctx)
 	case torrentclient.FieldSecret:
 		return m.OldSecret(ctx)
+	case torrentclient.FieldRemoval:
+		return m.OldRemoval(ctx)
+	case torrentclient.FieldRemoveLinkedData:
+		return m.OldRemoveLinkedData(ctx)
+	case torrentclient.FieldSeedMode:
+		return m.OldSeedMode(ctx)
+	case torrentclient.FieldSeedRatio:
+		return m.OldSeedRatio(ctx)
+	case torrentclient.FieldSeedSeconds:
+		return m.OldSeedSeconds(ctx)
+	case torrentclient.FieldStallPublicSeconds:
+		return m.OldStallPublicSeconds(ctx)
+	case torrentclient.FieldStallPrivateSeconds:
+		return m.OldStallPrivateSeconds(ctx)
+	case torrentclient.FieldSeedPollSeconds:
+		return m.OldSeedPollSeconds(ctx)
 	}
 	return nil, fmt.Errorf("unknown TorrentClient field %s", name)
 }
@@ -51540,6 +52863,62 @@ func (m *TorrentClientMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSecret(v)
 		return nil
+	case torrentclient.FieldRemoval:
+		v, ok := value.(torrentclient.Removal)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoval(v)
+		return nil
+	case torrentclient.FieldRemoveLinkedData:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoveLinkedData(v)
+		return nil
+	case torrentclient.FieldSeedMode:
+		v, ok := value.(torrentclient.SeedMode)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeedMode(v)
+		return nil
+	case torrentclient.FieldSeedRatio:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeedRatio(v)
+		return nil
+	case torrentclient.FieldSeedSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeedSeconds(v)
+		return nil
+	case torrentclient.FieldStallPublicSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStallPublicSeconds(v)
+		return nil
+	case torrentclient.FieldStallPrivateSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStallPrivateSeconds(v)
+		return nil
+	case torrentclient.FieldSeedPollSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeedPollSeconds(v)
+		return nil
 	}
 	return fmt.Errorf("unknown TorrentClient field %s", name)
 }
@@ -51547,13 +52926,41 @@ func (m *TorrentClientMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *TorrentClientMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addseed_ratio != nil {
+		fields = append(fields, torrentclient.FieldSeedRatio)
+	}
+	if m.addseed_seconds != nil {
+		fields = append(fields, torrentclient.FieldSeedSeconds)
+	}
+	if m.addstall_public_seconds != nil {
+		fields = append(fields, torrentclient.FieldStallPublicSeconds)
+	}
+	if m.addstall_private_seconds != nil {
+		fields = append(fields, torrentclient.FieldStallPrivateSeconds)
+	}
+	if m.addseed_poll_seconds != nil {
+		fields = append(fields, torrentclient.FieldSeedPollSeconds)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *TorrentClientMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case torrentclient.FieldSeedRatio:
+		return m.AddedSeedRatio()
+	case torrentclient.FieldSeedSeconds:
+		return m.AddedSeedSeconds()
+	case torrentclient.FieldStallPublicSeconds:
+		return m.AddedStallPublicSeconds()
+	case torrentclient.FieldStallPrivateSeconds:
+		return m.AddedStallPrivateSeconds()
+	case torrentclient.FieldSeedPollSeconds:
+		return m.AddedSeedPollSeconds()
+	}
 	return nil, false
 }
 
@@ -51562,6 +52969,41 @@ func (m *TorrentClientMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *TorrentClientMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case torrentclient.FieldSeedRatio:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSeedRatio(v)
+		return nil
+	case torrentclient.FieldSeedSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSeedSeconds(v)
+		return nil
+	case torrentclient.FieldStallPublicSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStallPublicSeconds(v)
+		return nil
+	case torrentclient.FieldStallPrivateSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStallPrivateSeconds(v)
+		return nil
+	case torrentclient.FieldSeedPollSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSeedPollSeconds(v)
+		return nil
 	}
 	return fmt.Errorf("unknown TorrentClient numeric field %s", name)
 }
@@ -51600,6 +53042,30 @@ func (m *TorrentClientMutation) ResetField(name string) error {
 		return nil
 	case torrentclient.FieldSecret:
 		m.ResetSecret()
+		return nil
+	case torrentclient.FieldRemoval:
+		m.ResetRemoval()
+		return nil
+	case torrentclient.FieldRemoveLinkedData:
+		m.ResetRemoveLinkedData()
+		return nil
+	case torrentclient.FieldSeedMode:
+		m.ResetSeedMode()
+		return nil
+	case torrentclient.FieldSeedRatio:
+		m.ResetSeedRatio()
+		return nil
+	case torrentclient.FieldSeedSeconds:
+		m.ResetSeedSeconds()
+		return nil
+	case torrentclient.FieldStallPublicSeconds:
+		m.ResetStallPublicSeconds()
+		return nil
+	case torrentclient.FieldStallPrivateSeconds:
+		m.ResetStallPrivateSeconds()
+		return nil
+	case torrentclient.FieldSeedPollSeconds:
+		m.ResetSeedPollSeconds()
 		return nil
 	}
 	return fmt.Errorf("unknown TorrentClient field %s", name)

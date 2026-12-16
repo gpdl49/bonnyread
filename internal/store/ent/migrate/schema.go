@@ -292,6 +292,18 @@ var (
 		{Name: "sha256", Type: field.TypeString, Nullable: true},
 		{Name: "size_bytes", Type: field.TypeInt64, Nullable: true},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "retention", Type: field.TypeEnum, Enums: []string{"none", "active", "seeding", "removed", "vanished"}, Default: "none"},
+		{Name: "torrent_target", Type: field.TypeString, Nullable: true},
+		{Name: "seed_obligation", Type: field.TypeJSON, Nullable: true},
+		{Name: "private", Type: field.TypeBool, Nullable: true},
+		{Name: "torrent_observation", Type: field.TypeJSON, Nullable: true},
+		{Name: "observed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "no_progress_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "progress_mark_bytes", Type: field.TypeInt64, Default: 0},
+		{Name: "removal", Type: field.TypeEnum, Nullable: true, Enums: []string{"remove", "remove_data"}},
+		{Name: "data_deleted", Type: field.TypeBool, Default: false},
+		{Name: "retention_detail", Type: field.TypeString, Nullable: true},
+		{Name: "failed_at", Type: field.TypeTime, Nullable: true},
 	}
 	// DownloadsTable holds the schema information for the "downloads" table.
 	DownloadsTable = &schema.Table{
@@ -303,6 +315,11 @@ var (
 				Name:    "download_movie_id_release_id",
 				Unique:  true,
 				Columns: []*schema.Column{DownloadsColumns[1], DownloadsColumns[3]},
+			},
+			{
+				Name:    "download_retention",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadsColumns[15]},
 			},
 		},
 	}
@@ -1851,6 +1868,14 @@ var (
 		{Name: "mode", Type: field.TypeEnum, Enums: []string{"cookie", "bearer", "qui"}},
 		{Name: "username", Type: field.TypeString, Default: ""},
 		{Name: "secret", Type: field.TypeString, Default: ""},
+		{Name: "removal", Type: field.TypeEnum, Enums: []string{"remove", "remove_data"}, Default: "remove"},
+		{Name: "remove_linked_data", Type: field.TypeBool, Default: false},
+		{Name: "seed_mode", Type: field.TypeEnum, Enums: []string{"ratio_or_time", "ratio_and_time", "time_only"}, Default: "ratio_or_time"},
+		{Name: "seed_ratio", Type: field.TypeFloat64, Default: 1},
+		{Name: "seed_seconds", Type: field.TypeInt64, Default: 259200},
+		{Name: "stall_public_seconds", Type: field.TypeInt64, Default: 21600},
+		{Name: "stall_private_seconds", Type: field.TypeInt64, Default: 86400},
+		{Name: "seed_poll_seconds", Type: field.TypeInt64, Default: 300},
 	}
 	// TorrentClientsTable holds the schema information for the "torrent_clients" table.
 	TorrentClientsTable = &schema.Table{

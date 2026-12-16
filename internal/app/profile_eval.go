@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	cfeval "github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
@@ -200,8 +201,11 @@ func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, rel
 	if !result.Matched && len(result.Reasons) > 0 {
 		metrics.Default.ObserveUnmatchedRelease(result.Reasons[0])
 	}
-	if result.Protocol == model.ProtocolTorrent && !e.torrentConfigured {
-		acquisition.RejectTorrent(&result)
+	if result.Protocol == model.ProtocolTorrent {
+		result.Seed = seeding.PolicyFromAttributes(release.Attributes)
+		if !e.torrentConfigured {
+			acquisition.RejectTorrent(&result)
+		}
 	}
 	return result
 }

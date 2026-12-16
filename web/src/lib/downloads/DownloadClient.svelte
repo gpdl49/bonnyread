@@ -8,6 +8,16 @@
   const api = createAPI(base);
   const endpoint = '/api/v1/settings/download-client';
   const modeLabels = { cookie: 'qBittorrent WebUI login', bearer: 'qBittorrent API key', qui: 'Qui client proxy' };
+  const obligationLabels: Record<Schema['SeedObligationMode'], string> = {
+    ratio_or_time: 'Ratio or time', ratio_and_time: 'Ratio and time', time_only: 'Time only'
+  };
+  const removalLabels: Record<Schema['TorrentSeedingSettings']['removal'], string> = {
+    remove: 'Remove the torrent, keep its data', remove_data: 'Remove the torrent and its data'
+  };
+  const defaults: Schema['TorrentSeedingSettings'] = {
+    removal: 'remove', removeLinkedData: false, seedMode: 'ratio_or_time', seedRatio: 1, seedSeconds: 259200,
+    stallPublicSeconds: 21600, stallPrivateSeconds: 86400, seedPollSeconds: 300
+  };
 
   let settings = $state<Schema['TorrentClient']>();
   let mode = $state<Schema['TorrentClientMode']>('cookie');
@@ -18,12 +28,25 @@
   let error = $state('');
   let status = $state('');
   let confirming = $state(false);
+  // Form units: hours for seeding time, minutes for no-progress thresholds.
+  let seeding = $state({ ...defaults });
+  let seedHours = $state(72);
+  let stallPublicMinutes = $state(360);
+  let stallPrivateMinutes = $state(1440);
+
+  function showSeeding(value: Schema['TorrentSeedingSettings'] | undefined) {
+    seeding = { ...(value ?? defaults) };
+    seedHours = seeding.seedSeconds / 3600;
+    stallPublicMinutes = seeding.stallPublicSeconds / 60;
+    stallPrivateMinutes = seeding.stallPrivateSeconds / 60;
+  }
   const manage = $derived(can(principal, 'settings:manage'));
 
   onMount(() => void run(async () => {
     settings = await read(api.GET(endpoint));
     mode = settings.mode ?? 'cookie';
     url = settings.url ?? '';
+    showSeeding(settings.seeding);
   }));
 
   async function run(work: () => Promise<void>) {
@@ -37,8 +60,13 @@
   }
 
   async function save() {
-    settings = await read(api.PUT(endpoint, { body: { url, mode, secret, ...(mode === 'cookie' ? { username } : {}) } }));
+    const body = {
+      ...seeding, seedSeconds: Math.round(seedHours * 3600),
+      stallPublicSeconds: Math.round(stallPublicMinutes * 60), stallPrivateSeconds: Math.round(stallPrivateMinutes * 60)
+    };
+    settings = await read(api.PUT(endpoint, { body: { url, mode, secret, seeding: body, ...(mode === 'cookie' ? { username } : {}) } }));
     url = settings.url ?? '';
+    showSeeding(settings.seeding);
     secret = '';
     username = '';
     status = 'Download client saved.';
@@ -52,6 +80,7 @@
   async function remove() {
     await request(api.DELETE(endpoint));
     settings = { configured: false };
+    showSeeding(undefined);
     mode = 'cookie';
     url = '';
     username = '';
@@ -92,6 +121,34 @@
         <label>{mode === 'cookie' ? 'WebUI password' : mode === 'qui' ? 'Client proxy key' : 'API key'}
           <input type="password" bind:value={secret} autocomplete="new-password" required />
         </label>
+        <fieldset>
+          <legend>Seeding and failures</legend>
+          <p>The indexer's minimum ratio and seeding time apply when it sets them. These values apply otherwise.</p>
+          <label>Seed obligation
+            <select bind:value={seeding.seedMode}>
+              {#each Object.entries(obligationLabels) as [value, label] (value)}
+                <option {value}>{label}</option>
+              {/each}
+            </select>
+          </label>
+          <label>Minimum ratio <input type="number" min="0" max="100" step="0.01" bind:value={seeding.seedRatio} required /></label>
+          <label>Minimum seeding time (hours) <input type="number" min="0" max="8760" step="any" bind:value={seedHours} required /></label>
+          <label>After the seed goal
+            <select bind:value={seeding.removal}>
+              {#each Object.entries(removalLabels) as [value, label] (value)}
+                <option {value}>{label}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" bind:checked={seeding.removeLinkedData} />
+            Also delete data a library file shares by hardlink</label>
+          <label>Fail public torrents without progress after (minutes)
+            <input type="number" min="1" max="43200" step="any" bind:value={stallPublicMinutes} required /></label>
+          <label>Fail private torrents without progress after (minutes)
+            <input type="number" min="1" max="43200" step="any" bind:value={stallPrivateMinutes} required /></label>
+          <label>Seeding check interval (seconds)
+            <input type="number" min="1" max="86400" step="1" bind:value={seeding.seedPollSeconds} required /></label>
+        </fieldset>
         <button type="submit" disabled={busy}>Save download client</button>
       </form>
       {#if settings.configured}
@@ -112,4 +169,7 @@
   form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1rem; }
   label { display: grid; gap: .25rem; }
   form > p { flex-basis: 100%; margin: 0; }
+  fieldset { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+  fieldset > p { flex-basis: 100%; margin: 0; }
+  label.check { display: flex; align-items: center; gap: .4rem; }
 </style>
