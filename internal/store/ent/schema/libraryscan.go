@@ -44,6 +44,9 @@ func (LibraryScan) Fields() []ent.Field {
 		field.String("error").Default(""),
 		field.Bool("watch").Default(true),
 		field.Int64("interval_s").Positive().Default(12 * 60 * 60),
+		// light_interval_s separates light (mtime-only) passes between full
+		// scans (IMP-081).
+		field.Int64("light_interval_s").Positive().Default(60 * 60),
 		field.Int64("version").Positive().Default(1),
 	}
 }

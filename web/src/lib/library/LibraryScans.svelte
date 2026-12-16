@@ -4,6 +4,7 @@
   import { createAPI, describe, read, type Schema } from '$lib/api';
   import { can } from '$lib/security/permissions';
   import { countLabels, statusLabels, statusTone, unmappedLabels } from './labels';
+  import RootScanSettings from './RootScanSettings.svelte';
 
   let { principal }: { principal: Schema['Principal'] | undefined } = $props();
 
@@ -18,6 +19,7 @@
   let stopped = false;
   let poll: ReturnType<typeof setTimeout> | undefined;
 
+  const configurable = $derived(can(principal, 'media_management:read') && can(principal, 'media_management:update'));
   const active = (root: Schema['LibraryScanResource']) => root.status === 'queued' || root.status === 'running';
 
   async function refresh() {
@@ -107,12 +109,19 @@
             <dt>Watcher</dt><dd>{root.watch ? (root.watcherNode ? `Watching on ${root.watcherNode}` : 'Not watching') : 'Off'}</dd>
             {#if root.error}<dt>Problem</dt><dd><code>{root.error}</code></dd>{/if}
           </dl>
-          {#if can(principal, 'library:execute:import')}
+          {#if can(principal, 'library:execute:import') || configurable}
             <div class="actions">
-              <button class="button secondary" type="button" disabled={busy !== '' || active(root)}
-                aria-label={`Rescan ${root.path}`} onclick={() => rescan(root, 'full')}>
-                {busy === root.rootId ? 'Queuing…' : active(root) ? 'Scanning…' : 'Rescan'}
-              </button>
+              {#if can(principal, 'library:execute:import')}
+                <button class="button secondary" type="button" disabled={busy !== '' || active(root)}
+                  aria-label={`Rescan ${root.path}`} onclick={() => rescan(root, 'full')}>
+                  {busy === root.rootId ? 'Queuing…' : active(root) ? 'Scanning…' : 'Rescan'}
+                </button>
+              {/if}
+              {#if configurable}
+                <RootScanSettings rootId={root.rootId} path={root.path} disabled={busy !== ''}
+                  onreport={(message) => { notice = message.notice ?? ''; error = message.error ?? ''; }}
+                  onsaved={async () => { await refresh(); watch(); }} />
+              {/if}
             </div>
           {/if}
         </li>
@@ -153,5 +162,5 @@
 
 <style>
   .subhead { margin: 0; padding: 14px 18px 8px; border-top: 1px solid var(--line); font-size: .86rem; }
-  .actions { margin-top: 11px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
 </style>

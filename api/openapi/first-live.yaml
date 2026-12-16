@@ -3942,9 +3942,11 @@ components:
       properties:
         path: {type: string, minLength: 1, maxLength: 4096}
         defaultNamingSchemeId: {type: [string, 'null'], minLength: 1, maxLength: 64}
+        scan:
+          $ref: '#/components/schemas/RootFolderScanSettingsInput'
     RootFolderResource:
       type: object
-      required: [id, path, kind, marker, slotDefinitionId, readOnly, defaultImport, addDefaults, importOptions, defaultNamingSchemeId, version, issues]
+      required: [id, path, kind, marker, slotDefinitionId, readOnly, defaultImport, addDefaults, importOptions, defaultNamingSchemeId, scan, version, issues]
       properties:
         id: {type: string}
         path: {type: string}
@@ -3972,6 +3974,8 @@ components:
         defaultNamingSchemeId:
           type: [string, 'null']
           description: Null selects the built-in movie naming scheme.
+        scan:
+          $ref: '#/components/schemas/RootFolderScanSettings'
         version: {type: integer, minimum: 1}
         freeBytes:
           type: integer
@@ -3982,6 +3986,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RootFolderIssue'
+    RootFolderScanSettings:
+      type: object
+      description: >-
+        Scan schedule and watcher of the root (06-import.md IMP-081, IMP-082).
+        Periodic scans run whether or not the watcher is enabled.
+      required: [watch, fullIntervalSeconds, lightIntervalSeconds]
+      properties:
+        watch:
+          type: boolean
+          description: Run a filesystem watcher that queues targeted scans of changed folders.
+        fullIntervalSeconds:
+          type: integer
+          minimum: 3600
+          maximum: 2592000
+          description: Time between full scans of the root.
+        lightIntervalSeconds:
+          type: integer
+          minimum: 300
+          maximum: 2592000
+          description: Time between light (size and mtime only) passes; at most fullIntervalSeconds.
+    RootFolderScanSettingsInput:
+      type: object
+      additionalProperties: false
+      description: Omitted fields keep their current value. The light interval must not exceed the full interval.
+      properties:
+        watch: {type: boolean}
+        fullIntervalSeconds: {type: integer, minimum: 3600, maximum: 2592000}
+        lightIntervalSeconds: {type: integer, minimum: 300, maximum: 2592000}
     RootFolderIssue:
       type: object
       required: [code, reason]
@@ -4143,8 +4175,11 @@ components:
       properties:
         type:
           type: string
-          enum: [library.scan_completed, library.unmapped_found, file.moved, file.deleted]
-          x-enum-varnames: [ScanCompletedEvent, UnmappedFoundEvent, FileMovedEvent, FileDeletedEvent]
+          enum: [library.scan_completed, library.unmapped_found, file.moved, file.deleted, slot.moved]
+          x-enum-varnames: [ScanCompletedEvent, UnmappedFoundEvent, FileMovedEvent, FileDeletedEvent, SlotMovedEvent]
+          description: >-
+            slot.moved reports that a rescan followed an adopted movie's file to
+            another folder of its root and moved the slot path (from, to).
         rootId: {type: string}
         mode:
           $ref: '#/components/schemas/LibraryScanMode'
@@ -5152,23 +5187,41 @@ components:
           type: array
           items: {type: string}
     NotificationImportData:
-      allOf:
-        - $ref: '#/components/schemas/NotificationDownloadData'
-        - type: object
-          required: [file, source, sourcePath, transferMethod]
+      type: object
+      description: >-
+        A download import carries the download fields. A file a library scan
+        linked in place (06-import.md IMP-079 item 3) has fromScan true,
+        source rescan, transferMethod in_place and no download.
+      required: [targets, file, source, sourcePath, transferMethod]
+      properties:
+        downloadId: {type: string, format: uuid}
+        releaseTitle: {type: string}
+        targets:
+          type: array
+          items:
+            type: object
+            required: [itemId, slot]
+            properties:
+              itemId: {type: string}
+              slot: {type: string}
+        actions:
+          type: array
+          items: {type: string}
+        file:
+          type: object
+          required: [id, rootId, path, sizeBytes]
           properties:
-            file:
-              type: object
-              required: [id, rootId, path, sizeBytes]
-              properties:
-                id: {type: string}
-                rootId: {type: string}
-                path: {type: string}
-                sizeBytes: {type: integer}
-            source: {type: string}
-            sourcePath: {type: string}
-            inode: {type: string}
-            transferMethod: {type: string}
+            id: {type: string}
+            rootId: {type: string}
+            path: {type: string}
+            sizeBytes: {type: integer}
+        source: {type: string, enum: [download, rescan]}
+        sourcePath: {type: string}
+        inode: {type: string}
+        transferMethod: {type: string}
+        fromScan:
+          type: boolean
+          description: True when a library scan found and linked the file.
     NotificationHealthData:
       type: object
       required: [id, type, checkId, code, severity, subject]

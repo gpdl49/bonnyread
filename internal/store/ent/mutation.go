@@ -26469,32 +26469,34 @@ func (m *LibraryGroupMemberMutation) ResetEdge(name string) error {
 // LibraryScanMutation represents an operation that mutates the LibraryScan nodes in the graph.
 type LibraryScanMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *string
-	status             *libraryscan.Status
-	mode               *libraryscan.Mode
-	trigger            *string
-	queued_at_ms       *int64
-	addqueued_at_ms    *int64
-	started_at_ms      *int64
-	addstarted_at_ms   *int64
-	finished_at_ms     *int64
-	addfinished_at_ms  *int64
-	last_full_at_ms    *int64
-	addlast_full_at_ms *int64
-	counts             *jsontext.Value
-	appendcounts       jsontext.Value
-	error              *string
-	watch              *bool
-	interval_s         *int64
-	addinterval_s      *int64
-	version            *int64
-	addversion         *int64
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*LibraryScan, error)
-	predicates         []predicate.LibraryScan
+	op                  Op
+	typ                 string
+	id                  *string
+	status              *libraryscan.Status
+	mode                *libraryscan.Mode
+	trigger             *string
+	queued_at_ms        *int64
+	addqueued_at_ms     *int64
+	started_at_ms       *int64
+	addstarted_at_ms    *int64
+	finished_at_ms      *int64
+	addfinished_at_ms   *int64
+	last_full_at_ms     *int64
+	addlast_full_at_ms  *int64
+	counts              *jsontext.Value
+	appendcounts        jsontext.Value
+	error               *string
+	watch               *bool
+	interval_s          *int64
+	addinterval_s       *int64
+	light_interval_s    *int64
+	addlight_interval_s *int64
+	version             *int64
+	addversion          *int64
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*LibraryScan, error)
+	predicates          []predicate.LibraryScan
 }
 
 var _ ent.Mutation = (*LibraryScanMutation)(nil)
@@ -27182,6 +27184,62 @@ func (m *LibraryScanMutation) ResetIntervalS() {
 	m.addinterval_s = nil
 }
 
+// SetLightIntervalS sets the "light_interval_s" field.
+func (m *LibraryScanMutation) SetLightIntervalS(i int64) {
+	m.light_interval_s = &i
+	m.addlight_interval_s = nil
+}
+
+// LightIntervalS returns the value of the "light_interval_s" field in the mutation.
+func (m *LibraryScanMutation) LightIntervalS() (r int64, exists bool) {
+	v := m.light_interval_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLightIntervalS returns the old "light_interval_s" field's value of the LibraryScan entity.
+// If the LibraryScan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LibraryScanMutation) OldLightIntervalS(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLightIntervalS is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLightIntervalS requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLightIntervalS: %w", err)
+	}
+	return oldValue.LightIntervalS, nil
+}
+
+// AddLightIntervalS adds i to the "light_interval_s" field.
+func (m *LibraryScanMutation) AddLightIntervalS(i int64) {
+	if m.addlight_interval_s != nil {
+		*m.addlight_interval_s += i
+	} else {
+		m.addlight_interval_s = &i
+	}
+}
+
+// AddedLightIntervalS returns the value that was added to the "light_interval_s" field in this mutation.
+func (m *LibraryScanMutation) AddedLightIntervalS() (r int64, exists bool) {
+	v := m.addlight_interval_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLightIntervalS resets all changes to the "light_interval_s" field.
+func (m *LibraryScanMutation) ResetLightIntervalS() {
+	m.light_interval_s = nil
+	m.addlight_interval_s = nil
+}
+
 // SetVersion sets the "version" field.
 func (m *LibraryScanMutation) SetVersion(i int64) {
 	m.version = &i
@@ -27272,7 +27330,7 @@ func (m *LibraryScanMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *LibraryScanMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.status != nil {
 		fields = append(fields, libraryscan.FieldStatus)
 	}
@@ -27305,6 +27363,9 @@ func (m *LibraryScanMutation) Fields() []string {
 	}
 	if m.interval_s != nil {
 		fields = append(fields, libraryscan.FieldIntervalS)
+	}
+	if m.light_interval_s != nil {
+		fields = append(fields, libraryscan.FieldLightIntervalS)
 	}
 	if m.version != nil {
 		fields = append(fields, libraryscan.FieldVersion)
@@ -27339,6 +27400,8 @@ func (m *LibraryScanMutation) Field(name string) (ent.Value, bool) {
 		return m.Watch()
 	case libraryscan.FieldIntervalS:
 		return m.IntervalS()
+	case libraryscan.FieldLightIntervalS:
+		return m.LightIntervalS()
 	case libraryscan.FieldVersion:
 		return m.Version()
 	}
@@ -27372,6 +27435,8 @@ func (m *LibraryScanMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldWatch(ctx)
 	case libraryscan.FieldIntervalS:
 		return m.OldIntervalS(ctx)
+	case libraryscan.FieldLightIntervalS:
+		return m.OldLightIntervalS(ctx)
 	case libraryscan.FieldVersion:
 		return m.OldVersion(ctx)
 	}
@@ -27460,6 +27525,13 @@ func (m *LibraryScanMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetIntervalS(v)
 		return nil
+	case libraryscan.FieldLightIntervalS:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLightIntervalS(v)
+		return nil
 	case libraryscan.FieldVersion:
 		v, ok := value.(int64)
 		if !ok {
@@ -27490,6 +27562,9 @@ func (m *LibraryScanMutation) AddedFields() []string {
 	if m.addinterval_s != nil {
 		fields = append(fields, libraryscan.FieldIntervalS)
 	}
+	if m.addlight_interval_s != nil {
+		fields = append(fields, libraryscan.FieldLightIntervalS)
+	}
 	if m.addversion != nil {
 		fields = append(fields, libraryscan.FieldVersion)
 	}
@@ -27511,6 +27586,8 @@ func (m *LibraryScanMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedLastFullAtMs()
 	case libraryscan.FieldIntervalS:
 		return m.AddedIntervalS()
+	case libraryscan.FieldLightIntervalS:
+		return m.AddedLightIntervalS()
 	case libraryscan.FieldVersion:
 		return m.AddedVersion()
 	}
@@ -27556,6 +27633,13 @@ func (m *LibraryScanMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddIntervalS(v)
+		return nil
+	case libraryscan.FieldLightIntervalS:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLightIntervalS(v)
 		return nil
 	case libraryscan.FieldVersion:
 		v, ok := value.(int64)
@@ -27656,6 +27740,9 @@ func (m *LibraryScanMutation) ResetField(name string) error {
 		return nil
 	case libraryscan.FieldIntervalS:
 		m.ResetIntervalS()
+		return nil
+	case libraryscan.FieldLightIntervalS:
+		m.ResetLightIntervalS()
 		return nil
 	case libraryscan.FieldVersion:
 		m.ResetVersion()
@@ -28794,6 +28881,7 @@ type MediaFileMutation struct {
 	addmissing_since_ms *int64
 	mtime_ns            *int64
 	addmtime_ns         *int64
+	quality             *string
 	clearedFields       map[string]struct{}
 	done                bool
 	oldValue            func(context.Context) (*MediaFile, error)
@@ -29427,6 +29515,42 @@ func (m *MediaFileMutation) ResetMtimeNs() {
 	m.addmtime_ns = nil
 }
 
+// SetQuality sets the "quality" field.
+func (m *MediaFileMutation) SetQuality(s string) {
+	m.quality = &s
+}
+
+// Quality returns the value of the "quality" field in the mutation.
+func (m *MediaFileMutation) Quality() (r string, exists bool) {
+	v := m.quality
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuality returns the old "quality" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldQuality(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuality is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuality requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuality: %w", err)
+	}
+	return oldValue.Quality, nil
+}
+
+// ResetQuality resets all changes to the "quality" field.
+func (m *MediaFileMutation) ResetQuality() {
+	m.quality = nil
+}
+
 // Where appends a list predicates to the MediaFileMutation builder.
 func (m *MediaFileMutation) Where(ps ...predicate.MediaFile) {
 	m.predicates = append(m.predicates, ps...)
@@ -29461,7 +29585,7 @@ func (m *MediaFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaFileMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.movie_id != nil {
 		fields = append(fields, mediafile.FieldMovieID)
 	}
@@ -29495,6 +29619,9 @@ func (m *MediaFileMutation) Fields() []string {
 	if m.mtime_ns != nil {
 		fields = append(fields, mediafile.FieldMtimeNs)
 	}
+	if m.quality != nil {
+		fields = append(fields, mediafile.FieldQuality)
+	}
 	return fields
 }
 
@@ -29525,6 +29652,8 @@ func (m *MediaFileMutation) Field(name string) (ent.Value, bool) {
 		return m.MissingSinceMs()
 	case mediafile.FieldMtimeNs:
 		return m.MtimeNs()
+	case mediafile.FieldQuality:
+		return m.Quality()
 	}
 	return nil, false
 }
@@ -29556,6 +29685,8 @@ func (m *MediaFileMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldMissingSinceMs(ctx)
 	case mediafile.FieldMtimeNs:
 		return m.OldMtimeNs(ctx)
+	case mediafile.FieldQuality:
+		return m.OldQuality(ctx)
 	}
 	return nil, fmt.Errorf("unknown MediaFile field %s", name)
 }
@@ -29641,6 +29772,13 @@ func (m *MediaFileMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMtimeNs(v)
+		return nil
+	case mediafile.FieldQuality:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuality(v)
 		return nil
 	}
 	return fmt.Errorf("unknown MediaFile field %s", name)
@@ -29801,6 +29939,9 @@ func (m *MediaFileMutation) ResetField(name string) error {
 		return nil
 	case mediafile.FieldMtimeNs:
 		m.ResetMtimeNs()
+		return nil
+	case mediafile.FieldQuality:
+		m.ResetQuality()
 		return nil
 	}
 	return fmt.Errorf("unknown MediaFile field %s", name)

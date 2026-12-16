@@ -54,6 +54,26 @@ func (_u *MovieUpdate) ClearRuntimeMinutes() *MovieUpdate {
 	return _u
 }
 
+// SetSlotPath sets the "slot_path" field.
+func (_u *MovieUpdate) SetSlotPath(v string) *MovieUpdate {
+	_u.mutation.SetSlotPath(v)
+	return _u
+}
+
+// SetNillableSlotPath sets the "slot_path" field if the given value is not nil.
+func (_u *MovieUpdate) SetNillableSlotPath(v *string) *MovieUpdate {
+	if v != nil {
+		_u.SetSlotPath(*v)
+	}
+	return _u
+}
+
+// ClearSlotPath clears the value of the "slot_path" field.
+func (_u *MovieUpdate) ClearSlotPath() *MovieUpdate {
+	_u.mutation.ClearSlotPath()
+	return _u
+}
+
 // Mutation returns the MovieMutation object of the builder.
 func (_u *MovieUpdate) Mutation() *MovieMutation {
 	return _u.mutation
@@ -93,6 +113,11 @@ func (_u *MovieUpdate) check() error {
 			return &ValidationError{Name: "runtime_minutes", err: fmt.Errorf(`ent: validator failed for field "Movie.runtime_minutes": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.SlotPath(); ok {
+		if err := movie.SlotPathValidator(v); err != nil {
+			return &ValidationError{Name: "slot_path", err: fmt.Errorf(`ent: validator failed for field "Movie.slot_path": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -116,6 +141,9 @@ func (_u *MovieUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.RuntimeMinutesCleared() {
 		_spec.ClearField(movie.FieldRuntimeMinutes, field.TypeInt)
+	}
+	if value, ok := _u.mutation.SlotPath(); ok {
+		_spec.SetField(movie.FieldSlotPath, field.TypeString, value)
 	}
 	if _u.mutation.SlotPathCleared() {
 		_spec.ClearField(movie.FieldSlotPath, field.TypeString)
@@ -167,6 +195,26 @@ func (_u *MovieUpdateOne) AddRuntimeMinutes(v int) *MovieUpdateOne {
 // ClearRuntimeMinutes clears the value of the "runtime_minutes" field.
 func (_u *MovieUpdateOne) ClearRuntimeMinutes() *MovieUpdateOne {
 	_u.mutation.ClearRuntimeMinutes()
+	return _u
+}
+
+// SetSlotPath sets the "slot_path" field.
+func (_u *MovieUpdateOne) SetSlotPath(v string) *MovieUpdateOne {
+	_u.mutation.SetSlotPath(v)
+	return _u
+}
+
+// SetNillableSlotPath sets the "slot_path" field if the given value is not nil.
+func (_u *MovieUpdateOne) SetNillableSlotPath(v *string) *MovieUpdateOne {
+	if v != nil {
+		_u.SetSlotPath(*v)
+	}
+	return _u
+}
+
+// ClearSlotPath clears the value of the "slot_path" field.
+func (_u *MovieUpdateOne) ClearSlotPath() *MovieUpdateOne {
+	_u.mutation.ClearSlotPath()
 	return _u
 }
 
@@ -222,6 +270,11 @@ func (_u *MovieUpdateOne) check() error {
 			return &ValidationError{Name: "runtime_minutes", err: fmt.Errorf(`ent: validator failed for field "Movie.runtime_minutes": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.SlotPath(); ok {
+		if err := movie.SlotPathValidator(v); err != nil {
+			return &ValidationError{Name: "slot_path", err: fmt.Errorf(`ent: validator failed for field "Movie.slot_path": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -262,6 +315,9 @@ func (_u *MovieUpdateOne) sqlSave(ctx context.Context) (_node *Movie, err error)
 	}
 	if _u.mutation.RuntimeMinutesCleared() {
 		_spec.ClearField(movie.FieldRuntimeMinutes, field.TypeInt)
+	}
+	if value, ok := _u.mutation.SlotPath(); ok {
+		_spec.SetField(movie.FieldSlotPath, field.TypeString, value)
 	}
 	if _u.mutation.SlotPathCleared() {
 		_spec.ClearField(movie.FieldSlotPath, field.TypeString)

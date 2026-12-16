@@ -1004,6 +1004,7 @@ var (
 		{Name: "error", Type: field.TypeString, Default: ""},
 		{Name: "watch", Type: field.TypeBool, Default: true},
 		{Name: "interval_s", Type: field.TypeInt64, Default: 43200},
+		{Name: "light_interval_s", Type: field.TypeInt64, Default: 3600},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 	}
 	// LibraryScansTable holds the schema information for the "library_scans" table.
@@ -1067,6 +1068,7 @@ var (
 		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
 		{Name: "missing_since_ms", Type: field.TypeInt64, Nullable: true},
 		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
+		{Name: "quality", Type: field.TypeString, Default: ""},
 	}
 	// MediaFilesTable holds the schema information for the "media_files" table.
 	MediaFilesTable = &schema.Table{
