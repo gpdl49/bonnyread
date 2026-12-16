@@ -19,6 +19,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/web"
 )
 
@@ -34,8 +35,11 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	adoptionRoots := filepath.SplitList(os.Getenv("BONNYREAD_ADOPTION_ROOTS"))
 	if len(args) > 0 {
-		if args[0] == "db" {
+		switch args[0] {
+		case "db":
 			return runDatabaseCommand(ctx, args[1:], adoptionRoots, os.Stderr)
+		case "migrate":
+			return runMigration(ctx, args[1:])
 		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
@@ -66,7 +70,12 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	database, err := databaseConfig()
+	if err != nil {
+		return err
+	}
 	config := app.Config{
+		Database:      database,
 		RadarrPreview: radarrPreview, SonarrPreview: sonarrPreview,
 		StateDir: stateDirectory(), DownloadDir: os.Getenv("BONNYREAD_DOWNLOAD_DIR"), LibraryDir: os.Getenv("BONNYREAD_LIBRARY_DIR"),
 		AdoptionRoots: adoptionRoots,
@@ -75,6 +84,9 @@ func run(ctx context.Context, args []string) error {
 		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),
 		NodeID: nodeID(), BackupDir: os.Getenv("BONNYREAD_BACKUP_DIR"), BackupMaxAge: backupMaxAge,
 		ListenAddress: listen, PublicOrigin: publicOrigin, MountPath: base,
+	}
+	if database.IsPostgres() {
+		config.NodeID = os.Getenv("BONNYREAD_NODE_ID")
 	}
 	if value := os.Getenv("ALLOW_SCRIPTS"); value != "" {
 		allow, err := strconv.ParseBool(value)
@@ -144,6 +156,24 @@ func run(ctx context.Context, args []string) error {
 		// Closing client connections also releases live SSE handlers.
 		return errors.Join(server.Close(), core.Stop(shutdown))
 	}
+}
+
+func databaseConfig() (store.DatabaseConfig, error) {
+	dsn := os.Getenv("BONNYREAD_DB_DSN")
+	if os.Getenv("BONNYREAD_DB_DSN_FILE") != "" {
+		if dsn != "" {
+			return store.DatabaseConfig{}, errors.New("set only one of BONNYREAD_DB_DSN and BONNYREAD_DB_DSN_FILE")
+		}
+		var err error
+		dsn, err = readSecret("BONNYREAD_DB_DSN_FILE")
+		if err != nil {
+			return store.DatabaseConfig{}, err
+		}
+		if dsn == "" {
+			return store.DatabaseConfig{}, errors.New("BONNYREAD_DB_DSN_FILE is empty")
+		}
+	}
+	return store.ParseDatabaseConfig(dsn)
 }
 
 func stateDirectory() string {

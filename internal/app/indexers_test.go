@@ -365,9 +365,13 @@ func verifyTorrentGrabRejected(t *testing.T, ctx context.Context, app *App, sear
 }
 
 func TestIndexerBudgetAcrossConnectionsAndRestart(t *testing.T) {
+	checkPlatformEngines(t, checkIndexerBudgetAcrossConnectionsAndRestart)
+}
+
+func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.DatabaseConfig) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, dir)
+	db, err := store.OpenConfigured(ctx, dir, database, store.BackupOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,18 +388,28 @@ func TestIndexerBudgetAcrossConnectionsAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := (&url.URL{Scheme: "file", Path: filepath.Join(dir, storage.DatabaseName),
-		RawQuery: "_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate"}).String()
-	// Production app startup holds the first-live writer lock. Here two App
-	// objects use independent connection pools to exercise the DB transaction.
-	other, err := sql.Open("sqlite", target)
-	if err != nil {
-		t.Fatal(err)
+	var peer *App
+	if database.IsPostgres() {
+		peerStore, err := store.OpenConfigured(ctx, t.TempDir(), database, store.BackupOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = peerStore.Close() })
+		peer = &App{store: peerStore}
+	} else {
+		target := (&url.URL{Scheme: "file", Path: filepath.Join(dir, storage.DatabaseName),
+			RawQuery: "_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate"}).String()
+		// The SQLite writer lock permits one running App. Use independent
+		// test connections to exercise serialization in its database.
+		other, err := sql.Open("sqlite", target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		other.SetMaxOpenConns(1)
+		t.Cleanup(func() { _ = other.Close() })
+		peer = &App{store: &store.Store{State: &store.State{DB: other},
+			Catalog: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.SQLite, other)))}}
 	}
-	other.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = other.Close() })
-	peer := &App{store: &store.Store{State: &storage.SQLite{DB: other},
-		Catalog: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.SQLite, other)))}}
 	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	results := make(chan error, 2)
 	for _, instance := range []*App{app, peer} {
@@ -427,7 +441,7 @@ func TestIndexerBudgetAcrossConnectionsAndRestart(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	restarted, err := store.Open(ctx, dir)
+	restarted, err := store.OpenConfigured(ctx, dir, database, store.BackupOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

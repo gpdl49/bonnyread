@@ -9,17 +9,21 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"strings"
 
 	"ariga.io/atlas/sql/migrate"
+	atlaspostgres "ariga.io/atlas/sql/postgres"
+	atlasschema "ariga.io/atlas/sql/schema"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
+	"entgo.io/ent/dialect"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivermigrate"
 
 	"github.com/gpdl49/bonnyread/internal/storage"
 )
 
-//go:embed migrations/*.sql migrations/atlas.sum
+//go:embed migrations migrations_postgres
 var migrationFiles embed.FS
 
 // migrateState runs while the process holds SQLite's state-directory writer
@@ -52,8 +56,16 @@ func migrateState(ctx context.Context, state *storage.SQLite, stateDirectory str
 }
 
 func embeddedMigrationDir() (*migrate.MemDir, error) {
+	return catalogMigrationDir(dialect.SQLite)
+}
+
+func catalogMigrationDir(engine string) (*migrate.MemDir, error) {
+	path := "migrations"
+	if engine == dialect.Postgres {
+		path = "migrations_postgres"
+	}
 	dir := &migrate.MemDir{}
-	entries, err := fs.ReadDir(migrationFiles, "migrations")
+	entries, err := fs.ReadDir(migrationFiles, path)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +77,7 @@ func embeddedMigrationDir() (*migrate.MemDir, error) {
 		if name != "atlas.sum" && !strings.HasSuffix(name, ".sql") {
 			continue
 		}
-		data, err := migrationFiles.ReadFile("migrations/" + name)
+		data, err := migrationFiles.ReadFile(path + "/" + name)
 		if err != nil {
 			return nil, err
 		}
@@ -79,7 +91,11 @@ func embeddedMigrationDir() (*migrate.MemDir, error) {
 // SchemaVersions returns the embedded Atlas catalog migration versions in
 // migration order, without opening or migrating a database.
 func SchemaVersions() ([]string, error) {
-	dir, err := embeddedMigrationDir()
+	return schemaVersions(dialect.SQLite)
+}
+
+func schemaVersions(engine string) ([]string, error) {
+	dir, err := catalogMigrationDir(engine)
 	if err != nil {
 		return nil, err
 	}
@@ -98,13 +114,17 @@ func SchemaVersions() ([]string, error) {
 }
 
 func migrateCatalog(ctx context.Context, db *sql.DB) error {
-	return migrateCatalogTo(ctx, db, "")
+	return migrateCatalogDialect(ctx, db, dialect.SQLite, "")
 }
 
-// migrateCatalogTo applies the embedded catalog migrations up to and including
-// version, or every pending migration when version is empty.
+// migrateCatalogTo applies the embedded SQLite catalog migrations up to and
+// including version, or every pending migration when version is empty.
 func migrateCatalogTo(ctx context.Context, db *sql.DB, version string) error {
-	dir, err := embeddedMigrationDir()
+	return migrateCatalogDialect(ctx, db, dialect.SQLite, version)
+}
+
+func migrateCatalogDialect(ctx context.Context, db *sql.DB, engine, version string) error {
+	dir, err := catalogMigrationDir(engine)
 	if err != nil {
 		return err
 	}
@@ -113,14 +133,26 @@ func migrateCatalogTo(ctx context.Context, db *sql.DB, version string) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS bonnyread_atlas_revisions (version TEXT PRIMARY KEY NOT NULL, revision BLOB NOT NULL)"); err != nil {
+	postgres := engine == dialect.Postgres
+	binary := "BLOB"
+	if postgres {
+		binary = "BYTEA"
+	}
+	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS bonnyread_atlas_revisions (version TEXT PRIMARY KEY NOT NULL, revision "+binary+" NOT NULL)"); err != nil {
 		return err
 	}
-	driver, err := atlassqlite.Open(tx)
+	var driver migrate.Driver
+	if postgres {
+		var pg migrate.Driver
+		pg, err = atlaspostgres.Open(tx)
+		driver = postgresCatalogDriver{Driver: pg}
+	} else {
+		driver, err = atlassqlite.Open(tx)
+	}
 	if err != nil {
 		return err
 	}
-	ledger := revisionLedger{tx: tx}
+	ledger := revisionLedger{tx: tx, postgres: postgres}
 	executor, err := migrate.NewExecutor(driver, dir, ledger)
 	if err != nil {
 		return err
@@ -142,6 +174,9 @@ func migrateCatalogTo(ctx context.Context, db *sql.DB, version string) error {
 			return fmt.Errorf("database migration %s is unavailable in this build", revision.Version)
 		}
 	}
+	if postgres && len(available) > len(revisions) {
+		slog.Warn("Applying PostgreSQL catalog migrations. Recovery requires an operator-managed backup.")
+	}
 	if version == "" {
 		err = executor.ExecuteN(ctx, 0)
 	} else {
@@ -153,8 +188,26 @@ func migrateCatalogTo(ctx context.Context, db *sql.DB, version string) error {
 	return tx.Commit()
 }
 
+// The bound catalog is the active search-path schema. Atlas's raw driver
+// otherwise checks every schema in the database when starting from scratch.
+type postgresCatalogDriver struct{ migrate.Driver }
+
+func (driver postgresCatalogDriver) CheckClean(ctx context.Context, ledger *migrate.TableIdent) error {
+	schema, err := driver.InspectSchema(ctx, "", &atlasschema.InspectOptions{Mode: atlasschema.InspectTables})
+	if err != nil {
+		return err
+	}
+	for _, table := range schema.Tables {
+		if table.Name != ledger.Name {
+			return &migrate.NotCleanError{Reason: fmt.Sprintf("found table %q in catalog schema", table.Name)}
+		}
+	}
+	return nil
+}
+
 type revisionLedger struct {
-	tx *sql.Tx
+	tx       *sql.Tx
+	postgres bool
 }
 
 func (ledger revisionLedger) Ident() *migrate.TableIdent {
@@ -179,7 +232,7 @@ func (ledger revisionLedger) ReadRevisions(ctx context.Context) ([]*migrate.Revi
 }
 
 func (ledger revisionLedger) ReadRevision(ctx context.Context, version string) (*migrate.Revision, error) {
-	row := ledger.tx.QueryRowContext(ctx, "SELECT revision FROM bonnyread_atlas_revisions WHERE version = ?", version)
+	row := ledger.tx.QueryRowContext(ctx, Bind(ledger.postgres, "SELECT revision FROM bonnyread_atlas_revisions WHERE version = ?"), version)
 	revision, err := readRevision(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, migrate.ErrRevisionNotExist
@@ -204,11 +257,11 @@ func (ledger revisionLedger) WriteRevision(ctx context.Context, revision *migrat
 	if err := gob.NewEncoder(&encoded).Encode(revision); err != nil {
 		return err
 	}
-	_, err := ledger.tx.ExecContext(ctx, "INSERT INTO bonnyread_atlas_revisions (version, revision) VALUES (?, ?) ON CONFLICT(version) DO UPDATE SET revision = excluded.revision", revision.Version, encoded.Bytes())
+	_, err := ledger.tx.ExecContext(ctx, Bind(ledger.postgres, "INSERT INTO bonnyread_atlas_revisions (version, revision) VALUES (?, ?) ON CONFLICT(version) DO UPDATE SET revision = excluded.revision"), revision.Version, encoded.Bytes())
 	return err
 }
 
 func (ledger revisionLedger) DeleteRevision(ctx context.Context, version string) error {
-	_, err := ledger.tx.ExecContext(ctx, "DELETE FROM bonnyread_atlas_revisions WHERE version = ?", version)
+	_, err := ledger.tx.ExecContext(ctx, Bind(ledger.postgres, "DELETE FROM bonnyread_atlas_revisions WHERE version = ?"), version)
 	return err
 }

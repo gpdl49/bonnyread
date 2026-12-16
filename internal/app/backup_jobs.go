@@ -43,6 +43,9 @@ func (interval backupSchedule) Next(now time.Time) time.Time {
 }
 
 func (app *App) scheduleBackups() {
+	if app.store.IsPostgres() {
+		return // PostgreSQL physical backups are operator-managed.
+	}
 	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(backupSchedule(app.backups.interval),
 		func() (river.JobArgs, *river.InsertOpts) {
 			return backupArgs{Action: "scheduled"}, nil
@@ -50,6 +53,12 @@ func (app *App) scheduleBackups() {
 }
 
 func (app *App) QueueBackup(ctx context.Context, export, sanitised bool) (int64, error) {
+	if !export && app.store.IsPostgres() {
+		if err := checkBackupPermission(ctx); err != nil {
+			return 0, err
+		}
+		return 0, backupProblem(store.ErrExternalBackup)
+	}
 	if err := checkBackupPermission(ctx); err != nil {
 		return 0, err
 	}
@@ -97,6 +106,9 @@ func (worker *backupWorker) Work(ctx context.Context, job *river.Job[backupArgs]
 	app := worker.app
 	app.backups.mu.Lock()
 	defer app.backups.mu.Unlock()
+	if app.store.IsPostgres() && job.Args.Action != "export" {
+		return river.JobCancel(store.ErrExternalBackup)
+	}
 	if job.Args.Action == "import" {
 		return app.runBackupImport(ctx, job.Args)
 	}
@@ -129,8 +141,12 @@ func (worker *backupWorker) Work(ctx context.Context, job *river.Job[backupArgs]
 		}
 		err = backup.CreatePhysicalSQLite(ctx, app.store.State.DB, destination, meta)
 	case "export":
+		engine := backup.DialectSQLite
+		if app.store.IsPostgres() {
+			engine = backup.DialectPostgres
+		}
 		_, err = backup.ExportLogical(ctx, app.store.State.DB, destination, backup.LogicalOptions{
-			Meta: meta, Dialect: backup.DialectSQLite, Sanitised: job.Args.Sanitised,
+			Meta: meta, Dialect: engine, Sanitised: job.Args.Sanitised,
 		})
 	default:
 		return river.JobCancel(errors.New("unknown backup action"))
@@ -216,6 +232,10 @@ func (app *App) cleanBackupSpools(ctx context.Context) error {
 			var queued bool
 			query := `SELECT EXISTS(SELECT 1 FROM river_job WHERE kind=? AND json_extract(args,'$.upload')=?
 				AND state NOT IN ('completed', 'cancelled', 'discarded'))`
+			if app.store.IsPostgres() {
+				query = `SELECT EXISTS(SELECT 1 FROM river_job WHERE kind=$1 AND args->>'upload'=$2
+					AND state NOT IN ('completed', 'cancelled', 'discarded'))`
+			}
 			if err := app.store.State.DB.QueryRowContext(ctx, query, (backupArgs{}).Kind(), name).Scan(&queued); err != nil {
 				return err
 			}
@@ -261,15 +281,15 @@ func (app *App) recoverSanitisedOwner(ctx context.Context, name, passwordFile st
 	phc := encodePHC(salt[:], hash, argonMemory, argonTime, argonThreads)
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
 		var owner string
-		err := tx.SQL.QueryRowContext(ctx, `SELECT u.id FROM users u JOIN role_assignments r ON r.user_id=u.id
-			WHERE u.username_folded=? AND u.kind='human' AND NOT u.disabled AND r.role='owner'`, foldUsername(name)).Scan(&owner)
+		err := tx.SQL.QueryRowContext(ctx, store.Bind(tx.IsPostgres(), `SELECT u.id FROM users u JOIN role_assignments r ON r.user_id=u.id
+			WHERE u.username_folded=? AND u.kind='human' AND NOT u.disabled AND r.role='owner'`), foldUsername(name)).Scan(&owner)
 		if err != nil {
 			return fmt.Errorf("sanitised import requires the username of an enabled Owner: %w", err)
 		}
-		if _, err := tx.SQL.ExecContext(ctx, "UPDATE users SET password_hash=?, principal_version=principal_version+1 WHERE id=?", phc, owner); err != nil {
+		if _, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), "UPDATE users SET password_hash=?, principal_version=principal_version+1 WHERE id=?"), phc, owner); err != nil {
 			return err
 		}
-		_, err = tx.SQL.ExecContext(ctx, "UPDATE servers SET owner_salt=?, owner_hash=? WHERE id=?", salt[:], hash, server.ID)
+		_, err = tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), "UPDATE servers SET owner_salt=?, owner_hash=? WHERE id=?"), salt[:], hash, server.ID)
 		return err
 	})
 }

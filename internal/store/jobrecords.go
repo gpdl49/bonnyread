@@ -27,7 +27,12 @@ func PruneJobRecords(ctx context.Context, db *sql.DB, completedBefore, failedBef
 			failedBefore,
 		},
 	} {
-		result, err := db.ExecContext(ctx, spec.query, spec.when.UTC().Format("2006-01-02 15:04:05"))
+		postgres := IsPostgresDB(db)
+		var cutoff any = spec.when.UTC().Format("2006-01-02 15:04:05")
+		if postgres {
+			cutoff = spec.when
+		}
+		result, err := db.ExecContext(ctx, Bind(postgres, spec.query), cutoff)
 		if err != nil {
 			return deleted, err
 		}

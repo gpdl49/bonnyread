@@ -190,13 +190,20 @@ func (spool *logicalSpool) Write(frame []byte) (int, error) {
 }
 
 func exportTable(ctx context.Context, tx *sql.Tx, enc *json.Encoder, table *schema.Table, sanitised bool) (int64, error) {
-	names, columns := tableColumns(table)
+	names, _ := tableColumns(table)
 	if err := enc.Encode(tableFrame{Table: table.Name, Columns: names}); err != nil {
 		return 0, err
 	}
 	if sanitised && omitSanitisedTable(table.Name) {
 		return 0, nil
 	}
+	return readLogicalRows(ctx, tx, table, sanitised, func(row []any) error { return enc.Encode(row) })
+}
+
+// readLogicalRows reuses its row buffer. Consumers must finish reading a row
+// before returning from the callback.
+func readLogicalRows(ctx context.Context, tx *sql.Tx, table *schema.Table, sanitised bool, consume func([]any) error) (int64, error) {
+	_, columns := tableColumns(table)
 	var order []string
 	for _, fk := range table.ForeignKeys {
 		if fk.RefTable == table {
@@ -232,7 +239,7 @@ func exportTable(ctx context.Context, tx *sql.Tx, enc *json.Encoder, table *sche
 				return 0, fmt.Errorf("%s: %w", column.Name, err)
 			}
 		}
-		if err := enc.Encode(values); err != nil {
+		if err := consume(values); err != nil {
 			return 0, err
 		}
 		count++
