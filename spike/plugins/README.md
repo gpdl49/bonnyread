@@ -23,7 +23,7 @@ main module.
 cd spike/plugins
 ./scripts/build-guests.sh            # testdata/wasm/{bonny,extism}.wasm
 go test ./...                        # functional checks (needs the guests)
-SPIKE_OUT=/tmp/rdm015 ./scripts/run-measurements.sh   # everything, about 25 min
+SPIKE_OUT=/tmp/rdm015 ./scripts/run-measurements.sh   # everything, about 45 min
 ./scripts/run-measurements.sh timeout hang            # or single sections
 ```
 

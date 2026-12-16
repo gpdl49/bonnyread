@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the RDM-015 measurements and writes raw output to $SPIKE_OUT
 # (default: ./results). Usage: run-measurements.sh [section ...]
-# Sections: env build tests timeout hang hotpath start throughput size
+# Sections: env build tests timeout hang hotpath start throughput interleave size
 # (default: all, in that order). Each command is echoed before it runs.
 # Benchmarks are sensitive to other load on the machine; the report also
 # uses interleaved re-runs (see interleave_* below) to spread drifting load
@@ -99,8 +99,11 @@ section_size() {
             echo "packages $p total=$(go list -deps "./cmd/sizecheck/$p" | wc -l | tr -d ' ') non_std=$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' "./cmd/sizecheck/$p" | grep -c . || true)"
             echo "modules $p: $(go list -deps -f '{{with .Module}}{{.Path}}@{{.Version}}{{end}}' "./cmd/sizecheck/$p" | sort -u | grep -v '^github.com/gpdl49' | tr '\n' ' ')"
         done
-        echo "go list -m all (spike module, includes test-only deps):"
-        go list -m all | sed 's/^/  /'
+        echo "licences (first line of each linked non-std module's LICENSE):"
+        for m in $(go list -deps -f '{{with .Module}}{{if .Dir}}{{.Dir}}{{end}}{{end}}' ./cmd/sizecheck/extism | sort -u | grep -v "$root"); do
+            f=$(find "$m" -maxdepth 1 -iname 'LICEN*' | head -1)
+            echo "  ${m#"$(go env GOMODCACHE)"/}: $(grep -m1 -oE 'Apache License|MIT License|Redistribution and use' "$f" || echo unknown)"
+        done
         echo "bonnyread main module already requires (overlap check):"
         (cd ../.. && go list -m all | grep -E 'wazero|extism|protobuf|opentelemetry|observe-sdk|gobwas|demangle|wabin' | sed 's/^/  /' || echo "  none")
         echo "guest wasm sizes:"
@@ -112,7 +115,7 @@ section_size() {
     } 2>&1 | tee "$out/size.txt"
 }
 
-sections=${*:-env build tests timeout hang hotpath start throughput size}
+sections=${*:-env build tests timeout hang hotpath start throughput interleave size}
 for s in $sections; do
     echo "== $s"
     "section_$s"
