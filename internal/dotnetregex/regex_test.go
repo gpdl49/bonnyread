@@ -189,6 +189,11 @@ func FuzzPrefilter(f *testing.F) {
 		{`K`, "K"},
 		{`(?<x>ab)\k<x>`, "ABab"},
 		{`[\p{IsBasicLatin}-[a-z]]q`, "Zq"},
+		// .NET backreferences without k: \'name' and \<name>.
+		{`\'0'*`, "0"},
+		{`(?<n>ab)\<n>c`, "ababc"},
+		{`\'a`, "'a"},
+		{`\<a`, "<a"},
 	}
 	for _, seed := range seeds {
 		f.Add(seed.pattern, seed.input)
