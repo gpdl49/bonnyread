@@ -12,6 +12,9 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 func TestContainer(t *testing.T) {
@@ -185,7 +188,26 @@ func leaseDB(t *testing.T) (*sql.DB, *sql.DB) {
 }
 
 func TestLeaseProtocol(t *testing.T) {
-	dbA, dbB := leaseDB(t)
+	t.Run("sqlite", func(t *testing.T) {
+		a, b := leaseDB(t)
+		checkLeaseProtocol(t, a, b, false)
+	})
+	t.Run("postgres", func(t *testing.T) {
+		database := store.PostgreSQL(storetest.PostgresDSN(t))
+		open := func() *sql.DB {
+			t.Helper()
+			catalog, err := store.OpenConfigured(t.Context(), t.TempDir(), database, store.BackupOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = catalog.Close() })
+			return catalog.State.DB
+		}
+		checkLeaseProtocol(t, open(), open(), true)
+	})
+}
+
+func checkLeaseProtocol(t *testing.T, dbA, dbB *sql.DB, postgres bool) {
 	now := time.UnixMilli(1_000_000)
 	clock := func() time.Time { return now }
 	a := &Leases{DB: dbA, Node: "a", TTL: 15 * time.Second, Now: clock}
@@ -213,6 +235,12 @@ func TestLeaseProtocol(t *testing.T) {
 	// a stops renewing: b takes the expired lease with a new token, a's
 	// renewal and fenced writes fail.
 	now = now.Add(2 * time.Second)
+	if postgres {
+		// PostgreSQL deliberately ignores the caller's injected clock.
+		if _, err := dbA.ExecContext(ctx, "UPDATE leases SET expires_at_ms = 0 WHERE id = 'watch:r1'"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	second, ok, err := b.Acquire(ctx, "watch:r1")
 	if err != nil || !ok || second.Token != 2 {
 		t.Fatalf("b acquire = %+v %v %v", second, ok, err)
@@ -226,7 +254,7 @@ func TestLeaseProtocol(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer tx.Rollback()
-		return Fence(ctx, tx, lease)
+		return Fence(ctx, tx, lease, postgres)
 	}
 	if err := fence(dbA, first); !errors.Is(err, ErrLeaseLost) {
 		t.Fatalf("stale fence = %v", err)

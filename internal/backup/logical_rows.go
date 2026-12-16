@@ -65,7 +65,7 @@ func driverBool(value any) (bool, error) {
 }
 
 func importTable(ctx context.Context, tx *sql.Tx, scanner *bufio.Scanner, pending bool, table *schema.Table, dialect string, sanitised bool) (int64, bool, error) {
-	names, columns := tableColumns(table)
+	names, _ := tableColumns(table)
 	var frame tableFrame
 	if !pending || json.Unmarshal(scanner.Bytes(), &frame) != nil || frame.Table != table.Name || !slices.Equal(frame.Columns, names) {
 		return 0, false, fmt.Errorf("%w: missing or invalid table frame", ErrCorruptArchive)
@@ -77,15 +77,7 @@ func importTable(ctx context.Context, tx *sql.Tx, scanner *bufio.Scanner, pendin
 	if exists {
 		return 0, false, ErrImportTargetNotEmpty
 	}
-	markers := make([]string, len(columns))
-	for i := range markers {
-		markers[i] = "?"
-		if dialect == DialectPostgres {
-			markers[i] = "$" + strconv.Itoa(i+1)
-		}
-	}
-	query := "INSERT INTO " + identifier(table.Name) + " (" + strings.Join(columns, ",") + ") VALUES (" + strings.Join(markers, ",") + ")"
-	statement, err := tx.PrepareContext(ctx, query)
+	statement, err := prepareLogicalInsert(ctx, tx, table, dialect)
 	if err != nil {
 		return 0, false, err
 	}
@@ -97,7 +89,7 @@ func importTable(ctx context.Context, tx *sql.Tx, scanner *bufio.Scanner, pendin
 			return count, true, nil
 		}
 		var row []json.RawMessage
-		if json.Unmarshal(line, &row) != nil || len(row) != len(columns) {
+		if json.Unmarshal(line, &row) != nil || len(row) != len(names) {
 			return 0, false, fmt.Errorf("%w: invalid row", ErrCorruptArchive)
 		}
 		if sanitised && omitSanitisedTable(table.Name) {
@@ -121,6 +113,19 @@ func importTable(ctx context.Context, tx *sql.Tx, scanner *bufio.Scanner, pendin
 		count++
 	}
 	return count, false, scanner.Err()
+}
+
+func prepareLogicalInsert(ctx context.Context, tx *sql.Tx, table *schema.Table, dialect string) (*sql.Stmt, error) {
+	_, columns := tableColumns(table)
+	markers := make([]string, len(columns))
+	for i := range markers {
+		markers[i] = "?"
+		if dialect == DialectPostgres {
+			markers[i] = "$" + strconv.Itoa(i+1)
+		}
+	}
+	query := "INSERT INTO " + identifier(table.Name) + " (" + strings.Join(columns, ",") + ") VALUES (" + strings.Join(markers, ",") + ")"
+	return tx.PrepareContext(ctx, query)
 }
 
 func importValue(column *schema.Column, raw json.RawMessage) (any, error) {
@@ -169,9 +174,22 @@ func resetPostgresSequence(ctx context.Context, tx *sql.Tx, table *schema.Table)
 	if len(table.PrimaryKey) != 1 || !table.PrimaryKey[0].Increment {
 		return nil
 	}
-	column := table.PrimaryKey[0].Name
-	pk := identifier(column)
-	query := "SELECT setval(pg_get_serial_sequence($1,$2), COALESCE(MAX(" + pk + "),1), MAX(" + pk + ") IS NOT NULL) FROM " + identifier(table.Name)
-	_, err := tx.ExecContext(ctx, query, table.Name, column)
+	return restartPostgresSequence(ctx, tx, table.Name, table.PrimaryKey[0].Name, 0)
+}
+
+func restartPostgresSequence(ctx context.Context, tx *sql.Tx, table, column string, highWater int64) error {
+	query := "SELECT pg_get_serial_sequence($1,$2), GREATEST(COALESCE(MAX(" +
+		identifier(column) + "), 0), $3) + 1 FROM " + identifier(table)
+	var sequence sql.NullString
+	var next int64
+	if err := tx.QueryRowContext(ctx, query, table, column, highWater).Scan(&sequence, &next); err != nil {
+		return err
+	}
+	if !sequence.Valid {
+		return fmt.Errorf("%s.%s has no identity sequence", table, column)
+	}
+	// PostgreSQL quotes and qualifies the sequence identifier. RESTART is
+	// transactional, unlike setval, so a failed copy preserves the target.
+	_, err := tx.ExecContext(ctx, "ALTER SEQUENCE "+sequence.String+" RESTART WITH "+strconv.FormatInt(next, 10))
 	return err
 }

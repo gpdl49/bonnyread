@@ -1,4 +1,4 @@
-// Package store owns the SQLite catalog, migration gate and River claims.
+// Package store owns the database catalog, migration gate and River claims.
 package store
 
 import (
@@ -12,7 +12,10 @@ import (
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver"
+	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivertype"
 
@@ -23,12 +26,33 @@ import (
 var ErrStaleClaim = errors.New("stale River job claim")
 
 type Store struct {
-	State   *storage.SQLite
-	Catalog *ent.Client
-	Queue   *river.Client[*sql.Tx]
+	State    *State
+	postgres *pgxpool.Pool
+	Catalog  *ent.Client
+	Queue    *river.Client[*sql.Tx]
 	// OnPublish participates in the caller's outbox transaction. Set before workers start.
 	OnPublish func(context.Context, *Tx, *ent.Event) error
 }
+
+// State holds the database and its shutdown and snapshot operations.
+type State struct {
+	DB     *sql.DB
+	close  func() error
+	backup func(context.Context, string) error
+}
+
+func (state *State) Close() error { return state.close() }
+
+var ErrExternalBackup = errors.New("PostgreSQL physical backups and restores require external tooling")
+
+func (state *State) Backup(ctx context.Context, path string) error {
+	if state.backup == nil {
+		return ErrExternalBackup
+	}
+	return state.backup(ctx, path)
+}
+
+func (store *Store) IsPostgres() bool { return store.postgres != nil }
 
 func Open(ctx context.Context, directory string) (*Store, error) {
 	return OpenWithBackups(ctx, directory, BackupOptions{})
@@ -44,7 +68,7 @@ func OpenWithBackups(ctx context.Context, directory string, options BackupOption
 		return nil, err
 	}
 	return &Store{
-		State:   state,
+		State:   &State{DB: state.DB, close: state.Close, backup: state.Backup},
 		Catalog: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.SQLite, state.DB))),
 	}, nil
 }
@@ -57,8 +81,12 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 	for _, name := range extraQueues {
 		queues[name] = river.QueueConfig{MaxWorkers: 1}
 	}
+	var driver riverdriver.Driver[*sql.Tx] = riversqlite.New(store.State.DB)
+	if store.IsPostgres() {
+		driver = riverdatabasesql.NewWithPgxListener(store.State.DB, store.postgres)
+	}
 	var err error
-	store.Queue, err = river.NewClient(riversqlite.New(store.State.DB), &river.Config{
+	store.Queue, err = river.NewClient(driver, &river.Config{
 		Workers:                     workers,
 		Queues:                      queues,
 		JobTimeout:                  30 * time.Second,
@@ -88,6 +116,7 @@ type Tx struct {
 	SQL       *sql.Tx
 	Catalog   *ent.Client
 	onPublish func(context.Context, *Tx, *ent.Event) error
+	postgres  bool
 }
 
 func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
@@ -96,14 +125,31 @@ func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
 		return err
 	}
 	defer tx.Rollback()
-	driver := transactionDriver{entsql.NewDriver(dialect.SQLite, entsql.Conn{ExecQuerier: tx})}
-	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver)), onPublish: store.OnPublish}); err != nil {
+	engine := dialect.SQLite
+	if store.IsPostgres() {
+		engine = dialect.Postgres
+		// Existing catalog operations use read-then-write invariants under
+		// SQLite's immediate writer lock. Take a common row lock before any
+		// reads to preserve them and order committed SSE IDs on PostgreSQL.
+		if _, err := tx.ExecContext(ctx, "SELECT version FROM bonnyread_atlas_revisions ORDER BY version LIMIT 1 FOR UPDATE"); err != nil {
+			return err
+		}
+	}
+	driver := transactionDriver{entsql.NewDriver(engine, entsql.Conn{ExecQuerier: tx})}
+	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver)), onPublish: store.OnPublish, postgres: store.IsPostgres()}); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
 func (store *Store) CheckAttempt(ctx context.Context, tx *Tx, attempt *rivertype.JobRow) error {
+	if store.IsPostgres() {
+		// Prevent River cancellation, rescue and completion from changing
+		// the attempt between the fence read and the transaction commit.
+		if _, err := tx.SQL.ExecContext(ctx, "SELECT id FROM river_job WHERE id = $1 FOR UPDATE", attempt.ID); err != nil {
+			return err
+		}
+	}
 	current, err := store.Queue.JobGetTx(ctx, tx.SQL, attempt.ID)
 	if errors.Is(err, rivertype.ErrNotFound) {
 		return ErrStaleClaim
@@ -180,7 +226,13 @@ func Complete[T river.JobArgs](ctx context.Context, store *Store, claim Fence, j
 		if err := work(tx); err != nil {
 			return err
 		}
-		completed, err := river.JobCompleteTx[*riversqlite.Driver](ctx, tx.SQL, job)
+		var completed *river.Job[T]
+		var err error
+		if store.IsPostgres() {
+			completed, err = river.JobCompleteTx[*riverdatabasesql.Driver](ctx, tx.SQL, job)
+		} else {
+			completed, err = river.JobCompleteTx[*riversqlite.Driver](ctx, tx.SQL, job)
+		}
 		if err != nil {
 			return err
 		}

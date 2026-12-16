@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
@@ -443,12 +444,17 @@ func TestLibraryScanScopes(t *testing.T) {
 // watches a root; after it stops, the other node takes the lease, queues
 // the takeover light scan, and writes fenced by the old token fail.
 func TestLibraryWatchLeaseHandoverOnOneDatabase(t *testing.T) {
+	checkPlatformEngines(t, checkLibraryWatchLeaseHandover)
+}
+
+func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig) {
 	ctx := t.Context()
 	oldTTL, oldFollow := scanLeaseTTL, scanLeaseFollow
 	scanLeaseTTL, scanLeaseFollow = 600*time.Millisecond, 50*time.Millisecond
 	t.Cleanup(func() { scanLeaseTTL, scanLeaseFollow = oldTTL, oldFollow })
 	config := rootFolderTestConfig(t, false)
 	config.NodeID = "node-a"
+	config.Database = database
 	core, err := Open(ctx, config)
 	if err != nil {
 		t.Fatal(err)
@@ -483,14 +489,24 @@ func TestLibraryWatchLeaseHandoverOnOneDatabase(t *testing.T) {
 		t.Fatalf("holder re-acquire = %v %v", ok, err)
 	}
 
+	peer := core
+	if database.IsPostgres() {
+		config.StateDir = t.TempDir()
+		config.NodeID = "node-b"
+		peer, err = Open(ctx, config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = peer.Close() })
+	}
 	acquired := make(chan libraryscan.Lease, 4)
 	other := &libraryscan.Supervisor{
-		Leases: &libraryscan.Leases{DB: core.store.State.DB, Node: "node-b", TTL: scanLeaseTTL}, Follow: scanLeaseFollow,
+		Leases: &libraryscan.Leases{DB: peer.store.State.DB, Node: "node-b", TTL: scanLeaseTTL}, Follow: scanLeaseFollow,
 		Acquired: func(ctx context.Context, root libraryscan.WatchRoot, lease libraryscan.Lease) {
-			core.watcherAcquired(ctx, root, lease)
+			peer.watcherAcquired(ctx, root, lease)
 			acquired <- lease
 		},
-		Schedule: core.watcherSchedule,
+		Schedule: peer.watcherSchedule,
 	}
 	other.Sync(ctx, []libraryscan.WatchRoot{{ID: root.ID, Path: root.Path}})
 	t.Cleanup(other.Stop)
@@ -542,7 +558,7 @@ func TestLibraryWatchLeaseHandoverOnOneDatabase(t *testing.T) {
 			t.Fatal("a stale lease holder queued a scan")
 		}
 	}
-	core.watcherSchedule(ctx, libraryscan.WatchRoot{ID: root.ID, Path: root.Path}, next, []string{"Fresh (2001)"})
+	peer.watcherSchedule(ctx, libraryscan.WatchRoot{ID: root.ID, Path: root.Path}, next, []string{"Fresh (2001)"})
 	jobs, err = core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds("library_scan").States(pendingJobStates...).First(100))
 	if err != nil {
 		t.Fatal(err)
