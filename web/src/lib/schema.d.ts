@@ -1059,6 +1059,78 @@ export interface paths {
         patch: operations["updateOutboundSolver"];
         trace?: never;
     };
+    "/api/v1/metadata/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show metadata source credential presence
+         * @description Per source, whether this build carries a project key, whether an Admin set an override API key or a subscriber PIN, and which origin credential resolution uses now (MET-085, MET-086). Values are never returned.
+         */
+        get: operations["listMetadataCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metadata/credentials/{source}/api-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["MetadataCredentialSource"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the override API key for a metadata source
+         * @description Write-only. The key overrides the project key (MET-086) and removes cached tokens. Audited as `metadata_credential.updated`.
+         */
+        put: operations["replaceMetadataApiKey"];
+        post?: never;
+        /**
+         * Remove the override API key for a metadata source
+         * @description Resolution falls back to the project key, if this build has one. Audited as `metadata_credential.deleted`.
+         */
+        delete: operations["deleteMetadataApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metadata/credentials/{source}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["MetadataCredentialSource"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the subscriber PIN for a metadata source
+         * @description Write-only. Only TheTVDB takes a PIN (MET-016); other sources return 422 `validation_failed`. Removes cached tokens. Audited as `metadata_credential.updated`.
+         */
+        put: operations["replaceMetadataPin"];
+        post?: never;
+        /**
+         * Remove the subscriber PIN for a metadata source
+         * @description Audited as `metadata_credential.deleted`.
+         */
+        delete: operations["deleteMetadataPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -3190,6 +3262,42 @@ export interface components {
         };
         TorrentClientTest: {
             webApiVersion: string;
+        };
+        /**
+         * @description Metadata source with a project key slot (MET-086).
+         * @enum {string}
+         */
+        MetadataCredentialSource: "tvdb" | "tmdb";
+        /**
+         * @description Where credential resolution takes the API key from now: the Admin's override, the project key built into this binary, or none (the source is disabled).
+         * @enum {string}
+         */
+        MetadataCredentialOrigin: "user" | "project" | "none";
+        MetadataCredentialSecret: {
+            /** @description Printable ASCII. */
+            secret: string;
+        };
+        MetadataAttribution: {
+            name: string;
+            /** Format: uri */
+            url: string;
+            notice: string;
+        };
+        MetadataSourceCredentials: {
+            source: components["schemas"]["MetadataCredentialSource"];
+            attribution: components["schemas"]["MetadataAttribution"];
+            /** @description This build carries a project key. */
+            projectKey: boolean;
+            /** @description An Admin set an override API key. */
+            userKey: boolean;
+            /** @description The source accepts a subscriber PIN. */
+            pinSupported: boolean;
+            /** @description An Admin set a subscriber PIN. */
+            pin: boolean;
+            origin: components["schemas"]["MetadataCredentialOrigin"];
+        };
+        MetadataCredentials: {
+            sources: components["schemas"]["MetadataSourceCredentials"][];
         };
         IdentitySettings: {
             /** @description Whether the online Have I Been Pwned range check is on. */
@@ -5443,6 +5551,123 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OutboundSolver"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMetadataCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Credential presence per metadata source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataCredentials"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceMetadataApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["MetadataCredentialSource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataCredentialSecret"];
+            };
+        };
+        responses: {
+            /** @description Credential presence after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataSourceCredentials"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteMetadataApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["MetadataCredentialSource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Override removed, or none was set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceMetadataPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["MetadataCredentialSource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataCredentialSecret"];
+            };
+        };
+        responses: {
+            /** @description Credential presence after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataSourceCredentials"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteMetadataPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["MetadataCredentialSource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PIN removed, or none was set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

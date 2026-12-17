@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
@@ -183,6 +184,16 @@ func init() {
 	blocklistDescCreatedAt := blocklistFields[9].Descriptor()
 	// blocklist.DefaultCreatedAt holds the default value on creation for the created_at field.
 	blocklist.DefaultCreatedAt = blocklistDescCreatedAt.Default.(func() time.Time)
+	credentialFields := schema.Credential{}.Fields()
+	_ = credentialFields
+	// credentialDescSource is the schema descriptor for source field.
+	credentialDescSource := credentialFields[0].Descriptor()
+	// credential.SourceValidator is a validator for the "source" field. It is called by the builders before save.
+	credential.SourceValidator = credentialDescSource.Validators[0].(func(string) error)
+	// credentialDescSecret is the schema descriptor for secret field.
+	credentialDescSecret := credentialFields[3].Descriptor()
+	// credential.DefaultSecret holds the default value on creation for the secret field.
+	credential.DefaultSecret = credentialDescSecret.Default.(string)
 	customformatFields := schema.CustomFormat{}.Fields()
 	_ = customformatFields
 	// customformatDescCreatedAt is the schema descriptor for created_at field.

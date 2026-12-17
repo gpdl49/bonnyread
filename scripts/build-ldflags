@@ -1,0 +1,34 @@
+#!/bin/sh
+# Prints the `go build -ldflags` value that injects the project's metadata
+# API keys (MET-086) from the environment:
+#
+#   BONNYREAD_TVDB_API_KEY  -> internal/projectkeys.tvdb
+#   BONNYREAD_TMDB_API_KEY  -> internal/projectkeys.tmdb
+#
+# An unset or empty variable adds no flag, so the build has no project key
+# for that source. Use the output only inside command substitution, for
+# example `go build -ldflags "$(./scripts/build-ldflags)" ./cmd/bonnyread`,
+# so the keys never reach a log, a build argument or an image layer. Errors
+# name the variable and never its value.
+set -eu
+
+package=github.com/gpdl49/bonnyread/internal/projectkeys
+flags=''
+
+add() {
+    name=$1
+    variable=$2
+    eval "value=\${$name:-}"
+    [ -n "$value" ] || return 0
+    case $value in
+        *[!A-Za-z0-9._-]*)
+            printf 'build-ldflags: %s contains characters other than letters, digits, ".", "_" and "-"\n' "$name" >&2
+            exit 1
+            ;;
+    esac
+    flags="$flags${flags:+ }-X=$package.$variable=$value"
+}
+
+add BONNYREAD_TVDB_API_KEY tvdb
+add BONNYREAD_TMDB_API_KEY tmdb
+printf '%s\n' "$flags"

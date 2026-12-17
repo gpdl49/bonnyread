@@ -1544,6 +1544,95 @@ paths:
           description: Settings deleted.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/metadata/credentials:
+    get:
+      operationId: listMetadataCredentials
+      summary: Show metadata source credential presence
+      description: Per source, whether this build carries a project key, whether an Admin set an override API key or a subscriber PIN, and which origin credential resolution uses now (MET-085, MET-086). Values are never returned.
+      x-permission: credential:read
+      responses:
+        '200':
+          description: Credential presence per metadata source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataCredentials'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/metadata/credentials/{source}/api-key:
+    parameters:
+      - name: source
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/MetadataCredentialSource'
+    put:
+      operationId: replaceMetadataApiKey
+      summary: Set the override API key for a metadata source
+      description: Write-only. The key overrides the project key (MET-086) and removes cached tokens. Audited as `metadata_credential.updated`.
+      x-permission: credential:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetadataCredentialSecret'
+      responses:
+        '200':
+          description: Credential presence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataSourceCredentials'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteMetadataApiKey
+      summary: Remove the override API key for a metadata source
+      description: Resolution falls back to the project key, if this build has one. Audited as `metadata_credential.deleted`.
+      x-permission: credential:delete
+      responses:
+        '204':
+          description: Override removed, or none was set.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/metadata/credentials/{source}/pin:
+    parameters:
+      - name: source
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/MetadataCredentialSource'
+    put:
+      operationId: replaceMetadataPin
+      summary: Set the subscriber PIN for a metadata source
+      description: Write-only. Only TheTVDB takes a PIN (MET-016); other sources return 422 `validation_failed`. Removes cached tokens. Audited as `metadata_credential.updated`.
+      x-permission: credential:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetadataCredentialSecret'
+      responses:
+        '200':
+          description: Credential presence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataSourceCredentials'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteMetadataPin
+      summary: Remove the subscriber PIN for a metadata source
+      description: Audited as `metadata_credential.deleted`.
+      x-permission: credential:delete
+      responses:
+        '204':
+          description: PIN removed, or none was set.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/indexers:
     get:
       operationId: listIndexers
@@ -6480,6 +6569,87 @@ components:
       properties:
         webApiVersion:
           type: string
+    MetadataCredentialSource:
+      type: string
+      enum:
+        - tvdb
+        - tmdb
+      description: Metadata source with a project key slot (MET-086).
+    MetadataCredentialOrigin:
+      type: string
+      enum:
+        - user
+        - project
+        - none
+      description: 'Where credential resolution takes the API key from now: the Admin''s override, the project key built into this binary, or none (the source is disabled).'
+    MetadataCredentialSecret:
+      type: object
+      additionalProperties: false
+      required:
+        - secret
+      properties:
+        secret:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          pattern: ^[ -~]+$
+          description: Printable ASCII.
+          writeOnly: true
+    MetadataAttribution:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - url
+        - notice
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        notice:
+          type: string
+    MetadataSourceCredentials:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - attribution
+        - projectKey
+        - userKey
+        - pinSupported
+        - pin
+        - origin
+      properties:
+        source:
+          $ref: '#/components/schemas/MetadataCredentialSource'
+        attribution:
+          $ref: '#/components/schemas/MetadataAttribution'
+        projectKey:
+          type: boolean
+          description: This build carries a project key.
+        userKey:
+          type: boolean
+          description: An Admin set an override API key.
+        pinSupported:
+          type: boolean
+          description: The source accepts a subscriber PIN.
+        pin:
+          type: boolean
+          description: An Admin set a subscriber PIN.
+        origin:
+          $ref: '#/components/schemas/MetadataCredentialOrigin'
+    MetadataCredentials:
+      type: object
+      additionalProperties: false
+      required:
+        - sources
+      properties:
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetadataSourceCredentials'
     IdentitySettings:
       type: object
       additionalProperties: false

@@ -3,7 +3,8 @@
 submodules
 docs
 testdata
-scripts
+scripts/*
+!scripts/build-ldflags
 **/node_modules
 web/.svelte-kit
 web/build

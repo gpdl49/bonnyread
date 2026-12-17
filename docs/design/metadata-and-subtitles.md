@@ -250,9 +250,9 @@ source_state            -- per source (and per credential for per-key limits)
   change_cursor                     last change-feed timestamp polled
   health, degraded_reason
 
-credential              -- D3b/D16; stored in DB
-  id, source, origin (project | user), kind (api_key | pin | oauth | basic)
-  secret, refresh_token, expires_at, status, last_validated_at
+credential              -- D3b/D16; stored in DB; unique (source, origin, kind)
+  id, source, origin (project | user), kind (api_key | pin | token; oauth | basic later)
+  secret, expires_at, status, last_validated_at   (refresh_token later, with OAuth)
 
 mapping_dataset         -- runtime-downloaded datasets (scene mappings, anime ids)
   name, version (git commit), sha256, fetched_at
