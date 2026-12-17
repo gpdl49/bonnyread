@@ -31,6 +31,8 @@ function token(prefix: string) {
   return `${prefix}-${randomBytes(16).toString('hex')}`;
 }
 
+class PortTakenError extends Error {}
+
 async function freePort() {
   const server = createServer();
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -81,15 +83,19 @@ export class Stack {
   }
 
   static async create() {
-    const stack = new Stack();
-    try {
-      await stack.prepare();
-      await stack.start();
-    } catch (error) {
-      await stack.dispose();
-      throw error;
+    // freePort releases each port before the process binds it, so a parallel
+    // worker can take it first. A bind failure retries with fresh ports.
+    for (let attempt = 1; ; attempt++) {
+      const stack = new Stack();
+      try {
+        await stack.prepare();
+        await stack.start();
+        return stack;
+      } catch (error) {
+        await stack.dispose();
+        if (attempt >= 3 || !(error instanceof PortTakenError)) throw error;
+      }
     }
-    return stack;
   }
 
   private async prepare() {
@@ -163,7 +169,11 @@ export class Stack {
       if (app.exitCode !== null) throw new Error('exited');
       return (await fetch(`${this.origin}/readyz`)).ok;
     }, 'Bonnyread readiness').catch(async (error) => {
-      throw new Error(`${error.message}; Bonnyread exit code ${app.exitCode}`);
+      const log = await readFile(join(this.dirs.root, `bonnyread-${this.launches}.log`), 'utf8').catch(() => '');
+      const tail = log.split('\n').slice(-40).join('\n');
+      const message = `${error.message}; Bonnyread exit code ${app.exitCode}\n== bonnyread-${this.launches}.log (tail)\n${tail}`;
+      if (app.exitCode !== null && /address already in use/.test(log)) throw new PortTakenError(message);
+      throw new Error(message);
     });
   }
 
