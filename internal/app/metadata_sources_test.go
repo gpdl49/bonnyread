@@ -148,8 +148,6 @@ func checkMetadataCredentialTest(t *testing.T, database store.DatabaseConfig) {
 		t.Fatal("a test without a credential contacted TheTVDB")
 	}
 
-	// TMDb has no validator yet.
-	h.expect(h.send("POST", "/api/v1/metadata/credentials/tmdb/test", "", admin), 501, "not_implemented")
 	h.expect(h.send("POST", "/api/v1/metadata/credentials/stashdb/test", "", admin), 400, "")
 
 	// Rejected: stored as invalid on the user key row, health issue raised.

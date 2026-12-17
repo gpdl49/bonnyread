@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
@@ -54,6 +55,9 @@ type Config struct {
 	// TVDBOrigin replaces TheTVDB's production origin. Test-only: the e2e
 	// suite points it at a fake (BONNYREAD_TVDB_ORIGIN).
 	TVDBOrigin string
+	// TMDbOrigin replaces TMDb's production origin. Test-only, like
+	// TVDBOrigin (BONNYREAD_TMDB_ORIGIN).
+	TMDbOrigin string
 	// NodeID labels node-scoped health issues.
 	NodeID string
 	// BackupMaxAge enables the backup-age health check for archives in
@@ -98,6 +102,7 @@ type App struct {
 	scans              *scanService     // library scan and watch (scan.go)
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
+	tmdb               *tmdb.Client
 	metadataValidators map[projectkeys.Source]metadataValidator
 }
 

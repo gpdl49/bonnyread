@@ -185,10 +185,11 @@ a fresh `/login` with the resolved key and PIN. The result is `ok`,
 `rejected`, `unreachable` or `not_configured`. Bonnyread stores `ok` and
 `rejected` as the credential's validation status. A rejected key raises
 the `metadata.source_degraded` health issue. A later `ok`, or a new key or
-PIN, resolves it. TMDB has no test yet, and its endpoint returns 501.
+PIN, resolves it. TMDB is tested against its `/authentication` endpoint.
 
-`BONNYREAD_TVDB_ORIGIN` replaces TheTVDB's API origin. It is **test-only**:
-the browser suite uses it to reach a fake TheTVDB. Leave it unset in real
+`BONNYREAD_TVDB_ORIGIN` and `BONNYREAD_TMDB_ORIGIN` replace TheTVDB's and
+TMDB's API origins. They are **test-only**: the test suites use them to
+reach fakes. Leave them unset in real
 deployments. An override origin may resolve to a private address, which
 the production origin may not.
 

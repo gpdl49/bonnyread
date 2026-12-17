@@ -11,6 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadata"
+	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -58,8 +59,14 @@ func (app *App) setupMetadata(config Config) error {
 		return err
 	}
 	app.tvdb = client
+	movies, err := tmdb.New(tmdb.Config{Origin: config.TMDbOrigin, Credentials: tmdbCredentials(resolver)})
+	if err != nil {
+		return err
+	}
+	app.tmdb = movies
 	app.metadataValidators = map[projectkeys.Source]metadataValidator{
 		projectkeys.TVDB: app.validateTVDB,
+		projectkeys.TMDb: app.validateTMDb,
 	}
 	return nil
 }
@@ -78,6 +85,43 @@ func tvdbCredentials(resolver *credentials.Resolver) tvdb.CredentialFunc {
 		}
 		return tvdb.Credentials{APIKey: resolved.APIKey, PIN: resolved.PIN}, nil
 	}
+}
+
+// tmdbCredentials adapts the resolver to the TMDb client. With no
+// credential the client reports an AuthError without contacting TMDb.
+func tmdbCredentials(resolver *credentials.Resolver) tmdb.CredentialFunc {
+	return func(ctx context.Context) (string, error) {
+		resolved, err := resolver.APIKey(ctx, projectkeys.TMDb)
+		if errors.Is(err, credentials.ErrNoCredential) {
+			return "", nil
+		}
+		return resolved.Key, err
+	}
+}
+
+func (app *App) validateTMDb(ctx context.Context) (metadataCheck, error) {
+	resolved, err := app.Credentials().APIKey(ctx, projectkeys.TMDb)
+	if errors.Is(err, credentials.ErrNoCredential) {
+		return metadataCheck{outcome: gen.MetadataTestNotConfigured}, nil
+	}
+	if err != nil {
+		return metadataCheck{}, err
+	}
+	check := metadataCheck{origin: resolved.Origin, key: resolved.Key}
+	call, cancel := callContext(ctx)
+	defer cancel()
+	err = app.tmdb.Validate(call, resolved.Key)
+	switch {
+	case err == nil:
+		check.outcome = gen.MetadataTestOk
+	case isAuthError(err):
+		check.outcome = gen.MetadataTestRejected
+	case errors.Is(err, tmdb.ErrUnreachable), ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded):
+		check.outcome = gen.MetadataTestUnreachable
+	default:
+		return metadataCheck{}, err
+	}
+	return check, nil
 }
 
 func (app *App) validateTVDB(ctx context.Context) (metadataCheck, error) {

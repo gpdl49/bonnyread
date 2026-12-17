@@ -99,6 +99,7 @@ func run(ctx context.Context, args []string) error {
 		ListenAddress: listen, PublicOrigin: publicOrigin, MountPath: base,
 		// Test-only: points the TVDB client at a fake (the e2e suite).
 		TVDBOrigin: os.Getenv("BONNYREAD_TVDB_ORIGIN"),
+		TMDbOrigin: os.Getenv("BONNYREAD_TMDB_ORIGIN"),
 	}
 	if database.IsPostgres() {
 		config.NodeID = os.Getenv("BONNYREAD_NODE_ID")

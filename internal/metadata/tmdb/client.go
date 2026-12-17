@@ -124,6 +124,11 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, validat
 		}
 		return metadata.FetchResult{}, &metadata.AuthError{Credential: metadata.CredentialRef{Source: SourceID}}
 	}
+	return c.send(ctx, token, path, query, validators, dst)
+}
+
+// send performs one authenticated GET with the given token.
+func (c *Client) send(ctx context.Context, token, path string, query url.Values, validators metadata.Validators, dst any) (metadata.FetchResult, error) {
 	target := c.origin + "/3" + path
 	if len(query) != 0 {
 		target += "?" + query.Encode()
