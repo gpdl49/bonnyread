@@ -48,9 +48,11 @@ func New(config Config) (*Client, error) {
 	if config.Credentials == nil || config.Tokens == nil {
 		return nil, errors.New("TVDB requires a credential provider and token store")
 	}
-	origin := config.Origin
+	// TheTVDB is a fixed public host, so the production client refuses private
+	// addresses. Only an explicit origin (tests, a local mirror) may be private.
+	origin, class := config.Origin, httpx.AdminConfigured
 	if origin == "" {
-		origin = defaultOrigin
+		origin, class = defaultOrigin, httpx.Untrusted
 	}
 	u, err := url.Parse(origin)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil ||
@@ -60,7 +62,7 @@ func New(config Config) (*Client, error) {
 	client, err := httpx.New(httpx.Policy{
 		Purpose:        "tvdb",
 		Host:           u.Hostname(),
-		Class:          httpx.AdminConfigured,
+		Class:          class,
 		DisableRetries: true,
 	})
 	if err != nil {
