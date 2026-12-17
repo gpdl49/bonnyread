@@ -97,6 +97,8 @@ func run(ctx context.Context, args []string) error {
 		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),
 		NodeID: nodeID(), BackupDir: os.Getenv("BONNYREAD_BACKUP_DIR"), BackupMaxAge: backupMaxAge,
 		ListenAddress: listen, PublicOrigin: publicOrigin, MountPath: base,
+		// Test-only: points the TVDB client at a fake (the e2e suite).
+		TVDBOrigin: os.Getenv("BONNYREAD_TVDB_ORIGIN"),
 	}
 	if database.IsPostgres() {
 		config.NodeID = os.Getenv("BONNYREAD_NODE_ID")

@@ -179,6 +179,19 @@ Both secrets are optional. The image workflow in `.github/workflows/image.yaml`
 passes none, so CI images have no project keys. A release pipeline that
 should include them must supply the secrets from its own secret store.
 
+Admins can test the key in use with the **Test** button under **Metadata
+sources** (`POST /api/v1/metadata/credentials/{source}/test`). TheTVDB gets
+a fresh `/login` with the resolved key and PIN. The result is `ok`,
+`rejected`, `unreachable` or `not_configured`. Bonnyread stores `ok` and
+`rejected` as the credential's validation status. A rejected key raises
+the `metadata.source_degraded` health issue. A later `ok`, or a new key or
+PIN, resolves it. TMDB has no test yet, and its endpoint returns 501.
+
+`BONNYREAD_TVDB_ORIGIN` replaces TheTVDB's API origin. It is **test-only**:
+the browser suite uses it to reach a fake TheTVDB. Leave it unset in real
+deployments. An override origin may resolve to a private address, which
+the production origin may not.
+
 ### OpenTelemetry tracing
 
 Tracing is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to enable

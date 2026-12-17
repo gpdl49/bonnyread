@@ -19,9 +19,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/settingspreview"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -49,6 +51,9 @@ type Config struct {
 	OwnerPasswordFile string
 	RadarrPreview     SettingsPreviewSource
 	SonarrPreview     SettingsPreviewSource
+	// TVDBOrigin replaces TheTVDB's production origin. Test-only: the e2e
+	// suite points it at a fake (BONNYREAD_TVDB_ORIGIN).
+	TVDBOrigin string
 	// NodeID labels node-scoped health issues.
 	NodeID string
 	// BackupMaxAge enables the backup-age health check for archives in
@@ -91,6 +96,9 @@ type App struct {
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
 	breachedOnlineURL  string           // HIBP range API base; tests replace it (auth_password.go)
 	scans              *scanService     // library scan and watch (scan.go)
+	// Metadata sources (metadata_sources.go).
+	tvdb               *tvdb.Client
+	metadataValidators map[projectkeys.Source]metadataValidator
 }
 
 type downloader interface {
@@ -176,6 +184,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	app.downloader, err = nzbfast.New(config.NZBFastOrigin, config.NZBFastKey)
 	if err != nil {
+		return err
+	}
+	if err := app.setupMetadata(config); err != nil {
 		return err
 	}
 	if err := app.setupIdentity(config); err != nil {
