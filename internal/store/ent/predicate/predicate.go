@@ -18,6 +18,9 @@ type AuditEvent func(*sql.Selector)
 // Blocklist is the predicate function for blocklist builders.
 type Blocklist func(*sql.Selector)
 
+// Credential is the predicate function for credential builders.
+type Credential func(*sql.Selector)
+
 // CustomFormat is the predicate function for customformat builders.
 type CustomFormat func(*sql.Selector)
 

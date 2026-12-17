@@ -170,6 +170,30 @@ var (
 			},
 		},
 	}
+	// CredentialsColumns holds the columns for the "credentials" table.
+	CredentialsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "source", Type: field.TypeString},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"project", "user"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"api_key", "pin", "token"}},
+		{Name: "secret", Type: field.TypeString, Default: ""},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "valid", "invalid"}, Default: "unknown"},
+		{Name: "last_validated_at", Type: field.TypeTime, Nullable: true},
+	}
+	// CredentialsTable holds the schema information for the "credentials" table.
+	CredentialsTable = &schema.Table{
+		Name:       "credentials",
+		Columns:    CredentialsColumns,
+		PrimaryKey: []*schema.Column{CredentialsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "credential_source_origin_kind",
+				Unique:  true,
+				Columns: []*schema.Column{CredentialsColumns[1], CredentialsColumns[2], CredentialsColumns[3]},
+			},
+		},
+	}
 	// CustomFormatsColumns holds the columns for the "custom_formats" table.
 	CustomFormatsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -1986,6 +2010,7 @@ var (
 		AltTitlesTable,
 		AuditEventsTable,
 		BlocklistsTable,
+		CredentialsTable,
 		CustomFormatsTable,
 		CustomFormatConditionsTable,
 		DelayProfilesTable,

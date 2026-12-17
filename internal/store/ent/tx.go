@@ -22,6 +22,8 @@ type Tx struct {
 	AuditEvent *AuditEventClient
 	// Blocklist is the client for interacting with the Blocklist builders.
 	Blocklist *BlocklistClient
+	// Credential is the client for interacting with the Credential builders.
+	Credential *CredentialClient
 	// CustomFormat is the client for interacting with the CustomFormat builders.
 	CustomFormat *CustomFormatClient
 	// CustomFormatCondition is the client for interacting with the CustomFormatCondition builders.
@@ -281,6 +283,7 @@ func (tx *Tx) init() {
 	tx.AltTitle = NewAltTitleClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
 	tx.Blocklist = NewBlocklistClient(tx.config)
+	tx.Credential = NewCredentialClient(tx.config)
 	tx.CustomFormat = NewCustomFormatClient(tx.config)
 	tx.CustomFormatCondition = NewCustomFormatConditionClient(tx.config)
 	tx.DelayProfile = NewDelayProfileClient(tx.config)

@@ -144,6 +144,41 @@ older builds. Startup accepts unknown migrations only when they form a newer
 suffix and each completed revision carries the expand-only marker. The
 previous build must already contain this startup check for a rolling upgrade.
 
+### Project metadata keys
+
+Metadata sources can use API keys that the project registered (MET-086).
+A build includes them only when the keys are supplied at build time, through
+`-ldflags -X` into `internal/projectkeys`. Source builds, CI builds and the
+e2e suite have no project keys. Admins can then set their own key under
+**Metadata sources**. Credential resolution uses the Admin's key first, then
+the project key, and otherwise disables the source (MET-085). Keys and TheTVDB's
+subscriber PIN are write-only. The API reports only whether they are
+set and which origin is in use. Sanitised backups omit the `credentials` table.
+
+`scripts/build-ldflags` prints the linker flags from `BONNYREAD_TVDB_API_KEY`
+and `BONNYREAD_TMDB_API_KEY`. An unset or empty variable adds no flag. Use
+the output only through command substitution, so the keys stay out of logs:
+
+```fish
+read -sx BONNYREAD_TVDB_API_KEY  # prompts without echoing; likewise for TMDb
+go build -tags webui -ldflags (./scripts/build-ldflags) -o /tmp/bonnyread ./cmd/bonnyread
+```
+
+For a release image, pass the keys as BuildKit secrets. The `Dockerfile`
+mounts them only for the build step, so they never reach a build argument,
+the image history or a layer other than the binary:
+
+```fish
+docker buildx build \
+    --secret id=tvdb_api_key,env=BONNYREAD_TVDB_API_KEY \
+    --secret id=tmdb_api_key,env=BONNYREAD_TMDB_API_KEY \
+    -t bonnyread:release .
+```
+
+Both secrets are optional. The image workflow in `.github/workflows/image.yaml`
+passes none, so CI images have no project keys. A release pipeline that
+should include them must supply the secrets from its own secret store.
+
 ### OpenTelemetry tracing
 
 Tracing is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to enable

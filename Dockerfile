@@ -14,8 +14,18 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY web/*.go ./web/
 COPY --from=web /src/web/build ./web/build
-RUN CGO_ENABLED=0 go build -trimpath -tags webui -o /out/bonnyread ./cmd/bonnyread \
-    && CGO_ENABLED=0 go build -trimpath -o /out/fixture ./cmd/fixture
+COPY scripts/build-ldflags ./scripts/build-ldflags
+# Project metadata keys (MET-086) arrive only as optional BuildKit secrets, so
+# they never enter a build argument, the image history or a layer other than
+# the binary. Without the secrets the image has no project keys.
+RUN --mount=type=secret,id=tvdb_api_key,required=false \
+    --mount=type=secret,id=tmdb_api_key,required=false \
+    set -eu; \
+    if [ -s /run/secrets/tvdb_api_key ]; then BONNYREAD_TVDB_API_KEY=$(cat /run/secrets/tvdb_api_key); export BONNYREAD_TVDB_API_KEY; fi; \
+    if [ -s /run/secrets/tmdb_api_key ]; then BONNYREAD_TMDB_API_KEY=$(cat /run/secrets/tmdb_api_key); export BONNYREAD_TMDB_API_KEY; fi; \
+    ldflags=$(./scripts/build-ldflags); \
+    CGO_ENABLED=0 go build -trimpath -tags webui -ldflags "$ldflags" -o /out/bonnyread ./cmd/bonnyread; \
+    CGO_ENABLED=0 go build -trimpath -o /out/fixture ./cmd/fixture
 
 FROM scratch
 COPY --from=go /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt

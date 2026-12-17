@@ -4,6 +4,7 @@
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
   import DownloadClient from '$lib/downloads/DownloadClient.svelte';
+  import MetadataCredentials from '$lib/metadata/MetadataCredentials.svelte';
   import TorrentState from '$lib/downloads/TorrentState.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
@@ -151,6 +152,7 @@
         {#if can(security.principal, 'notification:read')}<a href="#notifications">Notifications</a>{/if}
         <a href="#files">Library files</a>
         {#if can(security.principal, 'settings:read')}<a href="#download-client">Download client</a>{/if}
+        {#if can(security.principal, 'credential:read')}<a href="#metadata-credentials">Metadata sources</a>{/if}
         {#if isOwner(security.principal)}<a href="#identity-settings">Identity</a>{/if}
         {#if can(security.principal, 'library:read')}<a href="#library-scans">Library scans</a>{/if}
         <a href="#jobs">Jobs</a>
@@ -526,6 +528,7 @@
           </section>
 
           {#if can(security.principal, 'settings:read')}<DownloadClient principal={security.principal} />{/if}
+          {#if can(security.principal, 'credential:read')}<MetadataCredentials principal={security.principal} />{/if}
           <IdentitySettings principal={security.principal} />
           {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
 
