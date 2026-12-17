@@ -60,9 +60,9 @@ test('an Owner tests the TheTVDB key against a fake TheTVDB and sees each outcom
   await expect(status).toHaveText(/^Could not reach TheTVDB, so the key was not checked\. Checked .+\.$/);
   await expect(field(tvdb, 'Last test')).toHaveText(/^Accepted, .+/);
 
-  // TMDB has no credential test yet.
+  // TMDB without a key: nothing to test, and TMDB is not contacted.
   await panel.getByRole('article', { name: 'TMDB' }).getByRole('button', { name: 'Test TMDB key' }).click();
-  await expect(panel.getByRole('alert')).toHaveText('This metadata source has no credential test yet.');
+  await expect(status).toHaveText(/^TMDB has no key to test\. Checked .+\.$/);
 
   await page.reload();
   const reloaded = page.getByRole('region', { name: 'Metadata sources' }).getByRole('article', { name: 'TheTVDB' });

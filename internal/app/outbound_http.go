@@ -51,6 +51,9 @@ func (app *App) closeOutboundHTTP() {
 	if app.tvdb != nil {
 		app.tvdb.CloseIdleConnections()
 	}
+	if app.tmdb != nil {
+		app.tmdb.CloseIdleConnections()
+	}
 }
 
 func applyOutboundID(target **string, value nullable.Nullable[uuid.UUID]) {
