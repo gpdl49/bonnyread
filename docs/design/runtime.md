@@ -325,13 +325,12 @@ There are two layers with no overlap:
 
 ### 3.12 WASM plug-in host (D15)
 
-**Runtime**: `tetratelabs/wazero` v1.12 ([pkg.go.dev](https://pkg.go.dev/github.com/tetratelabs/wazero)). One `wazero.Runtime` per process with:
-- `WithCloseOnContextDone(true)`, so a context deadline or cancel terminates guest execution. The docs note a small overhead; it is required for timeouts.
-- `WithMemoryLimitPages`, set per plug-in from its manifest, capped by the admin (default 256 pages = 16 MiB, maximum 4096).
-- `WithCompilationCache(NewCompilationCacheWithDir(STATE_DIR/wasm-cache))`, keyed by module hash.
-- WASI preview 1, with **no filesystem** (the default `FSConfig` denies all), no env, no args, and only walltime and random.
+**Runtime**: `tetratelabs/wazero` v1.12 ([pkg.go.dev](https://pkg.go.dev/github.com/tetratelabs/wazero)). **One `wazero.Runtime` per plug-in configuration**, because wazero applies the memory limit per runtime, not per module. All runtimes share one `CompilationCache` (in memory, backed by `NewCompilationCacheWithDir(STATE_DIR/wasm-cache)`, keyed by module hash). Each runtime has:
+- `WithCloseOnContextDone(true)`, **always**. Without it, a guest stuck in a loop can't be interrupted, and it stalls the whole process at the next GC stop-the-world (RDM-015). With it, a deadline interrupts the guest within about 1–2 ms. The cost is an exit to Go on every loop back-edge: loop-heavy guest code runs about 4.6× slower than with the option off, and about 12× slower than native Go. Batching work into fewer calls doesn't reduce this.
+- `WithMemoryLimitPages`, set from the plug-in's manifest and capped by the admin (default 256 pages = 16 MiB, maximum 4096). A Go guest instance used about 8 MiB for the spike's scoring workload.
+- WASI preview 1 with **no filesystem**, no env and no args; only walltime, nanotime and random. Guest stderr goes to a bounded per-instance buffer, which is attached to trap errors and health issues (the Go runtime writes its fatal errors there).
 
-**ABI**: spike **Extism** (`extism/go-sdk`, BSD-3, built on wazero, with plug-in development kits for Go, Rust, JS and others) against a thin custom ABI. Extism gives authors a mature development kit and a memory and serialisation convention. We would **not** use its built-in HTTP; our own host function replaces it. If Extism hides needed wazero controls (per-call timeout, memory cap, instance pooling), fall back to a custom ABI: JSON or MessagePack over linear memory, `alloc`/`dealloc` exports, and one `bonny_call(fn_id, ptr, len)` entry point. Either way the **host ABI is versioned** (`abi: 1`) and plug-ins declare it.
+**ABI**: a thin custom ABI on wazero, versioned `abi: 1`, with the exports in `12-platform.md` PLT-141 (D27). RDM-015 chose it over Extism: performance was equal, Extism added 7.5 MB of binary and 44 non-std packages, its Go SDK had not released in 21 months, and three of its defaults are unsafe for us (no timeout unless set, oversized inputs dropped silently). A guest is a WASI reactor; the host runs `_initialize` once per instance. Payloads are JSON, and a `u64` result packs `ptr << 32 | len`, with bit 31 of `len` marking the payload as an error message. The input buffer passes to the guest on each call, and a result stays valid until the next call on that instance. Host functions that return data write into a buffer the guest provides and return the full length, so the guest can retry with a larger buffer. The host rejects inputs larger than the plug-in's memory cap before copying them. **P1 supports Go guests only**, through a published Go guest SDK; other languages can implement the exports, but no other SDK is in P1 scope.
 
 **Package**: a `.bnyplug` zip containing `manifest.json` (id, version, abi, provides (`subtitle_provider` | `indexer` | `ddl_host` | `notification_target`), a settings JSON Schema, the capability request, and `min_host_version`), `plugin.wasm` and an optional `signature`. Signing: minisign/ed25519 keys configured as trusted by the admin, with an explicit "allow unsigned" toggle. The trust root is an open question (§6).
 
@@ -350,9 +349,11 @@ There are two layers with no overlap:
 | `html.select(doc, css)` | default | Host-side HTML parsing and selection (goquery). This saves every scraper from shipping a parser, and keeps parsing fast. |
 | `parser.parse_release(title)` | default | The core release parser (D1c reuse). |
 
+Compute-heavy primitives that plug-ins would otherwise loop over in the guest (text similarity and candidate scoring for subtitles, alongside the regex, HTML and release-parser functions) are host functions. In the spike, moving the Levenshtein loop to the host cut a 1,000-candidate score from 76.9 ms to 13.5 ms with close-on-done on.
+
 No sockets, no filesystem and no process are available. **Notification-target plug-ins** that post to LAN hosts need `private_networks: true`, which is flagged in the approval UI.
 
-**Instance lifecycle**: compiled module → **pool of instances** per plug-in configuration, sized by its concurrency limit (default 4). Module instances are used by one goroutine at a time. Each call borrows an instance and gets a context with a per-capability timeout (search 30 s, download 60 s, parse 2 s). On a trap, timeout or memory exhaustion, the instance is **discarded**, not reused, and the failure feeds that provider's status backoff. Five traps within 10 minutes auto-disable the plug-in, raise a health issue and emit `plugin.disabled`. **Upgrade and hot reload**: a `plugin.changed` event makes every node compile the new version, route new calls to it, drain old instances once their in-flight calls return, and close the old module. Disable closes the pools.
+**Instance lifecycle**: compiled module → **pool of instances** per plug-in configuration, sized by its concurrency limit (default 4). Module instances are used by one goroutine at a time. Each call borrows an instance and gets a context with a per-capability timeout (search 30 s, download 60 s, parse 2 s). On a trap, timeout or memory exhaustion, the instance is **discarded**, not reused, and the failure feeds that provider's status backoff. Five traps within 10 minutes auto-disable the plug-in, raise a health issue and emit `plugin.disabled`. **Upgrade and hot reload**: a `plugin.changed` event makes every node compile the new version, route new calls to it, drain old instances once their in-flight calls return, and close the old module. Disable closes the pools. Pools are pre-warmed when a plug-in is enabled. On the reference machine, a Go guest takes about 1.1 s to compile cold, about 35 ms to load from the compilation cache, about 3.6 ms per new instance, and nothing measurable per pooled borrow. wazero closes an instance on timeout or exit but **not on a trap**: a guest that hit `unreachable` (including Go's out-of-memory abort) still accepts calls, so the host must discard it.
 
 ### 3.13 Graceful shutdown and crash safety
 
@@ -464,12 +465,12 @@ Setup: three nodes A, B and C on Postgres. A holds the lease `irc:3` (token 41) 
 
 ### Open questions
 
-1. **Extism or a custom ABI** for plug-ins (a spike is needed: per-call timeouts, memory caps and instance pooling through Extism's wrapper), and the **signing trust root** (a project key, per-publisher keys, or admin-managed keys only).
+1. ~~Extism or a custom ABI~~ **Resolved by RDM-015 (D27): custom ABI on wazero.** Still open: the **signing trust root** (a project key, per-publisher keys, or admin-managed keys only).
 2. **Declarative provisioning** of entities (indexers, clients, targets) for GitOps, in the style of Grafana provisioning. Settings pinning (§3.10) covers settings only.
 3. **The cluster-wide log viewer.** Is the per-node ring buffer plus per-job logs enough, or should WARN+ records go to a bounded DB table (costly on SQLite)?
 4. **Cluster-wide rate budgets** for indexers and metadata sources. The `httpx` budget store needs a design shared with the indexer document: DB-backed "next allowed at" tokens are simple and correct at our request rates, but each call costs a DB round trip.
 5. **Job history exposure.** How long should completed jobs stay visible in the UI's "tasks" and "queue" pages, and is a separate summarised `job_run` history table (as Profilarr has) worth it?
-6. **Cost of `WithCloseOnContextDone`** for hot plug-in paths (for example subtitle scoring). Measure it in the spike; if it's high, use coarser-grained calls.
+6. ~~Cost of `WithCloseOnContextDone`~~ **Resolved by RDM-015 (D27).** It is mandatory. It costs about 4.6× on loop-heavy guest code, per loop iteration and not per call, so coarser-grained calls don't help. Keep hot loops in host capabilities.
 7. **The minimum Postgres version** (15 is proposed for `MERGE` and newer features) and whether PgBouncer transaction pooling is supported at all, beyond the listener exception.
 8. **`db copy` from SQLite to Postgres as a supported, tested upgrade path.** This is recommended, since D18 expects users to move from a desktop install to HA.
 

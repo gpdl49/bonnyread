@@ -72,12 +72,12 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-062 | Bundled Dictionarry snapshot | Bundle for offline first boot |
 | OPN-063 | Recyclarr configuration translator | Later |
 | OPN-064 | Condition-level rename journaling | Later; aggregate-level only |
-| OPN-065 | Plug-in runtime: Extism vs custom ABI | Decide by spike |
+| OPN-065 | Plug-in runtime: Extism vs custom ABI | Closed 2026-12-17: custom ABI on wazero; Go guests only in P1 (D27) |
 | OPN-066 | Plug-in signing trust root | Admin-managed trust keys |
 | OPN-067 | Declarative entity provisioning | Later |
 | OPN-068 | Cluster log viewer scope | Per-node ring buffer plus per-job logs |
 | OPN-069 | Completed job visibility | 7 days |
-| OPN-070 | wazero context-close timeout cost | Measure in the plug-in spike |
+| OPN-070 | wazero context-close timeout cost | Closed 2026-12-17: mandatory, about 4.6× on guest loops; hot loops are host functions (D27) |
 | OPN-071 | Minimum PostgreSQL version and PgBouncer | PostgreSQL 15; PgBouncer session mode only |
 | OPN-072 | SQLite to PostgreSQL `db copy` path | Supported and tested upgrade path |
 | OPN-101 | Cardigann regex timeout default | 100 ms per regexp2 match |
@@ -546,7 +546,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 
 ### 9. Runtime
 
-**OPN-065** (MUST) Plug-in runtime: Extism vs custom ABI. The choice between the Extism Go SDK and a custom wazero ABI is made by a spike measuring per-call timeouts, memory caps and instance pooling. Until then the spec defines the host contract independently of either.
+**OPN-065** (MUST) Plug-in runtime: Extism vs custom ABI. **Closed 2026-12-17 (D27):** RDM-015 (PR #50, `spike/plugins/`) measured equal performance; the host uses the custom wazero ABI of `12-platform.md` PLT-141, and P1 supports Go guests only.
 - Question: Extism or a custom ABI?
 - Phase: P1 (pre-implementation).
 - Source: design/runtime.md §3.12, §6 open questions 1.
@@ -576,7 +576,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/runtime.md §3.4, §6 open questions 5.
 - Used by: 11-api-and-clients.md, 12-platform.md.
 
-**OPN-070** (MUST) wazero context-close timeout cost. The plug-in spike measures the cost of wazero's `WithCloseOnContextDone` on hot plug-in paths (for example subtitle scoring). If it is significant, plug-in calls are made coarser-grained.
+**OPN-070** (MUST) wazero context-close timeout cost. **Closed 2026-12-17 (D27):** `WithCloseOnContextDone` is mandatory, because without it a looping guest stalls the whole process. It costs about 4.6× on loop-heavy guest code per loop iteration, so coarser calls don't help; hot loops become host functions (PLT-139).
 - Question: what does per-call timeout enforcement cost?
 - Phase: P1 (pre-implementation).
 - Source: design/runtime.md §3.12, §6 open questions 6.

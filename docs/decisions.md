@@ -31,6 +31,7 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D21 | Usenet download client: NZBFast only | **Scope decided** (integration details under review) |
 | D22 | Go, static client with Vite 8/Rolldown, and River | **Decided** |
 | D25 | Pre-release schema drops | **Decided** |
+| D27 | Plug-in ABI: custom on wazero, Go guests in P1 | **Decided** |
 
 ---
 
@@ -643,3 +644,13 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - Templates are validated on save (problem `template_invalid`) and can be previewed against a synthetic event.
 - **Email (SMTP) is the first templated destination after webhooks.** It requires implicit TLS or STARTTLS, except an explicit plaintext choice for a loopback host. SMTP credentials are write-only and sanitised. Webhook and script payloads remain the canonical envelope.
 - Amended: `12-platform.md` PLT-078, PLT-154, PLT-155 and the data model; `15-open-items.md` OPN-136.
+
+## D27. Plug-in ABI: custom on wazero; Go guests only in P1
+
+**Status:** **Decided** (2026-12-17) by the user, closing OPN-065 and OPN-070 on the RDM-015 spike (PR #50, `spike/plugins/`).
+
+- The plug-in host uses the **thin custom ABI on wazero** in `12-platform.md` PLT-141, not Extism. The spike measured equal performance. Extism would add 7.5 MB of binary and 44 non-std packages, its Go SDK had not released in 21 months, and three of its defaults are unsafe for us.
+- **P1 publishes a Go guest SDK only.** Other languages may implement the exports, but no Rust or JS SDK is in P1 scope.
+- `WithCloseOnContextDone` is **mandatory**: without it, one looping guest stalls the whole process. It costs about 4.6× on loop-heavy guest code, so hot loops are host functions.
+- One wazero runtime per plug-in configuration, sharing a compilation cache, because wazero caps memory per runtime. The host discards an instance after any trap.
+- Amended: `design/runtime.md` §3.12 and §6 questions 1 and 6; `12-platform.md` PLT-139 and PLT-141; `15-open-items.md` OPN-065 and OPN-070.
