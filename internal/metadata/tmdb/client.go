@@ -1,0 +1,228 @@
+// Package tmdb implements the native TMDb v3 metadata source.
+package tmdb
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/metadata"
+)
+
+const (
+	SourceID         metadata.SourceID = "tmdb"
+	defaultOrigin                      = "https://api.themoviedb.org"
+	defaultRate                        = 20
+	defaultConfigTTL                   = 24 * time.Hour
+	hardMaxAge                         = 180 * 24 * time.Hour
+)
+
+// CredentialFunc returns a TMDb v4 API Read Access Token.
+type CredentialFunc func(ctx context.Context) (string, error)
+
+type Config struct {
+	// Origin is an optional HTTP(S) origin override, without the /3 prefix.
+	Origin      string
+	Credentials CredentialFunc
+	// RequestsPerSecond defaults to 20. Share one Client across the node.
+	RequestsPerSecond int
+	// ConfigurationTTL defaults to 24 hours and is capped at the hard max age.
+	ConfigurationTTL time.Duration
+}
+
+type Client struct {
+	origin      string
+	http        *httpx.Client
+	credentials CredentialFunc
+	now         func() time.Time
+
+	configTTL  time.Duration
+	configGate chan struct{}
+	config     ImageConfiguration
+	expiresAt  time.Time
+}
+
+func New(config Config) (*Client, error) {
+	if config.Credentials == nil {
+		return nil, errors.New("TMDb requires a credential provider")
+	}
+	origin, class := config.Origin, httpx.AdminConfigured
+	if origin == "" {
+		origin, class = defaultOrigin, httpx.Untrusted
+	}
+	u, err := url.Parse(origin)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawPath != "" || u.ForceQuery || u.RawQuery != "" || u.Fragment != "" {
+		return nil, errors.New("TMDb requires an HTTP(S) origin")
+	}
+	rate := config.RequestsPerSecond
+	if rate == 0 {
+		rate = defaultRate
+	}
+	if rate < 0 || rate > int(time.Second) || config.ConfigurationTTL < 0 {
+		return nil, errors.New("invalid TMDb rate or configuration TTL")
+	}
+	ttl := config.ConfigurationTTL
+	if ttl == 0 {
+		ttl = defaultConfigTTL
+	}
+	limiter := &requestLimiter{interval: time.Second / time.Duration(rate)}
+	client, err := httpx.New(httpx.Policy{
+		Purpose:        "tmdb",
+		Host:           u.Hostname(),
+		Class:          class,
+		DisableRetries: true,
+		BeforeRequest:  limiter.wait,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &Client{
+		origin:      u.Scheme + "://" + u.Host,
+		http:        client,
+		credentials: config.Credentials,
+		now:         time.Now,
+		configTTL:   min(ttl, hardMaxAge),
+		configGate:  make(chan struct{}, 1),
+	}, nil
+}
+
+func (c *Client) CloseIdleConnections() { c.http.CloseIdleConnections() }
+
+func (*Client) ID() metadata.SourceID { return SourceID }
+
+func (*Client) Info() metadata.SourceInfo {
+	return metadata.SourceInfo{
+		Attribution: metadata.Attribution{
+			Text: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+			URL:  "https://www.themoviedb.org",
+		},
+		Cache: metadata.CachePolicy{HardMaxAge: hardMaxAge},
+	}
+}
+
+var (
+	_ metadata.Source     = (*Client)(nil)
+	_ metadata.Searcher   = (*Client)(nil)
+	_ metadata.Fetcher    = (*Client)(nil)
+	_ metadata.ChangeFeed = (*Client)(nil)
+)
+
+func (c *Client) get(ctx context.Context, path string, query url.Values, validators metadata.Validators, dst any) (metadata.FetchResult, error) {
+	token, err := c.credentials(ctx)
+	if err != nil || token == "" {
+		if err := ctx.Err(); err != nil {
+			return metadata.FetchResult{}, err
+		}
+		return metadata.FetchResult{}, &metadata.AuthError{Credential: metadata.CredentialRef{Source: SourceID}}
+	}
+	target := c.origin + "/3" + path
+	if len(query) != 0 {
+		target += "?" + query.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return metadata.FetchResult{}, errors.New("could not construct TMDb request")
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	if validators.ETag != "" {
+		req.Header.Set("If-None-Match", validators.ETag)
+	}
+	if validators.LastModified != "" {
+		req.Header.Set("If-Modified-Since", validators.LastModified)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return metadata.FetchResult{}, err
+	}
+	defer res.Body.Close()
+
+	result := metadata.FetchResult{Validators: metadata.Validators{
+		ETag:         res.Header.Get("ETag"),
+		LastModified: res.Header.Get("Last-Modified"),
+	}}
+	if res.StatusCode == http.StatusNotModified && validators != (metadata.Validators{}) {
+		result.NotModified = true
+		if result.ETag == "" {
+			result.ETag = validators.ETag
+		}
+		if result.LastModified == "" {
+			result.LastModified = validators.LastModified
+		}
+		return result, nil
+	}
+	if res.StatusCode != http.StatusOK {
+		return metadata.FetchResult{}, c.statusError(res.StatusCode, res.Header.Get("Retry-After"))
+	}
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		return metadata.FetchResult{}, err
+	}
+	// JSON errors can include upstream values.
+	if err := json.Unmarshal(data, dst); err != nil {
+		return metadata.FetchResult{}, errors.New("invalid TMDb response JSON")
+	}
+	return result, nil
+}
+
+func (c *Client) statusError(status int, retryAfter string) error {
+	switch status {
+	case http.StatusNotFound:
+		return metadata.ErrNotFound
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return &metadata.AuthError{Credential: metadata.CredentialRef{Source: SourceID}}
+	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		return &metadata.ThrottledError{RetryAfter: retryDelay(retryAfter, c.now())}
+	}
+	return fmt.Errorf("TMDb returned HTTP %d", status)
+}
+
+func retryDelay(value string, now time.Time) time.Duration {
+	if seconds, err := strconv.ParseUint(value, 10, 64); err == nil && seconds <= uint64(time.Duration(1<<63-1)/time.Second) {
+		return time.Duration(seconds) * time.Second
+	}
+	if date, err := http.ParseTime(value); err == nil {
+		return max(0, date.Sub(now))
+	}
+	return 0
+}
+
+type requestLimiter struct {
+	mu       sync.Mutex
+	interval time.Duration
+	next     time.Time
+}
+
+func (l *requestLimiter) wait(ctx context.Context) error {
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		l.mu.Lock()
+		now := time.Now()
+		delay := l.next.Sub(now)
+		if delay <= 0 {
+			l.next = now.Add(l.interval)
+			l.mu.Unlock()
+			return nil
+		}
+		l.mu.Unlock()
+
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		}
+	}
+}
