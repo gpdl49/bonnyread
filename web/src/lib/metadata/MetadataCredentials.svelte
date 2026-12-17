@@ -6,6 +6,7 @@
 
   type Source = Schema['MetadataSourceCredentials'];
   type Kind = 'api-key' | 'pin';
+  type Outcome = Schema['MetadataCredentialTestOutcome'];
 
   let { principal }: { principal: Schema['Principal'] | undefined } = $props();
   const api = createAPI(base);
@@ -57,6 +58,31 @@
     status = `${source.attribution.name} ${kindLabels[kind]} removed.`;
   }
 
+  async function test(source: Source) {
+    const result = await read(api.POST('/api/v1/metadata/credentials/{source}/test', { params: { path: { source: source.source } } }));
+    await load();
+    status = `${outcomeText(source.attribution.name, result.outcome)} Checked ${when(result.checkedAt)}.`;
+  }
+
+  function outcomeText(name: string, outcome: Outcome) {
+    switch (outcome) {
+      case 'ok': return `${name} accepted the key.`;
+      case 'rejected': return `${name} rejected the key.`;
+      case 'unreachable': return `Could not reach ${name}, so the key was not checked.`;
+      default: return `${name} has no key to test.`;
+    }
+  }
+
+  function when(at: string) {
+    return new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function lastTest(source: Source) {
+    if (!source.lastValidatedAt || source.validation === 'unknown') return 'Not tested';
+    const verdict = source.validation === 'valid' ? 'Accepted' : 'Rejected';
+    return `${verdict}, ${when(source.lastValidatedAt)}`;
+  }
+
   function inUse(source: Source) {
     switch (source.origin) {
       case 'user': return 'Your API key';
@@ -86,10 +112,13 @@
             <dt>Subscriber PIN</dt>
             <dd>{source.pin ? 'Set' : 'Not set'}</dd>
           {/if}
+          <dt>Last test</dt>
+          <dd>{lastTest(source)}</dd>
         </dl>
         <p class="attribution">{source.attribution.notice}
           <a href={source.attribution.url} rel="noopener noreferrer" target="_blank">{source.attribution.url.replace(/^https:\/\//, '')}</a></p>
         {#if update}
+          <button type="button" disabled={busy} onclick={() => void run(() => test(source))}>Test {source.attribution.name} key</button>
           <form aria-label="{source.attribution.name} API key" onsubmit={(event) => { event.preventDefault(); void run(() => save(source, 'api-key')); }}>
             <label>{source.projectKey ? 'Override API key' : 'API key'}
               <input type="password" autocomplete="off" maxlength="1024" required bind:value={keys[source.source]} />

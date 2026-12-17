@@ -41,21 +41,16 @@ func metadataSourceCredentials(ctx context.Context, resolver *credentials.Resolv
 		return gen.MetadataSourceCredentials{}, err
 	}
 	attribution, _ := projectkeys.AttributionFor(source)
-	origin := gen.MetadataCredentialOriginNone
-	switch status.Origin {
-	case credentials.OriginUser:
-		origin = gen.MetadataCredentialOriginUser
-	case credentials.OriginProject:
-		origin = gen.MetadataCredentialOriginProject
-	}
 	return gen.MetadataSourceCredentials{
-		Source:       gen.MetadataCredentialSource(source),
-		Attribution:  gen.MetadataAttribution{Name: attribution.Name, Url: attribution.URL, Notice: attribution.Notice},
-		ProjectKey:   status.ProjectKey,
-		UserKey:      status.UserKey,
-		PinSupported: credentials.Supported(source, credentials.KindPIN),
-		Pin:          status.PIN,
-		Origin:       origin,
+		Source:          gen.MetadataCredentialSource(source),
+		Attribution:     gen.MetadataAttribution{Name: attribution.Name, Url: attribution.URL, Notice: attribution.Notice},
+		ProjectKey:      status.ProjectKey,
+		UserKey:         status.UserKey,
+		PinSupported:    credentials.Supported(source, credentials.KindPIN),
+		Pin:             status.PIN,
+		Origin:          originBody(status.Origin),
+		Validation:      gen.MetadataCredentialValidation(status.Validation),
+		LastValidatedAt: status.LastValidatedAt,
 	}, nil
 }
 
@@ -65,17 +60,19 @@ func (app *App) ReplaceMetadataCredential(ctx context.Context, source gen.Metada
 		if err := credentials.SetUser(ctx, tx.Catalog, key, credentials.Kind(kind), secret); err != nil {
 			return metadataCredentialProblem(err)
 		}
-		return metadataCredentialAudit(audit, "updated", key, kind)
+		return metadataCredentialAudit(ctx, tx, audit, "updated", key, kind)
 	})
 	if err != nil {
 		return gen.MetadataSourceCredentials{}, err
 	}
+	app.runMetadataHealth(ctx)
 	return metadataSourceCredentials(ctx, app.Credentials(), key)
 }
 
 func (app *App) DeleteMetadataCredential(ctx context.Context, source gen.MetadataCredentialSource, kind httpapi.MetadataCredentialKind) error {
 	key := projectkeys.Source(source)
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	changed := false
+	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		removed, err := credentials.DeleteUser(ctx, tx.Catalog, key, credentials.Kind(kind))
 		if err != nil {
 			return metadataCredentialProblem(err)
@@ -83,14 +80,26 @@ func (app *App) DeleteMetadataCredential(ctx context.Context, source gen.Metadat
 		if !removed {
 			return nil
 		}
-		return metadataCredentialAudit(audit, "deleted", key, kind)
+		changed = true
+		return metadataCredentialAudit(ctx, tx, audit, "deleted", key, kind)
 	})
+	if err == nil && changed {
+		app.runMetadataHealth(ctx)
+	}
+	return err
 }
 
-// metadataCredentialAudit records the change without the value (IAM-092).
-func metadataCredentialAudit(audit *auditLog, action string, source projectkeys.Source, kind httpapi.MetadataCredentialKind) error {
-	return audit.record(auditRecord{action: "metadata_credential." + action, outcome: auditevent.OutcomeOk,
-		targetType: "metadata_credential", targetID: string(source) + ":" + string(kind)})
+// metadataCredentialAudit records the change without the value (IAM-092)
+// and publishes it, so every node re-evaluates the degraded-source issue:
+// a change resets the stored test verdict.
+func metadataCredentialAudit(ctx context.Context, tx *store.Tx, audit *auditLog, action string, source projectkeys.Source, kind httpapi.MetadataCredentialKind) error {
+	if err := audit.record(auditRecord{action: "metadata_credential." + action, outcome: auditevent.OutcomeOk,
+		targetType: "metadata_credential", targetID: string(source) + ":" + string(kind)}); err != nil {
+		return err
+	}
+	return tx.Publish(ctx, "health", eventCredentialChanged, map[string]string{
+		"type": eventCredentialChanged, "source": string(source), "kind": string(kind), "action": action,
+	})
 }
 
 func metadataCredentialProblem(err error) error {

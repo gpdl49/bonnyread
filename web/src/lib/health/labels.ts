@@ -16,7 +16,8 @@ export const healthTitles: Record<string, string> = {
   'platform.job_failed': 'Jobs failed permanently',
   'platform.backup_stale': 'Backup is older than the configured maximum age',
   'platform.backup_unavailable': 'Backup directory cannot be read',
-  'platform.check_failed': 'A health check could not run'
+  'platform.check_failed': 'A health check could not run',
+  'metadata.source_degraded': 'A metadata source rejected its credentials'
 };
 
 export const severityLabels: Record<Schema['HealthSeverity'], string> = {

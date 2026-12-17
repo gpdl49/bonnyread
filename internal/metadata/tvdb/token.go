@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/metadata"
 )
 
 const tokenLifetime = 25 * 24 * time.Hour
@@ -53,35 +55,82 @@ type loginFlight struct {
 	done    chan struct{}
 	session session
 	err     error
+	// private flights (Validate) do not hand their result to waiters, which
+	// re-read the token store instead.
+	private bool
 }
 
+// ErrUnreachable wraps a login that did not produce a verdict on the
+// credentials: a transport failure, a throttled or failing upstream, or a
+// malformed reply. An *metadata.AuthError is a verdict, not this.
+var ErrUnreachable = errors.New("TVDB is unreachable")
+
+type unreachableError struct{ cause error }
+
+func (e *unreachableError) Error() string   { return "TVDB is unreachable: " + e.cause.Error() }
+func (e *unreachableError) Unwrap() []error { return []error{ErrUnreachable, e.cause} }
+
 func (c *Client) token(ctx context.Context, rejected session) (session, error) {
-	c.mu.Lock()
-	if flight := c.login; flight != nil {
+	for {
+		c.mu.Lock()
+		if flight := c.login; flight != nil {
+			c.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return session{}, ctx.Err()
+			case <-flight.done:
+			}
+			if flight.private {
+				continue
+			}
+			return flight.session, flight.err
+		}
+		cached, expiry, ok, err := c.tokens.Token(ctx)
+		if err != nil {
+			c.mu.Unlock()
+			return session{}, credentialFailure(ctx, "could not read TVDB token")
+		}
+		// The store returns its stored expiry as is: zero (unknown) or past
+		// means the token is not used and the client logs in again.
+		current := session{token: cached, generation: c.generation}
+		if ok && cached != "" && c.now().Before(expiry) && current != rejected {
+			c.mu.Unlock()
+			return current, nil
+		}
+		return c.runLogin(ctx, nil)
+	}
+}
+
+// Validate forces a fresh login with credentials, bypassing any cached
+// token, and reports the verdict: nil when TheTVDB accepted them, an
+// *metadata.AuthError when it rejected them, or an error matching
+// ErrUnreachable when there was no verdict. When credentials are still the
+// active ones, the new token replaces the cached token, so requests holding
+// the previous token move to the new one on their next 401.
+func (c *Client) Validate(ctx context.Context, credentials Credentials) error {
+	for {
+		c.mu.Lock()
+		flight := c.login
+		if flight == nil {
+			_, err := c.runLogin(ctx, &credentials)
+			return err
+		}
 		c.mu.Unlock()
 		select {
 		case <-ctx.Done():
-			return session{}, ctx.Err()
+			return ctx.Err()
 		case <-flight.done:
-			return flight.session, flight.err
 		}
 	}
-	cached, expiry, ok, err := c.tokens.Token(ctx)
-	if err != nil {
-		c.mu.Unlock()
-		return session{}, credentialFailure(ctx, "could not read TVDB token")
-	}
-	current := session{token: cached, generation: c.generation}
-	if ok && cached != "" && c.now().Before(expiry) && current != rejected {
-		c.mu.Unlock()
-		return current, nil
-	}
+}
 
-	flight := &loginFlight{done: make(chan struct{})}
+// runLogin starts a login flight. c.mu must be held; runLogin releases it.
+func (c *Client) runLogin(ctx context.Context, explicit *Credentials) (session, error) {
+	flight := &loginFlight{done: make(chan struct{}), private: explicit != nil}
 	c.login = flight
 	c.mu.Unlock()
 
-	token, err := c.authenticate(ctx)
+	token, err := c.authenticate(ctx, explicit)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -97,11 +146,56 @@ func (c *Client) token(ctx context.Context, rejected session) (session, error) {
 	return flight.session, flight.err
 }
 
-func (c *Client) authenticate(ctx context.Context) (string, error) {
+// authenticate logs in and caches the token. The credentials can change
+// while the login is in flight (an Admin replaces the key or PIN, which
+// drops cached tokens); a token issued for the previous credentials is then
+// neither saved nor used, and the login is repeated once with the new ones.
+func (c *Client) authenticate(ctx context.Context, explicit *Credentials) (string, error) {
+	for attempt := 0; ; attempt++ {
+		credentials := Credentials{}
+		if explicit != nil {
+			credentials = *explicit
+		} else {
+			var err error
+			if credentials, err = c.loadCredentials(ctx); err != nil {
+				return "", err
+			}
+		}
+		token, err := c.loginRequest(ctx, credentials)
+		if err != nil {
+			return "", err
+		}
+		current, err := c.loadCredentials(ctx)
+		if err != nil && explicit == nil {
+			return "", err
+		}
+		if err != nil || current != credentials {
+			if explicit != nil {
+				// The verdict stands for the credentials tested, but the
+				// token belongs to credentials no longer in use.
+				return token, nil
+			}
+			if attempt == 0 {
+				continue
+			}
+			return "", errors.New("TVDB credentials changed during login")
+		}
+		if err := c.tokens.SaveToken(ctx, token, c.now().Add(tokenLifetime)); err != nil {
+			return "", credentialFailure(ctx, "could not save TVDB token")
+		}
+		return token, nil
+	}
+}
+
+func (c *Client) loadCredentials(ctx context.Context) (Credentials, error) {
 	credentials, err := c.credentials(ctx)
 	if err != nil {
-		return "", credentialFailure(ctx, "could not load TVDB credentials")
+		return Credentials{}, credentialFailure(ctx, "could not load TVDB credentials")
 	}
+	return credentials, nil
+}
+
+func (c *Client) loginRequest(ctx context.Context, credentials Credentials) (string, error) {
 	if credentials.APIKey == "" {
 		return "", authError()
 	}
@@ -116,16 +210,15 @@ func (c *Client) authenticate(ctx context.Context) (string, error) {
 		Token string `json:"token"`
 	}]
 	if _, err := c.request(ctx, http.MethodPost, "/login", nil, body, "", &result); err != nil {
-		return "", err
+		if _, ok := errors.AsType[*metadata.AuthError](err); ok || ctx.Err() != nil {
+			return "", err
+		}
+		return "", &unreachableError{cause: err}
 	}
 	if result.Data == nil || result.Data.Token == "" {
-		return "", errors.New("TVDB login returned no token")
+		return "", &unreachableError{cause: errors.New("TVDB login returned no token")}
 	}
-	token := result.Data.Token
-	if err := c.tokens.SaveToken(ctx, token, c.now().Add(tokenLifetime)); err != nil {
-		return "", credentialFailure(ctx, "could not save TVDB token")
-	}
-	return token, nil
+	return result.Data.Token, nil
 }
 
 func credentialFailure(ctx context.Context, message string) error {
