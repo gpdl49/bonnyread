@@ -309,6 +309,8 @@ Every policy **MUST** be capped by the terms deadline (MET-065). _Source: design
 
 **MET-089** (MUST) StashDB, ThePornDB, ComicVine and Metron **MUST** take user keys only. Keys are installation-scoped and set by an administrator (`10-identity-and-access.md` roles), not per request user. _Source: D3b; design/metadata-and-subtitles.md §A10._
 
+**MET-106** (MUST) An administrator **MUST** be able to test a source's resolved credential on demand (`POST /api/v1/metadata/credentials/{source}/test`, permission `credential:update`). The result is `ok`, `rejected`, `unreachable` or `not_configured`. `ok` and `rejected` **MUST** be stored on the credential row as `status` (`valid`, `invalid`) with `last_validated_at`; `unreachable` stores nothing. Changing a key or PIN **MUST** reset the stored result. The check is audited as `metadata_credential.tested` without values; key and PIN changes are audited as `metadata_credential.updated` and `metadata_credential.deleted`. The events `metadata_credential.changed` and `metadata.credential_tested` notify connected clients. A rejected key raises health issue `metadata.source_degraded` (MET-098), which a later successful test or a key change resolves. _Source: PR #60._
+
 **MET-090** (MUST) The Hardcover refresh token **MUST** be stored in the credential store. Hardcover's yearly key expiry (1 January) and unannounced token resets **MUST** surface as a health issue with a "re-authorise" action. _Source: verification/metadata-services.md E7; design/metadata-and-subtitles.md §A10._
 
 **MET-091** (MUST) Every credential **MUST** have a `Test()` action and a periodic validation job. An `AuthError` **MUST** mark the source degraded and raise a health issue, and **MUST NOT** cause a retry loop. _Source: design/metadata-and-subtitles.md §A10._
@@ -331,7 +333,7 @@ Every policy **MUST** be capped by the terms deadline (MET-065). _Source: design
 
 ### Health and observability
 
-**MET-098** (MUST) Health issues **MUST** be raised for: a degraded source (auth failure, quota exhausted, cooldown longer than 1 h); a missing user key for an enabled kind; mapping datasets older than 7 days; TMDb terms purges; catalog nodes tombstoned upstream; unresolved TMDb → TVDB mappings; a MusicBrainz import backlog with an ETA over 24 h (informational, with a "use a mirror" hint). _Source: design/metadata-and-subtitles.md §A17._
+**MET-098** (MUST) Health issues **MUST** be raised for: a degraded source (code `metadata.source_degraded`: auth failure, quota exhausted, cooldown longer than 1 h); a missing user key for an enabled kind; mapping datasets older than 7 days; TMDb terms purges; catalog nodes tombstoned upstream; unresolved TMDb → TVDB mappings; a MusicBrainz import backlog with an ETA over 24 h (informational, with a "use a mirror" hint). _Source: design/metadata-and-subtitles.md §A17._
 
 **MET-099** (MUST) Metrics **MUST** include, per source: calls, 429 responses, budget used and remaining per window, queue depth per lane, document-cache hit rate and refresh lag. _Source: D7; design/metadata-and-subtitles.md §A17._
 
