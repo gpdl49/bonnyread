@@ -13,6 +13,9 @@ type metadataCredentialBackend interface {
 	ListMetadataCredentials(context.Context) (gen.MetadataCredentials, error)
 	ReplaceMetadataCredential(ctx context.Context, source gen.MetadataCredentialSource, kind MetadataCredentialKind, secret string) (gen.MetadataSourceCredentials, error)
 	DeleteMetadataCredential(ctx context.Context, source gen.MetadataCredentialSource, kind MetadataCredentialKind) error
+	// TestMetadataCredential checks the credential in use against the
+	// source (MET-091). Sources without a test return a 501 Problem.
+	TestMetadataCredential(ctx context.Context, source gen.MetadataCredentialSource) (gen.MetadataCredentialTest, error)
 }
 
 // MetadataCredentialKind names the operator-set credential an operation
@@ -73,6 +76,15 @@ func (s *server) DeleteMetadataPin(ctx context.Context, req gen.DeleteMetadataPi
 		return nil, err
 	}
 	return gen.DeleteMetadataPin204Response{}, backend.DeleteMetadataCredential(ctx, req.Source, MetadataPIN)
+}
+
+func (s *server) TestMetadataCredential(ctx context.Context, req gen.TestMetadataCredentialRequestObject) (gen.TestMetadataCredentialResponseObject, error) {
+	backend, err := s.metadataCredentialBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.TestMetadataCredential(ctx, req.Source)
+	return gen.TestMetadataCredential200JSONResponse(body), err
 }
 
 // secretValue reads a write-only request field; the contract requires it,

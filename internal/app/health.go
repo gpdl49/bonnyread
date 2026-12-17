@@ -62,6 +62,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		health.CredentialExpiryCheck{List: app.expiringServiceKeys},
 		indexerHealthCheck{app: app},
 		libraryScanCheck{app: app},
+		metadataSourceCheck{app: app},
 	}
 	if app.notifications != nil {
 		checks = append(checks, notify.ScriptCheck{Service: app.notifications})

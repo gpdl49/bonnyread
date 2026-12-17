@@ -1131,6 +1131,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metadata/credentials/{source}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["MetadataCredentialSource"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the credential a metadata source uses now
+         * @description Resolves the credential (MET-085) and checks it against the source with a fresh login that ignores any cached token (MET-091). `ok` and `rejected` are stored on the tested credential as its validation status; `unreachable` is inconclusive and stores nothing. A rejected credential raises the `metadata.source_degraded` health issue, and a later `ok` resolves it. Sources without a credential test return 501 `not_implemented`. Audited as `metadata_credential.tested`, without values.
+         */
+        post: operations["testMetadataCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -3295,6 +3317,29 @@ export interface components {
             /** @description An Admin set a subscriber PIN. */
             pin: boolean;
             origin: components["schemas"]["MetadataCredentialOrigin"];
+            validation: components["schemas"]["MetadataCredentialValidation"];
+            /**
+             * Format: date-time
+             * @description When the key in use last got a conclusive test result. Absent if never.
+             */
+            lastValidatedAt?: string;
+        };
+        /**
+         * @description Result of the most recent conclusive test of the key in use: unknown when it was never tested or the key or PIN changed since.
+         * @enum {string}
+         */
+        MetadataCredentialValidation: "unknown" | "valid" | "invalid";
+        /**
+         * @description `ok`: the source accepted the credential. `rejected`: the source refused it. `unreachable`: no verdict (network failure, rate limit, or an upstream error). `not_configured`: no credential resolves, so nothing was sent.
+         * @enum {string}
+         */
+        MetadataCredentialTestOutcome: "ok" | "rejected" | "unreachable" | "not_configured";
+        MetadataCredentialTest: {
+            source: components["schemas"]["MetadataCredentialSource"];
+            outcome: components["schemas"]["MetadataCredentialTestOutcome"];
+            origin: components["schemas"]["MetadataCredentialOrigin"];
+            /** Format: date-time */
+            checkedAt: string;
         };
         MetadataCredentials: {
             sources: components["schemas"]["MetadataSourceCredentials"][];
@@ -5668,6 +5713,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testMetadataCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["schemas"]["MetadataCredentialSource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test ran; the outcome says what the source answered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataCredentialTest"];
+                };
             };
             default: components["responses"]["Problem"];
         };

@@ -1633,6 +1633,27 @@ paths:
           description: PIN removed, or none was set.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/metadata/credentials/{source}/test:
+    parameters:
+      - name: source
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/MetadataCredentialSource'
+    post:
+      operationId: testMetadataCredential
+      summary: Test the credential a metadata source uses now
+      description: Resolves the credential (MET-085) and checks it against the source with a fresh login that ignores any cached token (MET-091). `ok` and `rejected` are stored on the tested credential as its validation status; `unreachable` is inconclusive and stores nothing. A rejected credential raises the `metadata.source_degraded` health issue, and a later `ok` resolves it. Sources without a credential test return 501 `not_implemented`. Audited as `metadata_credential.tested`, without values.
+      x-permission: credential:update
+      responses:
+        '200':
+          description: The test ran; the outcome says what the source answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataCredentialTest'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/indexers:
     get:
       operationId: listIndexers
@@ -6621,6 +6642,7 @@ components:
         - pinSupported
         - pin
         - origin
+        - validation
       properties:
         source:
           $ref: '#/components/schemas/MetadataCredentialSource'
@@ -6640,6 +6662,54 @@ components:
           description: An Admin set a subscriber PIN.
         origin:
           $ref: '#/components/schemas/MetadataCredentialOrigin'
+        validation:
+          $ref: '#/components/schemas/MetadataCredentialValidation'
+        lastValidatedAt:
+          type: string
+          format: date-time
+          description: When the key in use last got a conclusive test result. Absent if never.
+    MetadataCredentialValidation:
+      type: string
+      enum:
+        - unknown
+        - valid
+        - invalid
+      x-enum-varnames:
+        - MetadataValidationUnknown
+        - MetadataValidationValid
+        - MetadataValidationInvalid
+      description: 'Result of the most recent conclusive test of the key in use: unknown when it was never tested or the key or PIN changed since.'
+    MetadataCredentialTestOutcome:
+      type: string
+      enum:
+        - ok
+        - rejected
+        - unreachable
+        - not_configured
+      x-enum-varnames:
+        - MetadataTestOk
+        - MetadataTestRejected
+        - MetadataTestUnreachable
+        - MetadataTestNotConfigured
+      description: '`ok`: the source accepted the credential. `rejected`: the source refused it. `unreachable`: no verdict (network failure, rate limit, or an upstream error). `not_configured`: no credential resolves, so nothing was sent.'
+    MetadataCredentialTest:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - outcome
+        - origin
+        - checkedAt
+      properties:
+        source:
+          $ref: '#/components/schemas/MetadataCredentialSource'
+        outcome:
+          $ref: '#/components/schemas/MetadataCredentialTestOutcome'
+        origin:
+          $ref: '#/components/schemas/MetadataCredentialOrigin'
+        checkedAt:
+          type: string
+          format: date-time
     MetadataCredentials:
       type: object
       additionalProperties: false

@@ -65,7 +65,7 @@ func conformance(t *testing.T, catalog *store.Store) {
 			t.Fatalf("no credential: err = %v", err)
 		}
 		status, err := none.Status(ctx, projectkeys.TVDB)
-		if err != nil || status != (Status{Source: projectkeys.TVDB}) {
+		if err != nil || status != (Status{Source: projectkeys.TVDB, Validation: ValidationUnknown}) {
 			t.Fatalf("empty status = %+v, %v", status, err)
 		}
 		got, err := withProject.TVDB(ctx)
@@ -83,7 +83,7 @@ func conformance(t *testing.T, catalog *store.Store) {
 			t.Fatal("user key does not override the project key")
 		}
 		status, err = withProject.Status(ctx, projectkeys.TVDB)
-		if err != nil || status != (Status{Source: projectkeys.TVDB, ProjectKey: true, UserKey: true, PIN: true, Origin: OriginUser}) {
+		if err != nil || status != (Status{Source: projectkeys.TVDB, ProjectKey: true, UserKey: true, PIN: true, Origin: OriginUser, Validation: ValidationUnknown}) {
 			t.Fatalf("status = %+v, %v", status, err)
 		}
 		if removed, err := DeleteUser(ctx, client, projectkeys.TVDB, KindAPIKey); err != nil || !removed {
@@ -178,6 +178,10 @@ func conformance(t *testing.T, catalog *store.Store) {
 				t.Fatal(err)
 			}
 		}
+	})
+
+	t.Run("validation status", func(t *testing.T) {
+		validation(t, catalog)
 	})
 
 	t.Run("concurrent first save", func(t *testing.T) {

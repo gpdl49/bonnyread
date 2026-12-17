@@ -152,6 +152,10 @@ type Status struct {
 	UserKey    bool   // an Admin set an override
 	PIN        bool   // an Admin set a subscriber PIN (TVDB only)
 	Origin     Origin // the key resolution would use now
+	// Validation and LastValidatedAt describe the most recent test of the
+	// key in use (MET-091); unknown when it was never tested or changed.
+	Validation      Validation
+	LastValidatedAt *time.Time
 }
 
 // Status reports source's credential presence.
@@ -180,6 +184,10 @@ func (r *Resolver) Status(ctx context.Context, source projectkeys.Source) (Statu
 		status.Origin = OriginUser
 	case status.ProjectKey:
 		status.Origin = OriginProject
+	}
+	status.Validation, status.LastValidatedAt, err = ValidationOf(ctx, r.catalog, source, status.Origin)
+	if err != nil {
+		return Status{}, err
 	}
 	return status, nil
 }
@@ -217,8 +225,8 @@ func ValidSecret(secret string) bool {
 
 // SetUser stores the operator's API key or PIN for source. client may be a
 // transaction's client so the change commits with its audit event. Cached
-// tokens for the source are removed, because they belong to the previous
-// credentials.
+// tokens for the source are removed, and every stored test verdict reset,
+// because they belong to the previous credentials.
 func SetUser(ctx context.Context, client *ent.Client, source projectkeys.Source, kind Kind, secret string) error {
 	if !Supported(source, kind) {
 		if !projectkeys.Known(source) {
@@ -256,11 +264,19 @@ func DeleteUser(ctx context.Context, client *ent.Client, source projectkeys.Sour
 	return true, dropTokens(ctx, client, source)
 }
 
+// dropTokens removes source's cached tokens and resets its test verdicts:
+// a PIN change alters what /login receives for every key origin.
 func dropTokens(ctx context.Context, client *ent.Client, source projectkeys.Source) error {
 	_, err := client.Credential.Delete().
 		Where(credential.SourceEQ(string(source)), credential.KindEQ(credential.KindToken)).Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("drop %s tokens: %w", source, err)
+	}
+	_, err = client.Credential.Update().
+		Where(credential.SourceEQ(string(source)), credential.KindEQ(credential.KindAPIKey)).
+		SetStatus(credential.StatusUnknown).ClearLastValidatedAt().Save(ctx)
+	if err != nil {
+		return fmt.Errorf("reset %s validation: %w", source, err)
 	}
 	return nil
 }
