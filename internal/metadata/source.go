@@ -11,6 +11,7 @@ type SourceID string
 type EntityKind string
 
 const (
+	Movie   EntityKind = "movie"
 	Series  EntityKind = "series"
 	Season  EntityKind = "season"
 	Episode EntityKind = "episode"
@@ -29,6 +30,11 @@ type Source interface {
 
 type SourceInfo struct {
 	Attribution Attribution
+	Cache       CachePolicy
+}
+
+type CachePolicy struct {
+	HardMaxAge time.Duration
 }
 
 type Attribution struct {
@@ -42,6 +48,8 @@ type Searcher interface {
 
 type Query struct {
 	RemoteID string
+	Title    string
+	Year     int
 }
 
 type Candidate struct {
@@ -53,7 +61,23 @@ type Fetcher interface {
 	Fetch(ctx context.Context, ref Ref, opts FetchOpts) (Doc, error)
 }
 
-type FetchOpts struct{}
+type FetchOpts struct {
+	Validators
+	Language string
+}
+
+type Validators struct {
+	ETag         string
+	LastModified string
+}
+
+// FetchResult is the document returned by sources that support conditional
+// fetches. A NotModified response carries validators but no new record.
+type FetchResult struct {
+	Record      Doc
+	NotModified bool
+	Validators
+}
 
 // Doc holds the fetched source-specific record.
 type Doc any
