@@ -37,6 +37,11 @@ func ingestFixture() TVCatalogSeries {
 // catalogRows returns every row that ingestion can write, with its timestamps.
 func catalogRows(t *testing.T, db *Store) []string {
 	t.Helper()
+	return catalogRowsIgnoringRefreshTime(t, db, 0)
+}
+
+func catalogRowsIgnoringRefreshTime(t *testing.T, db *Store, seriesID int64) []string {
+	t.Helper()
 	ctx := t.Context()
 	var rows []string
 	add := func(count int, row func(int) string, err error) {
@@ -49,7 +54,13 @@ func catalogRows(t *testing.T, db *Store) []string {
 		}
 	}
 	entities, err := db.Catalog.Entity.Query().Order(ent.Asc(entity.FieldID)).All(ctx)
-	add(len(entities), func(i int) string { return entities[i].String() }, err)
+	add(len(entities), func(i int) string {
+		row := entities[i]
+		if row.ID == seriesID {
+			row.RefreshedAt = nil
+		}
+		return row.String()
+	}, err)
 	infos, err := db.Catalog.SeriesInfo.Query().Order(ent.Asc("id")).All(ctx)
 	add(len(infos), func(i int) string { return infos[i].String() }, err)
 	items, err := db.Catalog.Item.Query().Order(ent.Asc(item.FieldID)).All(ctx)
