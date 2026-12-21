@@ -48,7 +48,7 @@ func (a *Assembler) Assemble(ctx context.Context, series metadata.Ref) (Snapshot
 
 // Snapshot is one series in its authority's default order. Seasons are sorted by
 // number and each season's episodes by episode number. Names are empty when the
-// authority has none; the catalog requires titles, so ingestion must supply one.
+// authority has none; Ingest then supplies fixed season and episode titles.
 type Snapshot struct {
 	Series  Series
 	Seasons []Season
