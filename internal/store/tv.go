@@ -71,7 +71,8 @@ func createTVSeries(ctx context.Context, tx *Tx, input TVSeriesInput) (*ent.Enti
 	if err := createTVExternalID(ctx, tx.Catalog.ExternalID.Create().SetEntityID(series.ID), entity.KindSeries.String(), input.TVDBID); err != nil {
 		return nil, err
 	}
-	info := tx.Catalog.SeriesInfo.Create().SetID(series.ID).SetEntity(series).SetOriginalLanguage(input.OriginalLanguage)
+	// The entity edge sets the shared id. PostgreSQL rejects a second SetID.
+	info := tx.Catalog.SeriesInfo.Create().SetEntity(series).SetOriginalLanguage(input.OriginalLanguage)
 	if input.SuggestedSeriesType != "" {
 		info.SetSuggestedSeriesType(input.SuggestedSeriesType)
 	}
@@ -178,7 +179,8 @@ func createTVEpisode(ctx context.Context, tx *Tx, season *ent.Entity, input TVEp
 	if err := createTVExternalID(ctx, tx.Catalog.ExternalID.Create().SetItemID(node.ID), item.KindEpisode.String(), input.TVDBID); err != nil {
 		return nil, err
 	}
-	return tx.Catalog.EpisodeInfo.Create().SetID(node.ID).SetItem(node).SetSeason(season).
+	// The item edge sets the shared id. PostgreSQL rejects a second SetID.
+	return tx.Catalog.EpisodeInfo.Create().SetItem(node).SetSeason(season).
 		SetSeasonNumber(*season.Number).SetEpisodeNumber(input.EpisodeNumber).SetNillableAbsoluteNumber(input.AbsoluteNumber).
 		SetNillableAirDate(input.AirDate).SetNillableSceneSeason(input.SceneSeason).
 		SetNillableSceneEpisode(input.SceneEpisode).SetNillableSceneAbsolute(input.SceneAbsolute).
