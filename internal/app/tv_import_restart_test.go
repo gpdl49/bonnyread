@@ -28,10 +28,12 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
@@ -92,6 +94,39 @@ func TestHardRestartKeepsForeignTVFile(t *testing.T) {
 		}
 		h.wantUnrecorded(catalog)
 	})
+}
+
+// TestHardRestartOnLastTVImportAttempt kills the process during the import's
+// last attempt. River's rescuer then discards the job without running it, and
+// the recovery job must block the download and leave the published file alone.
+func TestHardRestartOnLastTVImportAttempt(t *testing.T) {
+	h := newTVRestart(t, true)
+	h.grab(true)
+	h.waitKilled()
+	row, published := h.checkPublished()
+	h.inspectStore(func(s *store.Store) {
+		_, err := s.State.DB.ExecContext(h.ctx, "UPDATE river_job SET attempt = max_attempts WHERE state = 'running' AND kind = 'first_live'")
+		h.must(err)
+	})
+
+	h.launch(false)
+	h.waitPhase(tvdownload.PhaseImportBlocked)
+	h.shutdown()
+	h.inspect(func(catalog *ent.Client) {
+		blocked := catalog.TVDownload.Query().OnlyX(h.ctx)
+		if blocked.Detail != tvRetriesExhausted {
+			t.Errorf("blocked import detail = %q", blocked.Detail)
+		}
+		wantFrozen(t, row, blocked)
+		h.wantUnrecorded(catalog)
+		if notified := catalog.Event.Query().Where(event.TopicEQ("notifications"), event.TypeEQ(contract.ManualInteraction)).CountX(h.ctx); notified != 1 {
+			t.Errorf("%d notifications for one blocked import", notified)
+		}
+	})
+	if after, err := os.Stat(h.destination(row)); err != nil || !os.SameFile(published, after) {
+		t.Errorf("recovery changed the published file: %v", err)
+	}
+	h.checkLibrary(*row.LibraryPath)
 }
 
 // TestHardRestartAfterTVSubmission kills the process after NZBFast accepted

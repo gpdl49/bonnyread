@@ -46,5 +46,28 @@ file, its link and the slot's coverage in the transaction that completes the
 job. Every action cancels a row that was restored without its release URL
 before it contacts a service or opens a root.
 
-Reading any of these jobs requires the slot's grab permission. `resource.changed`
+A payload that is gone or no longer matches the journal blocks the import as
+`payload_missing` or `payload_changed`. Other failures retry. If River discards
+the job, the periodic `tv_import_recovery` job blocks the download as
+`import_retries_exhausted`. A block keeps the journal and the slot.
+
+## Retry a blocked import
+
+`POST /api/v1/tv/downloads/{downloadId}/retry-import` with `{"version": n}` and
+an `Idempotency-Key` queues `tv_import` again under the same journal. It requires
+`library:execute:import` on the episode's current root groups and, if the series
+has moved, also on the journaled root's groups. That is checked before the
+idempotency key.
+
+The download must be `import_blocked` or `importing` with a journal and without
+a waiting or running `tv_import` job of any owner. A stale version returns 412.
+Restored rows, removed episodes and episodes that already have a file return
+409. The retry contacts neither the indexer nor NZBFast. The worker repeats
+every check, so a conflict that remains blocks the download again and the
+existing file stays.
+
+## Access and events
+
+Reading any of these jobs requires the slot's grab permission; the import
+permission also suffices for `tv_import`. `resource.changed`
 events with the resource `tv_download` follow the scope of the download list.

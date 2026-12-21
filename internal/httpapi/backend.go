@@ -40,6 +40,8 @@ type Call struct {
 	ResultID       string
 	IndexerID      string
 	JobID          string
+	DownloadID     string
+	Version        int64
 	IdempotencyKey string
 	RequestHash    string
 	Cursor         string

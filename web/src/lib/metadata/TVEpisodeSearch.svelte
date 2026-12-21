@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { APIError, createAPI, read, readPages, type Schema } from '$lib/api';
   import ReleaseEvaluation from '$lib/profiles/ReleaseEvaluation.svelte';
-  import { acquisitionError, tvGrabPath } from './tv-acquisition';
+  import { acquisitionError, supportsTVCommand, tvCommand, tvGrabPath } from './tv-acquisition';
 
   let { seriesId, episodeId, label, canGrab, unauthenticated, onQueued }: {
     seriesId: string;
@@ -46,42 +46,11 @@
   });
 
   $effect(() => {
-    if (canGrab) void checkGrabSupport();
+    if (canGrab) {
+      void supportsTVCommand(base, tvGrabPath, 'grabTVRelease', requests.signal, unauthenticated)
+        .then((supported) => { grabSupported = supported; });
+    }
   });
-
-  async function checkGrabSupport() {
-    try {
-      const response = await fetch(`${base}/api/v1/openapi.json`, { cache: 'no-store', signal: requests.signal });
-      if (response.status === 401) unauthenticated();
-      if (!response.ok) {
-        grabSupported = false;
-        return;
-      }
-      const spec: { paths?: Record<string, { post?: { operationId?: string; responses?: Record<string, unknown> } }> } =
-        await response.json();
-      const operation = spec.paths?.[tvGrabPath]?.post;
-      grabSupported = operation?.operationId === 'grabTVRelease' && Boolean(operation.responses?.['202']);
-    } catch {
-      grabSupported = false;
-    }
-  }
-
-  async function command<T>(action: string, run: (key: string) => Promise<T>) {
-    const key = retryKeys.get(action) ??
-      Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-    try {
-      const result = await run(key);
-      retryKeys.delete(action);
-      return result;
-    } catch (cause) {
-      if (!(cause instanceof APIError) || cause.status >= 500 || cause.problem?.code === 'idempotency_in_progress') {
-        retryKeys.set(action, key);
-      } else {
-        retryKeys.delete(action);
-      }
-      throw cause;
-    }
-  }
 
   async function startSearch() {
     if (busy || checking) return;
@@ -97,7 +66,7 @@
       if (action !== 'search') retryKeys.delete(action);
     }
     try {
-      const accepted = await command('search', (key) =>
+      const accepted = await tvCommand(retryKeys, 'search', (key) =>
         read(api.POST('/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches', {
           params: { path: { seriesId, episodeId }, header: { 'Idempotency-Key': key } }, signal: requests.signal
         })));
@@ -149,7 +118,7 @@
     busy = release.id;
     grabError = '';
     try {
-      const job = await command(release.id, (key) => read(api.POST(tvGrabPath, {
+      const job = await tvCommand(retryKeys, release.id, (key) => read(api.POST(tvGrabPath, {
         params: { path: { searchId, resultId: release.id }, header: { 'Idempotency-Key': key } }, signal: requests.signal
       })));
       if (requests.signal.aborted) return;

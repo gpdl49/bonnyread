@@ -879,6 +879,56 @@ paths:
                 $ref: '#/components/schemas/TVDownloads'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/downloads/{downloadId}/retry-import:
+    parameters:
+      - name: downloadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: retryTVImport
+      tags:
+        - TV acquisition
+      summary: Retry a planned TV import
+      description: |
+        Runs the recorded import of a finished download again, for example after a conflicting library file was moved. The download must have a recorded import plan, be `import_blocked` or `importing`, and have no import job that is waiting or running. The retry keeps the plan. It does not contact the indexer or the download client, and never replaces a library file. Access is scoped to the episode's current TV library target and to the target of the recorded plan. The accepted job uses target.type `tv_download` and target.id identifies the TV download.
+      x-permission: library:execute:import
+      x-scope:
+        kind: tv
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetryTVImport'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        '409':
+          description: The download has no import that can be retried, or an import job is still active.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '412':
+          description: The download changed since the given version.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The idempotency key was reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/searches:
     post:
       operationId: createSearch
@@ -4824,6 +4874,17 @@ components:
           type: string
         heldClientId:
           type: string
+    RetryTVImport:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The TV download's version as last read.
     DownloadTorrent:
       type: object
       description: Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present for torrent downloads only.

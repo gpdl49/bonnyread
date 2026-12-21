@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -17,6 +18,7 @@ func TestTVAcquisitionContract(t *testing.T) {
 	const resultsPath = "/api/v1/tv/searches/" + searchID + "/results"
 	const grabPath = resultsPath + "/managed:indexer:row/grab"
 	const downloadsPath = "/api/v1/tv/downloads"
+	const retryPath = downloadsPath + "/" + downloadID + "/retry-import"
 
 	spec, err := GetSwagger()
 	if err != nil {
@@ -40,9 +42,15 @@ func TestTVAcquisitionContract(t *testing.T) {
 			`{"id":"42","type":"tv_grab","state":"queued","createdAt":"2026-01-01T00:00:00Z","createdBy":"owner","target":{"type":"tv_download","id":"` + downloadID + `"},"progress":{},"startedAt":null,"finishedAt":null}`},
 		{http.MethodGet, downloadsPath + "?limit=2&cursor=next", "listTVDownloads", "activity:read", 200,
 			`{"items":[{"id":"` + downloadID + `","seriesId":"12","episodeId":"34","releaseTitle":"Signal.S01E01","phase":"downloading","detail":"client_tracking","version":2}],"nextCursor":null}`},
+		{http.MethodPost, retryPath, "retryTVImport", "library:execute:import", 202,
+			`{"id":"43","type":"tv_import","state":"queued","createdAt":"2026-01-01T00:00:00Z","createdBy":"owner","target":{"type":"tv_download","id":"` + downloadID + `"},"progress":{},"startedAt":null,"finishedAt":null}`},
 	} {
 		t.Run(tc.operation, func(t *testing.T) {
 			r := httptest.NewRequest(tc.method, tc.path, nil)
+			if tc.path == retryPath {
+				r = httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"version":3}`))
+				r.Header.Set("Content-Type", "application/json")
+			}
 			route, params, err := router.FindRoute(r)
 			if err != nil {
 				t.Fatal(err)
@@ -53,9 +61,9 @@ func TestTVAcquisitionContract(t *testing.T) {
 				t.Fatalf("unexpected operation or scope: %s %+v", op.OperationID, op.Extensions)
 			}
 			if tc.method == http.MethodPost {
-				if op.Extensions["x-idempotent-required"] != true || op.RequestBody != nil ||
+				if op.Extensions["x-idempotent-required"] != true || (op.RequestBody != nil) != (tc.path == retryPath) ||
 					op.Responses.Status(409) == nil || op.Responses.Status(422) == nil {
-					t.Fatal("expected a bodyless idempotent write with conflict and invalid-action responses")
+					t.Fatal("expected an idempotent write, with a body only for a retry, with conflict and invalid-action responses")
 				}
 				r.Header.Set("Idempotency-Key", "tv-contract")
 			}
@@ -72,7 +80,7 @@ func TestTVAcquisitionContract(t *testing.T) {
 			if tc.method == http.MethodPost {
 				response.Header.Set("Idempotent-Replayed", "false")
 			}
-			if tc.path == grabPath {
+			if tc.path == grabPath || tc.path == retryPath {
 				response.Header.Set("Location", "/api/v1/jobs/42")
 			}
 			if err := openapi3filter.ValidateResponse(t.Context(), response.SetBodyBytes([]byte(tc.body))); err != nil {
