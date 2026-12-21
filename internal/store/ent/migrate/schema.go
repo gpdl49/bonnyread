@@ -170,6 +170,90 @@ var (
 			},
 		},
 	}
+	// CatalogFilesColumns holds the columns for the "catalog_files" table.
+	CatalogFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "path", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "sha256", Type: field.TypeString, Nullable: true},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
+		{Name: "missing_since", Type: field.TypeTime, Nullable: true},
+		{Name: "root_folder_id", Type: field.TypeString},
+		{Name: "title_slot_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// CatalogFilesTable holds the schema information for the "catalog_files" table.
+	CatalogFilesTable = &schema.Table{
+		Name:       "catalog_files",
+		Columns:    CatalogFilesColumns,
+		PrimaryKey: []*schema.Column{CatalogFilesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "catalog_files_root_folders_root_folder",
+				Columns:    []*schema.Column{CatalogFilesColumns[8]},
+				RefColumns: []*schema.Column{RootFoldersColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "catalog_files_title_slots_title_slot",
+				Columns:    []*schema.Column{CatalogFilesColumns[9]},
+				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "catalogfile_root_folder_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{CatalogFilesColumns[8], CatalogFilesColumns[3]},
+			},
+			{
+				Name:    "catalogfile_title_slot_id",
+				Unique:  false,
+				Columns: []*schema.Column{CatalogFilesColumns[9]},
+			},
+		},
+	}
+	// CatalogFileLinksColumns holds the columns for the "catalog_file_links" table.
+	CatalogFileLinksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "file_id", Type: field.TypeInt64},
+		{Name: "item_slot_id", Type: field.TypeInt64},
+	}
+	// CatalogFileLinksTable holds the schema information for the "catalog_file_links" table.
+	CatalogFileLinksTable = &schema.Table{
+		Name:       "catalog_file_links",
+		Columns:    CatalogFileLinksColumns,
+		PrimaryKey: []*schema.Column{CatalogFileLinksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "catalog_file_links_catalog_files_file",
+				Columns:    []*schema.Column{CatalogFileLinksColumns[2]},
+				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "catalog_file_links_item_slots_item_slot",
+				Columns:    []*schema.Column{CatalogFileLinksColumns[3]},
+				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "catalogfilelink_file_id_item_slot_id",
+				Unique:  true,
+				Columns: []*schema.Column{CatalogFileLinksColumns[2], CatalogFileLinksColumns[3]},
+			},
+			{
+				Name:    "catalogfilelink_item_slot_id",
+				Unique:  false,
+				Columns: []*schema.Column{CatalogFileLinksColumns[3]},
+			},
+		},
+	}
 	// CredentialsColumns holds the columns for the "credentials" table.
 	CredentialsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2149,6 +2233,8 @@ var (
 		AltTitlesTable,
 		AuditEventsTable,
 		BlocklistsTable,
+		CatalogFilesTable,
+		CatalogFileLinksTable,
 		CredentialsTable,
 		CustomFormatsTable,
 		CustomFormatConditionsTable,
@@ -2226,6 +2312,16 @@ func init() {
 		"alt_title_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
 	}
+	CatalogFilesTable.ForeignKeys[0].RefTable = RootFoldersTable
+	CatalogFilesTable.ForeignKeys[1].RefTable = TitleSlotsTable
+	CatalogFilesTable.Annotation = &entsql.Annotation{}
+	CatalogFilesTable.Annotation.Checks = map[string]string{
+		"catalog_file_missing_since": "((state = 'present' AND missing_since IS NULL) OR (state = 'missing' AND missing_since IS NOT NULL))",
+		"catalog_file_relative_path": "path <> '' AND substr(path, 1, 1) <> '/'",
+		"catalog_file_size":          "size_bytes >= 0",
+	}
+	CatalogFileLinksTable.ForeignKeys[0].RefTable = CatalogFilesTable
+	CatalogFileLinksTable.ForeignKeys[1].RefTable = ItemSlotsTable
 	CustomFormatConditionsTable.ForeignKeys[0].RefTable = CustomFormatsTable
 	DelaySlotsTable.ForeignKeys[0].RefTable = DelayProfilesTable
 	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable

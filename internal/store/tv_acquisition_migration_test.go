@@ -222,6 +222,13 @@ func openTVAcquisition(t *testing.T, config DatabaseConfig) tvAcquisitionFixture
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
+	return seedTVAcquisition(t, db)
+}
+
+// seedTVAcquisition adds a series with two monitored episodes.
+func seedTVAcquisition(t *testing.T, db *Store) tvAcquisitionFixture {
+	t.Helper()
+	ctx := t.Context()
 	series := mustIngest(t, db, ingestFixture(), true)
 	const slotID = "tv-acquisition-hd"
 	if err := db.Catalog.SlotDefinition.Create().SetID(slotID).SetName("TV Acquisition HD").
