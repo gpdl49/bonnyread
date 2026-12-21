@@ -19,6 +19,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
@@ -102,6 +104,10 @@ type Client struct {
 	AuditEvent *AuditEventClient
 	// Blocklist is the client for interacting with the Blocklist builders.
 	Blocklist *BlocklistClient
+	// CatalogFile is the client for interacting with the CatalogFile builders.
+	CatalogFile *CatalogFileClient
+	// CatalogFileLink is the client for interacting with the CatalogFileLink builders.
+	CatalogFileLink *CatalogFileLinkClient
 	// Credential is the client for interacting with the Credential builders.
 	Credential *CredentialClient
 	// CustomFormat is the client for interacting with the CustomFormat builders.
@@ -249,6 +255,8 @@ func (c *Client) init() {
 	c.AltTitle = NewAltTitleClient(c.config)
 	c.AuditEvent = NewAuditEventClient(c.config)
 	c.Blocklist = NewBlocklistClient(c.config)
+	c.CatalogFile = NewCatalogFileClient(c.config)
+	c.CatalogFileLink = NewCatalogFileLinkClient(c.config)
 	c.Credential = NewCredentialClient(c.config)
 	c.CustomFormat = NewCustomFormatClient(c.config)
 	c.CustomFormatCondition = NewCustomFormatConditionClient(c.config)
@@ -411,6 +419,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AltTitle:                 NewAltTitleClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
 		Blocklist:                NewBlocklistClient(cfg),
+		CatalogFile:              NewCatalogFileClient(cfg),
+		CatalogFileLink:          NewCatalogFileLinkClient(cfg),
 		Credential:               NewCredentialClient(cfg),
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
@@ -500,6 +510,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AltTitle:                 NewAltTitleClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
 		Blocklist:                NewBlocklistClient(cfg),
+		CatalogFile:              NewCatalogFileClient(cfg),
+		CatalogFileLink:          NewCatalogFileLinkClient(cfg),
 		Credential:               NewCredentialClient(cfg),
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
@@ -595,14 +607,15 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.Credential, c.CustomFormat,
-		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.Download,
-		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
-		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
-		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
-		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
+		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CatalogFile,
+		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
+		c.DelayProfile, c.DelaySlot, c.Download, c.EgressProxy, c.Entity,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
+		c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings, c.Indexer,
+		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
+		c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
+		c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
@@ -619,14 +632,15 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.Credential, c.CustomFormat,
-		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.Download,
-		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
-		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
-		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
-		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
+		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CatalogFile,
+		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
+		c.DelayProfile, c.DelaySlot, c.Download, c.EgressProxy, c.Entity,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
+		c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings, c.Indexer,
+		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
+		c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
+		c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
@@ -650,6 +664,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AuditEvent.mutate(ctx, m)
 	case *BlocklistMutation:
 		return c.Blocklist.mutate(ctx, m)
+	case *CatalogFileMutation:
+		return c.CatalogFile.mutate(ctx, m)
+	case *CatalogFileLinkMutation:
+		return c.CatalogFileLink.mutate(ctx, m)
 	case *CredentialMutation:
 		return c.Credential.mutate(ctx, m)
 	case *CustomFormatMutation:
@@ -1348,6 +1366,352 @@ func (c *BlocklistClient) mutate(ctx context.Context, m *BlocklistMutation) (Val
 		return (&BlocklistDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Blocklist mutation op: %q", m.Op())
+	}
+}
+
+// CatalogFileClient is a client for the CatalogFile schema.
+type CatalogFileClient struct {
+	config
+}
+
+// NewCatalogFileClient returns a client for the CatalogFile from the given config.
+func NewCatalogFileClient(c config) *CatalogFileClient {
+	return &CatalogFileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `catalogfile.Hooks(f(g(h())))`.
+func (c *CatalogFileClient) Use(hooks ...Hook) {
+	c.hooks.CatalogFile = append(c.hooks.CatalogFile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `catalogfile.Intercept(f(g(h())))`.
+func (c *CatalogFileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CatalogFile = append(c.inters.CatalogFile, interceptors...)
+}
+
+// Create returns a builder for creating a CatalogFile entity.
+func (c *CatalogFileClient) Create() *CatalogFileCreate {
+	mutation := newCatalogFileMutation(c.config, OpCreate)
+	return &CatalogFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CatalogFile entities.
+func (c *CatalogFileClient) CreateBulk(builders ...*CatalogFileCreate) *CatalogFileCreateBulk {
+	return &CatalogFileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CatalogFileClient) MapCreateBulk(slice any, setFunc func(*CatalogFileCreate, int)) *CatalogFileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CatalogFileCreateBulk{err: fmt.Errorf("calling to CatalogFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CatalogFileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CatalogFileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CatalogFile.
+func (c *CatalogFileClient) Update() *CatalogFileUpdate {
+	mutation := newCatalogFileMutation(c.config, OpUpdate)
+	return &CatalogFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CatalogFileClient) UpdateOne(_m *CatalogFile) *CatalogFileUpdateOne {
+	mutation := newCatalogFileMutation(c.config, OpUpdateOne, withCatalogFile(_m))
+	return &CatalogFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CatalogFileClient) UpdateOneID(id int64) *CatalogFileUpdateOne {
+	mutation := newCatalogFileMutation(c.config, OpUpdateOne, withCatalogFileID(id))
+	return &CatalogFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CatalogFile.
+func (c *CatalogFileClient) Delete() *CatalogFileDelete {
+	mutation := newCatalogFileMutation(c.config, OpDelete)
+	return &CatalogFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CatalogFileClient) DeleteOne(_m *CatalogFile) *CatalogFileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CatalogFileClient) DeleteOneID(id int64) *CatalogFileDeleteOne {
+	builder := c.Delete().Where(catalogfile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CatalogFileDeleteOne{builder}
+}
+
+// Query returns a query builder for CatalogFile.
+func (c *CatalogFileClient) Query() *CatalogFileQuery {
+	return &CatalogFileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCatalogFile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CatalogFile entity by its id.
+func (c *CatalogFileClient) Get(ctx context.Context, id int64) (*CatalogFile, error) {
+	return c.Query().Where(catalogfile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CatalogFileClient) GetX(ctx context.Context, id int64) *CatalogFile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryRootFolder queries the root_folder edge of a CatalogFile.
+func (c *CatalogFileClient) QueryRootFolder(_m *CatalogFile) *RootFolderQuery {
+	query := (&RootFolderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(catalogfile.Table, catalogfile.FieldID, id),
+			sqlgraph.To(rootfolder.Table, rootfolder.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, catalogfile.RootFolderTable, catalogfile.RootFolderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTitleSlot queries the title_slot edge of a CatalogFile.
+func (c *CatalogFileClient) QueryTitleSlot(_m *CatalogFile) *TitleSlotQuery {
+	query := (&TitleSlotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(catalogfile.Table, catalogfile.FieldID, id),
+			sqlgraph.To(titleslot.Table, titleslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, catalogfile.TitleSlotTable, catalogfile.TitleSlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryLinks queries the links edge of a CatalogFile.
+func (c *CatalogFileClient) QueryLinks(_m *CatalogFile) *CatalogFileLinkQuery {
+	query := (&CatalogFileLinkClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(catalogfile.Table, catalogfile.FieldID, id),
+			sqlgraph.To(catalogfilelink.Table, catalogfilelink.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, true, catalogfile.LinksTable, catalogfile.LinksColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CatalogFileClient) Hooks() []Hook {
+	return c.hooks.CatalogFile
+}
+
+// Interceptors returns the client interceptors.
+func (c *CatalogFileClient) Interceptors() []Interceptor {
+	return c.inters.CatalogFile
+}
+
+func (c *CatalogFileClient) mutate(ctx context.Context, m *CatalogFileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CatalogFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CatalogFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CatalogFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CatalogFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CatalogFile mutation op: %q", m.Op())
+	}
+}
+
+// CatalogFileLinkClient is a client for the CatalogFileLink schema.
+type CatalogFileLinkClient struct {
+	config
+}
+
+// NewCatalogFileLinkClient returns a client for the CatalogFileLink from the given config.
+func NewCatalogFileLinkClient(c config) *CatalogFileLinkClient {
+	return &CatalogFileLinkClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `catalogfilelink.Hooks(f(g(h())))`.
+func (c *CatalogFileLinkClient) Use(hooks ...Hook) {
+	c.hooks.CatalogFileLink = append(c.hooks.CatalogFileLink, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `catalogfilelink.Intercept(f(g(h())))`.
+func (c *CatalogFileLinkClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CatalogFileLink = append(c.inters.CatalogFileLink, interceptors...)
+}
+
+// Create returns a builder for creating a CatalogFileLink entity.
+func (c *CatalogFileLinkClient) Create() *CatalogFileLinkCreate {
+	mutation := newCatalogFileLinkMutation(c.config, OpCreate)
+	return &CatalogFileLinkCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CatalogFileLink entities.
+func (c *CatalogFileLinkClient) CreateBulk(builders ...*CatalogFileLinkCreate) *CatalogFileLinkCreateBulk {
+	return &CatalogFileLinkCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CatalogFileLinkClient) MapCreateBulk(slice any, setFunc func(*CatalogFileLinkCreate, int)) *CatalogFileLinkCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CatalogFileLinkCreateBulk{err: fmt.Errorf("calling to CatalogFileLinkClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CatalogFileLinkCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CatalogFileLinkCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CatalogFileLink.
+func (c *CatalogFileLinkClient) Update() *CatalogFileLinkUpdate {
+	mutation := newCatalogFileLinkMutation(c.config, OpUpdate)
+	return &CatalogFileLinkUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CatalogFileLinkClient) UpdateOne(_m *CatalogFileLink) *CatalogFileLinkUpdateOne {
+	mutation := newCatalogFileLinkMutation(c.config, OpUpdateOne, withCatalogFileLink(_m))
+	return &CatalogFileLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CatalogFileLinkClient) UpdateOneID(id int64) *CatalogFileLinkUpdateOne {
+	mutation := newCatalogFileLinkMutation(c.config, OpUpdateOne, withCatalogFileLinkID(id))
+	return &CatalogFileLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CatalogFileLink.
+func (c *CatalogFileLinkClient) Delete() *CatalogFileLinkDelete {
+	mutation := newCatalogFileLinkMutation(c.config, OpDelete)
+	return &CatalogFileLinkDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CatalogFileLinkClient) DeleteOne(_m *CatalogFileLink) *CatalogFileLinkDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CatalogFileLinkClient) DeleteOneID(id int64) *CatalogFileLinkDeleteOne {
+	builder := c.Delete().Where(catalogfilelink.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CatalogFileLinkDeleteOne{builder}
+}
+
+// Query returns a query builder for CatalogFileLink.
+func (c *CatalogFileLinkClient) Query() *CatalogFileLinkQuery {
+	return &CatalogFileLinkQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCatalogFileLink},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CatalogFileLink entity by its id.
+func (c *CatalogFileLinkClient) Get(ctx context.Context, id int64) (*CatalogFileLink, error) {
+	return c.Query().Where(catalogfilelink.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CatalogFileLinkClient) GetX(ctx context.Context, id int64) *CatalogFileLink {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryFile queries the file edge of a CatalogFileLink.
+func (c *CatalogFileLinkClient) QueryFile(_m *CatalogFileLink) *CatalogFileQuery {
+	query := (&CatalogFileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(catalogfilelink.Table, catalogfilelink.FieldID, id),
+			sqlgraph.To(catalogfile.Table, catalogfile.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, catalogfilelink.FileTable, catalogfilelink.FileColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItemSlot queries the item_slot edge of a CatalogFileLink.
+func (c *CatalogFileLinkClient) QueryItemSlot(_m *CatalogFileLink) *ItemSlotQuery {
+	query := (&ItemSlotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(catalogfilelink.Table, catalogfilelink.FieldID, id),
+			sqlgraph.To(itemslot.Table, itemslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, catalogfilelink.ItemSlotTable, catalogfilelink.ItemSlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CatalogFileLinkClient) Hooks() []Hook {
+	return c.hooks.CatalogFileLink
+}
+
+// Interceptors returns the client interceptors.
+func (c *CatalogFileLinkClient) Interceptors() []Interceptor {
+	return c.inters.CatalogFileLink
+}
+
+func (c *CatalogFileLinkClient) mutate(ctx context.Context, m *CatalogFileLinkMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CatalogFileLinkCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CatalogFileLinkUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CatalogFileLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CatalogFileLinkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CatalogFileLink mutation op: %q", m.Op())
 	}
 }
 
@@ -10884,36 +11248,36 @@ func (c *WatcherNodeClient) mutate(ctx context.Context, m *WatcherNodeMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIKey, AltTitle, AuditEvent, Blocklist, Credential, CustomFormat,
-		CustomFormatCondition, DelayProfile, DelaySlot, Download, EgressProxy, Entity,
-		EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision,
-		GrabSlot, HealthIssue, IdentitySettings, Indexer, IndexerDiscoveredRelease,
-		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot,
-		Lease, LibraryGroup, LibraryGroupMember, LibraryScan, LoginChallenge,
-		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		Operation, PendingGrab, ProfileScore, QualityProfile, QualitySize,
-		ReleaseDecision, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, TVDownload, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User,
-		WatcherNode []ent.Hook
+		APIKey, AltTitle, AuditEvent, Blocklist, CatalogFile, CatalogFileLink,
+		Credential, CustomFormat, CustomFormatCondition, DelayProfile, DelaySlot,
+		Download, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
+		ExternalID, ExtraFile, GrabDecision, GrabSlot, HealthIssue, IdentitySettings,
+		Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
+		IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle, MediaFile,
+		Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
+		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, TVDownload,
+		TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret,
+		UnmappedFile, User, WatcherNode []ent.Hook
 	}
 	inters struct {
-		APIKey, AltTitle, AuditEvent, Blocklist, Credential, CustomFormat,
-		CustomFormatCondition, DelayProfile, DelaySlot, Download, EgressProxy, Entity,
-		EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision,
-		GrabSlot, HealthIssue, IdentitySettings, Indexer, IndexerDiscoveredRelease,
-		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot,
-		Lease, LibraryGroup, LibraryGroupMember, LibraryScan, LoginChallenge,
-		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		Operation, PendingGrab, ProfileScore, QualityProfile, QualitySize,
-		ReleaseDecision, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, TVDownload, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User,
-		WatcherNode []ent.Interceptor
+		APIKey, AltTitle, AuditEvent, Blocklist, CatalogFile, CatalogFileLink,
+		Credential, CustomFormat, CustomFormatCondition, DelayProfile, DelaySlot,
+		Download, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
+		ExternalID, ExtraFile, GrabDecision, GrabSlot, HealthIssue, IdentitySettings,
+		Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
+		IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle, MediaFile,
+		Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
+		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, TVDownload,
+		TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret,
+		UnmappedFile, User, WatcherNode []ent.Interceptor
 	}
 )
 

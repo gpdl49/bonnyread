@@ -9,6 +9,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
@@ -187,6 +189,40 @@ func init() {
 	blocklistDescCreatedAt := blocklistFields[9].Descriptor()
 	// blocklist.DefaultCreatedAt holds the default value on creation for the created_at field.
 	blocklist.DefaultCreatedAt = blocklistDescCreatedAt.Default.(func() time.Time)
+	catalogfileFields := schema.CatalogFile{}.Fields()
+	_ = catalogfileFields
+	// catalogfileDescCreatedAt is the schema descriptor for created_at field.
+	catalogfileDescCreatedAt := catalogfileFields[0].Descriptor()
+	// catalogfile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	catalogfile.DefaultCreatedAt = catalogfileDescCreatedAt.Default.(func() time.Time)
+	// catalogfileDescUpdatedAt is the schema descriptor for updated_at field.
+	catalogfileDescUpdatedAt := catalogfileFields[1].Descriptor()
+	// catalogfile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	catalogfile.DefaultUpdatedAt = catalogfileDescUpdatedAt.Default.(func() time.Time)
+	// catalogfile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	catalogfile.UpdateDefaultUpdatedAt = catalogfileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// catalogfileDescRootFolderID is the schema descriptor for root_folder_id field.
+	catalogfileDescRootFolderID := catalogfileFields[3].Descriptor()
+	// catalogfile.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
+	catalogfile.RootFolderIDValidator = catalogfileDescRootFolderID.Validators[0].(func(string) error)
+	// catalogfileDescPath is the schema descriptor for path field.
+	catalogfileDescPath := catalogfileFields[4].Descriptor()
+	// catalogfile.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	catalogfile.PathValidator = catalogfileDescPath.Validators[0].(func(string) error)
+	// catalogfileDescSizeBytes is the schema descriptor for size_bytes field.
+	catalogfileDescSizeBytes := catalogfileFields[6].Descriptor()
+	// catalogfile.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
+	catalogfile.SizeBytesValidator = catalogfileDescSizeBytes.Validators[0].(func(int64) error)
+	// catalogfileDescSha256 is the schema descriptor for sha256 field.
+	catalogfileDescSha256 := catalogfileFields[7].Descriptor()
+	// catalogfile.Sha256Validator is a validator for the "sha256" field. It is called by the builders before save.
+	catalogfile.Sha256Validator = catalogfileDescSha256.Validators[0].(func(string) error)
+	catalogfilelinkFields := schema.CatalogFileLink{}.Fields()
+	_ = catalogfilelinkFields
+	// catalogfilelinkDescCreatedAt is the schema descriptor for created_at field.
+	catalogfilelinkDescCreatedAt := catalogfilelinkFields[3].Descriptor()
+	// catalogfilelink.DefaultCreatedAt holds the default value on creation for the created_at field.
+	catalogfilelink.DefaultCreatedAt = catalogfilelinkDescCreatedAt.Default.(func() time.Time)
 	credentialFields := schema.Credential{}.Fields()
 	_ = credentialFields
 	// credentialDescSource is the schema descriptor for source field.
