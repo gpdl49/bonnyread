@@ -80,6 +80,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
@@ -212,6 +214,10 @@ type Client struct {
 	SolverClearance *SolverClearanceClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
+	// TVDownload is the client for interacting with the TVDownload builders.
+	TVDownload *TVDownloadClient
+	// TVSearch is the client for interacting with the TVSearch builders.
+	TVSearch *TVSearchClient
 	// Title is the client for interacting with the Title builders.
 	Title *TitleClient
 	// TitleSlot is the client for interacting with the TitleSlot builders.
@@ -299,6 +305,8 @@ func (c *Client) init() {
 	c.Solver = NewSolverClient(c.config)
 	c.SolverClearance = NewSolverClearanceClient(c.config)
 	c.Subject = NewSubjectClient(c.config)
+	c.TVDownload = NewTVDownloadClient(c.config)
+	c.TVSearch = NewTVSearchClient(c.config)
 	c.Title = NewTitleClient(c.config)
 	c.TitleSlot = NewTitleSlotClient(c.config)
 	c.TorrentClient = NewTorrentClientClient(c.config)
@@ -459,6 +467,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Solver:                   NewSolverClient(cfg),
 		SolverClearance:          NewSolverClearanceClient(cfg),
 		Subject:                  NewSubjectClient(cfg),
+		TVDownload:               NewTVDownloadClient(cfg),
+		TVSearch:                 NewTVSearchClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
 		TorrentClient:            NewTorrentClientClient(cfg),
@@ -546,6 +556,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Solver:                   NewSolverClient(cfg),
 		SolverClearance:          NewSolverClearanceClient(cfg),
 		Subject:                  NewSubjectClient(cfg),
+		TVDownload:               NewTVDownloadClient(cfg),
+		TVSearch:                 NewTVSearchClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
 		TorrentClient:            NewTorrentClientClient(cfg),
@@ -595,8 +607,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
 		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.WatcherNode,
+		c.Solver, c.SolverClearance, c.Subject, c.TVDownload, c.TVSearch, c.Title,
+		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile,
+		c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -618,8 +631,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
 		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.WatcherNode,
+		c.Solver, c.SolverClearance, c.Subject, c.TVDownload, c.TVSearch, c.Title,
+		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile,
+		c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -748,6 +762,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SolverClearance.mutate(ctx, m)
 	case *SubjectMutation:
 		return c.Subject.mutate(ctx, m)
+	case *TVDownloadMutation:
+		return c.TVDownload.mutate(ctx, m)
+	case *TVSearchMutation:
+		return c.TVSearch.mutate(ctx, m)
 	case *TitleMutation:
 		return c.Title.mutate(ctx, m)
 	case *TitleSlotMutation:
@@ -9389,6 +9407,320 @@ func (c *SubjectClient) mutate(ctx context.Context, m *SubjectMutation) (Value, 
 	}
 }
 
+// TVDownloadClient is a client for the TVDownload schema.
+type TVDownloadClient struct {
+	config
+}
+
+// NewTVDownloadClient returns a client for the TVDownload from the given config.
+func NewTVDownloadClient(c config) *TVDownloadClient {
+	return &TVDownloadClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `tvdownload.Hooks(f(g(h())))`.
+func (c *TVDownloadClient) Use(hooks ...Hook) {
+	c.hooks.TVDownload = append(c.hooks.TVDownload, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `tvdownload.Intercept(f(g(h())))`.
+func (c *TVDownloadClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TVDownload = append(c.inters.TVDownload, interceptors...)
+}
+
+// Create returns a builder for creating a TVDownload entity.
+func (c *TVDownloadClient) Create() *TVDownloadCreate {
+	mutation := newTVDownloadMutation(c.config, OpCreate)
+	return &TVDownloadCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TVDownload entities.
+func (c *TVDownloadClient) CreateBulk(builders ...*TVDownloadCreate) *TVDownloadCreateBulk {
+	return &TVDownloadCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TVDownloadClient) MapCreateBulk(slice any, setFunc func(*TVDownloadCreate, int)) *TVDownloadCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TVDownloadCreateBulk{err: fmt.Errorf("calling to TVDownloadClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TVDownloadCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TVDownloadCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TVDownload.
+func (c *TVDownloadClient) Update() *TVDownloadUpdate {
+	mutation := newTVDownloadMutation(c.config, OpUpdate)
+	return &TVDownloadUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TVDownloadClient) UpdateOne(_m *TVDownload) *TVDownloadUpdateOne {
+	mutation := newTVDownloadMutation(c.config, OpUpdateOne, withTVDownload(_m))
+	return &TVDownloadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TVDownloadClient) UpdateOneID(id string) *TVDownloadUpdateOne {
+	mutation := newTVDownloadMutation(c.config, OpUpdateOne, withTVDownloadID(id))
+	return &TVDownloadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TVDownload.
+func (c *TVDownloadClient) Delete() *TVDownloadDelete {
+	mutation := newTVDownloadMutation(c.config, OpDelete)
+	return &TVDownloadDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TVDownloadClient) DeleteOne(_m *TVDownload) *TVDownloadDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TVDownloadClient) DeleteOneID(id string) *TVDownloadDeleteOne {
+	builder := c.Delete().Where(tvdownload.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TVDownloadDeleteOne{builder}
+}
+
+// Query returns a query builder for TVDownload.
+func (c *TVDownloadClient) Query() *TVDownloadQuery {
+	return &TVDownloadQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTVDownload},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TVDownload entity by its id.
+func (c *TVDownloadClient) Get(ctx context.Context, id string) (*TVDownload, error) {
+	return c.Query().Where(tvdownload.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TVDownloadClient) GetX(ctx context.Context, id string) *TVDownload {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryItemSlot queries the item_slot edge of a TVDownload.
+func (c *TVDownloadClient) QueryItemSlot(_m *TVDownload) *ItemSlotQuery {
+	query := (&ItemSlotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvdownload.Table, tvdownload.FieldID, id),
+			sqlgraph.To(itemslot.Table, itemslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvdownload.ItemSlotTable, tvdownload.ItemSlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRootFolder queries the root_folder edge of a TVDownload.
+func (c *TVDownloadClient) QueryRootFolder(_m *TVDownload) *RootFolderQuery {
+	query := (&RootFolderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvdownload.Table, tvdownload.FieldID, id),
+			sqlgraph.To(rootfolder.Table, rootfolder.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvdownload.RootFolderTable, tvdownload.RootFolderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TVDownloadClient) Hooks() []Hook {
+	return c.hooks.TVDownload
+}
+
+// Interceptors returns the client interceptors.
+func (c *TVDownloadClient) Interceptors() []Interceptor {
+	return c.inters.TVDownload
+}
+
+func (c *TVDownloadClient) mutate(ctx context.Context, m *TVDownloadMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TVDownloadCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TVDownloadUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TVDownloadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TVDownloadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TVDownload mutation op: %q", m.Op())
+	}
+}
+
+// TVSearchClient is a client for the TVSearch schema.
+type TVSearchClient struct {
+	config
+}
+
+// NewTVSearchClient returns a client for the TVSearch from the given config.
+func NewTVSearchClient(c config) *TVSearchClient {
+	return &TVSearchClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `tvsearch.Hooks(f(g(h())))`.
+func (c *TVSearchClient) Use(hooks ...Hook) {
+	c.hooks.TVSearch = append(c.hooks.TVSearch, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `tvsearch.Intercept(f(g(h())))`.
+func (c *TVSearchClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TVSearch = append(c.inters.TVSearch, interceptors...)
+}
+
+// Create returns a builder for creating a TVSearch entity.
+func (c *TVSearchClient) Create() *TVSearchCreate {
+	mutation := newTVSearchMutation(c.config, OpCreate)
+	return &TVSearchCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TVSearch entities.
+func (c *TVSearchClient) CreateBulk(builders ...*TVSearchCreate) *TVSearchCreateBulk {
+	return &TVSearchCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TVSearchClient) MapCreateBulk(slice any, setFunc func(*TVSearchCreate, int)) *TVSearchCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TVSearchCreateBulk{err: fmt.Errorf("calling to TVSearchClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TVSearchCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TVSearchCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TVSearch.
+func (c *TVSearchClient) Update() *TVSearchUpdate {
+	mutation := newTVSearchMutation(c.config, OpUpdate)
+	return &TVSearchUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TVSearchClient) UpdateOne(_m *TVSearch) *TVSearchUpdateOne {
+	mutation := newTVSearchMutation(c.config, OpUpdateOne, withTVSearch(_m))
+	return &TVSearchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TVSearchClient) UpdateOneID(id string) *TVSearchUpdateOne {
+	mutation := newTVSearchMutation(c.config, OpUpdateOne, withTVSearchID(id))
+	return &TVSearchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TVSearch.
+func (c *TVSearchClient) Delete() *TVSearchDelete {
+	mutation := newTVSearchMutation(c.config, OpDelete)
+	return &TVSearchDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TVSearchClient) DeleteOne(_m *TVSearch) *TVSearchDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TVSearchClient) DeleteOneID(id string) *TVSearchDeleteOne {
+	builder := c.Delete().Where(tvsearch.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TVSearchDeleteOne{builder}
+}
+
+// Query returns a query builder for TVSearch.
+func (c *TVSearchClient) Query() *TVSearchQuery {
+	return &TVSearchQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTVSearch},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TVSearch entity by its id.
+func (c *TVSearchClient) Get(ctx context.Context, id string) (*TVSearch, error) {
+	return c.Query().Where(tvsearch.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TVSearchClient) GetX(ctx context.Context, id string) *TVSearch {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryItemSlot queries the item_slot edge of a TVSearch.
+func (c *TVSearchClient) QueryItemSlot(_m *TVSearch) *ItemSlotQuery {
+	query := (&ItemSlotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvsearch.Table, tvsearch.FieldID, id),
+			sqlgraph.To(itemslot.Table, itemslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvsearch.ItemSlotTable, tvsearch.ItemSlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TVSearchClient) Hooks() []Hook {
+	return c.hooks.TVSearch
+}
+
+// Interceptors returns the client interceptors.
+func (c *TVSearchClient) Interceptors() []Interceptor {
+	return c.inters.TVSearch
+}
+
+func (c *TVSearchClient) mutate(ctx context.Context, m *TVSearchMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TVSearchCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TVSearchUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TVSearchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TVSearchDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TVSearch mutation op: %q", m.Op())
+	}
+}
+
 // TitleClient is a client for the Title schema.
 type TitleClient struct {
 	config
@@ -10563,8 +10895,9 @@ type (
 		Operation, PendingGrab, ProfileScore, QualityProfile, QualitySize,
 		ReleaseDecision, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
 		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, UnmappedFile, User, WatcherNode []ent.Hook
+		SolverClearance, Subject, TVDownload, TVSearch, Title, TitleSlot,
+		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User,
+		WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, Credential, CustomFormat,
@@ -10578,8 +10911,9 @@ type (
 		Operation, PendingGrab, ProfileScore, QualityProfile, QualitySize,
 		ReleaseDecision, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
 		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, UnmappedFile, User, WatcherNode []ent.Interceptor
+		SolverClearance, Subject, TVDownload, TVSearch, Title, TitleSlot,
+		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User,
+		WatcherNode []ent.Interceptor
 	}
 )
 

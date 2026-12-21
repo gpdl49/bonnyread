@@ -80,6 +80,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
@@ -155,6 +157,8 @@ const (
 	TypeSolver                   = "Solver"
 	TypeSolverClearance          = "SolverClearance"
 	TypeSubject                  = "Subject"
+	TypeTVDownload               = "TVDownload"
+	TypeTVSearch                 = "TVSearch"
 	TypeTitle                    = "Title"
 	TypeTitleSlot                = "TitleSlot"
 	TypeTorrentClient            = "TorrentClient"
@@ -51540,6 +51544,2273 @@ func (m *SubjectMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *SubjectMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Subject edge %s", name)
+}
+
+// TVDownloadMutation represents an operation that mutates the TVDownload nodes in the graph.
+type TVDownloadMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *string
+	created_at             *time.Time
+	updated_at             *time.Time
+	active_item_slot_id    *int64
+	addactive_item_slot_id *int64
+	release_id             *string
+	indexer_id             *string
+	release_title          *string
+	release_size_bytes     *int64
+	addrelease_size_bytes  *int64
+	nzb_url                *string
+	phase                  *tvdownload.Phase
+	detail                 *string
+	add_intent             *bool
+	client_id              *string
+	held_client_id         *string
+	source_path            *string
+	library_path           *string
+	sha256                 *string
+	size_bytes             *int64
+	addsize_bytes          *int64
+	version                *int64
+	addversion             *int64
+	clearedFields          map[string]struct{}
+	item_slot              *int64
+	cleareditem_slot       bool
+	root_folder            *string
+	clearedroot_folder     bool
+	done                   bool
+	oldValue               func(context.Context) (*TVDownload, error)
+	predicates             []predicate.TVDownload
+}
+
+var _ ent.Mutation = (*TVDownloadMutation)(nil)
+
+// tvdownloadOption allows management of the mutation configuration using functional options.
+type tvdownloadOption func(*TVDownloadMutation)
+
+// newTVDownloadMutation creates new mutation for the TVDownload entity.
+func newTVDownloadMutation(c config, op Op, opts ...tvdownloadOption) *TVDownloadMutation {
+	m := &TVDownloadMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTVDownload,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTVDownloadID sets the ID field of the mutation.
+func withTVDownloadID(id string) tvdownloadOption {
+	return func(m *TVDownloadMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TVDownload
+		)
+		m.oldValue = func(ctx context.Context) (*TVDownload, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TVDownload.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTVDownload sets the old TVDownload of the mutation.
+func withTVDownload(node *TVDownload) tvdownloadOption {
+	return func(m *TVDownloadMutation) {
+		m.oldValue = func(context.Context) (*TVDownload, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TVDownloadMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TVDownloadMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TVDownload entities.
+func (m *TVDownloadMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TVDownloadMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TVDownloadMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TVDownload.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TVDownloadMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TVDownloadMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TVDownloadMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *TVDownloadMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *TVDownloadMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *TVDownloadMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetItemSlotID sets the "item_slot_id" field.
+func (m *TVDownloadMutation) SetItemSlotID(i int64) {
+	m.item_slot = &i
+}
+
+// ItemSlotID returns the value of the "item_slot_id" field in the mutation.
+func (m *TVDownloadMutation) ItemSlotID() (r int64, exists bool) {
+	v := m.item_slot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemSlotID returns the old "item_slot_id" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldItemSlotID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemSlotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemSlotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemSlotID: %w", err)
+	}
+	return oldValue.ItemSlotID, nil
+}
+
+// ResetItemSlotID resets all changes to the "item_slot_id" field.
+func (m *TVDownloadMutation) ResetItemSlotID() {
+	m.item_slot = nil
+}
+
+// SetActiveItemSlotID sets the "active_item_slot_id" field.
+func (m *TVDownloadMutation) SetActiveItemSlotID(i int64) {
+	m.active_item_slot_id = &i
+	m.addactive_item_slot_id = nil
+}
+
+// ActiveItemSlotID returns the value of the "active_item_slot_id" field in the mutation.
+func (m *TVDownloadMutation) ActiveItemSlotID() (r int64, exists bool) {
+	v := m.active_item_slot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActiveItemSlotID returns the old "active_item_slot_id" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldActiveItemSlotID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActiveItemSlotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActiveItemSlotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActiveItemSlotID: %w", err)
+	}
+	return oldValue.ActiveItemSlotID, nil
+}
+
+// AddActiveItemSlotID adds i to the "active_item_slot_id" field.
+func (m *TVDownloadMutation) AddActiveItemSlotID(i int64) {
+	if m.addactive_item_slot_id != nil {
+		*m.addactive_item_slot_id += i
+	} else {
+		m.addactive_item_slot_id = &i
+	}
+}
+
+// AddedActiveItemSlotID returns the value that was added to the "active_item_slot_id" field in this mutation.
+func (m *TVDownloadMutation) AddedActiveItemSlotID() (r int64, exists bool) {
+	v := m.addactive_item_slot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearActiveItemSlotID clears the value of the "active_item_slot_id" field.
+func (m *TVDownloadMutation) ClearActiveItemSlotID() {
+	m.active_item_slot_id = nil
+	m.addactive_item_slot_id = nil
+	m.clearedFields[tvdownload.FieldActiveItemSlotID] = struct{}{}
+}
+
+// ActiveItemSlotIDCleared returns if the "active_item_slot_id" field was cleared in this mutation.
+func (m *TVDownloadMutation) ActiveItemSlotIDCleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldActiveItemSlotID]
+	return ok
+}
+
+// ResetActiveItemSlotID resets all changes to the "active_item_slot_id" field.
+func (m *TVDownloadMutation) ResetActiveItemSlotID() {
+	m.active_item_slot_id = nil
+	m.addactive_item_slot_id = nil
+	delete(m.clearedFields, tvdownload.FieldActiveItemSlotID)
+}
+
+// SetReleaseID sets the "release_id" field.
+func (m *TVDownloadMutation) SetReleaseID(s string) {
+	m.release_id = &s
+}
+
+// ReleaseID returns the value of the "release_id" field in the mutation.
+func (m *TVDownloadMutation) ReleaseID() (r string, exists bool) {
+	v := m.release_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleaseID returns the old "release_id" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldReleaseID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleaseID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleaseID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleaseID: %w", err)
+	}
+	return oldValue.ReleaseID, nil
+}
+
+// ResetReleaseID resets all changes to the "release_id" field.
+func (m *TVDownloadMutation) ResetReleaseID() {
+	m.release_id = nil
+}
+
+// SetIndexerID sets the "indexer_id" field.
+func (m *TVDownloadMutation) SetIndexerID(s string) {
+	m.indexer_id = &s
+}
+
+// IndexerID returns the value of the "indexer_id" field in the mutation.
+func (m *TVDownloadMutation) IndexerID() (r string, exists bool) {
+	v := m.indexer_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIndexerID returns the old "indexer_id" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldIndexerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIndexerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIndexerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIndexerID: %w", err)
+	}
+	return oldValue.IndexerID, nil
+}
+
+// ResetIndexerID resets all changes to the "indexer_id" field.
+func (m *TVDownloadMutation) ResetIndexerID() {
+	m.indexer_id = nil
+}
+
+// SetReleaseTitle sets the "release_title" field.
+func (m *TVDownloadMutation) SetReleaseTitle(s string) {
+	m.release_title = &s
+}
+
+// ReleaseTitle returns the value of the "release_title" field in the mutation.
+func (m *TVDownloadMutation) ReleaseTitle() (r string, exists bool) {
+	v := m.release_title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleaseTitle returns the old "release_title" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldReleaseTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleaseTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleaseTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleaseTitle: %w", err)
+	}
+	return oldValue.ReleaseTitle, nil
+}
+
+// ResetReleaseTitle resets all changes to the "release_title" field.
+func (m *TVDownloadMutation) ResetReleaseTitle() {
+	m.release_title = nil
+}
+
+// SetReleaseSizeBytes sets the "release_size_bytes" field.
+func (m *TVDownloadMutation) SetReleaseSizeBytes(i int64) {
+	m.release_size_bytes = &i
+	m.addrelease_size_bytes = nil
+}
+
+// ReleaseSizeBytes returns the value of the "release_size_bytes" field in the mutation.
+func (m *TVDownloadMutation) ReleaseSizeBytes() (r int64, exists bool) {
+	v := m.release_size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleaseSizeBytes returns the old "release_size_bytes" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldReleaseSizeBytes(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleaseSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleaseSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleaseSizeBytes: %w", err)
+	}
+	return oldValue.ReleaseSizeBytes, nil
+}
+
+// AddReleaseSizeBytes adds i to the "release_size_bytes" field.
+func (m *TVDownloadMutation) AddReleaseSizeBytes(i int64) {
+	if m.addrelease_size_bytes != nil {
+		*m.addrelease_size_bytes += i
+	} else {
+		m.addrelease_size_bytes = &i
+	}
+}
+
+// AddedReleaseSizeBytes returns the value that was added to the "release_size_bytes" field in this mutation.
+func (m *TVDownloadMutation) AddedReleaseSizeBytes() (r int64, exists bool) {
+	v := m.addrelease_size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearReleaseSizeBytes clears the value of the "release_size_bytes" field.
+func (m *TVDownloadMutation) ClearReleaseSizeBytes() {
+	m.release_size_bytes = nil
+	m.addrelease_size_bytes = nil
+	m.clearedFields[tvdownload.FieldReleaseSizeBytes] = struct{}{}
+}
+
+// ReleaseSizeBytesCleared returns if the "release_size_bytes" field was cleared in this mutation.
+func (m *TVDownloadMutation) ReleaseSizeBytesCleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldReleaseSizeBytes]
+	return ok
+}
+
+// ResetReleaseSizeBytes resets all changes to the "release_size_bytes" field.
+func (m *TVDownloadMutation) ResetReleaseSizeBytes() {
+	m.release_size_bytes = nil
+	m.addrelease_size_bytes = nil
+	delete(m.clearedFields, tvdownload.FieldReleaseSizeBytes)
+}
+
+// SetNzbURL sets the "nzb_url" field.
+func (m *TVDownloadMutation) SetNzbURL(s string) {
+	m.nzb_url = &s
+}
+
+// NzbURL returns the value of the "nzb_url" field in the mutation.
+func (m *TVDownloadMutation) NzbURL() (r string, exists bool) {
+	v := m.nzb_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNzbURL returns the old "nzb_url" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldNzbURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNzbURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNzbURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNzbURL: %w", err)
+	}
+	return oldValue.NzbURL, nil
+}
+
+// ResetNzbURL resets all changes to the "nzb_url" field.
+func (m *TVDownloadMutation) ResetNzbURL() {
+	m.nzb_url = nil
+}
+
+// SetPhase sets the "phase" field.
+func (m *TVDownloadMutation) SetPhase(t tvdownload.Phase) {
+	m.phase = &t
+}
+
+// Phase returns the value of the "phase" field in the mutation.
+func (m *TVDownloadMutation) Phase() (r tvdownload.Phase, exists bool) {
+	v := m.phase
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPhase returns the old "phase" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldPhase(ctx context.Context) (v tvdownload.Phase, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPhase is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPhase requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPhase: %w", err)
+	}
+	return oldValue.Phase, nil
+}
+
+// ResetPhase resets all changes to the "phase" field.
+func (m *TVDownloadMutation) ResetPhase() {
+	m.phase = nil
+}
+
+// SetDetail sets the "detail" field.
+func (m *TVDownloadMutation) SetDetail(s string) {
+	m.detail = &s
+}
+
+// Detail returns the value of the "detail" field in the mutation.
+func (m *TVDownloadMutation) Detail() (r string, exists bool) {
+	v := m.detail
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDetail returns the old "detail" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldDetail(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDetail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDetail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDetail: %w", err)
+	}
+	return oldValue.Detail, nil
+}
+
+// ResetDetail resets all changes to the "detail" field.
+func (m *TVDownloadMutation) ResetDetail() {
+	m.detail = nil
+}
+
+// SetAddIntent sets the "add_intent" field.
+func (m *TVDownloadMutation) SetAddIntent(b bool) {
+	m.add_intent = &b
+}
+
+// AddIntent returns the value of the "add_intent" field in the mutation.
+func (m *TVDownloadMutation) AddIntent() (r bool, exists bool) {
+	v := m.add_intent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAddIntent returns the old "add_intent" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldAddIntent(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAddIntent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAddIntent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAddIntent: %w", err)
+	}
+	return oldValue.AddIntent, nil
+}
+
+// ResetAddIntent resets all changes to the "add_intent" field.
+func (m *TVDownloadMutation) ResetAddIntent() {
+	m.add_intent = nil
+}
+
+// SetClientID sets the "client_id" field.
+func (m *TVDownloadMutation) SetClientID(s string) {
+	m.client_id = &s
+}
+
+// ClientID returns the value of the "client_id" field in the mutation.
+func (m *TVDownloadMutation) ClientID() (r string, exists bool) {
+	v := m.client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientID returns the old "client_id" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientID: %w", err)
+	}
+	return oldValue.ClientID, nil
+}
+
+// ClearClientID clears the value of the "client_id" field.
+func (m *TVDownloadMutation) ClearClientID() {
+	m.client_id = nil
+	m.clearedFields[tvdownload.FieldClientID] = struct{}{}
+}
+
+// ClientIDCleared returns if the "client_id" field was cleared in this mutation.
+func (m *TVDownloadMutation) ClientIDCleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldClientID]
+	return ok
+}
+
+// ResetClientID resets all changes to the "client_id" field.
+func (m *TVDownloadMutation) ResetClientID() {
+	m.client_id = nil
+	delete(m.clearedFields, tvdownload.FieldClientID)
+}
+
+// SetHeldClientID sets the "held_client_id" field.
+func (m *TVDownloadMutation) SetHeldClientID(s string) {
+	m.held_client_id = &s
+}
+
+// HeldClientID returns the value of the "held_client_id" field in the mutation.
+func (m *TVDownloadMutation) HeldClientID() (r string, exists bool) {
+	v := m.held_client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHeldClientID returns the old "held_client_id" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldHeldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHeldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHeldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHeldClientID: %w", err)
+	}
+	return oldValue.HeldClientID, nil
+}
+
+// ClearHeldClientID clears the value of the "held_client_id" field.
+func (m *TVDownloadMutation) ClearHeldClientID() {
+	m.held_client_id = nil
+	m.clearedFields[tvdownload.FieldHeldClientID] = struct{}{}
+}
+
+// HeldClientIDCleared returns if the "held_client_id" field was cleared in this mutation.
+func (m *TVDownloadMutation) HeldClientIDCleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldHeldClientID]
+	return ok
+}
+
+// ResetHeldClientID resets all changes to the "held_client_id" field.
+func (m *TVDownloadMutation) ResetHeldClientID() {
+	m.held_client_id = nil
+	delete(m.clearedFields, tvdownload.FieldHeldClientID)
+}
+
+// SetRootFolderID sets the "root_folder_id" field.
+func (m *TVDownloadMutation) SetRootFolderID(s string) {
+	m.root_folder = &s
+}
+
+// RootFolderID returns the value of the "root_folder_id" field in the mutation.
+func (m *TVDownloadMutation) RootFolderID() (r string, exists bool) {
+	v := m.root_folder
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootFolderID returns the old "root_folder_id" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldRootFolderID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootFolderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootFolderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootFolderID: %w", err)
+	}
+	return oldValue.RootFolderID, nil
+}
+
+// ClearRootFolderID clears the value of the "root_folder_id" field.
+func (m *TVDownloadMutation) ClearRootFolderID() {
+	m.root_folder = nil
+	m.clearedFields[tvdownload.FieldRootFolderID] = struct{}{}
+}
+
+// RootFolderIDCleared returns if the "root_folder_id" field was cleared in this mutation.
+func (m *TVDownloadMutation) RootFolderIDCleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldRootFolderID]
+	return ok
+}
+
+// ResetRootFolderID resets all changes to the "root_folder_id" field.
+func (m *TVDownloadMutation) ResetRootFolderID() {
+	m.root_folder = nil
+	delete(m.clearedFields, tvdownload.FieldRootFolderID)
+}
+
+// SetSourcePath sets the "source_path" field.
+func (m *TVDownloadMutation) SetSourcePath(s string) {
+	m.source_path = &s
+}
+
+// SourcePath returns the value of the "source_path" field in the mutation.
+func (m *TVDownloadMutation) SourcePath() (r string, exists bool) {
+	v := m.source_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourcePath returns the old "source_path" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldSourcePath(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourcePath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourcePath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourcePath: %w", err)
+	}
+	return oldValue.SourcePath, nil
+}
+
+// ClearSourcePath clears the value of the "source_path" field.
+func (m *TVDownloadMutation) ClearSourcePath() {
+	m.source_path = nil
+	m.clearedFields[tvdownload.FieldSourcePath] = struct{}{}
+}
+
+// SourcePathCleared returns if the "source_path" field was cleared in this mutation.
+func (m *TVDownloadMutation) SourcePathCleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldSourcePath]
+	return ok
+}
+
+// ResetSourcePath resets all changes to the "source_path" field.
+func (m *TVDownloadMutation) ResetSourcePath() {
+	m.source_path = nil
+	delete(m.clearedFields, tvdownload.FieldSourcePath)
+}
+
+// SetLibraryPath sets the "library_path" field.
+func (m *TVDownloadMutation) SetLibraryPath(s string) {
+	m.library_path = &s
+}
+
+// LibraryPath returns the value of the "library_path" field in the mutation.
+func (m *TVDownloadMutation) LibraryPath() (r string, exists bool) {
+	v := m.library_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLibraryPath returns the old "library_path" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldLibraryPath(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLibraryPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLibraryPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLibraryPath: %w", err)
+	}
+	return oldValue.LibraryPath, nil
+}
+
+// ClearLibraryPath clears the value of the "library_path" field.
+func (m *TVDownloadMutation) ClearLibraryPath() {
+	m.library_path = nil
+	m.clearedFields[tvdownload.FieldLibraryPath] = struct{}{}
+}
+
+// LibraryPathCleared returns if the "library_path" field was cleared in this mutation.
+func (m *TVDownloadMutation) LibraryPathCleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldLibraryPath]
+	return ok
+}
+
+// ResetLibraryPath resets all changes to the "library_path" field.
+func (m *TVDownloadMutation) ResetLibraryPath() {
+	m.library_path = nil
+	delete(m.clearedFields, tvdownload.FieldLibraryPath)
+}
+
+// SetSha256 sets the "sha256" field.
+func (m *TVDownloadMutation) SetSha256(s string) {
+	m.sha256 = &s
+}
+
+// Sha256 returns the value of the "sha256" field in the mutation.
+func (m *TVDownloadMutation) Sha256() (r string, exists bool) {
+	v := m.sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSha256 returns the old "sha256" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldSha256(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSha256: %w", err)
+	}
+	return oldValue.Sha256, nil
+}
+
+// ClearSha256 clears the value of the "sha256" field.
+func (m *TVDownloadMutation) ClearSha256() {
+	m.sha256 = nil
+	m.clearedFields[tvdownload.FieldSha256] = struct{}{}
+}
+
+// Sha256Cleared returns if the "sha256" field was cleared in this mutation.
+func (m *TVDownloadMutation) Sha256Cleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldSha256]
+	return ok
+}
+
+// ResetSha256 resets all changes to the "sha256" field.
+func (m *TVDownloadMutation) ResetSha256() {
+	m.sha256 = nil
+	delete(m.clearedFields, tvdownload.FieldSha256)
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (m *TVDownloadMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *TVDownloadMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldSizeBytes(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *TVDownloadMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *TVDownloadMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSizeBytes clears the value of the "size_bytes" field.
+func (m *TVDownloadMutation) ClearSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+	m.clearedFields[tvdownload.FieldSizeBytes] = struct{}{}
+}
+
+// SizeBytesCleared returns if the "size_bytes" field was cleared in this mutation.
+func (m *TVDownloadMutation) SizeBytesCleared() bool {
+	_, ok := m.clearedFields[tvdownload.FieldSizeBytes]
+	return ok
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *TVDownloadMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+	delete(m.clearedFields, tvdownload.FieldSizeBytes)
+}
+
+// SetVersion sets the "version" field.
+func (m *TVDownloadMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *TVDownloadMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the TVDownload entity.
+// If the TVDownload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVDownloadMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *TVDownloadMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *TVDownloadMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *TVDownloadMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// ClearItemSlot clears the "item_slot" edge to the ItemSlot entity.
+func (m *TVDownloadMutation) ClearItemSlot() {
+	m.cleareditem_slot = true
+	m.clearedFields[tvdownload.FieldItemSlotID] = struct{}{}
+}
+
+// ItemSlotCleared reports if the "item_slot" edge to the ItemSlot entity was cleared.
+func (m *TVDownloadMutation) ItemSlotCleared() bool {
+	return m.cleareditem_slot
+}
+
+// ItemSlotIDs returns the "item_slot" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemSlotID instead. It exists only for internal usage by the builders.
+func (m *TVDownloadMutation) ItemSlotIDs() (ids []int64) {
+	if id := m.item_slot; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItemSlot resets all changes to the "item_slot" edge.
+func (m *TVDownloadMutation) ResetItemSlot() {
+	m.item_slot = nil
+	m.cleareditem_slot = false
+}
+
+// ClearRootFolder clears the "root_folder" edge to the RootFolder entity.
+func (m *TVDownloadMutation) ClearRootFolder() {
+	m.clearedroot_folder = true
+	m.clearedFields[tvdownload.FieldRootFolderID] = struct{}{}
+}
+
+// RootFolderCleared reports if the "root_folder" edge to the RootFolder entity was cleared.
+func (m *TVDownloadMutation) RootFolderCleared() bool {
+	return m.RootFolderIDCleared() || m.clearedroot_folder
+}
+
+// RootFolderIDs returns the "root_folder" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// RootFolderID instead. It exists only for internal usage by the builders.
+func (m *TVDownloadMutation) RootFolderIDs() (ids []string) {
+	if id := m.root_folder; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRootFolder resets all changes to the "root_folder" edge.
+func (m *TVDownloadMutation) ResetRootFolder() {
+	m.root_folder = nil
+	m.clearedroot_folder = false
+}
+
+// Where appends a list predicates to the TVDownloadMutation builder.
+func (m *TVDownloadMutation) Where(ps ...predicate.TVDownload) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TVDownloadMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TVDownloadMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TVDownload, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TVDownloadMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TVDownloadMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TVDownload).
+func (m *TVDownloadMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TVDownloadMutation) Fields() []string {
+	fields := make([]string, 0, 20)
+	if m.created_at != nil {
+		fields = append(fields, tvdownload.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, tvdownload.FieldUpdatedAt)
+	}
+	if m.item_slot != nil {
+		fields = append(fields, tvdownload.FieldItemSlotID)
+	}
+	if m.active_item_slot_id != nil {
+		fields = append(fields, tvdownload.FieldActiveItemSlotID)
+	}
+	if m.release_id != nil {
+		fields = append(fields, tvdownload.FieldReleaseID)
+	}
+	if m.indexer_id != nil {
+		fields = append(fields, tvdownload.FieldIndexerID)
+	}
+	if m.release_title != nil {
+		fields = append(fields, tvdownload.FieldReleaseTitle)
+	}
+	if m.release_size_bytes != nil {
+		fields = append(fields, tvdownload.FieldReleaseSizeBytes)
+	}
+	if m.nzb_url != nil {
+		fields = append(fields, tvdownload.FieldNzbURL)
+	}
+	if m.phase != nil {
+		fields = append(fields, tvdownload.FieldPhase)
+	}
+	if m.detail != nil {
+		fields = append(fields, tvdownload.FieldDetail)
+	}
+	if m.add_intent != nil {
+		fields = append(fields, tvdownload.FieldAddIntent)
+	}
+	if m.client_id != nil {
+		fields = append(fields, tvdownload.FieldClientID)
+	}
+	if m.held_client_id != nil {
+		fields = append(fields, tvdownload.FieldHeldClientID)
+	}
+	if m.root_folder != nil {
+		fields = append(fields, tvdownload.FieldRootFolderID)
+	}
+	if m.source_path != nil {
+		fields = append(fields, tvdownload.FieldSourcePath)
+	}
+	if m.library_path != nil {
+		fields = append(fields, tvdownload.FieldLibraryPath)
+	}
+	if m.sha256 != nil {
+		fields = append(fields, tvdownload.FieldSha256)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, tvdownload.FieldSizeBytes)
+	}
+	if m.version != nil {
+		fields = append(fields, tvdownload.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TVDownloadMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case tvdownload.FieldCreatedAt:
+		return m.CreatedAt()
+	case tvdownload.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case tvdownload.FieldItemSlotID:
+		return m.ItemSlotID()
+	case tvdownload.FieldActiveItemSlotID:
+		return m.ActiveItemSlotID()
+	case tvdownload.FieldReleaseID:
+		return m.ReleaseID()
+	case tvdownload.FieldIndexerID:
+		return m.IndexerID()
+	case tvdownload.FieldReleaseTitle:
+		return m.ReleaseTitle()
+	case tvdownload.FieldReleaseSizeBytes:
+		return m.ReleaseSizeBytes()
+	case tvdownload.FieldNzbURL:
+		return m.NzbURL()
+	case tvdownload.FieldPhase:
+		return m.Phase()
+	case tvdownload.FieldDetail:
+		return m.Detail()
+	case tvdownload.FieldAddIntent:
+		return m.AddIntent()
+	case tvdownload.FieldClientID:
+		return m.ClientID()
+	case tvdownload.FieldHeldClientID:
+		return m.HeldClientID()
+	case tvdownload.FieldRootFolderID:
+		return m.RootFolderID()
+	case tvdownload.FieldSourcePath:
+		return m.SourcePath()
+	case tvdownload.FieldLibraryPath:
+		return m.LibraryPath()
+	case tvdownload.FieldSha256:
+		return m.Sha256()
+	case tvdownload.FieldSizeBytes:
+		return m.SizeBytes()
+	case tvdownload.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TVDownloadMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case tvdownload.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case tvdownload.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case tvdownload.FieldItemSlotID:
+		return m.OldItemSlotID(ctx)
+	case tvdownload.FieldActiveItemSlotID:
+		return m.OldActiveItemSlotID(ctx)
+	case tvdownload.FieldReleaseID:
+		return m.OldReleaseID(ctx)
+	case tvdownload.FieldIndexerID:
+		return m.OldIndexerID(ctx)
+	case tvdownload.FieldReleaseTitle:
+		return m.OldReleaseTitle(ctx)
+	case tvdownload.FieldReleaseSizeBytes:
+		return m.OldReleaseSizeBytes(ctx)
+	case tvdownload.FieldNzbURL:
+		return m.OldNzbURL(ctx)
+	case tvdownload.FieldPhase:
+		return m.OldPhase(ctx)
+	case tvdownload.FieldDetail:
+		return m.OldDetail(ctx)
+	case tvdownload.FieldAddIntent:
+		return m.OldAddIntent(ctx)
+	case tvdownload.FieldClientID:
+		return m.OldClientID(ctx)
+	case tvdownload.FieldHeldClientID:
+		return m.OldHeldClientID(ctx)
+	case tvdownload.FieldRootFolderID:
+		return m.OldRootFolderID(ctx)
+	case tvdownload.FieldSourcePath:
+		return m.OldSourcePath(ctx)
+	case tvdownload.FieldLibraryPath:
+		return m.OldLibraryPath(ctx)
+	case tvdownload.FieldSha256:
+		return m.OldSha256(ctx)
+	case tvdownload.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
+	case tvdownload.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown TVDownload field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TVDownloadMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case tvdownload.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case tvdownload.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case tvdownload.FieldItemSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemSlotID(v)
+		return nil
+	case tvdownload.FieldActiveItemSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActiveItemSlotID(v)
+		return nil
+	case tvdownload.FieldReleaseID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleaseID(v)
+		return nil
+	case tvdownload.FieldIndexerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIndexerID(v)
+		return nil
+	case tvdownload.FieldReleaseTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleaseTitle(v)
+		return nil
+	case tvdownload.FieldReleaseSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleaseSizeBytes(v)
+		return nil
+	case tvdownload.FieldNzbURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNzbURL(v)
+		return nil
+	case tvdownload.FieldPhase:
+		v, ok := value.(tvdownload.Phase)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPhase(v)
+		return nil
+	case tvdownload.FieldDetail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDetail(v)
+		return nil
+	case tvdownload.FieldAddIntent:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAddIntent(v)
+		return nil
+	case tvdownload.FieldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientID(v)
+		return nil
+	case tvdownload.FieldHeldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHeldClientID(v)
+		return nil
+	case tvdownload.FieldRootFolderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootFolderID(v)
+		return nil
+	case tvdownload.FieldSourcePath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourcePath(v)
+		return nil
+	case tvdownload.FieldLibraryPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLibraryPath(v)
+		return nil
+	case tvdownload.FieldSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSha256(v)
+		return nil
+	case tvdownload.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
+	case tvdownload.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TVDownload field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TVDownloadMutation) AddedFields() []string {
+	var fields []string
+	if m.addactive_item_slot_id != nil {
+		fields = append(fields, tvdownload.FieldActiveItemSlotID)
+	}
+	if m.addrelease_size_bytes != nil {
+		fields = append(fields, tvdownload.FieldReleaseSizeBytes)
+	}
+	if m.addsize_bytes != nil {
+		fields = append(fields, tvdownload.FieldSizeBytes)
+	}
+	if m.addversion != nil {
+		fields = append(fields, tvdownload.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TVDownloadMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case tvdownload.FieldActiveItemSlotID:
+		return m.AddedActiveItemSlotID()
+	case tvdownload.FieldReleaseSizeBytes:
+		return m.AddedReleaseSizeBytes()
+	case tvdownload.FieldSizeBytes:
+		return m.AddedSizeBytes()
+	case tvdownload.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TVDownloadMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case tvdownload.FieldActiveItemSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddActiveItemSlotID(v)
+		return nil
+	case tvdownload.FieldReleaseSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddReleaseSizeBytes(v)
+		return nil
+	case tvdownload.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
+	case tvdownload.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TVDownload numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TVDownloadMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(tvdownload.FieldActiveItemSlotID) {
+		fields = append(fields, tvdownload.FieldActiveItemSlotID)
+	}
+	if m.FieldCleared(tvdownload.FieldReleaseSizeBytes) {
+		fields = append(fields, tvdownload.FieldReleaseSizeBytes)
+	}
+	if m.FieldCleared(tvdownload.FieldClientID) {
+		fields = append(fields, tvdownload.FieldClientID)
+	}
+	if m.FieldCleared(tvdownload.FieldHeldClientID) {
+		fields = append(fields, tvdownload.FieldHeldClientID)
+	}
+	if m.FieldCleared(tvdownload.FieldRootFolderID) {
+		fields = append(fields, tvdownload.FieldRootFolderID)
+	}
+	if m.FieldCleared(tvdownload.FieldSourcePath) {
+		fields = append(fields, tvdownload.FieldSourcePath)
+	}
+	if m.FieldCleared(tvdownload.FieldLibraryPath) {
+		fields = append(fields, tvdownload.FieldLibraryPath)
+	}
+	if m.FieldCleared(tvdownload.FieldSha256) {
+		fields = append(fields, tvdownload.FieldSha256)
+	}
+	if m.FieldCleared(tvdownload.FieldSizeBytes) {
+		fields = append(fields, tvdownload.FieldSizeBytes)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TVDownloadMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TVDownloadMutation) ClearField(name string) error {
+	switch name {
+	case tvdownload.FieldActiveItemSlotID:
+		m.ClearActiveItemSlotID()
+		return nil
+	case tvdownload.FieldReleaseSizeBytes:
+		m.ClearReleaseSizeBytes()
+		return nil
+	case tvdownload.FieldClientID:
+		m.ClearClientID()
+		return nil
+	case tvdownload.FieldHeldClientID:
+		m.ClearHeldClientID()
+		return nil
+	case tvdownload.FieldRootFolderID:
+		m.ClearRootFolderID()
+		return nil
+	case tvdownload.FieldSourcePath:
+		m.ClearSourcePath()
+		return nil
+	case tvdownload.FieldLibraryPath:
+		m.ClearLibraryPath()
+		return nil
+	case tvdownload.FieldSha256:
+		m.ClearSha256()
+		return nil
+	case tvdownload.FieldSizeBytes:
+		m.ClearSizeBytes()
+		return nil
+	}
+	return fmt.Errorf("unknown TVDownload nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TVDownloadMutation) ResetField(name string) error {
+	switch name {
+	case tvdownload.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case tvdownload.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case tvdownload.FieldItemSlotID:
+		m.ResetItemSlotID()
+		return nil
+	case tvdownload.FieldActiveItemSlotID:
+		m.ResetActiveItemSlotID()
+		return nil
+	case tvdownload.FieldReleaseID:
+		m.ResetReleaseID()
+		return nil
+	case tvdownload.FieldIndexerID:
+		m.ResetIndexerID()
+		return nil
+	case tvdownload.FieldReleaseTitle:
+		m.ResetReleaseTitle()
+		return nil
+	case tvdownload.FieldReleaseSizeBytes:
+		m.ResetReleaseSizeBytes()
+		return nil
+	case tvdownload.FieldNzbURL:
+		m.ResetNzbURL()
+		return nil
+	case tvdownload.FieldPhase:
+		m.ResetPhase()
+		return nil
+	case tvdownload.FieldDetail:
+		m.ResetDetail()
+		return nil
+	case tvdownload.FieldAddIntent:
+		m.ResetAddIntent()
+		return nil
+	case tvdownload.FieldClientID:
+		m.ResetClientID()
+		return nil
+	case tvdownload.FieldHeldClientID:
+		m.ResetHeldClientID()
+		return nil
+	case tvdownload.FieldRootFolderID:
+		m.ResetRootFolderID()
+		return nil
+	case tvdownload.FieldSourcePath:
+		m.ResetSourcePath()
+		return nil
+	case tvdownload.FieldLibraryPath:
+		m.ResetLibraryPath()
+		return nil
+	case tvdownload.FieldSha256:
+		m.ResetSha256()
+		return nil
+	case tvdownload.FieldSizeBytes:
+		m.ResetSizeBytes()
+		return nil
+	case tvdownload.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown TVDownload field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TVDownloadMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.item_slot != nil {
+		edges = append(edges, tvdownload.EdgeItemSlot)
+	}
+	if m.root_folder != nil {
+		edges = append(edges, tvdownload.EdgeRootFolder)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TVDownloadMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case tvdownload.EdgeItemSlot:
+		if id := m.item_slot; id != nil {
+			return []ent.Value{*id}
+		}
+	case tvdownload.EdgeRootFolder:
+		if id := m.root_folder; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TVDownloadMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TVDownloadMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TVDownloadMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleareditem_slot {
+		edges = append(edges, tvdownload.EdgeItemSlot)
+	}
+	if m.clearedroot_folder {
+		edges = append(edges, tvdownload.EdgeRootFolder)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TVDownloadMutation) EdgeCleared(name string) bool {
+	switch name {
+	case tvdownload.EdgeItemSlot:
+		return m.cleareditem_slot
+	case tvdownload.EdgeRootFolder:
+		return m.clearedroot_folder
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TVDownloadMutation) ClearEdge(name string) error {
+	switch name {
+	case tvdownload.EdgeItemSlot:
+		m.ClearItemSlot()
+		return nil
+	case tvdownload.EdgeRootFolder:
+		m.ClearRootFolder()
+		return nil
+	}
+	return fmt.Errorf("unknown TVDownload unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TVDownloadMutation) ResetEdge(name string) error {
+	switch name {
+	case tvdownload.EdgeItemSlot:
+		m.ResetItemSlot()
+		return nil
+	case tvdownload.EdgeRootFolder:
+		m.ResetRootFolder()
+		return nil
+	}
+	return fmt.Errorf("unknown TVDownload edge %s", name)
+}
+
+// TVSearchMutation represents an operation that mutates the TVSearch nodes in the graph.
+type TVSearchMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *string
+	state            *tvsearch.State
+	created_at       *time.Time
+	clearedFields    map[string]struct{}
+	item_slot        *int64
+	cleareditem_slot bool
+	done             bool
+	oldValue         func(context.Context) (*TVSearch, error)
+	predicates       []predicate.TVSearch
+}
+
+var _ ent.Mutation = (*TVSearchMutation)(nil)
+
+// tvsearchOption allows management of the mutation configuration using functional options.
+type tvsearchOption func(*TVSearchMutation)
+
+// newTVSearchMutation creates new mutation for the TVSearch entity.
+func newTVSearchMutation(c config, op Op, opts ...tvsearchOption) *TVSearchMutation {
+	m := &TVSearchMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTVSearch,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTVSearchID sets the ID field of the mutation.
+func withTVSearchID(id string) tvsearchOption {
+	return func(m *TVSearchMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TVSearch
+		)
+		m.oldValue = func(ctx context.Context) (*TVSearch, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TVSearch.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTVSearch sets the old TVSearch of the mutation.
+func withTVSearch(node *TVSearch) tvsearchOption {
+	return func(m *TVSearchMutation) {
+		m.oldValue = func(context.Context) (*TVSearch, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TVSearchMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TVSearchMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TVSearch entities.
+func (m *TVSearchMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TVSearchMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TVSearchMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TVSearch.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetItemSlotID sets the "item_slot_id" field.
+func (m *TVSearchMutation) SetItemSlotID(i int64) {
+	m.item_slot = &i
+}
+
+// ItemSlotID returns the value of the "item_slot_id" field in the mutation.
+func (m *TVSearchMutation) ItemSlotID() (r int64, exists bool) {
+	v := m.item_slot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemSlotID returns the old "item_slot_id" field's value of the TVSearch entity.
+// If the TVSearch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVSearchMutation) OldItemSlotID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemSlotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemSlotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemSlotID: %w", err)
+	}
+	return oldValue.ItemSlotID, nil
+}
+
+// ResetItemSlotID resets all changes to the "item_slot_id" field.
+func (m *TVSearchMutation) ResetItemSlotID() {
+	m.item_slot = nil
+}
+
+// SetState sets the "state" field.
+func (m *TVSearchMutation) SetState(t tvsearch.State) {
+	m.state = &t
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *TVSearchMutation) State() (r tvsearch.State, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the TVSearch entity.
+// If the TVSearch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVSearchMutation) OldState(ctx context.Context) (v tvsearch.State, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *TVSearchMutation) ResetState() {
+	m.state = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TVSearchMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TVSearchMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the TVSearch entity.
+// If the TVSearch object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVSearchMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TVSearchMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearItemSlot clears the "item_slot" edge to the ItemSlot entity.
+func (m *TVSearchMutation) ClearItemSlot() {
+	m.cleareditem_slot = true
+	m.clearedFields[tvsearch.FieldItemSlotID] = struct{}{}
+}
+
+// ItemSlotCleared reports if the "item_slot" edge to the ItemSlot entity was cleared.
+func (m *TVSearchMutation) ItemSlotCleared() bool {
+	return m.cleareditem_slot
+}
+
+// ItemSlotIDs returns the "item_slot" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemSlotID instead. It exists only for internal usage by the builders.
+func (m *TVSearchMutation) ItemSlotIDs() (ids []int64) {
+	if id := m.item_slot; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItemSlot resets all changes to the "item_slot" edge.
+func (m *TVSearchMutation) ResetItemSlot() {
+	m.item_slot = nil
+	m.cleareditem_slot = false
+}
+
+// Where appends a list predicates to the TVSearchMutation builder.
+func (m *TVSearchMutation) Where(ps ...predicate.TVSearch) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TVSearchMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TVSearchMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TVSearch, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TVSearchMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TVSearchMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TVSearch).
+func (m *TVSearchMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TVSearchMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.item_slot != nil {
+		fields = append(fields, tvsearch.FieldItemSlotID)
+	}
+	if m.state != nil {
+		fields = append(fields, tvsearch.FieldState)
+	}
+	if m.created_at != nil {
+		fields = append(fields, tvsearch.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TVSearchMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case tvsearch.FieldItemSlotID:
+		return m.ItemSlotID()
+	case tvsearch.FieldState:
+		return m.State()
+	case tvsearch.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TVSearchMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case tvsearch.FieldItemSlotID:
+		return m.OldItemSlotID(ctx)
+	case tvsearch.FieldState:
+		return m.OldState(ctx)
+	case tvsearch.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown TVSearch field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TVSearchMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case tvsearch.FieldItemSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemSlotID(v)
+		return nil
+	case tvsearch.FieldState:
+		v, ok := value.(tvsearch.State)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case tvsearch.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TVSearch field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TVSearchMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TVSearchMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TVSearchMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown TVSearch numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TVSearchMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TVSearchMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TVSearchMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown TVSearch nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TVSearchMutation) ResetField(name string) error {
+	switch name {
+	case tvsearch.FieldItemSlotID:
+		m.ResetItemSlotID()
+		return nil
+	case tvsearch.FieldState:
+		m.ResetState()
+		return nil
+	case tvsearch.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown TVSearch field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TVSearchMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.item_slot != nil {
+		edges = append(edges, tvsearch.EdgeItemSlot)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TVSearchMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case tvsearch.EdgeItemSlot:
+		if id := m.item_slot; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TVSearchMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TVSearchMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TVSearchMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareditem_slot {
+		edges = append(edges, tvsearch.EdgeItemSlot)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TVSearchMutation) EdgeCleared(name string) bool {
+	switch name {
+	case tvsearch.EdgeItemSlot:
+		return m.cleareditem_slot
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TVSearchMutation) ClearEdge(name string) error {
+	switch name {
+	case tvsearch.EdgeItemSlot:
+		m.ClearItemSlot()
+		return nil
+	}
+	return fmt.Errorf("unknown TVSearch unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TVSearchMutation) ResetEdge(name string) error {
+	switch name {
+	case tvsearch.EdgeItemSlot:
+		m.ResetItemSlot()
+		return nil
+	}
+	return fmt.Errorf("unknown TVSearch edge %s", name)
 }
 
 // TitleMutation represents an operation that mutates the Title nodes in the graph.
