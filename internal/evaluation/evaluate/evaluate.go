@@ -1,4 +1,4 @@
-// Package evaluate runs the movie decision pipeline of 04-evaluation §2 for
+// Package evaluate runs the video decision pipeline of 04-evaluation §2 for
 // one release against one slot target: intake, parse, match, facts and item
 // gates, then stage 5a (profile gates), 5b (incumbents and upgrade) and the
 // rank key. It is pure: profiles, incumbents and the blocklist arrive in the
@@ -97,7 +97,7 @@ type Block struct {
 	Reason string
 }
 
-// Target is one movie slot with its snapshot state.
+// Target is one video slot with its snapshot state.
 type Target struct {
 	RuntimeMinutes   int
 	SizeDefinitions  map[string]SizeDefinition
@@ -113,6 +113,8 @@ type Target struct {
 	// Imported reports whether the same release identity was already
 	// imported for the slot (AlreadyImported); nil means never.
 	Imported func(Release) bool
+	// Episode selects a standard TV episode slot. A nil Episode selects a movie.
+	Episode *EpisodeTarget
 }
 
 // Options configure one evaluation.
@@ -215,9 +217,8 @@ func qualityModel(attrs movie.Attributes) QualityModel {
 	}
 }
 
-// Evaluate runs the pipeline. Stages 0 to 2 exit early: a release that is
-// obfuscated, unparseable or for another movie gets only those findings
-// (EVL-097). Every later check runs and is reported.
+// Evaluate runs the pipeline. Releases rejected in stages 0 to 2 get only
+// those findings (EVL-097). Every later check runs and is reported.
 func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target, opt Options) Decision {
 	if opt.Now.IsZero() {
 		opt.Now = time.Now()
@@ -228,38 +229,18 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	r := &run{c: c, opt: opt}
 	d := Decision{Quality: QualityModel{Quality: quality.Unknown}}
 
-	// Stages 0 and 1: intake and parse.
-	parsed, err := movie.Parse(release.Title)
-	if err != nil {
-		r.add(StageParse, Unparseable, Fail, map[string]any{"kinds": []string{"movie"}})
-		return r.decision(d)
-	}
-	attrs := parsed.Attributes
-	r.check(StageIntake, Obfuscated, attrs.Obfuscated, nil)
-	r.check(StageIntake, Sample, attrs.Extra, nil)
-	if r.rejected {
-		return r.decision(d)
-	}
-	if parsed.Title == "" || parsed.Year == 0 {
-		r.add(StageParse, Unparseable, Fail, map[string]any{"kinds": []string{"movie"}})
-		return r.decision(d)
-	}
-
-	// Stage 2: match. Episodic structure is not a movie.
-	r.check(StageMatch, NotWantedKind, attrs.Episodic, map[string]any{"kind": "movie"})
-	if !r.rejected {
-		matched := movieIdentityMatches(parsed.Title, parsed.Year, target)
-		code := SearchMismatch
-		if opt.Mode == RSS {
-			code = UnknownTitle
-		}
-		r.check(StageMatch, code, !matched, map[string]any{"title": parsed.Title, "year": parsed.Year})
+	var parsed movie.Release
+	if target.Episode == nil {
+		parsed = r.matchMovie(release.Title, target)
+	} else {
+		parsed = r.matchEpisode(release.Title, *target.Episode)
 	}
 	if r.rejected {
 		return r.decision(d)
 	}
 
 	d.Matched = true
+	attrs := parsed.Attributes
 
 	// Stage 3: facts and item gates.
 	base := cond.Facts{Protocol: cond.Is(release.Protocol), IndexerID: cond.Is(release.IndexerID)}
@@ -279,6 +260,12 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		base.Age = cond.Is(opt.Now.Sub(release.PublishedAt))
 	}
 	f := facts.FromMovie(release.Title, parsed, base, target.Item)
+	if episode := target.Episode; episode != nil {
+		f.ReleaseType = cond.Is("single_episode")
+		f.Season = cond.Is(episode.Season)
+		f.Episode = cond.Is(episode.Episode)
+		f.Editions = cond.Known[[]string]{}
+	}
 	d.Quality, d.Group = qualityModel(attrs), attrs.Group
 
 	if target.Blocklisted != nil {
@@ -323,6 +310,45 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		PublishedAt: release.PublishedAt, Size: release.Size, PreferredSize: preferredSize,
 	}, c.QualityIndex(d.Quality.Quality), revision.Real, revision.Version, d.Score, opt.Now)
 	return r.decision(d)
+}
+
+func (r *run) matchMovie(title string, target Target) movie.Release {
+	parsed, err := movie.Parse(title)
+	if err != nil {
+		r.unparseable("movie")
+		return movie.Release{}
+	}
+	r.intake(parsed.Attributes)
+	if r.rejected {
+		return movie.Release{}
+	}
+	if parsed.Title == "" || parsed.Year == 0 {
+		r.unparseable("movie")
+		return movie.Release{}
+	}
+
+	r.check(StageMatch, NotWantedKind, parsed.Attributes.Episodic, map[string]any{"kind": "movie"})
+	if !r.rejected {
+		matched := movieIdentityMatches(parsed.Title, parsed.Year, target)
+		r.check(StageMatch, r.matchCode(), !matched, map[string]any{"title": parsed.Title, "year": parsed.Year})
+	}
+	return parsed
+}
+
+func (r *run) unparseable(kind string) {
+	r.add(StageParse, Unparseable, Fail, map[string]any{"kinds": []string{kind}})
+}
+
+func (r *run) intake(attrs movie.Attributes) {
+	r.check(StageIntake, Obfuscated, attrs.Obfuscated, nil)
+	r.check(StageIntake, Sample, attrs.Extra, nil)
+}
+
+func (r *run) matchCode() Code {
+	if r.opt.Mode == RSS {
+		return UnknownTitle
+	}
+	return SearchMismatch
 }
 
 // languageGate is the PCD profile language gate (EVL-054). A release whose

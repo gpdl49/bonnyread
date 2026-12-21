@@ -27,7 +27,7 @@ const (
 // Code is a stable reason code (EVL-111). New codes are additive only.
 type Code string
 
-// Codes of EVL-111 that the movie pipeline reports.
+// Codes of EVL-111 that the evaluation pipeline reports.
 const (
 	Obfuscated Code = "Obfuscated"
 	Sample     Code = "Sample"
