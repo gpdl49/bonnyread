@@ -28,10 +28,12 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
@@ -117,6 +119,9 @@ func TestHardRestartOnLastTVImportAttempt(t *testing.T) {
 		}
 		wantFrozen(t, row, blocked)
 		h.wantUnrecorded(catalog)
+		if notified := catalog.Event.Query().Where(event.TopicEQ("notifications"), event.TypeEQ(contract.ManualInteraction)).CountX(h.ctx); notified != 1 {
+			t.Errorf("%d notifications for one blocked import", notified)
+		}
 	})
 	if after, err := os.Stat(h.destination(row)); err != nil || !os.SameFile(published, after) {
 		t.Errorf("recovery changed the published file: %v", err)

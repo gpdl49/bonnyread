@@ -41,7 +41,9 @@ func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal 
 	return httpapi.Authorize(principal, kind.Permission, &target) == nil, nil
 }
 
-func (work attempt) notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.TVDownload) error {
+// notifyTVObservation reports a phase that needs attention. The caller must
+// have just moved the row to it in tx, or the notification would repeat.
+func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.TVDownload, owner string) error {
 	var kind string
 	switch row.Phase {
 	case tvdownload.PhaseFailed:
@@ -60,7 +62,7 @@ func (work attempt) notifyTVObservation(ctx context.Context, tx *store.Tx, row *
 	if err != nil {
 		return err
 	}
-	return notifyTVDownload(ctx, tx, kind, row, slot, work.job.Args.Requester, nil)
+	return notifyTVDownload(ctx, tx, kind, row, slot, owner, nil)
 }
 
 func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.TVDownload, slot *ent.ItemSlot, owner string, file *ent.CatalogFile) error {

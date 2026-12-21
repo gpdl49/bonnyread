@@ -19,6 +19,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -141,6 +142,12 @@ func TestTVImportRetryOverHTTP(t *testing.T) {
 		}
 		web.expect(f.retry(web, imported.Version, web.owner), http.StatusConflict, "conflict")
 		f.wantRetryAudits(2)
+		// The retries themselves notify nobody; each committed outcome does once.
+		routes := wantTVNotifications(t, f.app, blocked.NzbURL, contract.ManualInteraction, contract.ManualInteraction,
+			contract.FileImported, contract.DownloadImported)
+		if owner := routes[contract.FileImported].Source.OwnerID; owner != web.ownerID() {
+			t.Errorf("import notification belongs to %q, want the operator", owner)
+		}
 	})
 }
 
@@ -177,6 +184,7 @@ func TestTVImportRetryVersionAndReplay(t *testing.T) {
 		web.expect(f.retry(web, retried.Version, web.owner), http.StatusConflict, "conflict")
 		f.wantUnchanged(retried)
 		f.wantRetryAudits(1)
+		wantTVNotifications(t, f.app, blocked.NzbURL, contract.ManualInteraction)
 		if jobs := f.importJobs(); len(jobs) != before+1 {
 			t.Errorf("%d import jobs, want one more than %d", len(jobs), before)
 		}
@@ -300,6 +308,7 @@ func TestTVImportRetryRefusals(t *testing.T) {
 		exec("UPDATE tv_downloads SET phase = 'failed', active_item_slot_id = NULL")
 		refuse("failed")
 		f.wantRetryAudits(0)
+		wantTVNotifications(t, f.app, blocked.NzbURL, contract.ManualInteraction)
 	})
 }
 
@@ -411,5 +420,6 @@ func TestTVImportRetryIsAtomic(t *testing.T) {
 		failing = ""
 		web.expect(f.retry(web, blocked.Version, web.owner, "Idempotency-Key", "atomic"), http.StatusAccepted, "")
 		f.wantRetryAudits(1)
+		wantTVNotifications(t, f.app, blocked.NzbURL, contract.ManualInteraction)
 	})
 }

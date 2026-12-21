@@ -7,12 +7,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -159,6 +161,12 @@ func TestTVImportRecoveryBlocksDiscardedImport(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, roots, row := journaledTVFixture(t, database)
 		late := f.start(tvImportAction)
+		// The notification belongs to whoever requested the discarded job.
+		requester := f.http().ownerID()
+		_, err := f.app.store.State.DB.ExecContext(t.Context(), fmt.Sprintf(
+			store.Bind(f.app.store.IsPostgres(), "UPDATE river_job SET args = ? WHERE id = %d"), late.job.ID),
+			strings.Replace(string(late.job.EncodedArgs), "{", fmt.Sprintf(`{"requester":%q,`, requester), 1))
+		f.must(err)
 		f.must(f.recoverImports()) // a running import is not stranded
 		f.wantUnchanged(row)
 		if err := f.app.store.Transact(t.Context(), func(tx *store.Tx) error {
@@ -169,6 +177,24 @@ func TestTVImportRecoveryBlocksDiscardedImport(t *testing.T) {
 
 		f.setJob(late.job.ID, rivertype.JobStateDiscarded)
 		requests := len(f.requests)
+		wantTVNotifications(t, f.app, row.NzbURL)
+		publish, refused := f.app.store.OnPublish, errors.New("synthetic notification failure")
+		f.app.store.OnPublish = func(ctx context.Context, tx *store.Tx, published *ent.Event) error {
+			if err := publish(ctx, tx, published); err != nil {
+				return err
+			}
+			if published.Type == contract.ManualInteraction {
+				return refused
+			}
+			return nil
+		}
+		err = f.recoverImports()
+		f.app.store.OnPublish = publish
+		if !errors.Is(err, refused) {
+			t.Errorf("recovery with a failed notification: %v", err)
+		}
+		f.wantUnchanged(row)
+		wantTVNotifications(t, f.app, row.NzbURL)
 		f.must(f.recoverImports())
 		blocked := f.want(tvdownload.PhaseImportBlocked, tvRetriesExhausted)
 		wantFrozen(t, row, blocked)
@@ -186,6 +212,10 @@ func TestTVImportRecoveryBlocksDiscardedImport(t *testing.T) {
 			t.Errorf("late import worker: %v, want a stale claim", err)
 		}
 		f.wantUnchanged(blocked)
+		notified := wantTVNotifications(t, f.app, row.NzbURL, contract.ManualInteraction)[contract.ManualInteraction]
+		if notified.Data.Reason != tvRetriesExhausted || notified.Source.Severity != "warning" || notified.Source.OwnerID != requester {
+			t.Errorf("recovery notification = %+v from %+v", notified.Data, notified.Source)
+		}
 		f.wantLibraryUntouched()
 		f.wantSlot(itemslot.CoverageNone, 0)
 	})
@@ -209,6 +239,7 @@ func TestTVImportRecoveryLeavesOtherImports(t *testing.T) {
 		restored := f.app.store.Catalog.TVDownload.GetX(t.Context(), row.ID)
 		f.must(f.recoverImports())
 		f.wantUnchanged(restored)
+		wantTVNotifications(t, f.app, row.NzbURL)
 		_, err = f.app.store.State.DB.ExecContext(t.Context(),
 			store.Bind(f.app.store.IsPostgres(), "UPDATE tv_downloads SET nzb_url = ?"), row.NzbURL)
 		f.must(err)

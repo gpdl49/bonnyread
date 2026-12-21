@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -117,12 +118,12 @@ func (w *tvImportRecoveryWorker) Work(ctx context.Context, job *river.Job[tvImpo
 func (w *tvImportRecoveryWorker) block(ctx context.Context, job *rivertype.JobRow, id string) error {
 	db := w.app.store
 	// Look before claiming: a claim would fence off a running import.
-	var stranded bool
+	var stranded *rivertype.JobRow
 	err := db.Transact(ctx, func(tx *store.Tx) (err error) {
 		stranded, err = w.discarded(ctx, tx, id)
 		return err
 	})
-	if err != nil || !stranded {
+	if err != nil || stranded == nil {
 		return err
 	}
 	fence, err := db.Claim(ctx, tvDownloadSubject(id), job)
@@ -133,7 +134,12 @@ func (w *tvImportRecoveryWorker) block(ctx context.Context, job *rivertype.JobRo
 		if err := db.CheckFence(ctx, tx, fence, job); err != nil {
 			return err
 		}
-		if stranded, err := w.discarded(ctx, tx, id); err != nil || !stranded {
+		stranded, err := w.discarded(ctx, tx, id)
+		if err != nil || stranded == nil {
+			return err
+		}
+		var args workArgs
+		if err := json.Unmarshal(stranded.EncodedArgs, &args); err != nil {
 			return err
 		}
 		row, err := tx.Catalog.TVDownload.Get(ctx, id)
@@ -148,15 +154,21 @@ func (w *tvImportRecoveryWorker) block(ctx context.Context, job *rivertype.JobRo
 		if err != nil {
 			return err
 		}
-		return publishTVDownload(ctx, tx, updated, "updated")
+		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
+			return err
+		}
+		return notifyTVObservation(ctx, tx, updated, args.Requester)
 	})
 }
 
-// discarded reports whether River gave up on the download's newest import job
-// and no other one is live. A cancelled job was stopped on purpose.
-func (w *tvImportRecoveryWorker) discarded(ctx context.Context, tx *store.Tx, id string) (bool, error) {
+// discarded returns the download's newest import job if River gave up on it
+// and no other one is live, or nil. A cancelled job was stopped on purpose.
+func (w *tvImportRecoveryWorker) discarded(ctx context.Context, tx *store.Tx, id string) (*rivertype.JobRow, error) {
 	newest, live, err := w.app.tvImportJobs(ctx, tx, id)
-	return err == nil && !live && newest != nil && newest.State == rivertype.JobStateDiscarded, err
+	if err != nil || live || newest == nil || newest.State != rivertype.JobStateDiscarded {
+		return nil, err
+	}
+	return newest, nil
 }
 
 // tvImportJobs returns the download's newest import job and whether any is

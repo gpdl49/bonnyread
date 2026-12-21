@@ -266,7 +266,7 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.TVDownlo
 			return err
 		}
 		if row.Phase != updated.Phase {
-			if err := work.notifyTVObservation(ctx, tx, updated); err != nil {
+			if err := notifyTVObservation(ctx, tx, updated, work.job.Args.Requester); err != nil {
 				return err
 			}
 		}
