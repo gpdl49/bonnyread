@@ -24,13 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
-const (
-	tvGrabPermission = "library:execute:grab"
-	// tvSubmitAction uses first_live workArgs with target set to the TV download
-	// UUID and movieId zero. The production overlay excludes grab until this
-	// action is handled by the Add/Observe worker.
-	tvSubmitAction = "tv_submit"
-)
+const tvGrabPermission = "library:execute:grab"
 
 func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVSearch, resultID string) (httpapi.Reply, error) {
 	candidate, indexerID, err := readTVGrabResult(ctx, tx.Catalog, search, resultID, time.Now().UTC())
@@ -61,6 +55,9 @@ func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVS
 			return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "This release is already tracked by a TV download.")
 		}
 		return acceptedJob(jobs.Jobs[0])
+	}
+	if err := publishTVDownload(ctx, tx, row, "created"); err != nil {
+		return httpapi.Reply{}, err
 	}
 	job, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: row.ID, Owner: app.server.OwnerName,
 		Requester: requestPrincipal(ctx).UserID}, 0)

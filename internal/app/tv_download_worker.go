@@ -17,8 +17,8 @@ import (
 )
 
 // TV jobs use workArgs with a TVDownload ID as the target and no movie ID.
-// Submit and observe run attempt.downloadTV. The import action belongs to the
-// import worker, which places a journaled payload and records the library file.
+// Submit and observe run attempt.downloadTV. Import runs attempt.importTV,
+// which places a journaled payload and records the library file.
 const (
 	tvSubmitAction  = "tv_submit"
 	tvObserveAction = "tv_observe"
@@ -152,7 +152,7 @@ func (work attempt) claimTVIntent(ctx context.Context, row *ent.TVDownload) (*en
 		if updated, err = tx.ClaimTVAddIntent(ctx, row.ID, row.Version); err != nil {
 			return err
 		}
-		return publishTVDownload(ctx, tx, updated)
+		return publishTVDownload(ctx, tx, updated, "updated")
 	})
 	return updated, err
 }
@@ -246,7 +246,7 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.TVDownlo
 		return err
 	}
 	if changed {
-		if err := publishTVDownload(ctx, tx, updated); err != nil {
+		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
 	}
@@ -259,6 +259,6 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.TVDownlo
 	return err
 }
 
-func publishTVDownload(ctx context.Context, tx *store.Tx, row *ent.TVDownload) error {
-	return publishChange(ctx, tx, "activity", "tv_download", row.ID, "updated", row.Version)
+func publishTVDownload(ctx context.Context, tx *store.Tx, row *ent.TVDownload, action string) error {
+	return publishChange(ctx, tx, "activity", "tv_download", row.ID, action, row.Version)
 }

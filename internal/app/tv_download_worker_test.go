@@ -28,18 +28,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
-// The shared dispatcher does not route the TV actions yet, so these tests
-// supply the policies it needs and call the worker method directly.
-func init() {
-	for action, policy := range map[string]dedupePolicy{
-		tvSubmitAction: whilePending, tvObserveAction: whilePending, tvImportAction: whilePendingOrRunning,
-	} {
-		if _, ok := workDedupePolicies[action]; !ok {
-			workDedupePolicies[action] = policy
-		}
-	}
-}
-
 const tvAbsent, tvQueued, tvFinished, tvHeld = "absent", "queued", "finished", "held"
 
 // tvWorkerFixture has a synthetic NZBFast and a synthetic Newznab indexer.
@@ -246,7 +234,7 @@ func (f *tvWorkerFixture) start(action string) attempt {
 	f.must(err)
 	job := &river.Job[workArgs]{JobRow: running}
 	f.must(json.Unmarshal(running.EncodedArgs, &job.Args))
-	fence, err := f.app.store.Claim(ctx, tvDownloadSubject(f.row.ID), running)
+	fence, err := f.app.store.Claim(ctx, workSubject(job.Args), running)
 	f.must(err)
 	return attempt{app: f.app, job: job, fence: fence}
 }
@@ -256,7 +244,7 @@ func (f *tvWorkerFixture) run(action string) {
 	f.must(f.work(f.start(action)))
 }
 
-func (f *tvWorkerFixture) work(running attempt) error { return running.downloadTV(f.workCtx) }
+func (f *tvWorkerFixture) work(running attempt) error { return running.run(f.workCtx) }
 
 func (f *tvWorkerFixture) want(phase tvdownload.Phase, detail string) *ent.TVDownload {
 	f.Helper()
@@ -291,6 +279,10 @@ func (f *tvWorkerFixture) wantNext(action string) *rivertype.JobRow {
 	}
 	if args.Action != action || args.Target != f.row.ID || args.MovieID != 0 {
 		f.Fatalf("%d jobs wait with args %+v, want one %s", len(jobs), args, action)
+	}
+	// Nodes from before the TV actions work only the default queue.
+	if jobs[0].Kind != "first_live" || jobs[0].Queue != tvQueue {
+		f.Fatalf("%s waits as kind %q in queue %q", action, jobs[0].Kind, jobs[0].Queue)
 	}
 	return jobs[0]
 }
@@ -424,7 +416,7 @@ func TestRestoredTVDownloadHasNoEffects(t *testing.T) {
 				fmt.Sprintf("UPDATE tv_downloads SET nzb_url = '', phase = '%s', add_intent = %t", phase, phase != "submitting"))
 			f.must(err)
 			before := f.app.store.Catalog.TVDownload.GetX(t.Context(), f.row.ID)
-			for _, action := range []string{tvSubmitAction, tvObserveAction} {
+			for _, action := range []string{tvSubmitAction, tvObserveAction, tvImportAction} {
 				err := f.work(f.start(action))
 				var cancelled *river.JobCancelError
 				if !errors.Is(err, store.ErrTVDownloadRestored) || !errors.As(err, &cancelled) {

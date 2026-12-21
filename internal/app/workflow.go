@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -41,20 +42,36 @@ type attempt struct {
 }
 
 func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error {
-	subject := "movie:" + strconv.Itoa(job.Args.MovieID)
-	if job.Args.Action == tvSearchAction {
-		subject = "tv_search:" + job.Args.Target
-	}
-	claim, err := worker.app.store.Claim(ctx, subject, job.JobRow)
+	claim, err := worker.app.store.Claim(ctx, workSubject(job.Args), job.JobRow)
 	if err != nil {
 		return err
 	}
-	work := attempt{app: worker.app, job: job, fence: claim}
-	switch job.Args.Action {
+	return attempt{app: worker.app, job: job, fence: claim}.run(ctx)
+}
+
+// workSubject names the durable fence that serializes a job with every other
+// job about the same movie, TV search or TV download.
+func workSubject(args workArgs) string {
+	switch args.Action {
+	case tvSearchAction:
+		return "tv_search:" + args.Target
+	case tvSubmitAction, tvObserveAction, tvImportAction:
+		return tvDownloadSubject(args.Target)
+	default:
+		return "movie:" + strconv.Itoa(args.MovieID)
+	}
+}
+
+func (work attempt) run(ctx context.Context) error {
+	switch work.job.Args.Action {
 	case "search":
 		return work.search(ctx)
 	case tvSearchAction:
 		return work.searchTVEpisode(ctx)
+	case tvSubmitAction, tvObserveAction:
+		return work.downloadTV(ctx)
+	case tvImportAction:
+		return work.importTV(ctx)
 	case "submit", "observe":
 		return work.download(ctx)
 	case "import":
@@ -444,6 +461,11 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, effec
 	if err != nil {
 		return err
 	}
+	shared, err := work.app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).Select(catalogfile.FieldPath).Strings(ctx)
+	if err != nil {
+		return err
+	}
+	paths = append(paths, shared...)
 	key := placement.LibraryPathKey(effect.Destination)
 	for _, path := range paths {
 		other := placement.LibraryPathKey(path)

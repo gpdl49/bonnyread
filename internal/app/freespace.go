@@ -124,8 +124,8 @@ func importSpaceCheck(read func(*os.Root) (*int64, error), size, reserve int64) 
 }
 
 func (work attempt) importSpaceRetry(ctx context.Context, row *ent.Download) error {
-	elapsed := time.Since(work.job.CreatedAt)
-	if elapsed >= 24*time.Hour {
+	delay, ok := importRetryDelay(time.Since(work.job.CreatedAt))
+	if !ok {
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: errMinimumFreeSpace.Error()}, nil, "", 0)
 	}
 	if row.Detail != errMinimumFreeSpace.Error() {
@@ -145,8 +145,17 @@ func (work attempt) importSpaceRetry(ctx context.Context, row *ent.Download) err
 	}
 	// Snooze the same job. Enqueuing an import while it runs hits its
 	// per-movie dedupe policy and would leave no follow-up.
+	return river.JobSnooze(delay)
+}
+
+// importRetryDelay spaces the attempts of an import that waits for the
+// library. It returns false after a day.
+func importRetryDelay(elapsed time.Duration) (time.Duration, bool) {
+	const limit = 24 * time.Hour
 	delay := time.Minute
 	switch {
+	case elapsed >= limit:
+		return 0, false
 	case elapsed >= time.Hour:
 		delay = time.Hour
 	case elapsed >= 15*time.Minute:
@@ -154,5 +163,5 @@ func (work attempt) importSpaceRetry(ctx context.Context, row *ent.Download) err
 	case elapsed >= 5*time.Minute:
 		delay = 5 * time.Minute
 	}
-	return river.JobSnooze(min(delay, 24*time.Hour-elapsed))
+	return min(delay, limit-elapsed), true
 }

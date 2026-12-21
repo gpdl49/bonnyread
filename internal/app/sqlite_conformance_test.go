@@ -25,6 +25,9 @@ func TestPlatformWorkflowFollowUpDedupe(t *testing.T) {
 		{action: "observe", state: rivertype.JobStateRetryable},
 		{action: "reindex", state: rivertype.JobStateRunning},
 		{action: "observe", state: rivertype.JobStateScheduled, legacy: true},
+		{action: tvSubmitAction, state: rivertype.JobStateScheduled},
+		{action: tvObserveAction, state: rivertype.JobStateRetryable},
+		{action: tvImportAction, state: rivertype.JobStateRunning},
 	}
 	for _, tc := range cases {
 		name := tc.action + "/" + string(tc.state)
@@ -129,7 +132,7 @@ func (worker *followUpConformanceWorker) run(ctx context.Context, job *river.Job
 }
 
 func TestPlatformWorkflowSelfRescheduling(t *testing.T) {
-	for _, action := range []string{"submit", "observe"} {
+	for _, action := range []string{"submit", "observe", tvSubmitAction, tvObserveAction} {
 		t.Run(action, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, config store.DatabaseConfig) {
 				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -143,7 +146,7 @@ func TestPlatformWorkflowSelfRescheduling(t *testing.T) {
 				worker := &followUpConformanceWorker{app: app, completed: make(chan error, 3)}
 				workers := river.NewWorkers()
 				river.AddWorker(workers, worker)
-				if err := db.ConfigureQueue(workers); err != nil {
+				if err := db.ConfigureQueue(workers, tvQueue); err != nil {
 					t.Fatal(err)
 				}
 				if err := db.Transact(ctx, func(tx *store.Tx) error {

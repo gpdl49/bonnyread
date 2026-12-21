@@ -437,14 +437,30 @@ const (
 
 // The first-live River kind dispatches several logical job kinds by action.
 var workDedupePolicies = map[string]dedupePolicy{
-	"search":       whilePendingOrRunning,
-	tvSearchAction: whilePendingOrRunning,
-	tvSubmitAction: whilePending,
-	"submit":       whilePending,
-	"observe":      whilePending,
-	"import":       whilePendingOrRunning,
-	"reindex":      whilePendingOrRunning,
-	"seed":         whilePending,
+	"search":        whilePendingOrRunning,
+	tvSearchAction:  whilePendingOrRunning,
+	tvSubmitAction:  whilePending,
+	tvObserveAction: whilePending,
+	tvImportAction:  whilePendingOrRunning,
+	"submit":        whilePending,
+	"observe":       whilePending,
+	"import":        whilePendingOrRunning,
+	"reindex":       whilePendingOrRunning,
+	"seed":          whilePending,
+}
+
+// tvQueue runs every TV action. The River kind stays first_live, so an older
+// node still recognizes the jobs when it rescues or lists them, but it does
+// not work this queue and so never claims an action it cannot run.
+const tvQueue = "tv"
+
+func workQueue(action string) string {
+	switch action {
+	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction:
+		return tvQueue
+	default:
+		return river.QueueDefault
+	}
 }
 
 func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
@@ -491,6 +507,7 @@ func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay 
 		}
 	}
 	opts := &river.InsertOpts{
+		Queue:       workQueue(args.Action),
 		MaxAttempts: 12,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: active},
 	}
@@ -551,7 +568,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 		kind = "search"
 	case tvSearchAction:
 		kind = "tv_search"
-	case tvSubmitAction:
+	case tvSubmitAction, tvObserveAction, tvImportAction:
 		kind = "tv_download"
 	case "reindex":
 		kind = "item"
@@ -582,7 +599,7 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			if _, err := authorizedTVSearch(ctx, app.store.Catalog, tvSearchPermission, args.Target); err != nil {
 				return httpapi.Reply{}, err
 			}
-		case tvSubmitAction:
+		case tvSubmitAction, tvObserveAction, tvImportAction:
 			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args.Target); err != nil {
 				return httpapi.Reply{}, err
 			}
