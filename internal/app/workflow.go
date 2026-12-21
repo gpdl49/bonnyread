@@ -35,6 +35,18 @@ type worker struct {
 	app *App
 }
 
+// Timeout extends only the TV actions that can read a whole episode. Zero
+// keeps the client's job timeout. River also waits this long before it rescues
+// a running job whose process died.
+func (*worker) Timeout(job *river.Job[workArgs]) time.Duration {
+	switch job.Args.Action {
+	case tvSubmitAction, tvObserveAction, tvImportAction:
+		return tvFileTimeout
+	default:
+		return 0
+	}
+}
+
 type attempt struct {
 	app   *App
 	job   *river.Job[workArgs]

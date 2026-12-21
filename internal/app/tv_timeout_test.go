@@ -1,0 +1,209 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver"
+	"github.com/riverqueue/river/riverdriver/riversqlite"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+)
+
+func TestWorkerTimeoutByAction(t *testing.T) {
+	long := []string{tvSubmitAction, tvObserveAction, tvImportAction}
+	for action := range workDedupePolicies {
+		var want time.Duration // the client's default
+		if slices.Contains(long, action) {
+			want = 30 * time.Minute
+		}
+		if got := (&worker{}).Timeout(&river.Job[workArgs]{Args: workArgs{Action: action}}); got != want {
+			t.Errorf("%s timeout = %s, want %s", action, got, want)
+		}
+	}
+}
+
+// deadlineRoots reports the time left for each file operation.
+type deadlineRoots struct {
+	mediaRoots
+	left chan string
+}
+
+func (roots deadlineRoots) record(ctx context.Context, operation string) {
+	deadline, ok := ctx.Deadline()
+	left := time.Until(deadline)
+	if ok && left > 29*time.Minute && left <= 30*time.Minute {
+		roots.left <- operation
+		return
+	}
+	roots.left <- fmt.Sprintf("%s with deadline %t, %s left", operation, ok, left)
+}
+
+func (roots deadlineRoots) Inspect(ctx context.Context, path string) (placement.Fingerprint, error) {
+	roots.record(ctx, "hash")
+	return roots.mediaRoots.Inspect(ctx, path)
+}
+
+func (roots deadlineRoots) Commit(ctx context.Context, effect placement.Effect) error {
+	roots.record(ctx, "copy")
+	return roots.mediaRoots.Commit(ctx, effect)
+}
+
+// River runs these jobs, so the deadlines are the ones that production sees.
+func TestTVFileWorkGetsLongDeadline(t *testing.T) {
+	for _, action := range []string{tvSubmitAction, tvObserveAction} {
+		t.Run(action, func(t *testing.T) {
+			f := newTVWorkerFixture(t, store.DatabaseConfig{})
+			roots := deadlineRoots{mediaRoots: f.app.files, left: make(chan string, 8)}
+			f.app.files = roots
+			adds := 0
+			if action == tvObserveAction {
+				f.run(tvSubmitAction) // queues the observation
+				adds = 1
+			} else {
+				// The client already finished this marker before the submission.
+				f.must(f.app.store.Transact(t.Context(), func(tx *store.Tx) error {
+					_, err := f.app.enqueue(t.Context(), tx, workArgs{Action: action, Target: f.row.ID, Owner: "fixture-owner"}, 0)
+					return err
+				}))
+			}
+			f.finish(tvImportFile)
+			f.wantNext(action)
+			f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1}))
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			for _, want := range []string{"hash", "copy"} {
+				select {
+				case got := <-roots.left:
+					if got != want {
+						t.Errorf("file work = %s, want %s with a 30-minute deadline", got, want)
+					}
+				case <-ctx.Done():
+					t.Fatalf("no %s ran", want)
+				}
+			}
+			waitUntil(t, ctx, func() bool {
+				return f.app.store.Catalog.TVDownload.GetX(ctx, f.row.ID).Phase == tvdownload.PhaseImported
+			})
+			if got := f.count("addfile"); got != adds {
+				t.Errorf("%d adds, want %d", got, adds)
+			}
+		})
+	}
+}
+
+// The long timeout must not let a submission sleep until a distant indexer slot.
+func TestTVSubmitReschedulesDistantIndexerSlot(t *testing.T) {
+	f := newTVWorkerFixture(t, store.DatabaseConfig{})
+	slot := time.Now().Add(5 * time.Minute)
+	f.must(f.app.store.Catalog.IndexerState.Update().SetNextSlotMs(slot.UnixMilli()).Exec(t.Context()))
+	work := f.start(tvSubmitAction)
+	ctx, cancel := context.WithTimeout(f.workCtx, tvFileTimeout) // as River sets it
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- work.run(ctx) }()
+	select {
+	case err := <-done:
+		f.must(err)
+	case <-time.After(10 * time.Second):
+		cancel()
+		<-done
+		t.Fatal("the submission waited for the indexer slot")
+	}
+	if row := f.want(tvdownload.PhaseSubmitting, "nzb_fetch_unavailable"); row.AddIntent || f.count("nzb") != 0 {
+		t.Errorf("intent %t and requests %v before the slot", row.AddIntent, f.requests)
+	}
+	if next := f.wantNext(tvSubmitAction); next.ScheduledAt.Before(slot.Add(-5 * time.Second)) {
+		t.Errorf("retry at %s, want the slot at %s", next.ScheduledAt, slot)
+	}
+}
+
+// A running TV file job is left alone until its own timeout passes. Every
+// other job keeps the 45-second rescue.
+func TestRescueHonorsTVFileTimeout(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	db, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	app := &App{store: db}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, &worker{app: app})
+	if err := db.ConfigureQueue(workers); err != nil {
+		t.Fatal(err)
+	}
+	type running struct {
+		action  string
+		age     time.Duration
+		rescued bool
+	}
+	jobs := map[int64]running{}
+	for _, job := range []running{
+		{tvSubmitAction, 5 * time.Minute, false},
+		{tvObserveAction, 5 * time.Minute, false},
+		{tvImportAction, 5 * time.Minute, false},
+		{tvSubmitAction, 31 * time.Minute, true},
+		{tvObserveAction, 31 * time.Minute, true},
+		{tvImportAction, 31 * time.Minute, true},
+		{tvSearchAction, time.Minute, true},
+		{"search", time.Minute, true},
+		{"submit", time.Minute, true},
+		{"observe", time.Minute, true},
+		{"import", time.Minute, true},
+		{"import", 35 * time.Second, false},
+	} {
+		inserted, err := db.Queue.Insert(ctx, workArgs{Action: job.action, Target: job.age.String()}, &river.InsertOpts{Queue: tvQueue})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = riversqlite.New(db.State.DB).GetExecutor().JobUpdateFull(ctx, &riverdriver.JobUpdateFullParams{
+			ID: inserted.Job.ID, StateDoUpdate: true, State: rivertype.JobStateRunning, AttemptDoUpdate: true, Attempt: 1,
+			AttemptedAtDoUpdate: true, AttemptedAt: new(time.Now().Add(-job.age)),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		jobs[inserted.Job.ID] = job
+	}
+	// This client does not work the TV queue, so only the rescuer acts.
+	if err := db.Queue.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := db.Queue.StopAndCancel(context.Background()); err != nil {
+			t.Error(err)
+		}
+	}()
+	// One statement rescues a whole batch, so the first rescue settles all jobs.
+	rescued := func(job *rivertype.JobRow) bool {
+		return len(job.Errors) == 1 && strings.Contains(job.Errors[0].Error, "rescued")
+	}
+	var rows []*rivertype.JobRow
+	waitUntil(t, ctx, func() bool {
+		list, err := db.Queue.JobList(ctx, river.NewJobListParams().First(100))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows = list.Jobs
+		return slices.ContainsFunc(rows, rescued)
+	})
+	if len(rows) != len(jobs) {
+		t.Fatalf("%d jobs, want %d", len(rows), len(jobs))
+	}
+	for _, row := range rows {
+		job := jobs[row.ID]
+		if rescued(row) != job.rescued || (row.State == rivertype.JobStateRunning) == job.rescued {
+			t.Errorf("%s running for %s: state %s, rescued %t, want %t", job.action, job.age, row.State, rescued(row), job.rescued)
+		}
+	}
+}

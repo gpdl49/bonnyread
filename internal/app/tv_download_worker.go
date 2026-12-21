@@ -25,6 +25,16 @@ const (
 	tvImportAction  = "tv_import"
 )
 
+// tvFileTimeout bounds a TV job that can hash or copy an episode, like library
+// scans and backups. Import does both. Observe hashes a finished payload, and
+// so does submit when the client already holds the download's marker.
+const tvFileTimeout = 30 * time.Minute
+
+// tvFetchTimeout keeps the NZB fetch at the default job timeout. The indexer
+// limiter reschedules a request whose slot is past the deadline and otherwise
+// waits for it, which would hold the TV queue for up to tvFileTimeout.
+const tvFetchTimeout = 30 * time.Second
+
 // tvPlanRetryDelay spaces attempts to plan a finished payload that the catalog
 // or root refused. Each attempt hashes the whole file.
 const tvPlanRetryDelay = 5 * time.Minute
@@ -91,8 +101,14 @@ func (work attempt) submitTV(ctx context.Context, row *ent.TVDownload, client tv
 
 	// TV releases are always managed, so the indexer's limits, proxy and
 	// health apply. The payload fetch reads only these two fields.
-	nzb, err := work.app.fetchManagedPayload(ctx, &ent.Download{ReleaseID: row.ReleaseID, NzbURL: row.NzbURL}, false)
+	fetchCtx, cancel := context.WithTimeout(ctx, tvFetchTimeout)
+	defer cancel()
+	nzb, err := work.app.fetchManagedPayload(fetchCtx, &ent.Download{ReleaseID: row.ReleaseID, NzbURL: row.NzbURL}, false)
 	if err != nil {
+		// River retries a fetch that ran out of time, as for other jobs.
+		if fetchCtx.Err() != nil {
+			return err
+		}
 		if detail := permanentTVFetchFailure(err); detail != "" {
 			return work.recordTV(ctx, row, store.TVObservation{Phase: tvdownload.PhaseFailed, Detail: detail}, "", 0)
 		}
