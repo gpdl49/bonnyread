@@ -46,7 +46,7 @@ code { font-size: .78rem; overflow-wrap: anywhere; }
 .connection[data-state="live"] span { background: #19835d; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .column { display: grid; gap: 20px; min-width: 0; }
-section { scroll-margin-top: 16px; }
+section, #movie { scroll-margin-top: 16px; }
 .movie-card { border-radius: 11px; background: #173432; color: #effff7; padding: 20px; }
 .movie-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 13px; }
 .movie-heading h2 { font-size: clamp(1.25rem, 3vw, 1.65rem); }

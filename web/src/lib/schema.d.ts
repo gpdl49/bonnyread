@@ -509,7 +509,10 @@ export interface paths {
         /** List catalog movies */
         get: operations["listItems"];
         put?: never;
-        /** Monitor a fixture movie */
+        /**
+         * Monitor a movie
+         * @description Accepts a TMDb movie ID as `tmdb:<id>` or an ID from the fixture catalog.
+         */
         post: operations["monitorMovie"];
         delete?: never;
         options?: never;
@@ -1057,6 +1060,26 @@ export interface paths {
         head?: never;
         /** Update an outbound solver */
         patch: operations["updateOutboundSolver"];
+        trace?: never;
+    };
+    "/api/v1/metadata/movies/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look up movies by title in TMDb
+         * @description Returns the first page of matches, in TMDb rank order.
+         */
+        get: operations["searchMovieMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/metadata/credentials": {
@@ -2343,6 +2366,8 @@ export interface components {
         };
         Item: {
             id: string;
+            /** @description The source-qualified metadata ID. */
+            metadataId?: string;
             title: string;
             year: number;
             slot: string;
@@ -3284,6 +3309,14 @@ export interface components {
         };
         TorrentClientTest: {
             webApiVersion: string;
+        };
+        MovieMetadataResults: {
+            results: components["schemas"]["MovieMetadataResult"][];
+        };
+        MovieMetadataResult: {
+            metadataId: string;
+            title: string;
+            year?: number;
         };
         /**
          * @description Metadata source with a project key slot (MET-086).
@@ -5595,6 +5628,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutboundSolver"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    searchMovieMetadata: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching movies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovieMetadataResults"];
                 };
             };
             default: components["responses"]["Problem"];

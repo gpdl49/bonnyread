@@ -35,6 +35,10 @@ func (s *server) MonitorMovie(ctx context.Context, req gen.MonitorMovieRequestOb
 	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId, IdempotencyKey: deref(req.Params.IdempotencyKey)}, 201, false, false)
 }
 
+func (s *server) SearchMovieMetadata(ctx context.Context, req gen.SearchMovieMetadataRequestObject) (gen.SearchMovieMetadataResponseObject, error) {
+	return s.execute(ctx, Call{MetadataQuery: req.Params.Q}, http.StatusOK, false, false)
+}
+
 func (s *server) CreateSearch(ctx context.Context, req gen.CreateSearchRequestObject) (gen.CreateSearchResponseObject, error) {
 	return s.execute(ctx, Call{ItemID: req.Body.ItemId, IdempotencyKey: req.Params.IdempotencyKey}, 202, true, false)
 }
@@ -114,3 +118,6 @@ func (r replyResponse) VisitGrabReleaseResponse(w http.ResponseWriter) error    
 func (r replyResponse) VisitReindexLibraryResponse(w http.ResponseWriter) error    { return r.write(w) }
 func (r replyResponse) VisitGetJobResponse(w http.ResponseWriter) error            { return r.write(w) }
 func (r replyResponse) VisitListDownloadsResponse(w http.ResponseWriter) error     { return r.write(w) }
+func (r replyResponse) VisitSearchMovieMetadataResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}

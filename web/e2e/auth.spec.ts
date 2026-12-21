@@ -4,7 +4,7 @@ test('Owner bootstrap shows sign-in, rejects bad credentials and signs in with a
   // Fresh state: the first open created the Owner from the deployment password file.
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Owner sign-in' })).toBeVisible();
-  await expect(page.getByText('Sign in to manage the Lantern Harbor fixture library.')).toBeVisible();
+  await expect(page.getByText('Sign in to manage your movie library.')).toBeVisible();
   await expectAccessible(page, 'sign-in');
 
   await page.getByLabel('Username').fill(stack.username);

@@ -31,6 +31,7 @@ type Call struct {
 	Adoption       *gen.LibraryAdoptionConfirmation
 	SettingsSource gen.SettingsSource
 	MetadataID     string
+	MetadataQuery  string
 	ItemID         string
 	SearchID       string
 	ResultID       string

@@ -48,6 +48,7 @@
   let username = $state('');
   let password = $state('');
   let jobId = $state('');
+  let movieTitle = $state('');
   const movie = $derived(dashboard.items.find((item) => item.monitored && !item.slotPath));
   const libraryFiles = $derived(dashboard.items.flatMap((item) => item.files.map((file) => ({ item, file }))));
   const jobs = $derived(dashboard.jobIds.flatMap((id) => dashboard.jobs.filter((job) => job.id === id)));
@@ -225,25 +226,72 @@
       <HealthPanel panel={dashboard.health} />
       <div class="dashboard-grid">
         <div class="column">
-          <section id="movie" class="movie-card" aria-labelledby="movie-title">
-            <div class="movie-heading">
-              <div class="fixture-mark" aria-hidden="true"><span></span><span></span><span></span></div>
-              <div>
-                <h2 id="movie-title">{movie?.title ?? 'Lantern Harbor'}</h2>
-                <p>{movie?.year ?? 2024} <span aria-hidden="true">·</span> {movie?.slot ?? fixtureId}</p>
+          <div id="movie" class="column">
+            {#if can(security.principal, 'library:read')}
+              <section class="panel" aria-labelledby="movie-lookup-title">
+                <header class="panel-head">
+                  <h2 id="movie-lookup-title">Find movies</h2>
+                </header>
+                <form class="lookup" onsubmit={(event) => {
+                  event.preventDefault();
+                  void dashboard.findMovies(movieTitle);
+                }}>
+                  <label for="movie-lookup-query">Movie title</label>
+                  <div class="field-row">
+                    <input id="movie-lookup-query" type="search" maxlength="200" required bind:value={movieTitle} />
+                    <button class="button primary" disabled={busy || !movieTitle.trim()}>Search TMDb</button>
+                  </div>
+                </form>
+                {#if movie}
+                  <p class="lookup subtle">Bonnyread is monitoring {movie.title} in the available movie slot.</p>
+                {/if}
+                {#if dashboard.busy === 'movie-lookup'}
+                  <p class="empty" role="status">Searching TMDb…</p>
+                {:else if dashboard.movieLookupError}
+                  <p class="empty" role="alert">{dashboard.movieLookupError}</p>
+                {:else if dashboard.movieLookup?.results.length}
+                  <ul class="records" aria-label="Movie matches">
+                    {#each dashboard.movieLookup.results as match (match.metadataId)}
+                      <li class="record release">
+                        <div>
+                          <strong>{match.title}</strong>
+                          {#if match.year}<p class="detail">{match.year}</p>{/if}
+                        </div>
+                        {#if movie?.metadataId === match.metadataId}
+                          <span class="pill" data-tone="good">Monitored</span>
+                        {:else if !movie && can(security.principal, 'library:create')}
+                          <button class="button secondary" disabled={busy}
+                            aria-label={`Monitor ${match.title}${match.year ? ` (${match.year})` : ''}`}
+                            onclick={() => dashboard.monitor(match.metadataId)}>Monitor</button>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                {:else if dashboard.movieLookup}
+                  <p class="empty" role="status">No movies found.</p>
+                {/if}
+              </section>
+            {/if}
+            <section class="movie-card" aria-labelledby="movie-title">
+              <div class="movie-heading">
+                <div class="fixture-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+                <div>
+                  <h2 id="movie-title">{movie?.title ?? 'Lantern Harbor'}</h2>
+                  <p>{movie?.year ?? 2024} <span aria-hidden="true">·</span> {movie?.slot ?? fixtureId}</p>
+                </div>
+                <span class="pill movie-state" data-tone={movie?.monitored ? 'good' : 'neutral'}>
+                  {movie?.monitored ? 'Monitored' : 'Ready to monitor'}
+                </span>
               </div>
-              <span class="pill movie-state" data-tone={movie?.monitored ? 'good' : 'neutral'}>
-                {movie?.monitored ? 'Monitored' : 'Ready to monitor'}
-              </span>
-            </div>
-            <div class="movie-action">
-              {#if movie?.monitored}
-                <button class="button primary" disabled={busy} onclick={() => dashboard.search(movie.id)}>Search releases</button>
-              {:else}
-                <button class="button primary" disabled={busy} onclick={() => dashboard.monitor()}>Monitor Lantern Harbor</button>
-              {/if}
-            </div>
-          </section>
+              <div class="movie-action">
+                {#if movie?.monitored}
+                  <button class="button primary" disabled={busy} onclick={() => dashboard.search(movie.id)}>Search releases</button>
+                {:else}
+                  <button class="button primary" disabled={busy} onclick={() => dashboard.monitor()}>Monitor Lantern Harbor</button>
+                {/if}
+              </div>
+            </section>
+          </div>
 
           {#if movie?.monitored && can(security.principal, 'library:read')}
             <GrabDecisions {base} itemId={movie.id} refresh={dashboard.items} />
@@ -295,8 +343,8 @@
                 {/each}
               </ul>
             {:else if !dashboard.searchId}
-              <p class="empty">{movie ? 'Search the indexer to evaluate releases for this movie.' :
-                'Monitor Lantern Harbor to start a release search.'}</p>
+              <p class="empty">{movie ? 'Search the indexer to evaluate releases for a monitored movie.' :
+                'Monitor a movie to start a release search.'}</p>
             {:else if (dashboard.searchOutcome?.outcome === 'success' || dashboard.searchOutcome?.outcome === 'ok') && dashboard.searchOutcome.count === 0}
               <p class="empty">No releases found.</p>
             {:else if !dashboard.searchOutcome}
@@ -609,7 +657,7 @@
       {:else}
         <h1>Owner sign-in</h1>
         {#if canSignIn}
-          <p>Sign in to manage the Lantern Harbor fixture library.</p>
+          <p>Sign in to manage your movie library.</p>
           {#if authError}
             <p class="banner error" role="alert">{authError}</p>
           {:else if authNotice}

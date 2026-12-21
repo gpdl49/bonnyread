@@ -16,6 +16,8 @@ export class Dashboard {
   releases = $state<Schema['ReleaseResult'][]>([]);
   searchId = $state('');
   searchOutcome = $state<Schema['IndexerCompletedEvent']>();
+  movieLookup = $state<Schema['MovieMetadataResults']>();
+  movieLookupError = $state('');
   grabbed = $state<string[]>([]);
   jobs = $state<Schema['Job'][]>([]);
   jobIds = $state<string[]>([]);
@@ -115,11 +117,37 @@ export class Dashboard {
     this.notice = 'You signed out.';
   }
 
-  async monitor() {
-    await this.act('monitor', async (header) => {
+  async findMovies(title: string) {
+    const q = title.trim();
+    if (!q || this.busy || this.session !== 'ready') return;
+
+    this.busy = 'movie-lookup';
+    this.movieLookup = undefined;
+    this.movieLookupError = '';
+    this.actionError = '';
+    this.notice = '';
+    try {
+      const result = await read(this.api.GET('/api/v1/metadata/movies/search', {
+        params: { query: { q } }
+      }));
+      if (!this.disposed && this.session === 'ready') this.movieLookup = result;
+    } catch (error) {
+      if (this.disposed || this.session !== 'ready') return;
+      if (error instanceof APIError && error.status === 401) {
+        this.signInRequired();
+      } else {
+        this.movieLookupError = describe(error);
+      }
+    } finally {
+      this.busy = '';
+    }
+  }
+
+  async monitor(metadataId = fixtureId) {
+    await this.act(`monitor:${metadataId}`, async (header) => {
       const item = await read(this.api.POST('/api/v1/items', {
         params: { header },
-        body: { metadataId: fixtureId }
+        body: { metadataId }
       }));
       this.items = [...this.items.filter((current) => current.id !== item.id), item];
       this.notice = `Monitoring ${item.title}.`;
@@ -445,6 +473,8 @@ export class Dashboard {
     this.jobIds = [];
     this.searchId = '';
     this.searchOutcome = undefined;
+    this.movieLookup = undefined;
+    this.movieLookupError = '';
     this.releases = [];
     this.grabbed = [];
     this.searchEvents.clear();
