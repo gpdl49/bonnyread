@@ -51,7 +51,7 @@ func catalogSeries(snapshot Snapshot) (store.TVCatalogSeries, error) {
 			}
 			input := store.TVCatalogEpisode{
 				TVDBID: id, Title: episode.Name, Number: episode.EpisodeNumber,
-				AbsoluteNumber: episode.AbsoluteNumber, AirDate: episode.AirDate,
+				AbsoluteNumber: episode.AbsoluteNumber, AirDate: episode.AirDate, RuntimeMin: episode.RuntimeMin,
 			}
 			if place := episode.Placement; place != nil {
 				input.AiredBeforeSeason, input.AiredBeforeEpisode, input.AiredAfterSeason = place.BeforeSeason, place.BeforeEpisode, place.AfterSeason

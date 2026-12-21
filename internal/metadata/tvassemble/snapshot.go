@@ -2,7 +2,7 @@
 //
 // The TVDB client does not currently decode these fields, so a Snapshot cannot
 // carry them: series status, overview, remote IDs, network, runtime and artwork;
-// season artwork; episode overview, runtime, finale type and artwork; the text of
+// season artwork; episode overview, finale type and artwork; the text of
 // episode translations (only the languages are listed); and any indication of a
 // streaming release zone. TVDBAiring.StreamingZone therefore stays empty.
 package tvassemble
@@ -92,6 +92,7 @@ type Episode struct {
 	SeasonNumber   int
 	EpisodeNumber  int
 	AbsoluteNumber *int
+	RuntimeMin     *int // Positive whole minutes, when supplied.
 
 	// AirDate is the published local calendar date (yyyy-MM-dd), unchanged. The
 	// release instant is separate; see Series.Airing.

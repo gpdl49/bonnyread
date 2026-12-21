@@ -33,7 +33,7 @@ const seriesFixture = `{"data":{"id":101,"name":"The Lantern Cartographers","yea
 
 const defaultPage0 = `{"data":{"series":{"id":101},"episodes":[
 {"id":504,"seriesId":101,"name":"New Shore","seasonNumber":2,"number":1,"aired":null},
-{"id":502,"seriesId":101,"name":"Low Tide","seasonNumber":1,"number":2,"aired":"2024-11-04","absoluteNumber":99},
+{"id":502,"seriesId":101,"name":"Low Tide","seasonNumber":1,"number":2,"aired":"2024-11-04","absoluteNumber":99,"runtime":42},
 {"id":501,"seriesId":101,"name":"First Light","seasonNumber":1,"number":1,"aired":"2024-07-15","airsAfterSeason":0,"nameTranslations":["eng","fra"]}]},
 "links":{"next":"?page=1"}}`
 
@@ -127,7 +127,7 @@ func TestAssembleTVDB(t *testing.T) {
 			}},
 			{Ref: tvdbRef(metadata.Season, 211), Number: 1, Name: "Harbour", Episodes: []Episode{
 				{Ref: tvdbRef(metadata.Episode, 501), Name: "First Light", SeasonNumber: 1, EpisodeNumber: 1, AbsoluteNumber: ptr(1), AirDate: ptr("2024-07-15"), TranslationLanguages: []string{"eng", "fra"}},
-				{Ref: tvdbRef(metadata.Episode, 502), Name: "Low Tide", SeasonNumber: 1, EpisodeNumber: 2, AbsoluteNumber: ptr(2), AirDate: ptr("2024-11-04")},
+				{Ref: tvdbRef(metadata.Episode, 502), Name: "Low Tide", SeasonNumber: 1, EpisodeNumber: 2, AbsoluteNumber: ptr(2), AirDate: ptr("2024-11-04"), RuntimeMin: ptr(42)},
 			}},
 			{Ref: tvdbRef(metadata.Season, 212), Number: 2, Episodes: []Episode{
 				{Ref: tvdbRef(metadata.Episode, 504), Name: "New Shore", SeasonNumber: 2, EpisodeNumber: 1, AbsoluteNumber: ptr(4)},

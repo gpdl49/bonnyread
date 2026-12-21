@@ -94,7 +94,8 @@ func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
 		input.Seasons[1].Episodes[0].Title = "Lamp One"
 		input.Seasons[1].Episodes[0].AbsoluteNumber = nil
 		input.Seasons[1].Episodes[1].AirDate = nil
-		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, TVCatalogEpisode{TVDBID: 932, Title: "Third Lamp", Number: 3})
+		runtimeMin := 39
+		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, TVCatalogEpisode{TVDBID: 932, Title: "Third Lamp", Number: 3, RuntimeMin: &runtimeMin})
 		input.Seasons = append(input.Seasons, TVCatalogSeason{TVDBID: 913, Number: 3, Episodes: []TVCatalogEpisode{{TVDBID: 950, Number: 1}}})
 
 		series := mustRefresh(t, db, input)
@@ -118,6 +119,9 @@ func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
 			t.Errorf("unplaced special = %v", got)
 		}
 		checkTVPlace(t, db, 932, fog, 3)
+		if runtime := tvEpisode(t, db, 932).Edges.Item.RuntimeMin; !equalPtr(runtime, &runtimeMin) {
+			t.Error("episode added during refresh is missing its 39-minute runtime")
+		}
 		checkTVPlace(t, db, 950, tvSeasonRow(t, db, "913"), 1)
 		// Ingestion compares every field, so it confirms the whole result.
 		mustIngest(t, db, input, false)
@@ -126,20 +130,18 @@ func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
 
 func TestRefreshTVSeriesUnchanged(t *testing.T) {
 	eachTVEngine(t, func(t *testing.T, db *Store) {
-		created := mustIngest(t, db, ingestFixture(), true)
-		before := catalogRows(t, db)
+		mustIngest(t, db, ingestFixture(), true)
+		// Compare persisted timestamps, which have microsecond precision in PostgreSQL.
+		created := tvSeriesRow(t, db)
+		before := catalogRowsIgnoringRefreshTime(t, db, created.ID)
 		refreshed := mustRefresh(t, db, ingestFixture())
-		if !refreshed.UpdatedAt.Equal(created.UpdatedAt) {
+		if !refreshed.UpdatedAt.Equal(created.UpdatedAt) || !tvSeriesRow(t, db).UpdatedAt.Equal(created.UpdatedAt) {
 			t.Error("an unchanged series got a new updated_at")
-		}
-		// Only the series' refresh time may differ.
-		if err := db.Catalog.Entity.UpdateOneID(created.ID).ClearRefreshedAt().SetUpdatedAt(created.UpdatedAt).Exec(t.Context()); err != nil {
-			t.Fatal(err)
 		}
 		if deltas := tvDeltas(t, db); len(deltas) != 0 {
 			t.Errorf("unchanged refresh published %v", deltas)
 		}
-		if after := catalogRows(t, db); !reflect.DeepEqual(after, before) {
+		if after := catalogRowsIgnoringRefreshTime(t, db, created.ID); !slices.Equal(after, before) {
 			t.Fatalf("unchanged refresh wrote rows:\n got %v\nwant %v", after, before)
 		}
 	})
@@ -274,6 +276,15 @@ func TestRefreshTVSeriesPreservesOtherData(t *testing.T) {
 			SetUnverifiedScene(true).SetFinale("season").Exec(ctx))
 		must(db.Catalog.Item.UpdateOneID(episode.ID).SetRuntimeMin(42).Exec(ctx))
 		must(db.Catalog.ExternalID.Create().SetProvider("imdb").SetNamespace("episode").SetValue("tt930").SetItemID(episode.ID).Exec(ctx))
+
+		show, err = db.Catalog.Title.Get(ctx, show.ID)
+		must(err)
+		slot, err = db.Catalog.TitleSlot.Get(ctx, slot.ID)
+		must(err)
+		alias, err = db.Catalog.AltTitle.Get(ctx, alias.ID)
+		must(err)
+		userAlias, err = db.Catalog.AltTitle.Get(ctx, userAlias.ID)
+		must(err)
 
 		input := ingestFixture()
 		input.Title = "Renamed Lighthouse"

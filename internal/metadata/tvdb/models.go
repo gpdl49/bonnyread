@@ -1,5 +1,7 @@
 package tvdb
 
+import "encoding/json"
+
 // Series is the extended record used to identify a show and its season orders.
 type Series struct {
 	ID                int64        `json:"id"`
@@ -55,12 +57,31 @@ type Episode struct {
 	SeasonNumber         int      `json:"seasonNumber"`
 	Number               int      `json:"number"`
 	AbsoluteNumber       *int     `json:"absoluteNumber"`
-	Aired                *string  `json:"aired"` // Local calendar date as supplied by TVDB.
+	Aired                *string  `json:"aired"`             // Local calendar date as supplied by TVDB.
+	RuntimeMin           *int     `json:"runtime,omitempty"` // Positive whole minutes, when supplied.
 	AirsBeforeSeason     *int     `json:"airsBeforeSeason"`
 	AirsBeforeEpisode    *int     `json:"airsBeforeEpisode"`
 	AirsAfterSeason      *int     `json:"airsAfterSeason"`
 	NameTranslations     []string `json:"nameTranslations"`
 	OverviewTranslations []string `json:"overviewTranslations"`
+}
+
+func (episode *Episode) UnmarshalJSON(data []byte) error {
+	type fields Episode
+	decoded := struct {
+		*fields
+		Runtime json.RawMessage `json:"runtime"`
+	}{fields: (*fields)(episode)}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	// An unusable runtime should not invalidate the rest of the episode page.
+	episode.RuntimeMin = nil
+	var minutes int
+	if len(decoded.Runtime) > 0 && json.Unmarshal(decoded.Runtime, &minutes) == nil && minutes > 0 {
+		episode.RuntimeMin = &minutes
+	}
+	return nil
 }
 
 type EpisodeOrder string
