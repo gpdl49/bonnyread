@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
@@ -206,4 +207,56 @@ func TestRescueHonorsTVFileTimeout(t *testing.T) {
 			t.Errorf("%s running for %s: state %s, rescued %t, want %t", job.action, job.age, row.State, rescued(row), job.rescued)
 		}
 	}
+}
+
+// The registered jobs check warns 30 seconds after a job's own timeout.
+func TestAbandonedJobHonorsActionTimeout(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		h := openIdentityApp(t, func(config *Config) { config.Database = database })
+		db, ctx := h.core.store, t.Context()
+		inserted, err := db.Queue.Insert(ctx, workArgs{Action: "import", Target: "abandoned-check"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, test := range []struct {
+			action    string
+			age       time.Duration
+			abandoned bool
+		}{
+			{tvSubmitAction, 20 * time.Minute, false},
+			{tvObserveAction, 20 * time.Minute, false},
+			{tvImportAction, 20 * time.Minute, false},
+			{tvImportAction, tvFileTimeout + 10*time.Second, false}, // within the margin
+			{tvSubmitAction, tvFileTimeout + time.Minute, true},
+			{tvObserveAction, tvFileTimeout + time.Minute, true},
+			{tvImportAction, tvFileTimeout + time.Minute, true},
+			{tvSearchAction, 40 * time.Second, false},
+			{tvSearchAction, 90 * time.Second, true},
+			{"import", 40 * time.Second, false},
+			{"import", 90 * time.Second, true},
+			{"search", 90 * time.Second, true},
+		} {
+			args := fmt.Sprintf(`{"action":%q,"movieId":0,"target":"abandoned-check","owner":""}`, test.action)
+			_, err := db.State.DB.ExecContext(ctx, store.Bind(db.IsPostgres(),
+				"UPDATE river_job SET state = 'running', attempt = 1, args = ?, attempted_at = ? WHERE id = ?"),
+				args, time.Now().Add(-test.age).UTC().Format("2006-01-02T15:04:05.000Z"), inserted.Job.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := h.core.observability.health.RunCheck(ctx, "jobs"); err != nil {
+				t.Fatal(err)
+			}
+			issues, err := h.core.observability.health.ListActive(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			abandoned := false
+			for _, issue := range issues {
+				abandoned = abandoned || issue.Code == health.CodeJobAbandoned
+			}
+			if abandoned != test.abandoned {
+				t.Errorf("%s running for %s: abandoned %t, want %t", test.action, test.age, abandoned, test.abandoned)
+			}
+		}
+	})
 }
