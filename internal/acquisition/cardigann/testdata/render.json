@@ -2,5 +2,10 @@
   {"name":"episode search","source":"{{ .Keywords }} S{{.Query.Season}}E{{.Query.Ep}} ({{join .Categories \" / \"}})","values":{"Keywords":"Night Ferry","Query":{"Season":"02","Ep":"07"},"Categories":["5010","5040","5010"]},"want":"Night Ferry S02E07 (5010 / 5040 / 5010)"},
   {"name":"empty recent search","source":"q={{.Keywords}}&year={{.Query.Year}}&cats={{join .Categories \",\"}}","want":"q=&year=&cats="},
   {"name":"opaque values","source":"{{.Keywords}}{{join .Categories \"\"}}","values":{"Keywords":"{{.Query.Q}} & café","Categories":["α","β"]},"want":"{{.Query.Q}} & caféαβ"},
-  {"name":"preserve empty elements","source":"{ {{\tjoin\t.Categories\t\":\"\t}} }","values":{"Categories":["","a",""]},"want":"{ :a: }"}
+  {"name":"preserve empty elements","source":"{ {{\tjoin\t.Categories\t\":\"\t}} }","values":{"Categories":["","a",""]},"want":"{ :a: }"},
+  {"name":"nested episode","source":"[{{if eq .Query.Type \"tv search\"}}TV{{if .Query.Ep}}:{{.Query.Ep}}{{else}} pack{{end}}{{else}}{{if ne .Keywords \"\"}}{{.Keywords}}{{else}}recent{{end}}{{end}}]","values":{"Query":{"Type":"tv search","Ep":"0"}},"want":"[TV:0]"},
+  {"name":"empty inner condition","source":"[{{if eq .Query.Type \"tv search\"}}TV{{if .Query.Ep}}:{{.Query.Ep}}{{else}} pack{{end}}{{else}}{{if ne .Keywords \"\"}}{{.Keywords}}{{else}}recent{{end}}{{end}}]","values":{"Query":{"Type":"tv search","Ep":""}},"want":"[TV pack]"},
+  {"name":"case-sensitive fallback","source":"[{{if eq .Query.Type \"tv search\"}}TV{{if .Query.Ep}}:{{.Query.Ep}}{{else}} pack{{end}}{{else}}{{if ne .Keywords \"\"}}{{.Keywords}}{{else}}recent{{end}}{{end}}]","values":{"Query":{"Type":"TV search"},"Keywords":"A&B + β"},"want":"[A&B + β]"},
+  {"name":"missing scalars","source":"[{{if eq .Query.Type \"tv search\"}}TV{{if .Query.Ep}}:{{.Query.Ep}}{{else}} pack{{end}}{{else}}{{if ne .Keywords \"\"}}{{.Keywords}}{{else}}recent{{end}}{{end}}]","values":{},"want":"[recent]"},
+  {"name":"literal false text is nonempty","source":"{{if\t.Query.Flag}}yes{{end}}","values":{"Query":{"Flag":"False"}},"want":"yes"}
 ]

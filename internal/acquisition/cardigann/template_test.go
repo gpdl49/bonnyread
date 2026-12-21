@@ -39,7 +39,7 @@ func TestCompileErrors(t *testing.T) {
 		want   error
 	}{
 		{"}}", ErrSyntax}, {"{{.Keywords", ErrSyntax}, {"{{ {{.Keywords}}", ErrSyntax},
-		{"{{}}", ErrAction}, {"{{if .Keywords}}", ErrAction}, {"{{.Query.}}", ErrAction},
+		{"{{}}", ErrAction}, {"{{if .Keywords}}", ErrSyntax}, {"{{.Query.}}", ErrAction},
 		{"{{.Query.Name | escape}}", ErrAction}, {`{{join .Categories "," extra}}`, ErrAction},
 		{`{{join .Categories "\n"}}`, ErrAction}, {"{{.Config.secret}}", ErrAction},
 		{strings.Repeat("x", MaxSourceBytes+1), ErrLimit},
@@ -78,5 +78,64 @@ func TestLimits(t *testing.T) {
 		if got != tc.want || err != tc.err {
 			t.Errorf("render size %d, error %v; want %d, %v", len(got), err, len(tc.want), tc.err)
 		}
+	}
+}
+
+func TestConditionalErrors(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		want   error
+	}{
+		{"{{else}}", ErrSyntax}, {"{{end}}", ErrSyntax},
+		{"{{if .Keywords}}{{else}}{{else}}{{end}}", ErrSyntax},
+		{"{{if .Keywords}}{{else}}", ErrSyntax},
+		{"{{if .Keywords}}{{if .Query.Ep}}{{end}}", ErrSyntax},
+		{"{{if .Keywords}}{{else if .Query.Q}}{{end}}", ErrAction},
+		{"{{if .Query.Absent}}{{.Config.secret}}{{end}}", ErrAction},
+		{"{{if and .Keywords .Query.Ep}}{{end}}", ErrAction},
+		{`{{if eq .Keywords "x" "y"}}{{end}}`, ErrAction},
+		{`{{if eq .Query.Q .Keywords}}{{end}}`, ErrAction},
+		{`{{if ne .Keywords "a\b"}}{{end}}`, ErrAction},
+	} {
+		if _, err := Compile(tc.source); err != tc.want {
+			t.Errorf("%q: got %v, want %v", tc.source, err, tc.want)
+		}
+	}
+}
+
+func TestConditionalLimits(t *testing.T) {
+	const start = "{{if .Keywords}}"
+	const end = "{{end}}"
+	nested := func(n int) string { return strings.Repeat(start, n) + "ok" + strings.Repeat(end, n) }
+	if _, err := Compile(nested(MaxNesting + 1)); err != ErrLimit {
+		t.Fatalf("nesting overflow: %v", err)
+	}
+	active := SearchValues{Keywords: "set"}
+	overBudget := strings.Repeat(start+end, MaxEvaluatedConditions+1)
+	largeList := SearchValues{Categories: make([]string, MaxCategories+1)}
+	for _, tc := range []struct {
+		name, source string
+		values       SearchValues
+		want         string
+		err          error
+	}{
+		{"nesting boundary", nested(MaxNesting), active, "ok", nil},
+		{"evaluation boundary", strings.Repeat(start+"."+end, MaxEvaluatedConditions), active, strings.Repeat(".", MaxEvaluatedConditions), nil},
+		{"evaluation overflow discards prefix", "prefix" + overBudget, active, "", ErrLimit},
+		{"skipped conditions cost nothing", start + overBudget + "{{else}}recent" + end, SearchValues{}, "recent", nil},
+		{"skip oversized join", start + `{{join .Categories ","}}` + "{{else}}recent" + end, largeList, "recent", nil},
+		{"selected oversized join", start + "recent{{else}}" + `{{join .Categories ","}}` + end, largeList, "", ErrLimit},
+		{"skip oversized else value", start + "ok{{else}}{{.Query.Q}}" + end, SearchValues{Keywords: "set", Query: map[string]string{"Q": strings.Repeat("x", MaxOutputBytes+1)}}, "ok", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tmpl, err := Compile(tc.source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := tmpl.Render(tc.values)
+			if got != tc.want || err != tc.err {
+				t.Fatalf("render = %q, %v; want %q, %v", got, err, tc.want, tc.err)
+			}
+		})
 	}
 }
