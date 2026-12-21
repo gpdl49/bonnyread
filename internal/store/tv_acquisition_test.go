@@ -451,7 +451,15 @@ func TestTVImportJournalIsWrittenOnce(t *testing.T) {
 		if row.ActiveItemSlotID == nil {
 			t.Error("import released the slot early")
 		}
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseImported, Detail: "library_file_recorded"})
+		// Only CompleteTVImport finishes an import.
+		if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: tvdownload.PhaseImported, Detail: "library_file_recorded"}); !errors.Is(err, ErrTVTransitionForbidden) {
+			t.Errorf("imported without a library file: %v", err)
+		}
+		db.wantNothingRecorded(t, "observed as imported", row)
+		row, _, err := db.completeImport(ctx, row.ID, row.Version)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if row.ActiveItemSlotID != nil || row.RootFolderID == nil || *row.RootFolderID != journal.RootFolderID || *row.SourcePath != journal.SourcePath ||
 			*row.LibraryPath != journal.LibraryPath || *row.Sha256 != journal.SHA256 || *row.SizeBytes != 0 || row.ClientID != "NZB-1" {
 			t.Fatalf("imported download: %+v", row)

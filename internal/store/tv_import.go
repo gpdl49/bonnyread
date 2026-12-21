@@ -51,11 +51,23 @@ func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64) (*
 	if err != nil {
 		return nil, nil, err
 	}
-	updated, _, err := tx.RecordTVObservation(ctx, id, version, TVObservation{Phase: tvdownload.PhaseImported, Detail: "library_file_recorded"})
+	updated, err := tx.finishTVImport(ctx, id, version)
 	if err != nil {
 		return nil, nil, err
 	}
 	return updated, file, nil
+}
+
+// finishTVImport is the only transition to imported. Call it only from
+// CompleteTVImport, in the Tx that records the library file.
+func (tx *Tx) finishTVImport(ctx context.Context, id string, version int64) (*ent.TVDownload, error) {
+	updated, err := tx.Catalog.TVDownload.UpdateOneID(id).
+		Where(tvdownload.VersionEQ(version), tvdownload.PhaseEQ(tvdownload.PhaseImporting), tvdownload.NzbURLNEQ("")).
+		SetPhase(tvdownload.PhaseImported).SetDetail("library_file_recorded").ClearActiveItemSlotID().AddVersion(1).Save(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrTVDownloadStale
+	}
+	return updated, err
 }
 
 // recordTVFile records one present file and links it to each episode slot that
