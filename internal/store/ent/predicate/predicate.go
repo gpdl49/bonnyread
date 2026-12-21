@@ -18,6 +18,12 @@ type AuditEvent func(*sql.Selector)
 // Blocklist is the predicate function for blocklist builders.
 type Blocklist func(*sql.Selector)
 
+// CatalogFile is the predicate function for catalogfile builders.
+type CatalogFile func(*sql.Selector)
+
+// CatalogFileLink is the predicate function for catalogfilelink builders.
+type CatalogFileLink func(*sql.Selector)
+
 // Credential is the predicate function for credential builders.
 type Credential func(*sql.Selector)
 
@@ -185,6 +191,12 @@ type SolverClearance func(*sql.Selector)
 
 // Subject is the predicate function for subject builders.
 type Subject func(*sql.Selector)
+
+// TVDownload is the predicate function for tvdownload builders.
+type TVDownload func(*sql.Selector)
+
+// TVSearch is the predicate function for tvsearch builders.
+type TVSearch func(*sql.Selector)
 
 // Title is the predicate function for title builders.
 type Title func(*sql.Selector)

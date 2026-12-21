@@ -38,11 +38,12 @@ const (
 	defaultRootMinFree      = 1 << 30
 	defaultBacklogThreshold = 25
 	defaultBacklogAge       = 5 * time.Minute
-	// A job counts as abandoned after the River job timeout plus 30 seconds
-	// (PLT-094); the store configures a 30-second timeout.
-	defaultAbandonedAfter = 60 * time.Second
-	failedWindow          = 24 * time.Hour
-	downloadClientBudget  = 20 * time.Second
+	// A job counts as abandoned after its timeout plus 30 seconds (PLT-094);
+	// the store configures a 30-second timeout for jobs without their own.
+	defaultJobTimeout    = 30 * time.Second
+	abandonedMargin      = 30 * time.Second
+	failedWindow         = 24 * time.Hour
+	downloadClientBudget = 20 * time.Second
 )
 
 // Root is a configured media root. Writable roots must allow writes and
@@ -244,9 +245,15 @@ type JobStats struct {
 // defaults. julianday() reads both, so comparisons and ages go through it.
 const riverTime = "2006-01-02T15:04:05.000Z"
 
+// JobTimeout returns the timeout that a job's worker gives it, as River's
+// Worker.Timeout does: zero means the client default and a negative value
+// means no limit.
+type JobTimeout func(kind string, args []byte) time.Duration
+
 // ReadJobStats reads job backlog, abandoned and recently discarded counts.
-// Abandoned means running with an attempt older than abandonedAfter.
-func ReadJobStats(ctx context.Context, db *sql.DB, now time.Time, abandonedAfter time.Duration) (JobStats, error) {
+// Abandoned means running for longer than the job's timeout and a margin.
+// A nil timeout gives every job the default.
+func ReadJobStats(ctx context.Context, db *sql.DB, now time.Time, timeout JobTimeout) (JobStats, error) {
 	var stats JobStats
 	var availableAge, runningAge sql.NullFloat64
 	at := func(t time.Time) string { return t.UTC().Format(riverTime) }
@@ -254,26 +261,63 @@ func ReadJobStats(ctx context.Context, db *sql.DB, now time.Time, abandonedAfter
 		SELECT
 			coalesce(sum(state = 'available'), 0),
 			(julianday(?1) - min(CASE WHEN state = 'available' THEN julianday(scheduled_at) END)) * 86400,
-			coalesce(sum(state = 'running' AND julianday(attempted_at) < julianday(?2)), 0),
 			(julianday(?1) - min(CASE WHEN state = 'running' THEN julianday(attempted_at) END)) * 86400,
-			coalesce(sum(state = 'discarded' AND julianday(finalized_at) >= julianday(?3)), 0)
+			coalesce(sum(state = 'discarded' AND julianday(finalized_at) >= julianday(?2)), 0)
 		FROM river_job`
-	args := []any{at(now), at(now.Add(-abandonedAfter)), at(now.Add(-failedWindow))}
+	args := []any{at(now), at(now.Add(-failedWindow))}
 	if store.IsPostgresDB(db) {
 		query = `SELECT count(*) FILTER (WHERE state = 'available'),
 			extract(epoch FROM ($1::timestamptz - min(scheduled_at) FILTER (WHERE state = 'available'))),
-			count(*) FILTER (WHERE state = 'running' AND attempted_at < $2),
 			extract(epoch FROM ($1::timestamptz - min(attempted_at) FILTER (WHERE state = 'running'))),
-			count(*) FILTER (WHERE state = 'discarded' AND finalized_at >= $3) FROM river_job`
-		args = []any{now, now.Add(-abandonedAfter), now.Add(-failedWindow)}
+			count(*) FILTER (WHERE state = 'discarded' AND finalized_at >= $2) FROM river_job`
+		args = []any{now, now.Add(-failedWindow)}
 	}
-	err := db.QueryRowContext(ctx, query, args...).Scan(&stats.Available, &availableAge, &stats.Abandoned, &runningAge, &stats.Discarded)
+	err := db.QueryRowContext(ctx, query, args...).Scan(&stats.Available, &availableAge, &runningAge, &stats.Discarded)
 	if err != nil {
 		return stats, err
 	}
 	stats.OldestAvailable = seconds(availableAge)
 	stats.OldestRunning = seconds(runningAge)
-	return stats, nil
+	stats.Abandoned, err = countAbandoned(ctx, db, now, timeout)
+	return stats, err
+}
+
+// countAbandoned applies the timeouts in Go because they depend on the job's
+// arguments. Few jobs run at once, so it reads few rows.
+func countAbandoned(ctx context.Context, db *sql.DB, now time.Time, timeout JobTimeout) (int, error) {
+	query := `SELECT kind, json(args), (julianday(?1) - julianday(attempted_at)) * 86400 FROM river_job
+		WHERE state = 'running' AND julianday(attempted_at) < julianday(?2)`
+	args := []any{now.UTC().Format(riverTime), now.Add(-abandonedMargin).UTC().Format(riverTime)}
+	if store.IsPostgresDB(db) {
+		query = `SELECT kind, args::text, extract(epoch FROM ($1::timestamptz - attempted_at)) FROM river_job
+			WHERE state = 'running' AND attempted_at < $2`
+		args = []any{now, now.Add(-abandonedMargin)}
+	}
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	abandoned := 0
+	for rows.Next() {
+		var kind string
+		var encoded []byte
+		var age sql.NullFloat64
+		if err := rows.Scan(&kind, &encoded, &age); err != nil {
+			return 0, err
+		}
+		var limit time.Duration
+		if timeout != nil {
+			limit = timeout(kind, encoded)
+		}
+		if limit == 0 {
+			limit = defaultJobTimeout
+		}
+		if limit > 0 && seconds(age) > limit+abandonedMargin {
+			abandoned++
+		}
+	}
+	return abandoned, rows.Err()
 }
 
 func seconds(value sql.NullFloat64) time.Duration {
@@ -286,8 +330,10 @@ func seconds(value sql.NullFloat64) time.Duration {
 // JobsCheck reports queue backlog, abandoned jobs and recently discarded
 // (permanently failed) jobs.
 type JobsCheck struct {
-	DB  *sql.DB
-	Now func() time.Time
+	DB *sql.DB
+	// Timeout gives jobs their worker's timeout; nil uses the default for all.
+	Timeout JobTimeout
+	Now     func() time.Time
 }
 
 func (JobsCheck) ID() string              { return "jobs" }
@@ -300,7 +346,7 @@ func (c JobsCheck) Run(ctx context.Context) ([]Issue, error) {
 	if c.Now != nil {
 		now = c.Now()
 	}
-	stats, err := ReadJobStats(ctx, c.DB, now, defaultAbandonedAfter)
+	stats, err := ReadJobStats(ctx, c.DB, now, c.Timeout)
 	if err != nil {
 		return nil, err
 	}

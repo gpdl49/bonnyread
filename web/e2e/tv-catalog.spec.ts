@@ -1,14 +1,21 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import type { Schema } from '../src/lib/api';
+import { tvCategory } from './support/fake-nzbfast';
+import { fakeTVIndexer, tvNZB, tvReleaseTitles } from './support/fake-tv-indexer';
 import { expect, expectAccessible, expectNoSecrets, signIn, test } from './support/fixtures';
-import type { Stack } from './support/stack';
+import { fixtureMedia, type Stack } from './support/stack';
 import { ambiguousIMDbID, eveningAtlas, harborSignal } from './support/tv-catalog-fixtures';
-import { region } from './support/workflow';
+import { libraryFiles, region } from './support/workflow';
 
-async function openTVLibrary(page: Page, stack: Stack) {
+async function openTVLibrary(page: Page, stack: Stack, includeTMDb = true) {
   await signIn(page, stack);
+  const sources: [string, string][] = [['TheTVDB', stack.tvdb.acceptedKey]];
+  if (includeTMDb) sources.unshift(['TMDB', stack.tmdb.key]);
   await page.getByRole('link', { name: 'Metadata sources', exact: true }).click();
   const credentials = region(page, 'Metadata sources');
-  for (const [source, key] of [['TMDB', stack.tmdb.key], ['TheTVDB', stack.tvdb.acceptedKey]] as const) {
+  for (const [source, key] of sources) {
     const form = credentials.getByRole('form', { name: `${source} API key` });
     await form.getByLabel('API key').fill(key);
     await form.getByRole('button', { name: `Save ${source} API key` }).click();
@@ -16,6 +23,19 @@ async function openTVLibrary(page: Page, stack: Stack) {
   }
   await page.getByRole('link', { name: 'TV', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'TV library' })).toBeVisible();
+}
+
+async function registerTVIndexer(page: Page, indexer: Awaited<ReturnType<typeof fakeTVIndexer>>) {
+  await page.getByRole('link', { name: 'Indexers', exact: true }).click();
+  const indexers = region(page, 'Indexers');
+  await indexers.getByRole('button', { name: 'Add indexer' }).click();
+  await indexers.getByLabel('Name', { exact: true }).fill('Synthetic TV Newznab');
+  await indexers.getByLabel('Protocol').selectOption('newznab');
+  await indexers.getByLabel('Base URL').fill(indexer.origin);
+  await indexers.getByLabel('API key').fill(indexer.key);
+  await indexers.getByRole('button', { name: 'Save indexer' }).click();
+  await expect(indexers.getByRole('listitem').filter({ hasText: 'Synthetic TV Newznab' })).toBeVisible();
+  await page.getByRole('link', { name: 'TV', exact: true }).click();
 }
 
 async function searchTV(page: Page, title: string) {
@@ -94,6 +114,200 @@ test.describe('TV episode monitoring', () => {
     await expect(episode.getByRole('button', { name: 'Monitor First Watch', exact: true })).toBeVisible();
     await expectNoSecrets(page, network, [...stack.forbidden, stack.tmdb.key, stack.tvdb.acceptedKey]);
   });
+
+  test('grabs and imports a wanted TV episode through the real app', async ({ page, stack }) => {
+    const indexer = await fakeTVIndexer();
+    try {
+      await openTVLibrary(page, stack, false);
+      const movieState = async () => {
+        const responses = await Promise.all(['/api/v1/items', '/api/v1/activity'].map((path) => page.request.get(path)));
+        return Promise.all(responses.map(async (response) => {
+          expect(response.ok()).toBe(true);
+          return response.json();
+        }));
+      };
+      const moviesBefore = await movieState();
+      expect(await libraryFiles(stack)).toEqual([]);
+
+      await registerTVIndexer(page, indexer);
+      const add = region(page, 'Add TV series');
+      await add.getByLabel('TVDB ID').fill(String(harborSignal.id));
+      await add.getByRole('button', { name: 'Add by TVDB ID' }).click();
+      const open = region(page, 'TV series').getByRole('button', { name: `Open ${harborSignal.name}` });
+      await open.click();
+
+      const episode = region(page, harborSignal.name).getByRole('listitem').filter({ hasText: 'First Watch' });
+      await episode.getByRole('button', { name: 'Monitor First Watch', exact: true }).click();
+      await expect(episode.getByText('No coverage', { exact: true })).toBeVisible();
+      const wanted = region(page, 'Wanted episodes');
+      await expect(wanted.getByText('First Watch', { exact: true })).toBeVisible();
+      await episode.getByRole('button', { name: 'Search releases for S01E01 First Watch' }).click();
+
+      const releases = region(page, 'Releases for Harbor Signal · S01E01 · First Watch');
+      const [grabbed] = await Promise.all([
+        page.waitForResponse((response) => response.request().method() === 'POST'
+          && /^\/api\/v1\/tv\/searches\/[^/]+\/results\/[^/]+\/grab$/.test(new URL(response.url()).pathname)),
+        releases.getByRole('button', { name: `Grab release ${tvReleaseTitles.exact}` }).click()
+      ]);
+      expect(grabbed.status()).toBe(202);
+      const job: Schema['Job'] = await grabbed.json();
+      const downloads = region(page, 'TV downloads');
+      const rows = downloads.getByRole('list', { name: 'Series downloads' }).getByRole('listitem');
+      const tracked = rows.filter({ hasText: tvReleaseTitles.exact });
+      await expect(tracked.getByText('Downloading', { exact: true })).toBeVisible();
+      await expect(tracked.getByText('S01E01 · First Watch', { exact: true })).toBeVisible();
+      expect(indexer.searches).toEqual([[String(harborSignal.id), '1', '1', '5000']]);
+      expect(stack.nzbfast.adds).toHaveLength(1);
+      const submitted = stack.nzbfast.adds[0]!;
+      expect(submitted).toMatchObject({ category: tvCategory, marker: job.target.id, nzb: tvNZB });
+
+      await stack.nzbfast.complete(submitted.id, `${tvReleaseTitles.exact}.mp4`);
+      await expect(tracked.getByText('Imported', { exact: true })).toBeVisible({ timeout: 60_000 });
+      await expect(rows).toHaveCount(1);
+      await open.click();
+      await expect(episode.getByText('Complete coverage', { exact: true })).toBeVisible();
+      await wanted.getByRole('button', { name: 'Reload wanted episodes' }).click();
+      await expect(wanted.getByText('No episodes are wanted.')).toBeVisible();
+
+      const placed = join(stack.dirs.tvLibrary, `tvdb-${harborSignal.id}`, 'Season 1', 'Harbor Signal - S01E01 - First Watch.mp4');
+      expect(await readFile(placed)).toEqual(await readFile(fixtureMedia));
+      expect(indexer.nzbRequests).toEqual(['exact']);
+      expect(stack.nzbfast.adds).toHaveLength(1);
+      expect(await movieState()).toEqual(moviesBefore);
+      expect(await libraryFiles(stack)).toEqual([]);
+    } finally {
+      await indexer.close();
+    }
+  });
+
+  test('handles an unavailable grab contract and TV search or download errors', async ({ page, stack, network }) => {
+    const indexer = await fakeTVIndexer();
+    try {
+      await openTVLibrary(page, stack);
+      const matches = await searchTV(page, harborSignal.name);
+      await matches.getByRole('button', { name: `Add ${harborSignal.name} (${harborSignal.year})` }).click();
+      const open = region(page, 'TV series').getByRole('button', { name: `Open ${harborSignal.name}` });
+      await open.click();
+
+      const detail = region(page, harborSignal.name);
+      const episode = detail.getByRole('listitem').filter({ hasText: 'First Watch' });
+      const search = episode.getByRole('button', { name: 'Search releases for S01E01 First Watch' });
+      await expect(search).toHaveCount(0);
+      await episode.getByRole('button', { name: 'Monitor First Watch', exact: true }).click();
+      await expect(search).toBeVisible();
+
+      await registerTVIndexer(page, indexer);
+      await open.click();
+
+      const contractPath = '**/api/v1/openapi.json';
+      const grabPath = '/api/v1/tv/searches/{searchId}/results/{resultId}/grab';
+      await page.route(contractPath, async (route) => {
+        const response = await route.fetch();
+        const spec = await response.json();
+        // Exercise staged behavior even after the live backend advertises grab.
+        delete spec.paths[grabPath];
+        await route.fulfill({ response, json: spec });
+      });
+      const create = page.waitForResponse((response) => /\/episodes\/\d+\/searches$/.test(new URL(response.url()).pathname));
+      await search.click();
+      const created = await create;
+      expect(created.status()).toBe(202);
+      expect(created.request().headers()['idempotency-key']).toMatch(/^[a-f0-9]{32}$/);
+      const ids = new URL(created.url()).pathname.match(/\/series\/(\d+)\/episodes\/(\d+)\/searches$/)!;
+      const releases = region(page, 'Releases for Harbor Signal · S01E01 · First Watch');
+      const exact = releases.getByRole('listitem').filter({ has: page.getByText(tvReleaseTitles.exact, { exact: true }) });
+      await expect(exact.getByText('Accepted', { exact: true })).toBeVisible();
+      for (const title of [tvReleaseTitles.other, tvReleaseTitles.pack]) {
+        const rejected = releases.getByRole('listitem').filter({ has: page.getByText(title, { exact: true }) });
+        await expect(rejected.getByText('Rejected', { exact: true })).toBeVisible();
+        await expect(rejected.getByRole('list', { name: 'Evaluation findings' })).toBeVisible();
+      }
+      expect(indexer.searches).toEqual([[String(harborSignal.id), '1', '1', '5000']]);
+      await expect(releases.getByText('TV release grabs are unavailable on this server.')).toBeVisible();
+      await expect(releases.getByRole('button', { name: /^Grab / })).toHaveCount(0);
+
+      // Seed a queued download so the browser can exercise a permission failure with a row already visible.
+      await page.route(contractPath, (route) => route.fulfill({ json: { paths: {
+        [grabPath]: { post: { operationId: 'grabTVRelease', responses: { 202: {} } } }
+      } } }));
+      const seriesId = ids[1]!;
+      const episodeId = ids[2]!;
+      await page.route(`**/api/v1/tv/series/${seriesId}`, async (route) => {
+        const response = await route.fetch();
+        const details: Schema['TVSeriesDetails'] = await response.json();
+        const seasons = details.seasons.map((season) => ({
+          ...season, episodes: season.episodes.map((item) =>
+            item.id === episodeId ? { ...item, coverage: 'partial' } : item)
+        }));
+        await route.fulfill({ response, json: { ...details, seasons } });
+      });
+      const download: Schema['TVDownload'] = {
+        id: '2c132af0-9627-4ccd-b2f6-3b54ddbb4211', seriesId, episodeId,
+        releaseTitle: tvReleaseTitles.exact, phase: 'submitting', detail: '', version: 1
+      };
+      const job: Schema['Job'] = {
+        id: '4', type: 'tv_submit', state: 'queued', createdAt: '2024-07-15T18:00:00Z',
+        createdBy: 'fixture', startedAt: null, finishedAt: null,
+        target: { type: 'tv_download', id: download.id }, progress: {}
+      };
+      const grabs: string[] = [];
+      await page.route('**/api/v1/tv/searches/*/results/*/grab', (route) => {
+        expect(route.request().method()).toBe('POST');
+        expect(route.request().headers()['idempotency-key']).toMatch(/^[a-f0-9]{32}$/);
+        grabs.push(decodeURIComponent(new URL(route.request().url()).pathname));
+        return route.fulfill({ status: 202, headers: { Location: '/api/v1/jobs/4' }, json: job });
+      });
+      let showDownload = false;
+      await page.route('**/api/v1/tv/downloads', (route) => route.fulfill({
+        json: { items: showDownload ? [download] : [], nextCursor: null } satisfies Schema['TVDownloads']
+      }));
+      await open.click();
+      await expect(episode.getByText('Partial coverage')).toBeVisible();
+      const rerun = page.waitForResponse((response) => /\/episodes\/\d+\/searches$/.test(new URL(response.url()).pathname));
+      await search.click();
+      const { searchId } = await (await rerun).json() as Schema['SearchAccepted'];
+      const grab = exact.getByRole('button', { name: `Grab release ${tvReleaseTitles.exact}` });
+      await expect(releases.getByRole('button', { name: /^Grab / })).toHaveCount(1);
+      await expectAccessible(page, 'episode search results and grab selection');
+      const resultsPath = `/api/v1/tv/searches/${searchId}/results`;
+      const evaluated: Schema['SearchResults'] = await (await page.request.get(resultsPath)).json();
+      const selected = evaluated.items.find(({ title }) => title === tvReleaseTitles.exact);
+      expect(selected?.accepted).toBe(true);
+      await grab.click();
+      await expect(exact.getByRole('button', { name: `Grab queued for ${tvReleaseTitles.exact}` })).toBeDisabled();
+      expect(grabs).toEqual([`${resultsPath}/${selected?.id}/grab`]);
+
+      const activity = region(page, 'TV downloads');
+      const tracked = activity.getByRole('listitem').filter({ hasText: tvReleaseTitles.exact });
+      await expect(activity.getByRole('status')).toHaveText('Waiting for the queued release to appear in TV downloads…');
+      showDownload = true;
+      await expect(tracked).toContainText('Submitting');
+      await expect(tracked).toContainText('S01E01 · First Watch');
+
+      const privateDiagnostic = 'synthetic-private-provider-diagnostic';
+      await page.route('**/api/v1/tv/downloads', (route) => route.fulfill({
+        status: 403, contentType: 'application/problem+json', json: { detail: privateDiagnostic }
+      }));
+      await activity.getByRole('button', { name: 'Reload TV downloads' }).click();
+      await expect(activity.getByRole('alert')).toHaveText('This action is unavailable or outside your access.');
+      await expect(activity.getByText(privateDiagnostic)).toHaveCount(0);
+      await expect(tracked).toHaveCount(0);
+
+      let searchFailed = false;
+      await page.route('**/api/v1/tv/searches/*/results', (route) => route.fulfill({
+        json: { items: [], nextCursor: null, ...(searchFailed && { state: 'failed' }) }
+      }));
+      await releases.getByRole('button', { name: 'Search again' }).click();
+      await expect(releases.getByText('Waiting for episode search results…')).toBeVisible();
+      await expect(releases.getByText('No releases found for this episode.')).toHaveCount(0);
+      searchFailed = true;
+      await expect(releases.getByRole('alert')).toHaveText('The episode search failed. Start a new search to try again.');
+      await expectNoSecrets(page, network, [...stack.forbidden, indexer.key, stack.tmdb.key, stack.tvdb.acceptedKey]);
+    } finally {
+      await indexer.close();
+    }
+  });
+
 });
 
 test('an ambiguous IMDb match needs a TVDB choice and can be re-added safely', async ({ page, stack }) => {

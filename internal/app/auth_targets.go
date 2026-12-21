@@ -193,9 +193,9 @@ func moviesInScope(ctx context.Context, client *ent.Client, permission string) (
 	return false, ids, err
 }
 
-// EventVisible hides `resource.changed` events about movies and downloads
-// outside the stream principal's scope (IAM-064, IAM-067). Other events are
-// not about scoped rows.
+// EventVisible hides `resource.changed` events about movies, downloads and TV
+// downloads outside the stream principal's scope (IAM-064, IAM-067). Other
+// events are not about scoped rows.
 func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, event httpapi.Event) (bool, error) {
 	if isScanEvent(event.Type) {
 		return app.scanEventVisible(ctx, principal, event)
@@ -214,6 +214,9 @@ func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, e
 	case "download":
 		all, _ := httpapi.ScopeFilter(principal, "activity:read").LibraryGroups(httpapi.KindMovie)
 		return all, nil
+	case "tv_download":
+		// The same scope as listTVDownloads.
+		return httpapi.ScopeFilter(principal, "activity:read").Contains(httpapi.Target{Kind: httpapi.KindTV}), nil
 	case "item":
 		scope := httpapi.ScopeFilter(principal, "library:read")
 		if all, _ := scope.LibraryGroups(httpapi.KindMovie); all {

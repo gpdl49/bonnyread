@@ -616,6 +616,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+                episodeId: components["parameters"]["TVEpisodeID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a manual search for one TV episode
+         * @description The episode must belong to the series and be wanted, aired and numbered in standard season and episode order. The search is for the episode's configured acquisition slot and is scoped to its TV library target.
+         */
+        post: operations["createTVEpisodeSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/searches/{searchId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                searchId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List evaluated TV episode releases
+         * @description Access is scoped to the TV library target associated with the search.
+         */
+        get: operations["listTVSearchResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/searches/{searchId}/results/{resultId}/grab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                searchId: string;
+                resultId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grab an accepted TV episode release
+         * @description The result must belong to the search and must be a managed Usenet release for the searched episode. Access is scoped to the TV library target associated with the search. The accepted job uses target.type `tv_download` and target.id identifies the TV download.
+         */
+        post: operations["grabTVRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List TV episode downloads
+         * @description Returns downloads visible within the caller's TV activity scope.
+         */
+        get: operations["listTVDownloads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/searches": {
         parameters: {
             query?: never;
@@ -2515,6 +2603,11 @@ export interface components {
             /** Format: date-time */
             releaseAt?: string;
             absoluteNumber?: number;
+            /**
+             * @description How much of the episode the library holds. Omitted until the episode is first monitored.
+             * @enum {string}
+             */
+            coverage?: "none" | "partial" | "complete";
         };
         SetTVEpisodeMonitoring: {
             monitored: boolean;
@@ -2567,6 +2660,15 @@ export interface components {
             items: components["schemas"]["ReleaseResult"][];
             nextCursor: string | null;
         };
+        TVSearchResults: {
+            /**
+             * @description The state of the whole search, repeated on every page.
+             * @enum {string}
+             */
+            state?: "queued" | "succeeded" | "failed";
+            items: components["schemas"]["ReleaseResult"][];
+            nextCursor: string | null;
+        };
         ReleaseResult: {
             id: string;
             title: string;
@@ -2595,6 +2697,25 @@ export interface components {
             clientId?: string;
             heldClientId?: string;
             torrent?: components["schemas"]["DownloadTorrent"];
+        };
+        TVDownloads: {
+            items: components["schemas"]["TVDownload"][];
+            nextCursor: string | null;
+        };
+        TVDownload: {
+            /** Format: uuid */
+            id: string;
+            seriesId: components["schemas"]["TVCatalogID"];
+            episodeId: components["schemas"]["TVCatalogID"];
+            releaseTitle: string;
+            /** @enum {string} */
+            phase: "submitting" | "submission_unknown" | "downloading" | "duplicate_held" | "import_blocked" | "importing" | "imported" | "failed";
+            /** @description Stable workflow reason code. */
+            detail: string;
+            /** Format: int64 */
+            version: number;
+            clientId?: string;
+            heldClientId?: string;
         };
         /** @description Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present for torrent downloads only. */
         DownloadTorrent: {
@@ -2703,7 +2824,7 @@ export interface components {
              */
             type: "resource.changed";
             /** @enum {string} */
-            resource: "item" | "download";
+            resource: "item" | "download" | "tv_download";
             id: string;
             /** @enum {string} */
             action: "created" | "updated";
@@ -4882,6 +5003,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TVWantedPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createTVEpisodeSearch: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+                episodeId: components["parameters"]["TVEpisodeID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Episode search enqueued. */
+            202: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchAccepted"];
+                };
+            };
+            /** @description The idempotent operation is in progress or the requested action conflicts with state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid action or an idempotency key reused with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVSearchResults: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                indexerId?: string;
+            };
+            header?: never;
+            path: {
+                searchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored release evaluations, optionally filtered by indexer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSearchResults"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    grabTVRelease: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                searchId: string;
+                resultId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            /** @description The operation conflicts with state or the release needs an unavailable download protocol. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid action or an idempotency key reused with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVDownloads: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of TV downloads and import outcomes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVDownloads"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -92,9 +92,13 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.confirmLibraryAdoption(ctx, call.Adoption)
 	case "listDownloads":
 		return app.listDownloads(ctx, call)
+	case "listTVDownloads":
+		return app.listTVDownloads(ctx, call)
 	case "listSearchResults":
 		return app.searchResults(ctx, call)
-	case "monitorMovie", "createSearch", "grabRelease", "reindexLibrary":
+	case "listTVSearchResults":
+		return app.tvSearchResults(ctx, call)
+	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "grabRelease", "grabTVRelease", "reindexLibrary":
 		return app.mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
@@ -119,6 +123,22 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		movie, metadataErr = app.lookupMovie(ctx, call.MetadataID)
 	}
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		var tvSlot *ent.ItemSlot
+		var tvSearch *ent.TVSearch
+		if call.Operation == "createTVEpisodeSearch" {
+			var err error
+			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
+			if err != nil {
+				return err
+			}
+		}
+		if call.Operation == "grabTVRelease" {
+			var err error
+			tvSearch, err = authorizedTVSearch(ctx, tx.Catalog, tvGrabPermission, call.SearchID)
+			if err != nil {
+				return err
+			}
+		}
 		if call.IdempotencyKey != "" {
 			prior, err := tx.Catalog.Operation.Get(ctx, call.IdempotencyKey)
 			switch {
@@ -142,8 +162,12 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			reply, err = app.monitorMovie(ctx, tx, movie, metadataErr)
 		case "createSearch":
 			reply, err = app.createSearch(ctx, tx, call.ItemID)
+		case "createTVEpisodeSearch":
+			reply, err = app.createTVEpisodeSearch(ctx, tx, tvSlot)
 		case "grabRelease":
 			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
+		case "grabTVRelease":
+			reply, err = app.grabTVRelease(ctx, tx, tvSearch, call.ResultID)
 		case "reindexLibrary":
 			reply, err = app.reindex(ctx, tx)
 		}
@@ -413,12 +437,30 @@ const (
 
 // The first-live River kind dispatches several logical job kinds by action.
 var workDedupePolicies = map[string]dedupePolicy{
-	"search":  whilePendingOrRunning,
-	"submit":  whilePending,
-	"observe": whilePending,
-	"import":  whilePendingOrRunning,
-	"reindex": whilePendingOrRunning,
-	"seed":    whilePending,
+	"search":        whilePendingOrRunning,
+	tvSearchAction:  whilePendingOrRunning,
+	tvSubmitAction:  whilePending,
+	tvObserveAction: whilePending,
+	tvImportAction:  whilePendingOrRunning,
+	"submit":        whilePending,
+	"observe":       whilePending,
+	"import":        whilePendingOrRunning,
+	"reindex":       whilePendingOrRunning,
+	"seed":          whilePending,
+}
+
+// tvQueue runs every TV action. The River kind stays first_live, so an older
+// node still recognizes the jobs when it rescues or lists them, but it does
+// not work this queue and so never claims an action it cannot run.
+const tvQueue = "tv"
+
+func workQueue(action string) string {
+	switch action {
+	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction:
+		return tvQueue
+	default:
+		return river.QueueDefault
+	}
 }
 
 func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
@@ -465,6 +507,7 @@ func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay 
 		}
 	}
 	opts := &river.InsertOpts{
+		Queue:       workQueue(args.Action),
 		MaxAttempts: 12,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: active},
 	}
@@ -523,6 +566,10 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	switch args.Action {
 	case "search":
 		kind = "search"
+	case tvSearchAction:
+		kind = "tv_search"
+	case tvSubmitAction, tvObserveAction, tvImportAction:
+		kind = "tv_download"
 	case "reindex":
 		kind = "item"
 	}
@@ -544,6 +591,19 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	}
 	if err != nil {
 		return httpapi.Reply{}, err
+	}
+	var args workArgs
+	if job.Kind == (workArgs{}).Kind() && json.Unmarshal(job.EncodedArgs, &args) == nil {
+		switch args.Action {
+		case tvSearchAction:
+			if _, err := authorizedTVSearch(ctx, app.store.Catalog, tvSearchPermission, args.Target); err != nil {
+				return httpapi.Reply{}, err
+			}
+		case tvSubmitAction, tvObserveAction, tvImportAction:
+			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args.Target); err != nil {
+				return httpapi.Reply{}, err
+			}
+		}
 	}
 	return response(200, jobBody(job))
 }
@@ -659,6 +719,10 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	if call.IndexerID == "" || call.IndexerID == IndexerID {
 		releases = append(releases, search.Releases...)
 	}
+	return page(call, "search:"+call.SearchID+":"+call.IndexerID, searchResultBodies(releases, Slot))
+}
+
+func searchResultBodies(releases []model.Release, slot string) []map[string]any {
 	// Accepted releases are ranked together across indexers by their stored
 	// rank keys (EVL-081); rejected releases follow (EVL-100).
 	ranked := rankReleases(releases)
@@ -670,17 +734,25 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 		}
 		body := map[string]any{
 			"id": release.ID, "title": release.Title, "accepted": release.Accepted, "reasons": release.Reasons,
-			"slot": Slot, "protocol": protocol,
+			"slot": slot, "protocol": protocol,
 		}
 		if release.Evaluation != nil {
 			body["evaluation"] = evaluationBody(release)
 		}
 		bodies = append(bodies, body)
 	}
-	return page(call, "search:"+call.SearchID+":"+call.IndexerID, bodies)
+	return bodies
 }
 
 func page(call httpapi.Call, scope string, bodies []map[string]any) (httpapi.Reply, error) {
+	body, err := pageBody(call, scope, bodies)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(http.StatusOK, body)
+}
+
+func pageBody(call httpapi.Call, scope string, bodies []map[string]any) (map[string]any, error) {
 	start, limit := 0, call.Limit
 	if limit < 1 || limit > 500 {
 		limit = 50
@@ -689,11 +761,11 @@ func page(call httpapi.Call, scope string, bodies []map[string]any) (httpapi.Rep
 		raw, err := base64.RawURLEncoding.DecodeString(call.Cursor)
 		key, id, ok := strings.Cut(string(raw), "\x00")
 		if err != nil || !ok || key != scope {
-			return httpapi.Reply{}, problem(400, "cursor_mismatch", "Cursor does not match this list")
+			return nil, problem(400, "cursor_mismatch", "Cursor does not match this list")
 		}
 		start = slices.IndexFunc(bodies, func(body map[string]any) bool { return body["id"] == id }) + 1
 		if start == 0 {
-			return httpapi.Reply{}, problem(400, "cursor_mismatch", "Cursor is no longer valid")
+			return nil, problem(400, "cursor_mismatch", "Cursor is no longer valid")
 		}
 	}
 	end := min(start+limit, len(bodies))
@@ -701,7 +773,7 @@ func page(call httpapi.Call, scope string, bodies []map[string]any) (httpapi.Rep
 	if end < len(bodies) {
 		next = base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%s\x00%s", scope, bodies[end-1]["id"]))
 	}
-	return response(http.StatusOK, map[string]any{"items": bodies[start:end], "nextCursor": next})
+	return map[string]any{"items": bodies[start:end], "nextCursor": next}, nil
 }
 
 func notFound(err error, detail string) error {

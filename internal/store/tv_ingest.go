@@ -51,6 +51,7 @@ type TVCatalogEpisode struct {
 	Number             int
 	AbsoluteNumber     *int
 	AirDate            *string // Local calendar date, yyyy-MM-dd.
+	RuntimeMin         *int    // A missing or nonpositive runtime is unknown.
 	AiredBeforeSeason  *int
 	AiredBeforeEpisode *int
 	AiredAfterSeason   *int
@@ -125,9 +126,13 @@ func (input TVCatalogSeries) resolve() ([]resolvedTVSeason, error) {
 			if strings.TrimSpace(title) == "" {
 				title = unknownTVEpisodeTitle
 			}
+			runtimeMin := episode.RuntimeMin
+			if runtimeMin != nil && *runtimeMin <= 0 {
+				runtimeMin = nil
+			}
 			resolved.episodes = append(resolved.episodes, TVEpisodeInput{
 				TVDBID: episode.TVDBID, Title: title, EpisodeNumber: episode.Number, AbsoluteNumber: episode.AbsoluteNumber,
-				AirDate: episode.AirDate, ReleaseAt: releaseAt, AiredBeforeSeason: episode.AiredBeforeSeason,
+				AirDate: episode.AirDate, ReleaseAt: releaseAt, RuntimeMin: runtimeMin, AiredBeforeSeason: episode.AiredBeforeSeason,
 				AiredBeforeEpisode: episode.AiredBeforeEpisode, AiredAfterSeason: episode.AiredAfterSeason,
 			})
 		}
@@ -215,7 +220,7 @@ func sameTVEpisode(node *ent.Item, season *ent.Entity, input TVEpisodeInput) boo
 	return info != nil && node.CatalogState == item.CatalogStateComplete && node.Title == input.Title &&
 		info.SeasonID == season.ID && info.EpisodeNumber == input.EpisodeNumber &&
 		equalPtr(info.AbsoluteNumber, input.AbsoluteNumber) && equalPtr(info.AirDate, input.AirDate) &&
-		sameInstant(node.ReleaseAt, input.ReleaseAt) &&
+		sameInstant(node.ReleaseAt, input.ReleaseAt) && (input.RuntimeMin == nil || equalPtr(node.RuntimeMin, input.RuntimeMin)) &&
 		equalPtr(info.AiredBeforeSeason, input.AiredBeforeSeason) &&
 		equalPtr(info.AiredBeforeEpisode, input.AiredBeforeEpisode) &&
 		equalPtr(info.AiredAfterSeason, input.AiredAfterSeason)

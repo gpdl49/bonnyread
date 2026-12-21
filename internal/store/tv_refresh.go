@@ -61,8 +61,9 @@ func tvRefreshConflict(format string, args ...any) error {
 // seasons and episodes keep their row IDs when they are renumbered, swapped or
 // moved between seasons. Unknown seasons and episodes are added.
 //
-// It writes only what the snapshot carries. Scene numbering, status, runtime,
-// finale, aliases, custom sort titles and library rows are left alone.
+// It writes only what the snapshot carries. Episodes without a known runtime
+// keep their stored runtime. Scene numbering, status, finale, aliases, custom
+// sort titles and library rows are left alone.
 //
 // Rows that the snapshot omits are kept and are not marked as removed. If such a
 // row holds a number that the snapshot gives to another row, the error is
@@ -479,7 +480,7 @@ func (refresh *tvRefresh) applyEpisode(ctx context.Context, node *ent.Item, seas
 	}
 	row := refresh.tx.Catalog.Item.UpdateOneID(node.ID).SetContainerID(season.ID).SetTitle(input.Title).
 		SetCleanTitle(cleanTVTitle(input.Title)).SetSortKey(float64(input.EpisodeNumber)).
-		SetReleasePrecision(precision).SetCatalogState(item.CatalogStateComplete)
+		SetReleasePrecision(precision).SetCatalogState(item.CatalogStateComplete).SetNillableRuntimeMin(input.RuntimeMin)
 	setOrClear(input.ReleaseAt, row.SetReleaseAt, row.ClearReleaseAt)
 	if err := row.Exec(ctx); err != nil {
 		return err

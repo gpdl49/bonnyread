@@ -3,7 +3,11 @@
   import { rankKeyLabels, signed } from './labels';
   import './profiles.css';
 
-  let { evaluation, releases }: { evaluation: Schema['ReleaseEvaluation']; releases: Schema['ReleaseResult'][] } = $props();
+  let { evaluation, releases, media = 'movie' }: {
+    evaluation: Schema['ReleaseEvaluation'];
+    releases: Schema['ReleaseResult'][];
+    media?: 'movie' | 'episode';
+  } = $props();
 
   // The winner is the release ranked first; its rank comes from the list when it is loaded.
   const winnerRank = $derived(evaluation.lostTo
@@ -30,7 +34,7 @@
   {/if}
   <dt>Profile</dt><dd>{evaluation.profileName} · version {evaluation.profileVersion}</dd>
   {#if unknownRuntime}
-    <dt>Size check</dt><dd>Movie runtime is unknown. Refresh the movie metadata before searching again.</dd>
+    <dt>Size check</dt><dd>{media === 'episode' ? 'Episode runtime is unknown.' : 'Movie runtime is unknown. Refresh the movie metadata before searching again.'}</dd>
   {/if}
   {#if evaluation.lostTo}
     <dt>Ranking</dt><dd class="lost-to">Lost to #{winnerRank} on {rankKeyLabels[evaluation.lostTo.key] ?? evaluation.lostTo.key}</dd>

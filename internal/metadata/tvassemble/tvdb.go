@@ -134,7 +134,7 @@ func normalizeTVDB(record tvdb.Series, episodes, absolute []tvdb.Episode) (Snaps
 		normalized := Episode{
 			Ref: tvdbRef(metadata.Episode, episode.ID), Name: episode.Name,
 			SeasonNumber: episode.SeasonNumber, EpisodeNumber: episode.Number,
-			AirDate: airDate, TranslationLanguages: episode.NameTranslations,
+			AirDate: airDate, RuntimeMin: episode.RuntimeMin, TranslationLanguages: episode.NameTranslations,
 		}
 		// Number is the position in the absolute order. A special that is still
 		// in season 0 there has no absolute number.

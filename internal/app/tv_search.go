@@ -1,0 +1,345 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/riverqueue/river"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+const (
+	tvSearchAction     = "tv_search"
+	tvSearchPermission = "library:execute:search"
+	tvNewznabCategory  = 5000
+)
+
+func authorizeTVAcquisitionSlot(ctx context.Context, catalog *ent.Client, permission string, slot *ent.ItemSlot) error {
+	target := httpapi.Target{Kind: httpapi.KindTV}
+	if slot != nil {
+		groups, err := rootLibraryGroups(ctx, catalog, []string{slot.Edges.TitleSlot.RootFolderID})
+		if err != nil {
+			return err
+		}
+		target.LibraryGroups = groups
+	}
+	return authorizeTarget(ctx, permission, target)
+}
+
+// Resolve and authorize the current placement before looking up an idempotent
+// response. A replay must satisfy the same library scope as a new search.
+func tvEpisodeSearchSlot(ctx context.Context, catalog *ent.Client, series, episode string) (*ent.ItemSlot, error) {
+	seriesID, err := tvCatalogID(series)
+	if err != nil {
+		return nil, err
+	}
+	episodeID, err := tvCatalogID(episode)
+	if err != nil {
+		return nil, err
+	}
+	row, err := catalog.Item.Query().Where(item.IDEQ(episodeID), item.KindEQ(item.KindEpisode), item.HasEpisodeInfo(),
+		item.HasContainerWith(entity.KindEQ(entity.KindSeason), entity.HasParentWith(entity.KindEQ(entity.KindSeries), entity.IDEQ(seriesID)))).
+		WithEpisodeInfo().Only(ctx)
+	if err != nil {
+		return nil, notFound(err, "Episode not found in this TV series.")
+	}
+	slot, err := catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(episodeID), itemslot.SlotDefinitionIDEQ(tvMonitoringSlotID)).
+		WithTitleSlot(withTVTitle).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if err := authorizeTVAcquisitionSlot(ctx, catalog, tvSearchPermission, slot); err != nil {
+		return nil, err
+	}
+	if slot == nil {
+		return nil, problem(http.StatusConflict, "conflict", "Monitor this TV episode before searching for it.")
+	}
+	slot.Edges.Item = row
+	return slot, nil
+}
+
+func eligibleTVSearch(slot *ent.ItemSlot, now time.Time) bool {
+	row := slot.Edges.Item
+	info := row.Edges.EpisodeInfo
+	placement := slot.Edges.TitleSlot
+	return valueOf(placement.Edges.Title.SeriesType) == title.SeriesTypeStandard && info.SeasonNumber > 0 && info.EpisodeNumber > 0 &&
+		!valueOf(placement.Edges.Title.UseSceneNumbering) && !info.UnverifiedScene &&
+		row.CatalogState == item.CatalogStateComplete && tvEpisodeBody(now, row, info, slot).Wanted
+}
+
+func (app *App) createTVEpisodeSearch(ctx context.Context, tx *store.Tx, slot *ent.ItemSlot) (httpapi.Reply, error) {
+	if !eligibleTVSearch(slot, app.clock()) {
+		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "Search requires a wanted, aired standard TV episode with verified numbering.")
+	}
+	search, err := tx.QueueTVSearch(ctx, slot.ID)
+	if err != nil {
+		if errors.Is(err, store.ErrTVSlotNotEligible) || errors.Is(err, store.ErrTVMonitoringRootUnavailable) ||
+			errors.Is(err, store.ErrTVMonitoringSlotUnavailable) || errors.Is(err, store.ErrTVMonitoringProfileUnavailable) ||
+			errors.Is(err, store.ErrTVMonitoringPathInvalid) || errors.Is(err, store.ErrTVRootKindMismatch) ||
+			errors.Is(err, store.ErrTVRootSlotMismatch) {
+			return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
+		}
+		return httpapi.Reply{}, err
+	}
+	_, err = app.enqueue(ctx, tx, workArgs{Action: tvSearchAction, Target: search.ID, Owner: app.server.OwnerName,
+		Requester: httpapi.RequestMetaFrom(ctx).Principal.UserID}, 0)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(http.StatusAccepted, map[string]string{"searchId": search.ID})
+}
+
+func loadTVSearch(ctx context.Context, catalog *ent.Client, id string) (*ent.TVSearch, error) {
+	return catalog.TVSearch.Query().Where(tvsearch.IDEQ(id)).WithItemSlot(func(slot *ent.ItemSlotQuery) {
+		slot.WithTitleSlot(withTVTitle).WithItem(func(row *ent.ItemQuery) { row.WithEpisodeInfo() })
+	}).Only(ctx)
+}
+
+func authorizedTVSearch(ctx context.Context, catalog *ent.Client, permission, id string) (*ent.TVSearch, error) {
+	search, err := loadTVSearch(ctx, catalog, id)
+	if err != nil {
+		return nil, notFound(err, "Search not found.")
+	}
+	if err := authorizeTVAcquisitionSlot(ctx, catalog, permission, search.Edges.ItemSlot); err != nil {
+		return nil, err
+	}
+	return search, nil
+}
+
+func (app *App) tvSearchResults(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
+	catalog := app.store.Catalog
+	search, err := authorizedTVSearch(ctx, catalog, tvSearchPermission, call.SearchID)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if time.Since(search.CreatedAt) > indexerSearchTTL {
+		return httpapi.Reply{}, problem(http.StatusUnprocessableEntity, "search_expired", "Search results have expired.")
+	}
+	if call.IndexerID != "" {
+		exists, err := catalog.Indexer.Query().Where(indexer.IDEQ(call.IndexerID), indexer.DriverEQ(indexer.DriverNewznab)).Exist(ctx)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		if !exists {
+			return httpapi.Reply{}, problem(http.StatusNotFound, "not_found", "Indexer not found.")
+		}
+	}
+	// These rows use UTC timestamps. SQLite compares its timestamp strings
+	// lexically, so the query must use the same time basis as the write.
+	releases, err := managedSearchResultsAt(ctx, catalog, search.ID, call.IndexerID, time.Now().UTC())
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	bodies := searchResultBodies(releases, search.Edges.ItemSlot.SlotDefinitionID)
+	body, err := pageBody(call, "tv-search:"+search.ID+":"+call.IndexerID, bodies)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	body["state"] = search.State
+	return response(http.StatusOK, body)
+}
+
+func (work attempt) searchTVEpisode(ctx context.Context) error {
+	catalog := work.app.store.Catalog
+	search, err := loadTVSearch(ctx, catalog, work.job.Args.Target)
+	if ent.IsNotFound(err) {
+		return river.JobCancel(errors.New("TV search no longer exists"))
+	}
+	if err != nil {
+		return err
+	}
+	if search.State == tvsearch.StateFailed {
+		return river.JobCancel(errors.New("TV search failed"))
+	}
+	if search.State == tvsearch.StateSucceeded {
+		return work.complete(ctx, func(*store.Tx) error { return nil })
+	}
+	slot := search.Edges.ItemSlot
+	if !eligibleTVSearch(slot, work.app.clock()) || time.Since(search.CreatedAt) > indexerSearchTTL {
+		return work.failTVSearch(ctx, search.ID, nil)
+	}
+	series, err := tvSeriesRecord(ctx, catalog, valueOf(slot.Edges.TitleSlot.Edges.Title.EntityID))
+	if err != nil {
+		return err
+	}
+	tvdbID, err := strconv.ParseInt(series.Value, 10, 64)
+	if err != nil || tvdbID <= 0 {
+		return work.failTVSearch(ctx, search.ID, nil)
+	}
+	info := slot.Edges.Item.Edges.EpisodeInfo
+	criteria := acquisition.TVEpisode{Title: series.Edges.Entity.Title, TVDBID: tvdbID, Season: info.SeasonNumber, Episode: info.EpisodeNumber}
+	eval, err := loadTVSearchEvaluation(ctx, catalog, slot, criteria)
+	if err != nil {
+		return err
+	}
+	indexers, err := catalog.Indexer.Query().Where(indexer.DriverEQ(indexer.DriverNewznab), indexer.EnableInteractiveSearchEQ(true)).
+		WithState().All(ctx)
+	if err != nil {
+		return err
+	}
+	results := make(chan indexerSearchResult, len(indexers))
+	for _, row := range indexers {
+		go func() {
+			probeCtx, cancel := context.WithTimeout(ctx, 24*time.Second)
+			defer cancel()
+			results <- work.app.searchTVIndexer(probeCtx, row, criteria, eval)
+		}()
+	}
+	var outcomes []indexerSearchResult
+	succeeded := false
+	for range indexers {
+		result := <-results
+		outcomes = append(outcomes, result)
+		succeeded = succeeded || result.outcome.Outcome == "ok"
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if !succeeded {
+		return work.failTVSearch(ctx, search.ID, outcomes)
+	}
+	return work.complete(ctx, func(tx *store.Tx) error {
+		return work.finishTVSearch(ctx, tx, search.ID, search.CreatedAt.Add(indexerSearchTTL), tvsearch.StateSucceeded, outcomes)
+	})
+}
+
+func (work attempt) failTVSearch(ctx context.Context, id string, outcomes []indexerSearchResult) error {
+	err := work.app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+			return err
+		}
+		// Preserve the normal diagnostics for failed upstream requests, while
+		// exposing releases only if at least one indexer completed the search.
+		return work.finishTVSearch(ctx, tx, id, time.Time{}, tvsearch.StateFailed, outcomes)
+	})
+	if err != nil {
+		return err
+	}
+	return river.JobCancel(errors.New("TV search could not complete"))
+}
+
+func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string, expires time.Time, status tvsearch.State, outcomes []indexerSearchResult) error {
+	for _, result := range outcomes {
+		if result.outcome.Outcome == "skipped" {
+			continue
+		}
+		if err := currentIndexer(ctx, tx.Catalog, result.row); errors.Is(err, errIndexerChanged) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		state, err := indexerState(ctx, tx.Catalog, result.row.ID)
+		if err != nil {
+			return err
+		}
+		if err := work.app.recordIndexerOutcome(ctx, tx, state.ID, "search", result.err); err != nil {
+			return err
+		}
+		if status == tvsearch.StateSucceeded {
+			if err := tx.Catalog.IndexerSearch.Create().SetSearchID(id).SetIndexerID(result.row.ID).
+				SetExpiresAt(expires).SetReleases(result.releases).SetOutcome(result.outcome).Exec(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.FinishTVSearch(ctx, id, status)
+}
+
+func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode acquisition.TVEpisode, eval *movieEvaluation) indexerSearchResult {
+	const purpose = "interactive"
+	result := indexerSearchResult{row: row, releases: []model.Release{}}
+	if state := row.Edges.State; state != nil && indexerFacetBlocked(state.Facets["search"], time.Now()) {
+		facet := state.Facets["search"]
+		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
+		return result
+	}
+	caps, err := app.indexerCaps(ctx, row, purpose, false)
+	if err != nil {
+		result.outcome, result.err = indexerOutcome(err, 0), err
+		return result
+	}
+	categories := acquisition.ExpandCategories([]int{tvNewznabCategory}, caps)
+	queries := acquisition.TVEpisodeQueries(episode, caps, row.SearchParameters, categories)
+	if len(queries) == 0 {
+		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_tv_search"}
+		return result
+	}
+	client, err := app.outboundIndexer(ctx, row, purpose)
+	if err != nil {
+		result.outcome, result.err = indexerOutcome(err, 0), err
+		return result
+	}
+	defer client.CloseIdleConnections()
+	seen := map[string]bool{}
+	for _, query := range queries {
+		releases, _, err := app.indexerPages(ctx, row, client, purpose, caps, query, categories, nil)
+		matched := false
+		for _, release := range releases {
+			if len(result.releases) == maxIndexerResults {
+				break
+			}
+			if seen[release.Key] {
+				continue
+			}
+			seen[release.Key] = true
+			verdict := eval.searchVerdict(ctx, managedResultID(row.ID, release.Key), row.ID, release)
+			result.releases = append(result.releases, verdict)
+			matched = matched || verdict.Matched
+		}
+		if err != nil || matched || len(result.releases) >= maxIndexerResults {
+			result.outcome, result.err = indexerOutcome(err, len(result.releases)), err
+			return result
+		}
+	}
+	result.outcome = indexerOutcome(nil, len(result.releases))
+	return result
+}
+
+func loadTVSearchEvaluation(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode) (*movieEvaluation, error) {
+	now := time.Now()
+	profile, err := catalog.QualityProfile.Get(ctx, slot.Edges.TitleSlot.QualityProfileID)
+	if err != nil {
+		return nil, err
+	}
+	compiled, err := compileProfileForDomain(ctx, catalog, profile, "tv")
+	if err != nil {
+		return nil, err
+	}
+	target := evaluate.Target{
+		Episode:   &evaluate.EpisodeTarget{SeriesTitle: episode.Title, Season: episode.Season, Episode: episode.Episode},
+		Monitored: slot.Monitored, RuntimeMinutes: valueOf(slot.Edges.Item.RuntimeMin),
+	}
+	target.SizeDefinitions, err = movieSizeDefinitions(ctx, catalog) // Both slots use the video quality family.
+	if err != nil {
+		return nil, err
+	}
+	downloads, err := catalog.TVDownload.Query().Where(tvdownload.ItemSlotIDEQ(slot.ID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	imported := map[string]bool{}
+	for _, download := range downloads {
+		if download.Phase == tvdownload.PhaseImported {
+			imported[download.ReleaseID] = true
+		}
+	}
+	target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }
+	return &movieEvaluation{compiled: compiled, profile: profile, target: target, profileGen: profile.Version,
+		options: evaluate.Options{Mode: evaluate.Interactive, Explain: true, Propers: evaluate.PreferAndUpgrade, Now: now}}, nil
+}

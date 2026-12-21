@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -14,10 +15,12 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -34,6 +37,28 @@ type worker struct {
 	app *App
 }
 
+// Timeout extends only the TV actions that can read a whole episode. Zero
+// keeps the client's job timeout. River also waits this long before it rescues
+// a running job whose process died.
+func (*worker) Timeout(job *river.Job[workArgs]) time.Duration {
+	switch job.Args.Action {
+	case tvSubmitAction, tvObserveAction, tvImportAction:
+		return tvFileTimeout
+	default:
+		return 0
+	}
+}
+
+// workflowTimeout lets the jobs health check judge a workflow job by the
+// deadline its worker gives it. Other kinds keep the default.
+func workflowTimeout(kind string, encoded []byte) time.Duration {
+	var job river.Job[workArgs]
+	if kind != job.Args.Kind() || json.Unmarshal(encoded, &job.Args) != nil {
+		return 0
+	}
+	return (*worker)(nil).Timeout(&job)
+}
+
 type attempt struct {
 	app   *App
 	job   *river.Job[workArgs]
@@ -41,14 +66,36 @@ type attempt struct {
 }
 
 func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error {
-	claim, err := worker.app.store.Claim(ctx, "movie:"+strconv.Itoa(job.Args.MovieID), job.JobRow)
+	claim, err := worker.app.store.Claim(ctx, workSubject(job.Args), job.JobRow)
 	if err != nil {
 		return err
 	}
-	work := attempt{app: worker.app, job: job, fence: claim}
-	switch job.Args.Action {
+	return attempt{app: worker.app, job: job, fence: claim}.run(ctx)
+}
+
+// workSubject names the durable fence that serializes a job with every other
+// job about the same movie, TV search or TV download.
+func workSubject(args workArgs) string {
+	switch args.Action {
+	case tvSearchAction:
+		return "tv_search:" + args.Target
+	case tvSubmitAction, tvObserveAction, tvImportAction:
+		return tvDownloadSubject(args.Target)
+	default:
+		return "movie:" + strconv.Itoa(args.MovieID)
+	}
+}
+
+func (work attempt) run(ctx context.Context) error {
+	switch work.job.Args.Action {
 	case "search":
 		return work.search(ctx)
+	case tvSearchAction:
+		return work.searchTVEpisode(ctx)
+	case tvSubmitAction, tvObserveAction:
+		return work.downloadTV(ctx)
+	case tvImportAction:
+		return work.importTV(ctx)
 	case "submit", "observe":
 		return work.download(ctx)
 	case "import":
@@ -316,15 +363,21 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 }
 
 func (work attempt) inspectImportPayload(ctx context.Context, id, storage string) (placement.Effect, error) {
-	dir, err := work.app.files.DownloadDir(storage, nzbfast.Category, id)
+	return work.app.inspectPayload(ctx, nzbfast.MovieCategory, id, storage)
+}
+
+// inspectPayload fingerprints the one video of a finished Usenet download. The
+// storage path must be the download's own directory in the given category.
+func (app *App) inspectPayload(ctx context.Context, category, id, storage string) (placement.Effect, error) {
+	dir, err := app.files.DownloadDir(storage, category, id)
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	payload, err := work.app.files.DownloadFile(dir)
+	payload, err := app.files.DownloadFile(dir)
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	fingerprint, err := work.app.files.Inspect(ctx, payload)
+	fingerprint, err := app.files.Inspect(ctx, payload)
 	if err != nil {
 		return placement.Effect{}, err
 	}
@@ -388,7 +441,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	effect.BeforeCopy = importSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
-	err = work.placeImport(ctx, root, effect)
+	err = work.placeImport(ctx, root, work.app.adoption, effect)
 	if errors.Is(err, errMinimumFreeSpace) {
 		return work.importSpaceRetry(ctx, row)
 	}
@@ -421,17 +474,24 @@ func (work attempt) importFile(ctx context.Context) error {
 	})
 }
 
-func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, effect placement.Effect) error {
+// placeImport publishes a journaled file. The caller must ensure that root does
+// not change meanwhile: hold rootMu for a movie root.
+func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adoption *libraryadoption.Library, effect placement.Effect) error {
 	if root.ReadOnly || placement.OverlappingRoots(root.Path, work.app.stateDir) {
 		return placement.ErrConflict
 	}
-	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(root.Path, effect.Destination)); err != nil {
+	if err := adoption.CheckWrite(ctx, filepath.Join(root.Path, effect.Destination)); err != nil {
 		return placement.ErrConflict
 	}
 	paths, err := work.app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID)).Select(mediafile.FieldPath).Strings(ctx)
 	if err != nil {
 		return err
 	}
+	shared, err := work.app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).Select(catalogfile.FieldPath).Strings(ctx)
+	if err != nil {
+		return err
+	}
+	paths = append(paths, shared...)
 	key := placement.LibraryPathKey(effect.Destination)
 	for _, path := range paths {
 		other := placement.LibraryPathKey(path)

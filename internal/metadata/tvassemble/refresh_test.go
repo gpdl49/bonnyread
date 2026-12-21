@@ -61,3 +61,48 @@ func TestRefreshAssembledSnapshot(t *testing.T) {
 		t.Fatalf("snapshot of another authority = %v (%v)", series, err)
 	}
 }
+
+func TestRefreshAssembledEpisodeRuntime(t *testing.T) {
+	ctx := t.Context()
+	db := openStore(t)
+	snapshot, err := assemble(t, fixtures())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Ingest(ctx, db, snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name  string
+		field string
+	}{
+		{"updated", `,"runtime":48`},
+		{"omitted", ""},
+		{"null", `,"runtime":null`},
+		{"zero", `,"runtime":0`},
+		{"negative", `,"runtime":-7`},
+		{"malformed", `,"runtime":"52"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fetchStartedAt := time.Now()
+			replies := fixtures()
+			const page = "/v4/series/101/episodes/default?page=0"
+			replies[page] = strings.Replace(replies[page], `,"runtime":42`, test.field, 1)
+			snapshot, err := assemble(t, replies)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Refresh(ctx, db, snapshot, fetchStartedAt); err != nil {
+				t.Fatal(err)
+			}
+			episode, err := db.TVEpisodeByTVDBID(ctx, 502)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if runtime := episode.Edges.Item.RuntimeMin; runtime == nil || *runtime != 48 {
+				t.Errorf("episode 502 item = %v, want runtime of 48 minutes", episode.Edges.Item)
+			}
+		})
+	}
+}

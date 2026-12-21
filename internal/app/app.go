@@ -225,7 +225,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addIndexerWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
 	app.addScanWorkers(workers, config.NodeID)
-	if err := app.store.ConfigureQueue(workers, notify.Queue, notify.ScriptQueue, scanQueue); err != nil {
+	if err := app.store.ConfigureQueue(workers, tvQueue, notify.Queue, notify.ScriptQueue, scanQueue); err != nil {
 		return err
 	}
 	app.store.OnPublish = app.notifications.OnPublish

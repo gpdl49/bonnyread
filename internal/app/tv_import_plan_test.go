@@ -1,0 +1,415 @@
+package app
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+func TestTVPayloadClaims(t *testing.T) {
+	identity := tvPayloadIdentity{
+		titles: map[string]bool{"harborsignal": true, "harborsignal2019": true, "cafeanddawn": true},
+		season: 1, episode: 2, absolute: 14, airDate: "2021-01-10",
+	}
+	for want, names := range map[tvNameClaim][]string{
+		tvNameConfirms: {
+			"Harbor.Signal.S01E02.1080p.WEB-DL-GROUP", "harbor_signal s1e2 [720p]", "[Group] Harbor Signal - 1x02 - Pilot",
+			"Harbor Signal (2019) - S01E02", "Café & Dawn S01E02", "Harbor.Signal.S01E02-720p", "Harbor.Signal.S01E02v2",
+			"Harbor Signal S01E02 - 24 Hours", "Harbor Signal Season 1 Episode 2", "Harbor.Signal.S01E02.1920x1080",
+			"Harbor.Signal.S01E02.2021.01.10",
+		},
+		tvNameContradicts: {
+			"Mountain.Signal.S01E02", "Harbor.Signal.After.Dark.S01E02", "hs-s01e02", "Harbor.Signal.S02E02", "Harbor.Signal.S01E20",
+			"Harbor.Signal.2x02", "Harbor.Signal.S01E02E03", "Harbor.Signal.S01E02-E03", "Harbor.Signal.S01E02-03.1080p",
+			"Harbor.Signal.S01E02.S01E03", "Harbor.Signal.S01E02.1080p.S01E03", "Harbor.Signal.S01E02.S02E02", "Harbor.Signal.S01.1080p",
+			"Harbor Signal Season 2 Episode 2", "Harbor Signal Episode 3", "E03", "S01E03", "Harbor.Signal.2021.01.11",
+			"Harbor.Signal.S01E02.2021.01.11", "Harbor Signal - 03", "Harbor.Signal.S01E02.sample", "sample",
+		},
+		tvNameUnparseable: {
+			"", "b7e2f9047c1d4a5e9f3056a8c2d1e0f4", "018f29b0-7a50-e123-aada-7a1bee152002", "xK3s9Qe4Lw", "S01E02", "Pilot",
+			"Harbor Signal", "Harbor Signal - 02", "Harbor Signal 102", "Harbor Signal - 014", "Harbor.Signal.2019.1080p", "Harbor.Signal.2021.01.10",
+		},
+	} {
+		for _, name := range names {
+			if got := identity.claim(name); got != want {
+				t.Errorf("claim(%q) = %d, want %d", name, got, want)
+			}
+		}
+	}
+}
+
+// countingRoots reports whether planning touched the download directory.
+type countingRoots struct {
+	mediaRoots
+	calls      int
+	categories []string
+}
+
+func (roots *countingRoots) DownloadDir(storage, category, marker string) (string, error) {
+	roots.calls++
+	roots.categories = append(roots.categories, category)
+	return roots.mediaRoots.DownloadDir(storage, category, marker)
+}
+
+type tvImportFixture struct {
+	*testing.T
+	app     *App
+	library string
+	slot    *ent.ItemSlot
+	info    *ent.EpisodeInfo
+	place   *ent.TitleSlot
+}
+
+const tvImportContent = "synthetic episode payload"
+
+func newTVImportFixture(t *testing.T, database store.DatabaseConfig) tvImportFixture {
+	t.Helper()
+	var library string
+	h := openIdentityApp(t, func(config *Config) {
+		config.Database = database
+		library = filepath.Join(filepath.Dir(config.LibraryDir), "television")
+		config.TVLibraryDir = library
+		if err := os.Mkdir(library, 0700); err != nil {
+			t.Fatal(err)
+		}
+	})
+	ctx, app := t.Context(), h.core
+	aired := "2021-01-10"
+	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
+		TVDBID: 101, Title: "Harbor Signal", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{
+			{TVDBID: 302, Title: "Low: Tide?", Number: 2, AirDate: &aired},
+		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	episode, err := app.store.TVEpisodeByTVDBID(ctx, 302)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := app.store.Catalog.QualityProfile.Query().AllX(ctx)
+	f := tvImportFixture{T: t, app: app, library: library}
+	for _, row := range profile {
+		if row.Name != tvMonitoringProfileName {
+			continue
+		}
+		err = app.store.Transact(ctx, func(tx *store.Tx) error {
+			f.slot, _, err = tx.SetTVEpisodeMonitoring(ctx, store.TVMonitoringInput{SeriesID: series.ID, EpisodeID: episode.ID,
+				QualityProfileID: row.ID, RootFolderID: tvMonitoringRootID, SlotDefinitionID: tvMonitoringSlotID, Path: "shows/tvdb-101", Monitored: true})
+			return err
+		})
+	}
+	if err != nil || f.slot == nil {
+		t.Fatalf("monitor the fixture episode: %v", err)
+	}
+	f.info = app.store.Catalog.EpisodeInfo.GetX(ctx, episode.ID)
+	f.place = app.store.Catalog.TitleSlot.GetX(ctx, f.slot.TitleSlotID)
+	return f
+}
+
+// download adds an active download whose directory holds the named files.
+func (f tvImportFixture) download(release string, names ...string) (*ent.TVDownload, string) {
+	f.Helper()
+	ctx := f.Context()
+	// One download is active per slot; retire the previous one.
+	if err := f.app.store.Catalog.TVDownload.Update().Where(tvdownload.ActiveItemSlotIDNotNil()).
+		SetPhase(tvdownload.PhaseFailed).ClearActiveItemSlotID().Exec(ctx); err != nil {
+		f.Fatal(err)
+	}
+	var row *ent.TVDownload
+	err := f.app.store.Transact(ctx, func(tx *store.Tx) error {
+		var err error
+		row, _, err = tx.ClaimTVGrab(ctx, f.slot.ID, model.Release{Protocol: model.ProtocolUsenet, ID: "managed:fixture:" + uuid.NewString(),
+			Title: release, NZBURL: "http://127.0.0.1/api?t=get&id=fixture"})
+		if err != nil {
+			return err
+		}
+		row, err = tx.ClaimTVAddIntent(ctx, row.ID, row.Version)
+		return err
+	})
+	if err != nil {
+		f.Fatal(err)
+	}
+	storage := filepath.Join(f.app.downloadDir, nzbfast.TVCategory, row.ID)
+	if err := os.MkdirAll(storage, 0700); err != nil {
+		f.Fatal(err)
+	}
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(storage, name), []byte(tvImportContent), 0600); err != nil {
+			f.Fatal(err)
+		}
+	}
+	return row, storage
+}
+
+func (f tvImportFixture) plan(payload placement.Effect) (journal store.TVImportJournal, err error) {
+	err = f.app.store.Transact(f.Context(), func(tx *store.Tx) error {
+		journal, err = planTVImport(f.Context(), tx, payload)
+		return err
+	})
+	return journal, err
+}
+
+func (f tvImportFixture) planFile(release, name string) (store.TVImportJournal, error) {
+	f.Helper()
+	row, storage := f.download(release, name)
+	payload, err := f.app.inspectTVImport(f.Context(), row, storage)
+	if err != nil {
+		f.Fatal(err)
+	}
+	return f.plan(payload)
+}
+
+func (f tvImportFixture) must(err error) {
+	f.Helper()
+	if err != nil {
+		f.Fatal(err)
+	}
+}
+
+const (
+	tvImportRelease = "Harbor.Signal.S01E02.1080p.WEB-DL"
+	tvImportFile    = tvImportRelease + ".MKV"
+	tvImportName    = "Harbor Signal - S01E02 - Low - Tide.mkv"
+)
+
+func TestTVImportPlan(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, ctx := newTVImportFixture(t, database), t.Context()
+		row, storage := f.download(tvImportRelease, tvImportFile, "notes.nfo")
+		payload, err := f.app.inspectTVImport(ctx, row, storage)
+		f.must(err)
+		journal, err := f.plan(payload)
+		f.must(err)
+		digest := sha256.Sum256([]byte(tvImportContent))
+		want := store.TVImportJournal{RootFolderID: tvMonitoringRootID, SourcePath: nzbfast.TVCategory + "/" + row.ID + "/" + tvImportFile,
+			LibraryPath: "shows/tvdb-101/Season 1/" + tvImportName, SHA256: hex.EncodeToString(digest[:]), SizeBytes: int64(len(tvImportContent))}
+		if journal != want {
+			t.Fatalf("journal = %+v, want %+v", journal, want)
+		}
+		if entries, err := os.ReadDir(f.library); err != nil || len(entries) != 1 {
+			t.Errorf("planning changed the library: %v, %v", entries, err)
+		}
+
+		// The store accepts the plan, and the written journal is final.
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			row, _, err = tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: tvdownload.PhaseImporting, Journal: &journal})
+			return err
+		}))
+		if _, err := f.app.inspectTVImport(ctx, row, storage); !errors.Is(err, store.ErrTVJournalImmutable) {
+			t.Errorf("inspect a journaled download: %v", err)
+		}
+		if _, err := f.plan(payload); !errors.Is(err, store.ErrTVJournalImmutable) {
+			t.Errorf("plan a journaled download: %v", err)
+		}
+	})
+}
+
+func TestTVImportReadsOnlyTVCategory(t *testing.T) {
+	f, ctx := newTVImportFixture(t, store.DatabaseConfig{}), t.Context()
+	row, storage := f.download(tvImportRelease, tvImportFile)
+	// The movie category holds a different video under the same download ID.
+	movies := filepath.Join(f.app.downloadDir, nzbfast.MovieCategory, row.ID)
+	f.must(os.MkdirAll(movies, 0700))
+	f.must(os.WriteFile(filepath.Join(movies, tvImportFile), []byte("synthetic movie payload"), 0600))
+	roots := &countingRoots{mediaRoots: f.app.files}
+	f.app.files = roots
+
+	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	f.must(err)
+	journal, err := f.plan(payload)
+	f.must(err)
+	digest := sha256.Sum256([]byte(tvImportContent))
+	if journal.SourcePath != "bonnyread-tv/"+row.ID+"/"+tvImportFile || journal.SHA256 != hex.EncodeToString(digest[:]) {
+		t.Errorf("planned another category's payload: %+v", journal)
+	}
+	if _, err := f.app.inspectTVImport(ctx, row, movies); err == nil {
+		t.Error("the TV planner accepted movie storage")
+	}
+	f.must(os.RemoveAll(storage))
+	if _, err := f.app.inspectTVImport(ctx, row, storage); err == nil {
+		t.Error("the TV planner fell back to the movie category")
+	}
+	for _, category := range roots.categories {
+		if category != nzbfast.TVCategory {
+			t.Errorf("the TV planner opened category %q", category)
+		}
+	}
+
+	movie := attempt{app: f.app}
+	if effect, err := movie.inspectImportPayload(ctx, row.ID, movies); err != nil ||
+		filepath.ToSlash(effect.Source) != "bonnyread-movies/"+row.ID+"/"+tvImportFile {
+		t.Errorf("movie inspection changed its default: %+v, %v", effect, err)
+	}
+	if _, err := movie.inspectImportPayload(ctx, row.ID, storage); err == nil {
+		t.Error("movie inspection accepted TV storage")
+	}
+}
+
+func TestTVImportPlanDestinations(t *testing.T) {
+	f, ctx := newTVImportFixture(t, store.DatabaseConfig{}), t.Context()
+	catalog := f.app.store.Catalog
+	expect := func(name, release, file, want string) {
+		t.Helper()
+		if journal, err := f.planFile(release, file); err != nil || journal.LibraryPath != want {
+			t.Errorf("%s: path %q, %v; want %q", name, journal.LibraryPath, err, want)
+		}
+	}
+	const series = "shows/tvdb-101/"
+	f.must(catalog.SlotDefinition.UpdateOneID(tvMonitoringSlotID).SetSeasonFolder(false).Exec(ctx))
+	expect("slot definition preference", tvImportRelease, tvImportFile, series+tvImportName)
+	f.must(f.place.Update().SetSeasonFolder(true).Exec(ctx))
+	expect("title slot preference", tvImportRelease, tvImportFile, series+"Season 1/"+tvImportName)
+	f.must(catalog.SlotDefinition.UpdateOneID(tvMonitoringSlotID).ClearSeasonFolder().Exec(ctx))
+	f.must(f.place.Update().ClearSeasonFolder().Exec(ctx))
+	expect("default preference", tvImportRelease, tvImportFile, series+"Season 1/"+tvImportName)
+	expect("obfuscated file", tvImportRelease, "b7e2f9047c1d4a5e9f3056a8c2d1e0f4.mkv", series+"Season 1/"+tvImportName)
+
+	f.must(catalog.AltTitle.Create().SetEntityID(*catalog.Title.GetX(ctx, f.place.TitleID).EntityID).SetTitle("Port Beacon").SetCleanTitle("port beacon").
+		SetSource(alttitle.SourceUser).SetUsage(alttitle.UsageAll).Exec(ctx))
+	expect("known alias", tvImportRelease, "Port.Beacon.S01E02.mp4", series+"Season 1/"+strings.TrimSuffix(tvImportName, "mkv")+"mp4")
+
+	f.must(catalog.Title.UpdateOneID(f.place.TitleID).SetSeriesType(title.SeriesTypeDaily).Exec(ctx))
+	expect("daily series", tvImportRelease, tvImportFile, series+"Season 1/Harbor Signal - 2021-01-10 - Low - Tide.mkv")
+	f.must(catalog.Title.UpdateOneID(f.place.TitleID).SetSeriesType(title.SeriesTypeStandard).Exec(ctx))
+
+	f.must(catalog.Item.UpdateOneID(f.slot.ItemID).SetTitle("TBA").Exec(ctx))
+	expect("unknown episode title", tvImportRelease, tvImportFile, series+"Season 1/Harbor Signal - S01E02 - TBA.mkv")
+	f.must(catalog.Item.UpdateOneID(f.slot.ItemID).SetTitle("Low: Tide?").Exec(ctx))
+
+	// Scene numbers never affect the name; canonical numbers are read again
+	// after the payload was inspected.
+	row, storage := f.download("Harbor.Signal.S01E05.1080p", "Harbor.Signal.S01E05.mkv")
+	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	f.must(err)
+	if _, err := f.plan(payload); !errors.Is(err, errTVImportMismatch) {
+		t.Errorf("plan before renumbering: %v", err)
+	}
+	f.must(f.info.Update().SetEpisodeNumber(5).SetSceneSeason(3).SetSceneEpisode(9).Exec(ctx))
+	if journal, err := f.plan(payload); err != nil || journal.LibraryPath != series+"Season 1/Harbor Signal - S01E05 - Low - Tide.mkv" {
+		t.Errorf("plan after renumbering: %+v, %v", journal, err)
+	}
+	for _, file := range []string{tvImportFile, "xK3s9Qe4Lw.mkv"} {
+		if _, err := f.planFile(tvImportRelease, file); !errors.Is(err, errTVImportMismatch) {
+			t.Errorf("%s with the old number: %v", file, err)
+		}
+	}
+}
+
+func TestTVImportPlanRejections(t *testing.T) {
+	f, ctx := newTVImportFixture(t, store.DatabaseConfig{}), t.Context()
+	catalog := f.app.store.Catalog
+	for _, file := range []string{"Mountain.Signal.S01E02.mkv", "Harbor.Signal.S01E03.mkv", "Harbor.Signal.S01E02E03.mkv"} {
+		if _, err := f.planFile(tvImportRelease, file); !errors.Is(err, errTVImportMismatch) {
+			t.Errorf("%s: %v", file, err)
+		}
+	}
+	if _, err := f.planFile("Harbor.Signal.1080p.WEB-DL", "xK3s9Qe4Lw.mkv"); !errors.Is(err, errTVImportMismatch) {
+		t.Errorf("neither name identifies the episode: %v", err)
+	}
+
+	for name, files := range map[string][]string{"no video": {"notes.nfo"}, "two videos": {tvImportFile, "other.mkv"}} {
+		row, storage := f.download(tvImportRelease, files...)
+		if _, err := f.app.inspectTVImport(ctx, row, storage); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	row, storage := f.download(tvImportRelease)
+	outside := filepath.Join(t.TempDir(), "outside.mkv")
+	f.must(os.WriteFile(outside, []byte(tvImportContent), 0600))
+	f.must(os.Symlink(outside, filepath.Join(storage, tvImportFile)))
+	if _, err := f.app.inspectTVImport(ctx, row, storage); err == nil {
+		t.Error("a symlinked payload was accepted")
+	}
+	if _, err := f.app.inspectTVImport(ctx, row, filepath.Dir(storage)); err == nil {
+		t.Error("storage outside the download's directory was accepted")
+	}
+
+	row, storage = f.download(tvImportRelease, tvImportFile)
+	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	f.must(err)
+	reject := func(name string, want error, set, undo func() error) {
+		t.Helper()
+		f.must(set())
+		if _, err := f.plan(payload); !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", name, err, want)
+		}
+		f.must(undo())
+	}
+	reject("tombstoned episode", errTVImportUnavailable,
+		func() error {
+			return catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).Exec(ctx)
+		},
+		func() error {
+			return catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateComplete).Exec(ctx)
+		})
+	reject("unsafe series path", errTVImportName,
+		func() error { return f.place.Update().SetPath("../escape").Exec(ctx) },
+		func() error { return f.place.Update().SetPath(f.place.Path).Exec(ctx) })
+	marker := filepath.Join(f.library, placement.RootMarker)
+	original, err := os.ReadFile(marker)
+	f.must(err)
+	restore := func() error { return os.WriteFile(marker, original, 0600) }
+	reject("another library's marker", errTVImportRoot,
+		func() error { return os.WriteFile(marker, []byte(uuid.NewString()+"\n"), 0600) }, restore)
+	reject("missing marker", errTVImportRoot, func() error { return os.Remove(marker) }, restore)
+	if os.Geteuid() != 0 {
+		reject("unwritable root", errTVImportRoot,
+			func() error { return os.Chmod(f.library, 0500) }, func() error { return os.Chmod(f.library, 0700) })
+	}
+
+	// The root is the slot's current one, not the one at grab time.
+	other := filepath.Join(filepath.Dir(f.library), "read-only-tv")
+	f.must(os.Mkdir(other, 0700))
+	readOnly := catalog.RootFolder.Create().SetID("tv-read-only").SetPath(other).SetMediaKind("tv").SetMarker(uuid.New()).SetReadOnly(true).SaveX(ctx)
+	reject("read-only root", errTVImportRoot,
+		func() error { return f.place.Update().SetRootFolderID(readOnly.ID).Exec(ctx) },
+		func() error { return f.place.Update().SetRootFolderID(tvMonitoringRootID).Exec(ctx) })
+	_, err = f.plan(payload)
+	f.must(err)
+
+	f.must(catalog.TVDownload.UpdateOneID(row.ID).SetPhase(tvdownload.PhaseFailed).ClearActiveItemSlotID().Exec(ctx))
+	if _, err := f.plan(payload); !errors.Is(err, store.ErrTVTransitionForbidden) {
+		t.Errorf("finished download: %v", err)
+	}
+}
+
+func TestTVImportPlanRestoredBeforeIO(t *testing.T) {
+	f := newTVImportFixture(t, store.DatabaseConfig{})
+	ctx := context.Background()
+	row, storage := f.download(tvImportRelease, tvImportFile)
+	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	f.must(err)
+	// A sanitized backup clears the immutable URL directly in the database.
+	_, err = f.app.store.State.DB.ExecContext(ctx, "UPDATE tv_downloads SET nzb_url = '' WHERE id = ?", row.ID)
+	f.must(err)
+	row = f.app.store.Catalog.TVDownload.GetX(ctx, row.ID)
+	roots := &countingRoots{mediaRoots: f.app.files}
+	f.app.files = roots
+	if _, err := f.app.inspectTVImport(ctx, row, storage); !errors.Is(err, store.ErrTVDownloadRestored) || roots.calls != 0 {
+		t.Errorf("inspect a restored download: %v after %d file calls", err, roots.calls)
+	}
+	// With the library gone, any root access would report another error.
+	f.must(os.RemoveAll(f.library))
+	if _, err := f.plan(payload); !errors.Is(err, store.ErrTVDownloadRestored) {
+		t.Errorf("plan a restored download: %v", err)
+	}
+}

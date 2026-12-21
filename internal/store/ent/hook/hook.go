@@ -57,6 +57,30 @@ func (f BlocklistFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BlocklistMutation", m)
 }
 
+// The CatalogFileFunc type is an adapter to allow the use of ordinary
+// function as CatalogFile mutator.
+type CatalogFileFunc func(context.Context, *ent.CatalogFileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CatalogFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CatalogFileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CatalogFileMutation", m)
+}
+
+// The CatalogFileLinkFunc type is an adapter to allow the use of ordinary
+// function as CatalogFileLink mutator.
+type CatalogFileLinkFunc func(context.Context, *ent.CatalogFileLinkMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CatalogFileLinkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CatalogFileLinkMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CatalogFileLinkMutation", m)
+}
+
 // The CredentialFunc type is an adapter to allow the use of ordinary
 // function as Credential mutator.
 type CredentialFunc func(context.Context, *ent.CredentialMutation) (ent.Value, error)
@@ -727,6 +751,30 @@ func (f SubjectFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SubjectMutation", m)
+}
+
+// The TVDownloadFunc type is an adapter to allow the use of ordinary
+// function as TVDownload mutator.
+type TVDownloadFunc func(context.Context, *ent.TVDownloadMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TVDownloadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TVDownloadMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TVDownloadMutation", m)
+}
+
+// The TVSearchFunc type is an adapter to allow the use of ordinary
+// function as TVSearch mutator.
+type TVSearchFunc func(context.Context, *ent.TVSearchMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TVSearchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TVSearchMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TVSearchMutation", m)
 }
 
 // The TitleFunc type is an adapter to allow the use of ordinary

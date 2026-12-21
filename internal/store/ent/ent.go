@@ -16,6 +16,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
@@ -77,6 +79,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
@@ -144,6 +148,8 @@ func checkColumn(t, c string) error {
 			alttitle.Table:                 alttitle.ValidColumn,
 			auditevent.Table:               auditevent.ValidColumn,
 			blocklist.Table:                blocklist.ValidColumn,
+			catalogfile.Table:              catalogfile.ValidColumn,
+			catalogfilelink.Table:          catalogfilelink.ValidColumn,
 			credential.Table:               credential.ValidColumn,
 			customformat.Table:             customformat.ValidColumn,
 			customformatcondition.Table:    customformatcondition.ValidColumn,
@@ -200,6 +206,8 @@ func checkColumn(t, c string) error {
 			solver.Table:                   solver.ValidColumn,
 			solverclearance.Table:          solverclearance.ValidColumn,
 			subject.Table:                  subject.ValidColumn,
+			tvdownload.Table:               tvdownload.ValidColumn,
+			tvsearch.Table:                 tvsearch.ValidColumn,
 			title.Table:                    title.ValidColumn,
 			titleslot.Table:                titleslot.ValidColumn,
 			torrentclient.Table:            torrentclient.ValidColumn,

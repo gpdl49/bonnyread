@@ -22,6 +22,10 @@ type Tx struct {
 	AuditEvent *AuditEventClient
 	// Blocklist is the client for interacting with the Blocklist builders.
 	Blocklist *BlocklistClient
+	// CatalogFile is the client for interacting with the CatalogFile builders.
+	CatalogFile *CatalogFileClient
+	// CatalogFileLink is the client for interacting with the CatalogFileLink builders.
+	CatalogFileLink *CatalogFileLinkClient
 	// Credential is the client for interacting with the Credential builders.
 	Credential *CredentialClient
 	// CustomFormat is the client for interacting with the CustomFormat builders.
@@ -134,6 +138,10 @@ type Tx struct {
 	SolverClearance *SolverClearanceClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
+	// TVDownload is the client for interacting with the TVDownload builders.
+	TVDownload *TVDownloadClient
+	// TVSearch is the client for interacting with the TVSearch builders.
+	TVSearch *TVSearchClient
 	// Title is the client for interacting with the Title builders.
 	Title *TitleClient
 	// TitleSlot is the client for interacting with the TitleSlot builders.
@@ -285,6 +293,8 @@ func (tx *Tx) init() {
 	tx.AltTitle = NewAltTitleClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
 	tx.Blocklist = NewBlocklistClient(tx.config)
+	tx.CatalogFile = NewCatalogFileClient(tx.config)
+	tx.CatalogFileLink = NewCatalogFileLinkClient(tx.config)
 	tx.Credential = NewCredentialClient(tx.config)
 	tx.CustomFormat = NewCustomFormatClient(tx.config)
 	tx.CustomFormatCondition = NewCustomFormatConditionClient(tx.config)
@@ -341,6 +351,8 @@ func (tx *Tx) init() {
 	tx.Solver = NewSolverClient(tx.config)
 	tx.SolverClearance = NewSolverClearanceClient(tx.config)
 	tx.Subject = NewSubjectClient(tx.config)
+	tx.TVDownload = NewTVDownloadClient(tx.config)
+	tx.TVSearch = NewTVSearchClient(tx.config)
 	tx.Title = NewTitleClient(tx.config)
 	tx.TitleSlot = NewTitleSlotClient(tx.config)
 	tx.TorrentClient = NewTorrentClientClient(tx.config)

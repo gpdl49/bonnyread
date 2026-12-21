@@ -1,0 +1,204 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+)
+
+// importRoots counts placements and can stop one after it was published.
+type importRoots struct {
+	mediaRoots
+	commits   int
+	interrupt error
+}
+
+func (roots *importRoots) Commit(ctx context.Context, effect placement.Effect) error {
+	roots.commits++
+	if err := roots.mediaRoots.Commit(ctx, effect); err != nil {
+		return err
+	}
+	err := roots.interrupt
+	roots.interrupt = nil
+	return err
+}
+
+// journaledTVFixture returns a fixture whose download waits for its import job.
+func journaledTVFixture(t *testing.T, database store.DatabaseConfig) (*tvWorkerFixture, *importRoots, *ent.TVDownload) {
+	t.Helper()
+	f := newTVWorkerFixture(t, database)
+	roots := &importRoots{mediaRoots: f.app.files}
+	f.app.files = roots
+	f.run(tvSubmitAction)
+	f.finish(tvImportFile)
+	f.run(tvObserveAction)
+	return f, roots, f.want(tvdownload.PhaseImporting, "history_settled")
+}
+
+func (f *tvWorkerFixture) destination(row *ent.TVDownload) string {
+	return filepath.Join(f.library, filepath.FromSlash(*row.LibraryPath))
+}
+
+func (f *tvWorkerFixture) wantSlot(coverage itemslot.Coverage, files int) {
+	f.Helper()
+	catalog := f.app.store.Catalog
+	if slot := catalog.ItemSlot.GetX(f.Context(), f.slot.ID); slot.Coverage != coverage {
+		f.Errorf("slot coverage = %s, want %s", slot.Coverage, coverage)
+	}
+	if count, links := catalog.CatalogFile.Query().CountX(f.Context()), catalog.CatalogFileLink.Query().CountX(f.Context()); count != files || links != files {
+		f.Errorf("%d files and %d links, want %d of each", count, links, files)
+	}
+	if count := catalog.MediaFile.Query().CountX(f.Context()); count != 0 {
+		f.Errorf("a TV import wrote %d movie files", count)
+	}
+}
+
+// The worker stops after the file is published and before it is recorded.
+func TestTVImportReplaysPublishedFile(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, roots, row := journaledTVFixture(t, database)
+		interrupted := errors.New("synthetic interruption")
+		roots.interrupt = interrupted
+		work := f.start(tvImportAction)
+		if err := f.work(work); !errors.Is(err, interrupted) {
+			t.Fatalf("interrupted import: %v", err)
+		}
+		published, err := os.Stat(f.destination(row))
+		f.must(err)
+		f.wantSlot(itemslot.CoverageNone, 0)
+
+		f.must(f.work(work))
+		imported := f.want(tvdownload.PhaseImported, "library_file_recorded")
+		if imported.ActiveItemSlotID != nil {
+			t.Error("the import kept the slot busy")
+		}
+		replayed, err := os.Stat(f.destination(row))
+		f.must(err)
+		if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent || !os.SameFile(published, replayed) {
+			t.Errorf("placed file = %q, %v", content, err)
+		}
+		f.wantSlot(itemslot.CoverageComplete, 1)
+
+		// Stray jobs for a finished download have no effect.
+		for _, action := range []string{tvImportAction, tvObserveAction, tvSubmitAction} {
+			f.run(action)
+		}
+		if after := f.want(tvdownload.PhaseImported, "library_file_recorded"); after.Version != imported.Version || roots.commits != 2 || f.count("addfile") != 1 {
+			t.Errorf("a finished import ran again: %d placements, requests %v", roots.commits, f.requests)
+		}
+		f.wantSlot(itemslot.CoverageComplete, 1)
+		f.wantNext("")
+	})
+}
+
+func TestTVImportConflictKeepsExistingFile(t *testing.T) {
+	const existing = "synthetic existing file"
+	for name, prepare := range map[string]func(*tvWorkerFixture, *ent.TVDownload){
+		"file on disk": func(f *tvWorkerFixture, row *ent.TVDownload) {
+			f.must(os.MkdirAll(filepath.Dir(f.destination(row)), 0700))
+			f.must(os.WriteFile(f.destination(row), []byte(existing), 0600))
+		},
+		"case alias on disk": func(f *tvWorkerFixture, row *ent.TVDownload) {
+			f.must(os.MkdirAll(filepath.Join(f.library, "Shows"), 0700))
+		},
+		"catalog file": func(f *tvWorkerFixture, row *ent.TVDownload) {
+			f.must(f.app.store.Catalog.CatalogFile.Create().SetRootFolderID(*row.RootFolderID).SetPath(*row.LibraryPath).
+				SetSizeBytes(1).Exec(f.Context()))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, _, row := journaledTVFixture(t, store.DatabaseConfig{})
+			prepare(f, row)
+			f.run(tvImportAction)
+			if blocked := f.want(tvdownload.PhaseImportBlocked, "library_path_conflict"); blocked.ActiveItemSlotID == nil {
+				t.Error("a blocked import released its slot")
+			}
+			content, err := os.ReadFile(f.destination(row))
+			if name == "file on disk" && string(content) != existing || name != "file on disk" && !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("destination holds %q, %v", content, err)
+			}
+			if links := f.app.store.Catalog.CatalogFileLink.Query().CountX(t.Context()); links != 0 {
+				t.Errorf("a refused import wrote %d links", links)
+			}
+			f.wantNext("")
+		})
+	}
+}
+
+func TestTVImportWaitsForItsRoot(t *testing.T) {
+	f, roots, _ := journaledTVFixture(t, store.DatabaseConfig{})
+	marker := filepath.Join(f.library, placement.RootMarker)
+	original, err := os.ReadFile(marker)
+	f.must(err)
+	work := f.start(tvImportAction)
+	for name, prepare := range map[string]func(){
+		"missing marker": func() { f.must(os.RemoveAll(marker)) },
+		"other marker":   func() { f.must(os.WriteFile(marker, []byte(uuid.NewString()+"\n"), 0600)) },
+	} {
+		prepare()
+		var snoozed *river.JobSnoozeError
+		if err := f.work(work); !errors.As(err, &snoozed) {
+			t.Fatalf("%s: %v, want a snooze", name, err)
+		}
+		f.want(tvdownload.PhaseImporting, "library_root_unavailable")
+		if _, err := os.Stat(filepath.Join(f.library, "shows")); !errors.Is(err, os.ErrNotExist) || roots.commits != 0 {
+			t.Fatalf("%s: the import wrote to the root: %v", name, err)
+		}
+	}
+	f.must(os.WriteFile(marker, original, 0600))
+	f.must(f.work(work))
+	f.want(tvdownload.PhaseImported, "library_file_recorded")
+	f.wantSlot(itemslot.CoverageComplete, 1)
+}
+
+func TestTVImportChecksTargetBeforePlacement(t *testing.T) {
+	for detail, prepare := range map[string]func(*tvWorkerFixture){
+		"episode_unavailable": func(f *tvWorkerFixture) {
+			f.must(f.app.store.Catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).Exec(f.Context()))
+		},
+		"episode_already_imported": func(f *tvWorkerFixture) {
+			f.must(f.app.store.Catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageComplete).Exec(f.Context()))
+		},
+	} {
+		t.Run(detail, func(t *testing.T) {
+			f, roots, _ := journaledTVFixture(t, store.DatabaseConfig{})
+			prepare(f)
+			f.run(tvImportAction)
+			f.want(tvdownload.PhaseImportBlocked, detail)
+			f.wantLibraryUntouched()
+			if roots.commits != 0 {
+				t.Error("a refused import reached placement")
+			}
+		})
+	}
+}
+
+func TestRestoredTVJournalIsNotPlaced(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, roots, row := journaledTVFixture(t, database)
+		_, err := f.app.store.State.DB.ExecContext(t.Context(), "UPDATE tv_downloads SET nzb_url = ''")
+		f.must(err)
+		before := len(f.requests)
+		var cancelled *river.JobCancelError
+		if err := f.work(f.start(tvImportAction)); !errors.Is(err, store.ErrTVDownloadRestored) || !errors.As(err, &cancelled) {
+			t.Fatalf("import of a restored journal: %v", err)
+		}
+		if after := f.want(row.Phase, row.Detail); after.Version != row.Version || roots.commits != 0 || len(f.requests) != before {
+			t.Errorf("a restored journal had effects: %d placements, requests %v", roots.commits, f.requests)
+		}
+		f.wantLibraryUntouched()
+		f.wantSlot(itemslot.CoverageNone, 0)
+	})
+}

@@ -18,13 +18,17 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
-var tvCatalogOpenAPIRoutes = map[string][]string{
+var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/metadata/tv/search":                                   {"GET"},
 	"/api/v1/tv/series":                                            {"GET", "POST"},
 	"/api/v1/tv/series/{seriesId}":                                 {"GET"},
 	"/api/v1/tv/series/{seriesId}/refresh":                         {"POST"},
 	"/api/v1/tv/series/{seriesId}/episodes/{episodeId}/monitoring": {"PUT"},
 	"/api/v1/tv/wanted":                                            {"GET"},
+	"/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches":   {"POST"},
+	"/api/v1/tv/searches/{searchId}/results":                       {"GET"},
+	"/api/v1/tv/searches/{searchId}/results/{resultId}/grab":       {"POST"},
+	"/api/v1/tv/downloads":                                         {"GET"},
 }
 
 var tvCatalogOpenAPIFields = map[string]string{
@@ -33,7 +37,7 @@ var tvCatalogOpenAPIFields = map[string]string{
 	"#/components/schemas/TVWantedEpisode": "episode",
 }
 
-func TestTVOpenAPIExposureIsLimitedToCatalog(t *testing.T) {
+func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
 	spec, err := gen.GetSwagger()
 	if err != nil {
 		t.Fatal(err)
@@ -46,10 +50,10 @@ func TestTVOpenAPIExposureIsLimitedToCatalog(t *testing.T) {
 	if err := json.Unmarshal(body, &document); err != nil {
 		t.Fatal(err)
 	}
-	for name, methods := range tvCatalogOpenAPIRoutes {
+	for name, methods := range liveTVOpenAPIRoutes {
 		path := spec.Paths.Find(name)
 		if path == nil || len(path.Operations()) != len(methods) {
-			t.Fatalf("unexpected TV catalog operations at %s", name)
+			t.Fatalf("unexpected live TV operations at %s", name)
 		}
 		for _, method := range methods {
 			if path.Operations()[method] == nil {
@@ -65,7 +69,7 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 	switch value := value.(type) {
 	case map[string]any:
 		for key, child := range value {
-			if location == "#/paths" && tvCatalogOpenAPIRoutes[key] != nil {
+			if location == "#/paths" && liveTVOpenAPIRoutes[key] != nil {
 				continue
 			}
 			field := location + "/" + key
@@ -83,7 +87,8 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 			checkTVOpenAPIValue(t, child, location)
 		}
 	case string:
-		if value == "tv" && location == "#/components/schemas/ScopeKind/enum" {
+		if value == "tv" && location == "#/components/schemas/ScopeKind/enum" ||
+			value == "tv_download" && location == "#/components/schemas/ResourceChangedEvent/properties/resource/enum" {
 			return
 		}
 		if isTVIdentifier(value) && tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/required")] != value {

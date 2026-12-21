@@ -325,6 +325,7 @@ func TestEventStreamHidesOutOfScopeItems(t *testing.T) {
 		{event("item", f.movies["Lantern Harbor"]), false},
 		{event("item", "999999"), false},
 		{event("download", "d1"), true},
+		{event("tv_download", "t1"), true},
 		{event("root_folder", "root-b"), true},
 		{httpapi.Event{Type: "job", Data: []byte(`{}`)}, true},
 	} {

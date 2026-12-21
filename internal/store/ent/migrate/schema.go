@@ -170,6 +170,90 @@ var (
 			},
 		},
 	}
+	// CatalogFilesColumns holds the columns for the "catalog_files" table.
+	CatalogFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "path", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "sha256", Type: field.TypeString, Nullable: true},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
+		{Name: "missing_since", Type: field.TypeTime, Nullable: true},
+		{Name: "root_folder_id", Type: field.TypeString},
+		{Name: "title_slot_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// CatalogFilesTable holds the schema information for the "catalog_files" table.
+	CatalogFilesTable = &schema.Table{
+		Name:       "catalog_files",
+		Columns:    CatalogFilesColumns,
+		PrimaryKey: []*schema.Column{CatalogFilesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "catalog_files_root_folders_root_folder",
+				Columns:    []*schema.Column{CatalogFilesColumns[8]},
+				RefColumns: []*schema.Column{RootFoldersColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "catalog_files_title_slots_title_slot",
+				Columns:    []*schema.Column{CatalogFilesColumns[9]},
+				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "catalogfile_root_folder_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{CatalogFilesColumns[8], CatalogFilesColumns[3]},
+			},
+			{
+				Name:    "catalogfile_title_slot_id",
+				Unique:  false,
+				Columns: []*schema.Column{CatalogFilesColumns[9]},
+			},
+		},
+	}
+	// CatalogFileLinksColumns holds the columns for the "catalog_file_links" table.
+	CatalogFileLinksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "file_id", Type: field.TypeInt64},
+		{Name: "item_slot_id", Type: field.TypeInt64},
+	}
+	// CatalogFileLinksTable holds the schema information for the "catalog_file_links" table.
+	CatalogFileLinksTable = &schema.Table{
+		Name:       "catalog_file_links",
+		Columns:    CatalogFileLinksColumns,
+		PrimaryKey: []*schema.Column{CatalogFileLinksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "catalog_file_links_catalog_files_file",
+				Columns:    []*schema.Column{CatalogFileLinksColumns[2]},
+				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "catalog_file_links_item_slots_item_slot",
+				Columns:    []*schema.Column{CatalogFileLinksColumns[3]},
+				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "catalogfilelink_file_id_item_slot_id",
+				Unique:  true,
+				Columns: []*schema.Column{CatalogFileLinksColumns[2], CatalogFileLinksColumns[3]},
+			},
+			{
+				Name:    "catalogfilelink_item_slot_id",
+				Unique:  false,
+				Columns: []*schema.Column{CatalogFileLinksColumns[3]},
+			},
+		},
+	}
 	// CredentialsColumns holds the columns for the "credentials" table.
 	CredentialsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1821,6 +1905,95 @@ var (
 		Columns:    SubjectsColumns,
 		PrimaryKey: []*schema.Column{SubjectsColumns[0]},
 	}
+	// TvDownloadsColumns holds the columns for the "tv_downloads" table.
+	TvDownloadsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "active_item_slot_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "release_id", Type: field.TypeString},
+		{Name: "indexer_id", Type: field.TypeString},
+		{Name: "release_title", Type: field.TypeString},
+		{Name: "release_size_bytes", Type: field.TypeInt64, Nullable: true},
+		{Name: "nzb_url", Type: field.TypeString},
+		{Name: "phase", Type: field.TypeEnum, Enums: []string{"submitting", "submission_unknown", "downloading", "duplicate_held", "import_blocked", "importing", "imported", "failed"}, Default: "submitting"},
+		{Name: "detail", Type: field.TypeString, Default: "queued"},
+		{Name: "add_intent", Type: field.TypeBool, Default: false},
+		{Name: "client_id", Type: field.TypeString, Nullable: true},
+		{Name: "held_client_id", Type: field.TypeString, Nullable: true},
+		{Name: "source_path", Type: field.TypeString, Nullable: true},
+		{Name: "library_path", Type: field.TypeString, Nullable: true},
+		{Name: "sha256", Type: field.TypeString, Nullable: true},
+		{Name: "size_bytes", Type: field.TypeInt64, Nullable: true},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "item_slot_id", Type: field.TypeInt64},
+		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
+	}
+	// TvDownloadsTable holds the schema information for the "tv_downloads" table.
+	TvDownloadsTable = &schema.Table{
+		Name:       "tv_downloads",
+		Columns:    TvDownloadsColumns,
+		PrimaryKey: []*schema.Column{TvDownloadsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "tv_downloads_item_slots_item_slot",
+				Columns:    []*schema.Column{TvDownloadsColumns[19]},
+				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "tv_downloads_root_folders_root_folder",
+				Columns:    []*schema.Column{TvDownloadsColumns[20]},
+				RefColumns: []*schema.Column{RootFoldersColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "tvdownload_item_slot_id_release_id",
+				Unique:  true,
+				Columns: []*schema.Column{TvDownloadsColumns[19], TvDownloadsColumns[4]},
+			},
+			{
+				Name:    "tvdownload_active_item_slot_id",
+				Unique:  true,
+				Columns: []*schema.Column{TvDownloadsColumns[3]},
+			},
+			{
+				Name:    "tvdownload_root_folder_id",
+				Unique:  false,
+				Columns: []*schema.Column{TvDownloadsColumns[20]},
+			},
+		},
+	}
+	// TvSearchesColumns holds the columns for the "tv_searches" table.
+	TvSearchesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"queued", "succeeded", "failed"}, Default: "queued"},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "item_slot_id", Type: field.TypeInt64},
+	}
+	// TvSearchesTable holds the schema information for the "tv_searches" table.
+	TvSearchesTable = &schema.Table{
+		Name:       "tv_searches",
+		Columns:    TvSearchesColumns,
+		PrimaryKey: []*schema.Column{TvSearchesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "tv_searches_item_slots_item_slot",
+				Columns:    []*schema.Column{TvSearchesColumns[3]},
+				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "tvsearch_item_slot_id",
+				Unique:  false,
+				Columns: []*schema.Column{TvSearchesColumns[3]},
+			},
+		},
+	}
 	// TitlesColumns holds the columns for the "titles" table.
 	TitlesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2060,6 +2233,8 @@ var (
 		AltTitlesTable,
 		AuditEventsTable,
 		BlocklistsTable,
+		CatalogFilesTable,
+		CatalogFileLinksTable,
 		CredentialsTable,
 		CustomFormatsTable,
 		CustomFormatConditionsTable,
@@ -2116,6 +2291,8 @@ var (
 		SolversTable,
 		SolverClearancesTable,
 		SubjectsTable,
+		TvDownloadsTable,
+		TvSearchesTable,
 		TitlesTable,
 		TitleSlotsTable,
 		TorrentClientsTable,
@@ -2135,6 +2312,16 @@ func init() {
 		"alt_title_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
 	}
+	CatalogFilesTable.ForeignKeys[0].RefTable = RootFoldersTable
+	CatalogFilesTable.ForeignKeys[1].RefTable = TitleSlotsTable
+	CatalogFilesTable.Annotation = &entsql.Annotation{}
+	CatalogFilesTable.Annotation.Checks = map[string]string{
+		"catalog_file_missing_since": "((state = 'present' AND missing_since IS NULL) OR (state = 'missing' AND missing_since IS NOT NULL))",
+		"catalog_file_relative_path": "path <> '' AND substr(path, 1, 1) <> '/'",
+		"catalog_file_size":          "size_bytes >= 0",
+	}
+	CatalogFileLinksTable.ForeignKeys[0].RefTable = CatalogFilesTable
+	CatalogFileLinksTable.ForeignKeys[1].RefTable = ItemSlotsTable
 	CustomFormatConditionsTable.ForeignKeys[0].RefTable = CustomFormatsTable
 	DelaySlotsTable.ForeignKeys[0].RefTable = DelayProfilesTable
 	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable
@@ -2186,6 +2373,17 @@ func init() {
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable
 	SeriesInfosTable.ForeignKeys[0].RefTable = EntitiesTable
 	SlotProfilesTable.ForeignKeys[0].RefTable = QualityProfilesTable
+	TvDownloadsTable.ForeignKeys[0].RefTable = ItemSlotsTable
+	TvDownloadsTable.ForeignKeys[1].RefTable = RootFoldersTable
+	TvDownloadsTable.Annotation = &entsql.Annotation{}
+	TvDownloadsTable.Annotation.Checks = map[string]string{
+		"tv_download_active_slot":      "((phase IN ('imported', 'failed') AND active_item_slot_id IS NULL) OR (phase NOT IN ('imported', 'failed') AND active_item_slot_id IS NOT NULL AND active_item_slot_id = item_slot_id))",
+		"tv_download_add_intent":       "add_intent OR phase IN ('submitting', 'failed')",
+		"tv_download_journal":          "((root_folder_id IS NULL AND source_path IS NULL AND library_path IS NULL AND sha256 IS NULL AND size_bytes IS NULL AND phase NOT IN ('importing', 'imported')) OR (root_folder_id IS NOT NULL AND source_path IS NOT NULL AND library_path IS NOT NULL AND sha256 IS NOT NULL AND size_bytes IS NOT NULL))",
+		"tv_download_provenance":       "substr(release_id, 1, length(indexer_id) + 9) = 'managed:' || indexer_id || ':' AND length(release_id) > length(indexer_id) + 9",
+		"tv_download_version_positive": "version >= 1",
+	}
+	TvSearchesTable.ForeignKeys[0].RefTable = ItemSlotsTable
 	TitlesTable.ForeignKeys[0].RefTable = EntitiesTable
 	TitlesTable.ForeignKeys[1].RefTable = ItemsTable
 	TitlesTable.Annotation = &entsql.Annotation{}

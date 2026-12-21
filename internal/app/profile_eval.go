@@ -83,8 +83,12 @@ func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *ent.Mov
 // the fallback chain [movie, *] (PRF-082) and compiles only the scored
 // formats (EVL-049).
 func compileProfile(ctx context.Context, client *ent.Client, row *ent.QualityProfile) (*evaluate.Compiled, error) {
+	return compileProfileForDomain(ctx, client, row, "movie")
+}
+
+func compileProfileForDomain(ctx context.Context, client *ent.Client, row *ent.QualityProfile, domain string) (*evaluate.Compiled, error) {
 	scoreRows, err := client.ProfileScore.Query().Where(profilescore.QualityProfileIDEQ(row.ID),
-		profilescore.DomainIn("movie", anyDomain)).WithCustomFormat().All(ctx)
+		profilescore.DomainIn(domain, anyDomain)).WithCustomFormat().All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +97,7 @@ func compileProfile(ctx context.Context, client *ent.Client, row *ent.QualityPro
 	var ids []int64
 	for _, score := range scoreRows {
 		name := score.Edges.CustomFormat.Name
-		if prior, ok := domains[name]; ok && prior == "movie" {
+		if prior, ok := domains[name]; ok && prior == domain {
 			continue
 		}
 		if _, seen := domains[name]; !seen {
@@ -116,7 +120,7 @@ func compileProfile(ctx context.Context, client *ent.Client, row *ent.QualityPro
 		}
 		f := cfeval.Format{Name: format.Name}
 		for _, c := range conditions {
-			if c.Domain != anyDomain && c.Domain != "movie" {
+			if c.Domain != anyDomain && c.Domain != domain {
 				continue // PRF-083: rows for other domains are ignored.
 			}
 			f.Conditions = append(f.Conditions, cond.Condition{Name: c.Name, Type: cond.Type(c.Type), Negate: c.Negate,
