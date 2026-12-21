@@ -22,9 +22,9 @@ export async function fakeTVIndexer() {
     const target = ['tvdbid', 'season', 'ep', 'cat'].map((name) => params.get(name) ?? '');
     searches.push(target);
     if (target.join(':') !== `${harborSignal.id}:1:1:5000`) return response.writeHead(400).end();
-    // Keep the size unknown so the release can be accepted by catalogs without episode runtimes.
+    // A known size makes acceptance depend on the episode runtime from TheTVDB.
     const items = Object.entries(tvReleaseTitles).map(([id, title]) =>
-      `<item><guid>${id}</guid><title>${title}</title><enclosure url="/api?t=get&amp;id=${id}&amp;apikey=${key}" length="0"/><attr name="category" value="5000"/></item>`);
+      `<item><guid>${id}</guid><title>${title}</title><enclosure url="/api?t=get&amp;id=${id}&amp;apikey=${key}" length="1024"/><attr name="category" value="5000"/></item>`);
     response.end(`<rss><channel>${items.join('')}</channel></rss>`);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
