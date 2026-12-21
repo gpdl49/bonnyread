@@ -94,6 +94,36 @@ func TestHardRestartKeepsForeignTVFile(t *testing.T) {
 	})
 }
 
+// TestHardRestartOnLastTVImportAttempt kills the process during the import's
+// last attempt. River's rescuer then discards the job without running it, and
+// the recovery job must block the download and leave the published file alone.
+func TestHardRestartOnLastTVImportAttempt(t *testing.T) {
+	h := newTVRestart(t, true)
+	h.grab(true)
+	h.waitKilled()
+	row, published := h.checkPublished()
+	h.inspectStore(func(s *store.Store) {
+		_, err := s.State.DB.ExecContext(h.ctx, "UPDATE river_job SET attempt = max_attempts WHERE state = 'running' AND kind = 'first_live'")
+		h.must(err)
+	})
+
+	h.launch(false)
+	h.waitPhase(tvdownload.PhaseImportBlocked)
+	h.shutdown()
+	h.inspect(func(catalog *ent.Client) {
+		blocked := catalog.TVDownload.Query().OnlyX(h.ctx)
+		if blocked.Detail != tvRetriesExhausted {
+			t.Errorf("blocked import detail = %q", blocked.Detail)
+		}
+		wantFrozen(t, row, blocked)
+		h.wantUnrecorded(catalog)
+	})
+	if after, err := os.Stat(h.destination(row)); err != nil || !os.SameFile(published, after) {
+		t.Errorf("recovery changed the published file: %v", err)
+	}
+	h.checkLibrary(*row.LibraryPath)
+}
+
 // TestHardRestartAfterTVSubmission kills the process after NZBFast accepted
 // the NZB and before it replied.
 func TestHardRestartAfterTVSubmission(t *testing.T) {

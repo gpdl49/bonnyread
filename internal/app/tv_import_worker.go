@@ -87,6 +87,10 @@ func (work attempt) importTV(ctx context.Context) error {
 	case errors.Is(err, placement.ErrConflict):
 		return work.blockTVImport(ctx, row, tvImportRefusal(store.ErrTVImportPathTaken))
 	case err != nil:
+		if detail := work.tvPayloadRefusal(ctx, row, root, err); detail != "" {
+			return work.blockTVImport(ctx, row, detail)
+		}
+		// Once River discards the job, tvImportRecoveryWorker blocks the row.
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {

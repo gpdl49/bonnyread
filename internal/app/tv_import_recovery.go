@@ -1,0 +1,171 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+)
+
+// Workflow details of an import that no further attempt can finish. The row
+// keeps its journal and its slot.
+const (
+	tvPayloadMissing   = "payload_missing"
+	tvPayloadChanged   = "payload_changed"
+	tvRetriesExhausted = "import_retries_exhausted"
+)
+
+// tvPayloadRefusal returns the workflow detail if a failed placement is
+// explained by a payload that is gone or no longer matches the journal, or ""
+// if another attempt may succeed. It only reads.
+func (work attempt) tvPayloadRefusal(ctx context.Context, row *ent.TVDownload, root *ent.RootFolder, cause error) string {
+	if ctx.Err() != nil {
+		return ""
+	}
+	// A published file no longer needs its payload, only its catalog record.
+	if issue, _ := inspectRoot(root); issue != "" {
+		return ""
+	}
+	if _, err := os.Lstat(filepath.Join(root.Path, filepath.FromSlash(*row.LibraryPath))); !errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	source := filepath.FromSlash(*row.SourcePath)
+	info, err := os.Lstat(filepath.Join(work.app.downloadDir, source))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// Without the category directory, the download root itself may be
+		// missing, for example because it is not mounted. The worker's own
+		// handle must also agree that the payload is gone.
+		category, err := os.Lstat(filepath.Join(work.app.downloadDir, nzbfast.TVCategory))
+		if err != nil || !category.IsDir() {
+			return ""
+		}
+		if _, err := work.app.files.Inspect(ctx, source); errors.Is(err, fs.ErrNotExist) {
+			return tvPayloadMissing
+		}
+		return ""
+	case err != nil:
+		return ""
+	case !info.Mode().IsRegular():
+		return tvPayloadChanged
+	}
+	// Placement reports a mismatch without a path. Do not hash the payload
+	// again to explain a failed file operation.
+	var operation *fs.PathError
+	if errors.As(cause, &operation) {
+		return ""
+	}
+	journaled := placement.Fingerprint{Size: *row.SizeBytes, SHA256: *row.Sha256}
+	if found, err := work.app.files.Inspect(ctx, source); err == nil && found != journaled {
+		return tvPayloadChanged
+	}
+	return ""
+}
+
+// tvImportRecoveryArgs is a separate kind on the TV queue, which older nodes
+// that do not know it never work.
+type tvImportRecoveryArgs struct{}
+
+func (tvImportRecoveryArgs) Kind() string { return "tv_import_recovery" }
+
+func (tvImportRecoveryArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: tvQueue, MaxAttempts: 1, UniqueOpts: indexerPendingUnique()}
+}
+
+func (app *App) scheduleTVImportRecovery() {
+	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(river.PeriodicInterval(time.Minute),
+		func() (river.JobArgs, *river.InsertOpts) { return tvImportRecoveryArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true}))
+}
+
+// tvImportRecoveryWorker blocks imports whose job River discarded. River owns
+// finalization and discards a job whose process died on the last attempt
+// without running its worker, so the import job cannot do this itself. A
+// shutdown is not a failure: River returns the interrupted job unspent.
+type tvImportRecoveryWorker struct {
+	river.WorkerDefaults[tvImportRecoveryArgs]
+	app *App
+}
+
+func (w *tvImportRecoveryWorker) Work(ctx context.Context, job *river.Job[tvImportRecoveryArgs]) error {
+	rows, err := w.app.store.Catalog.TVDownload.Query().
+		Where(tvdownload.PhaseEQ(tvdownload.PhaseImporting), tvdownload.NzbURLNEQ("")).All(ctx)
+	if err != nil {
+		return err
+	}
+	var failures []error
+	for _, row := range rows {
+		if err := w.block(ctx, job.JobRow, row.ID); err != nil {
+			failures = append(failures, fmt.Errorf("recover TV import %s: %w", row.ID, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
+func (w *tvImportRecoveryWorker) block(ctx context.Context, job *rivertype.JobRow, id string) error {
+	db := w.app.store
+	// Look before claiming: a claim would fence off a running import.
+	var stranded bool
+	err := db.Transact(ctx, func(tx *store.Tx) (err error) {
+		stranded, err = w.discarded(ctx, tx, id)
+		return err
+	})
+	if err != nil || !stranded {
+		return err
+	}
+	fence, err := db.Claim(ctx, tvDownloadSubject(id), job)
+	if err != nil {
+		return err
+	}
+	return db.Transact(ctx, func(tx *store.Tx) error {
+		if err := db.CheckFence(ctx, tx, fence, job); err != nil {
+			return err
+		}
+		if stranded, err := w.discarded(ctx, tx, id); err != nil || !stranded {
+			return err
+		}
+		row, err := tx.Catalog.TVDownload.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if row.Phase != tvdownload.PhaseImporting || store.CheckTVDownloadResumable(row) != nil {
+			return nil
+		}
+		updated, _, err := tx.RecordTVObservation(ctx, id, row.Version,
+			store.TVObservation{Phase: tvdownload.PhaseImportBlocked, Detail: tvRetriesExhausted})
+		if err != nil {
+			return err
+		}
+		return publishTVDownload(ctx, tx, updated, "updated")
+	})
+}
+
+// discarded reports whether River gave up on the download's newest import job
+// and no other one is live. A cancelled job was stopped on purpose.
+func (w *tvImportRecoveryWorker) discarded(ctx context.Context, tx *store.Tx, id string) (bool, error) {
+	jobs, err := w.app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(100).
+		OrderBy(river.JobListOrderByID, river.SortOrderDesc).Where(
+		`args ->> 'action' = @action AND args ->> 'target' = @target`,
+		river.NamedArgs{"action": tvImportAction, "target": id}))
+	if err != nil {
+		return false, err
+	}
+	for _, job := range jobs.Jobs {
+		if job.FinalizedAt == nil {
+			return false, nil
+		}
+	}
+	return len(jobs.Jobs) != 0 && jobs.Jobs[0].State == rivertype.JobStateDiscarded, nil
+}

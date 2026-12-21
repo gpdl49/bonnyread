@@ -97,6 +97,7 @@ func (f *tvWorkerFixture) holdQueue() {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, gate)
 	river.AddWorker(workers, &worker{app: f.app})
+	river.AddWorker(workers, &tvImportRecoveryWorker{app: f.app})
 	f.app.addIndexerWorkers(workers)
 	f.must(f.app.store.ConfigureQueue(workers))
 	_, err := f.app.store.Queue.Insert(f.Context(), tvGateArgs{}, nil)
