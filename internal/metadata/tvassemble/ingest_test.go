@@ -1,0 +1,93 @@
+package tvassemble
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/metadata"
+	"github.com/gpdl49/bonnyread/internal/store"
+)
+
+func openStore(t *testing.T) *store.Store {
+	t.Helper()
+	db, err := store.Open(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func TestIngestAssembledSnapshot(t *testing.T) {
+	ctx := t.Context()
+	db := openStore(t)
+	snapshot, err := assemble(t, fixtures())
+	if err != nil {
+		t.Fatal(err)
+	}
+	series, created, err := Ingest(ctx, db, snapshot)
+	if err != nil || !created {
+		t.Fatalf("first ingestion: created %v (%v)", created, err)
+	}
+	if got, err := db.TVSeriesByTVDBID(ctx, 101); err != nil || got.ID != series.ID || got.Title != "The Lantern Cartographers" {
+		t.Fatalf("series = %v (%v)", got, err)
+	}
+	if season, err := db.TVSeason(ctx, series.ID, 2); err != nil || season.Title != "Season 2" {
+		t.Fatalf("nameless season = %v (%v)", season, err)
+	}
+	episode, err := db.TVEpisodeByTVDBID(ctx, 502)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := episode.Edges.Item.ReleaseAt; episode.AirDate == nil || *episode.AirDate != "2024-11-04" ||
+		at == nil || at.UTC().Format(time.RFC3339) != "2024-11-05T04:30:00Z" {
+		t.Errorf("episode 502: air date %v, release %v", episode.AirDate, at)
+	}
+	special, err := db.TVEpisodeByTVDBID(ctx, 511)
+	if err != nil || special.AiredBeforeSeason == nil || *special.AiredBeforeSeason != 1 ||
+		special.AiredBeforeEpisode == nil || *special.AiredBeforeEpisode != 2 || special.AiredAfterSeason != nil {
+		t.Errorf("special placement = %v (%v)", special, err)
+	}
+
+	// Assemble again, as a repeated job would.
+	again, err := assemble(t, fixtures())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayed, created, err := Ingest(ctx, db, again); err != nil || created || replayed.ID != series.ID {
+		t.Fatalf("replay = %v, created %v (%v)", replayed, created, err)
+	}
+	again.Seasons[1].Episodes[0].Name = "Retitled"
+	if _, _, err := Ingest(ctx, db, again); !errors.Is(err, store.ErrTVCatalogDiffers) {
+		t.Fatalf("changed snapshot: %v", err)
+	}
+}
+
+func TestIngestRejectsUnusableSnapshots(t *testing.T) {
+	db := openStore(t)
+	for _, test := range []struct {
+		name   string
+		change func(*Snapshot)
+	}{
+		{"another authority", func(s *Snapshot) { s.Series.Ref.Source = "other" }},
+		{"no schedule", func(s *Snapshot) { s.Series.Airing = nil }},
+		{"season reference kind", func(s *Snapshot) { s.Seasons[1].Ref.Kind = metadata.Episode }},
+		{"non-canonical episode ID", func(s *Snapshot) { s.Seasons[1].Episodes[1].Ref.ID = "0502" }},
+		{"episode in another season", func(s *Snapshot) { s.Seasons[1].Episodes[1].SeasonNumber = 2 }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			snapshot, err := assemble(t, fixtures())
+			if err != nil {
+				t.Fatal(err)
+			}
+			test.change(&snapshot)
+			if series, created, err := Ingest(t.Context(), db, snapshot); err == nil || series != nil || created {
+				t.Fatalf("got %v, %v, %v, want an error", series, created, err)
+			}
+			if count, err := db.Catalog.ExternalID.Query().Count(t.Context()); err != nil || count != 0 {
+				t.Fatalf("rejected snapshot left %d identifiers (%v)", count, err)
+			}
+		})
+	}
+}
