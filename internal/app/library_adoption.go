@@ -172,7 +172,7 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 		case !ent.IsNotFound(err):
 			return err
 		}
-		movies, err := tx.Catalog.Movie.Query().Where(movie.SlotPathNotNil()).All(ctx)
+		movies, err := tx.Catalog.Movie.Query().Where(movie.Or(movie.SlotPathNotNil(), movie.MetadataIDHasPrefix("tmdb:"))).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -180,7 +180,7 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 			if item.MetadataID == metadataID || slices.ContainsFunc(aliases, func(id string) bool {
 				return slices.Contains(item.ExternalIds, id)
 			}) {
-				return problem(409, "title_exists", "This movie is already adopted at another placement")
+				return problem(409, "title_exists", "This movie already exists in the library")
 			}
 		}
 		item, err := tx.Catalog.Movie.Create().SetMetadataID(metadataID).SetTitle(title).SetYear(input.Year).

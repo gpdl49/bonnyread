@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FakeArr } from './fake-arr';
 import { FakeNZBFast } from './fake-nzbfast';
+import { FakeTMDb } from './fake-tmdb';
 import { FakeTVDB } from './fake-tvdb';
 
 export const repo = fileURLToPath(new URL('../../../', import.meta.url));
@@ -55,7 +56,7 @@ async function eventually(check: () => Promise<boolean>, what: string, timeout =
  * One disposable Bonnyread deployment: the real Go binary with fresh state,
  * download, library and read-only adoption roots, the Go fixture providers
  * (metadata, Newznab, NNTP), a fake NZBFast, fake Radarr/Sonarr origins and
- * a fake TheTVDB login, all on random loopback ports.
+ * fake TheTVDB and TMDb origins, all on random loopback ports.
  */
 export class Stack {
   readonly secrets = {
@@ -74,6 +75,7 @@ export class Stack {
   radarr!: FakeArr;
   sonarr!: FakeArr;
   tvdb!: FakeTVDB;
+  tmdb!: FakeTMDb;
   private app?: ChildProcess;
   private fixture?: ChildProcess;
   private env: NodeJS.ProcessEnv = {};
@@ -125,7 +127,10 @@ export class Stack {
       REDACTED: this.secrets.sonarrIndexer
     });
     this.tvdb = new FakeTVDB();
-    await Promise.all([this.nzbfast.listen(), this.radarr.listen(), this.sonarr.listen(), this.tvdb.listen()]);
+    this.tmdb = new FakeTMDb();
+    await Promise.all([
+      this.nzbfast.listen(), this.radarr.listen(), this.sonarr.listen(), this.tvdb.listen(), this.tmdb.listen()
+    ]);
 
     const [appPort, fixturePort, nntpPort] = [await freePort(), await freePort(), await freePort()];
     this.origin = `http://127.0.0.1:${appPort}`;
@@ -155,8 +160,9 @@ export class Stack {
       BONNYREAD_RADARR_PREVIEW_KEY_FILE: await secretFile('radarr-key', this.secrets.radarr),
       BONNYREAD_SONARR_PREVIEW_ORIGIN: this.sonarr.origin,
       BONNYREAD_SONARR_PREVIEW_KEY_FILE: await secretFile('sonarr-key', this.secrets.sonarr),
-      // Test-only override; real deployments use TheTVDB's production origin.
+      // Test-only overrides for the metadata providers.
       BONNYREAD_TVDB_ORIGIN: this.tvdb.origin,
+      BONNYREAD_TMDB_ORIGIN: this.tmdb.origin,
       BOOTSTRAP_OWNER_USERNAME: this.username,
       BOOTSTRAP_OWNER_PASSWORD_FILE: await secretFile('owner-password', this.secrets.owner),
       BONNYREAD_PUBLIC_ORIGIN: this.origin,
@@ -197,7 +203,9 @@ export class Stack {
   async dispose({ keep = false } = {}) {
     await stop(this.app, 'SIGTERM');
     await stop(this.fixture, 'SIGTERM');
-    await Promise.all([this.nzbfast?.close(), this.radarr?.close(), this.sonarr?.close(), this.tvdb?.close()]);
+    await Promise.all([
+      this.nzbfast?.close(), this.radarr?.close(), this.sonarr?.close(), this.tvdb?.close(), this.tmdb?.close()
+    ]);
     if (this.dirs && !keep) await rm(this.dirs.root, { recursive: true, force: true });
   }
 

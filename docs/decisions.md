@@ -535,6 +535,8 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 **Status:** **Decided** (2026-09-28). Source: [design/open-issues.md](design/open-issues.md), which also lists the 20 accepted cross-design resolutions (group A).
 
+**TVDB application (2026-12-21):** The project owner confirmed that they submitted the application and received a TVDB key. The TVDB and TMDb keys are stored in GitHub Actions secrets. The current image workflow builds without project keys. Distribution rights and attribution requirements remain part of the release review in RDM-020 and RDM-025–026.
+
 **Decision:**
 - **D4 amended:** one download can feed **every slot that wants it**; each slot gets its own library file (hardlink/reflink where possible, else copy) and upgrades independently. Slot definitions are global per media kind, configured per title, monitored per item; preferred edition and monitored release belong to the slot.
 - **D9 amended:** for media kinds the PCD schema can't express (music, books, comics, adult), propose additive changes to `Dictionarry-Hub/schema` first, and fall back to **our own extension schema**. Announce-metadata conditions, autograb rules and slot/tag-scoped delay settings are **in the extension schema** and publishable. The project maintains starter databases for the new kinds.

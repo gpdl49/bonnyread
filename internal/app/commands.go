@@ -66,6 +66,8 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		})
 	case "listItems":
 		return app.listItems(ctx, call)
+	case "searchMovieMetadata":
+		return app.searchMovieMetadata(ctx, call.MetadataQuery)
 	case "getJob":
 		return app.getJob(ctx, call)
 	case "previewSettings":
@@ -95,7 +97,12 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		ctx = app.withTorrentSpace(ctx)
 	}
 	if call.Operation == "monitorMovie" {
-		movie, metadataErr = app.acquisition.Metadata(ctx, call.MetadataID)
+		if strings.HasPrefix(call.MetadataID, "tmdb:") {
+			if err := authorizeMovieMonitor(ctx, app.store.Catalog); err != nil {
+				return httpapi.Reply{}, err
+			}
+		}
+		movie, metadataErr = app.lookupMovie(ctx, call.MetadataID)
 	}
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		if call.IdempotencyKey != "" {
@@ -145,29 +152,30 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	return reply, err
 }
 
-func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisition.Movie, providerErr error) (httpapi.Reply, error) {
-	if providerErr != nil {
-		if errors.Is(providerErr, acquisition.ErrNotFound) {
-			return httpapi.Reply{}, problem(404, "not_found", "Fixture movie not found")
-		}
-		return httpapi.Reply{}, problem(503, "provider_unavailable", "The fixture metadata provider is unavailable")
-	}
+func authorizeMovieMonitor(ctx context.Context, catalog *ent.Client) error {
 	// The monitored movie imports into the default movie root (IAM-064).
 	target := httpapi.Target{Kind: httpapi.KindMovie}
-	if root, err := defaultMovieRoot(ctx, tx.Catalog); err == nil {
-		if target, err = rootTarget(ctx, tx.Catalog, root.ID); err != nil {
-			return httpapi.Reply{}, err
+	if root, err := defaultMovieRoot(ctx, catalog); err == nil {
+		if target, err = rootTarget(ctx, catalog, root.ID); err != nil {
+			return err
 		}
 	} else if !ent.IsNotFound(err) {
-		return httpapi.Reply{}, err
+		return err
 	}
-	if err := authorizeTarget(ctx, "library:create", target); err != nil {
+	return authorizeTarget(ctx, "library:create", target)
+}
+
+func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisition.Movie, providerErr error) (httpapi.Reply, error) {
+	if providerErr != nil {
+		return httpapi.Reply{}, providerErr
+	}
+	if err := authorizeMovieMonitor(ctx, tx.Catalog); err != nil {
 		return httpapi.Reply{}, err
 	}
 	prior, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
 	if err == nil {
 		if prior.MetadataID != input.ID {
-			return httpapi.Reply{}, problem(409, "title_exists", "The fixture movie slot is already in use")
+			return httpapi.Reply{}, problem(409, "title_exists", "The monitored movie slot is already in use")
 		}
 		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
 			prior, err = prior.Update().SetRuntimeMinutes(*input.RuntimeMinutes).Save(ctx)
@@ -180,7 +188,21 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	if !ent.IsNotFound(err) {
 		return httpapi.Reply{}, err
 	}
-	movie, err := tx.Catalog.Movie.Create().SetMetadataID(input.ID).SetTitle(input.Title).SetYear(input.Year).SetSlot(Slot).SetNillableRuntimeMinutes(input.RuntimeMinutes).Save(ctx)
+	if strings.HasPrefix(input.ID, "tmdb:") {
+		adoptedIDs := make([]string, 0, len(input.ExternalIDs))
+		for _, id := range input.ExternalIDs {
+			adoptedIDs = append(adoptedIDs, "library:"+id)
+		}
+		exists, err := tx.Catalog.Movie.Query().Where(movie.MetadataIDIn(adoptedIDs...)).Exist(ctx)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		if exists {
+			return httpapi.Reply{}, problem(409, "title_exists", "This movie already exists in the library")
+		}
+	}
+	movie, err := tx.Catalog.Movie.Create().SetMetadataID(input.ID).SetTitle(input.Title).SetYear(input.Year).
+		SetSlot(Slot).SetNillableRuntimeMinutes(input.RuntimeMinutes).SetExternalIds(input.ExternalIDs).Save(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -550,7 +572,7 @@ func itemBody(movie *ent.Movie, files []*ent.MediaFile) map[string]any {
 	for _, file := range files {
 		paths = append(paths, map[string]any{"path": file.Path, "source": file.Source, "sizeBytes": file.SizeBytes})
 	}
-	return map[string]any{"id": strconv.Itoa(movie.ID), "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.SlotPath == "", "files": paths}
+	return map[string]any{"id": strconv.Itoa(movie.ID), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.SlotPath == "", "files": paths}
 }
 
 // listDownloads lists downloads when movies are in the caller's

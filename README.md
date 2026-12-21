@@ -2,7 +2,7 @@
 
 bonnyread is a planned single application that replaces the most-used *arr apps with one Go server and one set of clients.
 
-**Status:** specification. No application code exists yet.
+**Status:** Phase 1 implementation. The Go server and browser client support the movie workflow, existing-library adoption, and Radarr/Sonarr settings previews. See the [roadmap](docs/spec/14-roadmap.md) for the remaining Phase 1 requirements.
 
 ## What it replaces
 
@@ -175,9 +175,13 @@ docker buildx build \
     -t bonnyread:release .
 ```
 
-Both secrets are optional. The image workflow in `.github/workflows/image.yaml`
-passes none, so CI images have no project keys. A release pipeline that
-should include them must supply the secrets from its own secret store.
+Both secrets are optional. The project’s TVDB and TMDb keys are stored in
+GitHub Actions secrets. The image workflow in `.github/workflows/image.yaml`
+currently builds without project keys.
+
+With a working TMDb credential, search for a movie by title on the dashboard
+and choose **Monitor**. This uses the existing single monitored-movie
+slot. The fixture movie can also fill that slot during local qualification.
 
 Admins can test the key in use with the **Test** button under **Metadata
 sources** (`POST /api/v1/metadata/credentials/{source}/test`). TheTVDB gets

@@ -73,8 +73,8 @@ func (app *App) indexerCaps(ctx context.Context, row *ent.Indexer, purpose strin
 }
 
 func movieCriteria(movie *ent.Movie) acquisition.Movie {
-	criteria := acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year}
-	if id, ok := strings.CutPrefix(movie.MetadataID, "library:"); ok {
+	criteria := acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year, ExternalIDs: movie.ExternalIds}
+	if id, ok := strings.CutPrefix(movie.MetadataID, "library:"); ok && len(criteria.ExternalIDs) == 0 {
 		criteria.ExternalIDs = []string{id}
 	}
 	return criteria
