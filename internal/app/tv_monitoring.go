@@ -209,6 +209,8 @@ func tvEpisodeBody(now time.Time, row *ent.Item, info *ent.EpisodeInfo, slot *en
 		return episode
 	}
 	episode.Monitored = slot.Monitored
+	coverage := gen.TVEpisodeCoverage(slot.Coverage)
+	episode.Coverage = &coverage
 	titleSlot := slot.Edges.TitleSlot
 	if !slot.Monitored || !titleSlot.Monitored || slot.Coverage == itemslot.CoverageComplete || row.ReleaseAt == nil ||
 		(info.SeasonNumber == 0 && !titleSlot.Edges.Title.IncludeSpecials) {

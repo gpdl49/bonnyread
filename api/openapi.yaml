@@ -811,7 +811,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SearchResults'
+                $ref: '#/components/schemas/TVSearchResults'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/tv/searches/{searchId}/results/{resultId}/grab:
@@ -4513,6 +4513,13 @@ components:
         absoluteNumber:
           type: integer
           minimum: 0
+        coverage:
+          type: string
+          enum:
+            - none
+            - partial
+            - complete
+          description: How much of the episode the library holds. Omitted until the episode is first monitored.
     SetTVEpisodeMonitoring:
       type: object
       additionalProperties: false
@@ -4648,6 +4655,27 @@ components:
         - items
         - nextCursor
       properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleaseResult'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    TVSearchResults:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        state:
+          type: string
+          enum:
+            - queued
+            - succeeded
+            - failed
+          description: The state of the whole search, repeated on every page.
         items:
           type: array
           items:

@@ -147,7 +147,12 @@ func (app *App) tvSearchResults(ctx context.Context, call httpapi.Call) (httpapi
 		return httpapi.Reply{}, err
 	}
 	bodies := searchResultBodies(releases, search.Edges.ItemSlot.SlotDefinitionID)
-	return page(call, "tv-search:"+search.ID+":"+call.IndexerID, bodies)
+	body, err := pageBody(call, "tv-search:"+search.ID+":"+call.IndexerID, bodies)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	body["state"] = search.State
+	return response(http.StatusOK, body)
 }
 
 func (work attempt) searchTVEpisode(ctx context.Context) error {

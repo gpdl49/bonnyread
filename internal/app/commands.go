@@ -745,6 +745,14 @@ func searchResultBodies(releases []model.Release, slot string) []map[string]any 
 }
 
 func page(call httpapi.Call, scope string, bodies []map[string]any) (httpapi.Reply, error) {
+	body, err := pageBody(call, scope, bodies)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(http.StatusOK, body)
+}
+
+func pageBody(call httpapi.Call, scope string, bodies []map[string]any) (map[string]any, error) {
 	start, limit := 0, call.Limit
 	if limit < 1 || limit > 500 {
 		limit = 50
@@ -753,11 +761,11 @@ func page(call httpapi.Call, scope string, bodies []map[string]any) (httpapi.Rep
 		raw, err := base64.RawURLEncoding.DecodeString(call.Cursor)
 		key, id, ok := strings.Cut(string(raw), "\x00")
 		if err != nil || !ok || key != scope {
-			return httpapi.Reply{}, problem(400, "cursor_mismatch", "Cursor does not match this list")
+			return nil, problem(400, "cursor_mismatch", "Cursor does not match this list")
 		}
 		start = slices.IndexFunc(bodies, func(body map[string]any) bool { return body["id"] == id }) + 1
 		if start == 0 {
-			return httpapi.Reply{}, problem(400, "cursor_mismatch", "Cursor is no longer valid")
+			return nil, problem(400, "cursor_mismatch", "Cursor is no longer valid")
 		}
 	}
 	end := min(start+limit, len(bodies))
@@ -765,7 +773,7 @@ func page(call httpapi.Call, scope string, bodies []map[string]any) (httpapi.Rep
 	if end < len(bodies) {
 		next = base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%s\x00%s", scope, bodies[end-1]["id"]))
 	}
-	return response(http.StatusOK, map[string]any{"items": bodies[start:end], "nextCursor": next})
+	return map[string]any{"items": bodies[start:end], "nextCursor": next}, nil
 }
 
 func notFound(err error, detail string) error {

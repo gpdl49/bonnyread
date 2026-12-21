@@ -35,7 +35,7 @@ func TestTVAcquisitionContract(t *testing.T) {
 		{http.MethodPost, createPath, "createTVEpisodeSearch", "library:execute:search", 202,
 			`{"searchId":"` + searchID + `"}`},
 		{http.MethodGet, resultsPath + "?limit=2&cursor=next&indexerId=indexer", "listTVSearchResults", "library:execute:search", 200,
-			`{"items":[{"id":"managed:indexer:row","title":"Signal.S01E01","accepted":true,"reasons":[],"slot":"hd","protocol":"usenet"}],"nextCursor":"more"}`},
+			`{"items":[{"id":"managed:indexer:row","title":"Signal.S01E01","accepted":true,"reasons":[],"slot":"hd","protocol":"usenet"}],"nextCursor":"more","state":"succeeded"}`},
 		{http.MethodPost, grabPath, "grabTVRelease", "library:execute:grab", 202,
 			`{"id":"42","type":"tv_grab","state":"queued","createdAt":"2026-01-01T00:00:00Z","createdBy":"owner","target":{"type":"tv_download","id":"` + downloadID + `"},"progress":{},"startedAt":null,"finishedAt":null}`},
 		{http.MethodGet, downloadsPath + "?limit=2&cursor=next", "listTVDownloads", "activity:read", 200,

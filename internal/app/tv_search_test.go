@@ -217,6 +217,10 @@ func checkTVEpisodeSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 	f.expect(failed, http.StatusAccepted, "")
 	failedID := decode[gen.SearchAccepted](t, failed).SearchId.String()
 	waitForTVSearch(t, h.core, failedID, tvsearch.StateFailed)
+	unfinished := decode[gen.TVSearchResults](t, f.call(http.MethodGet, "/api/v1/tv/searches/"+failedID+"/results", "", allowed))
+	if valueOf(unfinished.State) != "failed" || len(unfinished.Items) != 0 {
+		t.Fatalf("unexpected results of a failed search: %+v", unfinished)
+	}
 	if queries.Load() != 2 {
 		t.Fatalf("disabled indexer was queried, got %d requests", queries.Load())
 	}

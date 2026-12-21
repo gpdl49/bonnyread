@@ -222,11 +222,16 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	seriesPath := "/api/v1/tv/series/" + decode[struct{ ID string }](t, added).ID
 	episodePath := seriesPath + "/episodes/" + decode[gen.TVSeriesDetails](t, f.call(http.MethodGet, seriesPath, "", f.owner)).Seasons[0].Episodes[0].Id
 	f.expect(f.call(http.MethodPut, episodePath+"/monitoring", `{"monitored":true}`, f.owner), http.StatusOK, "")
+	coverage := func() gen.TVEpisodeCoverage {
+		t.Helper()
+		details := decode[gen.TVSeriesDetails](t, f.call(http.MethodGet, seriesPath, "", f.owner))
+		return valueOf(details.Seasons[0].Episodes[0].Coverage)
+	}
 	wanted := func() int {
 		t.Helper()
 		return len(decode[gen.TVWantedPage](t, f.call(http.MethodGet, "/api/v1/tv/wanted", "", f.owner)).Items)
 	}
-	if wanted() != 1 {
+	if wanted() != 1 || coverage() != "none" {
 		t.Fatal("the monitored episode is not wanted")
 	}
 	f.expect(f.call(http.MethodPost, "/api/v1/indexers", fmt.Sprintf(`{"name":"Synthetic TV","driver":"newznab","baseUrl":%q,"apiKey":%q}`,
@@ -234,10 +239,10 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	search := f.call(http.MethodPost, episodePath+"/searches", "", f.owner)
 	f.expect(search, http.StatusAccepted, "")
 	resultsPath := "/api/v1/tv/searches/" + decode[gen.SearchAccepted](t, search).SearchId.String() + "/results"
-	var results gen.SearchResults
+	var results gen.TVSearchResults
 	waitUntil(t, ctx, func() bool {
-		results = decode[gen.SearchResults](t, f.call(http.MethodGet, resultsPath, "", f.owner))
-		return len(results.Items) > 0
+		results = decode[gen.TVSearchResults](t, f.call(http.MethodGet, resultsPath, "", f.owner))
+		return valueOf(results.State) == "succeeded"
 	})
 	if len(results.Items) != 1 || !results.Items[0].Accepted {
 		t.Fatalf("unexpected search results %+v", results.Items)
@@ -320,8 +325,8 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	if len(downloads.Items) != 1 || downloads.Items[0].Id.String() != id || downloads.Items[0].Phase != gen.TVDownloadPhase(tvdownload.PhaseImported) {
 		t.Errorf("unexpected TV downloads %+v", downloads.Items)
 	}
-	if wanted() != 0 {
-		t.Error("the imported episode is still wanted")
+	if wanted() != 0 || coverage() != "complete" {
+		t.Errorf("the imported episode is still wanted or has coverage %q", coverage())
 	}
 	f.expect(f.call(http.MethodGet, jobPath, "", f.owner), http.StatusOK, "")
 	checkTVFlowVisibility(t, f, id)

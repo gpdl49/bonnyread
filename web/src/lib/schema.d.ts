@@ -2603,6 +2603,11 @@ export interface components {
             /** Format: date-time */
             releaseAt?: string;
             absoluteNumber?: number;
+            /**
+             * @description How much of the episode the library holds. Omitted until the episode is first monitored.
+             * @enum {string}
+             */
+            coverage?: "none" | "partial" | "complete";
         };
         SetTVEpisodeMonitoring: {
             monitored: boolean;
@@ -2652,6 +2657,15 @@ export interface components {
             searchId: string;
         };
         SearchResults: {
+            items: components["schemas"]["ReleaseResult"][];
+            nextCursor: string | null;
+        };
+        TVSearchResults: {
+            /**
+             * @description The state of the whole search, repeated on every page.
+             * @enum {string}
+             */
+            state?: "queued" | "succeeded" | "failed";
             items: components["schemas"]["ReleaseResult"][];
             nextCursor: string | null;
         };
@@ -5060,7 +5074,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SearchResults"];
+                    "application/json": components["schemas"]["TVSearchResults"];
                 };
             };
             default: components["responses"]["Problem"];
