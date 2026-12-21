@@ -5,11 +5,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -78,6 +80,26 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		published, err := os.Stat(f.destination(row))
 		f.must(err)
 		f.wantSlot(itemslot.CoverageNone, 0)
+		wantTVNotifications(t, f.app, row.NzbURL)
+
+		publish := f.app.store.OnPublish
+		refused := errors.New("synthetic notification failure")
+		f.app.store.OnPublish = func(ctx context.Context, tx *store.Tx, event *ent.Event) error {
+			if err := publish(ctx, tx, event); err != nil {
+				return err
+			}
+			if event.Type == contract.DownloadImported {
+				return refused
+			}
+			return nil
+		}
+		err = f.work(work)
+		f.app.store.OnPublish = publish
+		if !errors.Is(err, refused) {
+			t.Fatalf("import with a failed notification enqueue: %v", err)
+		}
+		f.wantSlot(itemslot.CoverageNone, 0)
+		wantTVNotifications(t, f.app, row.NzbURL)
 
 		f.must(f.work(work))
 		imported := f.want(tvdownload.PhaseImported, "library_file_recorded")
@@ -95,11 +117,19 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		for _, action := range []string{tvImportAction, tvObserveAction, tvSubmitAction} {
 			f.run(action)
 		}
-		if after := f.want(tvdownload.PhaseImported, "library_file_recorded"); after.Version != imported.Version || roots.commits != 2 || f.count("addfile") != 1 {
+		if after := f.want(tvdownload.PhaseImported, "library_file_recorded"); after.Version != imported.Version || roots.commits != 3 || f.count("addfile") != 1 {
 			t.Errorf("a finished import ran again: %d placements, requests %v", roots.commits, f.requests)
 		}
 		f.wantSlot(itemslot.CoverageComplete, 1)
 		f.wantNext("")
+		routes := wantTVNotifications(t, f.app, row.NzbURL, contract.FileImported, contract.DownloadImported)
+		file := f.app.store.Catalog.CatalogFile.Query().OnlyX(t.Context())
+		data := routes[contract.FileImported].Data
+		if data.File == nil || data.File.ID != strconv.FormatInt(file.ID, 10) || data.File.RootID != file.RootFolderID ||
+			data.File.Path != file.Path || data.File.SizeBytes != file.SizeBytes || data.SourcePath != *row.SourcePath ||
+			data.Source != "download" || data.TransferMethod != "copy" || routes[contract.DownloadImported].Data.File != nil {
+			t.Fatalf("incorrect import notification: %+v", data)
+		}
 	})
 }
 
@@ -200,5 +230,6 @@ func TestRestoredTVJournalIsNotPlaced(t *testing.T) {
 		}
 		f.wantLibraryUntouched()
 		f.wantSlot(itemslot.CoverageNone, 0)
+		wantTVNotifications(t, f.app, row.NzbURL)
 	})
 }

@@ -98,7 +98,7 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.searchResults(ctx, call)
 	case "listTVSearchResults":
 		return app.tvSearchResults(ctx, call)
-	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "grabRelease", "grabTVRelease", "reindexLibrary":
+	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "grabRelease", "grabTVRelease", "retryTVImport", "reindexLibrary":
 		return app.mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
@@ -122,7 +122,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		movie, metadataErr = app.lookupMovie(ctx, call.MetadataID)
 	}
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		var tvSlot *ent.ItemSlot
 		var tvSearch *ent.TVSearch
 		if call.Operation == "createTVEpisodeSearch" {
@@ -136,6 +136,11 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			var err error
 			tvSearch, err = authorizedTVSearch(ctx, tx.Catalog, tvGrabPermission, call.SearchID)
 			if err != nil {
+				return err
+			}
+		}
+		if call.Operation == "retryTVImport" {
+			if err := authorizeTVImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
 				return err
 			}
 		}
@@ -168,6 +173,8 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
 		case "grabTVRelease":
 			reply, err = app.grabTVRelease(ctx, tx, tvSearch, call.ResultID)
+		case "retryTVImport":
+			reply, err = app.retryTVImport(ctx, tx, audit, call.DownloadID, call.Version)
 		case "reindexLibrary":
 			reply, err = app.reindex(ctx, tx)
 		}
@@ -600,7 +607,7 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 				return httpapi.Reply{}, err
 			}
 		case tvSubmitAction, tvObserveAction, tvImportAction:
-			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args.Target); err != nil {
+			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args); err != nil {
 				return httpapi.Reply{}, err
 			}
 		}

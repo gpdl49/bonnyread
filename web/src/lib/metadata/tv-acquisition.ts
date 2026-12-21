@@ -1,6 +1,39 @@
 import { APIError } from '$lib/api';
 
 export const tvGrabPath = '/api/v1/tv/searches/{searchId}/results/{resultId}/grab';
+export const tvRetryImportPath = '/api/v1/tv/downloads/{downloadId}/retry-import';
+
+export async function supportsTVCommand(base: string, path: string, operationId: string, signal: AbortSignal,
+  unauthenticated: () => void) {
+  try {
+    const response = await fetch(`${base}/api/v1/openapi.json`, { cache: 'no-store', signal });
+    if (response.status === 401) unauthenticated();
+    if (!response.ok) return false;
+    const spec: { paths?: Record<string, { post?: { operationId?: string; responses?: Record<string, unknown> } }> } =
+      await response.json();
+    const operation = spec.paths?.[path]?.post;
+    return operation?.operationId === operationId && Boolean(operation.responses?.['202']);
+  } catch {
+    return false;
+  }
+}
+
+export async function tvCommand<T>(keys: Map<string, string>, action: string, run: (key: string) => Promise<T>) {
+  const key = keys.get(action) ??
+    Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  try {
+    const result = await run(key);
+    keys.delete(action);
+    return result;
+  } catch (cause) {
+    if (!(cause instanceof APIError) || cause.status >= 500 || cause.problem?.code === 'idempotency_in_progress') {
+      keys.set(action, key);
+    } else {
+      keys.delete(action);
+    }
+    throw cause;
+  }
+}
 
 export function episodeCode(season: number, episode: number) {
   return `S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`;

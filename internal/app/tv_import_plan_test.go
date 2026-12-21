@@ -71,6 +71,7 @@ func (roots *countingRoots) DownloadDir(storage, category, marker string) (strin
 type tvImportFixture struct {
 	*testing.T
 	app     *App
+	web     *identityHarness
 	library string
 	slot    *ent.ItemSlot
 	info    *ent.EpisodeInfo
@@ -106,7 +107,7 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig) tvImportFix
 		t.Fatal(err)
 	}
 	profile := app.store.Catalog.QualityProfile.Query().AllX(ctx)
-	f := tvImportFixture{T: t, app: app, library: library}
+	f := tvImportFixture{T: t, app: app, web: h, library: library}
 	for _, row := range profile {
 		if row.Name != tvMonitoringProfileName {
 			continue

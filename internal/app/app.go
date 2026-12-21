@@ -211,6 +211,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
+	river.AddWorker(workers, &tvImportRecoveryWorker{app: app})
 	app.setupNotifications(config)
 	app.notifications.RegisterWorkers(workers)
 	if err := app.setupHealth(config, workers); err != nil {
@@ -232,6 +233,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.notifications.Schedule()
 	app.scheduleHealth()
 	app.scheduleIndexerJobs()
+	app.scheduleTVImportRecovery()
 	app.scheduleBackups()
 	app.scheduleScans()
 	app.scheduleHousekeeping(app.housekeeping)

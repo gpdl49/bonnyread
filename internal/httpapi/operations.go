@@ -86,6 +86,10 @@ func (s *server) ListTVDownloads(ctx context.Context, req gen.ListTVDownloadsReq
 	return s.execute(ctx, Call{Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit)}, http.StatusOK, false, false)
 }
 
+func (s *server) RetryTVImport(ctx context.Context, req gen.RetryTVImportRequestObject) (gen.RetryTVImportResponseObject, error) {
+	return s.execute(ctx, Call{DownloadID: req.DownloadId.String(), Version: req.Body.Version, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, true)
+}
+
 func (s *server) CreateSearch(ctx context.Context, req gen.CreateSearchRequestObject) (gen.CreateSearchResponseObject, error) {
 	return s.execute(ctx, Call{ItemID: req.Body.ItemId, IdempotencyKey: req.Params.IdempotencyKey}, 202, true, false)
 }
@@ -184,6 +188,7 @@ func (r replyResponse) VisitListTVSearchResultsResponse(w http.ResponseWriter) e
 }
 func (r replyResponse) VisitGrabTVReleaseResponse(w http.ResponseWriter) error   { return r.write(w) }
 func (r replyResponse) VisitListTVDownloadsResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r replyResponse) VisitRetryTVImportResponse(w http.ResponseWriter) error   { return r.write(w) }
 
 func (r replyResponse) VisitSearchMovieMetadataResponse(w http.ResponseWriter) error {
 	return r.write(w)

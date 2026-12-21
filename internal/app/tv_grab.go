@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
@@ -59,9 +60,12 @@ func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVS
 	if err := publishTVDownload(ctx, tx, row, "created"); err != nil {
 		return httpapi.Reply{}, err
 	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: row.ID, Owner: app.server.OwnerName,
-		Requester: requestPrincipal(ctx).UserID}, 0)
+	owner := requestPrincipal(ctx).UserID
+	job, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: row.ID, Owner: app.server.OwnerName, Requester: owner}, 0)
 	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if err := notifyTVDownload(ctx, tx, contract.Grabbed, row, slot, owner, nil); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return acceptedJob(job)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -94,5 +95,44 @@ func TestTVMonitoringContractValidation(t *testing.T) {
 		r.Header.Set("Origin", testOrigin)
 		r.Header.Set("Content-Type", "application/json")
 		checkProblem(t, serve(h, r), http.StatusBadRequest, "validation_failed")
+	}
+}
+
+func TestTVImportRetryContract(t *testing.T) {
+	const id = "0190d3c0-0000-7000-8000-000000000002"
+	post := func(h http.Handler, id, body, key string) *httptest.ResponseRecorder {
+		r := request(http.MethodPost, "/api/v1/tv/downloads/"+id+"/retry-import", body)
+		r.Header.Set("Origin", testOrigin)
+		r.Header.Set("Content-Type", "application/json")
+		if key != "" {
+			r.Header.Set("Idempotency-Key", key)
+		}
+		return serve(h, r)
+	}
+	var hashes []string
+	h := handlerFor(t, &fakeBackend{execute: func(_ context.Context, call Call) (Reply, error) {
+		if call.Operation != "retryTVImport" || call.DownloadID != id || call.IdempotencyKey != "retry" || call.Version != int64(len(hashes)+1) {
+			t.Fatalf("unexpected call %+v", call)
+		}
+		hashes = append(hashes, call.RequestHash)
+		return Reply{Status: http.StatusAccepted, Body: json.RawMessage(`{}`), Location: "/api/v1/jobs/7"}, nil
+	}})
+	for _, body := range []string{`{"version":1}`, `{"version":2}`} {
+		if w := post(h, id, body, "retry"); w.Code != http.StatusAccepted || w.Header().Get("Location") == "" || w.Header().Get("Idempotent-Replayed") != "false" {
+			t.Fatalf("unexpected response %d %v", w.Code, w.Header())
+		}
+	}
+	if hashes[0] == hashes[1] {
+		t.Error("the idempotency hash ignores the version")
+	}
+	invalid := handlerFor(t, &fakeBackend{execute: func(context.Context, Call) (Reply, error) {
+		t.Error("an invalid retry reached the backend")
+		return Reply{}, nil
+	}})
+	for _, tc := range []struct{ id, body, key string }{
+		{id, `{"version":1}`, ""}, {id, `{}`, "retry"}, {id, `{"version":0}`, "retry"},
+		{id, `{"version":"1"}`, "retry"}, {id, `{"version":1,"force":true}`, "retry"}, {"invalid", `{"version":1}`, "retry"},
+	} {
+		checkProblem(t, post(invalid, tc.id, tc.body, tc.key), http.StatusBadRequest, "validation_failed")
 	}
 }

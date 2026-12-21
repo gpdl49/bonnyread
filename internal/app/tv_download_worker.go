@@ -265,6 +265,11 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.TVDownlo
 		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
+		if row.Phase != updated.Phase {
+			if err := notifyTVObservation(ctx, tx, updated, work.job.Args.Requester); err != nil {
+				return err
+			}
+		}
 	}
 	if action == "" {
 		return nil

@@ -19,12 +19,17 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
-func authorizeTVDownloadJob(ctx context.Context, catalog *ent.Client, id string) error {
-	row, err := catalog.TVDownload.Query().Where(tvdownload.IDEQ(id)).Select(tvdownload.FieldItemSlotID).WithItemSlot(func(slot *ent.ItemSlotQuery) {
+// authorizeTVDownloadJob requires the slot's grab permission. An import job can
+// also be read with the permission that retries it.
+func authorizeTVDownloadJob(ctx context.Context, catalog *ent.Client, args workArgs) error {
+	row, err := catalog.TVDownload.Query().Where(tvdownload.IDEQ(args.Target)).Select(tvdownload.FieldItemSlotID).WithItemSlot(func(slot *ent.ItemSlotQuery) {
 		slot.WithTitleSlot()
 	}).Only(ctx)
 	if err != nil {
 		return notFound(err, "Job not found")
+	}
+	if args.Action == tvImportAction && authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, row.Edges.ItemSlot) == nil {
+		return nil
 	}
 	return authorizeTVAcquisitionSlot(ctx, catalog, tvGrabPermission, row.Edges.ItemSlot)
 }
