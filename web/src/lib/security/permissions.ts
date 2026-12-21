@@ -82,6 +82,20 @@ export function canAccessTV(principal: Schema['Principal'] | undefined, permissi
     (kinds.length === 0 || kinds.includes('tv'))));
 }
 
+const tvAcquisitionRoles: Record<'library:execute:search' | 'library:execute:grab' | 'activity:read', readonly Role[]> = {
+  'library:execute:search': ['owner', 'admin', 'manager', 'member', 'service'],
+  'library:execute:grab': ['owner', 'admin', 'manager', 'service'],
+  'activity:read': ['owner', 'admin', 'manager', 'member', 'viewer', 'service']
+};
+
+export function canAccessTVAcquisition(principal: Schema['Principal'] | undefined, permission: keyof typeof tvAcquisitionRoles) {
+  // Search and grab are authorized against the episode slot's current root.
+  // Activity is scoped to the ungrouped TV target.
+  return Boolean(can(principal, permission) && principal?.assignments.some(({ role, kinds, libraryGroupIds }) =>
+    tvAcquisitionRoles[permission].includes(role) && (kinds.length === 0 || kinds.includes('tv')) &&
+    (permission !== 'activity:read' || libraryGroupIds.length === 0)));
+}
+
 const sourceLabels: Record<Schema['RoleAssignment']['source'], string> = {
   manual: 'Manual',
   oidc_group: 'From an OIDC group',

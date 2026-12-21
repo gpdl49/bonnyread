@@ -100,7 +100,7 @@ function catalogResponse(url: URL, refreshed: boolean) {
   if (url.searchParams.get('page') !== '0') return;
   if (url.pathname === `/v4/series/${harborSignal.id}/episodes/default`) {
     return { series: { id: harborSignal.id }, episodes: [
-      { id: 9301, seriesId: harborSignal.id, name: 'First Watch', seasonNumber: 1, number: refreshed ? 3 : 1, aired: '2024-07-15' },
+      { id: 9301, seriesId: harborSignal.id, name: 'First Watch', seasonNumber: 1, number: refreshed ? 3 : 1, aired: '2024-07-15', runtime: 42 },
       { id: 9302, seriesId: harborSignal.id, name: 'Change of Tide', seasonNumber: 1, number: 2, aired: '2024-11-04' },
       ...(refreshed ? [{ id: 9303, seriesId: harborSignal.id, name: 'Third Light', seasonNumber: 1, number: 1, aired: '2025-01-09' }] : [])
     ] };

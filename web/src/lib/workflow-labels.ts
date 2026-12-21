@@ -30,3 +30,14 @@ export const settingsSourceLabels: Record<Schema['SettingsSource'], string> = {
   radarr: 'Radarr',
   sonarr: 'Sonarr'
 };
+
+export const downloadPhases: Record<Schema['Download']['phase'], string> = {
+  submitting: 'Submitting',
+  submission_unknown: 'Submission unknown',
+  downloading: 'Downloading',
+  duplicate_held: 'Duplicate held',
+  import_blocked: 'Import blocked',
+  importing: 'Importing',
+  imported: 'Imported',
+  failed: 'Failed'
+};
