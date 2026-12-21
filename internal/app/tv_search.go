@@ -30,7 +30,7 @@ const (
 	tvNewznabCategory  = 5000
 )
 
-func authorizeTVSearchSlot(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot) error {
+func authorizeTVAcquisitionSlot(ctx context.Context, catalog *ent.Client, permission string, slot *ent.ItemSlot) error {
 	target := httpapi.Target{Kind: httpapi.KindTV}
 	if slot != nil {
 		groups, err := rootLibraryGroups(ctx, catalog, []string{slot.Edges.TitleSlot.RootFolderID})
@@ -39,7 +39,7 @@ func authorizeTVSearchSlot(ctx context.Context, catalog *ent.Client, slot *ent.I
 		}
 		target.LibraryGroups = groups
 	}
-	return authorizeTarget(ctx, tvSearchPermission, target)
+	return authorizeTarget(ctx, permission, target)
 }
 
 // Resolve and authorize the current placement before looking up an idempotent
@@ -64,7 +64,7 @@ func tvEpisodeSearchSlot(ctx context.Context, catalog *ent.Client, series, episo
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
 	}
-	if err := authorizeTVSearchSlot(ctx, catalog, slot); err != nil {
+	if err := authorizeTVAcquisitionSlot(ctx, catalog, tvSearchPermission, slot); err != nil {
 		return nil, err
 	}
 	if slot == nil {
@@ -111,12 +111,12 @@ func loadTVSearch(ctx context.Context, catalog *ent.Client, id string) (*ent.TVS
 	}).Only(ctx)
 }
 
-func authorizedTVSearch(ctx context.Context, catalog *ent.Client, id string) (*ent.TVSearch, error) {
+func authorizedTVSearch(ctx context.Context, catalog *ent.Client, permission, id string) (*ent.TVSearch, error) {
 	search, err := loadTVSearch(ctx, catalog, id)
 	if err != nil {
 		return nil, notFound(err, "Search not found.")
 	}
-	if err := authorizeTVSearchSlot(ctx, catalog, search.Edges.ItemSlot); err != nil {
+	if err := authorizeTVAcquisitionSlot(ctx, catalog, permission, search.Edges.ItemSlot); err != nil {
 		return nil, err
 	}
 	return search, nil
@@ -124,7 +124,7 @@ func authorizedTVSearch(ctx context.Context, catalog *ent.Client, id string) (*e
 
 func (app *App) tvSearchResults(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	catalog := app.store.Catalog
-	search, err := authorizedTVSearch(ctx, catalog, call.SearchID)
+	search, err := authorizedTVSearch(ctx, catalog, tvSearchPermission, call.SearchID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}

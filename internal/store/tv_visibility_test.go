@@ -27,6 +27,7 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv/wanted":                                            {"GET"},
 	"/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches":   {"POST"},
 	"/api/v1/tv/searches/{searchId}/results":                       {"GET"},
+	"/api/v1/tv/downloads":                                         {"GET"},
 }
 
 var tvCatalogOpenAPIFields = map[string]string{

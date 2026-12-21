@@ -92,11 +92,13 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.confirmLibraryAdoption(ctx, call.Adoption)
 	case "listDownloads":
 		return app.listDownloads(ctx, call)
+	case "listTVDownloads":
+		return app.listTVDownloads(ctx, call)
 	case "listSearchResults":
 		return app.searchResults(ctx, call)
 	case "listTVSearchResults":
 		return app.tvSearchResults(ctx, call)
-	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "grabRelease", "reindexLibrary":
+	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "grabRelease", "grabTVRelease", "reindexLibrary":
 		return app.mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
@@ -122,9 +124,17 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	}
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		var tvSlot *ent.ItemSlot
+		var tvSearch *ent.TVSearch
 		if call.Operation == "createTVEpisodeSearch" {
 			var err error
 			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
+			if err != nil {
+				return err
+			}
+		}
+		if call.Operation == "grabTVRelease" {
+			var err error
+			tvSearch, err = authorizedTVSearch(ctx, tx.Catalog, tvGrabPermission, call.SearchID)
 			if err != nil {
 				return err
 			}
@@ -156,6 +166,8 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			reply, err = app.createTVEpisodeSearch(ctx, tx, tvSlot)
 		case "grabRelease":
 			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
+		case "grabTVRelease":
+			reply, err = app.grabTVRelease(ctx, tx, tvSearch, call.ResultID)
 		case "reindexLibrary":
 			reply, err = app.reindex(ctx, tx)
 		}
@@ -427,6 +439,7 @@ const (
 var workDedupePolicies = map[string]dedupePolicy{
 	"search":       whilePendingOrRunning,
 	tvSearchAction: whilePendingOrRunning,
+	tvSubmitAction: whilePending,
 	"submit":       whilePending,
 	"observe":      whilePending,
 	"import":       whilePendingOrRunning,
@@ -538,6 +551,8 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 		kind = "search"
 	case tvSearchAction:
 		kind = "tv_search"
+	case tvSubmitAction:
+		kind = "tv_download"
 	case "reindex":
 		kind = "item"
 	}
@@ -561,9 +576,16 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		return httpapi.Reply{}, err
 	}
 	var args workArgs
-	if job.Kind == (workArgs{}).Kind() && json.Unmarshal(job.EncodedArgs, &args) == nil && args.Action == tvSearchAction {
-		if _, err := authorizedTVSearch(ctx, app.store.Catalog, args.Target); err != nil {
-			return httpapi.Reply{}, err
+	if job.Kind == (workArgs{}).Kind() && json.Unmarshal(job.EncodedArgs, &args) == nil {
+		switch args.Action {
+		case tvSearchAction:
+			if _, err := authorizedTVSearch(ctx, app.store.Catalog, tvSearchPermission, args.Target); err != nil {
+				return httpapi.Reply{}, err
+			}
+		case tvSubmitAction:
+			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args.Target); err != nil {
+				return httpapi.Reply{}, err
+			}
 		}
 	}
 	return response(200, jobBody(job))

@@ -5,5 +5,3 @@ info:
 actions:
   - target: "$.paths['/api/v1/tv/searches/{searchId}/results/{resultId}/grab']"
     remove: true
-  - target: "$.paths['/api/v1/tv/downloads']"
-    remove: true

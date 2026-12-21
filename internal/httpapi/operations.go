@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen/tvacquisition"
 )
 
 var _ gen.StrictServerInterface = (*server)(nil)
@@ -76,6 +77,15 @@ func (s *server) ListTVSearchResults(ctx context.Context, req gen.ListTVSearchRe
 		SearchID: req.SearchId.String(), IndexerID: deref(req.Params.IndexerId),
 		Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit),
 	}, http.StatusOK, false, false)
+}
+
+// GrabTVRelease uses the staged contract until the production overlay can expose it.
+func (s *server) GrabTVRelease(ctx context.Context, req tvacquisition.GrabTVReleaseRequestObject) (tvacquisition.GrabTVReleaseResponseObject, error) {
+	return s.execute(ctx, Call{SearchID: req.SearchId.String(), ResultID: req.ResultId, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, true)
+}
+
+func (s *server) ListTVDownloads(ctx context.Context, req gen.ListTVDownloadsRequestObject) (gen.ListTVDownloadsResponseObject, error) {
+	return s.execute(ctx, Call{Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit)}, http.StatusOK, false, false)
 }
 
 func (s *server) CreateSearch(ctx context.Context, req gen.CreateSearchRequestObject) (gen.CreateSearchResponseObject, error) {
@@ -174,6 +184,9 @@ func (r replyResponse) VisitCreateTVEpisodeSearchResponse(w http.ResponseWriter)
 func (r replyResponse) VisitListTVSearchResultsResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }
+func (r replyResponse) VisitGrabTVReleaseResponse(w http.ResponseWriter) error   { return r.write(w) }
+func (r replyResponse) VisitListTVDownloadsResponse(w http.ResponseWriter) error { return r.write(w) }
+
 func (r replyResponse) VisitSearchMovieMetadataResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }
