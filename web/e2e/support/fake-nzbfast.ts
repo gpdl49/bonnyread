@@ -10,12 +10,13 @@ import { join } from 'node:path';
 // each test controls when the import may start.
 
 export const category = 'bonnyread-movies';
+export const tvCategory = 'bonnyread-tv';
 
-type QueueRow = { id: string; marker: string };
+type QueueRow = { id: string; marker: string; category: string };
 type HistoryRow = QueueRow & { storage: string };
 
 export class FakeNZBFast {
-  readonly adds: QueueRow[] = [];
+  readonly adds: (QueueRow & { nzb: string })[] = [];
   private queue: QueueRow[] = [];
   private history: HistoryRow[] = [];
   private server?: Server;
@@ -23,7 +24,8 @@ export class FakeNZBFast {
   constructor(
     private readonly key: string,
     private readonly downloads: string,
-    private readonly media: string
+    private readonly media: string,
+    private readonly categories: readonly string[] = [category]
   ) {}
 
   get origin() {
@@ -54,12 +56,12 @@ export class FakeNZBFast {
   }
 
   /** Finish one queued download: place the payload and move the row to history. */
-  async complete(id = this.queue[0]?.id) {
+  async complete(id = this.queue[0]?.id, filename = 'Lantern Harbor (2024).mp4') {
     const row = this.queue.find((entry) => entry.id === id);
     if (!row) throw new Error('no queued NZBFast download to complete');
-    const storage = join(this.downloads, category, row.marker);
+    const storage = join(this.downloads, row.category, row.marker);
     await mkdir(storage, { recursive: true });
-    await copyFile(this.media, join(storage, 'Lantern Harbor (2024).mp4'));
+    await copyFile(this.media, join(storage, filename));
     this.queue = this.queue.filter((entry) => entry !== row);
     this.history.push({ ...row, storage });
   }
@@ -79,12 +81,20 @@ export class FakeNZBFast {
         return json(response, 200, { config: { nzbfast: this.settings() } });
       case 'addfile': {
         const marker = url.searchParams.get('nzbname') ?? '';
+        const requestedCategory = url.searchParams.get('cat') ?? '';
         if (request.method !== 'POST' || !marker || body.length === 0 ||
-            url.searchParams.get('cat') !== category) {
+            !this.categories.includes(requestedCategory)) {
           return json(response, 200, { status: false, nzo_ids: [] });
         }
-        const row = { id: `SABnzbd_nzo_${randomUUID().slice(0, 8)}`, marker };
-        this.adds.push(row);
+        const form = await new Response(new Uint8Array(body), {
+          headers: { 'Content-Type': request.headers['content-type'] ?? '' }
+        }).formData();
+        const nzb = form.get('nzbfile');
+        if (!nzb || typeof nzb === 'string' || !nzb.size) {
+          return json(response, 200, { status: false, nzo_ids: [] });
+        }
+        const row = { id: `SABnzbd_nzo_${randomUUID().slice(0, 8)}`, marker, category: requestedCategory };
+        this.adds.push({ ...row, nzb: await nzb.text() });
         this.queue.push(row);
         return json(response, 200, { status: true, nzo_ids: [row.id], held: [] });
       }
@@ -124,8 +134,8 @@ export class FakeNZBFast {
     return {
       ...disabled,
       out_dir: this.downloads,
-      categories: category,
-      cat_meta: { [category]: { dir: category, nzb_name: false } },
+      categories: this.categories.join(','),
+      cat_meta: Object.fromEntries(this.categories.map((dir) => [dir, { dir, nzb_name: false }])),
       smart_folders: [], library_cats: [], move_completed: '', move_completed_cats: '',
       write_through_cats: '', pre_queue_script: '', script: '', dupe_action: 'pause',
       dupe_scope: 'exact', history_keep_count: 0, history_keep_secs: 0

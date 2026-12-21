@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FakeArr } from './fake-arr';
-import { FakeNZBFast } from './fake-nzbfast';
+import { category, FakeNZBFast, tvCategory } from './fake-nzbfast';
 import { FakeTMDb } from './fake-tmdb';
 import { FakeTVDB } from './fake-tvdb';
 
@@ -122,7 +122,8 @@ export class Stack {
       return path;
     };
 
-    this.nzbfast = new FakeNZBFast(this.secrets.nzbfast, this.dirs.downloads, fixtureMedia);
+    this.nzbfast = new FakeNZBFast(this.secrets.nzbfast, this.dirs.downloads, fixtureMedia,
+      tvMonitoring ? [category, tvCategory] : [category]);
     this.radarr = new FakeArr(join(previewFixtures, 'radarr-hostile.json'), this.secrets.radarr);
     this.sonarr = new FakeArr(join(previewFixtures, 'sonarr.json'), this.secrets.sonarr, {
       REDACTED: this.secrets.sonarrIndexer
