@@ -61,6 +61,69 @@ func TestSearchAndFind(t *testing.T) {
 	}
 }
 
+func TestSearchTV(t *testing.T) {
+	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if r.URL.Path != "/3/search/tv" || len(q) != 2 || q.Get("query") != "Lanterns & Tides" || q.Get("page") != "2" {
+			t.Errorf("unexpected TV search request: %s", r.URL)
+		}
+		_, _ = fmt.Fprint(w, `{"page":2,"total_pages":3,"total_results":43,"results":[
+			{"id":43,"name":"Lanterns & Tides","first_air_date":"2040-05-01"},
+			{"id":44,"name":"Lanterns & Tides: Unaired","first_air_date":""},
+			{"id":45,"name":"Lanterns & Tides: Undated"}]}`)
+	})
+	page, err := client.SearchTV(t.Context(), "  Lanterns & Tides ", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Number != 2 || page.TotalPages != 3 || page.TotalResults != 43 || len(page.Results) != 3 {
+		t.Fatalf("unexpected TV search page: %+v", page)
+	}
+	if want := (TVSummary{ID: 43, Name: "Lanterns & Tides", FirstAirDate: "2040-05-01"}); page.Results[0] != want {
+		t.Fatalf("first result = %+v, want %+v", page.Results[0], want)
+	}
+	for i, want := range []int{2040, 0, 0} {
+		if got := page.Results[i].Year(); got != want {
+			t.Errorf("result %d Year() = %d, want %d", i, got, want)
+		}
+	}
+	if got := (TVSummary{FirstAirDate: "2040"}).Year(); got != 0 {
+		t.Errorf("invalid date Year() = %d, want 0", got)
+	}
+}
+
+func TestSearchTVRejectsInvalidInput(t *testing.T) {
+	client := testClient(t, func(http.ResponseWriter, *http.Request) {
+		t.Error("invalid TV search must not send a request")
+	})
+	for _, test := range []struct {
+		title string
+		page  int
+	}{
+		{title: "", page: 1},
+		{title: " \t", page: 1},
+		{title: "Lanterns & Tides", page: 0},
+		{title: "Lanterns & Tides", page: maxPage + 1},
+	} {
+		if _, err := client.SearchTV(t.Context(), test.title, test.page); err == nil {
+			t.Errorf("SearchTV(%q, %d) succeeded, want error", test.title, test.page)
+		}
+	}
+}
+
+func TestSearchTVRejectsInvalidResponse(t *testing.T) {
+	for _, body := range []string{
+		`{"page":2,"total_pages":3,"results":[{"id":43}]}`,
+		`{"page":1,"total_pages":-1,"results":[{"id":43}]}`,
+	} {
+		client := testClient(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, body) })
+		page, err := client.SearchTV(t.Context(), "Lanterns & Tides", 1)
+		if err == nil || len(page.Results) != 0 {
+			t.Errorf("SearchTV with response %s: want error without partial results", body)
+		}
+	}
+}
+
 func TestFetchMovieAndRevalidate(t *testing.T) {
 	const lastModified = "Wed, 02 May 2040 00:00:00 GMT"
 	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {

@@ -520,6 +520,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List TV series in the catalog */
+        get: operations["listTVSeries"];
+        put?: never;
+        /**
+         * Add a TV series to the catalog
+         * @description A TMDb ID is resolved to the canonical TVDB ID. A TVDB ID can be supplied directly when the operator selects a series. Repeating an unchanged snapshot returns the existing series.
+         */
+        post: operations["addTVSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/searches": {
         parameters: {
             query?: never;
@@ -1074,6 +1095,26 @@ export interface paths {
          * @description Returns the first page of matches, in TMDb rank order.
          */
         get: operations["searchMovieMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metadata/tv/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look up TV series by title in TMDb
+         * @description Returns the first page of matches, in TMDb rank order.
+         */
+        get: operations["searchTVMetadata"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2205,7 +2246,7 @@ export interface components {
          * @description A media kind of an assignment scope (IAM-065). Adult content is opted into with `adult`, not listed here (IAM-066).
          * @enum {string}
          */
-        ScopeKind: "movie" | "music" | "book" | "comic";
+        ScopeKind: "movie" | "tv" | "music" | "book" | "comic";
         RoleAssignmentInput: {
             role: components["schemas"]["Role"];
             /** @description Media kinds in scope. Empty or absent means every kind except adult. */
@@ -2360,6 +2401,20 @@ export interface components {
         };
         MonitorMovie: {
             metadataId: string;
+        };
+        AddTVSeries: {
+            metadataId: string;
+        };
+        TVSeries: {
+            id: string;
+            /** @description The canonical TVDB series ID. */
+            metadataId: string;
+            title: string;
+            year?: number;
+        };
+        TVSeriesList: {
+            items: components["schemas"]["TVSeries"][];
+            nextCursor: string | null;
         };
         ItemTarget: {
             itemId: string;
@@ -2633,7 +2688,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -2643,6 +2698,8 @@ export interface components {
             issues?: components["schemas"]["NamingIssue"][];
             /** @description Per-field mapping outcome; present with `naming_fields_manual`. */
             fields?: components["schemas"]["NamingFieldOutcome"][];
+            /** @description TVDB series choices, when available with `metadata_selection_required`. */
+            candidates?: components["schemas"]["TVMetadataCandidate"][];
         };
         OutboundIndexerAssignment: {
             version: number;
@@ -3314,6 +3371,14 @@ export interface components {
             results: components["schemas"]["MovieMetadataResult"][];
         };
         MovieMetadataResult: {
+            metadataId: string;
+            title: string;
+            year?: number;
+        };
+        TVMetadataResults: {
+            results: components["schemas"]["TVMetadataCandidate"][];
+        };
+        TVMetadataCandidate: {
             metadataId: string;
             title: string;
             year?: number;
@@ -4551,6 +4616,64 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listTVSeries: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of catalog TV series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSeriesList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addTVSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddTVSeries"];
+            };
+        };
+        responses: {
+            /** @description The added or existing catalog series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSeries"];
+                };
+            };
+            /** @description The provider mapping needs a manual choice or the series conflicts with a saved snapshot. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     createSearch: {
         parameters: {
             query?: never;
@@ -5651,6 +5774,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MovieMetadataResults"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    searchTVMetadata: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching TMDb series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVMetadataResults"];
                 };
             };
             default: components["responses"]["Problem"];

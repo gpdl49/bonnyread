@@ -11,8 +11,20 @@ type MovieSummary struct {
 }
 
 // Year returns the primary release year, or zero when the date is missing or invalid.
-func (m MovieSummary) Year() int {
-	date, err := time.Parse(time.DateOnly, m.ReleaseDate)
+func (m MovieSummary) Year() int { return dateYear(m.ReleaseDate) }
+
+// TVSummary identifies a series in title search results.
+type TVSummary struct {
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	FirstAirDate string `json:"first_air_date"`
+}
+
+// Year returns the first air year, or zero when the date is missing or invalid.
+func (t TVSummary) Year() int { return dateYear(t.FirstAirDate) }
+
+func dateYear(value string) int {
+	date, err := time.Parse(time.DateOnly, value)
 	if err != nil {
 		return 0
 	}

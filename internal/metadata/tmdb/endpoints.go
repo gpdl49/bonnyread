@@ -61,6 +61,15 @@ func (c *Client) SearchMovies(ctx context.Context, title string, year, page int)
 	return getPage[MovieSummary](ctx, c, "/search/movie", query, page)
 }
 
+// SearchTV returns one page of a series title search.
+func (c *Client) SearchTV(ctx context.Context, title string, page int) (Page[TVSummary], error) {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return Page[TVSummary]{}, errors.New("invalid TMDb TV search")
+	}
+	return getPage[TVSummary](ctx, c, "/search/tv", url.Values{"query": {title}}, page)
+}
+
 type ExternalSource string
 
 const (
