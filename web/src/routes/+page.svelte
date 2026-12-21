@@ -29,6 +29,7 @@
   import {
     adoptionMatchLabels,
     adoptionMatchTone,
+    downloadPhases,
     extraKindLabels,
     settingsSourceLabels,
     settingsStatusLabels
@@ -61,17 +62,6 @@
   const adoptionIssues = $derived(dashboard.adoptionScan?.issues ?? []);
   const settingsPreview = $derived(dashboard.settingsPreview);
   const movieSlots = ['480p', '720p', '1080p', '2160p'];
-
-  const phases: Record<Schema['Download']['phase'], string> = {
-    submitting: 'Submitting',
-    submission_unknown: 'Submission unknown',
-    downloading: 'Downloading',
-    duplicate_held: 'Duplicate held',
-    import_blocked: 'Import blocked',
-    importing: 'Importing',
-    imported: 'Imported',
-    failed: 'Failed'
-  };
 
   // The API reports a grab as a `submit` job (internal/app/commands.go).
   const jobNames: Record<string, string> = {
@@ -375,7 +365,7 @@
                     <div class="record-top">
                       <span class="pill" data-tone={download.phase === 'imported' ? 'good' :
                         ['failed', 'import_blocked', 'duplicate_held', 'submission_unknown'].includes(download.phase) ? 'warn' : 'neutral'}>
-                        {phases[download.phase]}
+                        {downloadPhases[download.phase]}
                       </span>
                       <span class="subtle">Revision {download.version}</span>
                     </div>

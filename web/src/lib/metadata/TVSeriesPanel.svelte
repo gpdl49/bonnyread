@@ -2,7 +2,10 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { APIError, createAPI, describe, read, type Schema } from '$lib/api';
-  import { canAccessTV } from '$lib/security/permissions';
+  import { canAccessTV, canAccessTVAcquisition } from '$lib/security/permissions';
+  import TVDownloads from './TVDownloads.svelte';
+  import TVEpisodeSearch from './TVEpisodeSearch.svelte';
+  import { episodeCode } from './tv-acquisition';
 
   let { principal, unauthenticated, loadPrincipal }: {
     principal: Schema['Principal'] | undefined;
@@ -37,10 +40,35 @@
   let wantedCursor = $state<string | null>(null);
   let wantedLoaded = $state(false);
   let wantedError = $state('');
+  let selectedEpisode = $state<{ id: string; label: string }>();
+  let queuedDownload = $state('');
 
   const canRead = $derived(canAccessTV(principal, 'library:read'));
   const canAdd = $derived(canAccessTV(principal, 'library:create'));
   const canUpdate = $derived(canAccessTV(principal, 'library:update'));
+  const canSearch = $derived(canAccessTVAcquisition(principal, 'library:execute:search'));
+  const canGrab = $derived(canAccessTVAcquisition(principal, 'library:execute:grab'));
+  const canReadDownloads = $derived(canAccessTVAcquisition(principal, 'activity:read'));
+
+  $effect(() => {
+    if (!canRead || !canSearch) selectedEpisode = undefined;
+    if (!canRead || !canReadDownloads) queuedDownload = '';
+  });
+
+  function coverage(episode: Episode) {
+    if (!('coverage' in episode)) return '';
+    if (episode.coverage === 'none') return 'No coverage';
+    if (episode.coverage === 'partial') return 'Partial coverage';
+    if (episode.coverage === 'complete') return 'Complete coverage';
+    return '';
+  }
+
+  function selectEpisode(series: Series, season: number, episode: Episode) {
+    selectedEpisode = {
+      id: episode.id,
+      label: `${series.title} · ${episodeCode(season, episode.number)} · ${episode.title}`
+    };
+  }
 
   function failure(cause: unknown) {
     if (requests.signal.aborted) return '';
@@ -140,6 +168,8 @@
     if (busy || !canRead) return;
     busy = 'details';
     opened = item;
+    selectedEpisode = undefined;
+    queuedDownload = '';
     details = undefined;
     detailError = '';
     detailNotice = '';
@@ -167,6 +197,7 @@
       }));
       const item = details.series;
       opened = item;
+      selectedEpisode = undefined;
       series = series.map((prior) => prior.id === item.id ? item : prior);
       detailNotice = 'Series metadata refreshed.';
     } catch (cause) {
@@ -192,6 +223,7 @@
         ...season,
         episodes: season.episodes.map((prior) => prior.id === updated.id ? updated : prior)
       }));
+      if (selectedEpisode?.id === updated.id && !updated.wanted) selectedEpisode = undefined;
       detailNotice = updated.monitored ? `Monitoring ${updated.title}.` : `Stopped monitoring ${updated.title}.`;
     } catch (cause) {
       detailError = failure(cause);
@@ -357,12 +389,20 @@
                         Episode {episode.number}
                         {#if episode.airDate} · <time datetime={episode.airDate}>{episode.airDate}</time>{/if}
                       </p>
+                      {#if coverage(episode)}<p class="detail">{coverage(episode)}</p>{/if}
                     </div>
-                    {#if canUpdate && (details.monitoringConfigured || episode.monitored)}
-                      <button type="button" class="button secondary" disabled={busy !== ''}
-                        aria-label={`${episode.monitored ? 'Unmonitor' : 'Monitor'} ${episode.title}`}
-                        onclick={() => setMonitoring(episode)}>{episode.monitored ? 'Unmonitor' : 'Monitor'}</button>
-                    {/if}
+                    <div class="episode-actions">
+                      {#if canSearch && details.monitoringConfigured && episode.wanted && season.number > 0 && episode.number > 0}
+                        <button type="button" class="button secondary" disabled={busy !== '' || selectedEpisode?.id === episode.id}
+                          aria-label={`Search releases for ${episodeCode(season.number, episode.number)} ${episode.title}`}
+                          onclick={() => details && selectEpisode(details.series, season.number, episode)}>Search releases</button>
+                      {/if}
+                      {#if canUpdate && (details.monitoringConfigured || episode.monitored)}
+                        <button type="button" class="button secondary" disabled={busy !== ''}
+                          aria-label={`${episode.monitored ? 'Unmonitor' : 'Monitor'} ${episode.title}`}
+                          onclick={() => setMonitoring(episode)}>{episode.monitored ? 'Unmonitor' : 'Monitor'}</button>
+                      {/if}
+                    </div>
                   </li>
                 {/each}
               </ul>
@@ -371,8 +411,19 @@
         {:else}
           <p class="empty">No seasons in this series.</p>
         {/each}
+        {#if canSearch && selectedEpisode}
+          {#key selectedEpisode.id}
+            <TVEpisodeSearch seriesId={details.series.id} episodeId={selectedEpisode.id} label={selectedEpisode.label}
+              {canGrab} {unauthenticated} onQueued={(id) => { queuedDownload = id; }} />
+          {/key}
+        {/if}
       {/if}
     </section>
+    {#if details && canReadDownloads}
+      {#key details.series.id}
+        <TVDownloads {details} queuedId={queuedDownload} {unauthenticated} />
+      {/key}
+    {/if}
   {/if}
 
   <section class="panel lower-panel" aria-labelledby="tv-wanted-title">
@@ -413,5 +464,6 @@
 <style>
   .manual { border-top: 1px solid var(--line); padding-top: 14px; }
   .lower-panel { margin-top: 20px; }
+  .episode-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .season-title { padding: 12px 18px; border-top: 1px solid var(--line); font-size: .94rem; }
 </style>
