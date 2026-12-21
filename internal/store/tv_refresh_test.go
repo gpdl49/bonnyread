@@ -94,7 +94,8 @@ func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
 		input.Seasons[1].Episodes[0].Title = "Lamp One"
 		input.Seasons[1].Episodes[0].AbsoluteNumber = nil
 		input.Seasons[1].Episodes[1].AirDate = nil
-		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, TVCatalogEpisode{TVDBID: 932, Title: "Third Lamp", Number: 3})
+		runtimeMin := 39
+		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, TVCatalogEpisode{TVDBID: 932, Title: "Third Lamp", Number: 3, RuntimeMin: &runtimeMin})
 		input.Seasons = append(input.Seasons, TVCatalogSeason{TVDBID: 913, Number: 3, Episodes: []TVCatalogEpisode{{TVDBID: 950, Number: 1}}})
 
 		series := mustRefresh(t, db, input)
@@ -118,6 +119,9 @@ func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
 			t.Errorf("unplaced special = %v", got)
 		}
 		checkTVPlace(t, db, 932, fog, 3)
+		if runtime := tvEpisode(t, db, 932).Edges.Item.RuntimeMin; !equalPtr(runtime, &runtimeMin) {
+			t.Error("episode added during refresh is missing its 39-minute runtime")
+		}
 		checkTVPlace(t, db, 950, tvSeasonRow(t, db, "913"), 1)
 		// Ingestion compares every field, so it confirms the whole result.
 		mustIngest(t, db, input, false)

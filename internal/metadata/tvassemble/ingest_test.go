@@ -44,10 +44,15 @@ func TestIngestAssembledSnapshot(t *testing.T) {
 		at == nil || at.UTC().Format(time.RFC3339) != "2024-11-05T04:30:00Z" {
 		t.Errorf("episode 502: air date %v, release %v", episode.AirDate, at)
 	}
+	if runtime := episode.Edges.Item.RuntimeMin; runtime == nil || *runtime != 42 {
+		t.Errorf("episode 502 item = %v, want runtime of 42 minutes", episode.Edges.Item)
+	}
 	special, err := db.TVEpisodeByTVDBID(ctx, 511)
 	if err != nil || special.AiredBeforeSeason == nil || *special.AiredBeforeSeason != 1 ||
 		special.AiredBeforeEpisode == nil || *special.AiredBeforeEpisode != 2 || special.AiredAfterSeason != nil {
 		t.Errorf("special placement = %v (%v)", special, err)
+	} else if special.Edges.Item.RuntimeMin != nil {
+		t.Errorf("episode 511 runtime = %d, want unknown", *special.Edges.Item.RuntimeMin)
 	}
 
 	// Assemble again, as a repeated job would.
