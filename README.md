@@ -183,6 +183,12 @@ With a working TMDb credential, search for a movie by title on the dashboard
 and choose **Monitor**. This uses the existing single monitored-movie
 slot. The fixture movie can also fill that slot during local qualification.
 
+Open **TV** on the dashboard to add a series to the catalog. Search by title
+with a TMDb credential, or enter a TVDB series ID directly. A TVDB credential
+is required to load the seasons and episodes. When a TMDb result has multiple
+TVDB matches, select the correct series before adding it. Adding a series
+catalogs its episodes without scheduling downloads.
+
 Admins can test the key in use with the **Test** button under **Metadata
 sources** (`POST /api/v1/metadata/credentials/{source}/test`). TheTVDB gets
 a fresh `/login` with the resolved key and PIN. The result is `ok`,

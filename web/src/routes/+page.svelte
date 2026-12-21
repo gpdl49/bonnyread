@@ -5,6 +5,7 @@
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
   import DownloadClient from '$lib/downloads/DownloadClient.svelte';
   import MetadataCredentials from '$lib/metadata/MetadataCredentials.svelte';
+  import TVSeriesPanel from '$lib/metadata/TVSeriesPanel.svelte';
   import TorrentState from '$lib/downloads/TorrentState.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
@@ -22,7 +23,7 @@
   import TotpSignIn from '$lib/security/TotpSignIn.svelte';
   import UsersPanel from '$lib/security/UsersPanel.svelte';
   import IdentitySettings from '$lib/security/IdentitySettings.svelte';
-  import { can, isOwner } from '$lib/security/permissions';
+  import { can, canAccessTV, isOwner } from '$lib/security/permissions';
   import { Security, SignIn } from '$lib/security/security.svelte';
   import type { Schema } from '$lib/api';
   import {
@@ -43,7 +44,7 @@
   });
   let hash = $state('');
   const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' :
-    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : 'dashboard');
+    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : 'dashboard');
   let heading = $state<HTMLHeadingElement>();
   let username = $state('');
   let password = $state('');
@@ -105,8 +106,7 @@
     hash = location.hash;
     if (before === view) return;
     await tick();
-    const target = hash && !hash.startsWith('#naming') && !hash.startsWith('#profiles')
-      ? document.getElementById(hash.slice(1)) : undefined;
+    const target = hash && view === 'dashboard' ? document.getElementById(hash.slice(1)) : undefined;
     if (target) target.scrollIntoView();
     else heading?.focus();
   }
@@ -128,8 +128,8 @@
 </script>
 
 <svelte:head>
-  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : 'Movie operations'}</title>
-  <meta name="description" content="Bonnyread movie workflow dashboard" />
+  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : 'Movie operations'}</title>
+  <meta name="description" content="Bonnyread movie and TV library dashboard" />
 </svelte:head>
 
 {#snippet brand()}
@@ -145,6 +145,9 @@
       <nav aria-label="Dashboard sections">
         <a href="#health">Health</a>
         <a href="#movie">Movie</a>
+        {#if view === 'tv' || canAccessTV(security.principal, 'library:read')}
+          <a href="#tv" aria-current={view === 'tv' ? 'page' : undefined}>TV</a>
+        {/if}
         <a href="#releases">Releases</a>
         <a href="#activity">Activity</a>
         <a href="#adoption">Adoption</a>
@@ -182,6 +185,9 @@
           {:else if view === 'profiles'}
             <h1 bind:this={heading} tabindex="-1">Profiles</h1>
             <p>How releases are scored, ranked and accepted for each movie slot</p>
+          {:else if view === 'tv'}
+            <h1 bind:this={heading} tabindex="-1">TV library</h1>
+            <p>Series, seasons, and episodes</p>
           {:else}
             <h1 bind:this={heading} tabindex="-1">Movie operations</h1>
             <p>Movie acquisition and library adoption</p>
@@ -193,12 +199,14 @@
             {dashboard.streamState === 'live' ? 'Live updates' :
               dashboard.streamState === 'polling' ? 'Polling' : 'Connecting'}
           </span>
-          <button class="button secondary" disabled={dashboard.refreshing} onclick={() => {
-            void dashboard.refresh();
-            if (view === 'naming') void dashboard.naming.refresh();
-          }}>
-            {dashboard.refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          {#if view !== 'tv'}
+            <button class="button secondary" disabled={dashboard.refreshing} onclick={() => {
+              void dashboard.refresh();
+              if (view === 'naming') void dashboard.naming.refresh();
+            }}>
+              {dashboard.refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+          {/if}
           <button class="button secondary" disabled={busy} onclick={() => dashboard.logout()}>
             {dashboard.busy === 'logout' ? 'Signing out…' : 'Sign out'}
           </button>
@@ -221,6 +229,9 @@
         <NamingPage naming={dashboard.naming} />
       {:else if view === 'profiles'}
         <ProfilesPage principal={security.principal} unauthenticated={() => void dashboard.refresh()}
+          loadPrincipal={() => security.load(false)} />
+      {:else if view === 'tv'}
+        <TVSeriesPanel principal={security.principal} unauthenticated={() => void dashboard.refresh()}
           loadPrincipal={() => security.load(false)} />
       {:else}
       <HealthPanel panel={dashboard.health} />

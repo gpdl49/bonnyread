@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
+	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -59,6 +60,14 @@ func (app *App) setupMetadata(config Config) error {
 		return err
 	}
 	app.tvdb = client
+	structure, err := tvassemble.NewTVDB(client)
+	if err != nil {
+		return err
+	}
+	app.tvAssembler, err = tvassemble.New(structure)
+	if err != nil {
+		return err
+	}
 	movies, err := tmdb.New(tmdb.Config{Origin: config.TMDbOrigin, Credentials: tmdbCredentials(resolver)})
 	if err != nil {
 		return err

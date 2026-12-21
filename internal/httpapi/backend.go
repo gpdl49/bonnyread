@@ -57,6 +57,8 @@ type Problem struct {
 	// Issues and Fields carry the naming extensions of the problem schema.
 	Issues []gen.NamingIssue
 	Fields []gen.NamingFieldOutcome
+	// Candidates lists TVDB series for a manual selection.
+	Candidates []gen.TVMetadataCandidate
 	// Errors lists field-level problems, such as each template_invalid error.
 	Errors []FieldError
 }

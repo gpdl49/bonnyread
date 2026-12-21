@@ -348,5 +348,8 @@ func writeProblem(w http.ResponseWriter, ctx context.Context, problem Problem, f
 	if len(problem.Fields) > 0 {
 		body.Fields = &problem.Fields
 	}
+	if len(problem.Candidates) > 0 {
+		body.Candidates = &problem.Candidates
+	}
 	_ = json.NewEncoder(w).Encode(body)
 }

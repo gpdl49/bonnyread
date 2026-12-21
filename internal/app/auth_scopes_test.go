@@ -377,7 +377,7 @@ func TestRoleAssignmentRulesAuditAndPrincipalVersion(t *testing.T) {
 
 	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", fmt.Sprintf(`{"role":"member","kinds":["movie"],"libraryGroupIds":[%q,%q]}`, f.groups["A"], f.groups["B"]), f.owner), 409, "conflict")
 	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", `{"role":"viewer","libraryGroupIds":["`+uuid.NewString()+`"]}`, f.owner), 422, "validation_failed")
-	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", `{"role":"viewer","kinds":["tv"]}`, f.owner), 400, "validation_failed")
+	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", `{"role":"viewer","kinds":["adult"]}`, f.owner), 400, "validation_failed")
 	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", `{"role":"service"}`, f.owner), 422, "validation_failed")
 	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", fmt.Sprintf(`{"role":"owner","libraryGroupIds":[%q]}`, f.groups["A"]), f.owner), 422, "validation_failed")
 	f.expect(f.call("DELETE", "/api/v1/users/"+userID+"/role-assignments/999", "", f.owner), 404, "not_found")

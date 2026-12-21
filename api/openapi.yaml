@@ -612,6 +612,53 @@ paths:
                 $ref: '#/components/schemas/Item'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/series:
+    get:
+      operationId: listTVSeries
+      summary: List TV series in the catalog
+      x-permission: library:read
+      x-scope:
+        kind: tv
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of catalog TV series.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVSeriesList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: addTVSeries
+      summary: Add a TV series to the catalog
+      description: A TMDb ID is resolved to the canonical TVDB ID. A TVDB ID can be supplied directly when the operator selects a series. Repeating an unchanged snapshot returns the existing series.
+      x-permission: library:create
+      x-scope:
+        kind: tv
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddTVSeries'
+      responses:
+        '200':
+          description: The added or existing catalog series.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVSeries'
+        '409':
+          description: The provider mapping needs a manual choice or the series conflicts with a saved snapshot.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/searches:
     post:
       operationId: createSearch
@@ -1567,6 +1614,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MovieMetadataResults'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/metadata/tv/search:
+    get:
+      operationId: searchTVMetadata
+      summary: Look up TV series by title in TMDb
+      description: Returns the first page of matches, in TMDb rank order.
+      x-permission: library:read
+      x-scope:
+        kind: tv
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: Matching TMDb series.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVMetadataResults'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/metadata/credentials:
@@ -3668,11 +3740,13 @@ components:
       type: string
       enum:
         - movie
+        - tv
         - music
         - book
         - comic
       x-enum-varnames:
         - ScopeKindMovie
+        - ScopeKindTV
         - ScopeKindMusic
         - ScopeKindBook
         - ScopeKindComic
@@ -4095,6 +4169,49 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+    AddTVSeries:
+      type: object
+      additionalProperties: false
+      required:
+        - metadataId
+      properties:
+        metadataId:
+          type: string
+          pattern: ^(tmdb|tvdb):[1-9][0-9]*$
+          maxLength: 24
+    TVSeries:
+      type: object
+      required:
+        - id
+        - metadataId
+        - title
+      properties:
+        id:
+          type: string
+        metadataId:
+          type: string
+          pattern: ^tvdb:[1-9][0-9]*$
+          description: The canonical TVDB series ID.
+        title:
+          type: string
+        year:
+          type: integer
+          minimum: 1
+          maximum: 9999
+    TVSeriesList:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVSeries'
+        nextCursor:
+          type:
+            - string
+            - 'null'
     ItemTarget:
       type: object
       additionalProperties: false
@@ -4758,6 +4875,7 @@ components:
             - protocol_unsupported
             - search_expired
             - upstream_auth_failed
+            - metadata_selection_required
             - unsupported_version
             - source_unavailable
             - stale_candidate
@@ -4808,6 +4926,11 @@ components:
           description: Per-field mapping outcome; present with `naming_fields_manual`.
           items:
             $ref: '#/components/schemas/NamingFieldOutcome'
+        candidates:
+          type: array
+          description: TVDB series choices, when available with `metadata_selection_required`.
+          items:
+            $ref: '#/components/schemas/TVMetadataCandidate'
     OutboundIndexerAssignment:
       type: object
       additionalProperties: false
@@ -6636,6 +6759,30 @@ components:
         metadataId:
           type: string
           pattern: ^tmdb:[1-9][0-9]*$
+        title:
+          type: string
+        year:
+          type: integer
+          minimum: 1
+          maximum: 9999
+    TVMetadataResults:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVMetadataCandidate'
+    TVMetadataCandidate:
+      type: object
+      required:
+        - metadataId
+        - title
+      properties:
+        metadataId:
+          type: string
+          pattern: ^(tmdb|tvdb):[1-9][0-9]*$
         title:
           type: string
         year:

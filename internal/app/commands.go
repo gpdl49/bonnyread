@@ -68,6 +68,12 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.listItems(ctx, call)
 	case "searchMovieMetadata":
 		return app.searchMovieMetadata(ctx, call.MetadataQuery)
+	case "searchTVMetadata":
+		return app.searchTVMetadata(ctx, call.MetadataQuery)
+	case "listTVSeries":
+		return app.listTVSeries(ctx, call)
+	case "addTVSeries":
+		return app.addTVSeries(ctx, call.MetadataID)
 	case "getJob":
 		return app.getJob(ctx, call)
 	case "previewSettings":
