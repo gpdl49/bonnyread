@@ -60,7 +60,7 @@ func ReadMarker(root *os.Root) (uuid.UUID, error) {
 		return uuid.Nil, ErrRootMarkerMissing
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("%w: %v", ErrRootMarkerMismatch, err)
+		return uuid.Nil, fmt.Errorf("%w: %w", ErrRootMarkerMismatch, err)
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, 38))

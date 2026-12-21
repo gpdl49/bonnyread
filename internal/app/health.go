@@ -63,6 +63,8 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		indexerHealthCheck{app: app},
 		libraryScanCheck{app: app},
 		metadataSourceCheck{app: app},
+		tvRootCheck{app: app},
+		tvClientCheck{app: app},
 	}
 	if app.notifications != nil {
 		checks = append(checks, notify.ScriptCheck{Service: app.notifications})
