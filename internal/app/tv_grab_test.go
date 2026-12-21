@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
@@ -214,7 +215,15 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	// replay must remain in the same transaction.
 	publish := app.store.OnPublish
 	publishErr := errors.New("synthetic queue event failure")
-	app.store.OnPublish = func(context.Context, *store.Tx, *ent.Event) error { return publishErr }
+	app.store.OnPublish = func(ctx context.Context, tx *store.Tx, event *ent.Event) error {
+		if err := publish(ctx, tx, event); err != nil {
+			return err
+		}
+		if event.Type == contract.Grabbed {
+			return publishErr
+		}
+		return nil
+	}
 	_, err = grab(operator, searchID, valid.ID, "same-request")
 	app.store.OnPublish = publish
 	if !errors.Is(err, publishErr) {
@@ -223,6 +232,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	if count, err := catalog.TVDownload.Query().Count(ctx); err != nil || count != 0 {
 		t.Fatalf("failed handoff left %d download claims: %v", count, err)
 	}
+	wantTVNotifications(t, app, "")
 	type outcome struct {
 		reply httpapi.Reply
 		err   error
@@ -285,6 +295,26 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	row, err := catalog.TVDownload.Get(ctx, args.Target)
 	if err != nil || row.ReleaseID != valid.ID || row.IndexerID != indexerID || row.NzbURL != valid.NZBURL || row.Phase != tvdownload.PhaseSubmitting {
 		t.Fatalf("download claim does not match the selected release: %v", err)
+	}
+	routes := wantTVNotifications(t, app, row.NzbURL, contract.Grabbed)
+	grabbed := routes[contract.Grabbed]
+	if grabbed.Event.Subject != (contract.Subject{Kind: "tv", ID: episodes[0].Id, Slot: tvMonitoringSlotID}) ||
+		grabbed.Event.Actor != (contract.Actor{Type: "user", ID: operator.UserID}) || grabbed.Source.OwnerID != operator.UserID {
+		t.Fatalf("incorrect grab identity: %+v %+v", grabbed.Event.Subject, grabbed.Event.Actor)
+	}
+	kind, _ := contract.Lookup(contract.Grabbed)
+	for _, tc := range []struct {
+		user string
+		want bool
+	}{
+		{operator.UserID, true},
+		{principal(wrongGroup).UserID, false},
+		{principal(wrongKind).UserID, false},
+	} {
+		got, err := notificationAudience(ctx, catalog, tc.user, kind, grabbed.Source)
+		if err != nil || got != tc.want {
+			t.Errorf("notification audience = %t, %v, want %t", got, err, tc.want)
+		}
 	}
 
 	const source = "downloader/private-source.mkv"

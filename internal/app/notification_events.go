@@ -54,6 +54,9 @@ func notificationAudience(ctx context.Context, catalog *ent.Client, owner string
 	if kind.Admin {
 		return principal.Can(kind.Permission) && principal.Can("notification:manage"), nil
 	}
+	if source.Subject.Kind == httpapi.KindTV {
+		return tvNotificationAudience(ctx, catalog, principal, kind, source)
+	}
 	if source.Subject.Kind != "movie" {
 		return false, nil
 	}

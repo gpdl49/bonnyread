@@ -1,0 +1,100 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"strconv"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+)
+
+func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal httpapi.Principal, kind contract.EventType, source contract.Source) (bool, error) {
+	id, err := tvCatalogID(source.Subject.ID)
+	if err != nil || source.Subject.Slot != tvMonitoringSlotID {
+		return false, nil
+	}
+	slot, err := catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(id), itemslot.SlotDefinitionIDEQ(source.Subject.Slot)).
+		WithTitleSlot().Only(ctx)
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	target, err := tvAcquisitionTarget(ctx, catalog, slot)
+	if err != nil {
+		return false, err
+	}
+	target.OwnerID = source.OwnerID
+	// TV activity is scoped by media kind. Notifications expose episode
+	// acquisition details, which also require access to the placement's group.
+	if kind.Permission != "library:read" && httpapi.Authorize(principal, "library:read", &target) != nil {
+		return false, nil
+	}
+	return httpapi.Authorize(principal, kind.Permission, &target) == nil, nil
+}
+
+func (work attempt) notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.TVDownload) error {
+	var kind string
+	switch row.Phase {
+	case tvdownload.PhaseFailed:
+		switch row.Detail {
+		case "protocol_unsupported", "nzb_fetch_unavailable", "add_rejected", "native_failed":
+		default:
+			return nil
+		}
+		kind = contract.DownloadFailed
+	case tvdownload.PhaseImportBlocked:
+		kind = contract.ManualInteraction
+	default:
+		return nil
+	}
+	slot, err := tx.Catalog.ItemSlot.Get(ctx, row.ItemSlotID)
+	if err != nil {
+		return err
+	}
+	return notifyTVDownload(ctx, tx, kind, row, slot, work.job.Args.Requester, nil)
+}
+
+func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.TVDownload, slot *ent.ItemSlot, owner string, file *ent.CatalogFile) error {
+	subject := contract.Subject{Kind: httpapi.KindTV, ID: strconv.FormatInt(slot.ItemID, 10), Slot: slot.SlotDefinitionID}
+	redactURL := httpx.Redactor(row.NzbURL)
+	scrub := func(value string) string { return metrics.Secrets.String(redactURL(value)) }
+	data := map[string]any{
+		"downloadId": row.ID, "releaseTitle": scrub(row.ReleaseTitle),
+		"targets": []map[string]string{{"itemId": subject.ID, "slot": subject.Slot}},
+	}
+	var severity string
+	switch kind {
+	case contract.DownloadFailed:
+		data["reason"], severity = scrub(row.Detail), "error"
+	case contract.ManualInteraction:
+		data["reason"], severity = scrub(row.Detail), "warning"
+		data["actions"] = []string{}
+	}
+	if file != nil {
+		data["file"] = map[string]any{
+			"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID,
+			"path": scrub(file.Path), "sizeBytes": file.SizeBytes,
+		}
+		data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(*row.SourcePath), "copy"
+	}
+	payload, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	actor := contract.Actor{Type: "system", ID: "download"}
+	if owner != "" {
+		actor = contract.Actor{Type: "user", ID: owner}
+	}
+	return tx.Publish(ctx, "notifications", kind, contract.Source{
+		Actor: actor, Subject: subject, OwnerID: owner, Severity: severity, Data: payload,
+	})
+}
