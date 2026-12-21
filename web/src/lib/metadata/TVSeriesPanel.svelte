@@ -48,6 +48,7 @@
   const canUpdate = $derived(canAccessTV(principal, 'library:update'));
   const canSearch = $derived(canAccessTVAcquisition(principal, 'library:execute:search'));
   const canGrab = $derived(canAccessTVAcquisition(principal, 'library:execute:grab'));
+  const canRetryImport = $derived(canAccessTVAcquisition(principal, 'library:execute:import'));
   const canReadDownloads = $derived(canAccessTVAcquisition(principal, 'activity:read'));
 
   $effect(() => {
@@ -421,7 +422,7 @@
     </section>
     {#if details && canReadDownloads}
       {#key details.series.id}
-        <TVDownloads {details} queuedId={queuedDownload} {unauthenticated} />
+        <TVDownloads {details} queuedId={queuedDownload} {canRetryImport} {unauthenticated} />
       {/key}
     {/if}
   {/if}

@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type { Page } from '@playwright/test';
 import type { Schema } from '../src/lib/api';
 import { tvCategory } from './support/fake-nzbfast';
@@ -115,7 +115,7 @@ test.describe('TV episode monitoring', () => {
     await expectNoSecrets(page, network, [...stack.forbidden, stack.tmdb.key, stack.tvdb.acceptedKey]);
   });
 
-  test('grabs and imports a wanted TV episode through the real app', async ({ page, stack }) => {
+  test('grabs a wanted TV episode and retries its blocked import through the real app', async ({ page, stack }) => {
     const indexer = await fakeTVIndexer();
     try {
       await openTVLibrary(page, stack, false);
@@ -161,16 +161,49 @@ test.describe('TV episode monitoring', () => {
       const submitted = stack.nzbfast.adds[0]!;
       expect(submitted).toMatchObject({ category: tvCategory, marker: job.target.id, nzb: tvNZB });
 
+      const placed = join(stack.dirs.tvLibrary, `tvdb-${harborSignal.id}`, 'Season 1', 'Harbor Signal - S01E01 - First Watch.mp4');
+      await mkdir(dirname(placed), { recursive: true });
+      await writeFile(placed, 'synthetic conflicting file');
       await stack.nzbfast.complete(submitted.id, `${tvReleaseTitles.exact}.mp4`);
+      await expect(tracked.getByText('Import blocked', { exact: true })).toBeVisible({ timeout: 60_000 });
+      const retry = tracked.getByRole('button', { name: `Retry import for ${tvReleaseTitles.exact}` });
+      await expectAccessible(page, 'blocked TV import');
+      const retryPath = `/api/v1/tv/downloads/${job.target.id}/retry-import`;
+      const submitRetry = async () => {
+        const current: Schema['TVDownloads'] = await (await page.request.get('/api/v1/tv/downloads')).json();
+        expect(current.items).toHaveLength(1);
+        const { version, clientId } = current.items[0]!;
+        expect(clientId).toBe(submitted.id);
+        const [response] = await Promise.all([
+          page.waitForResponse((reply) => new URL(reply.url()).pathname === retryPath), retry.click()
+        ]);
+        expect(response.status()).toBe(202);
+        expect(response.request().method()).toBe('POST');
+        expect(response.request().postDataJSON()).toEqual({ version });
+        const key = response.request().headers()['idempotency-key'];
+        expect(key).toMatch(/^[a-f0-9]{32}$/);
+        expect(await response.json()).toMatchObject({ type: 'tv_import', target: job.target });
+        return { key, version };
+      };
+      const first = await submitRetry();
+      await expect(tracked.getByRole('status')).toHaveText('Import blocked again.');
+      await expect(tracked.getByText('library_path_conflict')).toBeVisible();
+      expect(await readFile(placed, 'utf8')).toBe('synthetic conflicting file');
+      await unlink(placed);
+      const second = await submitRetry();
+      expect(second.version).toBeGreaterThan(first.version);
+      expect(second.key).not.toBe(first.key);
       await expect(tracked.getByText('Imported', { exact: true })).toBeVisible({ timeout: 60_000 });
+      await expect(tracked.getByRole('status')).toHaveText('Import completed.');
+      await expect(retry).toHaveCount(0);
       await expect(rows).toHaveCount(1);
       await open.click();
       await expect(episode.getByText('Complete coverage', { exact: true })).toBeVisible();
       await wanted.getByRole('button', { name: 'Reload wanted episodes' }).click();
       await expect(wanted.getByText('No episodes are wanted.')).toBeVisible();
 
-      const placed = join(stack.dirs.tvLibrary, `tvdb-${harborSignal.id}`, 'Season 1', 'Harbor Signal - S01E01 - First Watch.mp4');
       expect(await readFile(placed)).toEqual(await readFile(fixtureMedia));
+      expect(indexer.searches).toEqual([[String(harborSignal.id), '1', '1', '5000']]);
       expect(indexer.nzbRequests).toEqual(['exact']);
       expect(stack.nzbfast.adds).toHaveLength(1);
       expect(await movieState()).toEqual(moviesBefore);
@@ -306,6 +339,102 @@ test.describe('TV episode monitoring', () => {
     } finally {
       await indexer.close();
     }
+  });
+
+  test('gates import retry and reports stale, forbidden and restored downloads', async ({ page, stack }) => {
+    await openTVLibrary(page, stack, false);
+    const add = region(page, 'Add TV series');
+    await add.getByLabel('TVDB ID').fill(String(harborSignal.id));
+    await add.getByRole('button', { name: 'Add by TVDB ID' }).click();
+    const open = region(page, 'TV series').getByRole('button', { name: `Open ${harborSignal.name}` });
+    const [response] = await Promise.all([
+      page.waitForResponse((reply) => /\/api\/v1\/tv\/series\/\d+$/.test(new URL(reply.url()).pathname)), open.click()
+    ]);
+    const details: Schema['TVSeriesDetails'] = await response.json();
+    const blocked: Schema['TVDownload'] = {
+      id: '2c132af0-9627-4ccd-b2f6-3b54ddbb4211', seriesId: details.series.id,
+      episodeId: details.seasons[0]!.episodes[0]!.id, releaseTitle: 'Blocked fixture',
+      phase: 'import_blocked', detail: 'library_path_conflict', version: 7
+    };
+    const otherRows: Schema['TVDownload'][] = [
+      { ...blocked, id: '2c132af0-9627-4ccd-b2f6-3b54ddbb4212', releaseTitle: 'Active fixture', phase: 'importing' },
+      { ...blocked, id: '2c132af0-9627-4ccd-b2f6-3b54ddbb4213', releaseTitle: 'Unplanned fixture', detail: 'payload_mismatch' }
+    ];
+    let advertiseRetry = false;
+    let allowRetry = true;
+    await page.route('**/api/v1/openapi.json', async (route) => {
+      const live = await route.fetch();
+      const spec = await live.json();
+      if (!advertiseRetry) delete spec.paths['/api/v1/tv/downloads/{downloadId}/retry-import'];
+      await route.fulfill({ response: live, json: spec });
+    });
+    await page.route('**/api/v1/auth/me', async (route) => {
+      if (allowRetry) return route.continue();
+      const live = await route.fetch();
+      const principal: Schema['Principal'] = await live.json();
+      await route.fulfill({ response: live, json: { ...principal, permissions: ['library:read', 'activity:read'] } });
+    });
+    await page.route('**/api/v1/tv/downloads', (route) => route.fulfill({
+      json: { items: [blocked, ...otherRows], nextCursor: null } satisfies Schema['TVDownloads']
+    }));
+    const activity = region(page, 'TV downloads');
+    const row = activity.getByRole('listitem').filter({ hasText: blocked.releaseTitle });
+    const retry = row.getByRole('button', { name: /^Retry import/ });
+    const reopen = async () => {
+      await page.getByRole('link', { name: 'Movie', exact: true }).click();
+      await page.getByRole('link', { name: 'TV', exact: true }).click();
+      await open.click();
+      await expect(row).toBeVisible();
+    };
+    await Promise.all([page.waitForResponse('**/api/v1/openapi.json'), reopen()]);
+    await expect(retry).toHaveCount(0);
+    advertiseRetry = true;
+    allowRetry = false;
+    await reopen();
+    await expect(retry).toHaveCount(0);
+    allowRetry = true;
+    await reopen();
+    await expect(retry).toBeEnabled();
+    await expect(activity.getByRole('button', { name: /^Retry import/ })).toHaveCount(1);
+
+    const attempts: { version: number; key: string }[] = [];
+    const posts: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST') posts.push(new URL(request.url()).pathname);
+    });
+    const retryPath = `/api/v1/tv/downloads/${blocked.id}/retry-import`;
+    const restored = 'This TV download was restored from a sanitized backup and cannot resume.';
+    const diagnostic = 'synthetic-private-root-diagnostic';
+    let result = { status: 503, code: 'unavailable', detail: diagnostic };
+    await page.route(`**${retryPath}`, (route) => {
+      const request = route.request();
+      const key = request.headers()['idempotency-key'];
+      expect(key).toMatch(/^[a-f0-9]{32}$/);
+      attempts.push({ version: request.postDataJSON().version, key: key! });
+      if (result.status === 412) blocked.version = 8;
+      return route.fulfill({ status: result.status, contentType: 'application/problem+json', json: result });
+    });
+    await retry.click();
+    await expect(row.getByRole('alert')).toHaveText('Could not confirm the import retry. Try again.');
+    result = { status: 412, code: 'precondition_failed', detail: diagnostic };
+    await retry.click();
+    await expect(row.getByRole('alert')).toHaveText('The download changed before the retry. Check its latest status.');
+    await expect(retry).toBeEnabled();
+    expect(attempts[1]).toEqual(attempts[0]);
+    result = { status: 403, code: 'forbidden', detail: diagnostic };
+    await retry.click();
+    await expect(row.getByRole('alert')).toHaveText('This action is unavailable or outside your access.');
+    await expect(retry).toHaveCount(0);
+    expect(attempts[2]!.version).toBe(8);
+    expect(attempts[2]!.key).not.toBe(attempts[1]!.key);
+    await expect(activity.getByText(diagnostic)).toHaveCount(0);
+    await reopen();
+    result = { status: 409, code: 'conflict', detail: restored };
+    await retry.click();
+    await expect(row.getByRole('alert')).toHaveText(restored);
+    await expect(retry).toHaveCount(0);
+    await expect(row.getByRole('status')).toHaveCount(0);
+    expect(posts).toEqual(Array(4).fill(retryPath));
   });
 
 });
