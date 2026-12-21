@@ -729,6 +729,77 @@ paths:
               schema: {$ref: '#/components/schemas/Problem'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/series/{seriesId}:
+    parameters:
+      - $ref: '#/components/parameters/TVSeriesID'
+    get:
+      operationId: getTVSeriesDetails
+      summary: Read a TV series and its seasons and episodes
+      x-permission: library:read
+      x-scope: {kind: tv}
+      responses:
+        '200':
+          description: The catalog series with episode monitoring state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TVSeriesDetails'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv/series/{seriesId}/refresh:
+    parameters:
+      - $ref: '#/components/parameters/TVSeriesID'
+    post:
+      operationId: refreshTVSeries
+      summary: Refresh TV series metadata from TVDB
+      x-permission: library:update
+      x-scope: {kind: tv}
+      responses:
+        '200':
+          description: The catalog series after refreshing metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TVSeriesDetails'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv/series/{seriesId}/episodes/{episodeId}/monitoring:
+    parameters:
+      - $ref: '#/components/parameters/TVSeriesID'
+      - $ref: '#/components/parameters/TVEpisodeID'
+    put:
+      operationId: setTVEpisodeMonitoring
+      summary: Set monitoring for one TV episode
+      x-permission: library:update
+      x-scope: {kind: tv}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SetTVEpisodeMonitoring'}
+      responses:
+        '200':
+          description: The episode with its current monitoring state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TVEpisode'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv/wanted:
+    get:
+      operationId: listTVWanted
+      summary: List wanted TV episodes
+      x-permission: library:read
+      x-scope: {kind: tv}
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of wanted TV episodes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TVWantedPage'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/searches:
     post:
       operationId: createSearch
@@ -3047,6 +3118,16 @@ components:
       name: X-Api-Key
       description: An API key `brk_<id>_<secret>`. Never accepted in the query string.
   parameters:
+    TVSeriesID:
+      name: seriesId
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/TVCatalogID'}
+    TVEpisodeID:
+      name: episodeId
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/TVCatalogID'}
     IfMatch:
       name: If-Match
       in: header
@@ -3625,6 +3706,64 @@ components:
           type: array
           items: {$ref: '#/components/schemas/TVSeries'}
         nextCursor: {type: [string, 'null']}
+    TVCatalogID:
+      type: string
+      pattern: '^[1-9][0-9]*$'
+      maxLength: 19
+      description: The canonical local catalog ID.
+    TVSeriesDetails:
+      type: object
+      required: [series, seasons, monitoringConfigured]
+      properties:
+        series: {$ref: '#/components/schemas/TVSeries'}
+        seasons:
+          type: array
+          items: {$ref: '#/components/schemas/TVSeason'}
+        monitoringConfigured: {type: boolean}
+    TVSeason:
+      type: object
+      required: [id, title, number, episodes]
+      properties:
+        id: {$ref: '#/components/schemas/TVCatalogID'}
+        title: {type: string}
+        number: {type: integer, minimum: 0}
+        episodes:
+          type: array
+          items: {$ref: '#/components/schemas/TVEpisode'}
+    TVEpisode:
+      type: object
+      required: [id, title, number, monitored, wanted]
+      properties:
+        id: {$ref: '#/components/schemas/TVCatalogID'}
+        title: {type: string}
+        number: {type: integer, minimum: 0}
+        monitored: {type: boolean}
+        wanted: {type: boolean}
+        airDate: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: The episode's local calendar air date.}
+        releaseAt: {type: string, format: date-time}
+        absoluteNumber: {type: integer, minimum: 0}
+    SetTVEpisodeMonitoring:
+      type: object
+      additionalProperties: false
+      required: [monitored]
+      properties:
+        monitored: {type: boolean}
+    TVWantedPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/TVWantedEpisode'}
+        nextCursor: {type: [string, 'null']}
+    TVWantedEpisode:
+      type: object
+      required: [seriesId, seriesTitle, seasonNumber, episode]
+      properties:
+        seriesId: {$ref: '#/components/schemas/TVCatalogID'}
+        seriesTitle: {type: string}
+        seasonNumber: {type: integer, minimum: 0}
+        episode: {$ref: '#/components/schemas/TVEpisode'}
     ItemTarget:
       type: object
       additionalProperties: false

@@ -43,6 +43,9 @@ func (app *App) setupRootFolders(ctx context.Context, config Config) error {
 			return fmt.Errorf("bootstrap root folders: %w", err)
 		}
 	}
+	if err := app.setupTVMonitoringRoot(ctx, config.TVLibraryDir); err != nil {
+		return fmt.Errorf("configure TV library: %w", err)
+	}
 	rows, err := app.store.Catalog.RootFolder.Query().All(ctx)
 	if err != nil {
 		return err

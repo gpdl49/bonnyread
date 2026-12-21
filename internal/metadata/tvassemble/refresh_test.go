@@ -1,0 +1,63 @@
+package tvassemble
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+)
+
+func TestRefreshAssembledSnapshot(t *testing.T) {
+	ctx := t.Context()
+	db := openStore(t)
+	snapshot, err := assemble(t, fixtures())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if series, err := Refresh(ctx, db, snapshot, time.Now()); !ent.IsNotFound(err) || series != nil {
+		t.Fatalf("refresh of an unknown series = %v (%v)", series, err)
+	}
+	created, _, err := Ingest(ctx, db, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := db.TVEpisodeByTVDBID(ctx, 502)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Upstream moves episode 502 to season 2 and retitles it.
+	replies := fixtures()
+	const old, moved = `"name":"Low Tide","seasonNumber":1,"number":2`, `"name":"Ebb Tide","seasonNumber":2,"number":2`
+	page := "/v4/series/101/episodes/default?page=0"
+	if !strings.Contains(replies[page], old) {
+		t.Fatal("fixture was not changed")
+	}
+	replies[page] = strings.Replace(replies[page], old, moved, 1)
+	if snapshot, err = assemble(t, replies); err != nil {
+		t.Fatal(err)
+	}
+	series, err := Refresh(ctx, db, snapshot, time.Now())
+	if err != nil || series.ID != created.ID {
+		t.Fatalf("refresh = %v (%v)", series, err)
+	}
+	after, err := db.TVEpisodeByTVDBID(ctx, 502)
+	if err != nil || after.ID != before.ID || after.SeasonNumber != 2 || after.EpisodeNumber != 2 || after.Edges.Item.Title != "Ebb Tide" {
+		t.Fatalf("moved episode = %v (%v)", after, err)
+	}
+	if _, created, err := Ingest(ctx, db, snapshot); err != nil || created {
+		t.Fatalf("catalog does not match the refreshed snapshot: created %v (%v)", created, err)
+	}
+
+	if series, err := Refresh(ctx, db, snapshot, created.CreatedAt.Add(-time.Second)); !errors.Is(err, store.ErrTVRefreshStale) || series != nil {
+		t.Fatalf("snapshot fetched before the series was added = %v (%v)", series, err)
+	}
+
+	snapshot.Series.Ref.Source = "other"
+	if series, err := Refresh(ctx, db, snapshot, time.Now()); err == nil || series != nil {
+		t.Fatalf("snapshot of another authority = %v (%v)", series, err)
+	}
+}

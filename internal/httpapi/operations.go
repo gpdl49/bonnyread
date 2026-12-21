@@ -51,6 +51,22 @@ func (s *server) AddTVSeries(ctx context.Context, req gen.AddTVSeriesRequestObje
 	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId}, http.StatusOK, false, false)
 }
 
+func (s *server) GetTVSeriesDetails(ctx context.Context, req gen.GetTVSeriesDetailsRequestObject) (gen.GetTVSeriesDetailsResponseObject, error) {
+	return s.execute(ctx, Call{SeriesID: req.SeriesId}, http.StatusOK, false, false)
+}
+
+func (s *server) RefreshTVSeries(ctx context.Context, req gen.RefreshTVSeriesRequestObject) (gen.RefreshTVSeriesResponseObject, error) {
+	return s.execute(ctx, Call{SeriesID: req.SeriesId}, http.StatusOK, false, false)
+}
+
+func (s *server) SetTVEpisodeMonitoring(ctx context.Context, req gen.SetTVEpisodeMonitoringRequestObject) (gen.SetTVEpisodeMonitoringResponseObject, error) {
+	return s.execute(ctx, Call{SeriesID: req.SeriesId, EpisodeID: req.EpisodeId, Monitored: req.Body.Monitored}, http.StatusOK, false, false)
+}
+
+func (s *server) ListTVWanted(ctx context.Context, req gen.ListTVWantedRequestObject) (gen.ListTVWantedResponseObject, error) {
+	return s.execute(ctx, Call{Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit)}, http.StatusOK, false, false)
+}
+
 func (s *server) CreateSearch(ctx context.Context, req gen.CreateSearchRequestObject) (gen.CreateSearchResponseObject, error) {
 	return s.execute(ctx, Call{ItemID: req.Body.ItemId, IdempotencyKey: req.Params.IdempotencyKey}, 202, true, false)
 }
@@ -133,6 +149,14 @@ func (r replyResponse) VisitListDownloadsResponse(w http.ResponseWriter) error  
 func (r replyResponse) VisitSearchTVMetadataResponse(w http.ResponseWriter) error  { return r.write(w) }
 func (r replyResponse) VisitListTVSeriesResponse(w http.ResponseWriter) error      { return r.write(w) }
 func (r replyResponse) VisitAddTVSeriesResponse(w http.ResponseWriter) error       { return r.write(w) }
+func (r replyResponse) VisitGetTVSeriesDetailsResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r replyResponse) VisitRefreshTVSeriesResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r replyResponse) VisitSetTVEpisodeMonitoringResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r replyResponse) VisitListTVWantedResponse(w http.ResponseWriter) error { return r.write(w) }
 func (r replyResponse) VisitSearchMovieMetadataResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }

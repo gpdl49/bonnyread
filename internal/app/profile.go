@@ -42,7 +42,8 @@ func (app *App) ListQualities(context.Context) (gen.Qualities, error) {
 }
 
 func (app *App) ListQualityProfiles(ctx context.Context) (gen.QualityProfiles, error) {
-	rows, err := app.store.Catalog.QualityProfile.Query().Order(ent.Asc(qualityprofile.FieldName)).All(ctx)
+	rows, err := app.store.Catalog.QualityProfile.Query().Where(qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).
+		Order(ent.Asc(qualityprofile.FieldName)).All(ctx)
 	if err != nil {
 		return gen.QualityProfiles{}, err
 	}
@@ -58,11 +59,15 @@ func (app *App) ListQualityProfiles(ctx context.Context) (gen.QualityProfiles, e
 }
 
 func (app *App) GetQualityProfile(ctx context.Context, id int64) (gen.QualityProfile, error) {
-	row, err := app.store.Catalog.QualityProfile.Get(ctx, id)
+	row, err := movieQualityProfile(ctx, app.store.Catalog, id)
 	if err != nil {
 		return gen.QualityProfile{}, notFound(err, "Quality profile not found")
 	}
 	return qualityProfileBody(ctx, app.store.Catalog, row)
+}
+
+func movieQualityProfile(ctx context.Context, catalog *ent.Client, id int64) (*ent.QualityProfile, error) {
+	return catalog.QualityProfile.Query().Where(qualityprofile.IDEQ(id), qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).Only(ctx)
 }
 
 func (app *App) CreateQualityProfile(ctx context.Context, input gen.QualityProfileInput) (gen.QualityProfile, error) {
@@ -95,7 +100,7 @@ func (app *App) CreateQualityProfile(ctx context.Context, input gen.QualityProfi
 func (app *App) ReplaceQualityProfile(ctx context.Context, id int64, ifMatch string, input gen.QualityProfileInput) (gen.QualityProfile, error) {
 	var body gen.QualityProfile
 	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
-		row, err := tx.Catalog.QualityProfile.Get(ctx, id)
+		row, err := movieQualityProfile(ctx, tx.Catalog, id)
 		if err != nil {
 			return notFound(err, "Quality profile not found")
 		}
@@ -134,7 +139,7 @@ func (app *App) ReplaceQualityProfile(ctx context.Context, id int64, ifMatch str
 
 func (app *App) DeleteQualityProfile(ctx context.Context, id int64, ifMatch string) error {
 	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
-		row, err := tx.Catalog.QualityProfile.Get(ctx, id)
+		row, err := movieQualityProfile(ctx, tx.Catalog, id)
 		if err != nil {
 			return notFound(err, "Quality profile not found")
 		}

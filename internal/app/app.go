@@ -44,6 +44,7 @@ type Config struct {
 	StateDir          string
 	DownloadDir       string
 	LibraryDir        string
+	TVLibraryDir      string
 	AdoptionRoots     []string
 	IndexerOrigin     string
 	IndexerKey        string

@@ -43,6 +43,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
@@ -122,6 +123,7 @@ const (
 	TypeIndexerState             = "IndexerState"
 	TypeIndexerUsage             = "IndexerUsage"
 	TypeItem                     = "Item"
+	TypeItemSlot                 = "ItemSlot"
 	TypeLease                    = "Lease"
 	TypeLibraryGroup             = "LibraryGroup"
 	TypeLibraryGroupMember       = "LibraryGroupMember"
@@ -26278,6 +26280,898 @@ func (m *ItemMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Item edge %s", name)
+}
+
+// ItemSlotMutation represents an operation that mutates the ItemSlot nodes in the graph.
+type ItemSlotMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *int64
+	created_at             *time.Time
+	updated_at             *time.Time
+	monitored              *bool
+	coverage               *itemslot.Coverage
+	version                *int
+	addversion             *int
+	clearedFields          map[string]struct{}
+	item                   *int64
+	cleareditem            bool
+	title_slot             *int64
+	clearedtitle_slot      bool
+	slot_definition        *string
+	clearedslot_definition bool
+	done                   bool
+	oldValue               func(context.Context) (*ItemSlot, error)
+	predicates             []predicate.ItemSlot
+}
+
+var _ ent.Mutation = (*ItemSlotMutation)(nil)
+
+// itemslotOption allows management of the mutation configuration using functional options.
+type itemslotOption func(*ItemSlotMutation)
+
+// newItemSlotMutation creates new mutation for the ItemSlot entity.
+func newItemSlotMutation(c config, op Op, opts ...itemslotOption) *ItemSlotMutation {
+	m := &ItemSlotMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeItemSlot,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withItemSlotID sets the ID field of the mutation.
+func withItemSlotID(id int64) itemslotOption {
+	return func(m *ItemSlotMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ItemSlot
+		)
+		m.oldValue = func(ctx context.Context) (*ItemSlot, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ItemSlot.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withItemSlot sets the old ItemSlot of the mutation.
+func withItemSlot(node *ItemSlot) itemslotOption {
+	return func(m *ItemSlotMutation) {
+		m.oldValue = func(context.Context) (*ItemSlot, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ItemSlotMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ItemSlotMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ItemSlot entities.
+func (m *ItemSlotMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ItemSlotMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ItemSlotMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ItemSlot.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ItemSlotMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ItemSlotMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ItemSlotMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *ItemSlotMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *ItemSlotMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *ItemSlotMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetItemID sets the "item_id" field.
+func (m *ItemSlotMutation) SetItemID(i int64) {
+	m.item = &i
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *ItemSlotMutation) ItemID() (r int64, exists bool) {
+	v := m.item
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldItemID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *ItemSlotMutation) ResetItemID() {
+	m.item = nil
+}
+
+// SetTitleSlotID sets the "title_slot_id" field.
+func (m *ItemSlotMutation) SetTitleSlotID(i int64) {
+	m.title_slot = &i
+}
+
+// TitleSlotID returns the value of the "title_slot_id" field in the mutation.
+func (m *ItemSlotMutation) TitleSlotID() (r int64, exists bool) {
+	v := m.title_slot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitleSlotID returns the old "title_slot_id" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldTitleSlotID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitleSlotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitleSlotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitleSlotID: %w", err)
+	}
+	return oldValue.TitleSlotID, nil
+}
+
+// ResetTitleSlotID resets all changes to the "title_slot_id" field.
+func (m *ItemSlotMutation) ResetTitleSlotID() {
+	m.title_slot = nil
+}
+
+// SetSlotDefinitionID sets the "slot_definition_id" field.
+func (m *ItemSlotMutation) SetSlotDefinitionID(s string) {
+	m.slot_definition = &s
+}
+
+// SlotDefinitionID returns the value of the "slot_definition_id" field in the mutation.
+func (m *ItemSlotMutation) SlotDefinitionID() (r string, exists bool) {
+	v := m.slot_definition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlotDefinitionID returns the old "slot_definition_id" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldSlotDefinitionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlotDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlotDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlotDefinitionID: %w", err)
+	}
+	return oldValue.SlotDefinitionID, nil
+}
+
+// ResetSlotDefinitionID resets all changes to the "slot_definition_id" field.
+func (m *ItemSlotMutation) ResetSlotDefinitionID() {
+	m.slot_definition = nil
+}
+
+// SetMonitored sets the "monitored" field.
+func (m *ItemSlotMutation) SetMonitored(b bool) {
+	m.monitored = &b
+}
+
+// Monitored returns the value of the "monitored" field in the mutation.
+func (m *ItemSlotMutation) Monitored() (r bool, exists bool) {
+	v := m.monitored
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMonitored returns the old "monitored" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldMonitored(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMonitored is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMonitored requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMonitored: %w", err)
+	}
+	return oldValue.Monitored, nil
+}
+
+// ResetMonitored resets all changes to the "monitored" field.
+func (m *ItemSlotMutation) ResetMonitored() {
+	m.monitored = nil
+}
+
+// SetCoverage sets the "coverage" field.
+func (m *ItemSlotMutation) SetCoverage(i itemslot.Coverage) {
+	m.coverage = &i
+}
+
+// Coverage returns the value of the "coverage" field in the mutation.
+func (m *ItemSlotMutation) Coverage() (r itemslot.Coverage, exists bool) {
+	v := m.coverage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCoverage returns the old "coverage" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldCoverage(ctx context.Context) (v itemslot.Coverage, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCoverage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCoverage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCoverage: %w", err)
+	}
+	return oldValue.Coverage, nil
+}
+
+// ResetCoverage resets all changes to the "coverage" field.
+func (m *ItemSlotMutation) ResetCoverage() {
+	m.coverage = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *ItemSlotMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *ItemSlotMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *ItemSlotMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *ItemSlotMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *ItemSlotMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// ClearItem clears the "item" edge to the Item entity.
+func (m *ItemSlotMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[itemslot.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *ItemSlotMutation) ItemCleared() bool {
+	return m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *ItemSlotMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *ItemSlotMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
+// ClearTitleSlot clears the "title_slot" edge to the TitleSlot entity.
+func (m *ItemSlotMutation) ClearTitleSlot() {
+	m.clearedtitle_slot = true
+	m.clearedFields[itemslot.FieldTitleSlotID] = struct{}{}
+}
+
+// TitleSlotCleared reports if the "title_slot" edge to the TitleSlot entity was cleared.
+func (m *ItemSlotMutation) TitleSlotCleared() bool {
+	return m.clearedtitle_slot
+}
+
+// TitleSlotIDs returns the "title_slot" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TitleSlotID instead. It exists only for internal usage by the builders.
+func (m *ItemSlotMutation) TitleSlotIDs() (ids []int64) {
+	if id := m.title_slot; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTitleSlot resets all changes to the "title_slot" edge.
+func (m *ItemSlotMutation) ResetTitleSlot() {
+	m.title_slot = nil
+	m.clearedtitle_slot = false
+}
+
+// ClearSlotDefinition clears the "slot_definition" edge to the SlotDefinition entity.
+func (m *ItemSlotMutation) ClearSlotDefinition() {
+	m.clearedslot_definition = true
+	m.clearedFields[itemslot.FieldSlotDefinitionID] = struct{}{}
+}
+
+// SlotDefinitionCleared reports if the "slot_definition" edge to the SlotDefinition entity was cleared.
+func (m *ItemSlotMutation) SlotDefinitionCleared() bool {
+	return m.clearedslot_definition
+}
+
+// SlotDefinitionIDs returns the "slot_definition" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SlotDefinitionID instead. It exists only for internal usage by the builders.
+func (m *ItemSlotMutation) SlotDefinitionIDs() (ids []string) {
+	if id := m.slot_definition; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSlotDefinition resets all changes to the "slot_definition" edge.
+func (m *ItemSlotMutation) ResetSlotDefinition() {
+	m.slot_definition = nil
+	m.clearedslot_definition = false
+}
+
+// Where appends a list predicates to the ItemSlotMutation builder.
+func (m *ItemSlotMutation) Where(ps ...predicate.ItemSlot) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ItemSlotMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ItemSlotMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ItemSlot, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ItemSlotMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ItemSlotMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ItemSlot).
+func (m *ItemSlotMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ItemSlotMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.created_at != nil {
+		fields = append(fields, itemslot.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, itemslot.FieldUpdatedAt)
+	}
+	if m.item != nil {
+		fields = append(fields, itemslot.FieldItemID)
+	}
+	if m.title_slot != nil {
+		fields = append(fields, itemslot.FieldTitleSlotID)
+	}
+	if m.slot_definition != nil {
+		fields = append(fields, itemslot.FieldSlotDefinitionID)
+	}
+	if m.monitored != nil {
+		fields = append(fields, itemslot.FieldMonitored)
+	}
+	if m.coverage != nil {
+		fields = append(fields, itemslot.FieldCoverage)
+	}
+	if m.version != nil {
+		fields = append(fields, itemslot.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ItemSlotMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case itemslot.FieldCreatedAt:
+		return m.CreatedAt()
+	case itemslot.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case itemslot.FieldItemID:
+		return m.ItemID()
+	case itemslot.FieldTitleSlotID:
+		return m.TitleSlotID()
+	case itemslot.FieldSlotDefinitionID:
+		return m.SlotDefinitionID()
+	case itemslot.FieldMonitored:
+		return m.Monitored()
+	case itemslot.FieldCoverage:
+		return m.Coverage()
+	case itemslot.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ItemSlotMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case itemslot.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case itemslot.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case itemslot.FieldItemID:
+		return m.OldItemID(ctx)
+	case itemslot.FieldTitleSlotID:
+		return m.OldTitleSlotID(ctx)
+	case itemslot.FieldSlotDefinitionID:
+		return m.OldSlotDefinitionID(ctx)
+	case itemslot.FieldMonitored:
+		return m.OldMonitored(ctx)
+	case itemslot.FieldCoverage:
+		return m.OldCoverage(ctx)
+	case itemslot.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown ItemSlot field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ItemSlotMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case itemslot.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case itemslot.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case itemslot.FieldItemID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case itemslot.FieldTitleSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitleSlotID(v)
+		return nil
+	case itemslot.FieldSlotDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlotDefinitionID(v)
+		return nil
+	case itemslot.FieldMonitored:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMonitored(v)
+		return nil
+	case itemslot.FieldCoverage:
+		v, ok := value.(itemslot.Coverage)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCoverage(v)
+		return nil
+	case itemslot.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ItemSlot field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ItemSlotMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, itemslot.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ItemSlotMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case itemslot.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ItemSlotMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case itemslot.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ItemSlot numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ItemSlotMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ItemSlotMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ItemSlotMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ItemSlot nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ItemSlotMutation) ResetField(name string) error {
+	switch name {
+	case itemslot.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case itemslot.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case itemslot.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case itemslot.FieldTitleSlotID:
+		m.ResetTitleSlotID()
+		return nil
+	case itemslot.FieldSlotDefinitionID:
+		m.ResetSlotDefinitionID()
+		return nil
+	case itemslot.FieldMonitored:
+		m.ResetMonitored()
+		return nil
+	case itemslot.FieldCoverage:
+		m.ResetCoverage()
+		return nil
+	case itemslot.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown ItemSlot field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ItemSlotMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.item != nil {
+		edges = append(edges, itemslot.EdgeItem)
+	}
+	if m.title_slot != nil {
+		edges = append(edges, itemslot.EdgeTitleSlot)
+	}
+	if m.slot_definition != nil {
+		edges = append(edges, itemslot.EdgeSlotDefinition)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ItemSlotMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case itemslot.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	case itemslot.EdgeTitleSlot:
+		if id := m.title_slot; id != nil {
+			return []ent.Value{*id}
+		}
+	case itemslot.EdgeSlotDefinition:
+		if id := m.slot_definition; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ItemSlotMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ItemSlotMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ItemSlotMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.cleareditem {
+		edges = append(edges, itemslot.EdgeItem)
+	}
+	if m.clearedtitle_slot {
+		edges = append(edges, itemslot.EdgeTitleSlot)
+	}
+	if m.clearedslot_definition {
+		edges = append(edges, itemslot.EdgeSlotDefinition)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ItemSlotMutation) EdgeCleared(name string) bool {
+	switch name {
+	case itemslot.EdgeItem:
+		return m.cleareditem
+	case itemslot.EdgeTitleSlot:
+		return m.clearedtitle_slot
+	case itemslot.EdgeSlotDefinition:
+		return m.clearedslot_definition
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ItemSlotMutation) ClearEdge(name string) error {
+	switch name {
+	case itemslot.EdgeItem:
+		m.ClearItem()
+		return nil
+	case itemslot.EdgeTitleSlot:
+		m.ClearTitleSlot()
+		return nil
+	case itemslot.EdgeSlotDefinition:
+		m.ClearSlotDefinition()
+		return nil
+	}
+	return fmt.Errorf("unknown ItemSlot unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ItemSlotMutation) ResetEdge(name string) error {
+	switch name {
+	case itemslot.EdgeItem:
+		m.ResetItem()
+		return nil
+	case itemslot.EdgeTitleSlot:
+		m.ResetTitleSlot()
+		return nil
+	case itemslot.EdgeSlotDefinition:
+		m.ResetSlotDefinition()
+		return nil
+	}
+	return fmt.Errorf("unknown ItemSlot edge %s", name)
 }
 
 // LeaseMutation represents an operation that mutates the Lease nodes in the graph.

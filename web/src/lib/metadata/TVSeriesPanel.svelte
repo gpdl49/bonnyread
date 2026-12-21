@@ -1,6 +1,6 @@
 <script lang="ts">
   import { base } from '$app/paths';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { APIError, createAPI, describe, read, type Schema } from '$lib/api';
   import { canAccessTV } from '$lib/security/permissions';
 
@@ -11,24 +11,36 @@
   } = $props();
 
   type Candidate = Schema['TVMetadataCandidate'];
+  type Series = Schema['TVSeries'];
+  type Episode = Schema['TVEpisode'];
   const api = createAPI(base);
   const requests = new AbortController();
   let accessChecked = $state(false);
   let loaded = $state(false);
-  let series = $state<Schema['TVSeries'][]>([]);
+  let series = $state<Series[]>([]);
   let nextCursor = $state<string | null>(null);
   let title = $state('');
   let tvdbId = $state('');
   let matches = $state<Candidate[]>();
   let selection = $state<{ metadataId: string; message: string; candidates: Candidate[] }>();
   let resolvedIds = $state<Record<string, string>>({});
-  let busy = $state<'' | 'list' | 'search' | 'add'>('');
+  let busy = $state<'' | 'list' | 'search' | 'add' | 'details' | 'refresh' | 'monitor' | 'wanted'>('');
   let catalogError = $state('');
   let actionError = $state('');
   let notice = $state('');
+  let opened = $state<Pick<Series, 'id' | 'title'>>();
+  let detailHeading = $state<HTMLHeadingElement>();
+  let details = $state<Schema['TVSeriesDetails']>();
+  let detailError = $state('');
+  let detailNotice = $state('');
+  let wanted = $state<Schema['TVWantedEpisode'][]>([]);
+  let wantedCursor = $state<string | null>(null);
+  let wantedLoaded = $state(false);
+  let wantedError = $state('');
 
   const canRead = $derived(canAccessTV(principal, 'library:read'));
   const canAdd = $derived(canAccessTV(principal, 'library:create'));
+  const canUpdate = $derived(canAccessTV(principal, 'library:update'));
 
   function failure(cause: unknown) {
     if (requests.signal.aborted) return '';
@@ -43,7 +55,10 @@
     void loadPrincipal().then(async () => {
       if (requests.signal.aborted) return;
       accessChecked = true;
-      if (canRead) await list();
+      if (canRead) {
+        await list();
+        await loadWanted();
+      }
     }, (cause: unknown) => { catalogError = failure(cause); });
     return () => requests.abort();
   });
@@ -120,6 +135,95 @@
   function inCatalog(metadataId: string) {
     return series.some((item) => item.metadataId === (resolvedIds[metadataId] ?? metadataId));
   }
+
+  async function openSeries(item: Pick<Series, 'id' | 'title'>) {
+    if (busy || !canRead) return;
+    busy = 'details';
+    opened = item;
+    details = undefined;
+    detailError = '';
+    detailNotice = '';
+    await tick();
+    detailHeading?.focus();
+    try {
+      details = await read(api.GET('/api/v1/tv/series/{seriesId}', {
+        params: { path: { seriesId: item.id } }, signal: requests.signal
+      }));
+    } catch (cause) {
+      detailError = failure(cause);
+    } finally {
+      busy = '';
+    }
+  }
+
+  async function refreshSeries() {
+    if (!opened || busy || !canUpdate) return;
+    busy = 'refresh';
+    detailError = '';
+    detailNotice = '';
+    try {
+      details = await read(api.POST('/api/v1/tv/series/{seriesId}/refresh', {
+        params: { path: { seriesId: opened.id } }, signal: requests.signal
+      }));
+      const item = details.series;
+      opened = item;
+      series = series.map((prior) => prior.id === item.id ? item : prior);
+      detailNotice = 'Series metadata refreshed.';
+    } catch (cause) {
+      detailError = failure(cause);
+      return;
+    } finally {
+      busy = '';
+    }
+    await loadWanted();
+  }
+
+  async function setMonitoring(episode: Episode) {
+    if (!details || busy || !canUpdate || (!details.monitoringConfigured && !episode.monitored)) return;
+    busy = 'monitor';
+    detailError = '';
+    detailNotice = '';
+    try {
+      const updated = await read(api.PUT('/api/v1/tv/series/{seriesId}/episodes/{episodeId}/monitoring', {
+        params: { path: { seriesId: details.series.id, episodeId: episode.id } },
+        body: { monitored: !episode.monitored }, signal: requests.signal
+      }));
+      details.seasons = details.seasons.map((season) => ({
+        ...season,
+        episodes: season.episodes.map((prior) => prior.id === updated.id ? updated : prior)
+      }));
+      detailNotice = updated.monitored ? `Monitoring ${updated.title}.` : `Stopped monitoring ${updated.title}.`;
+    } catch (cause) {
+      detailError = failure(cause);
+      return;
+    } finally {
+      busy = '';
+    }
+    await loadWanted();
+  }
+
+  async function loadWanted(cursor?: string) {
+    if (busy || !canRead || requests.signal.aborted) return;
+    busy = 'wanted';
+    wantedError = '';
+    try {
+      const page = await read(api.GET('/api/v1/tv/wanted', {
+        params: { query: { cursor } }, signal: requests.signal
+      }));
+      if (cursor) {
+        const known = new Set(wanted.map(({ episode }) => episode.id));
+        wanted = [...wanted, ...page.items.filter(({ episode }) => !known.has(episode.id))];
+      } else {
+        wanted = page.items;
+      }
+      wantedCursor = page.nextCursor;
+      wantedLoaded = true;
+    } catch (cause) {
+      wantedError = failure(cause);
+    } finally {
+      busy = '';
+    }
+  }
 </script>
 
 {#snippet candidates(results: Candidate[], label: string)}
@@ -194,9 +298,13 @@
       {#if series.length}
         <ul class="records" aria-label="Catalogued TV series">
           {#each series as item (item.id)}
-            <li class="record">
-              <strong>{item.title}</strong>
-              <p class="detail">{#if item.year}{item.year} · {/if}<code>{item.metadataId}</code></p>
+            <li class="record release">
+              <div>
+                <strong>{item.title}</strong>
+                <p class="detail">{#if item.year}{item.year} · {/if}<code>{item.metadataId}</code></p>
+              </div>
+              <button type="button" class="button secondary" disabled={busy !== ''}
+                aria-label={`Open ${item.title}`} onclick={() => openSeries(item)}>Open</button>
             </li>
           {/each}
         </ul>
@@ -213,8 +321,97 @@
       {/if}
     </section>
   </div>
+
+  {#if opened}
+    <section class="panel lower-panel" aria-labelledby="tv-detail-title">
+      <header class="panel-head">
+        <h2 id="tv-detail-title" tabindex="-1" bind:this={detailHeading}>{opened.title}</h2>
+        {#if canUpdate && details}
+          <button type="button" class="button secondary" disabled={busy !== ''}
+            onclick={refreshSeries}>Refresh metadata</button>
+        {/if}
+      </header>
+      {#if busy === 'details'}<p class="empty" role="status">Loading seasons and episodes…</p>{/if}
+      {#if busy === 'refresh'}<p class="empty" role="status">Refreshing series metadata…</p>{/if}
+      {#if busy === 'monitor'}<p class="empty" role="status">Updating episode monitoring…</p>{/if}
+      {#if detailError}<p class="empty" role="alert">{detailError}</p>{/if}
+      {#if detailNotice}<p class="empty" role="status">{detailNotice}</p>{/if}
+      {#if details}
+        {#if canUpdate && !details.monitoringConfigured}
+          <p class="empty">Set <code>BONNYREAD_TV_LIBRARY_DIR</code> to a dedicated writable folder to monitor episodes.</p>
+        {/if}
+        {#each details.seasons as season (season.id)}
+          <section aria-labelledby={`tv-season-${season.id}`}>
+            <h3 class="season-title" id={`tv-season-${season.id}`}>{season.title}</h3>
+            {#if season.episodes.length}
+              <ul class="records">
+                {#each season.episodes as episode (episode.id)}
+                  <li class="record release">
+                    <div>
+                      <div class="record-top">
+                        <strong>{episode.title}</strong>
+                        {#if episode.wanted}<span class="pill" data-tone="warn">Wanted</span>
+                        {:else if episode.monitored}<span class="pill" data-tone="good">Monitored</span>{/if}
+                      </div>
+                      <p class="detail">
+                        Episode {episode.number}
+                        {#if episode.airDate} · <time datetime={episode.airDate}>{episode.airDate}</time>{/if}
+                      </p>
+                    </div>
+                    {#if canUpdate && (details.monitoringConfigured || episode.monitored)}
+                      <button type="button" class="button secondary" disabled={busy !== ''}
+                        aria-label={`${episode.monitored ? 'Unmonitor' : 'Monitor'} ${episode.title}`}
+                        onclick={() => setMonitoring(episode)}>{episode.monitored ? 'Unmonitor' : 'Monitor'}</button>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {:else}<p class="empty">No episodes in this season.</p>{/if}
+          </section>
+        {:else}
+          <p class="empty">No seasons in this series.</p>
+        {/each}
+      {/if}
+    </section>
+  {/if}
+
+  <section class="panel lower-panel" aria-labelledby="tv-wanted-title">
+    <header class="panel-head">
+      <h2 id="tv-wanted-title">Wanted episodes</h2>
+      <button type="button" class="button secondary" disabled={busy !== ''}
+        onclick={() => loadWanted()}>Reload wanted episodes</button>
+    </header>
+    {#if wantedError}<p class="empty" role="alert">{wantedError}</p>{/if}
+    {#if wanted.length}
+      <ul class="records" aria-label="Wanted episodes list">
+        {#each wanted as { seriesId, seriesTitle, seasonNumber, episode } (episode.id)}
+          <li class="record release">
+            <div>
+              <strong>{episode.title}</strong>
+              <p class="detail">{seriesTitle} · S{seasonNumber} E{episode.number}</p>
+            </div>
+            <button type="button" class="button secondary" disabled={busy !== ''}
+              aria-label={`Open ${seriesTitle} for ${episode.title}`}
+              onclick={() => openSeries({ id: seriesId, title: seriesTitle })}>Open</button>
+          </li>
+        {/each}
+      </ul>
+      {#if wantedCursor}
+        <div class="empty">
+          <button type="button" class="button secondary" disabled={busy !== ''}
+            onclick={() => wantedCursor && loadWanted(wantedCursor)}>Load more wanted episodes</button>
+        </div>
+      {/if}
+    {:else if wantedLoaded}
+      <p class="empty">No episodes are wanted.</p>
+    {:else if !wantedError}
+      <p class="empty" role="status">Loading wanted episodes…</p>
+    {/if}
+  </section>
 {/if}
 
 <style>
   .manual { border-top: 1px solid var(--line); padding-top: 14px; }
+  .lower-panel { margin-top: 20px; }
+  .season-title { padding: 12px 18px; border-top: 1px solid var(--line); font-size: .94rem; }
 </style>

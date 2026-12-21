@@ -90,6 +90,9 @@ type IndexerUsage func(*sql.Selector)
 // Item is the predicate function for item builders.
 type Item func(*sql.Selector)
 
+// ItemSlot is the predicate function for itemslot builders.
+type ItemSlot func(*sql.Selector)
+
 // Lease is the predicate function for lease builders.
 type Lease func(*sql.Selector)
 

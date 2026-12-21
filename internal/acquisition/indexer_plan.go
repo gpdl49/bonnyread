@@ -1,6 +1,7 @@
 package acquisition
 
 import (
+	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
@@ -10,13 +11,7 @@ import (
 // MovieQueries plans the advertised ID tiers before title search. A title is
 // sent to generic search if the movie mode has no text parameter.
 func MovieQueries(movie Movie, caps Caps, overrides map[string][]string, categories []int) []url.Values {
-	mode := func(name string) []string {
-		if params, ok := overrides[name]; ok {
-			return params
-		}
-		return caps.Modes[name]
-	}
-	movieParams := mode("movie")
+	movieParams := searchParameters(caps, overrides, "movie")
 	var queries []url.Values
 	for _, key := range []string{"imdbid", "tmdbid"} {
 		if !slices.Contains(movieParams, key) {
@@ -44,13 +39,63 @@ func MovieQueries(movie Movie, caps Caps, overrides map[string][]string, categor
 			query.Set("q", movie.Title+" "+strconv.Itoa(movie.Year))
 		}
 		queries = append(queries, query)
-	case slices.Contains(mode("search"), "q"):
+	case slices.Contains(searchParameters(caps, overrides, "search"), "q"):
 		queries = append(queries, url.Values{"t": {"search"}, "q": {movie.Title + " " + strconv.Itoa(movie.Year)}})
 	}
 	for _, query := range queries {
 		setCategories(query, categories)
 	}
 	return queries
+}
+
+// TVEpisode describes one standard episode in the provider's default order.
+type TVEpisode struct {
+	Title           string
+	TVDBID          int64 // Series ID.
+	Season, Episode int
+}
+
+// TVEpisodeQueries uses an advertised season and episode pair for tvsearch.
+// It tries a TVDB series ID first and adds a title tier. A textual query
+// carries SxxEyy when the indexer lacks structured TV title search. The
+// caller still needs to validate the release against the requested episode.
+// Specials, daily and absolute numbering need their own search criteria.
+func TVEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
+	title := strings.TrimSpace(episode.Title)
+	if title == "" || episode.Season <= 0 || episode.Episode <= 0 {
+		return nil
+	}
+	tv := searchParameters(caps, overrides, "tv")
+	coordinates := slices.Contains(tv, "season") && slices.Contains(tv, "ep")
+	tvTitle := slices.Contains(tv, "q")
+	var queries []url.Values
+	if coordinates && episode.TVDBID > 0 && slices.Contains(tv, "tvdbid") {
+		queries = append(queries, url.Values{
+			"t": {"tvsearch"}, "season": {strconv.Itoa(episode.Season)}, "ep": {strconv.Itoa(episode.Episode)},
+			"tvdbid": {strconv.FormatInt(episode.TVDBID, 10)},
+		})
+	}
+	switch {
+	case coordinates && tvTitle:
+		queries = append(queries, url.Values{
+			"t": {"tvsearch"}, "season": {strconv.Itoa(episode.Season)}, "ep": {strconv.Itoa(episode.Episode)}, "q": {title},
+		})
+	case slices.Contains(searchParameters(caps, overrides, "search"), "q"):
+		queries = append(queries, url.Values{"t": {"search"}, "q": {fmt.Sprintf("%s S%02dE%02d", title, episode.Season, episode.Episode)}})
+	case tvTitle:
+		queries = append(queries, url.Values{"t": {"tvsearch"}, "q": {fmt.Sprintf("%s S%02dE%02d", title, episode.Season, episode.Episode)}})
+	}
+	for _, query := range queries {
+		setCategories(query, categories)
+	}
+	return queries
+}
+
+func searchParameters(caps Caps, overrides map[string][]string, mode string) []string {
+	if params, ok := overrides[mode]; ok {
+		return params
+	}
+	return caps.Modes[mode]
 }
 
 func RecentQuery(categories []int) url.Values {

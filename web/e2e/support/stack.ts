@@ -70,7 +70,7 @@ export class Stack {
   };
   readonly username = 'owner';
   origin = '';
-  dirs!: Record<'root' | 'state' | 'downloads' | 'library' | 'adoption' | 'tmp', string>;
+  dirs!: Record<'root' | 'state' | 'downloads' | 'library' | 'tvLibrary' | 'adoption' | 'tmp', string>;
   nzbfast!: FakeNZBFast;
   radarr!: FakeArr;
   sonarr!: FakeArr;
@@ -86,13 +86,13 @@ export class Stack {
     return [...Object.values(this.secrets), ...hostileRadarrSecrets, ...(this.tvdb?.issued ?? [])];
   }
 
-  static async create() {
+  static async create(options: { tvMonitoring?: boolean } = {}) {
     // freePort releases each port before the process binds it, so a parallel
     // worker can take it first. A bind failure retries with fresh ports.
     for (let attempt = 1; ; attempt++) {
       const stack = new Stack();
       try {
-        await stack.prepare();
+        await stack.prepare(options);
         await stack.start();
         return stack;
       } catch (error) {
@@ -102,7 +102,7 @@ export class Stack {
     }
   }
 
-  private async prepare() {
+  private async prepare({ tvMonitoring }: { tvMonitoring?: boolean }) {
     // Realpath so the configured download root matches NZBFast's reported out_dir.
     const root = await realpath(await mkdtemp(join(tmpdir(), 'bonnyread-e2e-')));
     this.dirs = {
@@ -110,6 +110,7 @@ export class Stack {
       state: join(root, 'state'),
       downloads: join(root, 'downloads'),
       library: join(root, 'library'),
+      tvLibrary: join(root, 'tv-library'),
       adoption: join(root, 'adoption'),
       tmp: join(root, 'tmp')
     };
@@ -151,6 +152,7 @@ export class Stack {
       BONNYREAD_STATE_DIR: this.dirs.state,
       BONNYREAD_DOWNLOAD_DIR: this.dirs.downloads,
       BONNYREAD_LIBRARY_DIR: this.dirs.library,
+      ...(tvMonitoring ? { BONNYREAD_TV_LIBRARY_DIR: this.dirs.tvLibrary } : {}),
       BONNYREAD_ADOPTION_ROOTS: this.dirs.adoption,
       BONNYREAD_INDEXER_URL: fixtureOrigin,
       BONNYREAD_INDEXER_KEY_FILE: await secretFile('indexer-key', this.secrets.indexer),

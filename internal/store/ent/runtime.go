@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
@@ -770,6 +771,32 @@ func init() {
 	itemDescRuntimeMin := itemFields[8].Descriptor()
 	// item.RuntimeMinValidator is a validator for the "runtime_min" field. It is called by the builders before save.
 	item.RuntimeMinValidator = itemDescRuntimeMin.Validators[0].(func(int) error)
+	itemslotFields := schema.ItemSlot{}.Fields()
+	_ = itemslotFields
+	// itemslotDescCreatedAt is the schema descriptor for created_at field.
+	itemslotDescCreatedAt := itemslotFields[0].Descriptor()
+	// itemslot.DefaultCreatedAt holds the default value on creation for the created_at field.
+	itemslot.DefaultCreatedAt = itemslotDescCreatedAt.Default.(func() time.Time)
+	// itemslotDescUpdatedAt is the schema descriptor for updated_at field.
+	itemslotDescUpdatedAt := itemslotFields[1].Descriptor()
+	// itemslot.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	itemslot.DefaultUpdatedAt = itemslotDescUpdatedAt.Default.(func() time.Time)
+	// itemslot.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	itemslot.UpdateDefaultUpdatedAt = itemslotDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// itemslotDescSlotDefinitionID is the schema descriptor for slot_definition_id field.
+	itemslotDescSlotDefinitionID := itemslotFields[5].Descriptor()
+	// itemslot.SlotDefinitionIDValidator is a validator for the "slot_definition_id" field. It is called by the builders before save.
+	itemslot.SlotDefinitionIDValidator = itemslotDescSlotDefinitionID.Validators[0].(func(string) error)
+	// itemslotDescMonitored is the schema descriptor for monitored field.
+	itemslotDescMonitored := itemslotFields[6].Descriptor()
+	// itemslot.DefaultMonitored holds the default value on creation for the monitored field.
+	itemslot.DefaultMonitored = itemslotDescMonitored.Default.(bool)
+	// itemslotDescVersion is the schema descriptor for version field.
+	itemslotDescVersion := itemslotFields[8].Descriptor()
+	// itemslot.DefaultVersion holds the default value on creation for the version field.
+	itemslot.DefaultVersion = itemslotDescVersion.Default.(int)
+	// itemslot.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	itemslot.VersionValidator = itemslotDescVersion.Validators[0].(func(int) error)
 	leaseFields := schema.Lease{}.Fields()
 	_ = leaseFields
 	// leaseDescHolderNode is the schema descriptor for holder_node field.

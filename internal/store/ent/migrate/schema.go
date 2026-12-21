@@ -963,6 +963,56 @@ var (
 			},
 		},
 	}
+	// ItemSlotsColumns holds the columns for the "item_slots" table.
+	ItemSlotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "monitored", Type: field.TypeBool, Default: false},
+		{Name: "coverage", Type: field.TypeEnum, Enums: []string{"none", "partial", "complete"}, Default: "none"},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "item_id", Type: field.TypeInt64},
+		{Name: "title_slot_id", Type: field.TypeInt64},
+		{Name: "slot_definition_id", Type: field.TypeString},
+	}
+	// ItemSlotsTable holds the schema information for the "item_slots" table.
+	ItemSlotsTable = &schema.Table{
+		Name:       "item_slots",
+		Columns:    ItemSlotsColumns,
+		PrimaryKey: []*schema.Column{ItemSlotsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "item_slots_items_item",
+				Columns:    []*schema.Column{ItemSlotsColumns[6]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "item_slots_title_slots_title_slot",
+				Columns:    []*schema.Column{ItemSlotsColumns[7]},
+				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "item_slots_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{ItemSlotsColumns[8]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "itemslot_item_id_slot_definition_id",
+				Unique:  true,
+				Columns: []*schema.Column{ItemSlotsColumns[6], ItemSlotsColumns[8]},
+			},
+			{
+				Name:    "itemslot_title_slot_id",
+				Unique:  false,
+				Columns: []*schema.Column{ItemSlotsColumns[7]},
+			},
+		},
+	}
 	// LeasesColumns holds the columns for the "leases" table.
 	LeasesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 255},
@@ -2034,6 +2084,7 @@ var (
 		IndexerStatesTable,
 		IndexerUsagesTable,
 		ItemsTable,
+		ItemSlotsTable,
 		LeasesTable,
 		LibraryGroupsTable,
 		LibraryGroupMembersTable,
@@ -2117,6 +2168,13 @@ func init() {
 	ItemsTable.Annotation = &entsql.Annotation{}
 	ItemsTable.Annotation.Checks = map[string]string{
 		"item_container_by_kind": "((kind IN ('movie', 'adult_movie') AND container_id IS NULL) OR (kind NOT IN ('movie', 'adult_movie') AND container_id IS NOT NULL))",
+	}
+	ItemSlotsTable.ForeignKeys[0].RefTable = ItemsTable
+	ItemSlotsTable.ForeignKeys[1].RefTable = TitleSlotsTable
+	ItemSlotsTable.ForeignKeys[2].RefTable = SlotDefinitionsTable
+	ItemSlotsTable.Annotation = &entsql.Annotation{}
+	ItemSlotsTable.Annotation.Checks = map[string]string{
+		"item_slot_version_positive": "version >= 1",
 	}
 	LibraryGroupMembersTable.ForeignKeys[0].RefTable = LibraryGroupsTable
 	LibraryGroupMembersTable.ForeignKeys[1].RefTable = RootFoldersTable
