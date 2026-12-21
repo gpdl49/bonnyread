@@ -155,17 +155,22 @@ func (w *tvImportRecoveryWorker) block(ctx context.Context, job *rivertype.JobRo
 // discarded reports whether River gave up on the download's newest import job
 // and no other one is live. A cancelled job was stopped on purpose.
 func (w *tvImportRecoveryWorker) discarded(ctx context.Context, tx *store.Tx, id string) (bool, error) {
-	jobs, err := w.app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(100).
+	newest, live, err := w.app.tvImportJobs(ctx, tx, id)
+	return err == nil && !live && newest != nil && newest.State == rivertype.JobStateDiscarded, err
+}
+
+// tvImportJobs returns the download's newest import job and whether any is
+// waiting or running. Unlike enqueue, it does not depend on the job's owner.
+func (app *App) tvImportJobs(ctx context.Context, tx *store.Tx, id string) (newest *rivertype.JobRow, live bool, err error) {
+	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(100).
 		OrderBy(river.JobListOrderByID, river.SortOrderDesc).Where(
 		`args ->> 'action' = @action AND args ->> 'target' = @target`,
 		river.NamedArgs{"action": tvImportAction, "target": id}))
-	if err != nil {
-		return false, err
+	if err != nil || len(jobs.Jobs) == 0 {
+		return nil, false, err
 	}
 	for _, job := range jobs.Jobs {
-		if job.FinalizedAt == nil {
-			return false, nil
-		}
+		live = live || job.FinalizedAt == nil
 	}
-	return len(jobs.Jobs) != 0 && jobs.Jobs[0].State == rivertype.JobStateDiscarded, nil
+	return jobs.Jobs[0], live, nil
 }
