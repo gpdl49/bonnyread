@@ -18,10 +18,12 @@ import (
 )
 
 const (
-	Version     = "1.11.0"
-	Category    = "bonnyread-movies"
-	maxNZB      = 8 << 20
-	maxResponse = 8 << 20
+	Version       = "1.11.0"
+	MovieCategory = "bonnyread-movies"
+	TVCategory    = "bonnyread-tv"
+	Category      = MovieCategory // Default for existing movie callers.
+	maxNZB        = 8 << 20
+	maxResponse   = 8 << 20
 )
 
 var (
@@ -62,10 +64,19 @@ func validMarker(marker string) bool {
 	return err == nil && id != uuid.Nil && id.String() == marker
 }
 
-// Add sends one addfile request. The workflow authorizes it only after it
-// persists a new submission intent. ErrUncertain requires observation only.
+// Add sends one addfile request in the default movie category.
 func (client *Client) Add(ctx context.Context, marker string, nzb []byte) (AddReceipt, error) {
-	if !validMarker(marker) || len(nzb) == 0 || len(nzb) > maxNZB {
+	return client.AddForCategory(ctx, Category, marker, nzb)
+}
+
+func supportedCategory(category string) bool {
+	return category == MovieCategory || category == TVCategory
+}
+
+// AddForCategory sends one addfile request. The workflow authorizes it only after it
+// persists a new submission intent. ErrUncertain requires observation only.
+func (client *Client) AddForCategory(ctx context.Context, category, marker string, nzb []byte) (AddReceipt, error) {
+	if !supportedCategory(category) || !validMarker(marker) || len(nzb) == 0 || len(nzb) > maxNZB {
 		return AddReceipt{}, ErrRejected
 	}
 	var body bytes.Buffer
@@ -81,7 +92,7 @@ func (client *Client) Add(ctx context.Context, marker string, nzb []byte) (AddRe
 		return AddReceipt{}, err
 	}
 	params := url.Values{
-		"mode": {"addfile"}, "nzbname": {marker}, "cat": {Category},
+		"mode": {"addfile"}, "nzbname": {marker}, "cat": {category},
 		"priority": {"0"}, "pp": {"3"}, "script": {"None"},
 	}
 	var result struct {

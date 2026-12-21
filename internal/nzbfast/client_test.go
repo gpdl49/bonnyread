@@ -84,6 +84,14 @@ func TestRecoveryFixtures(t *testing.T) {
 }
 
 func TestAddLostReplyThenObserve(t *testing.T) {
+	for _, category := range []string{MovieCategory, TVCategory} {
+		t.Run(category, func(t *testing.T) {
+			testAddLostReplyThenObserve(t, category)
+		})
+	}
+}
+
+func testAddLostReplyThenObserve(t *testing.T, category string) {
 	const marker = "018f29b0-7a50-7afe-aada-7a1bee152001"
 	var adds atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -93,8 +101,10 @@ func TestAddLostReplyThenObserve(t *testing.T) {
 		switch r.URL.Query().Get("mode") {
 		case "addfile":
 			adds.Add(1)
-			if r.Method != http.MethodPost || r.URL.Query().Get("nzbname") != marker || r.URL.Query().Get("cat") != Category {
-				t.Errorf("incorrect add request: %s %s", r.Method, r.URL.Path)
+			query := r.URL.Query()
+			if r.Method != http.MethodPost || query.Get("nzbname") != marker || query.Get("cat") != category ||
+				query.Get("priority") != "0" || query.Get("pp") != "3" || query.Get("script") != "None" {
+				t.Errorf("incorrect add request: %s %s", r.Method, r.URL.RequestURI())
 			}
 			file, header, err := r.FormFile("nzbfile")
 			if err != nil {
@@ -112,8 +122,15 @@ func TestAddLostReplyThenObserve(t *testing.T) {
 			}
 			conn.Close()
 		case "queue":
-			_, _ = w.Write([]byte(`{"queue":{"slots":[{"nzo_id":"NZB-a","name":"` + marker + `","status":"Downloading"}],"noofslots":1,"noofslots_total":1}}`))
+			if r.URL.Query().Has("cat") {
+				t.Error("queue lookup must span categories")
+			}
+			// The category may change after the add. Keep the original marker.
+			_, _ = w.Write([]byte(`{"queue":{"slots":[{"nzo_id":"NZB-a","filename":"` + marker + `","status":"Downloading","cat":"manual"}],"noofslots":1,"noofslots_total":1}}`))
 		case "history":
+			if r.URL.Query().Has("cat") || r.URL.Query().Get("search") != marker {
+				t.Error("history lookup must search for the marker across categories")
+			}
 			_, _ = w.Write([]byte(`{"history":{"slots":[],"noofslots":0}}`))
 		default:
 			t.Error("unexpected observation request")
@@ -125,8 +142,14 @@ func TestAddLostReplyThenObserve(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err := client.Add(ctx, marker, []byte("<nzb/>")); !errors.Is(err, ErrUncertain) {
-		t.Fatalf("lost response returned %v", err)
+	var addErr error
+	if category == MovieCategory {
+		_, addErr = client.Add(ctx, marker, []byte("<nzb/>"))
+	} else {
+		_, addErr = client.AddForCategory(ctx, category, marker, []byte("<nzb/>"))
+	}
+	if !errors.Is(addErr, ErrUncertain) {
+		t.Fatalf("lost response returned %v", addErr)
 	}
 	result, err := client.Observe(ctx, marker, "")
 	if err != nil {
@@ -134,6 +157,20 @@ func TestAddLostReplyThenObserve(t *testing.T) {
 	}
 	if result.Phase != "downloading" || result.ClientID != "NZB-a" || adds.Load() != 1 {
 		t.Fatalf("incorrect reconciliation: %+v, %d adds", result, adds.Load())
+	}
+}
+
+func TestUnsupportedCategoryRejectedLocally(t *testing.T) {
+	client := &Client{} // No endpoint or HTTP transport.
+	ctx := context.Background()
+	const marker = "018f29b0-7a50-7afe-aada-7a1bee152001"
+	for _, category := range []string{"", "other"} {
+		if _, err := client.AddForCategory(ctx, category, marker, []byte("<nzb/>")); !errors.Is(err, ErrRejected) {
+			t.Errorf("add with category %q returned %v", category, err)
+		}
+		if err := client.VerifyForCategory(ctx, category, "/fixture/downloads"); err == nil {
+			t.Errorf("verified unsupported category %q", category)
+		}
 	}
 }
 

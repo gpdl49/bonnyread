@@ -322,15 +322,21 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 }
 
 func (work attempt) inspectImportPayload(ctx context.Context, id, storage string) (placement.Effect, error) {
-	dir, err := work.app.files.DownloadDir(storage, nzbfast.Category, id)
+	return work.app.inspectPayload(ctx, nzbfast.MovieCategory, id, storage)
+}
+
+// inspectPayload fingerprints the one video of a finished Usenet download. The
+// storage path must be the download's own directory in the given category.
+func (app *App) inspectPayload(ctx context.Context, category, id, storage string) (placement.Effect, error) {
+	dir, err := app.files.DownloadDir(storage, category, id)
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	payload, err := work.app.files.DownloadFile(dir)
+	payload, err := app.files.DownloadFile(dir)
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	fingerprint, err := work.app.files.Inspect(ctx, payload)
+	fingerprint, err := app.files.Inspect(ctx, payload)
 	if err != nil {
 		return placement.Effect{}, err
 	}
