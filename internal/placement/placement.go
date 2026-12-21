@@ -35,7 +35,9 @@ type Fingerprint struct {
 
 type Effect struct {
 	// ID is the alphanumeric identifier of the durable import effect.
-	ID          string
+	ID string
+	// AttemptID identifies one placement invocation and is never journaled.
+	AttemptID   uuid.UUID
 	Source      string
 	Destination string
 	RootPath    string
@@ -143,8 +145,8 @@ func (roots *Roots) Inspect(ctx context.Context, source string) (Fingerprint, er
 
 // Commit publishes a journaled copy without overwriting an existing file.
 // Replaying a previously published effect verifies the existing file's digest.
-func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
-	if !effectID(effect.ID) || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
+func (roots *Roots) Commit(ctx context.Context, effect Effect) (commitErr error) {
+	if effect.AttemptID == uuid.Nil || !effectID(effect.ID) || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
 		return errors.New("invalid import effect")
 	}
 	library := roots.library
@@ -171,8 +173,9 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	}
 	defer target.Close()
 	destination := filepath.Base(effect.Destination)
-	stage := ".bonnyread-import-" + effect.ID + ".part"
-	if LibraryPathKey(destination) == LibraryPathKey(stage) {
+	stage := ".bonnyread-import-" + effect.ID + "." + effect.AttemptID.String() + ".part"
+	key := LibraryPathKey(destination)
+	if strings.HasPrefix(key, ".bonnyread-import-") && strings.HasSuffix(key, ".part") {
 		return errors.New("destination is reserved for the import journal")
 	}
 	if err := checkLibraryEntry(target, destination, false); err != nil {
@@ -184,7 +187,7 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	case err == nil && got != effect.Fingerprint:
 		return ErrConflict
 	case err == nil:
-		return finish(target, stage)
+		return syncDirectory(target)
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
@@ -200,16 +203,20 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	}
 	defer reader.Close()
 
-	// An interrupted worker may have left its own unpublished file.
-	if err := removeStage(target, stage); err != nil {
-		return err
+	// Register cleanup only after an exclusive create or link succeeds.
+	cleanup := func() {
+		commitErr = errors.Join(commitErr, target.Remove(stage), syncDirectory(target))
 	}
 	if effect.PreferHardlink {
-		linked, err := stageHardlink(ctx, source, target, filepath.Base(effect.Source), stage, reader, effect.Fingerprint)
+		linked, err := stageHardlink(source, target, filepath.Base(effect.Source), stage)
 		if err != nil {
 			return err
 		}
 		if linked {
+			defer cleanup()
+			if err := verifyStagedHardlink(ctx, target, stage, reader, effect.Fingerprint); err != nil {
+				return err
+			}
 			return publishStage(ctx, target, destination, stage, effect.Fingerprint)
 		}
 	}
@@ -222,6 +229,7 @@ func (roots *Roots) Commit(ctx context.Context, effect Effect) error {
 	if err != nil {
 		return err
 	}
+	defer cleanup()
 	actual, copyErr := copyFingerprint(ctx, writer, reader)
 	syncErr := writer.Sync()
 	if err := errors.Join(copyErr, syncErr, writer.Close()); err != nil {
@@ -256,7 +264,7 @@ func publishStage(ctx context.Context, target *os.Root, destination, stage strin
 			return ErrConflict
 		}
 	}
-	return finish(target, stage)
+	return nil
 }
 
 func effectID(id string) bool {
@@ -269,27 +277,6 @@ func effectID(id string) bool {
 		}
 	}
 	return true
-}
-
-func finish(root *os.Root, stage string) error {
-	if err := removeStage(root, stage); err != nil {
-		return err
-	}
-	return syncDirectory(root)
-}
-
-func removeStage(root *os.Root, stage string) error {
-	info, err := root.Lstat(stage)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() {
-		return errors.New("import staging path is occupied by a nonregular file")
-	}
-	return root.Remove(stage)
 }
 
 func syncDirectory(root *os.Root) error {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/placement"
 )
 
@@ -49,7 +50,7 @@ func TestImportSpaceRefusalAndPublishedReplay(t *testing.T) {
 		samples++
 		return &free, nil
 	}
-	effect := placement.Effect{ID: "test-space", Source: source, Destination: destination, Fingerprint: fingerprint,
+	effect := placement.Effect{AttemptID: uuid.New(), ID: "test-space", Source: source, Destination: destination, Fingerprint: fingerprint,
 		BeforeCopy: importSpaceCheck(readSpace, fingerprint.Size, reserve)}
 	if err := roots.Commit(ctx, effect); !errors.Is(err, errMinimumFreeSpace) {
 		t.Fatalf("space refusal=%v", err)
