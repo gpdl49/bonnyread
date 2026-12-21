@@ -11,8 +11,17 @@ import (
 	"strings"
 )
 
-// Verify checks the dedicated instance's live settings before a new add.
+// Verify checks the live settings for the default movie category before a new add.
 func (client *Client) Verify(ctx context.Context, downloadRoot string) error {
+	return client.VerifyForCategory(ctx, Category, downloadRoot)
+}
+
+// VerifyForCategory checks the instance-wide settings and the selected category
+// before a new add.
+func (client *Client) VerifyForCategory(ctx context.Context, category, downloadRoot string) error {
+	if !supportedCategory(category) {
+		return errors.New("unsupported NZBFast category")
+	}
 	if err := client.CheckVersion(ctx); err != nil {
 		return err
 	}
@@ -50,17 +59,22 @@ func (client *Client) Verify(ctx context.Context, downloadRoot string) error {
 			drift = append(drift, key)
 		}
 	}
-	var categories map[string]struct {
+	var categories map[string]json.RawMessage
+	if err := json.Unmarshal(values["cat_meta"], &categories); err != nil {
+		return errors.New("invalid NZBFast category settings")
+	}
+	var selected struct {
 		Dir    string `json:"dir"`
 		Rename *bool  `json:"nzb_name"`
 		Script string `json:"script"`
 	}
-	if err := json.Unmarshal(values["cat_meta"], &categories); err != nil {
-		return errors.New("invalid NZBFast category settings")
+	if entry, exists := categories[category]; exists {
+		if err := json.Unmarshal(entry, &selected); err != nil {
+			return fmt.Errorf("invalid NZBFast category settings: cat_meta.%s", category)
+		}
 	}
-	category := categories[Category]
-	if category.Dir != Category || category.Rename == nil || *category.Rename || (category.Script != "" && category.Script != "None") {
-		drift = append(drift, "cat_meta."+Category)
+	if selected.Dir != category || selected.Rename == nil || *selected.Rename || (selected.Script != "" && selected.Script != "None") {
+		drift = append(drift, "cat_meta."+category)
 	}
 	if len(drift) > 0 {
 		slices.Sort(drift)
