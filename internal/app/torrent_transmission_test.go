@@ -1,19 +1,27 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
 	trtest "github.com/gpdl49/bonnyread/internal/downloads/transmission/transmissiontest"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -42,12 +50,9 @@ func newTransmissionHarness(t *testing.T, db store.DatabaseConfig, prepare func(
 	if prepare != nil {
 		prepare(fake)
 	}
-	// The settings API does not offer this mode yet, so store the row itself.
-	if err := h.app.store.Transact(t.Context(), func(tx *store.Tx) error {
-		_, err := tx.SQL.ExecContext(t.Context(), `INSERT INTO torrent_clients (id, url, mode, username, secret, removal, seed_poll_seconds)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`, movieTorrentClientID, fake.URL, string(transmissionMode), trtest.Username, trtest.Secret, "remove_data", 1)
-		return err
-	}); err != nil {
+	seeding := defaultSeedingSettings()
+	seeding.Removal, seeding.SeedPollSeconds = gen.TorrentSeedingSettingsRemovalRemoveData, 1
+	if _, err := h.app.ReplaceTorrentClient(t.Context(), transmissionInput(fake, &seeding)); err != nil {
 		t.Fatal(err)
 	}
 	release := h.candidate(webAlpha, h.now)
@@ -246,26 +251,95 @@ func TestTransmissionObservation(t *testing.T) {
 	}
 }
 
-func TestTransmissionSettingsNeedAPISupport(t *testing.T) {
-	app := openIndexerTestApp(t)
-	fake := trtest.New(app.downloadDir)
-	defer fake.Close()
-	secret, user := trtest.Secret, trtest.Username
-	mode := gen.TorrentClientMode(transmissionMode)
-	if mode.Valid() {
-		t.Skip("the public API offers Transmission")
-	}
-	if _, err := app.ReplaceTorrentClient(t.Context(), gen.TorrentClientInput{Url: fake.URL, Mode: mode, Username: &user, Secret: &secret}); err == nil {
-		t.Fatal("saved a mode that the public API does not declare")
-	}
-	config := qbittorrent.Config{URL: fake.URL, Mode: transmissionMode, User: user, Secret: secret}
-	same := config
-	same.Mode = qbittorrent.Cookie
-	if torrentTarget(config) == torrentTarget(same) {
+func transmissionInput(fake *trtest.Server, seeding *gen.TorrentSeedingSettings) gen.TorrentClientInput {
+	user, secret := trtest.Username, trtest.Secret
+	return gen.TorrentClientInput{Url: fake.URL, Mode: gen.TorrentClientMode(transmissionMode), Username: &user, Secret: &secret, Seeding: seeding}
+}
+
+func TestTransmissionSettingsRoundTrip(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		config := indexerTestConfig(t)
+		config.Database = db
+		app := openTestApp(t, config)
+		fake := trtest.New(config.DownloadDir)
+		defer fake.Close()
+		handler, err := httpapi.New(app, "http://127.0.0.1:7979")
+		if err != nil {
+			t.Fatal(err)
+		}
+		login, err := app.Login(t.Context(), "test-owner", "synthetic indexer test password")
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := func(method, suffix string, settings map[string]any, want int) string {
+			t.Helper()
+			var data []byte
+			if settings != nil {
+				if data, err = json.Marshal(settings); err != nil {
+					t.Fatal(err)
+				}
+			}
+			req := httptest.NewRequest(method, "/api/v1/settings/download-client"+suffix, bytes.NewReader(data))
+			req.Header.Set("Origin", "http://127.0.0.1:7979")
+			if settings != nil {
+				req.Header.Set("Content-Type", "application/json")
+			}
+			req.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: login.Token})
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, req)
+			body := response.Body.String()
+			if strings.Contains(body, trtest.Secret) || strings.Contains(body, trtest.Username) {
+				t.Fatalf("%s %s echoed credentials", method, suffix)
+			}
+			if response.Code != want {
+				t.Fatalf("%s %s = %d, want %d: %s", method, suffix, response.Code, want, body)
+			}
+			return body
+		}
+
+		settings := map[string]any{"mode": "transmission", "url": fake.URL + "/", "secret": trtest.Secret}
+		request(http.MethodPut, "", settings, http.StatusUnprocessableEntity) // No username.
+		settings["username"] = trtest.Username
+		request(http.MethodPut, "", settings, http.StatusOK)
+		var got gen.TorrentClient
+		if err := json.Unmarshal([]byte(request(http.MethodGet, "", nil, http.StatusOK)), &got); err != nil {
+			t.Fatal(err)
+		}
+		if !got.Configured || got.Mode == nil || string(*got.Mode) != "transmission" || got.Url == nil || *got.Url != fake.URL ||
+			got.Seeding == nil || *got.Seeding != defaultSeedingSettings() {
+			t.Fatalf("saved settings = %+v", got)
+		}
+		row, err := app.store.Catalog.TorrentClient.Get(t.Context(), movieTorrentClientID)
+		if err != nil || row.Mode != torrentclient.ModeTransmission || row.Username != trtest.Username || row.Secret != trtest.Secret {
+			t.Fatalf("stored settings do not match the input: %v", err)
+		}
+		// The ent validator accepts the value too.
+		if err := row.Update().SetMode(torrentclient.ModeTransmission).Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if body := request(http.MethodPost, "/test", nil, http.StatusOK); !strings.Contains(body, "4.0.6") {
+			t.Fatalf("connection test = %s", body)
+		}
+		fake.SetRPCVersion(18)
+		if body := request(http.MethodPost, "/test", nil, http.StatusUnprocessableEntity); !strings.Contains(body, "Transmission 4.0.x") {
+			t.Fatalf("unsupported version = %s", body)
+		}
+
+		// Switching back selects the WebAPI transport again.
+		qb := qbtest.New(app.downloadDir, qbittorrent.Cookie)
+		defer qb.Close()
+		configureFakeTorrent(t, app, qb)
+		if body := request(http.MethodPost, "/test", nil, http.StatusOK); !strings.Contains(body, "2.14.1") {
+			t.Fatalf("connection test = %s", body)
+		}
+	})
+}
+
+func TestTorrentTargetKeepsClientsApart(t *testing.T) {
+	config := qbittorrent.Config{URL: "http://client.invalid", Mode: transmissionMode}
+	webAPI := config
+	webAPI.Mode = qbittorrent.Cookie
+	if torrentTarget(config) == torrentTarget(webAPI) {
 		t.Fatal("different clients share a target")
-	}
-	config.User, config.Secret = "", ""
-	if _, err := newTorrentDownloader(config); err == nil {
-		t.Fatal("managed client accepted an unauthenticated daemon")
 	}
 }

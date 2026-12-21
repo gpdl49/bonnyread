@@ -2114,7 +2114,7 @@ var (
 	TorrentClientsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "url", Type: field.TypeString},
-		{Name: "mode", Type: field.TypeEnum, Enums: []string{"cookie", "bearer", "qui"}},
+		{Name: "mode", Type: field.TypeEnum, Enums: []string{"cookie", "bearer", "qui", "transmission"}},
 		{Name: "username", Type: field.TypeString, Default: ""},
 		{Name: "secret", Type: field.TypeString, Default: ""},
 		{Name: "removal", Type: field.TypeEnum, Enums: []string{"remove", "remove_data"}, Default: "remove"},

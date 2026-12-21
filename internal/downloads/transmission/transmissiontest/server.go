@@ -31,6 +31,7 @@ type Server struct {
 
 	mu          sync.Mutex
 	session     int
+	rpcVersion  int
 	challenges  int
 	adds        int
 	removes     int
@@ -41,9 +42,16 @@ type Server struct {
 }
 
 func New(root string) *Server {
-	s := &Server{Root: root, session: 1, torrents: map[string]Torrent{}}
+	s := &Server{Root: root, session: 1, rpcVersion: 17, torrents: map[string]Torrent{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
+}
+
+// SetRPCVersion sets the version that session-get reports.
+func (s *Server) SetRPCVersion(version int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rpcVersion = version
 }
 
 type Counts struct {
@@ -137,7 +145,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch req.Method {
 	case "session-get":
-		reply(w, map[string]any{"rpc-version": 17, "version": "4.0.6 (fixture)", "download-dir": s.Root})
+		reply(w, map[string]any{"rpc-version": s.rpcVersion, "version": "4.0.6 (fixture)", "download-dir": s.Root})
 	case "free-space":
 		reply(w, map[string]any{"path": req.Args.Path, "size-bytes": 987654321})
 	case "torrent-add":

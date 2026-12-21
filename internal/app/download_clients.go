@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
+	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -235,8 +237,11 @@ func (app *App) TestTorrentClient(ctx context.Context) (gen.TorrentClientTest, e
 		return gen.TorrentClientTest{}, problem(http.StatusConflict, "protocol_unsupported", "Configure a torrent client first.")
 	}
 	version, err := connection.client.Version(ctx)
+	if errors.Is(err, transmission.ErrVersion) {
+		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "This Transmission version is not supported. Use Transmission 4.0.x (RPC v17).")
+	}
 	if err != nil {
-		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "Could not connect to WebAPI v2. Check the URL and credentials.")
+		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "Could not connect to the torrent client. Check the URL and credentials.")
 	}
 	return gen.TorrentClientTest{WebApiVersion: version}, nil
 }

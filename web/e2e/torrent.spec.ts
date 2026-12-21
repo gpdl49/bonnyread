@@ -96,7 +96,7 @@ test('configure qBittorrent, grab a Torznab release and import it while seeding'
     await expect(client.getByText('Download client saved.')).toBeVisible();
     await expect(client.getByLabel('WebUI password')).toHaveValue('');
     await client.getByRole('button', { name: 'Test connection' }).click();
-    await expect(client.getByText('Connected to WebAPI 2.14.1.')).toBeVisible();
+    await expect(client.getByText('Connected. Client version: 2.14.1.')).toBeVisible();
 
     const indexers = page.getByRole('region', { name: 'Indexers' });
     await indexers.getByRole('button', { name: 'Add indexer' }).click();

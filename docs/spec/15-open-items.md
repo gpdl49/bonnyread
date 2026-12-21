@@ -130,6 +130,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-207 | `grabbable` predicate | `monitored(i,s)`, ignoring `released`, `include_specials` and `search_hold` |
 | OPN-208 | Event naming: Go type names vs notifiable ids | CamelCase Go types; dotted lowercase notifiable ids mapped per area |
 | OPN-209 | Signal that reports a search's grabs | Evaluation emits `SearchEvaluated{search_id, grabbed}` |
+| OPN-210 | Transmission transport: native client or `hekmon/transmissionrpc/v3` | None yet; the native RPC v17 transport stands as a recorded deviation |
 
 ## Concepts
 
@@ -904,6 +905,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 | open-issues.md §C Runtime | OPN-065–072 (the first runtime bullet is split into OPN-065 and OPN-066) |
 | Raised while writing the specification (no design-doc question) | OPN-101–138 |
 | Cross-file consistency review, needing a decision | OPN-201–209 |
+| Implementation deviation, needing a decision | OPN-210 |
 
 ## Review findings needing a decision
 
@@ -964,3 +966,10 @@ These entries were found by the cross-file consistency review of 2026-09-28. Eac
 - Phase: P1.
 - Source: ACQ-090; DLD-118; EVL-103.
 - Used by: 03-acquisition.md, 04-evaluation.md, 05-downloads.md.
+
+**OPN-210** (MUST) Transmission transport: native client or `hekmon/transmissionrpc/v3`. `05-downloads.md` DLD-027 names the library, but the shipped transport is native. It covers only RPC v17 (Transmission 4.0.x) and is tested only against a synthetic daemon. No default is proposed; the deviation stands until this is decided.
+- Positions: (a) keep the native transport and amend DLD-027: it uses the shared outbound HTTP policy (`internal/httpx`), never retries a write whose outcome is unknown, and keeps server text out of errors, but Bonnyread then maintains RPC support, including 4.1; (b) adopt `hekmon/transmissionrpc/v3` as specified, after checking its version support, its retry behaviour and that it accepts the shared HTTP client.
+- Also to settle: support for Transmission 4.1 (RPC v18), which DLD-027's `≥ 4.0` includes.
+- Phase: P1.
+- Source: DLD-027.
+- Used by: 05-downloads.md.
