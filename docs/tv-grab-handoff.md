@@ -38,7 +38,9 @@ state change and the completion of its predecessor. After the add intent
 commits, a lost response or a restart leads only to observation.
 
 `tv_import` checks the root's marker, conflicting library and catalog paths and
-free space, then uses the same journaled placement as movies. An unavailable
+free space, then uses the same journaled placement as movies. It accepts only
+the TV root reserved at startup, which the root folder API cannot change, so
+root folder requests do not wait for a TV copy. An unavailable
 root or low space snoozes the job for up to a day. `CompleteTVImport` writes the
 file, its link and the slot's coverage in the transaction that completes the
 job. Every action cancels a row that was restored without its release URL

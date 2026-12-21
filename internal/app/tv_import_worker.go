@@ -20,9 +20,12 @@ import (
 // importTV places a journaled payload and records it. Placement is replayable:
 // if the worker stops after the file is published, the next attempt verifies
 // the published file against the journal and only records it.
+//
+// A copy can take many minutes, so it does not hold rootMu, which would stall
+// every root folder request. That is safe only for the reserved TV root: it is
+// created at startup, the root folder API changes movie roots alone, and that
+// API refuses a movie root that overlaps or aliases it.
 func (work attempt) importTV(ctx context.Context) error {
-	work.app.rootMu.RLock()
-	defer work.app.rootMu.RUnlock()
 	catalog := work.app.store.Catalog
 	row, err := catalog.TVDownload.Get(ctx, work.job.Args.Target)
 	if ent.IsNotFound(err) {
@@ -57,7 +60,7 @@ func (work attempt) importTV(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if root.MediaKind != rootfolder.MediaKindTv {
+	if root.ID != tvMonitoringRootID || root.MediaKind != rootfolder.MediaKindTv {
 		return work.blockTVImport(ctx, row, tvPlanRefusal(errTVImportRoot))
 	}
 	if issue, _ := inspectRoot(root); issue != "" || root.ReadOnly {
@@ -67,7 +70,11 @@ func (work attempt) importTV(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	err = work.placeImport(ctx, root, placement.Effect{
+	// Root changes replace the adoption registry and never modify it.
+	work.app.rootMu.RLock()
+	adoption := work.app.adoption
+	work.app.rootMu.RUnlock()
+	err = work.placeImport(ctx, root, adoption, placement.Effect{
 		ID: row.ID, Source: filepath.FromSlash(*row.SourcePath), Destination: filepath.FromSlash(*row.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: *row.SizeBytes, SHA256: *row.Sha256},
 		BeforeCopy:  importSpaceCheck(availableDirectoryBytes, *row.SizeBytes, reserve),

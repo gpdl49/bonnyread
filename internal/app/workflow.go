@@ -15,6 +15,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -440,7 +441,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	effect.BeforeCopy = importSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
-	err = work.placeImport(ctx, root, effect)
+	err = work.placeImport(ctx, root, work.app.adoption, effect)
 	if errors.Is(err, errMinimumFreeSpace) {
 		return work.importSpaceRetry(ctx, row)
 	}
@@ -473,11 +474,13 @@ func (work attempt) importFile(ctx context.Context) error {
 	})
 }
 
-func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, effect placement.Effect) error {
+// placeImport publishes a journaled file. The caller must ensure that root does
+// not change meanwhile: hold rootMu for a movie root.
+func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adoption *libraryadoption.Library, effect placement.Effect) error {
 	if root.ReadOnly || placement.OverlappingRoots(root.Path, work.app.stateDir) {
 		return placement.ErrConflict
 	}
-	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(root.Path, effect.Destination)); err != nil {
+	if err := adoption.CheckWrite(ctx, filepath.Join(root.Path, effect.Destination)); err != nil {
 		return placement.ErrConflict
 	}
 	paths, err := work.app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID)).Select(mediafile.FieldPath).Strings(ctx)

@@ -234,7 +234,7 @@ func TestRootFolderMarkerMismatchBlocksImportAndAdoption(t *testing.T) {
 		t.Fatalf("root issues = %+v", updated.Issues)
 	}
 	effect := placement.Effect{ID: uuid.NewString(), Source: "source.mkv", Destination: "new/movie.mkv"}
-	if err := (attempt{app: core}).placeImport(ctx, root, effect); !errors.Is(err, placement.ErrRootMarkerMismatch) {
+	if err := (attempt{app: core}).placeImport(ctx, root, core.adoption, effect); !errors.Is(err, placement.ErrRootMarkerMismatch) {
 		t.Fatalf("import on mismatched root = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(config.LibraryDir, "new")); !errors.Is(err, fs.ErrNotExist) {
