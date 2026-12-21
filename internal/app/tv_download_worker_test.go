@@ -141,16 +141,7 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "version":
 		fmt.Fprint(w, `{"nzbfast":"1.11.0"}`)
 	case "get_config":
-		fmt.Fprintf(w, `{"config":{"nzbfast":{"out_dir":%q,"auto_rename":false,
-			"rename_junk":false,"rename_media_only":false,"rename_from_nzb":false,
-			"early_file_publish":false,"write_through":false,"heal_auto":false,
-			"refeed_nzb":false,"alt_auto_search":false,"alt_auto_switch":false,
-			"identity_lookup":false,"index_enabled":false,"spot_enabled":false,
-			"watchlist_external":false,"smart_folders":[],"library_cats":[],
-			"move_completed":"","move_completed_cats":"","write_through_cats":"",
-			"pre_queue_script":"","script":"","dupe_scope":"exact","dupe_action":"pause",
-			"history_keep_count":0,"history_keep_secs":0,
-			"cat_meta":{"bonnyread-tv":{"dir":%q,"nzb_name":false,"script":"None"}}}}}`, f.app.downloadDir, f.category)
+		fmt.Fprint(w, tvNZBFastConfig(f.app.downloadDir, f.category))
 	case "addfile":
 		if query.Get("cat") != nzbfast.TVCategory || query.Get("nzbname") != f.row.ID {
 			f.Errorf("add used category %q and marker %q", query.Get("cat"), query.Get("nzbname"))
@@ -184,12 +175,32 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, `{"history":{"slots":[],"noofslots":0}}`)
 			return
 		}
-		fmt.Fprintf(w, `{"history":{"slots":[{"nzo_id":"NZB-tv","name":%q,"status":"Completed","storage":%q,"move_pending":false,
-			"move_failed":"","move_split":"","password_required":false,"unpack_blocked_by":"","auto_retry_at":null}],"noofslots":1}}`, f.row.ID, f.storage())
+		fmt.Fprint(w, tvNZBFastHistory(f.row.ID, f.storage()))
 	default:
 		f.Errorf("unexpected NZBFast request %q", mode)
 		w.WriteHeader(http.StatusBadRequest)
 	}
+}
+
+// tvNZBFastConfig returns settings that pass verification when the TV
+// category uses its own directory.
+func tvNZBFastConfig(downloads, tvDirectory string) string {
+	return fmt.Sprintf(`{"config":{"nzbfast":{"out_dir":%q,"auto_rename":false,
+		"rename_junk":false,"rename_media_only":false,"rename_from_nzb":false,
+		"early_file_publish":false,"write_through":false,"heal_auto":false,
+		"refeed_nzb":false,"alt_auto_search":false,"alt_auto_switch":false,
+		"identity_lookup":false,"index_enabled":false,"spot_enabled":false,
+		"watchlist_external":false,"smart_folders":[],"library_cats":[],
+		"move_completed":"","move_completed_cats":"","write_through_cats":"",
+		"pre_queue_script":"","script":"","dupe_scope":"exact","dupe_action":"pause",
+		"history_keep_count":0,"history_keep_secs":0,
+		"cat_meta":{"bonnyread-tv":{"dir":%q,"nzb_name":false,"script":"None"}}}}}`, downloads, tvDirectory)
+}
+
+// tvNZBFastHistory reports one completed download.
+func tvNZBFastHistory(marker, storage string) string {
+	return fmt.Sprintf(`{"history":{"slots":[{"nzo_id":"NZB-tv","name":%q,"status":"Completed","storage":%q,"move_pending":false,
+			"move_failed":"","move_split":"","password_required":false,"unpack_blocked_by":"","auto_retry_at":null}],"noofslots":1}}`, marker, storage)
 }
 
 func (f *tvWorkerFixture) storage() string {

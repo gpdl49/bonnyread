@@ -27,6 +27,7 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv/wanted":                                            {"GET"},
 	"/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches":   {"POST"},
 	"/api/v1/tv/searches/{searchId}/results":                       {"GET"},
+	"/api/v1/tv/searches/{searchId}/results/{resultId}/grab":       {"POST"},
 	"/api/v1/tv/downloads":                                         {"GET"},
 }
 
@@ -86,7 +87,8 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 			checkTVOpenAPIValue(t, child, location)
 		}
 	case string:
-		if value == "tv" && location == "#/components/schemas/ScopeKind/enum" {
+		if value == "tv" && location == "#/components/schemas/ScopeKind/enum" ||
+			value == "tv_download" && location == "#/components/schemas/ResourceChangedEvent/properties/resource/enum" {
 			return
 		}
 		if isTVIdentifier(value) && tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/required")] != value {

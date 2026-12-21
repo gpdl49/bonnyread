@@ -194,7 +194,6 @@ func checkTVEpisodeSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 	}
 	f.expect(f.call(http.MethodGet, filter+"&cursor="+url.QueryEscape(cursor), "", allowed), http.StatusBadRequest, "cursor_mismatch")
 	f.expect(f.call(http.MethodGet, "/api/v1/tv/downloads", "", f.owner), http.StatusOK, "")
-	f.expect(f.call(http.MethodPost, resultsPath+"/"+page.Items[0].Id+"/grab", "", f.owner), http.StatusNotFound, "not_found")
 
 	if err := h.core.store.Catalog.Item.UpdateOneID(pilotID).ClearRuntimeMin().Exec(ctx); err != nil {
 		t.Fatal(err)

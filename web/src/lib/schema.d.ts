@@ -2810,7 +2810,7 @@ export interface components {
              */
             type: "resource.changed";
             /** @enum {string} */
-            resource: "item" | "download";
+            resource: "item" | "download" | "tv_download";
             id: string;
             /** @enum {string} */
             action: "created" | "updated";

@@ -4123,7 +4123,7 @@ components:
       required: [type, resource, id, action, version]
       properties:
         type: {type: string, const: resource.changed}
-        resource: {type: string, enum: [item, download]}
+        resource: {type: string, enum: [item, download, tv_download]}
         id: {type: string}
         action: {type: string, enum: [created, updated]}
         version: {type: integer, format: int64, minimum: 1}

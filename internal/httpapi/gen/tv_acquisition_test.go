@@ -1,4 +1,4 @@
-package tvacquisition
+package gen
 
 import (
 	"net/http"

@@ -1,21 +1,21 @@
-# TV grab worker handoff
+# TV grab workflow
 
-`GET /api/v1/tv/downloads` is registered in the production router and uses the
-existing media-kind scope for `activity:read`. The staged grab route,
-`POST /api/v1/tv/searches/{searchId}/results/{resultId}/grab`, requires
-`library:execute:grab` on the episode slot's current root groups. The production
-OpenAPI overlay still removes that path.
+`POST /api/v1/tv/searches/{searchId}/results/{resultId}/grab` starts the
+download of one standard TV episode. It requires `library:execute:grab` on the
+episode slot's current root groups. `GET /api/v1/tv/downloads` lists downloads
+under the media-kind scope of `activity:read`.
 
-The grab transaction authorizes the slot before looking up its idempotency key.
-A new grab revalidates the accepted stored release against the current episode,
-TV profile, blocklist, library root and the managed Newznab origin, then calls
-`ClaimTVGrab`. It commits the download, the job insertion and the idempotency
-response together. Repeating an active selection can return the original job.
-The returned job targets the TV download with `target.type = "tv_download"`.
-Reading that job through `GET /api/v1/jobs/{jobId}` also requires the TV slot's
-grab permission.
+The grab transaction authorizes the slot before it looks up the idempotency
+key. A new grab revalidates the stored release against the current episode, TV
+profile, blocklist, library root and managed Newznab origin, then calls
+`ClaimTVGrab`. The download, its event, the job and the idempotency response
+commit together. Repeating an active selection returns the original job.
 
-The River job uses kind `first_live` and the existing `workArgs` fields:
+## Jobs
+
+Every TV job has the River kind `first_live` and the queue `tv`. Older nodes
+know the kind but do not work the queue, so they never claim a TV action. The
+job arguments hold no NZB URL, credentials, paths or journal data:
 
 ```json
 {
@@ -27,17 +27,22 @@ The River job uses kind `first_live` and the existing `workArgs` fields:
 }
 ```
 
-Register `tv_submit` in the worker with a TV download fence keyed by `target`.
-Resolve the download and indexer from the catalog. Use `CheckTVDownloadResumable`
-and the current managed Newznab client to verify provenance and fetch the NZB.
-The worker supplies current credentials, so the stored NZB URL contains only the
-credential-free link. Commit `ClaimTVAddIntent` before Add. Use the download UUID
-as the downstream marker and route an existing intent or ambiguous Add outcome
-through Observe. The job arguments carry no NZB URL, credentials, storage paths
-or journal data.
+| Action | Work | Follow-up |
+| --- | --- | --- |
+| `tv_submit` | Verify NZBFast, fetch the NZB, commit the add intent, add once | `tv_observe`, or `tv_submit` if nothing was added |
+| `tv_observe` | Find the download by its marker and journal a finished payload | `tv_observe` or `tv_import` |
+| `tv_import` | Place the journaled file and record it | none |
 
-Once the Add/Observe path is wired and verified, remove the grab action from
-`internal/httpapi/gen/live-routes.overlay.yaml`, regenerate the production
-bindings, and switch the grab method's request and response types from
-`gen/tvacquisition` to `gen`. Add the grab operation to the live TV route
-allowlist and exercise it through the real handler.
+All three claim the fence `tv_download:<UUID>`. Each follow-up commits with the
+state change and the completion of its predecessor. After the add intent
+commits, a lost response or a restart leads only to observation.
+
+`tv_import` checks the root's marker, conflicting library and catalog paths and
+free space, then uses the same journaled placement as movies. An unavailable
+root or low space snoozes the job for up to a day. `CompleteTVImport` writes the
+file, its link and the slot's coverage in the transaction that completes the
+job. Every action cancels a row that was restored without its release URL
+before it contacts a service or opens a root.
+
+Reading any of these jobs requires the slot's grab permission. `resource.changed`
+events with the resource `tv_download` follow the scope of the download list.

@@ -30,11 +30,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
-func TestStagedTVGrabAndDownloads(t *testing.T) {
-	checkPlatformEngines(t, checkStagedTVGrabAndDownloads)
+func TestTVGrabAndDownloads(t *testing.T) {
+	checkPlatformEngines(t, checkTVGrabAndDownloads)
 }
 
-func checkStagedTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
+func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	h := openIdentityApp(t, func(config *Config) {
 		config.Database = db
 		config.TVLibraryDir = filepath.Join(filepath.Dir(config.LibraryDir), "television")
@@ -262,7 +262,14 @@ func checkStagedTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	_, err = grab(principal(readOnly), searchID, valid.ID, "same-request")
 	wantProblem(err, 403, "forbidden")
 	f.expect(f.call(http.MethodGet, jobPath, "", allowed), http.StatusOK, "")
-	f.expect(f.call(http.MethodPost, "/api/v1/tv/searches/"+searchID+"/results/"+valid.ID+"/grab", "", allowed), http.StatusNotFound, "not_found")
+	grabPath := "/api/v1/tv/searches/" + searchID + "/results/" + valid.ID + "/grab"
+	repeated := f.call(http.MethodPost, grabPath, "", allowed)
+	f.expect(repeated, http.StatusAccepted, "")
+	if repeated.Header().Get("Location") != jobPath || repeated.Header().Get("Idempotent-Replayed") != "false" {
+		t.Fatalf("grab over HTTP returned %v", repeated.Header())
+	}
+	f.expect(f.call(http.MethodPost, grabPath, "", readOnly), http.StatusForbidden, "forbidden")
+	f.expect(f.call(http.MethodPost, grabPath, "", wrongGroup), http.StatusNotFound, "not_found")
 
 	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((workArgs{}).Kind()).Where(
 		`args ->> 'action' = @action`, river.NamedArgs{"action": tvSubmitAction}))

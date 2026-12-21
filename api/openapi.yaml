@@ -5039,6 +5039,7 @@ components:
           enum:
             - item
             - download
+            - tv_download
         id:
           type: string
         action:

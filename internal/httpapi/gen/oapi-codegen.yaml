@@ -8,7 +8,5 @@ generate:
 output-options:
   nullable-type: true
   skip-prune: true
-  overlay:
-    path: live-routes.overlay.yaml
 compatibility:
   preserve-original-operation-id-casing-in-embedded-spec: true

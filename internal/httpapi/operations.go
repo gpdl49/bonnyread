@@ -8,7 +8,6 @@ import (
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen/tvacquisition"
 )
 
 var _ gen.StrictServerInterface = (*server)(nil)
@@ -79,8 +78,7 @@ func (s *server) ListTVSearchResults(ctx context.Context, req gen.ListTVSearchRe
 	}, http.StatusOK, false, false)
 }
 
-// GrabTVRelease uses the staged contract until the production overlay can expose it.
-func (s *server) GrabTVRelease(ctx context.Context, req tvacquisition.GrabTVReleaseRequestObject) (tvacquisition.GrabTVReleaseResponseObject, error) {
+func (s *server) GrabTVRelease(ctx context.Context, req gen.GrabTVReleaseRequestObject) (gen.GrabTVReleaseResponseObject, error) {
 	return s.execute(ctx, Call{SearchID: req.SearchId.String(), ResultID: req.ResultId, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, true)
 }
 
