@@ -159,6 +159,10 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		_ = app.Close()
 		return nil, err
 	}
+	if err := app.checkTVLibraryPath(ctx, config.TVLibraryDir); err != nil {
+		_ = app.Close()
+		return nil, fmt.Errorf("configure TV library: %w", err)
+	}
 	return app, nil
 }
 

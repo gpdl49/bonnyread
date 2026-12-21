@@ -73,6 +73,7 @@ type tvImportFixture struct {
 	app     *App
 	web     *identityHarness
 	library string
+	series  int64
 	slot    *ent.ItemSlot
 	info    *ent.EpisodeInfo
 	place   *ent.TitleSlot
@@ -107,7 +108,7 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig) tvImportFix
 		t.Fatal(err)
 	}
 	profile := app.store.Catalog.QualityProfile.Query().AllX(ctx)
-	f := tvImportFixture{T: t, app: app, web: h, library: library}
+	f := tvImportFixture{T: t, app: app, web: h, library: library, series: series.ID}
 	for _, row := range profile {
 		if row.Name != tvMonitoringProfileName {
 			continue

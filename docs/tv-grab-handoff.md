@@ -91,8 +91,7 @@ The `download_client` check still verifies only the movie category. An outage
 or an instance-wide setting that blocks both kinds raises an issue in each check.
 An issue resolves on the first run after the repair.
 
-Neither check affects `/livez` or `/readyz` (DEP-012, PLT-095). Startup is
-separate and unchanged: with `BONNYREAD_TV_LIBRARY_DIR` set, Bonnyread refuses
-to start if the TV root is inaccessible or its marker is missing or foreign. A
-restart in that state fails with `configure TV library` in the process error,
-not with a health issue.
+Neither check affects `/livez` or `/readyz` (DEP-012, PLT-095). A registered TV
+root that is unavailable at startup does not stop Bonnyread: `tv_root` reports
+it and TV writes wait. First setup and a mismatched path still fail with
+`configure TV library`. See [TV root startup](design/tv-root-startup.md).

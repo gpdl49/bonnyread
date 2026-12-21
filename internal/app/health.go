@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	dto "github.com/prometheus/client_model/go"
@@ -63,7 +64,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		indexerHealthCheck{app: app},
 		libraryScanCheck{app: app},
 		metadataSourceCheck{app: app},
-		tvRootCheck{app: app},
+		tvRootCheck{app: app, logged: new(atomic.Value)},
 		tvClientCheck{app: app},
 	}
 	if app.notifications != nil {

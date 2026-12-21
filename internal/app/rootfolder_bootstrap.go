@@ -52,6 +52,9 @@ func (app *App) setupRootFolders(ctx context.Context, config Config) error {
 	}
 	app.setAdoptionRoots(rows)
 	for _, row := range rows {
+		if row.ID == tvMonitoringRootID {
+			continue // The tv_root health check logs it, outside the migration lock.
+		}
 		if reason, _ := inspectRoot(row); reason != "" {
 			slog.Warn("Library root unavailable", "code", "platform.root_unavailable", "root_id", row.ID, "reason", reason)
 		}

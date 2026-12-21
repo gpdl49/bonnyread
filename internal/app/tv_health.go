@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/health"
@@ -40,7 +42,11 @@ func (app *App) tvHealthRoot(ctx context.Context) (*ent.RootFolder, error) {
 
 // tvRootCheck verifies the TV root's marker on this node (DEP-070). Its issues
 // hold the root ID and a reason, never the path or a marker value.
-type tvRootCheck struct{ app *App }
+type tvRootCheck struct {
+	app *App
+	// logged is the last reason written to the log, so that it records changes.
+	logged *atomic.Value
+}
 
 func (tvRootCheck) ID() string              { return tvRootHealthCheckID }
 func (tvRootCheck) Scope() health.Scope     { return health.ScopeNode }
@@ -53,6 +59,13 @@ func (check tvRootCheck) Run(ctx context.Context) ([]health.Issue, error) {
 		return nil, err
 	}
 	reason := tvRootReason(root)
+	if previous, _ := check.logged.Swap(reason).(string); reason != previous {
+		if reason == "" {
+			slog.InfoContext(ctx, "Library root available again", "root_id", root.ID)
+		} else {
+			slog.WarnContext(ctx, "Library root unavailable", "code", health.CodeRootUnavailable, "root_id", root.ID, "reason", reason)
+		}
+	}
 	if reason == "" {
 		return nil, nil
 	}
