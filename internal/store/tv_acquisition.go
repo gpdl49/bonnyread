@@ -205,7 +205,7 @@ type TVObservation struct {
 
 // RecordTVObservation compares and swaps on the version that the caller read
 // and reports whether anything changed. A terminal phase releases the slot.
-// Record PhaseImported only in the Tx that records the library file.
+// It refuses PhaseImported, which only CompleteTVImport records.
 func (tx *Tx) RecordTVObservation(ctx context.Context, id string, version int64, next TVObservation) (*ent.TVDownload, bool, error) {
 	row, err := tx.Catalog.TVDownload.Get(ctx, id)
 	if err != nil {
@@ -266,17 +266,18 @@ func tvPhaseTerminal(phase tvdownload.Phase) bool {
 }
 
 // tvTransitionAllowed implements the DLD-042 transitions for the phases that
-// TV downloads use. A journaled import in progress ignores the client.
+// TV downloads use. A journaled import in progress ignores the client. No
+// observation leads to imported: finishTVImport makes that transition.
 func tvTransitionAllowed(from, to tvdownload.Phase) bool {
 	switch {
-	case tvPhaseTerminal(from):
+	case tvPhaseTerminal(from), to == tvdownload.PhaseImported:
 		return false
 	case from == to:
 		return true
 	case from == tvdownload.PhaseImporting:
-		return tvPhaseTerminal(to) || to == tvdownload.PhaseImportBlocked
+		return to == tvdownload.PhaseFailed || to == tvdownload.PhaseImportBlocked
 	default:
-		return to != tvdownload.PhaseSubmitting && to != tvdownload.PhaseImported
+		return to != tvdownload.PhaseSubmitting
 	}
 }
 
