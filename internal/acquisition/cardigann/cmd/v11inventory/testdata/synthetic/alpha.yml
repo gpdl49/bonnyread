@@ -1,0 +1,9 @@
+name: synthetic
+# {{this comment is ignored}}
+fields:
+  "{{.Query.Key}}": '{{.Keywords}}'
+  categories: &cats '{{range .Categories}}{{.}}{{end}}'
+  copy: *cats
+  condition: >-
+    {{if and .Config.enabled .True}}
+    {{.Config.suffix}}{{end}}
