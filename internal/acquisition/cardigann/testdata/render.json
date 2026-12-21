@@ -1,0 +1,6 @@
+[
+  {"name":"episode search","source":"{{ .Keywords }} S{{.Query.Season}}E{{.Query.Ep}} ({{join .Categories \" / \"}})","values":{"Keywords":"Night Ferry","Query":{"Season":"02","Ep":"07"},"Categories":["5010","5040","5010"]},"want":"Night Ferry S02E07 (5010 / 5040 / 5010)"},
+  {"name":"empty recent search","source":"q={{.Keywords}}&year={{.Query.Year}}&cats={{join .Categories \",\"}}","want":"q=&year=&cats="},
+  {"name":"opaque values","source":"{{.Keywords}}{{join .Categories \"\"}}","values":{"Keywords":"{{.Query.Q}} & café","Categories":["α","β"]},"want":"{{.Query.Q}} & caféαβ"},
+  {"name":"preserve empty elements","source":"{ {{\tjoin\t.Categories\t\":\"\t}} }","values":{"Categories":["","a",""]},"want":"{ :a: }"}
+]
