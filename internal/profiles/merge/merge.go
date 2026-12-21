@@ -32,6 +32,9 @@ const (
 	OpSet    Op = "set"
 	OpAdd    Op = "add"
 	OpRemove Op = "remove"
+	// OpCreate and OpDelete act on a whole entity. Merge rejects them.
+	OpCreate Op = "create"
+	OpDelete Op = "delete"
 )
 
 // State is the stored patch state.
@@ -82,9 +85,10 @@ const (
 	EventResolved  Event = "resolved"
 )
 
-// Patch is one intent on one path of one entity (PRF-032). Path is an opaque
-// key such as "scores[7][*]" or "tags[hdr]". Base is the upstream value the
-// intent was written against. Value is absent only for OpRemove.
+// Patch is one intent on one path of one entity (PRF-032). Path is the
+// text form of a Path, such as "scores[7][*]" or "tags[hdr]". Base is the upstream value the
+// intent was written against. Value is absent only for OpRemove and OpDelete.
+// Merge does not interpret paths; ValidatePatch checks them.
 type Patch struct {
 	Layer Layer
 	Op    Op
@@ -269,7 +273,7 @@ func activate(p Patch) Patch {
 	return p
 }
 
-func validate(p Patch) error {
+func validateHeader(p Patch) error {
 	if p.Path == "" {
 		return invalid("a patch has no path")
 	}
@@ -277,6 +281,18 @@ func validate(p Patch) error {
 	case LayerDraft, LayerLocal:
 	default:
 		return invalid("unknown layer %q on path %q", p.Layer, p.Path)
+	}
+	switch p.State {
+	case StateActive, StatePending, StatePublished:
+	default:
+		return invalid("unknown state %q on path %q", p.State, p.Path)
+	}
+	return nil
+}
+
+func validate(p Patch) error {
+	if err := validateHeader(p); err != nil {
+		return err
 	}
 	switch p.Op {
 	case OpSet, OpAdd:
@@ -289,11 +305,6 @@ func validate(p Patch) error {
 		}
 	default:
 		return invalid("unsupported operation %q on path %q", p.Op, p.Path)
-	}
-	switch p.State {
-	case StateActive, StatePending, StatePublished:
-	default:
-		return invalid("unknown state %q on path %q", p.State, p.Path)
 	}
 	return nil
 }
