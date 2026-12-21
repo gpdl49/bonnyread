@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -33,6 +34,28 @@ var errUnsafeImportName = errors.New("movie naming produced no usable library pa
 type worker struct {
 	river.WorkerDefaults[workArgs]
 	app *App
+}
+
+// Timeout extends only the TV actions that can read a whole episode. Zero
+// keeps the client's job timeout. River also waits this long before it rescues
+// a running job whose process died.
+func (*worker) Timeout(job *river.Job[workArgs]) time.Duration {
+	switch job.Args.Action {
+	case tvSubmitAction, tvObserveAction, tvImportAction:
+		return tvFileTimeout
+	default:
+		return 0
+	}
+}
+
+// workflowTimeout lets the jobs health check judge a workflow job by the
+// deadline its worker gives it. Other kinds keep the default.
+func workflowTimeout(kind string, encoded []byte) time.Duration {
+	var job river.Job[workArgs]
+	if kind != job.Args.Kind() || json.Unmarshal(encoded, &job.Args) != nil {
+		return 0
+	}
+	return (*worker)(nil).Timeout(&job)
 }
 
 type attempt struct {
