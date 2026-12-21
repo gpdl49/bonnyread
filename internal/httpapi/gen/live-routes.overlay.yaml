@@ -1,0 +1,9 @@
+overlay: 1.0.0
+info:
+  title: Pending TV acquisition routes
+  version: 1.0.0
+actions:
+  - target: "$.paths['/api/v1/tv/searches/{searchId}/results/{resultId}/grab']"
+    remove: true
+  - target: "$.paths['/api/v1/tv/downloads']"
+    remove: true

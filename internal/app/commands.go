@@ -94,7 +94,9 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.listDownloads(ctx, call)
 	case "listSearchResults":
 		return app.searchResults(ctx, call)
-	case "monitorMovie", "createSearch", "grabRelease", "reindexLibrary":
+	case "listTVSearchResults":
+		return app.tvSearchResults(ctx, call)
+	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "grabRelease", "reindexLibrary":
 		return app.mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
@@ -119,6 +121,14 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		movie, metadataErr = app.lookupMovie(ctx, call.MetadataID)
 	}
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		var tvSlot *ent.ItemSlot
+		if call.Operation == "createTVEpisodeSearch" {
+			var err error
+			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
+			if err != nil {
+				return err
+			}
+		}
 		if call.IdempotencyKey != "" {
 			prior, err := tx.Catalog.Operation.Get(ctx, call.IdempotencyKey)
 			switch {
@@ -142,6 +152,8 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			reply, err = app.monitorMovie(ctx, tx, movie, metadataErr)
 		case "createSearch":
 			reply, err = app.createSearch(ctx, tx, call.ItemID)
+		case "createTVEpisodeSearch":
+			reply, err = app.createTVEpisodeSearch(ctx, tx, tvSlot)
 		case "grabRelease":
 			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
 		case "reindexLibrary":
@@ -413,12 +425,13 @@ const (
 
 // The first-live River kind dispatches several logical job kinds by action.
 var workDedupePolicies = map[string]dedupePolicy{
-	"search":  whilePendingOrRunning,
-	"submit":  whilePending,
-	"observe": whilePending,
-	"import":  whilePendingOrRunning,
-	"reindex": whilePendingOrRunning,
-	"seed":    whilePending,
+	"search":       whilePendingOrRunning,
+	tvSearchAction: whilePendingOrRunning,
+	"submit":       whilePending,
+	"observe":      whilePending,
+	"import":       whilePendingOrRunning,
+	"reindex":      whilePendingOrRunning,
+	"seed":         whilePending,
 }
 
 func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
@@ -523,6 +536,8 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	switch args.Action {
 	case "search":
 		kind = "search"
+	case tvSearchAction:
+		kind = "tv_search"
 	case "reindex":
 		kind = "item"
 	}
@@ -544,6 +559,12 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	}
 	if err != nil {
 		return httpapi.Reply{}, err
+	}
+	var args workArgs
+	if job.Kind == (workArgs{}).Kind() && json.Unmarshal(job.EncodedArgs, &args) == nil && args.Action == tvSearchAction {
+		if _, err := authorizedTVSearch(ctx, app.store.Catalog, args.Target); err != nil {
+			return httpapi.Reply{}, err
+		}
 	}
 	return response(200, jobBody(job))
 }
@@ -659,6 +680,10 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	if call.IndexerID == "" || call.IndexerID == IndexerID {
 		releases = append(releases, search.Releases...)
 	}
+	return page(call, "search:"+call.SearchID+":"+call.IndexerID, searchResultBodies(releases, Slot))
+}
+
+func searchResultBodies(releases []model.Release, slot string) []map[string]any {
 	// Accepted releases are ranked together across indexers by their stored
 	// rank keys (EVL-081); rejected releases follow (EVL-100).
 	ranked := rankReleases(releases)
@@ -670,14 +695,14 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 		}
 		body := map[string]any{
 			"id": release.ID, "title": release.Title, "accepted": release.Accepted, "reasons": release.Reasons,
-			"slot": Slot, "protocol": protocol,
+			"slot": slot, "protocol": protocol,
 		}
 		if release.Evaluation != nil {
 			body["evaluation"] = evaluationBody(release)
 		}
 		bodies = append(bodies, body)
 	}
-	return page(call, "search:"+call.SearchID+":"+call.IndexerID, bodies)
+	return bodies
 }
 
 func page(call httpapi.Call, scope string, bodies []map[string]any) (httpapi.Reply, error) {

@@ -41,7 +41,11 @@ type attempt struct {
 }
 
 func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error {
-	claim, err := worker.app.store.Claim(ctx, "movie:"+strconv.Itoa(job.Args.MovieID), job.JobRow)
+	subject := "movie:" + strconv.Itoa(job.Args.MovieID)
+	if job.Args.Action == tvSearchAction {
+		subject = "tv_search:" + job.Args.Target
+	}
+	claim, err := worker.app.store.Claim(ctx, subject, job.JobRow)
 	if err != nil {
 		return err
 	}
@@ -49,6 +53,8 @@ func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error 
 	switch job.Args.Action {
 	case "search":
 		return work.search(ctx)
+	case tvSearchAction:
+		return work.searchTVEpisode(ctx)
 	case "submit", "observe":
 		return work.download(ctx)
 	case "import":

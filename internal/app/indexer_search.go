@@ -340,7 +340,11 @@ func managedResultIndexer(resultID string) string {
 }
 
 func managedSearchResults(ctx context.Context, catalog *ent.Client, searchID, indexerID string, torrentConfigured ...bool) ([]model.Release, error) {
-	query := catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(searchID), indexersearch.ExpiresAtGT(time.Now()))
+	return managedSearchResultsAt(ctx, catalog, searchID, indexerID, time.Now(), torrentConfigured...)
+}
+
+func managedSearchResultsAt(ctx context.Context, catalog *ent.Client, searchID, indexerID string, now time.Time, torrentConfigured ...bool) ([]model.Release, error) {
+	query := catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(searchID), indexersearch.ExpiresAtGT(now))
 	if indexerID != "" {
 		query.Where(indexersearch.IndexerIDEQ(indexerID))
 	}

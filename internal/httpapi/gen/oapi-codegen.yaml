@@ -8,7 +8,7 @@ generate:
 output-options:
   nullable-type: true
   skip-prune: true
-  # Generate these bindings separately until the production router has TV acquisition handlers.
-  exclude-tags: [TV acquisition]
+  overlay:
+    path: live-routes.overlay.yaml
 compatibility:
   preserve-original-operation-id-casing-in-embedded-spec: true
