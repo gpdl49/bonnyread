@@ -1,0 +1,548 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/oapi-codegen/nullable"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+// The shared dispatcher does not route the TV actions yet, so these tests
+// supply the policies it needs and call the worker method directly.
+func init() {
+	for action, policy := range map[string]dedupePolicy{
+		tvSubmitAction: whilePending, tvObserveAction: whilePending, tvImportAction: whilePendingOrRunning,
+	} {
+		if _, ok := workDedupePolicies[action]; !ok {
+			workDedupePolicies[action] = policy
+		}
+	}
+}
+
+const tvAbsent, tvQueued, tvFinished, tvHeld = "absent", "queued", "finished", "held"
+
+// tvWorkerFixture has a synthetic NZBFast and a synthetic Newznab indexer.
+type tvWorkerFixture struct {
+	tvImportFixture
+	indexerID string
+	row       *ent.TVDownload
+	workCtx   context.Context // River's context for a running worker
+
+	mu        sync.Mutex
+	requests  []string // every request that reached either service
+	category  string   // the TV category directory in the live settings
+	loseReply bool     // accept the add, then drop the connection
+	state     string
+	nzbStatus int
+	onFetch   func()
+}
+
+func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFixture {
+	t.Helper()
+	f := &tvWorkerFixture{tvImportFixture: newTVImportFixture(t, database), category: nzbfast.TVCategory,
+		state: tvAbsent, nzbStatus: http.StatusOK}
+	client := httptest.NewServer(http.HandlerFunc(f.serveNZBFast))
+	t.Cleanup(client.Close)
+	indexer := httptest.NewServer(http.HandlerFunc(f.serveIndexer))
+	t.Cleanup(indexer.Close)
+	f.holdQueue()
+	downloader, err := nzbfast.New(client.URL, "fixture-key")
+	f.must(err)
+	f.app.downloader = downloader
+	configured, _, err := f.app.CreateIndexer(t.Context(), gen.IndexerCreate{Name: "Synthetic TV", Driver: gen.IndexerDriver("newznab"),
+		BaseUrl: indexer.URL, ApiKey: nullable.NewNullableWithValue(syntheticIndexerKey),
+		Limits: &gen.IndexerLimits{QueryWindow: "day", GrabWindow: "day", GrabLimit: 1}})
+	f.must(err)
+	f.indexerID = configured.Id.String()
+	f.must(f.app.store.Transact(t.Context(), func(tx *store.Tx) error {
+		f.row, _, err = tx.ClaimTVGrab(t.Context(), f.slot.ID, model.Release{Protocol: model.ProtocolUsenet,
+			ID: managedResultID(f.indexerID, strings.Repeat("a", 64)), Title: tvImportRelease, NZBURL: indexer.URL + "/api?t=get&id=fixture"})
+		return err
+	}))
+	return f
+}
+
+type tvGateArgs struct{}
+
+func (tvGateArgs) Kind() string { return "tv_worker_test_gate" }
+
+// tvGateWorker occupies the queue's one slot and lends its context, so that a
+// test can run the TV jobs one at a time. Completing a job needs that context.
+type tvGateWorker struct {
+	river.WorkerDefaults[tvGateArgs]
+	running chan context.Context
+	release chan struct{}
+}
+
+func (*tvGateWorker) Timeout(*river.Job[tvGateArgs]) time.Duration { return -1 }
+
+func (gate *tvGateWorker) Work(ctx context.Context, _ *river.Job[tvGateArgs]) error {
+	gate.running <- ctx
+	<-gate.release
+	return nil
+}
+
+func (f *tvWorkerFixture) holdQueue() {
+	f.Helper()
+	gate := &tvGateWorker{running: make(chan context.Context, 1), release: make(chan struct{})}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, gate)
+	river.AddWorker(workers, &worker{app: f.app})
+	f.app.addIndexerWorkers(workers)
+	f.must(f.app.store.ConfigureQueue(workers))
+	_, err := f.app.store.Queue.Insert(f.Context(), tvGateArgs{}, nil)
+	f.must(err)
+	f.must(f.app.store.Queue.Start(context.Background()))
+	f.Cleanup(func() {
+		close(gate.release)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := f.app.store.Queue.StopAndCancel(ctx); err != nil {
+			f.Error(err)
+		}
+	})
+	select {
+	case f.workCtx = <-gate.running:
+	case <-time.After(10 * time.Second):
+		f.Fatal("the gate job did not start")
+	}
+}
+
+func (f *tvWorkerFixture) serveIndexer(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.requests = append(f.requests, "nzb")
+	if r.URL.Query().Get("t") != "get" || r.URL.Query().Get("apikey") != syntheticIndexerKey {
+		f.Errorf("unexpected indexer request %q", r.URL.Query().Get("t"))
+	}
+	if f.onFetch != nil {
+		f.onFetch()
+	}
+	w.WriteHeader(f.nzbStatus)
+	fmt.Fprint(w, `<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file><segments><segment>synthetic</segment></segments></file></nzb>`)
+}
+
+func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	query := r.URL.Query()
+	mode := query.Get("mode")
+	f.requests = append(f.requests, mode)
+	switch mode {
+	case "version":
+		fmt.Fprint(w, `{"nzbfast":"1.11.0"}`)
+	case "get_config":
+		fmt.Fprintf(w, `{"config":{"nzbfast":{"out_dir":%q,"auto_rename":false,
+			"rename_junk":false,"rename_media_only":false,"rename_from_nzb":false,
+			"early_file_publish":false,"write_through":false,"heal_auto":false,
+			"refeed_nzb":false,"alt_auto_search":false,"alt_auto_switch":false,
+			"identity_lookup":false,"index_enabled":false,"spot_enabled":false,
+			"watchlist_external":false,"smart_folders":[],"library_cats":[],
+			"move_completed":"","move_completed_cats":"","write_through_cats":"",
+			"pre_queue_script":"","script":"","dupe_scope":"exact","dupe_action":"pause",
+			"history_keep_count":0,"history_keep_secs":0,
+			"cat_meta":{"bonnyread-tv":{"dir":%q,"nzb_name":false,"script":"None"}}}}}`, f.app.downloadDir, f.category)
+	case "addfile":
+		if query.Get("cat") != nzbfast.TVCategory || query.Get("nzbname") != f.row.ID {
+			f.Errorf("add used category %q and marker %q", query.Get("cat"), query.Get("nzbname"))
+		}
+		// The intent must be committed before the client sees the add.
+		if row, err := f.app.store.Catalog.TVDownload.Get(context.Background(), f.row.ID); err != nil || !row.AddIntent {
+			f.Errorf("add arrived without a committed intent: %v", err)
+		}
+		if f.state == tvAbsent {
+			f.state = tvQueued
+		}
+		if f.loseReply {
+			panic(http.ErrAbortHandler)
+		}
+		if f.state == tvHeld {
+			fmt.Fprint(w, `{"status":true,"nzo_ids":["NZB-held"],"held":["NZB-held"]}`)
+			return
+		}
+		fmt.Fprint(w, `{"status":true,"nzo_ids":["NZB-tv"],"held":[]}`)
+	case "queue":
+		switch f.state {
+		case tvQueued:
+			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"}],"noofslots":1,"noofslots_total":1}}`, f.row.ID)
+		case tvHeld:
+			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-held","filename":%q,"status":"Paused","held_for":"NZB-other"}],"noofslots":1,"noofslots_total":1}}`, f.row.ID)
+		default:
+			fmt.Fprint(w, `{"queue":{"slots":[],"noofslots":0,"noofslots_total":0}}`)
+		}
+	case "history":
+		if f.state != tvFinished {
+			fmt.Fprint(w, `{"history":{"slots":[],"noofslots":0}}`)
+			return
+		}
+		fmt.Fprintf(w, `{"history":{"slots":[{"nzo_id":"NZB-tv","name":%q,"status":"Completed","storage":%q,"move_pending":false,
+			"move_failed":"","move_split":"","password_required":false,"unpack_blocked_by":"","auto_retry_at":null}],"noofslots":1}}`, f.row.ID, f.storage())
+	default:
+		f.Errorf("unexpected NZBFast request %q", mode)
+		w.WriteHeader(http.StatusBadRequest)
+	}
+}
+
+func (f *tvWorkerFixture) storage() string {
+	return filepath.Join(f.app.downloadDir, nzbfast.TVCategory, f.row.ID)
+}
+
+func (f *tvWorkerFixture) finish(name string) {
+	f.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.state = tvFinished
+	if name != "" {
+		f.must(os.MkdirAll(f.storage(), 0700))
+		f.must(os.WriteFile(filepath.Join(f.storage(), name), []byte(tvImportContent), 0600))
+	}
+}
+
+func (f *tvWorkerFixture) count(request string) (count int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, seen := range f.requests {
+		if seen == request {
+			count++
+		}
+	}
+	return count
+}
+
+// start claims a queued job as River does and returns the running attempt.
+func (f *tvWorkerFixture) start(action string) attempt {
+	f.Helper()
+	ctx, queue := f.Context(), f.app.store.Queue
+	var queued *rivertype.JobRow
+	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) (err error) {
+		queued, err = f.app.enqueue(ctx, tx, workArgs{Action: action, Target: f.row.ID, Owner: "fixture-owner"}, 0)
+		return err
+	}))
+	_, err := f.app.store.State.DB.ExecContext(ctx, fmt.Sprintf(
+		"UPDATE river_job SET state = 'running', attempt = attempt + 1, attempted_at = CURRENT_TIMESTAMP WHERE id = %d", queued.ID))
+	f.must(err)
+	running, err := queue.JobGet(ctx, queued.ID)
+	f.must(err)
+	job := &river.Job[workArgs]{JobRow: running}
+	f.must(json.Unmarshal(running.EncodedArgs, &job.Args))
+	fence, err := f.app.store.Claim(ctx, tvDownloadSubject(f.row.ID), running)
+	f.must(err)
+	return attempt{app: f.app, job: job, fence: fence}
+}
+
+func (f *tvWorkerFixture) run(action string) {
+	f.Helper()
+	f.must(f.work(f.start(action)))
+}
+
+func (f *tvWorkerFixture) work(running attempt) error { return running.downloadTV(f.workCtx) }
+
+func (f *tvWorkerFixture) want(phase tvdownload.Phase, detail string) *ent.TVDownload {
+	f.Helper()
+	row := f.app.store.Catalog.TVDownload.GetX(f.Context(), f.row.ID)
+	if row.Phase != phase || row.Detail != detail {
+		f.Fatalf("download is %s/%s, want %s/%s", row.Phase, row.Detail, phase, detail)
+	}
+	return row
+}
+
+// pending returns the TV jobs that wait to run.
+func (f *tvWorkerFixture) pending() []*rivertype.JobRow {
+	f.Helper()
+	jobs, err := f.app.store.Queue.JobList(f.Context(), river.NewJobListParams().Kinds(workArgs{}.Kind()).
+		States(rivertype.JobStateAvailable, rivertype.JobStateScheduled, rivertype.JobStateRetryable, rivertype.JobStatePending))
+	f.must(err)
+	return jobs.Jobs
+}
+
+func (f *tvWorkerFixture) wantNext(action string) *rivertype.JobRow {
+	f.Helper()
+	jobs := f.pending()
+	if action == "" {
+		if len(jobs) != 0 {
+			f.Fatalf("%d jobs wait, want none", len(jobs))
+		}
+		return nil
+	}
+	var args workArgs
+	if len(jobs) == 1 {
+		f.must(json.Unmarshal(jobs[0].EncodedArgs, &args))
+	}
+	if args.Action != action || args.Target != f.row.ID || args.MovieID != 0 {
+		f.Fatalf("%d jobs wait with args %+v, want one %s", len(jobs), args, action)
+	}
+	return jobs[0]
+}
+
+func (f *tvWorkerFixture) wantLibraryUntouched() {
+	f.Helper()
+	// The library holds only its root marker.
+	if entries, err := os.ReadDir(f.library); err != nil || len(entries) != 1 {
+		f.Errorf("library entries = %v, %v", entries, err)
+	}
+}
+
+func TestTVDownloadToJournaledImport(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f := newTVWorkerFixture(t, database)
+		f.run(tvSubmitAction)
+		if row := f.want(tvdownload.PhaseDownloading, "add_acknowledged"); !row.AddIntent || row.ClientID != "NZB-tv" {
+			t.Fatalf("unexpected acknowledged download %+v", row)
+		}
+		f.wantNext(tvObserveAction)
+		f.run(tvObserveAction)
+		f.want(tvdownload.PhaseDownloading, "queue_observed")
+
+		// The payload is finished and planned, but not in the library.
+		f.finish(tvImportFile)
+		f.run(tvObserveAction)
+		row := f.want(tvdownload.PhaseImporting, "history_settled")
+		if row.LibraryPath == nil || *row.LibraryPath != "shows/tvdb-101/Season 1/"+tvImportName || row.ActiveItemSlotID == nil {
+			t.Fatalf("unexpected journal %+v", row)
+		}
+		f.wantLibraryUntouched()
+		f.wantNext(tvImportAction)
+
+		// Once journaled, a stray job neither asks the client nor moves the row.
+		before := len(f.requests)
+		f.run(tvObserveAction)
+		f.run(tvSubmitAction)
+		if after := f.want(tvdownload.PhaseImporting, "history_settled"); after.Version != row.Version || len(f.requests) != before {
+			t.Errorf("a journaled download was reconciled again: version %d to %d", row.Version, after.Version)
+		}
+		if f.count("addfile") != 1 || f.count("nzb") != 1 {
+			t.Errorf("requests = %v, want one fetch and one add", f.requests)
+		}
+		events := f.app.store.Catalog.Event.Query().Where(event.TopicEQ("activity")).AllX(t.Context())
+		if int64(len(events)) != row.Version-1 {
+			t.Errorf("published %d events for %d changes", len(events), row.Version-1)
+		}
+	})
+}
+
+func TestTVSettingsDriftPreventsAdd(t *testing.T) {
+	f := newTVWorkerFixture(t, store.DatabaseConfig{})
+	f.category = nzbfast.MovieCategory
+	for range 2 {
+		f.run(tvSubmitAction)
+		if row := f.want(tvdownload.PhaseSubmitting, "downloader_settings_unverified"); row.AddIntent {
+			t.Fatal("drifted settings consumed the add intent")
+		}
+		f.wantNext(tvSubmitAction)
+	}
+	if f.count("addfile") != 0 || f.count("nzb") != 0 {
+		t.Fatalf("drifted settings allowed requests %v", f.requests)
+	}
+	f.category = nzbfast.TVCategory
+	f.run(tvSubmitAction)
+	f.want(tvdownload.PhaseDownloading, "add_acknowledged")
+	if f.count("addfile") != 1 {
+		t.Fatalf("requests = %v, want one add", f.requests)
+	}
+}
+
+func TestTVLostAddResponseIsObserved(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f := newTVWorkerFixture(t, database)
+		f.loseReply = true
+		f.run(tvSubmitAction)
+		if row := f.want(tvdownload.PhaseSubmissionUnknown, "add_response_unknown"); !row.AddIntent || row.ClientID != "" {
+			t.Fatalf("unexpected row after a lost response %+v", row)
+		}
+		f.wantNext(tvObserveAction)
+		// Even a repeated submit job may only observe.
+		f.run(tvSubmitAction)
+		if row := f.want(tvdownload.PhaseDownloading, "queue_observed"); row.ClientID != "NZB-tv" {
+			t.Fatalf("the marker did not recover the client ID: %+v", row)
+		}
+		if f.count("addfile") != 1 || f.count("nzb") != 1 {
+			t.Fatalf("requests = %v, want one fetch and one add", f.requests)
+		}
+	})
+}
+
+// A worker can stop between the intent commit and the recorded result.
+func TestTVInterruptedSubmitNeverAddsAgain(t *testing.T) {
+	f := newTVWorkerFixture(t, store.DatabaseConfig{})
+	work := f.start(tvSubmitAction)
+	claimed, err := work.claimTVIntent(t.Context(), f.row)
+	f.must(err)
+	if _, err := work.claimTVIntent(t.Context(), claimed); !errors.Is(err, store.ErrTVAddIntentUsed) {
+		t.Fatalf("second claim: %v", err)
+	}
+	f.must(f.work(work)) // the add never arrived
+	f.want(tvdownload.PhaseSubmissionUnknown, "marker_absent")
+	f.state = tvQueued // the add arrived late
+	f.run(tvObserveAction)
+	f.want(tvdownload.PhaseDownloading, "queue_observed")
+	if f.count("addfile") != 0 || f.count("nzb") != 0 {
+		t.Fatalf("requests = %v, want observation only", f.requests)
+	}
+}
+
+func TestTVMarkerFoundBeforeAdd(t *testing.T) {
+	f := newTVWorkerFixture(t, store.DatabaseConfig{})
+	f.state = tvQueued
+	f.run(tvSubmitAction)
+	if row := f.want(tvdownload.PhaseDownloading, "queue_observed"); !row.AddIntent {
+		t.Error("an existing marker left the add intent unused")
+	}
+	if f.count("addfile") != 0 || f.count("nzb") != 0 {
+		t.Fatalf("requests = %v, want observation only", f.requests)
+	}
+}
+
+func TestRestoredTVDownloadHasNoEffects(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f := newTVWorkerFixture(t, database)
+		roots := &countingRoots{mediaRoots: f.app.files}
+		f.app.files = roots
+		f.finish(tvImportFile)
+		for _, phase := range []string{"submitting", "submission_unknown", "downloading", "import_blocked"} {
+			_, err := f.app.store.State.DB.ExecContext(t.Context(),
+				fmt.Sprintf("UPDATE tv_downloads SET nzb_url = '', phase = '%s', add_intent = %t", phase, phase != "submitting"))
+			f.must(err)
+			before := f.app.store.Catalog.TVDownload.GetX(t.Context(), f.row.ID)
+			for _, action := range []string{tvSubmitAction, tvObserveAction} {
+				err := f.work(f.start(action))
+				var cancelled *river.JobCancelError
+				if !errors.Is(err, store.ErrTVDownloadRestored) || !errors.As(err, &cancelled) {
+					t.Fatalf("%s of a restored %s row: %v", action, phase, err)
+				}
+			}
+			if after := f.want(before.Phase, before.Detail); after.Version != before.Version || after.AddIntent != before.AddIntent {
+				t.Errorf("a restored %s row changed: %+v", phase, after)
+			}
+		}
+		if len(f.requests) != 0 || roots.calls != 0 {
+			t.Errorf("a restored row caused requests %v and %d file reads", f.requests, roots.calls)
+		}
+		f.wantNext("")
+		f.wantLibraryUntouched()
+	})
+}
+
+func TestTVFetchPolicy(t *testing.T) {
+	t.Run("grab limit", func(t *testing.T) {
+		f := newTVWorkerFixture(t, store.DatabaseConfig{})
+		row, err := readIndexer(t.Context(), f.app.store.Catalog, f.indexerID)
+		f.must(err)
+		_, err = f.app.reserveIndexerRequest(t.Context(), row, "grab", time.Now())
+		f.must(err)
+		f.run(tvSubmitAction)
+		if row := f.want(tvdownload.PhaseSubmitting, "nzb_fetch_unavailable"); row.AddIntent {
+			t.Error("a denied fetch consumed the add intent")
+		}
+		f.wantNext(tvSubmitAction)
+		if f.count("nzb") != 0 || f.count("addfile") != 0 {
+			t.Errorf("a spent grab limit allowed requests %v", f.requests)
+		}
+	})
+	for name, prepare := range map[string]func(*tvWorkerFixture){
+		"rejected credentials": func(f *tvWorkerFixture) { f.nzbStatus = http.StatusUnauthorized },
+		"deleted indexer": func(f *tvWorkerFixture) {
+			f.must(f.app.store.Catalog.Indexer.DeleteOneID(f.indexerID).Exec(f.Context()))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newTVWorkerFixture(t, store.DatabaseConfig{})
+			prepare(f)
+			f.run(tvSubmitAction)
+			if row := f.want(tvdownload.PhaseFailed, "nzb_fetch_unavailable"); row.AddIntent || row.ActiveItemSlotID != nil {
+				t.Errorf("unexpected failed row %+v", row)
+			}
+			f.wantNext("")
+			if f.count("addfile") != 0 {
+				t.Error("a failed fetch reached the client")
+			}
+		})
+	}
+}
+
+// Another writer can finish the download while the NZB is being fetched.
+func TestTVStaleRowIsNotAdded(t *testing.T) {
+	f := newTVWorkerFixture(t, store.DatabaseConfig{})
+	f.onFetch = func() {
+		err := f.app.store.Transact(context.Background(), func(tx *store.Tx) error {
+			_, _, err := tx.RecordTVObservation(context.Background(), f.row.ID, f.row.Version,
+				store.TVObservation{Phase: tvdownload.PhaseFailed, Detail: "user_failed"})
+			return err
+		})
+		if err != nil {
+			f.Error(err)
+		}
+	}
+	work := f.start(tvSubmitAction)
+	if err := f.work(work); !errors.Is(err, store.ErrTVDownloadStale) {
+		t.Fatalf("submit with a stale row: %v", err)
+	}
+	f.must(f.work(work)) // River's retry
+	f.want(tvdownload.PhaseFailed, "user_failed")
+	if f.count("addfile") != 0 {
+		t.Error("a stale row was added")
+	}
+	f.wantNext("")
+}
+
+func TestTVHeldDuplicate(t *testing.T) {
+	f := newTVWorkerFixture(t, store.DatabaseConfig{})
+	// The client holds the add as a duplicate of another application's job.
+	work := f.start(tvSubmitAction)
+	f.onFetch = func() { f.state = tvHeld }
+	f.must(f.work(work))
+	f.want(tvdownload.PhaseDuplicateHeld, "duplicate_acknowledged")
+	f.run(tvObserveAction)
+	if row := f.want(tvdownload.PhaseDuplicateHeld, "external_or_unresolved_original"); row.HeldClientID != "NZB-held" || row.ClientID != "" {
+		t.Errorf("held ID was recorded as the download's own work: %+v", row)
+	}
+	f.wantNext(tvObserveAction)
+}
+
+func TestTVFinishedPayloadCanBeBlocked(t *testing.T) {
+	f := newTVWorkerFixture(t, store.DatabaseConfig{})
+	f.run(tvSubmitAction)
+	f.finish("")
+	f.run(tvObserveAction)
+	f.want(tvdownload.PhaseImportBlocked, "unsafe_or_missing_payload")
+	f.wantNext(tvObserveAction)
+
+	const other = "Harbor.Signal.S01E03.mkv"
+	f.finish(other)
+	f.run(tvObserveAction)
+	if row := f.want(tvdownload.PhaseImportBlocked, "payload_mismatch"); row.RootFolderID != nil {
+		t.Error("a mismatched payload was journaled")
+	}
+	if next := f.wantNext(tvObserveAction); time.Until(next.ScheduledAt) < tvPlanRetryDelay-time.Minute {
+		t.Errorf("a refused plan hashes the payload again at %s", next.ScheduledAt)
+	}
+
+	f.must(os.Remove(filepath.Join(f.storage(), other)))
+	f.finish(tvImportFile)
+	f.run(tvObserveAction)
+	f.want(tvdownload.PhaseImporting, "history_settled")
+	f.wantLibraryUntouched()
+	if !slices.Contains(f.requests, "history") || f.count("addfile") != 1 {
+		t.Errorf("requests = %v", f.requests)
+	}
+}
