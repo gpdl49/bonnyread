@@ -38,10 +38,12 @@ func TestResolve(t *testing.T) {
 		selection  bool
 		candidates []metadata.Candidate
 		want       metadata.Ref
+		wantIMDb   string
 	}{
-		{name: "direct TVDB ID wins", ids: tmdb.ExternalIDs{TVDBID: 42, IMDbID: "tt0000051"}, want: first.Ref},
-		{name: "unique IMDb series ignores episodes and duplicate hits", ids: tmdb.ExternalIDs{IMDbID: "tt0000051"}, matches: []metadata.Candidate{episode, first, first}, searched: true, want: first.Ref},
+		{name: "direct TVDB ID wins", ids: tmdb.ExternalIDs{TVDBID: 42, IMDbID: "tt0000051"}, want: first.Ref, wantIMDb: "tt0000051"},
+		{name: "unique IMDb series ignores episodes and duplicate hits", ids: tmdb.ExternalIDs{IMDbID: "tt0000051"}, matches: []metadata.Candidate{episode, first, first}, searched: true, want: first.Ref, wantIMDb: "tt0000051"},
 		{name: "ambiguous IMDb series requires selection", ids: tmdb.ExternalIDs{IMDbID: "tt0000051"}, matches: []metadata.Candidate{episode, first, second}, searched: true, selection: true, candidates: []metadata.Candidate{first, second}},
+		{name: "invalid IMDb link still resolves by TVDB ID", ids: tmdb.ExternalIDs{TVDBID: 42, IMDbID: "ttjunk"}, want: first.Ref},
 		{name: "missing IMDb series requires selection", ids: tmdb.ExternalIDs{IMDbID: "tt0000051"}, searched: true, searchErr: metadata.ErrNotFound, selection: true},
 		{name: "no usable remote ID requires selection", ids: tmdb.ExternalIDs{IMDbID: "tt0000000"}, selection: true},
 		{name: "provider outage is propagated", ids: tmdb.ExternalIDs{IMDbID: "tt0000051"}, searched: true, searchErr: unavailable},
@@ -62,8 +64,11 @@ func TestResolve(t *testing.T) {
 				return tc.matches, tc.searchErr
 			})
 			got, err := Resolve(t.Context(), source, target, series)
-			if got != tc.want || searched != tc.searched {
+			if got.Ref != tc.want || searched != tc.searched {
 				t.Fatalf("Resolve() = %v, searched %t, want %v, searched %t", got, searched, tc.want, tc.searched)
+			}
+			if got.IMDbID != tc.wantIMDb {
+				t.Fatalf("IMDb link = %q, want %q", got.IMDbID, tc.wantIMDb)
 			}
 			if tc.selection {
 				var selection *SelectionRequired
@@ -84,11 +89,11 @@ func TestResolveValidatesTMDbSeries(t *testing.T) {
 	wrongID := fetchFunc(func(context.Context, metadata.Ref, metadata.FetchOpts) (metadata.Doc, error) {
 		return metadata.FetchResult{Record: &tmdb.TV{ID: 52, ExternalIDs: tmdb.ExternalIDs{TVDBID: 42}}}, nil
 	})
-	if ref, err := Resolve(t.Context(), wrongID, nil, valid); err == nil || ref != (metadata.Ref{}) {
+	if ref, err := Resolve(t.Context(), wrongID, nil, valid); err == nil || ref != (Resolution{}) {
 		t.Fatalf("Resolve() accepted a mismatched TMDb response: %v, %v", ref, err)
 	}
 	valid.Kind = metadata.Movie
-	if ref, err := Resolve(t.Context(), nil, nil, valid); err == nil || ref != (metadata.Ref{}) {
+	if ref, err := Resolve(t.Context(), nil, nil, valid); err == nil || ref != (Resolution{}) {
 		t.Fatalf("Resolve() accepted a movie reference: %v, %v", ref, err)
 	}
 }

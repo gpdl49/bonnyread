@@ -7,6 +7,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 )
 
 func openStore(t *testing.T) *store.Store {
@@ -94,5 +95,31 @@ func TestIngestRejectsUnusableSnapshots(t *testing.T) {
 				t.Fatalf("rejected snapshot left %d identifiers (%v)", count, err)
 			}
 		})
+	}
+}
+
+func TestIngestIMDbLinkAlreadyOwned(t *testing.T) {
+	ctx := t.Context()
+	db := openStore(t)
+	snapshot := Snapshot{Series: Series{
+		Ref: tvdbRef(metadata.Series, 111), Name: "Indigo Crossing",
+		IMDbID: "tt0000111", Airing: &store.TVDBAiring{},
+	}}
+	first, created, err := Ingest(ctx, db, snapshot)
+	if err != nil || !created {
+		t.Fatalf("first ingest: created %v (%v)", created, err)
+	}
+	snapshot.Series.Ref = tvdbRef(metadata.Series, 222)
+	snapshot.Series.Name = "Cobalt Crossing"
+	second, created, err := Ingest(ctx, db, snapshot)
+	if err != nil || !created || first.ID == second.ID {
+		t.Fatalf("second ingest: created %v (%v)", created, err)
+	}
+	link, err := db.Catalog.ExternalID.Query().Where(externalid.ProviderEQ("imdb")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if link.EntityID == nil || *link.EntityID != first.ID || link.Value != snapshot.Series.IMDbID {
+		t.Fatalf("IMDb link changed owner: %+v", link)
 	}
 }

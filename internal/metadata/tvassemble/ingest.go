@@ -32,7 +32,7 @@ func catalogSeries(snapshot Snapshot) (store.TVCatalogSeries, error) {
 		return fail(errors.New("TVDB snapshot has no airing schedule"))
 	}
 	series := store.TVCatalogSeries{
-		TVDBID: id, Title: snapshot.Series.Name, Year: snapshot.Series.Year,
+		TVDBID: id, IMDbID: snapshot.Series.IMDbID, Title: snapshot.Series.Name, Year: snapshot.Series.Year,
 		OriginalLanguage: snapshot.Series.OriginalLanguage, Airing: *snapshot.Series.Airing,
 	}
 	for _, season := range snapshot.Seasons {

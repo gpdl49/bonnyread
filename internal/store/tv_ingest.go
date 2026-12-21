@@ -24,6 +24,7 @@ const unknownTVEpisodeTitle = "TBA"
 // TVCatalogSeries is one complete series as TVDB describes it.
 type TVCatalogSeries struct {
 	TVDBID           int64
+	IMDbID           string // Optional series link, used only during ingest.
 	Title            string
 	Year             *int
 	OriginalLanguage string
@@ -59,8 +60,8 @@ type TVCatalogEpisode struct {
 
 // IngestTVSeries adds a series with all its seasons and episodes in one
 // transaction, and reports whether it created them. If the catalog already holds
-// the same series, nothing is written. If it holds a different version, the error
-// is ErrTVCatalogDiffers and nothing is written.
+// the same series, only a missing IMDb link may be added. A different version returns
+// ErrTVCatalogDiffers without writing anything.
 func (store *Store) IngestTVSeries(ctx context.Context, input TVCatalogSeries) (series *ent.Entity, created bool, err error) {
 	seasons, err := input.resolve()
 	if err != nil {
@@ -70,7 +71,10 @@ func (store *Store) IngestTVSeries(ctx context.Context, input TVCatalogSeries) (
 		known, err := tx.Catalog.ExternalID.Query().Where(tvdbIdentity(entity.KindSeries.String(), input.TVDBID)).WithEntity().Only(ctx)
 		if err == nil {
 			series = known.Edges.Entity
-			return compareTVSeries(ctx, tx, known, input, seasons)
+			if err := compareTVSeries(ctx, tx, known, input, seasons); err != nil {
+				return err
+			}
+			return addIMDbSeriesLink(ctx, tx, series.ID, input.IMDbID)
 		}
 		if !ent.IsNotFound(err) {
 			return err
@@ -95,12 +99,26 @@ func (store *Store) IngestTVSeries(ctx context.Context, input TVCatalogSeries) (
 				}
 			}
 		}
-		return nil
+		return addIMDbSeriesLink(ctx, tx, series.ID, input.IMDbID)
 	})
 	if err != nil {
 		return nil, false, err
 	}
 	return series, created, nil
+}
+
+// A replay may fill a missing link. Either unique-key conflict means the
+// catalog already has a mapping, which optional enrichment must preserve.
+func addIMDbSeriesLink(ctx context.Context, tx *Tx, seriesID int64, value string) error {
+	if value == "" {
+		return nil
+	}
+	query := Bind(tx.IsPostgres(), `INSERT INTO external_ids
+        (provider, namespace, value, entity_id, created_at, updated_at)
+        VALUES ('imdb', 'series', ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+	now := time.Now().UTC()
+	_, err := tx.SQL.ExecContext(ctx, query, value, seriesID, now, now)
+	return err
 }
 
 type resolvedTVSeason struct {
