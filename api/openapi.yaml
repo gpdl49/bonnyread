@@ -739,6 +739,145 @@ paths:
                 $ref: '#/components/schemas/TVWantedPage'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches:
+    parameters:
+      - $ref: '#/components/parameters/TVSeriesID'
+      - $ref: '#/components/parameters/TVEpisodeID'
+    post:
+      operationId: createTVEpisodeSearch
+      tags:
+        - TV acquisition
+      summary: Start a manual search for one TV episode
+      description: The episode must belong to the series. The search is for the episode's configured acquisition slot and is scoped to its TV library target.
+      x-permission: library:execute:search
+      x-scope:
+        kind: tv
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      responses:
+        '202':
+          description: Episode search enqueued.
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchAccepted'
+        '409':
+          description: The idempotent operation is in progress or the requested action conflicts with state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid action or an idempotency key reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv/searches/{searchId}/results:
+    parameters:
+      - name: searchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listTVSearchResults
+      tags:
+        - TV acquisition
+      summary: List evaluated TV episode releases
+      description: Access is scoped to the TV library target associated with the search.
+      x-permission: library:execute:search
+      x-scope:
+        kind: tv
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: indexerId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Stored release evaluations, optionally filtered by indexer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv/searches/{searchId}/results/{resultId}/grab:
+    parameters:
+      - name: searchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: resultId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: grabTVRelease
+      tags:
+        - TV acquisition
+      summary: Grab an accepted TV episode release
+      description: |
+        The result must belong to the search and must be a managed Usenet release for the searched episode. Access is scoped to the TV library target associated with the search. The accepted job uses target.type `tv_download` and target.id identifies the TV download.
+      x-permission: library:execute:grab
+      x-scope:
+        kind: tv
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        '409':
+          description: The operation conflicts with state or the release needs an unavailable download protocol.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid action or an idempotency key reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv/downloads:
+    get:
+      operationId: listTVDownloads
+      tags:
+        - TV acquisition
+      summary: List TV episode downloads
+      description: Returns downloads visible within the caller's TV activity scope.
+      x-permission: activity:read
+      x-scope:
+        kind: tv
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of TV downloads and import outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVDownloads'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/searches:
     post:
       operationId: createSearch
@@ -4600,6 +4739,62 @@ components:
           type: string
         torrent:
           $ref: '#/components/schemas/DownloadTorrent'
+    TVDownloads:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVDownload'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    TVDownload:
+      type: object
+      required:
+        - id
+        - seriesId
+        - episodeId
+        - releaseTitle
+        - phase
+        - detail
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        seriesId:
+          $ref: '#/components/schemas/TVCatalogID'
+        episodeId:
+          $ref: '#/components/schemas/TVCatalogID'
+        releaseTitle:
+          type: string
+        phase:
+          type: string
+          enum:
+            - submitting
+            - submission_unknown
+            - downloading
+            - duplicate_held
+            - import_blocked
+            - importing
+            - imported
+            - failed
+        detail:
+          type: string
+          description: Stable workflow reason code.
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        clientId:
+          type: string
+        heldClientId:
+          type: string
     DownloadTorrent:
       type: object
       description: Torrent payload state (05-downloads DLD-045, DLD-061, DLD-098). Present for torrent downloads only.
