@@ -19,6 +19,8 @@ export class FakeTVDB {
   readonly logins: { accepted: boolean; pin: boolean }[] = [];
   /** Authenticated catalog requests made by the Go process. */
   readonly catalogRequests: string[] = [];
+  /** The later Harbor Signal snapshot moves one episode and adds another. */
+  harborSignalRefreshed = false;
   down = false;
   private server?: Server;
 
@@ -41,7 +43,7 @@ export class FakeTVDB {
           response.writeHead(401).end();
           return;
         }
-        const data = catalogResponse(url);
+        const data = catalogResponse(url, this.harborSignalRefreshed);
         this.catalogRequests.push(path + url.search);
         if (data === undefined) {
           response.writeHead(404).end();
@@ -89,7 +91,7 @@ export class FakeTVDB {
   }
 }
 
-function catalogResponse(url: URL) {
+function catalogResponse(url: URL, refreshed: boolean) {
   if (url.pathname === `/v4/search/remoteid/${ambiguousIMDbID}`) {
     return [harborSignal, eveningAtlas].map(({ id, name }) => ({ series: { id, name } }));
   }
@@ -98,13 +100,15 @@ function catalogResponse(url: URL) {
   if (url.searchParams.get('page') !== '0') return;
   if (url.pathname === `/v4/series/${harborSignal.id}/episodes/default`) {
     return { series: { id: harborSignal.id }, episodes: [
-      { id: 9301, seriesId: harborSignal.id, name: 'First Watch', seasonNumber: 1, number: 1, aired: '2024-07-15' },
-      { id: 9302, seriesId: harborSignal.id, name: 'Change of Tide', seasonNumber: 1, number: 2, aired: '2024-11-04' }
+      { id: 9301, seriesId: harborSignal.id, name: 'First Watch', seasonNumber: 1, number: refreshed ? 3 : 1, aired: '2024-07-15' },
+      { id: 9302, seriesId: harborSignal.id, name: 'Change of Tide', seasonNumber: 1, number: 2, aired: '2024-11-04' },
+      ...(refreshed ? [{ id: 9303, seriesId: harborSignal.id, name: 'Third Light', seasonNumber: 1, number: 1, aired: '2025-01-09' }] : [])
     ] };
   }
   if (url.pathname === `/v4/series/${harborSignal.id}/episodes/absolute`) {
     return { series: { id: harborSignal.id }, episodes: [
-      { id: 9301, seasonNumber: 1, number: 1 }, { id: 9302, seasonNumber: 1, number: 2 }
+      { id: 9301, seasonNumber: 1, number: 1 }, { id: 9302, seasonNumber: 1, number: 2 },
+      ...(refreshed ? [{ id: 9303, seasonNumber: 1, number: 3 }] : [])
     ] };
   }
   if (url.pathname === `/v4/series/${eveningAtlas.id}/episodes/default`) {

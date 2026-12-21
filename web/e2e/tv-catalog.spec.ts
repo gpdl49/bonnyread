@@ -46,8 +46,54 @@ test('adding a TMDb title saves its TVDB series in the catalog', async ({ page, 
   await page.reload();
   await expect(entries).toHaveCount(1);
   await expect(entries.first()).toContainText(`tvdb:${harborSignal.id}`);
+  await catalog.getByRole('button', { name: `Open ${harborSignal.name}` }).click();
+  const detail = region(page, harborSignal.name);
+  await expect(detail.getByText('BONNYREAD_TV_LIBRARY_DIR')).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Monitor First Watch' })).toHaveCount(0);
   await expectAccessible(page, 'TV library with a catalogued series');
   await expectNoSecrets(page, network, [...stack.forbidden, stack.tmdb.key, stack.tvdb.acceptedKey]);
+});
+
+test.describe('TV episode monitoring', () => {
+  test.use({ tvMonitoring: true });
+
+  test('monitor an aired episode and keep it wanted after a TVDB renumber and reload', async ({ page, stack, network }) => {
+    await openTVLibrary(page, stack);
+    const matches = await searchTV(page, harborSignal.name);
+    await matches.getByRole('button', { name: `Add ${harborSignal.name} (${harborSignal.year})` }).click();
+    const catalog = region(page, 'TV series');
+    const openSeries = catalog.getByRole('button', { name: `Open ${harborSignal.name}` });
+    const wanted = region(page, 'Wanted episodes');
+    const wantedRows = wanted.getByRole('list', { name: 'Wanted episodes list' }).getByRole('listitem');
+    await expect(wanted.getByText('No episodes are wanted.')).toBeVisible();
+    await openSeries.click();
+
+    const detail = region(page, harborSignal.name);
+    const episode = detail.getByRole('listitem').filter({ hasText: 'First Watch' });
+    await expect(detail.getByRole('heading', { name: 'Season 1' })).toBeVisible();
+    await expect(episode).toContainText('Episode 1');
+    await episode.getByRole('button', { name: 'Monitor First Watch', exact: true }).click();
+    await expect(wantedRows).toHaveCount(1);
+    await expect(wantedRows.first()).toContainText('First Watch');
+
+    stack.tvdb.harborSignalRefreshed = true;
+    await detail.getByRole('button', { name: 'Refresh metadata' }).click();
+    await expect(detail.getByText('Series metadata refreshed.')).toBeVisible();
+    await expect(detail.getByText('Third Light')).toBeVisible();
+    await expect(episode).toContainText('Episode 3');
+    await expect(episode.getByRole('button', { name: 'Unmonitor First Watch' })).toBeVisible();
+
+    await page.reload();
+    await expect(wantedRows).toHaveCount(1);
+    await expect(wantedRows.first()).toContainText('First Watch');
+    await expect(wantedRows.first()).toContainText('S1 E3');
+    await openSeries.click();
+    await expectAccessible(page, 'TV episode details and wanted list');
+    await episode.getByRole('button', { name: 'Unmonitor First Watch' }).click();
+    await expect(wanted.getByText('No episodes are wanted.')).toBeVisible();
+    await expect(episode.getByRole('button', { name: 'Monitor First Watch', exact: true })).toBeVisible();
+    await expectNoSecrets(page, network, [...stack.forbidden, stack.tmdb.key, stack.tvdb.acceptedKey]);
+  });
 });
 
 test('an ambiguous IMDb match needs a TVDB choice and can be re-added safely', async ({ page, stack }) => {

@@ -47,9 +47,10 @@ async function capture(response: Response): Promise<Captured | undefined> {
   return { url: response.url(), headers, body };
 }
 
-export const test = base.extend<{ stack: Stack; network: Network }>({
-  stack: async ({}, use, testInfo) => {
-    const stack = await Stack.create();
+export const test = base.extend<{ stack: Stack; network: Network; tvMonitoring: boolean }>({
+  tvMonitoring: [false, { option: true }],
+  stack: async ({ tvMonitoring }, use, testInfo) => {
+    const stack = await Stack.create({ tvMonitoring });
     await use(stack);
     const failed = testInfo.status !== testInfo.expectedStatus;
     if (failed) await testInfo.attach('process-logs', { body: await stack.logs(), contentType: 'text/plain' });

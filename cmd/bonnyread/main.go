@@ -91,6 +91,7 @@ func run(ctx context.Context, args []string) error {
 		Database:      database,
 		RadarrPreview: radarrPreview, SonarrPreview: sonarrPreview,
 		StateDir: stateDirectory(), DownloadDir: os.Getenv("BONNYREAD_DOWNLOAD_DIR"), LibraryDir: os.Getenv("BONNYREAD_LIBRARY_DIR"),
+		TVLibraryDir:  os.Getenv("BONNYREAD_TV_LIBRARY_DIR"),
 		AdoptionRoots: adoptionRoots,
 		IndexerOrigin: os.Getenv("BONNYREAD_INDEXER_URL"), IndexerKey: indexerKey,
 		NZBFastOrigin: os.Getenv("BONNYREAD_NZBFAST_URL"), NZBFastKey: nzbKey,

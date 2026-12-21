@@ -541,6 +541,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/series/{seriesId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+            };
+            cookie?: never;
+        };
+        /** Read a TV series and its seasons and episodes */
+        get: operations["getTVSeriesDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/series/{seriesId}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh TV series metadata from TVDB */
+        post: operations["refreshTVSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/series/{seriesId}/episodes/{episodeId}/monitoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+                episodeId: components["parameters"]["TVEpisodeID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set monitoring for one TV episode */
+        put: operations["setTVEpisodeMonitoring"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/wanted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List wanted TV episodes */
+        get: operations["listTVWanted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/searches": {
         parameters: {
             query?: never;
@@ -2416,6 +2491,44 @@ export interface components {
             items: components["schemas"]["TVSeries"][];
             nextCursor: string | null;
         };
+        /** @description The canonical local catalog ID. */
+        TVCatalogID: string;
+        TVSeriesDetails: {
+            series: components["schemas"]["TVSeries"];
+            seasons: components["schemas"]["TVSeason"][];
+            monitoringConfigured: boolean;
+        };
+        TVSeason: {
+            id: components["schemas"]["TVCatalogID"];
+            title: string;
+            number: number;
+            episodes: components["schemas"]["TVEpisode"][];
+        };
+        TVEpisode: {
+            id: components["schemas"]["TVCatalogID"];
+            title: string;
+            number: number;
+            monitored: boolean;
+            wanted: boolean;
+            /** @description The episode's local calendar air date. */
+            airDate?: string;
+            /** Format: date-time */
+            releaseAt?: string;
+            absoluteNumber?: number;
+        };
+        SetTVEpisodeMonitoring: {
+            monitored: boolean;
+        };
+        TVWantedPage: {
+            items: components["schemas"]["TVWantedEpisode"][];
+            nextCursor: string | null;
+        };
+        TVWantedEpisode: {
+            seriesId: components["schemas"]["TVCatalogID"];
+            seriesTitle: string;
+            seasonNumber: number;
+            episode: components["schemas"]["TVEpisode"];
+        };
         ItemTarget: {
             itemId: string;
         };
@@ -3922,6 +4035,8 @@ export interface components {
         };
     };
     parameters: {
+        TVSeriesID: components["schemas"]["TVCatalogID"];
+        TVEpisodeID: components["schemas"]["TVCatalogID"];
         IfMatch: string;
         IdempotencyKey: string;
         RequiredIdempotencyKey: string;
@@ -4669,6 +4784,104 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTVSeriesDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalog series with episode monitoring state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSeriesDetails"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    refreshTVSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalog series after refreshing metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSeriesDetails"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setTVEpisodeMonitoring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+                episodeId: components["parameters"]["TVEpisodeID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTVEpisodeMonitoring"];
+            };
+        };
+        responses: {
+            /** @description The episode with its current monitoring state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVEpisode"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVWanted: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of wanted TV episodes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVWantedPage"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -189,6 +189,12 @@ is required to load the seasons and episodes. When a TMDb result has multiple
 TVDB matches, select the correct series before adding it. Adding a series
 catalogs its episodes without scheduling downloads.
 
+Open a catalogued series to view seasons and episodes or refresh its TVDB
+metadata. Refresh matches episodes by TVDB ID, so renumbering preserves
+monitoring. The **Wanted episodes** list shows monitored episodes that have
+finished airing and still need a file. Episode monitoring uses one HD slot
+and a dedicated writable TV library directory.
+
 Admins can test the key in use with the **Test** button under **Metadata
 sources** (`POST /api/v1/metadata/credentials/{source}/test`). TheTVDB gets
 a fresh `/login` with the resolved key and PIN. The result is `ok`,
@@ -349,6 +355,7 @@ be needed for a later setup require re-entry.
 | Variable | Role |
 | --- | --- |
 | `BONNYREAD_ADOPTION_ROOTS` | Absolute movie roots separated by the OS path-list separator (`:` on macOS and Linux). Configure disjoint roots outside the writable download, library, and state trees. |
+| `BONNYREAD_TV_LIBRARY_DIR` | Optional existing writable directory for TV monitoring. Keep it separate from movie, adoption, download, and state roots. Bonnyread binds this directory to the TV catalog on first setup. |
 | `BONNYREAD_RADARR_PREVIEW_ORIGIN` | Optional Radarr HTTP(S) origin with no base path, credentials, or query |
 | `BONNYREAD_RADARR_PREVIEW_KEY_FILE` | File containing the Radarr preview API key |
 | `BONNYREAD_SONARR_PREVIEW_ORIGIN` | Optional Sonarr HTTP(S) origin with no base path, credentials, or query |

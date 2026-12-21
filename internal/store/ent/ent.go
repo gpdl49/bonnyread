@@ -40,6 +40,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
@@ -167,6 +168,7 @@ func checkColumn(t, c string) error {
 			indexerstate.Table:             indexerstate.ValidColumn,
 			indexerusage.Table:             indexerusage.ValidColumn,
 			item.Table:                     item.ValidColumn,
+			itemslot.Table:                 itemslot.ValidColumn,
 			lease.Table:                    lease.ValidColumn,
 			librarygroup.Table:             librarygroup.ValidColumn,
 			librarygroupmember.Table:       librarygroupmember.ValidColumn,

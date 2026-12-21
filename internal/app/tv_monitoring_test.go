@@ -1,0 +1,102 @@
+package app
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+)
+
+func TestTVMonitoringAndWanted(t *testing.T) {
+	checkPlatformEngines(t, checkTVMonitoringAndWanted)
+}
+
+func checkTVMonitoringAndWanted(t *testing.T, database store.DatabaseConfig) {
+	h := openIdentityApp(t, func(config *Config) {
+		config.Database = database
+		config.TVLibraryDir = filepath.Join(filepath.Dir(config.LibraryDir), "television")
+		if err := os.Mkdir(config.TVLibraryDir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	})
+	ctx := t.Context()
+	owner := cookieCredential(h.login())
+	aired := "2021-01-03"
+	future := "2099-02-06"
+	series, _, err := h.core.store.IngestTVSeries(ctx, store.TVCatalogSeries{
+		TVDBID: 101, Title: "Quiet Harbor", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{
+			{TVDBID: 301, Title: "Pilot", Number: 1, AirDate: &aired},
+			{TVDBID: 302, Title: "Future episode", Number: 2, AirDate: &future},
+		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seriesURL := "/api/v1/tv/series/" + strconv.FormatInt(series.ID, 10)
+	get := func(path string) *gen.TVSeriesDetails {
+		t.Helper()
+		w := h.send(http.MethodGet, path, "", owner)
+		h.expect(w, http.StatusOK, "")
+		body := decode[gen.TVSeriesDetails](t, w)
+		return &body
+	}
+	put := func(id string, monitored bool) gen.TVEpisode {
+		t.Helper()
+		w := h.send(http.MethodPut, seriesURL+"/episodes/"+id+"/monitoring", fmt.Sprintf(`{"monitored":%t}`, monitored), owner)
+		h.expect(w, http.StatusOK, "")
+		return decode[gen.TVEpisode](t, w)
+	}
+	wanted := func() []gen.TVWantedEpisode {
+		t.Helper()
+		w := h.send(http.MethodGet, "/api/v1/tv/wanted", "", owner)
+		h.expect(w, http.StatusOK, "")
+		return decode[gen.TVWantedPage](t, w).Items
+	}
+	detail := get(seriesURL)
+	if !detail.MonitoringConfigured || len(detail.Seasons) != 1 || len(detail.Seasons[0].Episodes) != 2 {
+		t.Fatalf("unexpected TV series details: %+v", detail)
+	}
+	pilot := detail.Seasons[0].Episodes[0]
+	if got := put(pilot.Id, true); !got.Monitored || !got.Wanted {
+		t.Fatalf("aired episode was not wanted: %+v", got)
+	}
+	put(pilot.Id, true)
+	if got := put(detail.Seasons[0].Episodes[1].Id, true); !got.Monitored || got.Wanted {
+		t.Fatalf("unaired episode was marked wanted: %+v", got)
+	}
+	if rows := wanted(); len(rows) != 1 || rows[0].Episode.Id != pilot.Id || rows[0].SeriesTitle != "Quiet Harbor" {
+		t.Fatalf("unexpected wanted list: %+v", rows)
+	}
+	h.reopen()
+	if rows := wanted(); len(rows) != 1 || !rows[0].Episode.Monitored {
+		t.Fatalf("monitoring did not survive restart: %+v", rows)
+	}
+	if got := put(pilot.Id, false); got.Monitored || got.Wanted {
+		t.Fatalf("unmonitored episode is still wanted: %+v", got)
+	}
+	if rows := wanted(); len(rows) != 0 {
+		t.Fatalf("unmonitored episode is still listed: %+v", rows)
+	}
+	events, err := h.core.store.Catalog.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).Count(ctx)
+	if err != nil || events != 3 {
+		t.Fatalf("monitoring emitted %d events, want 3: %v", events, err)
+	}
+}
+
+func TestTVMonitoringRootRejectsOverlap(t *testing.T) {
+	h := openIdentityApp(t, nil)
+	if err := h.core.setupTVMonitoringRoot(t.Context(), h.config.LibraryDir); err == nil {
+		t.Fatal("TV setup accepted the managed movie directory")
+	}
+	count, err := h.core.store.Catalog.RootFolder.Query().Count(t.Context())
+	if err != nil || count != 1 {
+		t.Fatalf("failed setup affected root folders: count %d, error %v", count, err)
+	}
+}

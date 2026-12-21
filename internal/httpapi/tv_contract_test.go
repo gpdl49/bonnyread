@@ -29,3 +29,70 @@ func TestAddTVSeriesManualSelectionProblem(t *testing.T) {
 		t.Fatalf("unexpected TV candidates in %s", w.Body)
 	}
 }
+
+func TestTVMonitoringContractDispatch(t *testing.T) {
+	for _, tc := range []struct {
+		method, path, body, operation string
+		seriesID, episodeID, cursor   string
+		limit                         int
+		monitored                     bool
+		response                      json.RawMessage
+	}{
+		{method: http.MethodGet, path: "/api/v1/tv/series/12", operation: "getTVSeriesDetails", seriesID: "12",
+			response: json.RawMessage(`{"series":{"id":"12","title":"Signal","metadataId":"tvdb:123"},"seasons":[],"monitoringConfigured":false}`)},
+		{method: http.MethodPost, path: "/api/v1/tv/series/12/refresh", operation: "refreshTVSeries", seriesID: "12",
+			response: json.RawMessage(`{"series":{"id":"12","title":"Signal","metadataId":"tvdb:123"},"seasons":[],"monitoringConfigured":false}`)},
+		{method: http.MethodPut, path: "/api/v1/tv/series/12/episodes/34/monitoring", body: `{"monitored":true}`,
+			operation: "setTVEpisodeMonitoring", seriesID: "12", episodeID: "34", monitored: true,
+			response: json.RawMessage(`{"id":"34","title":"Pilot","number":1,"monitored":true,"wanted":true}`)},
+		{method: http.MethodPut, path: "/api/v1/tv/series/12/episodes/34/monitoring", body: `{"monitored":false}`,
+			operation: "setTVEpisodeMonitoring", seriesID: "12", episodeID: "34",
+			response: json.RawMessage(`{"id":"34","title":"Pilot","number":1,"monitored":false,"wanted":false}`)},
+		{method: http.MethodGet, path: "/api/v1/tv/wanted?limit=2&cursor=example", operation: "listTVWanted", limit: 2, cursor: "example",
+			response: json.RawMessage(`{"items":[],"nextCursor":null}`)},
+	} {
+		t.Run(tc.operation+tc.body, func(t *testing.T) {
+			h := handlerFor(t, &fakeBackend{execute: func(_ context.Context, call Call) (Reply, error) {
+				if call.Operation != tc.operation || call.SeriesID != tc.seriesID || call.EpisodeID != tc.episodeID ||
+					call.Monitored != tc.monitored || call.Cursor != tc.cursor || call.Limit != tc.limit {
+					t.Fatalf("unexpected call %+v", call)
+				}
+				return Reply{Status: http.StatusOK, Body: tc.response}, nil
+			}})
+			r := request(tc.method, tc.path, tc.body)
+			if tc.method == http.MethodPut {
+				r.Header.Set("Origin", testOrigin)
+				r.Header.Set("Content-Type", "application/json")
+			}
+			w := serve(h, r)
+			if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/json" || w.Body.String() != string(tc.response) {
+				t.Fatalf("unexpected response %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+func TestTVMonitoringContractValidation(t *testing.T) {
+	h := handlerFor(t, &fakeBackend{execute: func(context.Context, Call) (Reply, error) {
+		t.Fatal("invalid TV request reached the backend")
+		return Reply{}, nil
+	}})
+	for _, path := range []string{
+		"/api/v1/tv/series/012",
+		"/api/v1/tv/series/0",
+		"/api/v1/tv/series/12345678901234567890",
+		"/api/v1/tv/wanted?limit=0",
+	} {
+		checkProblem(t, serve(h, request(http.MethodGet, path, "")), http.StatusBadRequest, "validation_failed")
+	}
+	for _, tc := range []struct{ path, body string }{
+		{"/api/v1/tv/series/12/episodes/034/monitoring", `{"monitored":true}`},
+		{"/api/v1/tv/series/12/episodes/34/monitoring", `{}`},
+		{"/api/v1/tv/series/12/episodes/34/monitoring", `{"monitored":"false"}`},
+	} {
+		r := request(http.MethodPut, tc.path, tc.body)
+		r.Header.Set("Origin", testOrigin)
+		r.Header.Set("Content-Type", "application/json")
+		checkProblem(t, serve(h, r), http.StatusBadRequest, "validation_failed")
+	}
+}

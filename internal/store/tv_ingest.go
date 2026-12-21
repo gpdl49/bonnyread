@@ -29,6 +29,10 @@ type TVCatalogSeries struct {
 	OriginalLanguage string
 	Airing           TVDBAiring // Applies to every dated episode.
 	Seasons          []TVCatalogSeason
+
+	// FetchStartedAt is when the caller began to fetch this snapshot. Only
+	// RefreshTVSeries uses it, to refuse a snapshot older than the catalog.
+	FetchStartedAt time.Time
 }
 
 // TVCatalogSeason may have an empty title; the catalog then stores "Specials" or

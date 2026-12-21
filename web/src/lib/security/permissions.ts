@@ -70,9 +70,10 @@ export const kindLabels: Record<ScopeKind, string> = { movie: 'Movies', tv: 'TV'
 // RoleAssignment exposes the role and scope, while Principal exposes the union
 // of grants narrowed by the credential. Match the library roles from IAM-071
 // against the same assignment that covers the ungrouped TV catalog.
-const tvLibraryRoles: Record<'library:read' | 'library:create', readonly Role[]> = {
+const tvLibraryRoles: Record<'library:read' | 'library:create' | 'library:update', readonly Role[]> = {
   'library:read': ['owner', 'admin', 'manager', 'member', 'viewer', 'service'],
-  'library:create': ['owner', 'admin', 'manager', 'service']
+  'library:create': ['owner', 'admin', 'manager', 'service'],
+  'library:update': ['owner', 'admin', 'manager', 'service']
 };
 
 export function canAccessTV(principal: Schema['Principal'] | undefined, permission: keyof typeof tvLibraryRoles) {

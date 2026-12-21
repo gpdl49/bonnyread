@@ -43,6 +43,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
@@ -147,6 +148,8 @@ type Client struct {
 	IndexerUsage *IndexerUsageClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
+	// ItemSlot is the client for interacting with the ItemSlot builders.
+	ItemSlot *ItemSlotClient
 	// Lease is the client for interacting with the Lease builders.
 	Lease *LeaseClient
 	// LibraryGroup is the client for interacting with the LibraryGroup builders.
@@ -264,6 +267,7 @@ func (c *Client) init() {
 	c.IndexerState = NewIndexerStateClient(c.config)
 	c.IndexerUsage = NewIndexerUsageClient(c.config)
 	c.Item = NewItemClient(c.config)
+	c.ItemSlot = NewItemSlotClient(c.config)
 	c.Lease = NewLeaseClient(c.config)
 	c.LibraryGroup = NewLibraryGroupClient(c.config)
 	c.LibraryGroupMember = NewLibraryGroupMemberClient(c.config)
@@ -423,6 +427,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		IndexerState:             NewIndexerStateClient(cfg),
 		IndexerUsage:             NewIndexerUsageClient(cfg),
 		Item:                     NewItemClient(cfg),
+		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
 		LibraryGroup:             NewLibraryGroupClient(cfg),
 		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
@@ -509,6 +514,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		IndexerState:             NewIndexerStateClient(cfg),
 		IndexerUsage:             NewIndexerUsageClient(cfg),
 		Item:                     NewItemClient(cfg),
+		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
 		LibraryGroup:             NewLibraryGroupClient(cfg),
 		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
@@ -582,7 +588,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
 		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
 		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
-		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.Lease,
+		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
 		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
@@ -605,7 +611,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
 		c.ExternalID, c.ExtraFile, c.GrabDecision, c.GrabSlot, c.HealthIssue,
 		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
-		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.Lease,
+		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
 		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
@@ -678,6 +684,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.IndexerUsage.mutate(ctx, m)
 	case *ItemMutation:
 		return c.Item.mutate(ctx, m)
+	case *ItemSlotMutation:
+		return c.ItemSlot.mutate(ctx, m)
 	case *LeaseMutation:
 		return c.Lease.mutate(ctx, m)
 	case *LibraryGroupMutation:
@@ -4882,6 +4890,187 @@ func (c *ItemClient) mutate(ctx context.Context, m *ItemMutation) (Value, error)
 		return (&ItemDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Item mutation op: %q", m.Op())
+	}
+}
+
+// ItemSlotClient is a client for the ItemSlot schema.
+type ItemSlotClient struct {
+	config
+}
+
+// NewItemSlotClient returns a client for the ItemSlot from the given config.
+func NewItemSlotClient(c config) *ItemSlotClient {
+	return &ItemSlotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `itemslot.Hooks(f(g(h())))`.
+func (c *ItemSlotClient) Use(hooks ...Hook) {
+	c.hooks.ItemSlot = append(c.hooks.ItemSlot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `itemslot.Intercept(f(g(h())))`.
+func (c *ItemSlotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ItemSlot = append(c.inters.ItemSlot, interceptors...)
+}
+
+// Create returns a builder for creating a ItemSlot entity.
+func (c *ItemSlotClient) Create() *ItemSlotCreate {
+	mutation := newItemSlotMutation(c.config, OpCreate)
+	return &ItemSlotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ItemSlot entities.
+func (c *ItemSlotClient) CreateBulk(builders ...*ItemSlotCreate) *ItemSlotCreateBulk {
+	return &ItemSlotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ItemSlotClient) MapCreateBulk(slice any, setFunc func(*ItemSlotCreate, int)) *ItemSlotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ItemSlotCreateBulk{err: fmt.Errorf("calling to ItemSlotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ItemSlotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ItemSlotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ItemSlot.
+func (c *ItemSlotClient) Update() *ItemSlotUpdate {
+	mutation := newItemSlotMutation(c.config, OpUpdate)
+	return &ItemSlotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ItemSlotClient) UpdateOne(_m *ItemSlot) *ItemSlotUpdateOne {
+	mutation := newItemSlotMutation(c.config, OpUpdateOne, withItemSlot(_m))
+	return &ItemSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ItemSlotClient) UpdateOneID(id int64) *ItemSlotUpdateOne {
+	mutation := newItemSlotMutation(c.config, OpUpdateOne, withItemSlotID(id))
+	return &ItemSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ItemSlot.
+func (c *ItemSlotClient) Delete() *ItemSlotDelete {
+	mutation := newItemSlotMutation(c.config, OpDelete)
+	return &ItemSlotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ItemSlotClient) DeleteOne(_m *ItemSlot) *ItemSlotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ItemSlotClient) DeleteOneID(id int64) *ItemSlotDeleteOne {
+	builder := c.Delete().Where(itemslot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ItemSlotDeleteOne{builder}
+}
+
+// Query returns a query builder for ItemSlot.
+func (c *ItemSlotClient) Query() *ItemSlotQuery {
+	return &ItemSlotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeItemSlot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ItemSlot entity by its id.
+func (c *ItemSlotClient) Get(ctx context.Context, id int64) (*ItemSlot, error) {
+	return c.Query().Where(itemslot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ItemSlotClient) GetX(ctx context.Context, id int64) *ItemSlot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryItem queries the item edge of a ItemSlot.
+func (c *ItemSlotClient) QueryItem(_m *ItemSlot) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(itemslot.Table, itemslot.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, itemslot.ItemTable, itemslot.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTitleSlot queries the title_slot edge of a ItemSlot.
+func (c *ItemSlotClient) QueryTitleSlot(_m *ItemSlot) *TitleSlotQuery {
+	query := (&TitleSlotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(itemslot.Table, itemslot.FieldID, id),
+			sqlgraph.To(titleslot.Table, titleslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, itemslot.TitleSlotTable, itemslot.TitleSlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a ItemSlot.
+func (c *ItemSlotClient) QuerySlotDefinition(_m *ItemSlot) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(itemslot.Table, itemslot.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, itemslot.SlotDefinitionTable, itemslot.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ItemSlotClient) Hooks() []Hook {
+	return c.hooks.ItemSlot
+}
+
+// Interceptors returns the client interceptors.
+func (c *ItemSlotClient) Interceptors() []Interceptor {
+	return c.inters.ItemSlot
+}
+
+func (c *ItemSlotClient) mutate(ctx context.Context, m *ItemSlotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ItemSlotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ItemSlotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ItemSlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ItemSlotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ItemSlot mutation op: %q", m.Op())
 	}
 }
 
@@ -10367,30 +10556,30 @@ type (
 		CustomFormatCondition, DelayProfile, DelaySlot, Download, EgressProxy, Entity,
 		EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision,
 		GrabSlot, HealthIssue, IdentitySettings, Indexer, IndexerDiscoveredRelease,
-		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, Lease,
-		LibraryGroup, LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle,
-		MediaFile, Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User,
-		WatcherNode []ent.Hook
+		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot,
+		Lease, LibraryGroup, LibraryGroupMember, LibraryScan, LoginChallenge,
+		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		Operation, PendingGrab, ProfileScore, QualityProfile, QualitySize,
+		ReleaseDecision, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, UnmappedFile, User, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, Credential, CustomFormat,
 		CustomFormatCondition, DelayProfile, DelaySlot, Download, EgressProxy, Entity,
 		EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, GrabDecision,
 		GrabSlot, HealthIssue, IdentitySettings, Indexer, IndexerDiscoveredRelease,
-		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, Lease,
-		LibraryGroup, LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle,
-		MediaFile, Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User,
-		WatcherNode []ent.Interceptor
+		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot,
+		Lease, LibraryGroup, LibraryGroupMember, LibraryScan, LoginChallenge,
+		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		Operation, PendingGrab, ProfileScore, QualityProfile, QualitySize,
+		ReleaseDecision, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, UnmappedFile, User, WatcherNode []ent.Interceptor
 	}
 )
 

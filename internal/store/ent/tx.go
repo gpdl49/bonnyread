@@ -70,6 +70,8 @@ type Tx struct {
 	IndexerUsage *IndexerUsageClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
+	// ItemSlot is the client for interacting with the ItemSlot builders.
+	ItemSlot *ItemSlotClient
 	// Lease is the client for interacting with the Lease builders.
 	Lease *LeaseClient
 	// LibraryGroup is the client for interacting with the LibraryGroup builders.
@@ -307,6 +309,7 @@ func (tx *Tx) init() {
 	tx.IndexerState = NewIndexerStateClient(tx.config)
 	tx.IndexerUsage = NewIndexerUsageClient(tx.config)
 	tx.Item = NewItemClient(tx.config)
+	tx.ItemSlot = NewItemSlotClient(tx.config)
 	tx.Lease = NewLeaseClient(tx.config)
 	tx.LibraryGroup = NewLibraryGroupClient(tx.config)
 	tx.LibraryGroupMember = NewLibraryGroupMemberClient(tx.config)
