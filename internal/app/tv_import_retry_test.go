@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -19,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
@@ -37,6 +40,16 @@ func (f *tvWorkerFixture) http() *scopeFixture {
 func (f *tvWorkerFixture) retry(web *scopeFixture, version int64, cookie *http.Cookie, headers ...string) *httptest.ResponseRecorder {
 	f.Helper()
 	return web.call(http.MethodPost, "/api/v1/tv/downloads/"+f.row.ID+"/retry-import", fmt.Sprintf(`{"version":%d}`, version), cookie, headers...)
+}
+
+// wantRetryAudits returns the audited retries, which must number want.
+func (f *tvWorkerFixture) wantRetryAudits(want int) []*ent.AuditEvent {
+	f.Helper()
+	rows := f.web.audit("tv_download.import_retried")
+	if len(rows) != want {
+		f.Fatalf("%d audited retries, want %d", len(rows), want)
+	}
+	return rows
 }
 
 // blockedTVFixture returns a download that a file at its library path blocks.
@@ -88,6 +101,19 @@ func TestTVImportRetryOverHTTP(t *testing.T) {
 			t.Errorf("accepted job %+v with headers %v", job, w.Header())
 		}
 		web.expect(web.call(http.MethodGet, w.Header().Get("Location"), "", web.owner), http.StatusOK, "")
+		audited := f.wantRetryAudits(1)[0]
+		if audited.Outcome != auditevent.OutcomeOk || audited.ActorUserID != web.ownerID() || audited.ActorCredentialID == "" ||
+			audited.ActorCredentialKind != auditevent.ActorCredentialKindSession || audited.ActorSystem != "" ||
+			audited.OperationID != "retryTVImport" || audited.RequestID == "" ||
+			audited.TargetType != "tv_download" || audited.TargetID != f.row.ID || audited.TargetName != "" {
+			t.Errorf("audit = %+v", audited)
+		}
+		// The exact diff keeps the NZB URL, release title and paths out.
+		wantDiff := map[string]any{"itemSlotId": strconv.FormatInt(blocked.ItemSlotID, 10), "rootId": *blocked.RootFolderID,
+			"version": float64(blocked.Version + 1), "jobId": job.Id}
+		if !reflect.DeepEqual(audited.Diff, wantDiff) {
+			t.Errorf("audit diff = %v, want %v", audited.Diff, wantDiff)
+		}
 		f.waitFor(tvdownload.PhaseImportBlocked)
 		again := f.want(tvdownload.PhaseImportBlocked, "library_path_conflict")
 		wantFrozen(t, blocked, again)
@@ -114,6 +140,7 @@ func TestTVImportRetryOverHTTP(t *testing.T) {
 			t.Errorf("published %d events for %d changes", events, imported.Version-1)
 		}
 		web.expect(f.retry(web, imported.Version, web.owner), http.StatusConflict, "conflict")
+		f.wantRetryAudits(2)
 	})
 }
 
@@ -127,6 +154,7 @@ func TestTVImportRetryVersionAndReplay(t *testing.T) {
 		web.expect(f.retry(web, 0, web.owner), http.StatusBadRequest, "validation_failed")
 		web.expect(f.retry(web, blocked.Version, web.owner, "Idempotency-Key", ""), http.StatusBadRequest, "validation_failed")
 		f.wantUnchanged(blocked)
+		f.wantRetryAudits(0)
 
 		// A refusal does not use up its key.
 		const key = "retry-replay"
@@ -148,6 +176,7 @@ func TestTVImportRetryVersionAndReplay(t *testing.T) {
 		web.expect(f.retry(web, blocked.Version, web.owner), http.StatusPreconditionFailed, "precondition_failed")
 		web.expect(f.retry(web, retried.Version, web.owner), http.StatusConflict, "conflict")
 		f.wantUnchanged(retried)
+		f.wantRetryAudits(1)
 		if jobs := f.importJobs(); len(jobs) != before+1 {
 			t.Errorf("%d import jobs, want one more than %d", len(jobs), before)
 		}
@@ -184,6 +213,7 @@ func TestTVImportRetryConcurrently(t *testing.T) {
 		if got[http.StatusAccepted] != 1 || got[http.StatusPreconditionFailed] != callers-1 {
 			t.Errorf("responses = %v, want one 202 and the rest 412", got)
 		}
+		f.wantRetryAudits(1)
 		if row := f.want(tvdownload.PhaseImporting, "operator_retry"); row.Version != blocked.Version+1 {
 			t.Errorf("version %d after %d", row.Version, blocked.Version)
 		}
@@ -269,6 +299,7 @@ func TestTVImportRetryRefusals(t *testing.T) {
 		}
 		exec("UPDATE tv_downloads SET phase = 'failed', active_item_slot_id = NULL")
 		refuse("failed")
+		f.wantRetryAudits(0)
 	})
 }
 
@@ -309,10 +340,12 @@ func TestTVImportRetryScope(t *testing.T) {
 		web.expect(web.call(http.MethodPost, "/api/v1/tv/downloads/"+uuid.NewString()+"/retry-import", `{"version":1}`, both),
 			http.StatusNotFound, "not_found")
 		f.wantUnchanged(blocked)
+		f.wantRetryAudits(0)
 
 		web.expect(f.retry(web, blocked.Version, both, "Idempotency-Key", "scoped"), http.StatusAccepted, "")
 		// A replay is authorized like a new request.
 		web.expect(f.retry(web, blocked.Version, onlyCurrent, "Idempotency-Key", "scoped"), http.StatusNotFound, "not_found")
+		f.wantRetryAudits(1)
 
 		// The import still writes to the journaled root.
 		f.must(os.Remove(f.destination(blocked)))
@@ -324,23 +357,59 @@ func TestTVImportRetryScope(t *testing.T) {
 	})
 }
 
-// A failure after the row changed must undo the change and keep the key free.
+// A failure at any later write must undo the change, its job and its audit
+// record, and keep the key free.
 func TestTVImportRetryIsAtomic(t *testing.T) {
-	f, _, blocked := blockedTVFixture(t, store.DatabaseConfig{})
-	web := f.http()
-	jobs := len(f.importJobs())
-	publish := f.app.store.OnPublish
-	f.app.store.OnPublish = func(_ context.Context, _ *store.Tx, published *ent.Event) error {
-		if published.Topic == "jobs" {
-			return errors.New("synthetic publish failure")
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, _, blocked := blockedTVFixture(t, database)
+		web := f.http()
+		jobs, publish := len(f.importJobs()), f.app.store.OnPublish
+		failing, audited := "", false
+		// Each Tx has its own client, so the writes that follow the job's event
+		// are intercepted from there.
+		f.app.store.OnPublish = func(ctx context.Context, tx *store.Tx, published *ent.Event) error {
+			if published.Topic == "jobs" {
+				if failing == "jobs" {
+					return errors.New("synthetic publish failure")
+				}
+				tx.Catalog.AuditEvent.Use(func(next ent.Mutator) ent.Mutator {
+					return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+						if failing == "audit" {
+							return nil, errors.New("synthetic audit failure")
+						}
+						value, err := next.Mutate(ctx, m)
+						audited = err == nil
+						return value, err
+					})
+				})
+				tx.Catalog.Operation.Use(func(next ent.Mutator) ent.Mutator {
+					return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+						if failing == "operation" {
+							return nil, errors.New("synthetic operation failure")
+						}
+						return next.Mutate(ctx, m)
+					})
+				})
+			}
+			if publish == nil {
+				return nil
+			}
+			return publish(ctx, tx, published)
 		}
-		return nil
-	}
-	web.expect(f.retry(web, blocked.Version, web.owner, "Idempotency-Key", "atomic"), http.StatusInternalServerError, "internal_error")
-	f.app.store.OnPublish = publish
-	f.wantUnchanged(blocked)
-	if len(f.importJobs()) != jobs {
-		t.Error("a failed retry left its job")
-	}
-	web.expect(f.retry(web, blocked.Version, web.owner, "Idempotency-Key", "atomic"), http.StatusAccepted, "")
+		for _, failing = range []string{"jobs", "audit", "operation"} {
+			audited = false
+			web.expect(f.retry(web, blocked.Version, web.owner, "Idempotency-Key", "atomic"), http.StatusInternalServerError, "internal_error")
+			if audited != (failing == "operation") {
+				t.Errorf("%s: audit written = %t", failing, audited)
+			}
+			f.wantUnchanged(blocked)
+			f.wantRetryAudits(0)
+			if len(f.importJobs()) != jobs {
+				t.Errorf("%s: a failed retry left its job", failing)
+			}
+		}
+		failing = ""
+		web.expect(f.retry(web, blocked.Version, web.owner, "Idempotency-Key", "atomic"), http.StatusAccepted, "")
+		f.wantRetryAudits(1)
+	})
 }

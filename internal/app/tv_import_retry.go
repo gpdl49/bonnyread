@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
@@ -36,10 +38,11 @@ func authorizeTVImportRetry(ctx context.Context, catalog *ent.Client, id string)
 	return authorizeTarget(ctx, tvImportPermission, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
 }
 
-// retryTVImport queues the journaled import again. The caller has authorized
-// it. The import worker repeats every root, path, space and content check, so
-// a conflict that remains blocks the download again.
-func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, id string, version int64) (httpapi.Reply, error) {
+// retryTVImport queues the journaled import again and audits it in the same
+// Tx. The caller has authorized it, so the audit always has an actor. The
+// import worker repeats every root, path, space and content check, so a
+// conflict that remains blocks the download again.
+func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, audit *auditLog, id string, version int64) (httpapi.Reply, error) {
 	row, err := tx.RetryTVImport(ctx, id, version)
 	if err != nil {
 		return httpapi.Reply{}, tvImportRetryProblem(err)
@@ -58,6 +61,14 @@ func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, id string, vers
 	job, err := app.enqueue(ctx, tx, workArgs{Action: tvImportAction, Target: id, Owner: app.server.OwnerName,
 		Requester: requestPrincipal(ctx).UserID}, 0)
 	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	// Identifiers only: the row also holds the NZB URL and journaled paths.
+	if err := audit.record(auditRecord{
+		action: "tv_download.import_retried", outcome: auditevent.OutcomeOk, targetType: "tv_download", targetID: row.ID,
+		diff: map[string]any{"itemSlotId": strconv.FormatInt(row.ItemSlotID, 10), "rootId": *row.RootFolderID, "version": row.Version,
+			"jobId": strconv.FormatInt(job.ID, 10)},
+	}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return acceptedJob(job)

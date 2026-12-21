@@ -122,7 +122,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		movie, metadataErr = app.lookupMovie(ctx, call.MetadataID)
 	}
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		var tvSlot *ent.ItemSlot
 		var tvSearch *ent.TVSearch
 		if call.Operation == "createTVEpisodeSearch" {
@@ -174,7 +174,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		case "grabTVRelease":
 			reply, err = app.grabTVRelease(ctx, tx, tvSearch, call.ResultID)
 		case "retryTVImport":
-			reply, err = app.retryTVImport(ctx, tx, call.DownloadID, call.Version)
+			reply, err = app.retryTVImport(ctx, tx, audit, call.DownloadID, call.Version)
 		case "reindexLibrary":
 			reply, err = app.reindex(ctx, tx)
 		}
