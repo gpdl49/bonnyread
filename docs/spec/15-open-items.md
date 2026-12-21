@@ -967,7 +967,7 @@ These entries were found by the cross-file consistency review of 2026-09-28. Eac
 - Source: ACQ-090; DLD-118; EVL-103.
 - Used by: 03-acquisition.md, 04-evaluation.md, 05-downloads.md.
 
-**OPN-210** (MUST) Transmission transport: native client or `hekmon/transmissionrpc/v3`. `05-downloads.md` DLD-027 names the library, but the shipped transport is native. It covers only RPC v17 (Transmission 4.0.x) and is tested only against a synthetic daemon. No default is proposed; the deviation stands until this is decided.
+**OPN-210** (MUST) Transmission transport: native client or `hekmon/transmissionrpc/v3`. `05-downloads.md` DLD-027 names the library, but the shipped transport is native. It covers only RPC v17 (Transmission 4.0.x). It is tested against a synthetic daemon and was qualified against an isolated Transmission 4.0.6 daemon (README, "Transmission qualification"). No default is proposed; the deviation stands until this is decided.
 - Positions: (a) keep the native transport and amend DLD-027: it uses the shared outbound HTTP policy (`internal/httpx`), never retries a write whose outcome is unknown, and keeps server text out of errors, but Bonnyread then maintains RPC support, including 4.1; (b) adopt `hekmon/transmissionrpc/v3` as specified, after checking its version support, its retry behaviour and that it accepts the shared HTTP client.
 - Also to settle: support for Transmission 4.1 (RPC v18), which DLD-027's `≥ 4.0` includes.
 - Phase: P1.

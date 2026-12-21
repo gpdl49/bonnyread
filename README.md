@@ -293,6 +293,24 @@ and queue tables. It refuses an in-use SQLite source or a target with
 installation data. For an older SQLite schema it upgrades a temporary copy
 before transferring rows.
 
+### Transmission qualification
+
+`TestTransmissionDaemonAdapter` and `TestTransmissionDaemonLifecycle` run against
+a real, disposable Transmission 4.0.x daemon and are skipped otherwise. Run the
+daemon on a host-only network with RPC authentication on and with DHT, PEX, LPD
+and port forwarding off. The tests make private torrents with random data and no
+tracker, and serve the data from a web seed in the test process, so no peer is
+involved.
+
+```fish
+set -x BONNYREAD_TEST_TRANSMISSION_URL http://127.0.0.1:59091
+set -x BONNYREAD_TEST_TRANSMISSION_USER synthetic-user
+set -x BONNYREAD_TEST_TRANSMISSION_SECRET synthetic-password
+set -x BONNYREAD_TEST_TRANSMISSION_DIR /path/with/the/same/name/in/the/daemon
+set -x BONNYREAD_TEST_TRANSMISSION_SEED_HOST 192.168.128.1 # This host, as the daemon sees it.
+go test -race -run TransmissionDaemon -v ./internal/app
+```
+
 ### Browser tests
 
 `./scripts/check-web-e2e` runs the Playwright suite in `web/e2e/`. It builds
