@@ -31,15 +31,21 @@ const (
 )
 
 func authorizeTVAcquisitionSlot(ctx context.Context, catalog *ent.Client, permission string, slot *ent.ItemSlot) error {
-	target := httpapi.Target{Kind: httpapi.KindTV}
-	if slot != nil {
-		groups, err := rootLibraryGroups(ctx, catalog, []string{slot.Edges.TitleSlot.RootFolderID})
-		if err != nil {
-			return err
-		}
-		target.LibraryGroups = groups
+	target, err := tvAcquisitionTarget(ctx, catalog, slot)
+	if err != nil {
+		return err
 	}
 	return authorizeTarget(ctx, permission, target)
+}
+
+func tvAcquisitionTarget(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot) (httpapi.Target, error) {
+	target := httpapi.Target{Kind: httpapi.KindTV}
+	if slot == nil {
+		return target, nil
+	}
+	groups, err := rootLibraryGroups(ctx, catalog, []string{slot.Edges.TitleSlot.RootFolderID})
+	target.LibraryGroups = groups
+	return target, err
 }
 
 // Resolve and authorize the current placement before looking up an idempotent

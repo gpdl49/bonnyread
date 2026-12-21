@@ -8,6 +8,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -94,14 +95,21 @@ func (work attempt) importTV(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		updated, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version)
+		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version)
 		if detail := tvImportRefusal(err); detail != "" {
 			return work.applyTV(ctx, tx, row, store.TVObservation{Phase: tvdownload.PhaseImportBlocked, Detail: detail}, "", 0)
 		}
 		if err != nil {
 			return err
 		}
-		return publishTVDownload(ctx, tx, updated, "updated")
+		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
+			return err
+		}
+		owner := work.job.Args.Requester
+		if err := notifyTVDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
+			return err
+		}
+		return notifyTVDownload(ctx, tx, contract.DownloadImported, updated, slot, owner, nil)
 	})
 }
 

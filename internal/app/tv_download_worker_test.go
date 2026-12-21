@@ -20,6 +20,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -99,6 +100,8 @@ func (f *tvWorkerFixture) holdQueue() {
 	river.AddWorker(workers, &worker{app: f.app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: f.app})
 	f.app.addIndexerWorkers(workers)
+	f.app.notifications.RegisterWorkers(workers)
+	// Route jobs stay queued, so tests can inspect them without invoking a sink.
 	f.must(f.app.store.ConfigureQueue(workers))
 	_, err := f.app.store.Queue.Insert(f.Context(), tvGateArgs{}, nil)
 	f.must(err)
@@ -444,6 +447,7 @@ func TestRestoredTVDownloadHasNoEffects(t *testing.T) {
 		}
 		f.wantNext("")
 		f.wantLibraryUntouched()
+		wantTVNotifications(t, f.app, f.row.NzbURL)
 	})
 }
 
@@ -462,6 +466,7 @@ func TestTVFetchPolicy(t *testing.T) {
 		if f.count("nzb") != 0 || f.count("addfile") != 0 {
 			t.Errorf("a spent grab limit allowed requests %v", f.requests)
 		}
+		wantTVNotifications(t, f.app, f.row.NzbURL)
 	})
 	for name, prepare := range map[string]func(*tvWorkerFixture){
 		"rejected credentials": func(f *tvWorkerFixture) { f.nzbStatus = http.StatusUnauthorized },
@@ -479,6 +484,11 @@ func TestTVFetchPolicy(t *testing.T) {
 			f.wantNext("")
 			if f.count("addfile") != 0 {
 				t.Error("a failed fetch reached the client")
+			}
+			f.run(tvSubmitAction)
+			failed := wantTVNotifications(t, f.app, f.row.NzbURL, contract.DownloadFailed)[contract.DownloadFailed]
+			if failed.Source.Severity != "error" || failed.Data.Reason != "nzb_fetch_unavailable" {
+				t.Fatalf("incorrect failure notification: %+v", failed.Data)
 			}
 		})
 	}
@@ -507,6 +517,7 @@ func TestTVStaleRowIsNotAdded(t *testing.T) {
 		t.Error("a stale row was added")
 	}
 	f.wantNext("")
+	wantTVNotifications(t, f.app, f.row.NzbURL)
 }
 
 func TestTVHeldDuplicate(t *testing.T) {
@@ -546,6 +557,10 @@ func TestTVFinishedPayloadCanBeBlocked(t *testing.T) {
 	f.run(tvObserveAction)
 	f.want(tvdownload.PhaseImporting, "history_settled")
 	f.wantLibraryUntouched()
+	blocked := wantTVNotifications(t, f.app, f.row.NzbURL, contract.ManualInteraction)[contract.ManualInteraction]
+	if blocked.Source.Severity != "warning" || blocked.Data.Reason != "unsafe_or_missing_payload" {
+		t.Fatalf("incorrect blocked import notification: %+v", blocked.Data)
+	}
 	if !slices.Contains(f.requests, "history") || f.count("addfile") != 1 {
 		t.Errorf("requests = %v", f.requests)
 	}
