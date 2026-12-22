@@ -295,6 +295,13 @@ before transferring rows.
 
 ### Transmission qualification
 
+The adapter and lifecycle tests passed against an isolated Transmission 4.0.6
+daemon (RPC v17) on a host-only network. The adapter test checked that a torrent
+could be found by label and save path after add. The lifecycle test followed a
+private torrent through import, seeding and removal. A separate synthetic test,
+`TestTransmissionRestartAfterLostAddResponse`, drops the add reply, restarts
+Bonnyread and verifies that import completes with exactly one add.
+
 `TestTransmissionDaemonAdapter` and `TestTransmissionDaemonLifecycle` run against
 a real, disposable Transmission 4.0.x daemon and are skipped otherwise. Run the
 daemon on a host-only network with RPC authentication on and with DHT, PEX, LPD
