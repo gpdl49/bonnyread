@@ -71,3 +71,27 @@ existing file stays.
 Reading any of these jobs requires the slot's grab permission; the import
 permission also suffices for `tv_import`. `resource.changed`
 events with the resource `tv_download` follow the scope of the download list.
+
+## Health
+
+Two checks run while the catalog holds the reserved TV root `tv-library`. They
+report nothing when TV was never configured. Clearing `BONNYREAD_TV_LIBRARY_DIR`
+does not remove the root, so the checks continue. Issues appear in
+`GET /api/v1/health` and as `health.failed` and `health.restored` events.
+
+| Check | Code | Subject | Condition |
+| --- | --- | --- | --- |
+| `tv_root` (node, 5 min) | `platform.root_unavailable` | `root_folder:tv-library` | `reason` is `missing_marker`, `marker_mismatch`, `marker_unreadable`, `root_unavailable` or `root_not_writable` |
+| `tv_download_client` (cluster, 2 min) | `downloads.tv_client_settings` | `nzbfast:bonnyread-tv` | The instance settings or the `bonnyread-tv` category would block a TV submission |
+| `tv_download_client` | `downloads.client_unreachable` | `nzbfast:bonnyread-tv` | NZBFast does not answer or has another version |
+
+These issues hold no path, marker value, origin, key or upstream error text. The
+existing `roots` check also covers the TV root and does include its path.
+The `download_client` check still verifies only the movie category. An outage
+or an instance-wide setting that blocks both kinds raises an issue in each check.
+An issue resolves on the first run after the repair.
+
+Neither check affects `/livez` or `/readyz` (DEP-012, PLT-095). A registered TV
+root that is unavailable at startup does not stop Bonnyread: `tv_root` reports
+it and TV writes wait. First setup and a mismatched path still fail with
+`configure TV library`. See [TV root startup](design/tv-root-startup.md).

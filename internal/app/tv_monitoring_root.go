@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -22,12 +23,30 @@ const (
 	tvMonitoringProfileName = "Bonnyread TV HD"
 )
 
+var errTVLibraryMismatch = errors.New("the configured TV library does not match the existing catalog root")
+
+// setupTVMonitoringRoot registers the TV root on first setup and refuses any
+// directory that it cannot use. A registered root may be unavailable: setup
+// checks only its catalog row, because this runs under the PostgreSQL migration
+// lock and a network mount can hang. The tv_root health check reports the
+// root's state, and every write verifies the marker again.
 func (app *App) setupTVMonitoringRoot(ctx context.Context, configured string) error {
 	if configured == "" {
 		return nil
 	}
 	if !filepath.IsAbs(configured) {
 		return invalidRootPath()
+	}
+	root, err := app.store.Catalog.RootFolder.Get(ctx, tvMonitoringRootID)
+	if err == nil {
+		// checkTVLibraryPath compares the path after the lock is released.
+		if root.MediaKind != rootfolder.MediaKindTv || root.ReadOnly {
+			return errTVLibraryMismatch
+		}
+		return nil
+	}
+	if !ent.IsNotFound(err) {
+		return err
 	}
 	path, err := filepath.EvalSymlinks(configured)
 	if err != nil {
@@ -41,16 +60,6 @@ func (app *App) setupTVMonitoringRoot(ctx context.Context, configured string) er
 	marker := uuid.New()
 	createdMarker := false
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		root, err := tx.Catalog.RootFolder.Get(ctx, tvMonitoringRootID)
-		if err == nil {
-			if root.Path != path || root.MediaKind != rootfolder.MediaKindTv || root.ReadOnly {
-				return errors.New("the configured TV library does not match the existing catalog root")
-			}
-			return placement.VerifyMarker(dir, root.Marker)
-		}
-		if !ent.IsNotFound(err) {
-			return err
-		}
 		roots, err := tx.Catalog.RootFolder.Query().All(ctx)
 		if err != nil {
 			return err
@@ -85,4 +94,25 @@ func (app *App) setupTVMonitoringRoot(ctx context.Context, configured string) er
 		return errors.Join(err, dir.Remove(placement.RootMarker))
 	}
 	return err
+}
+
+// checkTVLibraryPath refuses a configured path that is not the registered TV
+// root. The stored canonical path needs no filesystem access, so its mount may
+// be gone. Any other spelling must resolve to that path now, because an
+// unresolved alias proves nothing.
+func (app *App) checkTVLibraryPath(ctx context.Context, configured string) error {
+	if configured == "" {
+		return nil
+	}
+	root, err := app.store.Catalog.RootFolder.Get(ctx, tvMonitoringRootID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimRight(configured, "/") == root.Path {
+		return nil
+	}
+	if path, err := filepath.EvalSymlinks(configured); err != nil || path != root.Path {
+		return errTVLibraryMismatch
+	}
+	return nil
 }
