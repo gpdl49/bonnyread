@@ -1905,6 +1905,53 @@ var (
 		Columns:    SubjectsColumns,
 		PrimaryKey: []*schema.Column{SubjectsColumns[0]},
 	}
+	// SubtitlesColumns holds the columns for the "subtitles" table.
+	SubtitlesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"embedded", "external", "downloaded", "uploaded", "manual", "extracted", "translated", "generated"}},
+		{Name: "language", Type: field.TypeString},
+		{Name: "hi", Type: field.TypeBool, Default: false},
+		{Name: "forced", Type: field.TypeBool, Default: false},
+		{Name: "is_default", Type: field.TypeBool, Default: false},
+		{Name: "format", Type: field.TypeString},
+		{Name: "stream_index", Type: field.TypeInt, Nullable: true},
+		{Name: "provider", Type: field.TypeString, Nullable: true},
+		{Name: "provider_sub_id", Type: field.TypeString, Nullable: true},
+		{Name: "release_info", Type: field.TypeString, Nullable: true},
+		{Name: "uploader", Type: field.TypeString, Nullable: true},
+		{Name: "score", Type: field.TypeInt, Nullable: true},
+		{Name: "score_max", Type: field.TypeInt, Nullable: true},
+		{Name: "matches", Type: field.TypeJSON, Nullable: true},
+		{Name: "sync", Type: field.TypeJSON, Nullable: true},
+		{Name: "mods", Type: field.TypeJSON, Nullable: true},
+		{Name: "media_file_id", Type: field.TypeInt64},
+	}
+	// SubtitlesTable holds the schema information for the "subtitles" table.
+	SubtitlesTable = &schema.Table{
+		Name:       "subtitles",
+		Columns:    SubtitlesColumns,
+		PrimaryKey: []*schema.Column{SubtitlesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "subtitles_catalog_files_media_file",
+				Columns:    []*schema.Column{SubtitlesColumns[17]},
+				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "subtitle_media_file_id_stream_index",
+				Unique:  true,
+				Columns: []*schema.Column{SubtitlesColumns[17], SubtitlesColumns[7]},
+			},
+			{
+				Name:    "subtitle_media_file_id_language_forced",
+				Unique:  false,
+				Columns: []*schema.Column{SubtitlesColumns[17], SubtitlesColumns[2], SubtitlesColumns[4]},
+			},
+		},
+	}
 	// TvDownloadsColumns holds the columns for the "tv_downloads" table.
 	TvDownloadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -2291,6 +2338,7 @@ var (
 		SolversTable,
 		SolverClearancesTable,
 		SubjectsTable,
+		SubtitlesTable,
 		TvDownloadsTable,
 		TvSearchesTable,
 		TitlesTable,
@@ -2373,6 +2421,11 @@ func init() {
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable
 	SeriesInfosTable.ForeignKeys[0].RefTable = EntitiesTable
 	SlotProfilesTable.ForeignKeys[0].RefTable = QualityProfilesTable
+	SubtitlesTable.ForeignKeys[0].RefTable = CatalogFilesTable
+	SubtitlesTable.Annotation = &entsql.Annotation{}
+	SubtitlesTable.Annotation.Checks = map[string]string{
+		"subtitle_stream_index": "((origin = 'embedded' AND stream_index IS NOT NULL AND stream_index >= 0) OR (origin <> 'embedded' AND stream_index IS NULL))",
+	}
 	TvDownloadsTable.ForeignKeys[0].RefTable = ItemSlotsTable
 	TvDownloadsTable.ForeignKeys[1].RefTable = RootFoldersTable
 	TvDownloadsTable.Annotation = &entsql.Annotation{}

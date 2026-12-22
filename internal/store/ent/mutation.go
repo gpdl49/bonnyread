@@ -77,6 +77,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/solverclearance"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
+	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
@@ -161,6 +162,7 @@ const (
 	TypeSolver                   = "Solver"
 	TypeSolverClearance          = "SolverClearance"
 	TypeSubject                  = "Subject"
+	TypeSubtitle                 = "Subtitle"
 	TypeTVDownload               = "TVDownload"
 	TypeTVSearch                 = "TVSearch"
 	TypeTitle                    = "Title"
@@ -53136,6 +53138,1588 @@ func (m *SubjectMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *SubjectMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Subject edge %s", name)
+}
+
+// SubtitleMutation represents an operation that mutates the Subtitle nodes in the graph.
+type SubtitleMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int64
+	origin            *subtitle.Origin
+	language          *string
+	hi                *bool
+	forced            *bool
+	is_default        *bool
+	format            *string
+	stream_index      *int
+	addstream_index   *int
+	provider          *string
+	provider_sub_id   *string
+	release_info      *string
+	uploader          *string
+	score             *int
+	addscore          *int
+	score_max         *int
+	addscore_max      *int
+	matches           *[]string
+	appendmatches     []string
+	sync              *map[string]interface{}
+	mods              *[]string
+	appendmods        []string
+	clearedFields     map[string]struct{}
+	media_file        *int64
+	clearedmedia_file bool
+	done              bool
+	oldValue          func(context.Context) (*Subtitle, error)
+	predicates        []predicate.Subtitle
+}
+
+var _ ent.Mutation = (*SubtitleMutation)(nil)
+
+// subtitleOption allows management of the mutation configuration using functional options.
+type subtitleOption func(*SubtitleMutation)
+
+// newSubtitleMutation creates new mutation for the Subtitle entity.
+func newSubtitleMutation(c config, op Op, opts ...subtitleOption) *SubtitleMutation {
+	m := &SubtitleMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSubtitle,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSubtitleID sets the ID field of the mutation.
+func withSubtitleID(id int64) subtitleOption {
+	return func(m *SubtitleMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Subtitle
+		)
+		m.oldValue = func(ctx context.Context) (*Subtitle, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Subtitle.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSubtitle sets the old Subtitle of the mutation.
+func withSubtitle(node *Subtitle) subtitleOption {
+	return func(m *SubtitleMutation) {
+		m.oldValue = func(context.Context) (*Subtitle, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SubtitleMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SubtitleMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Subtitle entities.
+func (m *SubtitleMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SubtitleMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SubtitleMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Subtitle.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetMediaFileID sets the "media_file_id" field.
+func (m *SubtitleMutation) SetMediaFileID(i int64) {
+	m.media_file = &i
+}
+
+// MediaFileID returns the value of the "media_file_id" field in the mutation.
+func (m *SubtitleMutation) MediaFileID() (r int64, exists bool) {
+	v := m.media_file
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaFileID returns the old "media_file_id" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldMediaFileID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaFileID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaFileID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaFileID: %w", err)
+	}
+	return oldValue.MediaFileID, nil
+}
+
+// ResetMediaFileID resets all changes to the "media_file_id" field.
+func (m *SubtitleMutation) ResetMediaFileID() {
+	m.media_file = nil
+}
+
+// SetOrigin sets the "origin" field.
+func (m *SubtitleMutation) SetOrigin(s subtitle.Origin) {
+	m.origin = &s
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *SubtitleMutation) Origin() (r subtitle.Origin, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldOrigin(ctx context.Context) (v subtitle.Origin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *SubtitleMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetLanguage sets the "language" field.
+func (m *SubtitleMutation) SetLanguage(s string) {
+	m.language = &s
+}
+
+// Language returns the value of the "language" field in the mutation.
+func (m *SubtitleMutation) Language() (r string, exists bool) {
+	v := m.language
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLanguage returns the old "language" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldLanguage(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLanguage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLanguage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLanguage: %w", err)
+	}
+	return oldValue.Language, nil
+}
+
+// ResetLanguage resets all changes to the "language" field.
+func (m *SubtitleMutation) ResetLanguage() {
+	m.language = nil
+}
+
+// SetHi sets the "hi" field.
+func (m *SubtitleMutation) SetHi(b bool) {
+	m.hi = &b
+}
+
+// Hi returns the value of the "hi" field in the mutation.
+func (m *SubtitleMutation) Hi() (r bool, exists bool) {
+	v := m.hi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHi returns the old "hi" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldHi(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHi is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHi requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHi: %w", err)
+	}
+	return oldValue.Hi, nil
+}
+
+// ResetHi resets all changes to the "hi" field.
+func (m *SubtitleMutation) ResetHi() {
+	m.hi = nil
+}
+
+// SetForced sets the "forced" field.
+func (m *SubtitleMutation) SetForced(b bool) {
+	m.forced = &b
+}
+
+// Forced returns the value of the "forced" field in the mutation.
+func (m *SubtitleMutation) Forced() (r bool, exists bool) {
+	v := m.forced
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldForced returns the old "forced" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldForced(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldForced is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldForced requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldForced: %w", err)
+	}
+	return oldValue.Forced, nil
+}
+
+// ResetForced resets all changes to the "forced" field.
+func (m *SubtitleMutation) ResetForced() {
+	m.forced = nil
+}
+
+// SetIsDefault sets the "is_default" field.
+func (m *SubtitleMutation) SetIsDefault(b bool) {
+	m.is_default = &b
+}
+
+// IsDefault returns the value of the "is_default" field in the mutation.
+func (m *SubtitleMutation) IsDefault() (r bool, exists bool) {
+	v := m.is_default
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsDefault returns the old "is_default" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldIsDefault(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsDefault is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsDefault requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsDefault: %w", err)
+	}
+	return oldValue.IsDefault, nil
+}
+
+// ResetIsDefault resets all changes to the "is_default" field.
+func (m *SubtitleMutation) ResetIsDefault() {
+	m.is_default = nil
+}
+
+// SetFormat sets the "format" field.
+func (m *SubtitleMutation) SetFormat(s string) {
+	m.format = &s
+}
+
+// Format returns the value of the "format" field in the mutation.
+func (m *SubtitleMutation) Format() (r string, exists bool) {
+	v := m.format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFormat returns the old "format" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFormat: %w", err)
+	}
+	return oldValue.Format, nil
+}
+
+// ResetFormat resets all changes to the "format" field.
+func (m *SubtitleMutation) ResetFormat() {
+	m.format = nil
+}
+
+// SetStreamIndex sets the "stream_index" field.
+func (m *SubtitleMutation) SetStreamIndex(i int) {
+	m.stream_index = &i
+	m.addstream_index = nil
+}
+
+// StreamIndex returns the value of the "stream_index" field in the mutation.
+func (m *SubtitleMutation) StreamIndex() (r int, exists bool) {
+	v := m.stream_index
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStreamIndex returns the old "stream_index" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldStreamIndex(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStreamIndex is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStreamIndex requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStreamIndex: %w", err)
+	}
+	return oldValue.StreamIndex, nil
+}
+
+// AddStreamIndex adds i to the "stream_index" field.
+func (m *SubtitleMutation) AddStreamIndex(i int) {
+	if m.addstream_index != nil {
+		*m.addstream_index += i
+	} else {
+		m.addstream_index = &i
+	}
+}
+
+// AddedStreamIndex returns the value that was added to the "stream_index" field in this mutation.
+func (m *SubtitleMutation) AddedStreamIndex() (r int, exists bool) {
+	v := m.addstream_index
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearStreamIndex clears the value of the "stream_index" field.
+func (m *SubtitleMutation) ClearStreamIndex() {
+	m.stream_index = nil
+	m.addstream_index = nil
+	m.clearedFields[subtitle.FieldStreamIndex] = struct{}{}
+}
+
+// StreamIndexCleared returns if the "stream_index" field was cleared in this mutation.
+func (m *SubtitleMutation) StreamIndexCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldStreamIndex]
+	return ok
+}
+
+// ResetStreamIndex resets all changes to the "stream_index" field.
+func (m *SubtitleMutation) ResetStreamIndex() {
+	m.stream_index = nil
+	m.addstream_index = nil
+	delete(m.clearedFields, subtitle.FieldStreamIndex)
+}
+
+// SetProvider sets the "provider" field.
+func (m *SubtitleMutation) SetProvider(s string) {
+	m.provider = &s
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *SubtitleMutation) Provider() (r string, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldProvider(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ClearProvider clears the value of the "provider" field.
+func (m *SubtitleMutation) ClearProvider() {
+	m.provider = nil
+	m.clearedFields[subtitle.FieldProvider] = struct{}{}
+}
+
+// ProviderCleared returns if the "provider" field was cleared in this mutation.
+func (m *SubtitleMutation) ProviderCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldProvider]
+	return ok
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *SubtitleMutation) ResetProvider() {
+	m.provider = nil
+	delete(m.clearedFields, subtitle.FieldProvider)
+}
+
+// SetProviderSubID sets the "provider_sub_id" field.
+func (m *SubtitleMutation) SetProviderSubID(s string) {
+	m.provider_sub_id = &s
+}
+
+// ProviderSubID returns the value of the "provider_sub_id" field in the mutation.
+func (m *SubtitleMutation) ProviderSubID() (r string, exists bool) {
+	v := m.provider_sub_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProviderSubID returns the old "provider_sub_id" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldProviderSubID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProviderSubID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProviderSubID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProviderSubID: %w", err)
+	}
+	return oldValue.ProviderSubID, nil
+}
+
+// ClearProviderSubID clears the value of the "provider_sub_id" field.
+func (m *SubtitleMutation) ClearProviderSubID() {
+	m.provider_sub_id = nil
+	m.clearedFields[subtitle.FieldProviderSubID] = struct{}{}
+}
+
+// ProviderSubIDCleared returns if the "provider_sub_id" field was cleared in this mutation.
+func (m *SubtitleMutation) ProviderSubIDCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldProviderSubID]
+	return ok
+}
+
+// ResetProviderSubID resets all changes to the "provider_sub_id" field.
+func (m *SubtitleMutation) ResetProviderSubID() {
+	m.provider_sub_id = nil
+	delete(m.clearedFields, subtitle.FieldProviderSubID)
+}
+
+// SetReleaseInfo sets the "release_info" field.
+func (m *SubtitleMutation) SetReleaseInfo(s string) {
+	m.release_info = &s
+}
+
+// ReleaseInfo returns the value of the "release_info" field in the mutation.
+func (m *SubtitleMutation) ReleaseInfo() (r string, exists bool) {
+	v := m.release_info
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleaseInfo returns the old "release_info" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldReleaseInfo(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleaseInfo is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleaseInfo requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleaseInfo: %w", err)
+	}
+	return oldValue.ReleaseInfo, nil
+}
+
+// ClearReleaseInfo clears the value of the "release_info" field.
+func (m *SubtitleMutation) ClearReleaseInfo() {
+	m.release_info = nil
+	m.clearedFields[subtitle.FieldReleaseInfo] = struct{}{}
+}
+
+// ReleaseInfoCleared returns if the "release_info" field was cleared in this mutation.
+func (m *SubtitleMutation) ReleaseInfoCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldReleaseInfo]
+	return ok
+}
+
+// ResetReleaseInfo resets all changes to the "release_info" field.
+func (m *SubtitleMutation) ResetReleaseInfo() {
+	m.release_info = nil
+	delete(m.clearedFields, subtitle.FieldReleaseInfo)
+}
+
+// SetUploader sets the "uploader" field.
+func (m *SubtitleMutation) SetUploader(s string) {
+	m.uploader = &s
+}
+
+// Uploader returns the value of the "uploader" field in the mutation.
+func (m *SubtitleMutation) Uploader() (r string, exists bool) {
+	v := m.uploader
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUploader returns the old "uploader" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldUploader(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUploader is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUploader requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUploader: %w", err)
+	}
+	return oldValue.Uploader, nil
+}
+
+// ClearUploader clears the value of the "uploader" field.
+func (m *SubtitleMutation) ClearUploader() {
+	m.uploader = nil
+	m.clearedFields[subtitle.FieldUploader] = struct{}{}
+}
+
+// UploaderCleared returns if the "uploader" field was cleared in this mutation.
+func (m *SubtitleMutation) UploaderCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldUploader]
+	return ok
+}
+
+// ResetUploader resets all changes to the "uploader" field.
+func (m *SubtitleMutation) ResetUploader() {
+	m.uploader = nil
+	delete(m.clearedFields, subtitle.FieldUploader)
+}
+
+// SetScore sets the "score" field.
+func (m *SubtitleMutation) SetScore(i int) {
+	m.score = &i
+	m.addscore = nil
+}
+
+// Score returns the value of the "score" field in the mutation.
+func (m *SubtitleMutation) Score() (r int, exists bool) {
+	v := m.score
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScore returns the old "score" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldScore(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScore: %w", err)
+	}
+	return oldValue.Score, nil
+}
+
+// AddScore adds i to the "score" field.
+func (m *SubtitleMutation) AddScore(i int) {
+	if m.addscore != nil {
+		*m.addscore += i
+	} else {
+		m.addscore = &i
+	}
+}
+
+// AddedScore returns the value that was added to the "score" field in this mutation.
+func (m *SubtitleMutation) AddedScore() (r int, exists bool) {
+	v := m.addscore
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearScore clears the value of the "score" field.
+func (m *SubtitleMutation) ClearScore() {
+	m.score = nil
+	m.addscore = nil
+	m.clearedFields[subtitle.FieldScore] = struct{}{}
+}
+
+// ScoreCleared returns if the "score" field was cleared in this mutation.
+func (m *SubtitleMutation) ScoreCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldScore]
+	return ok
+}
+
+// ResetScore resets all changes to the "score" field.
+func (m *SubtitleMutation) ResetScore() {
+	m.score = nil
+	m.addscore = nil
+	delete(m.clearedFields, subtitle.FieldScore)
+}
+
+// SetScoreMax sets the "score_max" field.
+func (m *SubtitleMutation) SetScoreMax(i int) {
+	m.score_max = &i
+	m.addscore_max = nil
+}
+
+// ScoreMax returns the value of the "score_max" field in the mutation.
+func (m *SubtitleMutation) ScoreMax() (r int, exists bool) {
+	v := m.score_max
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScoreMax returns the old "score_max" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldScoreMax(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScoreMax is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScoreMax requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScoreMax: %w", err)
+	}
+	return oldValue.ScoreMax, nil
+}
+
+// AddScoreMax adds i to the "score_max" field.
+func (m *SubtitleMutation) AddScoreMax(i int) {
+	if m.addscore_max != nil {
+		*m.addscore_max += i
+	} else {
+		m.addscore_max = &i
+	}
+}
+
+// AddedScoreMax returns the value that was added to the "score_max" field in this mutation.
+func (m *SubtitleMutation) AddedScoreMax() (r int, exists bool) {
+	v := m.addscore_max
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearScoreMax clears the value of the "score_max" field.
+func (m *SubtitleMutation) ClearScoreMax() {
+	m.score_max = nil
+	m.addscore_max = nil
+	m.clearedFields[subtitle.FieldScoreMax] = struct{}{}
+}
+
+// ScoreMaxCleared returns if the "score_max" field was cleared in this mutation.
+func (m *SubtitleMutation) ScoreMaxCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldScoreMax]
+	return ok
+}
+
+// ResetScoreMax resets all changes to the "score_max" field.
+func (m *SubtitleMutation) ResetScoreMax() {
+	m.score_max = nil
+	m.addscore_max = nil
+	delete(m.clearedFields, subtitle.FieldScoreMax)
+}
+
+// SetMatches sets the "matches" field.
+func (m *SubtitleMutation) SetMatches(s []string) {
+	m.matches = &s
+	m.appendmatches = nil
+}
+
+// Matches returns the value of the "matches" field in the mutation.
+func (m *SubtitleMutation) Matches() (r []string, exists bool) {
+	v := m.matches
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMatches returns the old "matches" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldMatches(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMatches is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMatches requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMatches: %w", err)
+	}
+	return oldValue.Matches, nil
+}
+
+// AppendMatches adds s to the "matches" field.
+func (m *SubtitleMutation) AppendMatches(s []string) {
+	m.appendmatches = append(m.appendmatches, s...)
+}
+
+// AppendedMatches returns the list of values that were appended to the "matches" field in this mutation.
+func (m *SubtitleMutation) AppendedMatches() ([]string, bool) {
+	if len(m.appendmatches) == 0 {
+		return nil, false
+	}
+	return m.appendmatches, true
+}
+
+// ClearMatches clears the value of the "matches" field.
+func (m *SubtitleMutation) ClearMatches() {
+	m.matches = nil
+	m.appendmatches = nil
+	m.clearedFields[subtitle.FieldMatches] = struct{}{}
+}
+
+// MatchesCleared returns if the "matches" field was cleared in this mutation.
+func (m *SubtitleMutation) MatchesCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldMatches]
+	return ok
+}
+
+// ResetMatches resets all changes to the "matches" field.
+func (m *SubtitleMutation) ResetMatches() {
+	m.matches = nil
+	m.appendmatches = nil
+	delete(m.clearedFields, subtitle.FieldMatches)
+}
+
+// SetSync sets the "sync" field.
+func (m *SubtitleMutation) SetSync(value map[string]interface{}) {
+	m.sync = &value
+}
+
+// Sync returns the value of the "sync" field in the mutation.
+func (m *SubtitleMutation) Sync() (r map[string]interface{}, exists bool) {
+	v := m.sync
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSync returns the old "sync" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldSync(ctx context.Context) (v map[string]interface{}, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSync is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSync requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSync: %w", err)
+	}
+	return oldValue.Sync, nil
+}
+
+// ClearSync clears the value of the "sync" field.
+func (m *SubtitleMutation) ClearSync() {
+	m.sync = nil
+	m.clearedFields[subtitle.FieldSync] = struct{}{}
+}
+
+// SyncCleared returns if the "sync" field was cleared in this mutation.
+func (m *SubtitleMutation) SyncCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldSync]
+	return ok
+}
+
+// ResetSync resets all changes to the "sync" field.
+func (m *SubtitleMutation) ResetSync() {
+	m.sync = nil
+	delete(m.clearedFields, subtitle.FieldSync)
+}
+
+// SetMods sets the "mods" field.
+func (m *SubtitleMutation) SetMods(s []string) {
+	m.mods = &s
+	m.appendmods = nil
+}
+
+// Mods returns the value of the "mods" field in the mutation.
+func (m *SubtitleMutation) Mods() (r []string, exists bool) {
+	v := m.mods
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMods returns the old "mods" field's value of the Subtitle entity.
+// If the Subtitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubtitleMutation) OldMods(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMods is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMods requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMods: %w", err)
+	}
+	return oldValue.Mods, nil
+}
+
+// AppendMods adds s to the "mods" field.
+func (m *SubtitleMutation) AppendMods(s []string) {
+	m.appendmods = append(m.appendmods, s...)
+}
+
+// AppendedMods returns the list of values that were appended to the "mods" field in this mutation.
+func (m *SubtitleMutation) AppendedMods() ([]string, bool) {
+	if len(m.appendmods) == 0 {
+		return nil, false
+	}
+	return m.appendmods, true
+}
+
+// ClearMods clears the value of the "mods" field.
+func (m *SubtitleMutation) ClearMods() {
+	m.mods = nil
+	m.appendmods = nil
+	m.clearedFields[subtitle.FieldMods] = struct{}{}
+}
+
+// ModsCleared returns if the "mods" field was cleared in this mutation.
+func (m *SubtitleMutation) ModsCleared() bool {
+	_, ok := m.clearedFields[subtitle.FieldMods]
+	return ok
+}
+
+// ResetMods resets all changes to the "mods" field.
+func (m *SubtitleMutation) ResetMods() {
+	m.mods = nil
+	m.appendmods = nil
+	delete(m.clearedFields, subtitle.FieldMods)
+}
+
+// ClearMediaFile clears the "media_file" edge to the CatalogFile entity.
+func (m *SubtitleMutation) ClearMediaFile() {
+	m.clearedmedia_file = true
+	m.clearedFields[subtitle.FieldMediaFileID] = struct{}{}
+}
+
+// MediaFileCleared reports if the "media_file" edge to the CatalogFile entity was cleared.
+func (m *SubtitleMutation) MediaFileCleared() bool {
+	return m.clearedmedia_file
+}
+
+// MediaFileIDs returns the "media_file" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// MediaFileID instead. It exists only for internal usage by the builders.
+func (m *SubtitleMutation) MediaFileIDs() (ids []int64) {
+	if id := m.media_file; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetMediaFile resets all changes to the "media_file" edge.
+func (m *SubtitleMutation) ResetMediaFile() {
+	m.media_file = nil
+	m.clearedmedia_file = false
+}
+
+// Where appends a list predicates to the SubtitleMutation builder.
+func (m *SubtitleMutation) Where(ps ...predicate.Subtitle) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SubtitleMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SubtitleMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Subtitle, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SubtitleMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SubtitleMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Subtitle).
+func (m *SubtitleMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SubtitleMutation) Fields() []string {
+	fields := make([]string, 0, 17)
+	if m.media_file != nil {
+		fields = append(fields, subtitle.FieldMediaFileID)
+	}
+	if m.origin != nil {
+		fields = append(fields, subtitle.FieldOrigin)
+	}
+	if m.language != nil {
+		fields = append(fields, subtitle.FieldLanguage)
+	}
+	if m.hi != nil {
+		fields = append(fields, subtitle.FieldHi)
+	}
+	if m.forced != nil {
+		fields = append(fields, subtitle.FieldForced)
+	}
+	if m.is_default != nil {
+		fields = append(fields, subtitle.FieldIsDefault)
+	}
+	if m.format != nil {
+		fields = append(fields, subtitle.FieldFormat)
+	}
+	if m.stream_index != nil {
+		fields = append(fields, subtitle.FieldStreamIndex)
+	}
+	if m.provider != nil {
+		fields = append(fields, subtitle.FieldProvider)
+	}
+	if m.provider_sub_id != nil {
+		fields = append(fields, subtitle.FieldProviderSubID)
+	}
+	if m.release_info != nil {
+		fields = append(fields, subtitle.FieldReleaseInfo)
+	}
+	if m.uploader != nil {
+		fields = append(fields, subtitle.FieldUploader)
+	}
+	if m.score != nil {
+		fields = append(fields, subtitle.FieldScore)
+	}
+	if m.score_max != nil {
+		fields = append(fields, subtitle.FieldScoreMax)
+	}
+	if m.matches != nil {
+		fields = append(fields, subtitle.FieldMatches)
+	}
+	if m.sync != nil {
+		fields = append(fields, subtitle.FieldSync)
+	}
+	if m.mods != nil {
+		fields = append(fields, subtitle.FieldMods)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SubtitleMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case subtitle.FieldMediaFileID:
+		return m.MediaFileID()
+	case subtitle.FieldOrigin:
+		return m.Origin()
+	case subtitle.FieldLanguage:
+		return m.Language()
+	case subtitle.FieldHi:
+		return m.Hi()
+	case subtitle.FieldForced:
+		return m.Forced()
+	case subtitle.FieldIsDefault:
+		return m.IsDefault()
+	case subtitle.FieldFormat:
+		return m.Format()
+	case subtitle.FieldStreamIndex:
+		return m.StreamIndex()
+	case subtitle.FieldProvider:
+		return m.Provider()
+	case subtitle.FieldProviderSubID:
+		return m.ProviderSubID()
+	case subtitle.FieldReleaseInfo:
+		return m.ReleaseInfo()
+	case subtitle.FieldUploader:
+		return m.Uploader()
+	case subtitle.FieldScore:
+		return m.Score()
+	case subtitle.FieldScoreMax:
+		return m.ScoreMax()
+	case subtitle.FieldMatches:
+		return m.Matches()
+	case subtitle.FieldSync:
+		return m.Sync()
+	case subtitle.FieldMods:
+		return m.Mods()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SubtitleMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case subtitle.FieldMediaFileID:
+		return m.OldMediaFileID(ctx)
+	case subtitle.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case subtitle.FieldLanguage:
+		return m.OldLanguage(ctx)
+	case subtitle.FieldHi:
+		return m.OldHi(ctx)
+	case subtitle.FieldForced:
+		return m.OldForced(ctx)
+	case subtitle.FieldIsDefault:
+		return m.OldIsDefault(ctx)
+	case subtitle.FieldFormat:
+		return m.OldFormat(ctx)
+	case subtitle.FieldStreamIndex:
+		return m.OldStreamIndex(ctx)
+	case subtitle.FieldProvider:
+		return m.OldProvider(ctx)
+	case subtitle.FieldProviderSubID:
+		return m.OldProviderSubID(ctx)
+	case subtitle.FieldReleaseInfo:
+		return m.OldReleaseInfo(ctx)
+	case subtitle.FieldUploader:
+		return m.OldUploader(ctx)
+	case subtitle.FieldScore:
+		return m.OldScore(ctx)
+	case subtitle.FieldScoreMax:
+		return m.OldScoreMax(ctx)
+	case subtitle.FieldMatches:
+		return m.OldMatches(ctx)
+	case subtitle.FieldSync:
+		return m.OldSync(ctx)
+	case subtitle.FieldMods:
+		return m.OldMods(ctx)
+	}
+	return nil, fmt.Errorf("unknown Subtitle field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SubtitleMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case subtitle.FieldMediaFileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaFileID(v)
+		return nil
+	case subtitle.FieldOrigin:
+		v, ok := value.(subtitle.Origin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case subtitle.FieldLanguage:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLanguage(v)
+		return nil
+	case subtitle.FieldHi:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHi(v)
+		return nil
+	case subtitle.FieldForced:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetForced(v)
+		return nil
+	case subtitle.FieldIsDefault:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsDefault(v)
+		return nil
+	case subtitle.FieldFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFormat(v)
+		return nil
+	case subtitle.FieldStreamIndex:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStreamIndex(v)
+		return nil
+	case subtitle.FieldProvider:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case subtitle.FieldProviderSubID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProviderSubID(v)
+		return nil
+	case subtitle.FieldReleaseInfo:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleaseInfo(v)
+		return nil
+	case subtitle.FieldUploader:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUploader(v)
+		return nil
+	case subtitle.FieldScore:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScore(v)
+		return nil
+	case subtitle.FieldScoreMax:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScoreMax(v)
+		return nil
+	case subtitle.FieldMatches:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMatches(v)
+		return nil
+	case subtitle.FieldSync:
+		v, ok := value.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSync(v)
+		return nil
+	case subtitle.FieldMods:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMods(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Subtitle field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SubtitleMutation) AddedFields() []string {
+	var fields []string
+	if m.addstream_index != nil {
+		fields = append(fields, subtitle.FieldStreamIndex)
+	}
+	if m.addscore != nil {
+		fields = append(fields, subtitle.FieldScore)
+	}
+	if m.addscore_max != nil {
+		fields = append(fields, subtitle.FieldScoreMax)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SubtitleMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case subtitle.FieldStreamIndex:
+		return m.AddedStreamIndex()
+	case subtitle.FieldScore:
+		return m.AddedScore()
+	case subtitle.FieldScoreMax:
+		return m.AddedScoreMax()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SubtitleMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case subtitle.FieldStreamIndex:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStreamIndex(v)
+		return nil
+	case subtitle.FieldScore:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddScore(v)
+		return nil
+	case subtitle.FieldScoreMax:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddScoreMax(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Subtitle numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SubtitleMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(subtitle.FieldStreamIndex) {
+		fields = append(fields, subtitle.FieldStreamIndex)
+	}
+	if m.FieldCleared(subtitle.FieldProvider) {
+		fields = append(fields, subtitle.FieldProvider)
+	}
+	if m.FieldCleared(subtitle.FieldProviderSubID) {
+		fields = append(fields, subtitle.FieldProviderSubID)
+	}
+	if m.FieldCleared(subtitle.FieldReleaseInfo) {
+		fields = append(fields, subtitle.FieldReleaseInfo)
+	}
+	if m.FieldCleared(subtitle.FieldUploader) {
+		fields = append(fields, subtitle.FieldUploader)
+	}
+	if m.FieldCleared(subtitle.FieldScore) {
+		fields = append(fields, subtitle.FieldScore)
+	}
+	if m.FieldCleared(subtitle.FieldScoreMax) {
+		fields = append(fields, subtitle.FieldScoreMax)
+	}
+	if m.FieldCleared(subtitle.FieldMatches) {
+		fields = append(fields, subtitle.FieldMatches)
+	}
+	if m.FieldCleared(subtitle.FieldSync) {
+		fields = append(fields, subtitle.FieldSync)
+	}
+	if m.FieldCleared(subtitle.FieldMods) {
+		fields = append(fields, subtitle.FieldMods)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SubtitleMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SubtitleMutation) ClearField(name string) error {
+	switch name {
+	case subtitle.FieldStreamIndex:
+		m.ClearStreamIndex()
+		return nil
+	case subtitle.FieldProvider:
+		m.ClearProvider()
+		return nil
+	case subtitle.FieldProviderSubID:
+		m.ClearProviderSubID()
+		return nil
+	case subtitle.FieldReleaseInfo:
+		m.ClearReleaseInfo()
+		return nil
+	case subtitle.FieldUploader:
+		m.ClearUploader()
+		return nil
+	case subtitle.FieldScore:
+		m.ClearScore()
+		return nil
+	case subtitle.FieldScoreMax:
+		m.ClearScoreMax()
+		return nil
+	case subtitle.FieldMatches:
+		m.ClearMatches()
+		return nil
+	case subtitle.FieldSync:
+		m.ClearSync()
+		return nil
+	case subtitle.FieldMods:
+		m.ClearMods()
+		return nil
+	}
+	return fmt.Errorf("unknown Subtitle nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SubtitleMutation) ResetField(name string) error {
+	switch name {
+	case subtitle.FieldMediaFileID:
+		m.ResetMediaFileID()
+		return nil
+	case subtitle.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case subtitle.FieldLanguage:
+		m.ResetLanguage()
+		return nil
+	case subtitle.FieldHi:
+		m.ResetHi()
+		return nil
+	case subtitle.FieldForced:
+		m.ResetForced()
+		return nil
+	case subtitle.FieldIsDefault:
+		m.ResetIsDefault()
+		return nil
+	case subtitle.FieldFormat:
+		m.ResetFormat()
+		return nil
+	case subtitle.FieldStreamIndex:
+		m.ResetStreamIndex()
+		return nil
+	case subtitle.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case subtitle.FieldProviderSubID:
+		m.ResetProviderSubID()
+		return nil
+	case subtitle.FieldReleaseInfo:
+		m.ResetReleaseInfo()
+		return nil
+	case subtitle.FieldUploader:
+		m.ResetUploader()
+		return nil
+	case subtitle.FieldScore:
+		m.ResetScore()
+		return nil
+	case subtitle.FieldScoreMax:
+		m.ResetScoreMax()
+		return nil
+	case subtitle.FieldMatches:
+		m.ResetMatches()
+		return nil
+	case subtitle.FieldSync:
+		m.ResetSync()
+		return nil
+	case subtitle.FieldMods:
+		m.ResetMods()
+		return nil
+	}
+	return fmt.Errorf("unknown Subtitle field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SubtitleMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.media_file != nil {
+		edges = append(edges, subtitle.EdgeMediaFile)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SubtitleMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case subtitle.EdgeMediaFile:
+		if id := m.media_file; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SubtitleMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SubtitleMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SubtitleMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedmedia_file {
+		edges = append(edges, subtitle.EdgeMediaFile)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SubtitleMutation) EdgeCleared(name string) bool {
+	switch name {
+	case subtitle.EdgeMediaFile:
+		return m.clearedmedia_file
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SubtitleMutation) ClearEdge(name string) error {
+	switch name {
+	case subtitle.EdgeMediaFile:
+		m.ClearMediaFile()
+		return nil
+	}
+	return fmt.Errorf("unknown Subtitle unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SubtitleMutation) ResetEdge(name string) error {
+	switch name {
+	case subtitle.EdgeMediaFile:
+		m.ResetMediaFile()
+		return nil
+	}
+	return fmt.Errorf("unknown Subtitle edge %s", name)
 }
 
 // TVDownloadMutation represents an operation that mutates the TVDownload nodes in the graph.

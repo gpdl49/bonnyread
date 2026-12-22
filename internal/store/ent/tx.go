@@ -138,6 +138,8 @@ type Tx struct {
 	SolverClearance *SolverClearanceClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
+	// Subtitle is the client for interacting with the Subtitle builders.
+	Subtitle *SubtitleClient
 	// TVDownload is the client for interacting with the TVDownload builders.
 	TVDownload *TVDownloadClient
 	// TVSearch is the client for interacting with the TVSearch builders.
@@ -351,6 +353,7 @@ func (tx *Tx) init() {
 	tx.Solver = NewSolverClient(tx.config)
 	tx.SolverClearance = NewSolverClearanceClient(tx.config)
 	tx.Subject = NewSubjectClient(tx.config)
+	tx.Subtitle = NewSubtitleClient(tx.config)
 	tx.TVDownload = NewTVDownloadClient(tx.config)
 	tx.TVSearch = NewTVSearchClient(tx.config)
 	tx.Title = NewTitleClient(tx.config)
