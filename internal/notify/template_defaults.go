@@ -70,6 +70,11 @@ var defaultTemplates = map[string]contract.Template{
 		Text:    "A workflow job exhausted its attempts.\n\nJob: {{data.jobId}}\nAction: {{data.action}}\nAttempts: {{data.attempts}}\n" + textFooter,
 		HTML:    htmlPage("Job failed", `<p>Job {{data.jobId}} ({{data.action}}) failed after {{data.attempts}} attempts.</p>`),
 	},
+	contract.RequestFulfilmentFailed: {
+		Subject: "Request {{subject.id}} cannot be fulfilled",
+		Text:    "An approved request cannot be fulfilled until someone acts. Open Bonnyread for details.\n\nRequest: {{data.requestId}}\nSlot: {{subject.slot}}\nState: {{data.state}}\nReason: {{data.reason}}\n" + textFooter,
+		HTML:    htmlPage("Request cannot be fulfilled", `<p>Approved request {{data.requestId}} in slot {{subject.slot}} is {{data.state}} because of <code>{{data.reason}}</code>. Open Bonnyread for details.</p>`),
+	},
 	contract.Test: {
 		Subject: "Bonnyread test notification",
 		Text:    "This is a test notification from {{instance.name}}. Email delivery works.\n" + textFooter,
@@ -113,6 +118,10 @@ func SyntheticEvent(eventType string, instance contract.Instance, now time.Time)
 	case contract.JobFailed:
 		source.Subject = contract.Subject{Kind: "job", ID: "17"}
 		data = map[string]any{"jobId": "17", "action": "import", "attempts": 5}
+	case contract.RequestFulfilmentFailed:
+		source.Actor = contract.Actor{Type: "system", ID: "request_fulfil"}
+		source.Subject = contract.Subject{Kind: "request", ID: "5", Slot: "tv-hd"}
+		data = map[string]any{"requestId": "5", "state": "blocked", "reason": "monitoring_conflict"}
 	case contract.Test:
 		source.Actor = contract.Actor{Type: "user", ID: "preview"}
 		source.Subject = contract.Subject{Kind: "notification_target", ID: "preview"}

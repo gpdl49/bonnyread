@@ -63,6 +63,9 @@ type ExternalID func(*sql.Selector)
 // ExtraFile is the predicate function for extrafile builders.
 type ExtraFile func(*sql.Selector)
 
+// Follow is the predicate function for follow builders.
+type Follow func(*sql.Selector)
+
 // GrabDecision is the predicate function for grabdecision builders.
 type GrabDecision func(*sql.Selector)
 
@@ -156,6 +159,12 @@ type QualitySize func(*sql.Selector)
 // ReleaseDecision is the predicate function for releasedecision builders.
 type ReleaseDecision func(*sql.Selector)
 
+// RequestChild is the predicate function for requestchild builders.
+type RequestChild func(*sql.Selector)
+
+// RequestQuota is the predicate function for requestquota builders.
+type RequestQuota func(*sql.Selector)
+
 // RoleAssignment is the predicate function for roleassignment builders.
 type RoleAssignment func(*sql.Selector)
 
@@ -221,6 +230,9 @@ type UnmappedFile func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
+
+// UserRequest is the predicate function for userrequest builders.
+type UserRequest func(*sql.Selector)
 
 // WatcherNode is the predicate function for watchernode builders.
 type WatcherNode func(*sql.Selector)

@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
@@ -62,6 +63,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
+	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
@@ -84,6 +87,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 )
 
@@ -164,6 +168,7 @@ func checkColumn(t, c string) error {
 			event.Table:                    event.ValidColumn,
 			externalid.Table:               externalid.ValidColumn,
 			extrafile.Table:                extrafile.ValidColumn,
+			follow.Table:                   follow.ValidColumn,
 			grabdecision.Table:             grabdecision.ValidColumn,
 			grabslot.Table:                 grabslot.ValidColumn,
 			healthissue.Table:              healthissue.ValidColumn,
@@ -195,6 +200,8 @@ func checkColumn(t, c string) error {
 			qualityprofile.Table:           qualityprofile.ValidColumn,
 			qualitysize.Table:              qualitysize.ValidColumn,
 			releasedecision.Table:          releasedecision.ValidColumn,
+			requestchild.Table:             requestchild.ValidColumn,
+			requestquota.Table:             requestquota.ValidColumn,
 			roleassignment.Table:           roleassignment.ValidColumn,
 			rootfolder.Table:               rootfolder.ValidColumn,
 			rootfolderbootstrap.Table:      rootfolderbootstrap.ValidColumn,
@@ -217,6 +224,7 @@ func checkColumn(t, c string) error {
 			totpsecret.Table:               totpsecret.ValidColumn,
 			unmappedfile.Table:             unmappedfile.ValidColumn,
 			user.Table:                     user.ValidColumn,
+			userrequest.Table:              userrequest.ValidColumn,
 			watchernode.Table:              watchernode.ValidColumn,
 		})
 	})

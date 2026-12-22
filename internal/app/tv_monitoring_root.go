@@ -116,3 +116,18 @@ func (app *App) checkTVLibraryPath(ctx context.Context, configured string) error
 	}
 	return nil
 }
+
+// ensureTVRequestSlot marks the built-in TV slot as the default for requests
+// if no TV slot is (DOM-041). It runs at every start, so it also covers slots
+// created before the flag was set and restored backups. An existing default
+// and every other slot stay as they are.
+func (app *App) ensureTVRequestSlot(ctx context.Context) error {
+	return app.store.Transact(ctx, func(tx *store.Tx) error {
+		tv := slotdefinition.MediaKindEQ(slotdefinition.MediaKindTv)
+		exists, err := tx.Catalog.SlotDefinition.Query().Where(tv, slotdefinition.DefaultForRequests(true)).Exist(ctx)
+		if err != nil || exists {
+			return err
+		}
+		return tx.Catalog.SlotDefinition.Update().Where(slotdefinition.IDEQ(tvMonitoringSlotID), tv).SetDefaultForRequests(true).Exec(ctx)
+	})
+}

@@ -1,0 +1,107 @@
+<script lang="ts">
+  import { base } from '$app/paths';
+  import { onMount } from 'svelte';
+  import { createAPI, describe, type Schema } from '$lib/api';
+  import { canAccessTV } from '$lib/security/permissions';
+  import RequestList from './RequestList.svelte';
+  import { RequestBook } from './requests.svelte';
+  import { discoverRequestSupport, mayRequest, quotaSummary, requestAccess, targetEntity, targetSeasons, type UserRequest } from './requests';
+
+  let { principal, unauthenticated, loadPrincipal }: {
+    principal: Schema['Principal'] | undefined;
+    unauthenticated: () => void;
+    loadPrincipal: () => Promise<unknown>;
+  } = $props();
+
+  const book = new RequestBook(base, () => principal?.user.id, () => unauthenticated());
+  const api = createAPI(base);
+  let checked = $state(false);
+  let loadError = $state('');
+  let titles = $state<Record<string, string>>({});
+
+  onMount(() => {
+    const signal = new AbortController();
+    void (async () => {
+      try {
+        await loadPrincipal();
+        const support = mayRequest(principal) ? await discoverRequestSupport(base, signal.signal) : undefined;
+        if (signal.signal.aborted) return;
+        if (support?.state === 'unauthenticated') return unauthenticated();
+        book.access = requestAccess(support, principal);
+        checked = true;
+        await book.refreshAll();
+      } catch (cause) {
+        if (!signal.signal.aborted) loadError = describe(cause);
+        checked = true;
+      }
+    })();
+    return () => {
+      signal.abort();
+      book.dispose();
+    };
+  });
+
+  // Series titles are only readable with TV library access; otherwise the catalog ID is shown.
+  $effect(() => {
+    if (!canAccessTV(principal, 'library:read')) return;
+    for (const request of book.items) {
+      const id = targetEntity(request);
+      if (id && !(id in titles)) void loadTitle(id);
+    }
+  });
+
+  async function loadTitle(id: string) {
+    titles[id] = '';
+    const { data } = await api.GET('/api/v1/tv/series/{seriesId}', { params: { path: { seriesId: id } } });
+    if (data) titles[id] = data.series.title;
+  }
+
+  function describeTarget(request: UserRequest) {
+    const id = targetEntity(request) ?? '';
+    const name = titles[id] || `TV catalog entry ${id}`;
+    const seasons = targetSeasons(request);
+    if (seasons.length) return `${name} · ${seasons.length} season${seasons.length === 1 ? '' : 's'}`;
+    return `${name}${request.includeSpecials ? ' · with specials' : ''}`;
+  }
+</script>
+
+{#if !checked}
+  <p class="banner" role="status">Loading requests…</p>
+{:else if loadError}
+  <p class="banner error" role="alert">{loadError}</p>
+{:else if !book.access.list && !book.access.quota}
+  <p class="banner" role="status">Requests are not available on this server.</p>
+{:else}
+  <section class="panel" aria-labelledby="my-requests-title">
+    <header class="panel-head">
+      <h2 id="my-requests-title">My requests</h2>
+      <button type="button" class="button secondary" disabled={book.busy !== ''} onclick={() => book.refreshAll()}>Reload requests</button>
+    </header>
+    {#if book.quota}
+      <p class="empty">TV quota: {quotaSummary(book.quota)}{#if book.quota.resetsAt}; the oldest counted request leaves the window
+        <time datetime={book.quota.resetsAt}>{new Date(book.quota.resetsAt).toLocaleString()}</time>{/if}.</p>
+    {:else if book.quotaLoaded}
+      <p class="empty">You cannot request TV series.</p>
+    {/if}
+    {#if book.error}<p class="empty" role="alert">{book.error}</p>{/if}
+    {#if book.notice}<p class="empty" role="status">{book.notice}</p>{/if}
+    {#if book.access.list}
+      {#if book.items.length}
+        <RequestList {book} items={book.items} label="Your requests" {describeTarget} />
+        {#if book.nextCursor}
+          <div class="empty">
+            <button type="button" class="button secondary" disabled={book.busy !== ''}
+              onclick={() => book.nextCursor && book.list(book.nextCursor)}>Load more requests</button>
+          </div>
+        {/if}
+      {:else if book.loaded}
+        <p class="empty">You have no requests.</p>
+      {:else if book.busy === 'list'}
+        <p class="empty" role="status">Loading your requests…</p>
+      {/if}
+    {/if}
+    {#if book.access.create && canAccessTV(principal, 'library:read')}
+      <p class="empty">To request a series, open it in the <a href="#tv">TV library</a>.</p>
+    {/if}
+  </section>
+{/if}

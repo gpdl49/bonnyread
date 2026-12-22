@@ -65,6 +65,7 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 | `quota_exceeded`, `slot_not_requestable` | 403 | Request rules (IAM-069, IAM-083) |
 | `not_found` | 404 | Absent or out of scope |
 | `conflict`, `last_owner` | 409 | State conflict |
+| `request_overlap` | 409 | The requester's active request already covers part of the scope (`10-identity-and-access.md` F5); `requestIds` lists those the caller can read |
 | `title_exists`, `slot_in_use`, `root_folder_in_use` | 409 | Library conflicts (`02-domain-model.md` DOM-050, DOM-042, DOM-099) |
 | `drafts_pending` | 409 | Publish blocked by pending drafts (`07-profiles.md` §5.3) |
 | `root_kind_mismatch`, `root_slot_mismatch`, `naming_collision`, `quality_family_mismatch` | 422 | Slot configuration invalid (`02-domain-model.md` DOM-045, DOM-046, DOM-040) |

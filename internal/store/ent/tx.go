@@ -52,6 +52,8 @@ type Tx struct {
 	ExternalID *ExternalIDClient
 	// ExtraFile is the client for interacting with the ExtraFile builders.
 	ExtraFile *ExtraFileClient
+	// Follow is the client for interacting with the Follow builders.
+	Follow *FollowClient
 	// GrabDecision is the client for interacting with the GrabDecision builders.
 	GrabDecision *GrabDecisionClient
 	// GrabSlot is the client for interacting with the GrabSlot builders.
@@ -114,6 +116,10 @@ type Tx struct {
 	QualitySize *QualitySizeClient
 	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
 	ReleaseDecision *ReleaseDecisionClient
+	// RequestChild is the client for interacting with the RequestChild builders.
+	RequestChild *RequestChildClient
+	// RequestQuota is the client for interacting with the RequestQuota builders.
+	RequestQuota *RequestQuotaClient
 	// RoleAssignment is the client for interacting with the RoleAssignment builders.
 	RoleAssignment *RoleAssignmentClient
 	// RootFolder is the client for interacting with the RootFolder builders.
@@ -158,6 +164,8 @@ type Tx struct {
 	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// UserRequest is the client for interacting with the UserRequest builders.
+	UserRequest *UserRequestClient
 	// WatcherNode is the client for interacting with the WatcherNode builders.
 	WatcherNode *WatcherNodeClient
 
@@ -310,6 +318,7 @@ func (tx *Tx) init() {
 	tx.Event = NewEventClient(tx.config)
 	tx.ExternalID = NewExternalIDClient(tx.config)
 	tx.ExtraFile = NewExtraFileClient(tx.config)
+	tx.Follow = NewFollowClient(tx.config)
 	tx.GrabDecision = NewGrabDecisionClient(tx.config)
 	tx.GrabSlot = NewGrabSlotClient(tx.config)
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
@@ -341,6 +350,8 @@ func (tx *Tx) init() {
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
 	tx.QualitySize = NewQualitySizeClient(tx.config)
 	tx.ReleaseDecision = NewReleaseDecisionClient(tx.config)
+	tx.RequestChild = NewRequestChildClient(tx.config)
+	tx.RequestQuota = NewRequestQuotaClient(tx.config)
 	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
 	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
@@ -363,6 +374,7 @@ func (tx *Tx) init() {
 	tx.TotpSecret = NewTotpSecretClient(tx.config)
 	tx.UnmappedFile = NewUnmappedFileClient(tx.config)
 	tx.User = NewUserClient(tx.config)
+	tx.UserRequest = NewUserRequestClient(tx.config)
 	tx.WatcherNode = NewWatcherNodeClient(tx.config)
 }
 

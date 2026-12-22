@@ -1,0 +1,172 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
+	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
+)
+
+// RetryUserRequest queues one job for an approved request whose fulfilment has
+// stopped, because its job was discarded or no longer exists. It changes nothing
+// in the library, and nothing on the request except its version. The job uses
+// the root that the request was approved for, so the caller must be authorized
+// there as well as where the series is now.
+func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.RetryUserRequestParams) (RequestResult, error) {
+	const op = "retryUserRequest"
+	var result RequestResult
+	var staleTag string
+	p := requestPrincipal(ctx)
+	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		row, target, err := requestRow(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := httpapi.AuthorizeRequestRead(p, target); err != nil {
+			return err
+		}
+		write := httpapi.RequestWrite{Operation: op, Target: target}
+		if row.FulfilmentRootID != nil {
+			groups, err := rootLibraryGroups(ctx, tx.Catalog, []string{*row.FulfilmentRootID})
+			if err != nil {
+				return err
+			}
+			write.Replacement = &httpapi.Target{Kind: target.Kind, LibraryGroups: groups}
+		}
+		return httpapi.WithAuthorizedRequestWrite(p, write, func(bool) error {
+			if err := requestWriteHeaders(params.IdempotencyKey, params.IfMatch); err != nil {
+				return err
+			}
+			receipt, prior, err := lookupRequestReceipt(ctx, tx, p.UserID, params.IdempotencyKey, op, id, nil)
+			if err != nil {
+				return err
+			}
+			if prior != nil {
+				if err := json.Unmarshal(prior.Response, &result); err != nil {
+					return err
+				}
+				result.Replayed = true
+				return nil
+			}
+			view, err := app.requestView(ctx, tx, row)
+			if err != nil {
+				return err
+			}
+			if !requestTagMatches(params.IfMatch, view.tag(), false) {
+				staleTag = view.tag()
+				return problem(412, "precondition_failed", "Request version has changed.")
+			}
+			live := problem(409, "conflict", "This request still has a fulfilment job.")
+			switch {
+			case row.Status != userrequest.StatusApproved || row.FulfilledAt != nil:
+				return problem(409, "conflict", "Only an approved request that is not fulfilled can be retried.")
+			case view.fulfilment.State != wire.Stopped:
+				return live
+			case row.FulfilmentRootID == nil || row.EntityID == nil:
+				return problem(409, "conflict", "This request has no stored fulfilment plan. Withdraw it and request again.")
+			}
+			reason, err := checkRequestRetry(ctx, tx, row)
+			if err != nil {
+				return err
+			}
+			// A new version, so that an ETag from before this retry stays stale
+			// even if the replacement job stops for the same reason.
+			n, err := tx.Catalog.UserRequest.Update().Where(userrequest.IDEQ(row.ID), userrequest.StatusEQ(userrequest.StatusApproved),
+				userrequest.FulfilledAtIsNil(), userrequest.FulfilmentRootIDEQ(*row.FulfilmentRootID)).SetUpdatedAt(time.Now().UTC()).Save(ctx)
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return errors.New("could not retry request fulfilment")
+			}
+			queued, err := app.queueRequestFulfilment(ctx, tx, row.ID, requestFulfilMetadata{Output: requestFulfilOutput{Reason: reason}, RetriedBy: p.UserID})
+			if err != nil {
+				return err
+			}
+			if !queued {
+				return live
+			}
+			current, err := requestRecordQuery(tx.Catalog).Where(userrequest.IDEQ(row.ID)).Only(ctx)
+			if err != nil {
+				return err
+			}
+			stopped := *view.fulfilment.Reason
+			if view, err = app.requestView(ctx, tx, current); err != nil {
+				return err
+			}
+			resource, err := view.resource()
+			if err != nil {
+				return err
+			}
+			result = RequestResult{Body: &resource, ETag: view.tag()}
+			if err := audit.record(auditRecord{action: "request:approve", operationID: op, targetType: "request", targetID: id, outcome: auditevent.OutcomeOk,
+				diff: map[string]any{"from": stopped, "to": reason, "jobId": *view.fulfilment.JobId}}); err != nil {
+				return err
+			}
+			snapshot, err := json.Marshal(result)
+			if err != nil {
+				return err
+			}
+			return receipt.save(ctx, tx, http.StatusOK, snapshot)
+		})
+	})
+	if err != nil {
+		return RequestResult{ETag: staleTag}, app.recordRequestDenied(ctx, op, err)
+	}
+	return result, nil
+}
+
+// checkRequestRetry reads whether a job could fulfil the request now or by
+// waiting, and returns the reason to report until it runs. It refuses what only
+// a change to the library or catalog resolves. The job checks everything again.
+func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.UserRequest) (wire.RequestFulfilmentReason, error) {
+	reason := wire.Queued
+	var waiting *deferredFulfilment
+	_, plan, err := storedTVRequestPlan(ctx, tx, row)
+	if errors.As(err, &waiting) {
+		// Its seasons are unknown until the metadata is complete.
+		target, targetErr := tx.Catalog.Entity.Get(ctx, *row.EntityID)
+		if targetErr != nil {
+			return "", targetErr
+		}
+		reason, plan, err = waiting.reason, &tvRequestPlan{SeriesID: requestSeriesID(target), SlotID: row.SlotID}, nil
+	}
+	if err != nil {
+		return "", requestFulfilmentProblem(err)
+	}
+	_, err = resolveRequestTVPlacement(ctx, tx, plan, *row.FulfilmentRootID)
+	var blocked *blockedFulfilment
+	switch {
+	case errors.As(err, &waiting):
+		reason = waiting.reason
+	case errors.As(err, &blocked) && blocked.reason == wire.PlacementChanged:
+		return "", blockFulfilment(wire.PlacementChanged, "The series is no longer in the library root that this request was approved for.")
+	case err != nil:
+		return "", requestFulfilmentProblem(err)
+	}
+	var followed []int64
+	if plan.FollowSeries {
+		followed = append(followed, plan.SeriesID)
+	}
+	for _, season := range plan.Seasons {
+		followed = append(followed, season.SeasonID)
+	}
+	conflict, err := tx.Catalog.Follow.Query().Where(follow.EntityIDIn(followed...), follow.SlotDefinitionIDEQ(plan.SlotID),
+		follow.Or(follow.AdmissionNEQ(follow.AdmissionAll), follow.MonitorNEQ(follow.MonitorAll))).Exist(ctx)
+	if err != nil {
+		return "", err
+	}
+	if conflict {
+		return "", requestFulfilmentProblem(store.ErrTVFollowConflict)
+	}
+	return reason, nil
+}

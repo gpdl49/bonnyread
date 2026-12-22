@@ -3,8 +3,10 @@ package notify
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -103,7 +105,7 @@ func (s *Service) publishFailures(ctx context.Context, tx *store.Tx, now time.Ti
 		at = cutoff
 	}
 	jobs, err := s.db.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().First(100).
-		Kinds("first_live").States(rivertype.JobStateDiscarded).
+		Kinds(slices.AppendSeq([]string{"first_live"}, maps.Keys(s.OnDiscard))...).States(rivertype.JobStateDiscarded).
 		Where(where, river.NamedArgs{"cutoff": at}).
 		Where("NOT EXISTS (SELECT 1 FROM notification_job_failures WHERE notification_job_failures.id = river_job.id)"))
 	if err != nil {
@@ -112,6 +114,12 @@ func (s *Service) publishFailures(ctx context.Context, tx *store.Tx, now time.Ti
 	for _, job := range jobs.Jobs {
 		if err := tx.Catalog.NotificationJobFailure.Create().SetID(job.ID).SetFinalizedAt(*job.FinalizedAt).Exec(ctx); err != nil {
 			return err
+		}
+		if publish := s.OnDiscard[job.Kind]; publish != nil {
+			if err := publish(ctx, tx, job); err != nil {
+				return err
+			}
+			continue
 		}
 		var args struct {
 			Action    string `json:"action"`

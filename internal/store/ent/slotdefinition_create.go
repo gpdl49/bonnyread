@@ -134,6 +134,18 @@ func (_c *SlotDefinitionCreate) SetNillableSeasonFolder(v *bool) *SlotDefinition
 	return _c
 }
 
+// SetRequestableBy sets the "requestable_by" field.
+func (_c *SlotDefinitionCreate) SetRequestableBy(v []string) *SlotDefinitionCreate {
+	_c.mutation.SetRequestableBy(v)
+	return _c
+}
+
+// SetAutoApproveFor sets the "auto_approve_for" field.
+func (_c *SlotDefinitionCreate) SetAutoApproveFor(v []string) *SlotDefinitionCreate {
+	_c.mutation.SetAutoApproveFor(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SlotDefinitionCreate) SetID(v string) *SlotDefinitionCreate {
 	_c.mutation.SetID(v)
@@ -342,6 +354,14 @@ func (_c *SlotDefinitionCreate) createSpec() (*SlotDefinition, *sqlgraph.CreateS
 	if value, ok := _c.mutation.SeasonFolder(); ok {
 		_spec.SetField(slotdefinition.FieldSeasonFolder, field.TypeBool, value)
 		_node.SeasonFolder = &value
+	}
+	if value, ok := _c.mutation.RequestableBy(); ok {
+		_spec.SetField(slotdefinition.FieldRequestableBy, field.TypeJSON, value)
+		_node.RequestableBy = value
+	}
+	if value, ok := _c.mutation.AutoApproveFor(); ok {
+		_spec.SetField(slotdefinition.FieldAutoApproveFor, field.TypeJSON, value)
+		_node.AutoApproveFor = value
 	}
 	return _node, _spec
 }

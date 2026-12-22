@@ -1,0 +1,4 @@
+-- Create "follows" table
+CREATE TABLE `follows` (`id` integer NOT NULL PRIMARY KEY AUTOINCREMENT, `created_at` datetime NOT NULL, `updated_at` datetime NOT NULL, `admission` text NOT NULL, `monitor` text NOT NULL, `search_on_add` bool NOT NULL, `entity_id` integer NOT NULL, `slot_definition_id` text NOT NULL, CONSTRAINT `follows_entities_entity` FOREIGN KEY (`entity_id`) REFERENCES `entities` (`id`) ON DELETE RESTRICT, CONSTRAINT `follows_slot_definitions_slot_definition` FOREIGN KEY (`slot_definition_id`) REFERENCES `slot_definitions` (`id`) ON DELETE RESTRICT, CONSTRAINT `follow_admission` CHECK (admission = 'all'), CONSTRAINT `follow_monitor` CHECK (monitor IN ('all', 'none')));
+-- Create index "follow_entity_id_slot_definition_id" to table: "follows"
+CREATE UNIQUE INDEX `follow_entity_id_slot_definition_id` ON `follows` (`entity_id`, `slot_definition_id`);

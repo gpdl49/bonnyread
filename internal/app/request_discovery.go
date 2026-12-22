@@ -1,0 +1,143 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/discoverycontract"
+	"github.com/gpdl49/bonnyread/internal/metadata"
+	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
+	"github.com/gpdl49/bonnyread/internal/metadata/tvresolve"
+	"github.com/gpdl49/bonnyread/internal/request"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+)
+
+// SearchRequestableTV is a TMDb title search for principals with discover:read
+// for TV (MET-100), who need not hold library:read. The results carry no
+// library status, so they are the same for every library scope. The call uses
+// the shared TMDb client, with its credential resolution and rate limit.
+func (app *App) SearchRequestableTV(ctx context.Context, q string) (wire.TVDiscoveryResults, error) {
+	if err := httpapi.AuthorizeDiscover(requestPrincipal(ctx), httpapi.KindTV); err != nil {
+		return wire.TVDiscoveryResults{}, app.recordRequestDenied(ctx, "searchRequestableTV", err)
+	}
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return wire.TVDiscoveryResults{}, problem(http.StatusBadRequest, "validation_failed", "Enter a TV series title to search.")
+	}
+	page, err := app.tmdb.SearchTV(ctx, q, 1)
+	if err != nil {
+		return wire.TVDiscoveryResults{}, tvProviderProblem(err)
+	}
+	results := make([]wire.TVDiscoveryResult, 0, len(page.Results))
+	seen := make(map[int64]bool, len(page.Results))
+	for _, series := range page.Results {
+		name := strings.TrimSpace(series.Name)
+		if series.ID <= 0 || name == "" || seen[series.ID] {
+			continue
+		}
+		seen[series.ID] = true
+		result := wire.TVDiscoveryResult{TmdbId: strconv.FormatInt(series.ID, 10), Title: name}
+		if year := series.Year(); year > 0 {
+			result.Year = &year
+		}
+		results = append(results, result)
+	}
+	return wire.TVDiscoveryResults{Results: results}, nil
+}
+
+// GetTVRequestTarget resolves a discovered TMDb series to TVDB (MET-103) and
+// tells the caller whether createUserRequest would accept its catalog series
+// in the slot. The catalog is consulted only through the creation authorizer:
+// an absent series and one outside the caller's request scope give the same
+// not_in_catalog answer, and only a requestable answer carries catalog data.
+//
+// Nothing is stored. Adding an uncataloged series, or picking a TVDB series
+// for an unresolved one, needs request semantics that do not exist yet.
+func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (wire.TVRequestTarget, error) {
+	const op = "getTVRequestTarget"
+	p := requestPrincipal(ctx)
+	if err := httpapi.AuthorizeDiscover(p, httpapi.KindTV); err != nil {
+		return wire.TVRequestTarget{}, app.recordRequestDenied(ctx, op, err)
+	}
+	if err := httpapi.AuthorizeRequestHandoff(p, httpapi.KindTV); err != nil {
+		return wire.TVRequestTarget{}, app.recordRequestDenied(ctx, op, err)
+	}
+	id, err := strconv.ParseInt(tmdbID, 10, 64)
+	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != tmdbID {
+		return wire.TVRequestTarget{}, problem(http.StatusBadRequest, "validation_failed", "Choose a valid TMDb series ID.")
+	}
+	// Slots are not scoped. Check the slot before spending a provider call.
+	slot, err := app.store.Catalog.SlotDefinition.Get(ctx, slotID)
+	if ent.IsNotFound(err) || (err == nil && slot.MediaKind != slotdefinition.MediaKindTv) {
+		return wire.TVRequestTarget{}, problem(http.StatusNotFound, "not_found", "Not found.")
+	}
+	if err != nil {
+		return wire.TVRequestTarget{}, err
+	}
+	out := wire.TVRequestTarget{TmdbId: tmdbID, SlotId: slotID}
+
+	ref, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: tmdbID})
+	if _, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
+		out.Status = wire.SelectionRequired
+		return out, nil
+	}
+	if err != nil {
+		return wire.TVRequestTarget{}, tvProviderProblem(err)
+	}
+
+	out.Status = wire.NotInCatalog
+	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		series, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(string(ref.Source)),
+			externalid.NamespaceEQ(string(metadata.Series)), externalid.ValueEQ(ref.ID), externalid.StateEQ(externalid.StateActive)).
+			QueryEntity().Where(entity.KindEQ(entity.KindSeries)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		scope := request.Scope{SlotID: slotID, EntityID: series.ID}
+		write, err := requestCreateWrite(ctx, tx, &scope, false)
+		if err != nil {
+			return err
+		}
+		probe, err := httpapi.ProbeRequestCreate(p, write.Target, write.SlotRights)
+		switch {
+		case err != nil:
+			return err
+		case probe == httpapi.RequestSlotRefused:
+			out.Status = wire.SlotNotRequestable
+			return nil
+		case probe != httpapi.RequestCreatable:
+			return nil
+		}
+		seasons, err := tx.Catalog.Entity.Query().Where(entity.KindEQ(entity.KindSeason), entity.ParentIDEQ(series.ID)).
+			Order(entity.ByNumber(), entity.ByID()).All(ctx)
+		if err != nil {
+			return err
+		}
+		target := wire.TVRequestableSeries{EntityId: strconv.FormatInt(series.ID, 10), Title: series.Title,
+			Year: series.Year, Seasons: make([]wire.TVRequestableSeason, 0, len(seasons))}
+		for _, season := range seasons {
+			if season.Number == nil {
+				continue
+			}
+			target.Seasons = append(target.Seasons, wire.TVRequestableSeason{EntityId: strconv.FormatInt(season.ID, 10),
+				Number: *season.Number, Title: season.Title})
+		}
+		out.Status, out.Target = wire.Requestable, &target
+		return nil
+	})
+	if err != nil {
+		return wire.TVRequestTarget{}, err
+	}
+	return out, nil
+}

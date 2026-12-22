@@ -1,0 +1,105 @@
+package app
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+)
+
+// Creation enforces the stored quotas and slot role lists, and the quota reads
+// report the same figures.
+func TestCreationUsesStoredRequestPolicy(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, config store.DatabaseConfig) {
+		ctx := t.Context()
+		h := newFulfilHarness(t, config)
+		c := h.catalog()
+		c.LibraryGroup.Create().SetID("tv").SetName("TV").SetNameFolded("tv").ExecX(ctx)
+		c.LibraryGroupMember.Create().SetRootFolderID(tvMonitoringRootID).SetLibraryGroupID("tv").ExecX(ctx)
+		c.RoleAssignment.Create().SetUserID("alice").SetRole("requester").SetSource("manual").SetLibraryGroups([]string{"tv"}).ExecX(ctx)
+		// scoped is alice as signed in: limited to one library group.
+		rows, err := loadAssignments(ctx, c, "alice")
+		h.must(err)
+		assignments, grants := scopedAssignments(c.User.GetX(ctx, "alice"), rows)
+		scoped := h.alice
+		scoped.Assignments, scoped.Grants = assignments, grants
+
+		slot := func(change func(*ent.SlotDefinitionUpdateOne)) {
+			c.SlotDefinition.UpdateOneID(tvMonitoringSlotID).ClearRequestableBy().ClearAutoApproveFor().ExecX(ctx)
+			update := c.SlotDefinition.UpdateOneID(tvMonitoringSlotID)
+			change(update)
+			update.ExecX(ctx)
+		}
+		quota := func(limit, used int64) {
+			t.Helper()
+			got, err := h.core.GetMyRequestQuota(httpapi.WithPrincipal(ctx, scoped))
+			h.must(err)
+			if tv := got["tv"]; tv.Limit.MustGet() != limit || tv.Used != used || tv.Remaining.MustGet() != max(0, limit-used) {
+				t.Fatalf("quota = %+v, want %d of %d used", tv, used, limit)
+			}
+		}
+		exceeded := func(p httpapi.Principal, target, limit, used int64) {
+			t.Helper()
+			before := c.UserRequest.Query().CountX(ctx)
+			_, err := h.create(p, target)
+			var refused *requestProblem
+			if !errors.As(err, &refused) || refused.Code != "quota_exceeded" || *refused.quota.Usage.Limit != limit || refused.quota.Usage.Used != used {
+				t.Fatalf("creation over a quota of %d with %d used: %v", limit, used, err)
+			}
+			if c.UserRequest.Query().CountX(ctx) != before {
+				t.Fatal("a refused request was stored")
+			}
+		}
+		created := func(p httpapi.Principal, target int64, status wire.UserRequestStatus) {
+			t.Helper()
+			res, err := h.create(p, target)
+			if err != nil || res.Body.Status != status || (res.Body.FulfilledAt != nil) != (status == wire.Approved) {
+				t.Fatalf("created %+v, %v; want %s", res.Body, err, status)
+			}
+		}
+
+		// The slot's lists replace the defaults, also when they are empty.
+		placed, unplaced := h.ingest(), h.ingest()
+		slot(func(u *ent.SlotDefinitionUpdateOne) { u.SetRequestableBy([]string{}) })
+		for _, p := range []httpapi.Principal{h.alice, h.mod} {
+			if _, err := h.create(p, placed[1]); requestProblemCode(t, err) != "slot_not_requestable" {
+				t.Fatalf("closed slot: %v", err)
+			}
+		}
+		if n := c.AuditEvent.Query().Where(auditevent.OutcomeEQ("denied")).CountX(ctx); n != 2 {
+			t.Fatalf("%d denials were audited", n)
+		}
+		slot(func(u *ent.SlotDefinitionUpdateOne) { u.SetAutoApproveFor([]string{"requester"}) })
+		created(h.alice, placed[1], wire.Approved)
+		created(h.mod, h.ingest()[1], wire.Pending)
+		slot(func(*ent.SlotDefinitionUpdateOne) {})
+		created(h.mod, h.ingest()[1], wire.Approved)
+		created(h.alice, unplaced[1], wire.Pending)
+
+		// A user override comes before the role's. Usage is the whole library's,
+		// even for a requester who sees one library group.
+		quota(10, 2)
+		user := c.RequestQuota.Create().SetMediaKind("tv").SetUserID("alice").SetDays(7).SetUnitLimit(2).SaveX(ctx)
+		role := c.RequestQuota.Create().SetMediaKind("tv").SetDefaultSubject("requester").SetDays(7).SetUnitLimit(3).SaveX(ctx)
+		c.RequestQuota.Create().SetMediaKind("tv").SetDefaultSubject("global").SetDays(7).SetUnitLimit(0).ExecX(ctx)
+		c.RequestQuota.Create().SetMediaKind("movie").SetUserID("alice").SetDays(7).SetUnitLimit(0).ExecX(ctx)
+		quota(2, 2)
+		exceeded(scoped, placed[2], 2, 2)
+		exceeded(h.alice, unplaced[2], 2, 2)
+		c.RequestQuota.DeleteOne(user).ExecX(ctx)
+		quota(3, 2)
+		created(scoped, placed[2], wire.Pending)
+		quota(3, 3)
+		exceeded(h.alice, unplaced[2], 3, 3)
+		// Without rows for the role, its built-in default precedes the global row.
+		c.RequestQuota.DeleteOne(role).ExecX(ctx)
+		quota(10, 3)
+		// A user override without a limit is unlimited.
+		c.RequestQuota.Create().SetMediaKind("tv").SetUserID("alice").SetDays(7).ExecX(ctx)
+		created(h.alice, unplaced[2], wire.Pending)
+	})
+}

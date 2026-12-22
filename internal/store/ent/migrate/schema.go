@@ -691,6 +691,44 @@ var (
 			},
 		},
 	}
+	// FollowsColumns holds the columns for the "follows" table.
+	FollowsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "admission", Type: field.TypeEnum, Enums: []string{"all"}},
+		{Name: "monitor", Type: field.TypeEnum, Enums: []string{"all", "none"}},
+		{Name: "search_on_add", Type: field.TypeBool},
+		{Name: "entity_id", Type: field.TypeInt64},
+		{Name: "slot_definition_id", Type: field.TypeString},
+	}
+	// FollowsTable holds the schema information for the "follows" table.
+	FollowsTable = &schema.Table{
+		Name:       "follows",
+		Columns:    FollowsColumns,
+		PrimaryKey: []*schema.Column{FollowsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "follows_entities_entity",
+				Columns:    []*schema.Column{FollowsColumns[6]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "follows_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{FollowsColumns[7]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "follow_entity_id_slot_definition_id",
+				Unique:  true,
+				Columns: []*schema.Column{FollowsColumns[6], FollowsColumns[7]},
+			},
+		},
+	}
 	// GrabDecisionsColumns holds the columns for the "grab_decisions" table.
 	GrabDecisionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -1621,6 +1659,74 @@ var (
 			},
 		},
 	}
+	// RequestChildrenColumns holds the columns for the "request_children" table.
+	RequestChildrenColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "request_id", Type: field.TypeInt64},
+		{Name: "entity_id", Type: field.TypeInt64},
+	}
+	// RequestChildrenTable holds the schema information for the "request_children" table.
+	RequestChildrenTable = &schema.Table{
+		Name:       "request_children",
+		Columns:    RequestChildrenColumns,
+		PrimaryKey: []*schema.Column{RequestChildrenColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "request_children_user_requests_request",
+				Columns:    []*schema.Column{RequestChildrenColumns[1]},
+				RefColumns: []*schema.Column{UserRequestsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "request_children_entities_entity",
+				Columns:    []*schema.Column{RequestChildrenColumns[2]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "requestchild_request_id_entity_id",
+				Unique:  true,
+				Columns: []*schema.Column{RequestChildrenColumns[1], RequestChildrenColumns[2]},
+			},
+		},
+	}
+	// RequestQuotaColumns holds the columns for the "request_quota" table.
+	RequestQuotaColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "default_subject", Type: field.TypeString, Nullable: true},
+		{Name: "days", Type: field.TypeInt},
+		{Name: "unit_limit", Type: field.TypeInt64, Nullable: true},
+		{Name: "user_id", Type: field.TypeString, Nullable: true},
+	}
+	// RequestQuotaTable holds the schema information for the "request_quota" table.
+	RequestQuotaTable = &schema.Table{
+		Name:       "request_quota",
+		Columns:    RequestQuotaColumns,
+		PrimaryKey: []*schema.Column{RequestQuotaColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "request_quota_users_user",
+				Columns:    []*schema.Column{RequestQuotaColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "requestquota_default_subject_media_kind",
+				Unique:  true,
+				Columns: []*schema.Column{RequestQuotaColumns[2], RequestQuotaColumns[1]},
+			},
+			{
+				Name:    "requestquota_user_id_media_kind",
+				Unique:  true,
+				Columns: []*schema.Column{RequestQuotaColumns[5], RequestQuotaColumns[1]},
+			},
+		},
+	}
 	// RoleAssignmentsColumns holds the columns for the "role_assignments" table.
 	RoleAssignmentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1789,6 +1895,8 @@ var (
 		{Name: "default_for_requests", Type: field.TypeBool, Default: false},
 		{Name: "prefer_indexer_flags", Type: field.TypeBool, Default: false},
 		{Name: "season_folder", Type: field.TypeBool, Nullable: true},
+		{Name: "requestable_by", Type: field.TypeJSON, Nullable: true},
+		{Name: "auto_approve_for", Type: field.TypeJSON, Nullable: true},
 	}
 	// SlotDefinitionsTable holds the schema information for the "slot_definitions" table.
 	SlotDefinitionsTable = &schema.Table{
@@ -2264,6 +2372,80 @@ var (
 		Columns:    UsersColumns,
 		PrimaryKey: []*schema.Column{UsersColumns[0]},
 	}
+	// UserRequestsColumns holds the columns for the "user_requests" table.
+	UserRequestsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "include_specials", Type: field.TypeBool},
+		{Name: "quota_units", Type: field.TypeInt64},
+		{Name: "ignore_quota", Type: field.TypeBool, Default: false},
+		{Name: "preset", Type: field.TypeEnum, Nullable: true, Enums: []string{"all"}},
+		{Name: "search_on_fulfil", Type: field.TypeBool, Nullable: true},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "approved", "declined", "withdrawn"}},
+		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
+		{Name: "decline_reason", Type: field.TypeString, Nullable: true},
+		{Name: "withdrawn_at", Type: field.TypeTime, Nullable: true},
+		{Name: "fulfilled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "fulfilment_root_id", Type: field.TypeString, Nullable: true},
+		{Name: "requested_by", Type: field.TypeString},
+		{Name: "slot_id", Type: field.TypeString},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "decided_by", Type: field.TypeString, Nullable: true},
+		{Name: "withdrawn_by", Type: field.TypeString, Nullable: true},
+	}
+	// UserRequestsTable holds the schema information for the "user_requests" table.
+	UserRequestsTable = &schema.Table{
+		Name:       "user_requests",
+		Columns:    UserRequestsColumns,
+		PrimaryKey: []*schema.Column{UserRequestsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "user_requests_users_requester",
+				Columns:    []*schema.Column{UserRequestsColumns[14]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "user_requests_slot_definitions_slot",
+				Columns:    []*schema.Column{UserRequestsColumns[15]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "user_requests_entities_entity",
+				Columns:    []*schema.Column{UserRequestsColumns[16]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "user_requests_items_item",
+				Columns:    []*schema.Column{UserRequestsColumns[17]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "user_requests_users_decider",
+				Columns:    []*schema.Column{UserRequestsColumns[18]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "user_requests_users_withdrawer",
+				Columns:    []*schema.Column{UserRequestsColumns[19]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "userrequest_requested_by_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserRequestsColumns[14], UserRequestsColumns[1]},
+			},
+		},
+	}
 	// WatcherNodesColumns holds the columns for the "watcher_nodes" table.
 	WatcherNodesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -2296,6 +2478,7 @@ var (
 		EventsTable,
 		ExternalIdsTable,
 		ExtraFilesTable,
+		FollowsTable,
 		GrabDecisionsTable,
 		GrabSlotsTable,
 		HealthIssuesTable,
@@ -2327,6 +2510,8 @@ var (
 		QualityProfilesTable,
 		QualitySizesTable,
 		ReleaseDecisionsTable,
+		RequestChildrenTable,
+		RequestQuotaTable,
 		RoleAssignmentsTable,
 		RootFoldersTable,
 		RootFolderBootstrapsTable,
@@ -2349,6 +2534,7 @@ var (
 		TotpSecretsTable,
 		UnmappedFilesTable,
 		UsersTable,
+		UserRequestsTable,
 		WatcherNodesTable,
 	}
 )
@@ -2393,6 +2579,13 @@ func init() {
 		"external_id_merge_target": "((state = 'merged' AND merged_into_value IS NOT NULL) OR (state <> 'merged' AND merged_into_value IS NULL))",
 		"external_id_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 	}
+	FollowsTable.ForeignKeys[0].RefTable = EntitiesTable
+	FollowsTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
+	FollowsTable.Annotation = &entsql.Annotation{}
+	FollowsTable.Annotation.Checks = map[string]string{
+		"follow_admission": "admission = 'all'",
+		"follow_monitor":   "monitor IN ('all', 'none')",
+	}
 	GrabDecisionsTable.ForeignKeys[0].RefTable = MoviesTable
 	GrabSlotsTable.ForeignKeys[0].RefTable = MoviesTable
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
@@ -2419,6 +2612,20 @@ func init() {
 	PendingGrabsTable.ForeignKeys[0].RefTable = MoviesTable
 	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	ProfileScoresTable.ForeignKeys[1].RefTable = CustomFormatsTable
+	RequestChildrenTable.ForeignKeys[0].RefTable = UserRequestsTable
+	RequestChildrenTable.ForeignKeys[1].RefTable = EntitiesTable
+	RequestChildrenTable.Annotation = &entsql.Annotation{
+		Table: "request_children",
+	}
+	RequestQuotaTable.ForeignKeys[0].RefTable = UsersTable
+	RequestQuotaTable.Annotation = &entsql.Annotation{}
+	RequestQuotaTable.Annotation.Checks = map[string]string{
+		"quota_kind":    "media_kind IN ('tv','movie','music','book','adult','comic')",
+		"quota_limit":   "unit_limit IS NULL OR unit_limit >= 0",
+		"quota_role":    "default_subject IS NULL OR default_subject IN ('global','owner','admin','manager','member','requester','viewer','service')",
+		"quota_subject": "((default_subject IS NULL) <> (user_id IS NULL))",
+		"quota_window":  "days BETWEEN 1 AND 106751",
+	}
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable
 	SeriesInfosTable.ForeignKeys[0].RefTable = EntitiesTable
 	SlotProfilesTable.ForeignKeys[0].RefTable = QualityProfilesTable
@@ -2449,4 +2656,16 @@ func init() {
 	TitleSlotsTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
 	TitleSlotsTable.ForeignKeys[2].RefTable = RootFoldersTable
 	TitleSlotsTable.ForeignKeys[3].RefTable = NamingSchemesTable
+	UserRequestsTable.ForeignKeys[0].RefTable = UsersTable
+	UserRequestsTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
+	UserRequestsTable.ForeignKeys[2].RefTable = EntitiesTable
+	UserRequestsTable.ForeignKeys[3].RefTable = ItemsTable
+	UserRequestsTable.ForeignKeys[4].RefTable = UsersTable
+	UserRequestsTable.ForeignKeys[5].RefTable = UsersTable
+	UserRequestsTable.Annotation = &entsql.Annotation{}
+	UserRequestsTable.Annotation.Checks = map[string]string{
+		"request_attribution": "((decided_by IS NULL) = (decided_at IS NULL) AND (withdrawn_by IS NULL) = (withdrawn_at IS NULL) AND ((status = 'pending' AND decided_by IS NULL AND withdrawn_by IS NULL) OR (status IN ('approved','declined') AND decided_by IS NOT NULL AND withdrawn_by IS NULL) OR (status = 'withdrawn' AND withdrawn_by IS NOT NULL)))",
+		"request_target":      "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
+		"request_units":       "quota_units >= 0",
+	}
 }

@@ -237,6 +237,18 @@ func (f ExtraFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ExtraFileMutation", m)
 }
 
+// The FollowFunc type is an adapter to allow the use of ordinary
+// function as Follow mutator.
+type FollowFunc func(context.Context, *ent.FollowMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FollowFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FollowMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FollowMutation", m)
+}
+
 // The GrabDecisionFunc type is an adapter to allow the use of ordinary
 // function as GrabDecision mutator.
 type GrabDecisionFunc func(context.Context, *ent.GrabDecisionMutation) (ent.Value, error)
@@ -609,6 +621,30 @@ func (f ReleaseDecisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ReleaseDecisionMutation", m)
 }
 
+// The RequestChildFunc type is an adapter to allow the use of ordinary
+// function as RequestChild mutator.
+type RequestChildFunc func(context.Context, *ent.RequestChildMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RequestChildFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RequestChildMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RequestChildMutation", m)
+}
+
+// The RequestQuotaFunc type is an adapter to allow the use of ordinary
+// function as RequestQuota mutator.
+type RequestQuotaFunc func(context.Context, *ent.RequestQuotaMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RequestQuotaFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RequestQuotaMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RequestQuotaMutation", m)
+}
+
 // The RoleAssignmentFunc type is an adapter to allow the use of ordinary
 // function as RoleAssignment mutator.
 type RoleAssignmentFunc func(context.Context, *ent.RoleAssignmentMutation) (ent.Value, error)
@@ -871,6 +907,18 @@ func (f UserFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserMutation", m)
+}
+
+// The UserRequestFunc type is an adapter to allow the use of ordinary
+// function as UserRequest mutator.
+type UserRequestFunc func(context.Context, *ent.UserRequestMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f UserRequestFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.UserRequestMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserRequestMutation", m)
 }
 
 // The WatcherNodeFunc type is an adapter to allow the use of ordinary

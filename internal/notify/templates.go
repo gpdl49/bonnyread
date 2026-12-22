@@ -126,6 +126,8 @@ var dataSchemas = map[string]*node{
 	contract.HealthRestored: healthSchema(),
 	contract.JobFailed: obj("Job data.",
 		f("jobId", str("Job ID.")), f("action", str("Workflow action.")), f("attempts", num("Attempts made."))),
+	contract.RequestFulfilmentFailed: obj("Request fulfilment data.",
+		f("requestId", str("Request ID.")), f("state", str("blocked or stopped.")), f("reason", str("Reason code of the request's fulfilment."))),
 	contract.Test: obj("Empty for a test notification."),
 }
 
@@ -199,14 +201,25 @@ func Variables(eventType string) []Variable {
 // ValidateTemplate parses each part and checks every tag against the event
 // type's variables. It returns nil when the template is valid.
 func ValidateTemplate(t contract.Template) []TemplateError {
+	if _, ok := lookupTemplateType(t.EventType); !ok {
+		return []TemplateError{unknownTemplateType(t.EventType)}
+	}
+	return validateParts(t)
+}
+
+func unknownTemplateType(eventType string) TemplateError {
+	return TemplateError{EventType: eventType, Part: "eventType", Code: TemplateEventType, Message: fmt.Sprintf("%q is not an event type with templates.", eventType)}
+}
+
+// validateParts also accepts a staged type, which has only its default template.
+func validateParts(t contract.Template) []TemplateError {
 	var errs []TemplateError
 	report := func(part, code, message string) {
 		errs = append(errs, TemplateError{EventType: t.EventType, Part: part, Code: code, Message: message})
 	}
 	root := rootSchema(t.EventType)
-	if _, ok := lookupTemplateType(t.EventType); !ok || root == nil {
-		report("eventType", TemplateEventType, fmt.Sprintf("%q is not an event type with templates.", t.EventType))
-		return errs
+	if root == nil {
+		return []TemplateError{unknownTemplateType(t.EventType)}
 	}
 	for _, part := range []struct {
 		name, source string
@@ -327,7 +340,7 @@ type Rendered struct {
 // Render renders t for event. Templates are validated on save; Render
 // validates again so a stale override cannot reach outside its context.
 func Render(t contract.Template, event contract.Envelope) (Rendered, error) {
-	if errs := ValidateTemplate(t); len(errs) != 0 {
+	if errs := validateParts(t); len(errs) != 0 {
 		return Rendered{}, errs[0]
 	}
 	context, err := templateContext(event)
@@ -382,6 +395,9 @@ func renderPart(source string, context map[string]any) (string, error) {
 func templateContext(event contract.Envelope) (map[string]any, error) {
 	root := rootSchema(event.Type)
 	kind, ok := lookupTemplateType(event.Type)
+	if !ok {
+		kind, ok = contract.Lookup(event.Type)
+	}
 	if root == nil || !ok {
 		return nil, fmt.Errorf("event type %q has no templates", event.Type)
 	}

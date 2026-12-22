@@ -24,6 +24,8 @@ func (SlotDefinition) Fields() []ent.Field {
 		field.Bool("default_for_requests").Default(false),
 		field.Bool("prefer_indexer_flags").Default(false),
 		field.Bool("season_folder").Optional().Nillable(),
+		field.Strings("requestable_by").Optional(),
+		field.Strings("auto_approve_for").Optional(),
 	)
 }
 

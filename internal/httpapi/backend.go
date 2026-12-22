@@ -70,6 +70,14 @@ type Problem struct {
 
 func (problem *Problem) Error() string { return problem.Code }
 
+// ExtendedProblem is an error that wraps a *Problem whose code has its own
+// schema with extra fields. The wrapped Problem sets the response status.
+type ExtendedProblem interface {
+	error
+	// ProblemBody is the whole problem document. Instance is the request ID.
+	ProblemBody(instance string) any
+}
+
 type Event struct {
 	ID    int64
 	Type  string

@@ -63,6 +63,20 @@ func (app *App) recordScopeDenied(ctx context.Context, err error) error {
 	return problem(403, "forbidden", denied.detail)
 }
 
+// recordRequestDenied audits a request permission denial and returns err
+// unchanged, keeping its code. Call it after the transaction has rolled back:
+// the audit entry needs its own.
+func (app *App) recordRequestDenied(ctx context.Context, operation string, err error) error {
+	var denied *httpapi.PermissionDenied
+	if !errors.As(err, &denied) {
+		return err
+	}
+	if err := app.AuditDenied(ctx, operation, denied.Permission); err != nil {
+		return err
+	}
+	return err
+}
+
 // rootLibraryGroups returns the library groups containing any of the roots,
 // the library-group dimension of rows placed in them (IAM-064).
 func rootLibraryGroups(ctx context.Context, client *ent.Client, roots []string) ([]string, error) {

@@ -311,7 +311,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 		{principal(wrongGroup).UserID, false},
 		{principal(wrongKind).UserID, false},
 	} {
-		got, err := notificationAudience(ctx, catalog, tc.user, kind, grabbed.Source)
+		got, err := app.notificationAudience(ctx, catalog, tc.user, kind, grabbed.Source)
 		if err != nil || got != tc.want {
 			t.Errorf("notification audience = %t, %v, want %t", got, err, tc.want)
 		}
