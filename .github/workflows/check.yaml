@@ -151,7 +151,8 @@ jobs:
           exit "$status"
   postgres:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Allow the 30-minute Go race suite plus setup, vet and build.
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:15@sha256:02a881146a11991876f2cdabee286fab4bacdea14250daab39a0da1aa8462ae1 # 15.20
