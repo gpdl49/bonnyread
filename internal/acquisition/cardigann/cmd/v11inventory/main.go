@@ -27,6 +27,7 @@ const (
 )
 
 type fileResult struct {
+	SearchInputs         inputCounts
 	File                 string
 	Candidates, Compiled int
 	Failures             map[string]int
@@ -34,7 +35,13 @@ type fileResult struct {
 	Markers map[string]int
 }
 
+type inputCounts struct {
+	Strings, Compiled int
+}
+
 type report struct {
+	SearchInputs         inputCounts
+	RejectedYAML         []string `json:",omitempty"`
 	Tree                 string
 	Files                []fileResult
 	Candidates, Compiled int
@@ -45,12 +52,13 @@ type report struct {
 func main() {
 	dir := flag.String("dir", "", "local flat definitions/v11 directory")
 	tree := flag.String("tree", "", "expected 40-hex Git tree ID from the verified commit")
+	partial := flag.Bool("report-invalid", false, "emit partial counts for readable YAML and exit unsuccessfully if any document is rejected")
 	flag.Parse()
 	if *dir == "" || flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
-	r, err := inventory(*dir, *tree)
+	r, err := inventory(*dir, *tree, *partial)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -59,6 +67,10 @@ func main() {
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(r); err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if len(r.RejectedYAML) > 0 {
+		fmt.Fprintf(os.Stderr, "%d YAML files rejected; inventory incomplete\n", len(r.RejectedYAML))
 		os.Exit(1)
 	}
 }
@@ -70,7 +82,7 @@ func objectID(kind string, data []byte) []byte {
 	return h.Sum(nil)
 }
 
-func inventory(dir, expected string) (report, error) {
+func inventory(dir, expected string, reportInvalid bool) (report, error) {
 	id, err := hex.DecodeString(expected)
 	if err != nil || len(id) != sha1.Size {
 		return report{}, errors.New("expected a full Git SHA-1 tree ID")
@@ -134,10 +146,16 @@ func inventory(dir, expected string) (report, error) {
 	r := report{Tree: hex.EncodeToString(id), FilesByMarker: map[string]int{}}
 	for _, f := range fixtures {
 		result, err := scan(f.name, f.data)
+		if reportInvalid && errors.Is(err, errDocument) {
+			r.RejectedYAML = append(r.RejectedYAML, f.name)
+			continue
+		}
 		if err != nil {
 			return report{}, err
 		}
 		r.Files = append(r.Files, result)
+		r.SearchInputs.Strings += result.SearchInputs.Strings
+		r.SearchInputs.Compiled += result.SearchInputs.Compiled
 		r.Candidates += result.Candidates
 		r.Compiled += result.Compiled
 		for label := range result.Markers {
@@ -147,13 +165,16 @@ func inventory(dir, expected string) (report, error) {
 	return r, nil
 }
 
+var errDocument = errors.New("expected one valid YAML document")
+
 func scan(name string, data []byte) (fileResult, error) {
 	r := fileResult{File: name, Failures: map[string]int{}, Markers: map[string]int{}}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
 	if dec.Decode(&doc) != nil || dec.Decode(new(yaml.Node)) != io.EOF {
-		return r, fmt.Errorf("%q: expected one valid YAML document", name)
+		return r, fmt.Errorf("%q: %w", name, errDocument)
 	}
+	r.SearchInputs = searchInputs(doc.Content[0])
 	stack := []*yaml.Node{&doc}
 	for len(stack) > 0 {
 		i := len(stack) - 1
@@ -232,4 +253,44 @@ func markers(source string) map[string]bool {
 		found["unclassified"] = true
 	}
 	return found
+}
+
+// Inspect physical string values in Search.inputs and SearchPathBlock.inputs.
+// Keys, alias references and non-string values are outside this denominator.
+func searchInputs(root *yaml.Node) inputCounts {
+	var counts inputCounts
+	count := func(inputs *yaml.Node) {
+		if inputs == nil || inputs.Kind != yaml.MappingNode {
+			return
+		}
+		for i := 1; i < len(inputs.Content); i += 2 {
+			v := inputs.Content[i]
+			if v.Kind == yaml.ScalarNode && v.ShortTag() == "!!str" {
+				counts.Strings++
+				if _, err := cardigann.Compile(v.Value); err == nil {
+					counts.Compiled++
+				}
+			}
+		}
+	}
+	search := field(root, "search")
+	count(field(search, "inputs"))
+	if paths := field(search, "paths"); paths != nil && paths.Kind == yaml.SequenceNode {
+		for _, path := range paths.Content {
+			count(field(path, "inputs"))
+		}
+	}
+	return counts
+}
+
+func field(node *yaml.Node, name string) *yaml.Node {
+	if node != nil && node.Kind == yaml.MappingNode {
+		for i := 0; i < len(node.Content); i += 2 {
+			key := node.Content[i]
+			if key.Kind == yaml.ScalarNode && key.ShortTag() == "!!str" && key.Value == name {
+				return node.Content[i+1]
+			}
+		}
+	}
+	return nil
 }
