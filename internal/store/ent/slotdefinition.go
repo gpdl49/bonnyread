@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -39,7 +40,11 @@ type SlotDefinition struct {
 	PreferIndexerFlags bool `json:"prefer_indexer_flags,omitempty"`
 	// SeasonFolder holds the value of the "season_folder" field.
 	SeasonFolder *bool `json:"season_folder,omitempty"`
-	selectValues sql.SelectValues
+	// RequestableBy holds the value of the "requestable_by" field.
+	RequestableBy []string `json:"requestable_by,omitempty"`
+	// AutoApproveFor holds the value of the "auto_approve_for" field.
+	AutoApproveFor []string `json:"auto_approve_for,omitempty"`
+	selectValues   sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -47,6 +52,8 @@ func (*SlotDefinition) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case slotdefinition.FieldRequestableBy, slotdefinition.FieldAutoApproveFor:
+			values[i] = new([]byte)
 		case slotdefinition.FieldDefaultForRequests, slotdefinition.FieldPreferIndexerFlags, slotdefinition.FieldSeasonFolder:
 			values[i] = new(sql.NullBool)
 		case slotdefinition.FieldPosition:
@@ -143,6 +150,22 @@ func (_m *SlotDefinition) assignValues(columns []string, values []any) error {
 				_m.SeasonFolder = new(bool)
 				*_m.SeasonFolder = value.Bool
 			}
+		case slotdefinition.FieldRequestableBy:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field requestable_by", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.RequestableBy); err != nil {
+					return fmt.Errorf("unmarshal field requestable_by: %w", err)
+				}
+			}
+		case slotdefinition.FieldAutoApproveFor:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field auto_approve_for", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.AutoApproveFor); err != nil {
+					return fmt.Errorf("unmarshal field auto_approve_for: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -213,6 +236,12 @@ func (_m *SlotDefinition) String() string {
 		builder.WriteString("season_folder=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("requestable_by=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RequestableBy))
+	builder.WriteString(", ")
+	builder.WriteString("auto_approve_for=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AutoApproveFor))
 	builder.WriteByte(')')
 	return builder.String()
 }

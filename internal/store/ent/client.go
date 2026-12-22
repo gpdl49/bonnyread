@@ -34,6 +34,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
@@ -65,6 +66,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
+	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
@@ -87,6 +90,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 
 	stdsql "database/sql"
@@ -135,6 +139,8 @@ type Client struct {
 	ExternalID *ExternalIDClient
 	// ExtraFile is the client for interacting with the ExtraFile builders.
 	ExtraFile *ExtraFileClient
+	// Follow is the client for interacting with the Follow builders.
+	Follow *FollowClient
 	// GrabDecision is the client for interacting with the GrabDecision builders.
 	GrabDecision *GrabDecisionClient
 	// GrabSlot is the client for interacting with the GrabSlot builders.
@@ -197,6 +203,10 @@ type Client struct {
 	QualitySize *QualitySizeClient
 	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
 	ReleaseDecision *ReleaseDecisionClient
+	// RequestChild is the client for interacting with the RequestChild builders.
+	RequestChild *RequestChildClient
+	// RequestQuota is the client for interacting with the RequestQuota builders.
+	RequestQuota *RequestQuotaClient
 	// RoleAssignment is the client for interacting with the RoleAssignment builders.
 	RoleAssignment *RoleAssignmentClient
 	// RootFolder is the client for interacting with the RootFolder builders.
@@ -241,6 +251,8 @@ type Client struct {
 	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// UserRequest is the client for interacting with the UserRequest builders.
+	UserRequest *UserRequestClient
 	// WatcherNode is the client for interacting with the WatcherNode builders.
 	WatcherNode *WatcherNodeClient
 }
@@ -273,6 +285,7 @@ func (c *Client) init() {
 	c.Event = NewEventClient(c.config)
 	c.ExternalID = NewExternalIDClient(c.config)
 	c.ExtraFile = NewExtraFileClient(c.config)
+	c.Follow = NewFollowClient(c.config)
 	c.GrabDecision = NewGrabDecisionClient(c.config)
 	c.GrabSlot = NewGrabSlotClient(c.config)
 	c.HealthIssue = NewHealthIssueClient(c.config)
@@ -304,6 +317,8 @@ func (c *Client) init() {
 	c.QualityProfile = NewQualityProfileClient(c.config)
 	c.QualitySize = NewQualitySizeClient(c.config)
 	c.ReleaseDecision = NewReleaseDecisionClient(c.config)
+	c.RequestChild = NewRequestChildClient(c.config)
+	c.RequestQuota = NewRequestQuotaClient(c.config)
 	c.RoleAssignment = NewRoleAssignmentClient(c.config)
 	c.RootFolder = NewRootFolderClient(c.config)
 	c.RootFolderBootstrap = NewRootFolderBootstrapClient(c.config)
@@ -326,6 +341,7 @@ func (c *Client) init() {
 	c.TotpSecret = NewTotpSecretClient(c.config)
 	c.UnmappedFile = NewUnmappedFileClient(c.config)
 	c.User = NewUserClient(c.config)
+	c.UserRequest = NewUserRequestClient(c.config)
 	c.WatcherNode = NewWatcherNodeClient(c.config)
 }
 
@@ -438,6 +454,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Event:                    NewEventClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
 		ExtraFile:                NewExtraFileClient(cfg),
+		Follow:                   NewFollowClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
 		GrabSlot:                 NewGrabSlotClient(cfg),
 		HealthIssue:              NewHealthIssueClient(cfg),
@@ -469,6 +486,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
 		ReleaseDecision:          NewReleaseDecisionClient(cfg),
+		RequestChild:             NewRequestChildClient(cfg),
+		RequestQuota:             NewRequestQuotaClient(cfg),
 		RoleAssignment:           NewRoleAssignmentClient(cfg),
 		RootFolder:               NewRootFolderClient(cfg),
 		RootFolderBootstrap:      NewRootFolderBootstrapClient(cfg),
@@ -491,6 +510,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		TotpSecret:               NewTotpSecretClient(cfg),
 		UnmappedFile:             NewUnmappedFileClient(cfg),
 		User:                     NewUserClient(cfg),
+		UserRequest:              NewUserRequestClient(cfg),
 		WatcherNode:              NewWatcherNodeClient(cfg),
 	}, nil
 }
@@ -530,6 +550,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Event:                    NewEventClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
 		ExtraFile:                NewExtraFileClient(cfg),
+		Follow:                   NewFollowClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
 		GrabSlot:                 NewGrabSlotClient(cfg),
 		HealthIssue:              NewHealthIssueClient(cfg),
@@ -561,6 +582,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
 		ReleaseDecision:          NewReleaseDecisionClient(cfg),
+		RequestChild:             NewRequestChildClient(cfg),
+		RequestQuota:             NewRequestQuotaClient(cfg),
 		RoleAssignment:           NewRoleAssignmentClient(cfg),
 		RootFolder:               NewRootFolderClient(cfg),
 		RootFolderBootstrap:      NewRootFolderBootstrapClient(cfg),
@@ -583,6 +606,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		TotpSecret:               NewTotpSecretClient(cfg),
 		UnmappedFile:             NewUnmappedFileClient(cfg),
 		User:                     NewUserClient(cfg),
+		UserRequest:              NewUserRequestClient(cfg),
 		WatcherNode:              NewWatcherNodeClient(cfg),
 	}, nil
 }
@@ -617,18 +641,19 @@ func (c *Client) Use(hooks ...Hook) {
 		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
 		c.DelayProfile, c.DelaySlot, c.Download, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings, c.Indexer,
-		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
-		c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
+		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
+		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
+		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
 		c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.UnmappedFile, c.User, c.WatcherNode,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVDownload, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -642,18 +667,19 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
 		c.DelayProfile, c.DelaySlot, c.Download, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings, c.Indexer,
-		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
-		c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
+		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
+		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
+		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge, c.LoginThrottle,
 		c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.UnmappedFile, c.User, c.WatcherNode,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVDownload, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -700,6 +726,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ExternalID.mutate(ctx, m)
 	case *ExtraFileMutation:
 		return c.ExtraFile.mutate(ctx, m)
+	case *FollowMutation:
+		return c.Follow.mutate(ctx, m)
 	case *GrabDecisionMutation:
 		return c.GrabDecision.mutate(ctx, m)
 	case *GrabSlotMutation:
@@ -762,6 +790,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.QualitySize.mutate(ctx, m)
 	case *ReleaseDecisionMutation:
 		return c.ReleaseDecision.mutate(ctx, m)
+	case *RequestChildMutation:
+		return c.RequestChild.mutate(ctx, m)
+	case *RequestQuotaMutation:
+		return c.RequestQuota.mutate(ctx, m)
 	case *RoleAssignmentMutation:
 		return c.RoleAssignment.mutate(ctx, m)
 	case *RootFolderMutation:
@@ -806,6 +838,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.UnmappedFile.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
+	case *UserRequestMutation:
+		return c.UserRequest.mutate(ctx, m)
 	case *WatcherNodeMutation:
 		return c.WatcherNode.mutate(ctx, m)
 	default:
@@ -3593,6 +3627,171 @@ func (c *ExtraFileClient) mutate(ctx context.Context, m *ExtraFileMutation) (Val
 		return (&ExtraFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ExtraFile mutation op: %q", m.Op())
+	}
+}
+
+// FollowClient is a client for the Follow schema.
+type FollowClient struct {
+	config
+}
+
+// NewFollowClient returns a client for the Follow from the given config.
+func NewFollowClient(c config) *FollowClient {
+	return &FollowClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `follow.Hooks(f(g(h())))`.
+func (c *FollowClient) Use(hooks ...Hook) {
+	c.hooks.Follow = append(c.hooks.Follow, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `follow.Intercept(f(g(h())))`.
+func (c *FollowClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Follow = append(c.inters.Follow, interceptors...)
+}
+
+// Create returns a builder for creating a Follow entity.
+func (c *FollowClient) Create() *FollowCreate {
+	mutation := newFollowMutation(c.config, OpCreate)
+	return &FollowCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Follow entities.
+func (c *FollowClient) CreateBulk(builders ...*FollowCreate) *FollowCreateBulk {
+	return &FollowCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FollowClient) MapCreateBulk(slice any, setFunc func(*FollowCreate, int)) *FollowCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FollowCreateBulk{err: fmt.Errorf("calling to FollowClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FollowCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FollowCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Follow.
+func (c *FollowClient) Update() *FollowUpdate {
+	mutation := newFollowMutation(c.config, OpUpdate)
+	return &FollowUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FollowClient) UpdateOne(_m *Follow) *FollowUpdateOne {
+	mutation := newFollowMutation(c.config, OpUpdateOne, withFollow(_m))
+	return &FollowUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FollowClient) UpdateOneID(id int64) *FollowUpdateOne {
+	mutation := newFollowMutation(c.config, OpUpdateOne, withFollowID(id))
+	return &FollowUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Follow.
+func (c *FollowClient) Delete() *FollowDelete {
+	mutation := newFollowMutation(c.config, OpDelete)
+	return &FollowDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FollowClient) DeleteOne(_m *Follow) *FollowDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FollowClient) DeleteOneID(id int64) *FollowDeleteOne {
+	builder := c.Delete().Where(follow.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FollowDeleteOne{builder}
+}
+
+// Query returns a query builder for Follow.
+func (c *FollowClient) Query() *FollowQuery {
+	return &FollowQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFollow},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Follow entity by its id.
+func (c *FollowClient) Get(ctx context.Context, id int64) (*Follow, error) {
+	return c.Query().Where(follow.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FollowClient) GetX(ctx context.Context, id int64) *Follow {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEntity queries the entity edge of a Follow.
+func (c *FollowClient) QueryEntity(_m *Follow) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(follow.Table, follow.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, follow.EntityTable, follow.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a Follow.
+func (c *FollowClient) QuerySlotDefinition(_m *Follow) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(follow.Table, follow.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, follow.SlotDefinitionTable, follow.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *FollowClient) Hooks() []Hook {
+	return c.hooks.Follow
+}
+
+// Interceptors returns the client interceptors.
+func (c *FollowClient) Interceptors() []Interceptor {
+	return c.inters.Follow
+}
+
+func (c *FollowClient) mutate(ctx context.Context, m *FollowMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FollowCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FollowUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FollowUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FollowDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Follow mutation op: %q", m.Op())
 	}
 }
 
@@ -8135,6 +8334,320 @@ func (c *ReleaseDecisionClient) mutate(ctx context.Context, m *ReleaseDecisionMu
 	}
 }
 
+// RequestChildClient is a client for the RequestChild schema.
+type RequestChildClient struct {
+	config
+}
+
+// NewRequestChildClient returns a client for the RequestChild from the given config.
+func NewRequestChildClient(c config) *RequestChildClient {
+	return &RequestChildClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `requestchild.Hooks(f(g(h())))`.
+func (c *RequestChildClient) Use(hooks ...Hook) {
+	c.hooks.RequestChild = append(c.hooks.RequestChild, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `requestchild.Intercept(f(g(h())))`.
+func (c *RequestChildClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RequestChild = append(c.inters.RequestChild, interceptors...)
+}
+
+// Create returns a builder for creating a RequestChild entity.
+func (c *RequestChildClient) Create() *RequestChildCreate {
+	mutation := newRequestChildMutation(c.config, OpCreate)
+	return &RequestChildCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RequestChild entities.
+func (c *RequestChildClient) CreateBulk(builders ...*RequestChildCreate) *RequestChildCreateBulk {
+	return &RequestChildCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RequestChildClient) MapCreateBulk(slice any, setFunc func(*RequestChildCreate, int)) *RequestChildCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RequestChildCreateBulk{err: fmt.Errorf("calling to RequestChildClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RequestChildCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RequestChildCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RequestChild.
+func (c *RequestChildClient) Update() *RequestChildUpdate {
+	mutation := newRequestChildMutation(c.config, OpUpdate)
+	return &RequestChildUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RequestChildClient) UpdateOne(_m *RequestChild) *RequestChildUpdateOne {
+	mutation := newRequestChildMutation(c.config, OpUpdateOne, withRequestChild(_m))
+	return &RequestChildUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RequestChildClient) UpdateOneID(id int64) *RequestChildUpdateOne {
+	mutation := newRequestChildMutation(c.config, OpUpdateOne, withRequestChildID(id))
+	return &RequestChildUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RequestChild.
+func (c *RequestChildClient) Delete() *RequestChildDelete {
+	mutation := newRequestChildMutation(c.config, OpDelete)
+	return &RequestChildDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RequestChildClient) DeleteOne(_m *RequestChild) *RequestChildDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RequestChildClient) DeleteOneID(id int64) *RequestChildDeleteOne {
+	builder := c.Delete().Where(requestchild.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RequestChildDeleteOne{builder}
+}
+
+// Query returns a query builder for RequestChild.
+func (c *RequestChildClient) Query() *RequestChildQuery {
+	return &RequestChildQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRequestChild},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RequestChild entity by its id.
+func (c *RequestChildClient) Get(ctx context.Context, id int64) (*RequestChild, error) {
+	return c.Query().Where(requestchild.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RequestChildClient) GetX(ctx context.Context, id int64) *RequestChild {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryRequest queries the request edge of a RequestChild.
+func (c *RequestChildClient) QueryRequest(_m *RequestChild) *UserRequestQuery {
+	query := (&UserRequestClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(requestchild.Table, requestchild.FieldID, id),
+			sqlgraph.To(userrequest.Table, userrequest.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, requestchild.RequestTable, requestchild.RequestColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEntity queries the entity edge of a RequestChild.
+func (c *RequestChildClient) QueryEntity(_m *RequestChild) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(requestchild.Table, requestchild.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, requestchild.EntityTable, requestchild.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *RequestChildClient) Hooks() []Hook {
+	return c.hooks.RequestChild
+}
+
+// Interceptors returns the client interceptors.
+func (c *RequestChildClient) Interceptors() []Interceptor {
+	return c.inters.RequestChild
+}
+
+func (c *RequestChildClient) mutate(ctx context.Context, m *RequestChildMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RequestChildCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RequestChildUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RequestChildUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RequestChildDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RequestChild mutation op: %q", m.Op())
+	}
+}
+
+// RequestQuotaClient is a client for the RequestQuota schema.
+type RequestQuotaClient struct {
+	config
+}
+
+// NewRequestQuotaClient returns a client for the RequestQuota from the given config.
+func NewRequestQuotaClient(c config) *RequestQuotaClient {
+	return &RequestQuotaClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `requestquota.Hooks(f(g(h())))`.
+func (c *RequestQuotaClient) Use(hooks ...Hook) {
+	c.hooks.RequestQuota = append(c.hooks.RequestQuota, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `requestquota.Intercept(f(g(h())))`.
+func (c *RequestQuotaClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RequestQuota = append(c.inters.RequestQuota, interceptors...)
+}
+
+// Create returns a builder for creating a RequestQuota entity.
+func (c *RequestQuotaClient) Create() *RequestQuotaCreate {
+	mutation := newRequestQuotaMutation(c.config, OpCreate)
+	return &RequestQuotaCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RequestQuota entities.
+func (c *RequestQuotaClient) CreateBulk(builders ...*RequestQuotaCreate) *RequestQuotaCreateBulk {
+	return &RequestQuotaCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RequestQuotaClient) MapCreateBulk(slice any, setFunc func(*RequestQuotaCreate, int)) *RequestQuotaCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RequestQuotaCreateBulk{err: fmt.Errorf("calling to RequestQuotaClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RequestQuotaCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RequestQuotaCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RequestQuota.
+func (c *RequestQuotaClient) Update() *RequestQuotaUpdate {
+	mutation := newRequestQuotaMutation(c.config, OpUpdate)
+	return &RequestQuotaUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RequestQuotaClient) UpdateOne(_m *RequestQuota) *RequestQuotaUpdateOne {
+	mutation := newRequestQuotaMutation(c.config, OpUpdateOne, withRequestQuota(_m))
+	return &RequestQuotaUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RequestQuotaClient) UpdateOneID(id int) *RequestQuotaUpdateOne {
+	mutation := newRequestQuotaMutation(c.config, OpUpdateOne, withRequestQuotaID(id))
+	return &RequestQuotaUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RequestQuota.
+func (c *RequestQuotaClient) Delete() *RequestQuotaDelete {
+	mutation := newRequestQuotaMutation(c.config, OpDelete)
+	return &RequestQuotaDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RequestQuotaClient) DeleteOne(_m *RequestQuota) *RequestQuotaDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RequestQuotaClient) DeleteOneID(id int) *RequestQuotaDeleteOne {
+	builder := c.Delete().Where(requestquota.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RequestQuotaDeleteOne{builder}
+}
+
+// Query returns a query builder for RequestQuota.
+func (c *RequestQuotaClient) Query() *RequestQuotaQuery {
+	return &RequestQuotaQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRequestQuota},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RequestQuota entity by its id.
+func (c *RequestQuotaClient) Get(ctx context.Context, id int) (*RequestQuota, error) {
+	return c.Query().Where(requestquota.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RequestQuotaClient) GetX(ctx context.Context, id int) *RequestQuota {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a RequestQuota.
+func (c *RequestQuotaClient) QueryUser(_m *RequestQuota) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(requestquota.Table, requestquota.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, requestquota.UserTable, requestquota.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *RequestQuotaClient) Hooks() []Hook {
+	return c.hooks.RequestQuota
+}
+
+// Interceptors returns the client interceptors.
+func (c *RequestQuotaClient) Interceptors() []Interceptor {
+	return c.inters.RequestQuota
+}
+
+func (c *RequestQuotaClient) mutate(ctx context.Context, m *RequestQuotaMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RequestQuotaCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RequestQuotaUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RequestQuotaUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RequestQuotaDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RequestQuota mutation op: %q", m.Op())
+	}
+}
+
 // RoleAssignmentClient is a client for the RoleAssignment schema.
 type RoleAssignmentClient struct {
 	config
@@ -11269,6 +11782,251 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 	}
 }
 
+// UserRequestClient is a client for the UserRequest schema.
+type UserRequestClient struct {
+	config
+}
+
+// NewUserRequestClient returns a client for the UserRequest from the given config.
+func NewUserRequestClient(c config) *UserRequestClient {
+	return &UserRequestClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `userrequest.Hooks(f(g(h())))`.
+func (c *UserRequestClient) Use(hooks ...Hook) {
+	c.hooks.UserRequest = append(c.hooks.UserRequest, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `userrequest.Intercept(f(g(h())))`.
+func (c *UserRequestClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserRequest = append(c.inters.UserRequest, interceptors...)
+}
+
+// Create returns a builder for creating a UserRequest entity.
+func (c *UserRequestClient) Create() *UserRequestCreate {
+	mutation := newUserRequestMutation(c.config, OpCreate)
+	return &UserRequestCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserRequest entities.
+func (c *UserRequestClient) CreateBulk(builders ...*UserRequestCreate) *UserRequestCreateBulk {
+	return &UserRequestCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserRequestClient) MapCreateBulk(slice any, setFunc func(*UserRequestCreate, int)) *UserRequestCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserRequestCreateBulk{err: fmt.Errorf("calling to UserRequestClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserRequestCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserRequestCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserRequest.
+func (c *UserRequestClient) Update() *UserRequestUpdate {
+	mutation := newUserRequestMutation(c.config, OpUpdate)
+	return &UserRequestUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserRequestClient) UpdateOne(_m *UserRequest) *UserRequestUpdateOne {
+	mutation := newUserRequestMutation(c.config, OpUpdateOne, withUserRequest(_m))
+	return &UserRequestUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserRequestClient) UpdateOneID(id int64) *UserRequestUpdateOne {
+	mutation := newUserRequestMutation(c.config, OpUpdateOne, withUserRequestID(id))
+	return &UserRequestUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserRequest.
+func (c *UserRequestClient) Delete() *UserRequestDelete {
+	mutation := newUserRequestMutation(c.config, OpDelete)
+	return &UserRequestDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserRequestClient) DeleteOne(_m *UserRequest) *UserRequestDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserRequestClient) DeleteOneID(id int64) *UserRequestDeleteOne {
+	builder := c.Delete().Where(userrequest.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserRequestDeleteOne{builder}
+}
+
+// Query returns a query builder for UserRequest.
+func (c *UserRequestClient) Query() *UserRequestQuery {
+	return &UserRequestQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserRequest},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserRequest entity by its id.
+func (c *UserRequestClient) Get(ctx context.Context, id int64) (*UserRequest, error) {
+	return c.Query().Where(userrequest.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserRequestClient) GetX(ctx context.Context, id int64) *UserRequest {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryRequester queries the requester edge of a UserRequest.
+func (c *UserRequestClient) QueryRequester(_m *UserRequest) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userrequest.Table, userrequest.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, userrequest.RequesterTable, userrequest.RequesterColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlot queries the slot edge of a UserRequest.
+func (c *UserRequestClient) QuerySlot(_m *UserRequest) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userrequest.Table, userrequest.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, userrequest.SlotTable, userrequest.SlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEntity queries the entity edge of a UserRequest.
+func (c *UserRequestClient) QueryEntity(_m *UserRequest) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userrequest.Table, userrequest.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, userrequest.EntityTable, userrequest.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a UserRequest.
+func (c *UserRequestClient) QueryItem(_m *UserRequest) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userrequest.Table, userrequest.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, userrequest.ItemTable, userrequest.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDecider queries the decider edge of a UserRequest.
+func (c *UserRequestClient) QueryDecider(_m *UserRequest) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userrequest.Table, userrequest.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, userrequest.DeciderTable, userrequest.DeciderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryWithdrawer queries the withdrawer edge of a UserRequest.
+func (c *UserRequestClient) QueryWithdrawer(_m *UserRequest) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userrequest.Table, userrequest.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, userrequest.WithdrawerTable, userrequest.WithdrawerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryScope queries the scope edge of a UserRequest.
+func (c *UserRequestClient) QueryScope(_m *UserRequest) *RequestChildQuery {
+	query := (&RequestChildClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userrequest.Table, userrequest.FieldID, id),
+			sqlgraph.To(requestchild.Table, requestchild.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, true, userrequest.ScopeTable, userrequest.ScopeColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *UserRequestClient) Hooks() []Hook {
+	return c.hooks.UserRequest
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserRequestClient) Interceptors() []Interceptor {
+	return c.inters.UserRequest
+}
+
+func (c *UserRequestClient) mutate(ctx context.Context, m *UserRequestMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserRequestCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserRequestUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserRequestUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserRequestDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserRequest mutation op: %q", m.Op())
+	}
+}
+
 // WatcherNodeClient is a client for the WatcherNode schema.
 type WatcherNodeClient struct {
 	config
@@ -11408,33 +12166,35 @@ type (
 		APIKey, AltTitle, AuditEvent, Blocklist, CatalogFile, CatalogFileLink,
 		Credential, CustomFormat, CustomFormatCondition, DelayProfile, DelaySlot,
 		Download, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
-		ExternalID, ExtraFile, GrabDecision, GrabSlot, HealthIssue, IdentitySettings,
-		Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
-		IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
+		ExternalID, ExtraFile, Follow, GrabDecision, GrabSlot, HealthIssue,
+		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
+		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle, MediaFile,
 		Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, UnmappedFile, User, WatcherNode []ent.Hook
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
+		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVDownload, TVSearch, Title, TitleSlot,
+		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User, UserRequest,
+		WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CatalogFile, CatalogFileLink,
 		Credential, CustomFormat, CustomFormatCondition, DelayProfile, DelaySlot,
 		Download, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
-		ExternalID, ExtraFile, GrabDecision, GrabSlot, HealthIssue, IdentitySettings,
-		Indexer, IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch,
-		IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
+		ExternalID, ExtraFile, Follow, GrabDecision, GrabSlot, HealthIssue,
+		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
+		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle, MediaFile,
 		Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, UnmappedFile, User, WatcherNode []ent.Interceptor
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
+		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVDownload, TVSearch, Title, TitleSlot,
+		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User, UserRequest,
+		WatcherNode []ent.Interceptor
 	}
 )
 

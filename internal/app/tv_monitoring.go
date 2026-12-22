@@ -130,6 +130,18 @@ func (app *App) refreshTVSeries(ctx context.Context, value string) (httpapi.Repl
 	return app.readTVSeriesDetails(ctx, seriesID)
 }
 
+// configuredTVPlacement supplies the P1 slot, root and series path used
+// when the series has no existing placement.
+func configuredTVPlacement(seriesID int64, tvdbID string) store.TVMonitoringInput {
+	return store.TVMonitoringInput{SeriesID: seriesID, SlotDefinitionID: tvMonitoringSlotID,
+		RootFolderID: tvMonitoringRootID, Path: "tvdb-" + tvdbID}
+}
+
+func configuredTVProfile(ctx context.Context, c *ent.Client) (*ent.QualityProfile, error) {
+	return c.QualityProfile.Query().Where(qualityprofile.NameEQ(tvMonitoringProfileName),
+		qualityprofile.MediaKindEQ(qualityprofile.MediaKindTv)).Only(ctx)
+}
+
 func (app *App) setTVEpisodeMonitoring(ctx context.Context, series, episode string, monitored bool) (httpapi.Reply, error) {
 	if err := authorizeTarget(ctx, "library:update", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
 		return httpapi.Reply{}, err
@@ -148,8 +160,8 @@ func (app *App) setTVEpisodeMonitoring(ctx context.Context, series, episode stri
 		if err != nil {
 			return err
 		}
-		input := store.TVMonitoringInput{SeriesID: seriesID, EpisodeID: episodeID, Monitored: monitored,
-			SlotDefinitionID: tvMonitoringSlotID, RootFolderID: tvMonitoringRootID, Path: "tvdb-" + record.Value}
+		input := configuredTVPlacement(seriesID, record.Value)
+		input.EpisodeID, input.Monitored = episodeID, monitored
 		if monitored {
 			root, err := tx.Catalog.RootFolder.Get(ctx, tvMonitoringRootID)
 			if ent.IsNotFound(err) {
@@ -161,8 +173,7 @@ func (app *App) setTVEpisodeMonitoring(ctx context.Context, series, episode stri
 			if issue, _ := inspectRoot(root); issue != "" {
 				return problem(http.StatusConflict, "conflict", "The configured TV library directory is unavailable.")
 			}
-			profile, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.NameEQ(tvMonitoringProfileName),
-				qualityprofile.MediaKindEQ(qualityprofile.MediaKindTv)).Only(ctx)
+			profile, err := configuredTVProfile(ctx, tx.Catalog)
 			if err != nil {
 				return err
 			}

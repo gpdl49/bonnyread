@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 )
 
 const (
@@ -29,6 +30,9 @@ type Options struct {
 	AllowScripts bool
 	Scrub        func(string) string
 	CanReceive   func(context.Context, *ent.Client, string, contract.EventType, contract.Source) (bool, error)
+	// OnDiscard publishes the event of a discarded job, by job kind. It runs
+	// once for each job, in the transaction that records the job as published.
+	OnDiscard map[string]func(context.Context, *store.Tx, *rivertype.JobRow) error
 }
 
 type Service struct {

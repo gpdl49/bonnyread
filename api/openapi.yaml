@@ -5386,6 +5386,9 @@ components:
             - invalid_free_space
             - minimum_free_space
             - template_invalid
+            - request_overlap
+            - quota_exceeded
+            - slot_not_requestable
             - internal_error
         errors:
           type: array

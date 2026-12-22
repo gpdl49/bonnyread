@@ -1,4 +1,4 @@
-h1:T5maentXTb7WwXtUbnO0baFxohpA3pMJEXh7M/qS7a4=
+h1:qsokFfDyTHhBNubhltlfxrJkTQJaZ667r20/gQBe05Q=
 20261216090000_postgres_catalog.sql h1:gM5h3NDbGZhqgj3pVBLT+wrEQ2IBxz8SVNa+G0sJ6sI=
 20261216093000_drop_naming_assignments.sql h1:aE7x7u0gH46wzsglcshCK+ZFJisFAv8BV2UeppxAXB8=
 20261216094000_identity_settings.sql h1:Jtk6I+4D4gZAcTcMlgYaMJ94PVFalQilY7SaMFMujkQ=
@@ -13,3 +13,11 @@ h1:T5maentXTb7WwXtUbnO0baFxohpA3pMJEXh7M/qS7a4=
 20261221103827_catalog_files.sql h1:zys2F3fS5VN10hLr+cYE/L65JQC/MbD75//1Dt/LKqw=
 20261222044254_subtitles.sql h1:t69LQzVjgYlClB/owK8858fM1AcNiP4Q7OLHKAL09nY=
 20261222044745_series_type_origin.sql h1:1yIzVhiXw6MMouUMakBURX4lG6NYCmYyhozxDcGNvX4=
+20261222045000_user_requests.sql h1:aDYZD4OtXFNwdrB8bhheEP8spPuu+/XggSWXgO6TWk8=
+20261222045100_user_request_quota_bypass.sql h1:NiCwRxEe2ZtZrwEdi4jT391lkK4GjQFGpV/AQLMKQCU=
+20261222045200_user_request_decline_reason.sql h1:VHRVpOi+7n0dT2X5qSQ/hvpJ8mpwUm4P/Pyo/qc8tKw=
+20261222045300_user_request_fulfilment.sql h1:Hqa/QQgo3Xh74WM3nN9kivfzdUD3hksiwbdMMWTQGJQ=
+20261222045400_tv_follows.sql h1:hfXR4b85l5W5GHawU+Ok7ECSDUxP9N90EYcUz/yT5GE=
+20261222045500_user_request_policy.sql h1:KpGlVqADOL6bIyCJjhApMAr+/fyhi5kDVhsd7LRYYdA=
+20261222045600_user_request_fulfilment_root.sql h1:ewLfzxtIpF6LcyuYex0D0Ab1UpQDICmUnp8yjOW12pA=
+20261222045700_request_policy_config.sql h1:Cu0vITAdKmGK6WxkbLNqNO8FWIglaUQtdwXxJA4GS5E=

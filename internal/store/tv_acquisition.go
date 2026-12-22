@@ -156,7 +156,7 @@ func (tx *Tx) checkTVSlotAcquirable(ctx context.Context, id int64) error {
 		slot.Coverage == itemslot.CoverageComplete || (info.SeasonNumber == 0 && !series.IncludeSpecials) {
 		return ErrTVSlotNotEligible
 	}
-	return validateTVMonitoringBindings(ctx, tx.Catalog, TVMonitoringInput{RootFolderID: placement.RootFolderID,
+	return tx.ValidateTVMonitoringBindings(ctx, TVMonitoringInput{RootFolderID: placement.RootFolderID,
 		SlotDefinitionID: slot.SlotDefinitionID, QualityProfileID: placement.QualityProfileID, Path: placement.Path})
 }
 

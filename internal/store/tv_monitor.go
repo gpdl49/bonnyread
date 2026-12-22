@@ -66,7 +66,7 @@ func (tx *Tx) SetTVEpisodeMonitoring(ctx context.Context, input TVMonitoringInpu
 		return updated, err == nil, err
 	}
 
-	placement, err := tx.monitoringTVTitleSlot(ctx, input)
+	placement, err := tx.EnsureTVMonitoringTitleSlot(ctx, input)
 	if err != nil {
 		return nil, false, err
 	}
@@ -79,7 +79,8 @@ func (tx *Tx) SetTVEpisodeMonitoring(ctx context.Context, input TVMonitoringInpu
 	return created, err == nil, err
 }
 
-func (tx *Tx) monitoringTVTitleSlot(ctx context.Context, input TVMonitoringInput) (*ent.TitleSlot, error) {
+// EnsureTVMonitoringTitleSlot reuses the series placement or creates it from validated bindings.
+func (tx *Tx) EnsureTVMonitoringTitleSlot(ctx context.Context, input TVMonitoringInput) (*ent.TitleSlot, error) {
 	catalog := tx.Catalog
 	placement, err := catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(input.SlotDefinitionID),
 		titleslot.HasTitleWith(title.EntityIDEQ(input.SeriesID), title.MediaKindEQ(title.MediaKindTv))).Only(ctx)
@@ -89,7 +90,7 @@ func (tx *Tx) monitoringTVTitleSlot(ctx context.Context, input TVMonitoringInput
 	if placement != nil {
 		input.RootFolderID, input.QualityProfileID, input.Path = placement.RootFolderID, placement.QualityProfileID, placement.Path
 	}
-	if err := validateTVMonitoringBindings(ctx, catalog, input); err != nil {
+	if err := tx.ValidateTVMonitoringBindings(ctx, input); err != nil {
 		return nil, err
 	}
 	if placement != nil {
@@ -113,7 +114,10 @@ func (tx *Tx) monitoringTVTitleSlot(ctx context.Context, input TVMonitoringInput
 		SetSlotDefinitionID(input.SlotDefinitionID).SetPath(input.Path).SetQualityProfileID(input.QualityProfileID).Save(ctx)
 }
 
-func validateTVMonitoringBindings(ctx context.Context, catalog *ent.Client, input TVMonitoringInput) error {
+// ValidateTVMonitoringBindings verifies the current root, path, slot and profile,
+// including for idempotent monitoring operations that already have an ItemSlot.
+func (tx *Tx) ValidateTVMonitoringBindings(ctx context.Context, input TVMonitoringInput) error {
+	catalog := tx.Catalog
 	if input.Path == "." || strings.ContainsAny(input.Path, "\\\x00") || !fs.ValidPath(input.Path) {
 		return ErrTVMonitoringPathInvalid
 	}

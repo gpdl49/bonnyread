@@ -44,3 +44,14 @@ The activity feed shows import phase and reason codes from the API. The deployme
 contract exposes job lookup by ID, so the Jobs panel tracks grab and reindex responses,
 and accepts an ID for other jobs. The recent search and tracked jobs are retained in the
 current browser tab.
+
+## Staged requests
+
+`src/lib/requests/` holds the requester side of the staged TV request workflow. Its types come
+from the draft contracts `../api/openapi/p1-requests.yaml` and `p1-request-quotas.yaml`
+(`npm run generate` writes them; the check rejects stale ones). The UI reads the live
+`/api/v1/openapi.json` and shows a control only when the server advertises its operation and
+the principal holds the permission, so shipped builds, which publish neither draft, show no
+request controls and send no request calls. `e2e/requests.spec.ts` checks that against the real
+binary and drives the staged UI with a contract-shaped fake (`e2e/support/fake-requests.ts`).
+Requests use the built-in `tv-hd` slot, because the drafts list no slots.

@@ -1,0 +1,120 @@
+package app
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
+)
+
+// Every permission denial leaves exactly one audit entry and nothing else.
+// Not-found and unauthenticated answers are not denials.
+func TestStagedRequestDenials(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, config store.DatabaseConfig) {
+		ctx := t.Context()
+		f := newTVImportFixture(t, config)
+		app, c := f.app, f.app.store.Catalog
+		for _, id := range []string{"alice", "bob"} {
+			c.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("member").SaveX(ctx)
+		}
+		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)
+		pending := c.UserRequest.Create().SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetSlotID(tvMonitoringSlotID).
+			SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
+		id, tag := strconv.FormatInt(pending.ID, 10), requestTag(c.UserRequest.GetX(ctx, pending.ID))
+
+		as := func(role roleassignment.Role, limit ...string) httpapi.Principal {
+			p := draftRequestPrincipal(&ent.RoleAssignment{Role: role})
+			p.CredentialKind, p.CredentialID = httpapi.CredentialSession, "test"
+			if limit != nil {
+				p.CredentialKind, p.Cap = httpapi.CredentialAPIKey, limit
+			}
+			return p
+		}
+		create := func(slot string, bypass bool) func(httpapi.Principal) error {
+			return func(p httpapi.Principal) error {
+				no, all := false, wire.RequestPresetAll
+				body := wire.CreateUserRequest{SlotId: slot, Preset: &all, SearchOnFulfil: &no, BypassQuota: &bypass}
+				if err := body.Target.FromRequestEntityTarget(wire.RequestEntityTarget{EntityId: strconv.FormatInt(f.info.SeasonID, 10)}); err != nil {
+					t.Fatal(err)
+				}
+				// An empty key stops an authorized submission before any effect.
+				return errorOf(app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), wire.CreateUserRequestParams{}, body))
+			}
+		}
+		approve := func(p httpapi.Principal) error {
+			return errorOf(app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.ApproveUserRequestParams{IfMatch: tag}, nil))
+		}
+		decline := func(p httpapi.Principal) error {
+			return errorOf(app.DeclineUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.DeclineUserRequestParams{IfMatch: tag}, nil))
+		}
+		withdraw := func(p httpapi.Principal) error {
+			return errorOf(app.WithdrawUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.WithdrawUserRequestParams{IfMatch: tag}))
+		}
+		get := func(p httpapi.Principal) error {
+			return errorOf(app.GetUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.GetUserRequestParams{}))
+		}
+		list := func(p httpapi.Principal) error {
+			_, err := app.ListUserRequests(httpapi.WithPrincipal(ctx, p), wire.ListUserRequestsParams{})
+			return err
+		}
+		unenrolled := as("owner")
+		unenrolled.TOTPEnrolmentRequired = true
+		const passed = "validation_failed" // Authorized, then stopped by the missing key.
+		for _, tc := range []struct {
+			name                 string
+			p                    httpapi.Principal
+			call                 func(httpapi.Principal) error
+			code, op, permission string
+		}{
+			{"viewer creates", as("viewer"), create(tvMonitoringSlotID, false), "forbidden", "createUserRequest", "request:create"},
+			{"requester uses another slot", as("requester"), create("tv-uhd", false), "slot_not_requestable", "createUserRequest", "request:create"},
+			{"member uses another slot", as("member"), create("tv-uhd", false), "slot_not_requestable", "createUserRequest", "request:create"},
+			{"requester bypasses", as("requester"), create(tvMonitoringSlotID, true), "forbidden", "createUserRequest", "request:approve"},
+			{"member approves", as("member"), approve, "forbidden", "approveUserRequest", "request:approve"},
+			{"member declines", as("member"), decline, "forbidden", "declineUserRequest", "request:approve"},
+			{"member withdraws another's", as("member"), withdraw, "forbidden", "withdrawUserRequest", "request:update"},
+			{"service reads", as("service"), get, "forbidden", "getUserRequest", "request:read"},
+			{"service lists", as("service"), list, "forbidden", "listUserRequests", "request:read"},
+
+			// A credential mask narrows the role and never widens it.
+			{"owner masked to create", as("owner", "request:create"), create(tvMonitoringSlotID, false), passed, "", ""},
+			{"owner masked to create and read bypasses", as("owner", "request:create", "request:read"), create(tvMonitoringSlotID, true), "forbidden", "createUserRequest", "request:approve"},
+			// Without request:read the target is not visible, so the answer is 404.
+			{"owner masked to create bypasses", as("owner", "request:create"), create(tvMonitoringSlotID, true), "not_found", "", ""},
+			{"owner masked to create and approve", as("owner", "request:create", "request:approve"), create(tvMonitoringSlotID, true), passed, "", ""},
+			{"owner masked to all request actions", as("owner", "request:*"), create(tvMonitoringSlotID, true), passed, "", ""},
+			{"owner masked to everything", as("owner", "*"), approve, passed, "", ""},
+			{"owner masked to a facet", as("owner", "request:approve:other"), approve, "forbidden", "approveUserRequest", "request:approve"},
+			{"owner masked to another resource", as("owner", "library:*"), list, "forbidden", "listUserRequests", "request:read"},
+			{"owner masked to nothing", as("owner", []string{}...), list, "forbidden", "listUserRequests", "request:read"},
+			{"requester with a full mask", as("requester", "*"), approve, "forbidden", "approveUserRequest", "request:approve"},
+
+			{"signed out", httpapi.Principal{}, list, "unauthenticated", "", ""},
+			{"not enrolled", unenrolled, list, "totp_enrolment_required", "", ""},
+			{"requester reads another's", as("requester"), get, "not_found", "", ""},
+		} {
+			before := c.AuditEvent.Query().CountX(ctx)
+			if got := requestProblemCode(t, tc.call(tc.p)); got != tc.code {
+				t.Fatalf("%s: %q, want %q", tc.name, got, tc.code)
+			}
+			rows := c.AuditEvent.Query().Order(auditevent.ByID()).Offset(before).AllX(ctx)
+			if tc.op == "" {
+				if len(rows) != 0 {
+					t.Fatalf("%s: unexpected audit %+v", tc.name, rows)
+				}
+				continue
+			}
+			if len(rows) != 1 || rows[0].Outcome != auditevent.OutcomeDenied || rows[0].OperationID != tc.op || rows[0].Action != tc.permission || rows[0].ActorUserID != "alice" {
+				t.Fatalf("%s: audit %+v", tc.name, rows)
+			}
+		}
+		if row := c.UserRequest.Query().OnlyX(ctx); row.Status != "pending" || requestTag(row) != tag || c.Operation.Query().CountX(ctx) != 0 {
+			t.Fatalf("denials changed requests: %+v", row)
+		}
+	})
+}

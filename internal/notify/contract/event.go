@@ -22,6 +22,8 @@ const (
 	HealthRestored    = "health.restored"
 	JobFailed         = "job.failed"
 	Test              = "notification.test"
+
+	RequestFulfilmentFailed = "request.fulfilment_failed"
 )
 
 type EventType struct {
@@ -43,10 +45,19 @@ var Types = []EventType{
 	{JobFailed, "A workflow job exhausted its attempts.", "NotificationJobData", "system:read:jobs", true},
 }
 
+// staged types are routed and rendered, but the published catalog does not list
+// them, because nothing in the served API can cause one yet. Move a type to
+// Types together with its schema in api/openapi.yaml.
+var staged = []EventType{
+	{RequestFulfilmentFailed, "An approved request cannot be fulfilled until someone acts.", "NotificationRequestFulfilmentData", "request:read", false},
+}
+
 func Lookup(kind string) (EventType, bool) {
-	for _, eventType := range Types {
-		if eventType.ID == kind {
-			return eventType, true
+	for _, types := range [][]EventType{Types, staged} {
+		for _, eventType := range types {
+			if eventType.ID == kind {
+				return eventType, true
+			}
 		}
 	}
 	return EventType{}, false

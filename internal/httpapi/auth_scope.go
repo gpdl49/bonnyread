@@ -150,13 +150,10 @@ func Authorize(p Principal, perm string, t *Target) error {
 	visible := false
 	read := resource + ":read"
 	for _, a := range p.assignments() {
-		if !a.contains(resource, *t, p.UserID) {
-			continue
-		}
-		if p.grants(a, perm) {
+		if p.grants(a, perm) && a.forPermission(perm).contains(resource, *t, p.UserID) {
 			return nil
 		}
-		visible = visible || p.grants(a, read)
+		visible = visible || (p.grants(a, read) && a.forPermission(read).contains(resource, *t, p.UserID))
 	}
 	if visible {
 		return &Problem{Status: 403, Code: "forbidden", Detail: "The credential does not grant this operation on this resource."}
@@ -176,7 +173,7 @@ func (p Principal) CanWithin(perm string, s Assignment) bool {
 	}
 	resource, _, _ := splitPermission(perm)
 	for _, a := range p.assignments() {
-		if p.grants(a, perm) && a.covers(resource, s) {
+		if p.grants(a, perm) && a.forPermission(perm).covers(resource, s) {
 			return true
 		}
 	}
@@ -227,7 +224,7 @@ func ScopeFilter(p Principal, perm string) Scope {
 	scope := Scope{resource: resource, userID: p.UserID}
 	for _, a := range p.assignments() {
 		if p.grants(a, perm) {
-			scope.rules = append(scope.rules, a)
+			scope.rules = append(scope.rules, a.forPermission(perm))
 		}
 	}
 	return scope

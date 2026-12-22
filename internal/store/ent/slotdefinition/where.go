@@ -504,6 +504,26 @@ func SeasonFolderNotNil() predicate.SlotDefinition {
 	return predicate.SlotDefinition(sql.FieldNotNull(FieldSeasonFolder))
 }
 
+// RequestableByIsNil applies the IsNil predicate on the "requestable_by" field.
+func RequestableByIsNil() predicate.SlotDefinition {
+	return predicate.SlotDefinition(sql.FieldIsNull(FieldRequestableBy))
+}
+
+// RequestableByNotNil applies the NotNil predicate on the "requestable_by" field.
+func RequestableByNotNil() predicate.SlotDefinition {
+	return predicate.SlotDefinition(sql.FieldNotNull(FieldRequestableBy))
+}
+
+// AutoApproveForIsNil applies the IsNil predicate on the "auto_approve_for" field.
+func AutoApproveForIsNil() predicate.SlotDefinition {
+	return predicate.SlotDefinition(sql.FieldIsNull(FieldAutoApproveFor))
+}
+
+// AutoApproveForNotNil applies the NotNil predicate on the "auto_approve_for" field.
+func AutoApproveForNotNil() predicate.SlotDefinition {
+	return predicate.SlotDefinition(sql.FieldNotNull(FieldAutoApproveFor))
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.SlotDefinition) predicate.SlotDefinition {
 	return predicate.SlotDefinition(sql.AndPredicates(predicates...))

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/riverqueue/river/rivertype"
+
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/notify"
@@ -33,11 +35,12 @@ func (app *App) setupNotifications(config Config) {
 	app.notifications = notify.New(app.store, notify.Options{
 		Instance: contract.Instance{Name: "Bonnyread", URL: publicURL},
 		NodeID:   node, AllowScripts: !config.DisableScripts,
-		Scrub: metrics.Secrets.String, CanReceive: notificationAudience,
+		Scrub: metrics.Secrets.String, CanReceive: app.notificationAudience,
+		OnDiscard: map[string]func(context.Context, *store.Tx, *rivertype.JobRow) error{requestFulfilArgs{}.Kind(): app.notifyDiscardedFulfilment},
 	})
 }
 
-func notificationAudience(ctx context.Context, catalog *ent.Client, owner string, kind contract.EventType, source contract.Source) (bool, error) {
+func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, owner string, kind contract.EventType, source contract.Source) (bool, error) {
 	u, err := catalog.User.Get(ctx, owner)
 	if ent.IsNotFound(err) || (err == nil && u.Disabled) {
 		return false, nil
@@ -56,6 +59,9 @@ func notificationAudience(ctx context.Context, catalog *ent.Client, owner string
 	}
 	if source.Subject.Kind == httpapi.KindTV {
 		return tvNotificationAudience(ctx, catalog, principal, kind, source)
+	}
+	if source.Subject.Kind == "request" {
+		return app.requestAudience(ctx, catalog, principal, source.Subject.ID)
 	}
 	if source.Subject.Kind != "movie" {
 		return false, nil

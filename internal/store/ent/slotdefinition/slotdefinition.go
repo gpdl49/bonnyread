@@ -36,6 +36,10 @@ const (
 	FieldPreferIndexerFlags = "prefer_indexer_flags"
 	// FieldSeasonFolder holds the string denoting the season_folder field in the database.
 	FieldSeasonFolder = "season_folder"
+	// FieldRequestableBy holds the string denoting the requestable_by field in the database.
+	FieldRequestableBy = "requestable_by"
+	// FieldAutoApproveFor holds the string denoting the auto_approve_for field in the database.
+	FieldAutoApproveFor = "auto_approve_for"
 	// Table holds the table name of the slotdefinition in the database.
 	Table = "slot_definitions"
 )
@@ -54,6 +58,8 @@ var Columns = []string{
 	FieldDefaultForRequests,
 	FieldPreferIndexerFlags,
 	FieldSeasonFolder,
+	FieldRequestableBy,
+	FieldAutoApproveFor,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).

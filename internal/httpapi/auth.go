@@ -196,12 +196,19 @@ func (s *server) resolve(ctx context.Context, kind CredentialKind, secret string
 	return principal, secret, nil
 }
 
+func (p Principal) checkTOTPEnrolment(allowedBeforeEnrolment bool) error {
+	if p.TOTPEnrolmentRequired && !allowedBeforeEnrolment {
+		return &Problem{Status: 403, Code: "totp_enrolment_required", Detail: "Set up two-step verification before using this server."}
+	}
+	return nil
+}
+
 // authorize applies the operation's declared x-permission and identity
 // extensions to the principal. It is the only permission check on routes
 // (IAM-007, IAM-060, API-031).
 func (s *server) authorize(ctx context.Context, operation string, permission string, extensions map[string]any, principal Principal) error {
-	if principal.TOTPEnrolmentRequired && extensions["x-allowed-before-totp"] != true {
-		return &Problem{Status: 403, Code: "totp_enrolment_required", Detail: "Set up two-step verification before using this server."}
+	if err := principal.checkTOTPEnrolment(extensions["x-allowed-before-totp"] == true); err != nil {
+		return err
 	}
 	if extensions["x-session-only"] == true && principal.CredentialKind != CredentialSession {
 		return s.deny(ctx, operation, permission, "This operation requires a browser session.")

@@ -6,6 +6,9 @@
   import TVDownloads from './TVDownloads.svelte';
   import TVEpisodeSearch from './TVEpisodeSearch.svelte';
   import { episodeCode } from './tv-acquisition';
+  import TVRequestForm from '$lib/requests/TVRequestForm.svelte';
+  import { RequestBook } from '$lib/requests/requests.svelte';
+  import { discoverRequestSupport, mayRequest, requestAccess } from '$lib/requests/requests';
 
   let { principal, unauthenticated, loadPrincipal }: {
     principal: Schema['Principal'] | undefined;
@@ -42,6 +45,9 @@
   let wantedError = $state('');
   let selectedEpisode = $state<{ id: string; label: string }>();
   let queuedDownload = $state('');
+  // Staged requests stay hidden unless the server advertises them (see $lib/requests).
+  const requestBook = new RequestBook(base, () => principal?.user.id, () => unauthenticated());
+  const showRequests = $derived(requestBook.access.create || requestBook.access.list);
 
   const canRead = $derived(canAccessTV(principal, 'library:read'));
   const canAdd = $derived(canAccessTV(principal, 'library:create'));
@@ -87,10 +93,23 @@
       if (canRead) {
         await list();
         await loadWanted();
+        await loadRequests();
       }
     }, (cause: unknown) => { catalogError = failure(cause); });
-    return () => requests.abort();
+    return () => {
+      requests.abort();
+      requestBook.dispose();
+    };
   });
+
+  async function loadRequests() {
+    if (!mayRequest(principal)) return;
+    const support = await discoverRequestSupport(base, requests.signal);
+    if (requests.signal.aborted) return;
+    if (support.state === 'unauthenticated') return unauthenticated();
+    requestBook.access = requestAccess(support, principal);
+    await requestBook.refreshAll();
+  }
 
   async function list(cursor?: string) {
     if (busy || !canRead) return;
@@ -420,6 +439,11 @@
         {/if}
       {/if}
     </section>
+    {#if details && showRequests}
+      {#key details.series.id}
+        <TVRequestForm book={requestBook} {details} />
+      {/key}
+    {/if}
     {#if details && canReadDownloads}
       {#key details.series.id}
         <TVDownloads {details} queuedId={queuedDownload} {canRetryImport} {unauthenticated} />

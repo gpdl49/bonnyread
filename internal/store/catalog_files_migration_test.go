@@ -97,8 +97,20 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 		if _, err := old.State.DB.ExecContext(ctx, "SELECT 1 FROM catalog_files"); err == nil {
 			t.Fatal("catalog_files exists before its migration")
 		}
+		// The fixture uses today's client, which also reads slot columns that a
+		// later migration adds. They exist only while it runs.
+		later := func(change string) {
+			t.Helper()
+			for _, column := range []string{"requestable_by", "auto_approve_for"} {
+				if _, err := old.State.DB.ExecContext(ctx, "ALTER TABLE slot_definitions "+strings.ReplaceAll(change, "?", column)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		later("ADD COLUMN ? json")
 		fixture := seedTVAcquisition(t, old)
 		pending := fixture.mustImporting(t)
+		later("DROP COLUMN ?")
 		for _, statement := range []string{
 			`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (1, 'tmdb:7', 'Synthetic Movie', 2024, '1080p')`,
 			`INSERT INTO media_files (id, movie_id, path, root_id, size_bytes, source)

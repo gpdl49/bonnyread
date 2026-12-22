@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: Bonnyread draft TV discovery for requests
+  version: 0.1.0
+  description: >-
+    Planned discovery reads that let a principal with discover:read for TV find a series in TMDb
+    (MET-100) and, with request:create, learn whether and how it can request it, without
+    library:read. Discovery is scoped by media kind only (IAM-062). Library presence is reported
+    only for catalog series that the principal could request in the chosen slot: a series that is
+    absent, unplaced outside the principal's library groups, or placed in a hidden library group
+    returns the same not_in_catalog answer (IAM-064, API-021). Provider calls share the server's
+    TMDb and TVDB clients, credentials and rate limits; provider failures never include
+    credential values.
+security:
+  - session: []
+  - bearer: []
+  - apiKey: []
+paths:
+  /api/v1/discover/tv/search:
+    get:
+      operationId: searchRequestableTV
+      summary: Find TV series to request
+      description: >-
+        Returns the first page of TMDb matches in rank order. Results carry only TMDb data and
+        never library status, so the same answer is given whatever the caller's library scope.
+        A principal whose discover:read grant does not cover tv receives 403.
+      x-permission: discover:read
+      x-scope: {kind: tv}
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '200':
+          description: Matching TMDb series.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TVDiscoveryResults'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+  /api/v1/discover/tv/{tmdbId}/request-target:
+    get:
+      operationId: getTVRequestTarget
+      summary: Resolve a discovered TV series to a request target
+      description: >-
+        Resolves the TMDb series to TVDB (MET-103) and finds its catalog series. The answer is
+        requestable, with the entity IDs that createUserRequest takes, only if creating a request
+        for it in the slot would pass the same scope check; slot_not_requestable if that check
+        passes but no role of the caller is in the slot's requestableBy (IAM-069). Every other
+        catalog state is not_in_catalog. selection_required means TMDb names no unique TVDB
+        series; an administrator must pick one, and nothing is stored. Requires request:create
+        for tv in some scope (403 otherwise). An unknown slot, or one of another media kind,
+        returns 404.
+      x-permission: discover:read
+      x-scope: {kind: tv}
+      parameters:
+        - name: tmdbId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - name: slotId
+          in: query
+          required: true
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: The request handoff for this series and slot.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TVRequestTarget'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {$ref: 'first-live.yaml#/components/securitySchemes/session'}
+    bearer: {$ref: 'first-live.yaml#/components/securitySchemes/bearer'}
+    apiKey: {$ref: 'first-live.yaml#/components/securitySchemes/apiKey'}
+  schemas:
+    TMDbSeriesID:
+      type: string
+      pattern: '^[1-9][0-9]{0,17}$'
+    TVDiscoveryResults:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/TVDiscoveryResult'}
+    TVDiscoveryResult:
+      type: object
+      additionalProperties: false
+      required: [tmdbId, title]
+      properties:
+        tmdbId: {$ref: '#/components/schemas/TMDbSeriesID'}
+        title: {type: string, minLength: 1}
+        year: {type: integer, minimum: 1}
+    TVRequestTarget:
+      type: object
+      additionalProperties: false
+      required: [tmdbId, slotId, status]
+      properties:
+        tmdbId: {$ref: '#/components/schemas/TMDbSeriesID'}
+        slotId: {type: string, minLength: 1}
+        status:
+          type: string
+          enum: [requestable, slot_not_requestable, not_in_catalog, selection_required]
+        target: {$ref: '#/components/schemas/TVRequestableSeries'}
+    TVRequestableSeries:
+      type: object
+      additionalProperties: false
+      description: >-
+        Pass entityId as target.entityId of createUserRequest, with chosen season entity IDs as
+        target.childEntityIds, and the same slotId. Creation authorizes again.
+      required: [entityId, title, seasons]
+      properties:
+        entityId: {$ref: 'first-live.yaml#/components/schemas/TVCatalogID'}
+        title: {type: string, minLength: 1}
+        year: {type: integer, minimum: 1}
+        seasons:
+          type: array
+          items: {$ref: '#/components/schemas/TVRequestableSeason'}
+    TVRequestableSeason:
+      type: object
+      additionalProperties: false
+      required: [entityId, number, title]
+      properties:
+        entityId: {$ref: 'first-live.yaml#/components/schemas/TVCatalogID'}
+        number: {type: integer, minimum: 0}
+        title: {type: string}

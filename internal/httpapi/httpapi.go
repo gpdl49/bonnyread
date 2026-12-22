@@ -70,16 +70,22 @@ func New(backend Backend, publicOrigin string) (http.Handler, error) {
 }
 
 func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Duration) (http.Handler, error) {
+	spec, err := gen.GetSwagger()
+	if err != nil {
+		return nil, fmt.Errorf("httpapi: load OpenAPI: %w", err)
+	}
+	return newContractHandler(backend, publicOrigin, spec, poll, heartbeat, nil)
+}
+
+// newContractHandler serves spec. The first-live routes are always registered;
+// NewWithContracts also registers the bindings of further contracts.
+func newContractHandler(backend Backend, publicOrigin string, spec *openapi3.T, poll, heartbeat time.Duration, register func(*contractMux)) (http.Handler, error) {
 	if backend == nil {
 		return nil, errors.New("httpapi: backend is required")
 	}
 	origin, err := canonicalOrigin(publicOrigin)
 	if err != nil {
 		return nil, fmt.Errorf("httpapi: public origin: %w", err)
-	}
-	spec, err := gen.GetSwagger()
-	if err != nil {
-		return nil, fmt.Errorf("httpapi: load OpenAPI: %w", err)
 	}
 	if err := spec.Validate(context.Background()); err != nil {
 		return nil, fmt.Errorf("httpapi: validate OpenAPI: %w", err)
@@ -97,6 +103,9 @@ func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Durat
 		},
 	})
 	generated := gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: bindingError})
+	if register != nil {
+		register(mux)
+	}
 	if mux.err != nil {
 		return nil, mux.err
 	}
@@ -326,17 +335,29 @@ func writeError(w http.ResponseWriter, ctx context.Context, err error) {
 		if len(problem.Errors) > 0 {
 			fields = &problem.Errors
 		}
+		var extended ExtendedProblem
+		if errors.As(err, &extended) {
+			id, _ := ctx.Value(requestIDKey).(string)
+			writeProblemHeader(w, ctx, *problem)
+			_ = json.NewEncoder(w).Encode(extended.ProblemBody(id))
+			return
+		}
 		writeProblem(w, ctx, *problem, fields)
 		return
 	}
 	writeProblem(w, ctx, Problem{Status: 500, Code: "internal_error", Detail: "The request could not be completed."}, nil)
 }
 
-func writeProblem(w http.ResponseWriter, ctx context.Context, problem Problem, fields *[]fieldError) {
+func writeProblemHeader(w http.ResponseWriter, ctx context.Context, problem Problem) {
 	id, _ := ctx.Value(requestIDKey).(string)
 	slog.DebugContext(ctx, "HTTP API problem", "request_id", id, "status", problem.Status, "code", problem.Code)
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(problem.Status)
+}
+
+func writeProblem(w http.ResponseWriter, ctx context.Context, problem Problem, fields *[]fieldError) {
+	id, _ := ctx.Value(requestIDKey).(string)
+	writeProblemHeader(w, ctx, problem)
 	body := gen.Problem{
 		Type:  "https://bonnyread.dev/problems/" + problem.Code,
 		Title: http.StatusText(problem.Status), Status: problem.Status, Detail: problem.Detail,

@@ -1,0 +1,337 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/oapi-codegen/nullable"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	"github.com/gpdl49/bonnyread/internal/request"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
+)
+
+// CreateUserRequest stores a request for a complete standard TV series or some
+// of its seasons. Authorization precedes the replay lookup, and the overlap and
+// quota rules run in the inserting transaction.
+//
+// If the slot auto-approves one of the requester's roles in the target's scope
+// (IAM-069), the same transaction also approves the request and fulfils it. If
+// its root is unavailable, the transaction queues the fulfilment instead
+// (DOM-068). If fulfilment is refused, nothing is stored: DOM-065 has no pending
+// state for this case.
+//
+// Movies, single episodes, stubs and search-on-fulfil are refused.
+func (app *App) CreateUserRequest(ctx context.Context, params wire.CreateUserRequestParams, body wire.CreateUserRequest) (RequestResult, error) {
+	const op = "createUserRequest"
+	var result RequestResult
+	p := requestPrincipal(ctx)
+	scope, err := requestScope(body)
+	if err != nil {
+		return result, err
+	}
+	bypass := body.BypassQuota != nil && *body.BypassQuota
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		write, err := requestCreateWrite(ctx, tx, &scope, bypass)
+		if err != nil {
+			return err
+		}
+		return httpapi.WithAuthorizedRequestWrite(p, write, func(autoApprove bool) error {
+			if err := requestKeyHeader(params.IdempotencyKey); err != nil {
+				return err
+			}
+			receipt, prior, err := lookupRequestReceipt(ctx, tx, p.UserID, params.IdempotencyKey, op, "", body)
+			if err != nil {
+				return err
+			}
+			if prior != nil {
+				if err := json.Unmarshal(prior.Response, &result); err != nil {
+					return err
+				}
+				result.Replayed = true
+				return nil
+			}
+			if err := checkRequestSupport(ctx, tx, p.UserID, scope, body); err != nil {
+				return err
+			}
+			quota, err := requestQuota(ctx, tx, p, scope.Kind)
+			if err != nil {
+				return err
+			}
+			preset := userrequest.Preset(*body.Preset)
+			created, err := tx.CreateUserRequest(ctx, store.UserRequestInput{Requester: p.UserID, Scope: scope, Quota: quota,
+				BypassQuota: bypass, Preset: &preset, SearchOnFulfil: body.SearchOnFulfil, Now: app.clock()})
+			if err != nil {
+				return requestRefusal(ctx, tx, p, err)
+			}
+			current, err := requestRecordQuery(tx.Catalog).Where(userrequest.IDEQ(created.ID)).Only(ctx)
+			if err != nil {
+				return err
+			}
+			if autoApprove {
+				if current, err = app.approveAndFulfil(ctx, tx, current, p.UserID); err != nil {
+					return err
+				}
+			}
+			view, err := app.requestView(ctx, tx, current)
+			if err != nil {
+				return err
+			}
+			resource, err := view.resource()
+			if err != nil {
+				return err
+			}
+			result = RequestResult{Body: &resource, ETag: view.tag()}
+			if err := audit.record(auditRecord{action: "request:create", operationID: op, targetType: "request", targetID: resource.Id, outcome: auditevent.OutcomeOk,
+				diff: map[string]any{"to": current.Status, "quotaUnits": current.QuotaUnits, "bypassQuota": bypass, "autoApproved": autoApprove, "fulfilled": current.FulfilledAt != nil}}); err != nil {
+				return err
+			}
+			snapshot, err := json.Marshal(result)
+			if err != nil {
+				return err
+			}
+			return receipt.save(ctx, tx, http.StatusCreated, snapshot)
+		})
+	})
+	if err != nil {
+		return RequestResult{}, app.recordRequestDenied(ctx, op, err)
+	}
+	return result, nil
+}
+
+// requestCreateWrite resolves the target and slot rights that authorize a
+// creation in tx. TV discovery probes the same write (getTVRequestTarget).
+func requestCreateWrite(ctx context.Context, tx *store.Tx, scope *request.Scope, bypass bool) (httpapi.RequestWrite, error) {
+	target, slot, err := resolveRequestTarget(ctx, tx, scope)
+	if err != nil {
+		return httpapi.RequestWrite{}, err
+	}
+	write := httpapi.RequestWrite{Operation: "createUserRequest", Target: target, BypassQuota: bypass}
+	if slot != nil {
+		policy, err := tx.LoadRequestSlotPolicy(ctx, slot.ID, slot.MediaKind)
+		if err != nil {
+			return httpapi.RequestWrite{}, err
+		}
+		write.SlotRights = resolveRequestSlotRights(policy.DefaultForRequests, httpapi.RequestSlotRights{RequestableBy: policy.RequestableBy, AutoApproveFor: policy.AutoApproveFor})
+	}
+	return write, nil
+}
+
+// requestScope reads the target strictly, since the generated union accepts
+// either shape for any object. The media kind comes from the catalog later.
+func requestScope(body wire.CreateUserRequest) (request.Scope, error) {
+	invalid := problem(422, "validation_failed", "Choose one catalog entity or item, and a slot.")
+	scope := request.Scope{SlotID: body.SlotId, IncludeSpecials: body.IncludeSpecials != nil && *body.IncludeSpecials}
+	raw, err := body.Target.MarshalJSON()
+	if err != nil {
+		return scope, err
+	}
+	var target struct {
+		EntityID       *string  `json:"entityId"`
+		ItemID         *string  `json:"itemId"`
+		ChildEntityIDs []string `json:"childEntityIds"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&target) != nil || (target.EntityID == nil) == (target.ItemID == nil) ||
+		(target.ItemID != nil && target.ChildEntityIDs != nil) || body.SlotId == "" {
+		return scope, invalid
+	}
+	parse := func(value string, id *int64) bool {
+		n, err := strconv.ParseInt(value, 10, 64)
+		*id = n
+		return err == nil && n > 0 && strconv.FormatInt(n, 10) == value
+	}
+	if (target.EntityID != nil && !parse(*target.EntityID, &scope.EntityID)) || (target.ItemID != nil && !parse(*target.ItemID, &scope.ItemID)) {
+		return scope, invalid
+	}
+	for _, value := range target.ChildEntityIDs {
+		var id int64
+		if !parse(value, &id) {
+			return scope, invalid
+		}
+		scope.ChildEntityIDs = append(scope.ChildEntityIDs, id)
+	}
+	return scope, nil
+}
+
+// resolveRequestTarget fills in the media kind and returns the authorization
+// target. It is nil, and so reported as not found, if the catalog node or the
+// slot is absent, or if they belong to different media kinds. A target that is
+// not placed in the slot has no library groups, as in requestRoots.
+func resolveRequestTarget(ctx context.Context, tx *store.Tx, scope *request.Scope) (*httpapi.Target, *ent.SlotDefinition, error) {
+	absent := func(err error) (*httpapi.Target, *ent.SlotDefinition, error) {
+		if ent.IsNotFound(err) {
+			err = nil
+		}
+		return nil, nil, err
+	}
+	slot, err := tx.Catalog.SlotDefinition.Get(ctx, scope.SlotID)
+	if err != nil {
+		return absent(err)
+	}
+	var kind slotdefinition.MediaKind
+	var known bool
+	var seriesID int64
+	if scope.EntityID != 0 {
+		node, err := tx.Catalog.Entity.Get(ctx, scope.EntityID)
+		if err != nil {
+			return absent(err)
+		}
+		kind, known = store.RequestEntityMedia(node.Kind)
+		seriesID = node.ID
+		if node.Kind == entity.KindSeason {
+			if node.ParentID == nil {
+				return nil, nil, nil
+			}
+			seriesID = *node.ParentID
+		}
+	} else {
+		node, err := tx.Catalog.Item.Get(ctx, scope.ItemID)
+		if err != nil {
+			return absent(err)
+		}
+		kind, known = store.RequestItemMedia(node.Kind)
+		if kind == slotdefinition.MediaKindTv {
+			episode, err := tx.Catalog.EpisodeInfo.Query().Where(episodeinfo.IDEQ(node.ID)).WithSeason().Only(ctx)
+			if err != nil {
+				return absent(err)
+			}
+			if parent := episode.Edges.Season.ParentID; parent != nil {
+				seriesID = *parent
+			}
+		}
+	}
+	if !known || slot.MediaKind != kind {
+		return nil, nil, nil
+	}
+	scope.Kind = kind
+	target := &httpapi.Target{Kind: string(kind)}
+	if kind == slotdefinition.MediaKindTv {
+		root, err := requestSeriesRoot(ctx, tx, seriesID, slot.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if root != "" {
+			if target.LibraryGroups, err = rootLibraryGroups(ctx, tx.Catalog, []string{root}); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	return target, slot, nil
+}
+
+// requestSeriesRoot is the root folder that holds a series in one slot, or ""
+// if the series has no placement there.
+func requestSeriesRoot(ctx context.Context, tx *store.Tx, seriesID int64, slotID string) (string, error) {
+	placement, err := tx.Catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(slotID),
+		titleslot.HasTitleWith(title.EntityIDEQ(seriesID), title.MediaKindEQ(title.MediaKindTv))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return placement.RootFolderID, nil
+}
+
+// checkRequestSupport refuses anything that approval could not fulfil, so that
+// no units are charged for it.
+func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, scope request.Scope, body wire.CreateUserRequest) error {
+	if scope.Kind != slotdefinition.MediaKindTv || scope.EntityID == 0 {
+		return problem(422, "validation_failed", "Only TV series and seasons can be requested.")
+	}
+	if body.Preset == nil || *body.Preset != wire.RequestPresetAll {
+		return problem(422, "validation_failed", "State the preset. Only all is supported.")
+	}
+	if body.SearchOnFulfil == nil || *body.SearchOnFulfil {
+		return problem(422, "validation_failed", "State searchOnFulfil. Only false is supported.")
+	}
+	intent, err := request.New(requester, scope)
+	if err != nil {
+		return problem(422, "validation_failed", "The request scope is invalid.")
+	}
+	plan, err := planTVRequest(ctx, tx, intent, string(*body.Preset), false)
+	if err != nil {
+		return err
+	}
+	if len(plan.Seasons) == 0 {
+		return problem(409, "conflict", "The series has no known seasons to request.")
+	}
+	return nil
+}
+
+// requestQuota resolves the configured quota of a user (IAM-081). The quota
+// reads use it too, so that they report what creation enforces.
+func requestQuota(ctx context.Context, tx *store.Tx, p httpapi.Principal, kind slotdefinition.MediaKind) (request.Quota, error) {
+	overrides, err := tx.LoadRequestQuotas(ctx, p.UserID, kind, httpapi.RequestCreateRoles(p, string(kind)))
+	if err != nil {
+		return request.Quota{}, err
+	}
+	return resolveRequestQuota(p, kind, overrides)
+}
+
+// requestProblem adds the draft contract's fields to a refusal.
+type requestProblem struct {
+	*httpapi.Problem
+	quota   *request.QuotaError
+	overlap []string
+}
+
+func (e *requestProblem) Unwrap() error { return e.Problem }
+
+// ProblemBody implements httpapi.ExtendedProblem.
+func (e *requestProblem) ProblemBody(instance string) any {
+	uri, name := "https://bonnyread.dev/problems/"+e.Code, http.StatusText(e.Status)
+	if e.quota == nil {
+		return wire.RequestOverlap{Type: uri, Title: name, Status: wire.RequestOverlapStatus(e.Status), Detail: e.Detail,
+			Instance: instance, Code: wire.RequestOverlapCode(e.Code), RequestIds: e.overlap}
+	}
+	usage := e.quota.Usage
+	resets := nullable.NewNullNullable[time.Time]()
+	if usage.ResetsAt != nil {
+		resets = nullable.NewNullableWithValue(usage.ResetsAt.UTC())
+	}
+	return wire.QuotaExceeded{Type: uri, Title: name, Status: wire.QuotaExceededStatus(e.Status), Detail: e.Detail, Instance: instance,
+		Code: wire.QuotaExceededCode(e.Code), Limit: int(*usage.Limit), Used: int(usage.Used), Remaining: int(*usage.Remaining), ResetsAt: resets}
+}
+
+// requestRefusal translates a store refusal. It names only those overlapping
+// requests that the principal may still read; they are the requester's own, but
+// the series may have moved to another library or the credential may be capped.
+func requestRefusal(ctx context.Context, tx *store.Tx, p httpapi.Principal, err error) error {
+	var quota *request.QuotaError
+	if errors.As(err, &quota) {
+		return &requestProblem{Problem: &httpapi.Problem{Status: 403, Code: "quota_exceeded", Detail: "The request exceeds the remaining quota."}, quota: quota}
+	}
+	var overlap *request.OverlapError
+	if !errors.As(err, &overlap) {
+		return err
+	}
+	ids := []string{}
+	for _, n := range overlap.RequestIDs {
+		id := strconv.FormatInt(n, 10)
+		_, target, err := requestRow(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if httpapi.AuthorizeRequestRead(p, target) == nil {
+			ids = append(ids, id)
+		}
+	}
+	return &requestProblem{Problem: &httpapi.Problem{Status: 409, Code: "request_overlap", Detail: "An active request already covers part of this scope."}, overlap: ids}
+}

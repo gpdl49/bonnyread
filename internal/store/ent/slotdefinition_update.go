@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
@@ -159,6 +160,42 @@ func (_u *SlotDefinitionUpdate) ClearSeasonFolder() *SlotDefinitionUpdate {
 	return _u
 }
 
+// SetRequestableBy sets the "requestable_by" field.
+func (_u *SlotDefinitionUpdate) SetRequestableBy(v []string) *SlotDefinitionUpdate {
+	_u.mutation.SetRequestableBy(v)
+	return _u
+}
+
+// AppendRequestableBy appends value to the "requestable_by" field.
+func (_u *SlotDefinitionUpdate) AppendRequestableBy(v []string) *SlotDefinitionUpdate {
+	_u.mutation.AppendRequestableBy(v)
+	return _u
+}
+
+// ClearRequestableBy clears the value of the "requestable_by" field.
+func (_u *SlotDefinitionUpdate) ClearRequestableBy() *SlotDefinitionUpdate {
+	_u.mutation.ClearRequestableBy()
+	return _u
+}
+
+// SetAutoApproveFor sets the "auto_approve_for" field.
+func (_u *SlotDefinitionUpdate) SetAutoApproveFor(v []string) *SlotDefinitionUpdate {
+	_u.mutation.SetAutoApproveFor(v)
+	return _u
+}
+
+// AppendAutoApproveFor appends value to the "auto_approve_for" field.
+func (_u *SlotDefinitionUpdate) AppendAutoApproveFor(v []string) *SlotDefinitionUpdate {
+	_u.mutation.AppendAutoApproveFor(v)
+	return _u
+}
+
+// ClearAutoApproveFor clears the value of the "auto_approve_for" field.
+func (_u *SlotDefinitionUpdate) ClearAutoApproveFor() *SlotDefinitionUpdate {
+	_u.mutation.ClearAutoApproveFor()
+	return _u
+}
+
 // Mutation returns the SlotDefinitionMutation object of the builder.
 func (_u *SlotDefinitionUpdate) Mutation() *SlotDefinitionMutation {
 	return _u.mutation
@@ -274,6 +311,28 @@ func (_u *SlotDefinitionUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if _u.mutation.SeasonFolderCleared() {
 		_spec.ClearField(slotdefinition.FieldSeasonFolder, field.TypeBool)
+	}
+	if value, ok := _u.mutation.RequestableBy(); ok {
+		_spec.SetField(slotdefinition.FieldRequestableBy, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRequestableBy(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, slotdefinition.FieldRequestableBy, value)
+		})
+	}
+	if _u.mutation.RequestableByCleared() {
+		_spec.ClearField(slotdefinition.FieldRequestableBy, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.AutoApproveFor(); ok {
+		_spec.SetField(slotdefinition.FieldAutoApproveFor, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAutoApproveFor(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, slotdefinition.FieldAutoApproveFor, value)
+		})
+	}
+	if _u.mutation.AutoApproveForCleared() {
+		_spec.ClearField(slotdefinition.FieldAutoApproveFor, field.TypeJSON)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -426,6 +485,42 @@ func (_u *SlotDefinitionUpdateOne) ClearSeasonFolder() *SlotDefinitionUpdateOne 
 	return _u
 }
 
+// SetRequestableBy sets the "requestable_by" field.
+func (_u *SlotDefinitionUpdateOne) SetRequestableBy(v []string) *SlotDefinitionUpdateOne {
+	_u.mutation.SetRequestableBy(v)
+	return _u
+}
+
+// AppendRequestableBy appends value to the "requestable_by" field.
+func (_u *SlotDefinitionUpdateOne) AppendRequestableBy(v []string) *SlotDefinitionUpdateOne {
+	_u.mutation.AppendRequestableBy(v)
+	return _u
+}
+
+// ClearRequestableBy clears the value of the "requestable_by" field.
+func (_u *SlotDefinitionUpdateOne) ClearRequestableBy() *SlotDefinitionUpdateOne {
+	_u.mutation.ClearRequestableBy()
+	return _u
+}
+
+// SetAutoApproveFor sets the "auto_approve_for" field.
+func (_u *SlotDefinitionUpdateOne) SetAutoApproveFor(v []string) *SlotDefinitionUpdateOne {
+	_u.mutation.SetAutoApproveFor(v)
+	return _u
+}
+
+// AppendAutoApproveFor appends value to the "auto_approve_for" field.
+func (_u *SlotDefinitionUpdateOne) AppendAutoApproveFor(v []string) *SlotDefinitionUpdateOne {
+	_u.mutation.AppendAutoApproveFor(v)
+	return _u
+}
+
+// ClearAutoApproveFor clears the value of the "auto_approve_for" field.
+func (_u *SlotDefinitionUpdateOne) ClearAutoApproveFor() *SlotDefinitionUpdateOne {
+	_u.mutation.ClearAutoApproveFor()
+	return _u
+}
+
 // Mutation returns the SlotDefinitionMutation object of the builder.
 func (_u *SlotDefinitionUpdateOne) Mutation() *SlotDefinitionMutation {
 	return _u.mutation
@@ -571,6 +666,28 @@ func (_u *SlotDefinitionUpdateOne) sqlSave(ctx context.Context) (_node *SlotDefi
 	}
 	if _u.mutation.SeasonFolderCleared() {
 		_spec.ClearField(slotdefinition.FieldSeasonFolder, field.TypeBool)
+	}
+	if value, ok := _u.mutation.RequestableBy(); ok {
+		_spec.SetField(slotdefinition.FieldRequestableBy, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRequestableBy(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, slotdefinition.FieldRequestableBy, value)
+		})
+	}
+	if _u.mutation.RequestableByCleared() {
+		_spec.ClearField(slotdefinition.FieldRequestableBy, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.AutoApproveFor(); ok {
+		_spec.SetField(slotdefinition.FieldAutoApproveFor, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAutoApproveFor(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, slotdefinition.FieldAutoApproveFor, value)
+		})
+	}
+	if _u.mutation.AutoApproveForCleared() {
+		_spec.ClearField(slotdefinition.FieldAutoApproveFor, field.TypeJSON)
 	}
 	_node = &SlotDefinition{config: _u.config}
 	_spec.Assign = _node.assignValues

@@ -599,6 +599,9 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
+	if job.Kind == (requestFulfilArgs{}).Kind() {
+		return app.getRequestJob(ctx, job)
+	}
 	var args workArgs
 	if job.Kind == (workArgs{}).Kind() && json.Unmarshal(job.EncodedArgs, &args) == nil {
 		switch args.Action {

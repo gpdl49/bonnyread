@@ -1,0 +1,216 @@
+import createClient from 'openapi-fetch';
+import { APIError, type Schema } from '$lib/api';
+import { can } from '$lib/security/permissions';
+import type { components as quotaComponents, paths as quotaPaths } from './quota-schema';
+import type { components as requestComponents, paths as requestPaths } from './requests-schema';
+
+// Types come from the staged contracts (api/openapi/p1-requests.yaml and
+// p1-request-quotas.yaml). Nothing here is reachable unless the server
+// advertises the operation in its live OpenAPI document; shipped builds do not.
+export type RequestSchema = requestComponents['schemas'];
+export type UserRequest = RequestSchema['UserRequest'];
+export type KindQuota = quotaComponents['schemas']['KindQuota'];
+export type RequestQuotas = quotaComponents['schemas']['RequestQuotas'];
+
+/** The requester-facing operations this slice uses, as the drafts define them. */
+const operations = {
+  createUserRequest: { path: '/api/v1/requests', method: 'post', status: '201' },
+  listUserRequests: { path: '/api/v1/requests', method: 'get', status: '200' },
+  getUserRequest: { path: '/api/v1/requests/{id}', method: 'get', status: '200' },
+  withdrawUserRequest: { path: '/api/v1/requests/{id}/withdraw', method: 'post', status: '200' },
+  getMyRequestQuota: { path: '/api/v1/users/me/quota', method: 'get', status: '200' }
+} as const;
+
+export type RequestOperation = keyof typeof operations;
+
+type Advertised = { paths?: Record<string, Record<string, { operationId?: string; responses?: Record<string, unknown> }> | undefined> };
+
+export type RequestSupport =
+  | { state: 'ready'; operations: ReadonlySet<RequestOperation> }
+  | { state: 'unauthenticated' }
+  | { state: 'unavailable' };
+
+/**
+ * Reads the server's live OpenAPI document, as TVEpisodeSearch does for grabs,
+ * and keeps the operations it advertises with the expected ID and success
+ * response. Any failure counts as unavailable, so the UI stays hidden.
+ */
+export async function discoverRequestSupport(base: string, signal?: AbortSignal): Promise<RequestSupport> {
+  try {
+    const response = await fetch(`${base}/api/v1/openapi.json`, { cache: 'no-store', credentials: 'same-origin', signal });
+    if (response.status === 401) return { state: 'unauthenticated' };
+    if (!response.ok) return { state: 'unavailable' };
+    const spec: Advertised = await response.json();
+    const found = new Set<RequestOperation>();
+    for (const [name, expected] of Object.entries(operations) as [RequestOperation, (typeof operations)[RequestOperation]][]) {
+      const operation = spec.paths?.[expected.path]?.[expected.method];
+      if (operation?.operationId === name && operation.responses?.[expected.status]) found.add(name);
+    }
+    return { state: 'ready', operations: found };
+  } catch {
+    return { state: 'unavailable' };
+  }
+}
+
+export type RequestAccess = {
+  /** Submit a TV request. Needs create, plus get so the new request's ETag can be refreshed. */
+  create: boolean;
+  /** List the principal's own requests. */
+  list: boolean;
+  /** Withdraw a pending or approved request with If-Match. */
+  withdraw: boolean;
+  /** Refresh one request's status with If-None-Match. */
+  refresh: boolean;
+  quota: boolean;
+};
+
+export const noRequestAccess: RequestAccess = { create: false, list: false, withdraw: false, refresh: false, quota: false };
+
+/** Each control needs both the advertised operation and the principal's grant; the server still decides. */
+export function requestAccess(support: RequestSupport | undefined, principal: Schema['Principal'] | undefined): RequestAccess {
+  if (support?.state !== 'ready' || !principal) return noRequestAccess;
+  const has = (operation: RequestOperation) => support.operations.has(operation);
+  const read = can(principal, 'request:read');
+  return {
+    create: has('createUserRequest') && can(principal, 'request:create'),
+    list: has('listUserRequests') && read,
+    refresh: has('getUserRequest') && read,
+    withdraw: has('withdrawUserRequest') && has('getUserRequest') && read && can(principal, 'request:update'),
+    quota: has('getMyRequestQuota')
+  };
+}
+
+/** Skip discovery for principals that could use none of the request operations. */
+export function mayRequest(principal: Schema['Principal'] | undefined) {
+  return can(principal, 'request:create') || can(principal, 'request:read');
+}
+
+export function createRequestAPI(base: string) {
+  return createClient<requestPaths & quotaPaths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
+}
+
+/** The built-in TV slot that the first implementation marks as the default for requests (DOM-041). */
+export const tvRequestSlotId = 'tv-hd';
+
+function newKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Keeps an Idempotency-Key for an action until it succeeds or the server
+ * rejects it for good, so a retry after a network error, a 5xx or
+ * idempotency_in_progress replays the same submission (API-041).
+ */
+export class IdempotencyKeys {
+  private readonly keys = new Map<string, { key: string; body: string }>();
+
+  async run<T>(action: string, body: unknown, task: (key: string) => Promise<T>): Promise<T> {
+    const fingerprint = JSON.stringify(body ?? null);
+    const prior = this.keys.get(action);
+    const key = prior && prior.body === fingerprint ? prior.key : newKey();
+    try {
+      const result = await task(key);
+      this.keys.delete(action);
+      return result;
+    } catch (cause) {
+      if (!(cause instanceof APIError) || cause.status >= 500 || cause.problem?.code === 'idempotency_in_progress') {
+        this.keys.set(action, { key, body: fingerprint });
+      } else {
+        this.keys.delete(action);
+      }
+      throw cause;
+    }
+  }
+}
+
+export function targetEntity(request: UserRequest) {
+  return 'entityId' in request.target ? request.target.entityId : undefined;
+}
+
+export function targetSeasons(request: UserRequest): readonly string[] {
+  return 'entityId' in request.target ? request.target.childEntityIds ?? [] : [];
+}
+
+export const activeStatuses: ReadonlySet<UserRequest['status']> = new Set(['pending', 'approved']);
+
+export const statusLabels: Record<UserRequest['status'], string> = {
+  pending: 'Pending approval',
+  approved: 'Approved',
+  declined: 'Declined',
+  withdrawn: 'Withdrawn'
+};
+
+export const statusTones: Record<UserRequest['status'], 'good' | 'warn' | undefined> = {
+  pending: 'warn',
+  approved: 'good',
+  declined: undefined,
+  withdrawn: undefined
+};
+
+type FulfilmentState = RequestSchema['RequestFulfilmentState'];
+type FulfilmentReason = RequestSchema['RequestFulfilmentReason'];
+
+export const fulfilmentLabels: Record<FulfilmentState, string> = {
+  fulfilled: 'Fulfilled',
+  waiting: 'Waiting to be fulfilled',
+  blocked: 'Fulfilment blocked',
+  stopped: 'Fulfilment stopped'
+};
+
+export const fulfilmentTones: Record<FulfilmentState, 'good' | 'warn'> = {
+  fulfilled: 'good',
+  waiting: 'warn',
+  blocked: 'warn',
+  stopped: 'warn'
+};
+
+export const fulfilmentReasons: Record<FulfilmentReason, string> = {
+  queued: 'Queued; not checked yet.',
+  metadata_incomplete: 'Waiting for complete series metadata.',
+  storage_unavailable: 'Waiting for the library folder to become available.',
+  temporary_error: 'A temporary error occurred; it will be checked again.',
+  catalog_removed: 'The series or season was removed from the catalog.',
+  unsupported_series: 'This series cannot be fulfilled automatically.',
+  monitoring_conflict: 'The series already has conflicting monitoring.',
+  placement_paused: 'Placement of this series is paused.',
+  placement_changed: 'The series moved out of the approved library folder.',
+  placement_invalid: 'The series placement is invalid.',
+  unsupported_request: 'This request cannot be fulfilled automatically.',
+  job_discarded: 'The fulfilment job was discarded. An approver can retry it.',
+  job_missing: 'The fulfilment job no longer exists. An approver can retry it.'
+};
+
+export function quotaSummary(quota: KindQuota) {
+  if (quota.limit === null) return `${quota.used} season${quota.used === 1 ? '' : 's'} requested in the last ${quota.days} days · no limit`;
+  return `${quota.remaining ?? 0} of ${quota.limit} season${quota.limit === 1 ? '' : 's'} left in a ${quota.days}-day window`;
+}
+
+/** Turns a staged contract problem into the requester's feedback. */
+export function requestProblem(cause: unknown, fallback: string): { message: string; overlap?: readonly string[] } {
+  if (!(cause instanceof APIError)) return { message: cause instanceof Error ? cause.message : fallback };
+  // Staged problem codes and fields are not in the live Problem schema.
+  type Extra = Partial<Pick<RequestSchema['QuotaExceeded'], 'limit' | 'used' | 'remaining' | 'resetsAt'>> &
+    Partial<Pick<RequestSchema['RequestOverlap'], 'requestIds'>>;
+  const problem = cause.problem as (Omit<Schema['Problem'], 'code'> & { code?: string } & Extra) | undefined;
+  switch (problem?.code) {
+    case 'quota_exceeded': {
+      const resets = problem.resetsAt ? ` More become available ${new Date(problem.resetsAt).toLocaleString()}.` :
+        ' Waiting will not make this request fit.';
+      return { message: `This request exceeds your TV quota: ${problem.used ?? 0} of ${problem.limit ?? 0} seasons used, ${problem.remaining ?? 0} left.${resets}` };
+    }
+    case 'request_overlap':
+      return {
+        message: 'You already have a pending or approved request for some of these seasons.',
+        overlap: problem.requestIds ?? []
+      };
+    case 'slot_not_requestable':
+      return { message: 'Your role cannot request TV series on this server.' };
+    case 'precondition_failed':
+      return { message: 'This request changed since it was loaded. Review its current status and try again.' };
+    case 'idempotency_in_progress':
+      return { message: 'The previous attempt is still being processed. Try again in a moment.' };
+  }
+  if (cause.status === 403) return { message: 'You do not have permission to do that.' };
+  if (cause.status === 404) return { message: 'The request or series is no longer available to you.' };
+  return { message: cause.message || fallback };
+}

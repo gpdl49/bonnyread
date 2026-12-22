@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
@@ -53,6 +54,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
@@ -75,6 +77,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 )
 
@@ -602,6 +605,18 @@ func init() {
 	extrafileDescHearingImpaired := extrafileFields[6].Descriptor()
 	// extrafile.DefaultHearingImpaired holds the default value on creation for the hearing_impaired field.
 	extrafile.DefaultHearingImpaired = extrafileDescHearingImpaired.Default.(bool)
+	followFields := schema.Follow{}.Fields()
+	_ = followFields
+	// followDescCreatedAt is the schema descriptor for created_at field.
+	followDescCreatedAt := followFields[0].Descriptor()
+	// follow.DefaultCreatedAt holds the default value on creation for the created_at field.
+	follow.DefaultCreatedAt = followDescCreatedAt.Default.(func() time.Time)
+	// followDescUpdatedAt is the schema descriptor for updated_at field.
+	followDescUpdatedAt := followFields[1].Descriptor()
+	// follow.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	follow.DefaultUpdatedAt = followDescUpdatedAt.Default.(func() time.Time)
+	// follow.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	follow.UpdateDefaultUpdatedAt = followDescUpdatedAt.UpdateDefault.(func() time.Time)
 	grabdecisionFields := schema.GrabDecision{}.Fields()
 	_ = grabdecisionFields
 	// grabdecisionDescMovieID is the schema descriptor for movie_id field.
@@ -1392,6 +1407,24 @@ func init() {
 	releasedecisionDescCreatedAt := releasedecisionFields[18].Descriptor()
 	// releasedecision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releasedecision.DefaultCreatedAt = releasedecisionDescCreatedAt.Default.(func() time.Time)
+	requestquotaFields := schema.RequestQuota{}.Fields()
+	_ = requestquotaFields
+	// requestquotaDescDefaultSubject is the schema descriptor for default_subject field.
+	requestquotaDescDefaultSubject := requestquotaFields[1].Descriptor()
+	// requestquota.DefaultSubjectValidator is a validator for the "default_subject" field. It is called by the builders before save.
+	requestquota.DefaultSubjectValidator = requestquotaDescDefaultSubject.Validators[0].(func(string) error)
+	// requestquotaDescUserID is the schema descriptor for user_id field.
+	requestquotaDescUserID := requestquotaFields[2].Descriptor()
+	// requestquota.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	requestquota.UserIDValidator = requestquotaDescUserID.Validators[0].(func(string) error)
+	// requestquotaDescDays is the schema descriptor for days field.
+	requestquotaDescDays := requestquotaFields[3].Descriptor()
+	// requestquota.DaysValidator is a validator for the "days" field. It is called by the builders before save.
+	requestquota.DaysValidator = requestquotaDescDays.Validators[0].(func(int) error)
+	// requestquotaDescUnitLimit is the schema descriptor for unit_limit field.
+	requestquotaDescUnitLimit := requestquotaFields[4].Descriptor()
+	// requestquota.UnitLimitValidator is a validator for the "unit_limit" field. It is called by the builders before save.
+	requestquota.UnitLimitValidator = requestquotaDescUnitLimit.Validators[0].(func(int64) error)
 	roleassignmentFields := schema.RoleAssignment{}.Fields()
 	_ = roleassignmentFields
 	// roleassignmentDescUserID is the schema descriptor for user_id field.
@@ -1966,6 +1999,26 @@ func init() {
 	userDescID := userFields[0].Descriptor()
 	// user.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	user.IDValidator = userDescID.Validators[0].(func(string) error)
+	userrequestFields := schema.UserRequest{}.Fields()
+	_ = userrequestFields
+	// userrequestDescCreatedAt is the schema descriptor for created_at field.
+	userrequestDescCreatedAt := userrequestFields[0].Descriptor()
+	// userrequest.DefaultCreatedAt holds the default value on creation for the created_at field.
+	userrequest.DefaultCreatedAt = userrequestDescCreatedAt.Default.(func() time.Time)
+	// userrequestDescUpdatedAt is the schema descriptor for updated_at field.
+	userrequestDescUpdatedAt := userrequestFields[1].Descriptor()
+	// userrequest.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	userrequest.DefaultUpdatedAt = userrequestDescUpdatedAt.Default.(func() time.Time)
+	// userrequest.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	userrequest.UpdateDefaultUpdatedAt = userrequestDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// userrequestDescQuotaUnits is the schema descriptor for quota_units field.
+	userrequestDescQuotaUnits := userrequestFields[8].Descriptor()
+	// userrequest.QuotaUnitsValidator is a validator for the "quota_units" field. It is called by the builders before save.
+	userrequest.QuotaUnitsValidator = userrequestDescQuotaUnits.Validators[0].(func(int64) error)
+	// userrequestDescIgnoreQuota is the schema descriptor for ignore_quota field.
+	userrequestDescIgnoreQuota := userrequestFields[9].Descriptor()
+	// userrequest.DefaultIgnoreQuota holds the default value on creation for the ignore_quota field.
+	userrequest.DefaultIgnoreQuota = userrequestDescIgnoreQuota.Default.(bool)
 	watchernodeFields := schema.WatcherNode{}.Fields()
 	_ = watchernodeFields
 	// watchernodeDescID is the schema descriptor for id field.

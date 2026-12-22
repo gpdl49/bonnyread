@@ -6,6 +6,8 @@
   import DownloadClient from '$lib/downloads/DownloadClient.svelte';
   import MetadataCredentials from '$lib/metadata/MetadataCredentials.svelte';
   import TVSeriesPanel from '$lib/metadata/TVSeriesPanel.svelte';
+  import RequestsPage from '$lib/requests/RequestsPage.svelte';
+  import { discoverRequestSupport, mayRequest, requestAccess, type RequestSupport } from '$lib/requests/requests';
   import TorrentState from '$lib/downloads/TorrentState.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
@@ -45,7 +47,17 @@
   });
   let hash = $state('');
   const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' :
-    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : 'dashboard');
+    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : hash === '#requests' ? 'requests' : 'dashboard');
+  // The staged request operations are linked only when the server advertises them.
+  let requestSupport = $state<RequestSupport>();
+  let requestProbe = '';
+  const requestsLinked = $derived(requestAccess(requestSupport, security.principal).list);
+  $effect(() => {
+    const id = security.principal?.user.id;
+    if (!id || !mayRequest(security.principal) || requestProbe === id) return;
+    requestProbe = id;
+    void discoverRequestSupport(base).then((support) => { requestSupport = support; });
+  });
   let heading = $state<HTMLHeadingElement>();
   let username = $state('');
   let password = $state('');
@@ -118,7 +130,7 @@
 </script>
 
 <svelte:head>
-  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : 'Movie operations'}</title>
+  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : view === 'requests' ? 'My requests' : 'Movie operations'}</title>
   <meta name="description" content="Bonnyread movie and TV library dashboard" />
 </svelte:head>
 
@@ -137,6 +149,9 @@
         <a href="#movie">Movie</a>
         {#if view === 'tv' || canAccessTV(security.principal, 'library:read')}
           <a href="#tv" aria-current={view === 'tv' ? 'page' : undefined}>TV</a>
+        {/if}
+        {#if view === 'requests' || requestsLinked}
+          <a href="#requests" aria-current={view === 'requests' ? 'page' : undefined}>Requests</a>
         {/if}
         <a href="#releases">Releases</a>
         <a href="#activity">Activity</a>
@@ -178,6 +193,9 @@
           {:else if view === 'tv'}
             <h1 bind:this={heading} tabindex="-1">TV library</h1>
             <p>Series, seasons, and episodes</p>
+          {:else if view === 'requests'}
+            <h1 bind:this={heading} tabindex="-1">My requests</h1>
+            <p>TV series and seasons you have requested</p>
           {:else}
             <h1 bind:this={heading} tabindex="-1">Movie operations</h1>
             <p>Movie acquisition and library adoption</p>
@@ -189,7 +207,7 @@
             {dashboard.streamState === 'live' ? 'Live updates' :
               dashboard.streamState === 'polling' ? 'Polling' : 'Connecting'}
           </span>
-          {#if view !== 'tv'}
+          {#if view !== 'tv' && view !== 'requests'}
             <button class="button secondary" disabled={dashboard.refreshing} onclick={() => {
               void dashboard.refresh();
               if (view === 'naming') void dashboard.naming.refresh();
@@ -222,6 +240,9 @@
           loadPrincipal={() => security.load(false)} />
       {:else if view === 'tv'}
         <TVSeriesPanel principal={security.principal} unauthenticated={() => void dashboard.refresh()}
+          loadPrincipal={() => security.load(false)} />
+      {:else if view === 'requests'}
+        <RequestsPage principal={security.principal} unauthenticated={() => void dashboard.refresh()}
           loadPrincipal={() => security.load(false)} />
       {:else}
       <HealthPanel panel={dashboard.health} />
