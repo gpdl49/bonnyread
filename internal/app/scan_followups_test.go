@@ -188,7 +188,7 @@ func TestScanMovesAdoptedSlotPathWithItsFile(t *testing.T) {
 
 type fakeProber struct {
 	mu    sync.Mutex
-	info  libraryscan.MediaInfo
+	info  *libraryscan.MediaInfo
 	paths []string
 }
 
@@ -196,10 +196,10 @@ func (p *fakeProber) Probe(_ context.Context, path string) (libraryscan.MediaInf
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.paths = append(p.paths, path)
-	if p.info == (libraryscan.MediaInfo{}) {
-		return p.info, errors.New("probe failed")
+	if p.info == nil {
+		return libraryscan.MediaInfo{}, errors.New("probe failed")
 	}
-	return p.info, nil
+	return *p.info, nil
 }
 
 // Item 3: a changed file is examined again. The probe decides the
@@ -258,7 +258,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	}
 
 	// The file is replaced by a 720p encode under the same name.
-	prober.info = libraryscan.MediaInfo{Width: 1280, Height: 720, Codec: "h264"}
+	prober.info = &libraryscan.MediaInfo{Width: 1280, Height: 720, Codec: "h264"}
 	writeTree(t, f.root.Path, map[string]string{rel: "a smaller 720p encode"})
 	if counts := f.scan(libraryscan.ModeFull); counts.Changed != 1 {
 		t.Fatalf("counts = %+v", counts)

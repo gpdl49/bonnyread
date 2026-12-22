@@ -10,11 +10,18 @@ import (
 	"time"
 )
 
-// MediaInfo is what a prober reports about a video file's first video
-// stream (IMP-014, reduced to what quality derivation uses).
+// MediaInfo describes the first video stream and all embedded subtitle streams.
 type MediaInfo struct {
-	Width, Height int
-	Codec         string
+	Width, Height   int
+	Codec           string
+	SubtitleStreams []SubtitleStream
+}
+
+// SubtitleStream uses the container-wide stream index and ffprobe codec name.
+type SubtitleStream struct {
+	Index                            int
+	Language, Codec                  string
+	Forced, Default, HearingImpaired bool
 }
 
 // Prober reads media information from a file. path is absolute.
@@ -65,26 +72,67 @@ func (p FFprobe) Probe(ctx context.Context, path string) (MediaInfo, error) {
 	defer cancel()
 	// The file: protocol keeps ffprobe from reading a name as another
 	// protocol or a concat list.
-	cmd := exec.CommandContext(ctx, p.Executable, "-v", "error", "-select_streams", "v:0",
-		"-show_entries", "stream=width,height,codec_name", "-of", "json", "file:"+path)
+	cmd := exec.CommandContext(ctx, p.Executable, "-v", "error", "-show_entries",
+		"stream=index,codec_type,width,height,codec_name:stream_tags=language:stream_disposition=forced,default,hearing_impaired", "-of", "json", "file:"+path)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {
 		return MediaInfo{}, err
 	}
+	return decodeProbe(out.Bytes())
+}
+
+func decodeProbe(data []byte) (MediaInfo, error) {
 	var parsed struct {
 		Streams []struct {
+			Index *int   `json:"index"`
+			Type  string `json:"codec_type"`
+			Tags  struct {
+				Language string `json:"language"`
+			} `json:"tags"`
+			Disposition struct {
+				Forced          int `json:"forced"`
+				Default         int `json:"default"`
+				HearingImpaired int `json:"hearing_impaired"`
+			} `json:"disposition"`
 			Width     int    `json:"width"`
 			Height    int    `json:"height"`
 			CodecName string `json:"codec_name"`
 		} `json:"streams"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &parsed); err != nil {
+	if err := json.Unmarshal(data, &parsed); err != nil {
 		return MediaInfo{}, err
 	}
-	if len(parsed.Streams) == 0 {
+	var info MediaInfo
+	var foundVideo bool
+	for _, stream := range parsed.Streams {
+		// Older v:0 output contains a single video with no codec_type.
+		if stream.Type == "" && len(parsed.Streams) == 1 && (stream.Width > 0 || stream.Height > 0) {
+			stream.Type = "video"
+		}
+		switch stream.Type {
+		case "video":
+			if !foundVideo {
+				info.Width, info.Height, info.Codec = stream.Width, stream.Height, stream.CodecName
+				foundVideo = true
+			}
+		case "subtitle":
+			if stream.Index == nil || *stream.Index < 0 {
+				return MediaInfo{}, errors.New("invalid subtitle stream index")
+			}
+			lang := stream.Tags.Language
+			if lang == "" {
+				lang = "und"
+			}
+			info.SubtitleStreams = append(info.SubtitleStreams, SubtitleStream{
+				Index: *stream.Index, Language: lang, Codec: stream.CodecName,
+				Forced: stream.Disposition.Forced != 0, Default: stream.Disposition.Default != 0,
+				HearingImpaired: stream.Disposition.HearingImpaired != 0,
+			})
+		}
+	}
+	if !foundVideo {
 		return MediaInfo{}, errors.New("no video stream")
 	}
-	stream := parsed.Streams[0]
-	return MediaInfo{Width: stream.Width, Height: stream.Height, Codec: stream.CodecName}, nil
+	return info, nil
 }
