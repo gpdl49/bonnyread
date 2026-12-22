@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -63,6 +64,10 @@ func (tx *Tx) EnsureTVFollow(ctx context.Context, entityID int64, slotID string,
 	if !ent.IsNotFound(err) {
 		return nil, false, err
 	}
-	row, err = tx.Catalog.Follow.Create().SetEntityID(entityID).SetSlotDefinitionID(slotID).SetAdmission(policy.Admission).SetMonitor(policy.Monitor).SetSearchOnAdd(policy.SearchOnAdd).Save(ctx)
+	// Ent returns the supplied timestamps on insert. Use the precision both engines persist.
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	row, err = tx.Catalog.Follow.Create().SetCreatedAt(now).SetUpdatedAt(now).
+		SetEntityID(entityID).SetSlotDefinitionID(slotID).SetAdmission(policy.Admission).
+		SetMonitor(policy.Monitor).SetSearchOnAdd(policy.SearchOnAdd).Save(ctx)
 	return row, err == nil, err
 }

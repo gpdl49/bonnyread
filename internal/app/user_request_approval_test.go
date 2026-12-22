@@ -23,8 +23,9 @@ func TestStagedRequestApproval(t *testing.T) {
 		}
 		// Existing episode requests predate the season-unit quota check at creation.
 		newRequest := func(actor string) *ent.UserRequest {
-			return c.UserRequest.Create().SetRequestedBy(actor).SetItemID(f.info.ID).
+			row := c.UserRequest.Create().SetRequestedBy(actor).SetItemID(f.info.ID).
 				SetSlotID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
+			return c.UserRequest.GetX(ctx, row.ID)
 		}
 		a, b := newRequest("alice"), newRequest("bob")
 		moderator := draftRequestPrincipal(&ent.RoleAssignment{Role: "manager"})

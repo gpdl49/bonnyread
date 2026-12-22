@@ -25,7 +25,7 @@ func TestStagedRequestDenials(t *testing.T) {
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)
 		pending := c.UserRequest.Create().SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetSlotID(tvMonitoringSlotID).
 			SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
-		id, tag := strconv.FormatInt(pending.ID, 10), requestTag(pending)
+		id, tag := strconv.FormatInt(pending.ID, 10), requestTag(c.UserRequest.GetX(ctx, pending.ID))
 
 		as := func(role roleassignment.Role, limit ...string) httpapi.Principal {
 			p := draftRequestPrincipal(&ent.RoleAssignment{Role: role})
