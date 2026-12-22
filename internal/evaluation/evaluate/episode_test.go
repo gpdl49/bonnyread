@@ -99,3 +99,46 @@ func TestEvaluateSingleEpisodeScoring(t *testing.T) {
 		t.Fatalf("expected a scored and ranked episode, got %+v", d)
 	}
 }
+
+func TestEvaluateDailyEpisodeIdentity(t *testing.T) {
+	c := fixtureProfile(t)
+	// The episode aired at 23:30 New York time on 2026-12-20, which is
+	// 2026-12-21 04:30 UTC. Only the local air date identifies it.
+	for _, test := range []struct {
+		name, title string
+		aliases     []string
+		want        bool
+	}{
+		{name: "local air date", title: "Evening.Ledger.2026.12.20.1080p.WEB-DL", want: true},
+		{name: "approved alias", title: "the_evening_ledger.2026.12.20.1080p.WEB-DL", aliases: []string{"The Evening Ledger"}, want: true},
+		{name: "UTC air date", title: "Evening.Ledger.2026.12.21.1080p.WEB-DL"},
+		{name: "wrong series", title: "Evening.Ledger.Weekend.2026.12.20.1080p.WEB-DL"},
+		{name: "unapproved alias", title: "the_evening_ledger.2026.12.20.1080p.WEB-DL"},
+		{name: "season and episode name", title: "Evening.Ledger.S2026E140.1080p.WEB-DL"},
+		{name: "part", title: "Evening.Ledger.2026.12.20.Part.1.1080p.WEB-DL"},
+		{name: "two dates", title: "Evening.Ledger.2026.12.20.2026.12.21.1080p.WEB-DL"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tg := Target{Episode: &EpisodeTarget{
+				SeriesTitle: "Evening Ledger", Aliases: test.aliases, Season: 2026, Episode: 140, Daily: true, AirDate: "2026-12-20",
+			}}
+			d := evaluate(t, c, release("r", test.title), tg, Options{})
+			if test.want {
+				if !d.Matched || d.Verdict != Accept || d.Quality.Quality == quality.Unknown {
+					t.Fatalf("expected a matched fill, got %+v", d)
+				}
+				return
+			}
+			if d.Matched || d.Verdict != Reject || len(d.Findings) != 1 || d.Findings[0].Code != SearchMismatch ||
+				d.Findings[0].Params["airDate"] != "2026-12-20" {
+				t.Fatalf("expected a match-stage rejection, got %+v", d)
+			}
+		})
+	}
+	// Without an air date the daily target matches nothing, not the numbers.
+	d := evaluate(t, c, release("r", "Evening.Ledger.S2026E140.1080p.WEB-DL"),
+		Target{Episode: &EpisodeTarget{SeriesTitle: "Evening Ledger", Season: 2026, Episode: 140, Daily: true}}, Options{})
+	if d.Matched {
+		t.Fatalf("a daily target without an air date matched %+v", d)
+	}
+}

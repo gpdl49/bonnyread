@@ -146,10 +146,15 @@ func (app *App) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot 
 	if err != nil {
 		return err
 	}
-	info := slot.Edges.Item.Edges.EpisodeInfo
-	eval, err := loadTVSearchEvaluation(ctx, catalog, slot, acquisition.TVEpisode{
-		Title: series.Edges.Entity.Title, Season: info.SeasonNumber, Episode: info.EpisodeNumber,
-	})
+	// Revalidate the exact current identity: a refresh may have changed the
+	// numbers or the air date since the search, or added an episode that now
+	// shares the air date.
+	if err := checkTVDailyIdentity(ctx, catalog, slot); errors.Is(err, errTVDailyAmbiguous) {
+		return tvDailyAmbiguousProblem()
+	} else if err != nil {
+		return err
+	}
+	eval, err := loadTVSearchEvaluation(ctx, catalog, slot, tvEpisodeCriteria(slot, series.Edges.Entity.Title, 0))
 	if err != nil {
 		return err
 	}

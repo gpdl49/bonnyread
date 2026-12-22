@@ -16,6 +16,7 @@ import (
 func TestTVEpisodeQueries(t *testing.T) {
 	const title = "Harbor Signal"
 	standard := TVEpisode{Title: "  " + title + "  ", TVDBID: 12345, Season: 1, Episode: 2}
+	daily := TVEpisode{Title: "Evening Ledger", TVDBID: 777, Season: 2026, Episode: 140, Daily: true, AirDate: "2026-12-20"}
 	for _, test := range []struct {
 		name      string
 		episode   TVEpisode
@@ -41,6 +42,15 @@ func TestTVEpisodeQueries(t *testing.T) {
 		{name: "no special search", episode: TVEpisode{Title: title, TVDBID: 12345, Season: 0, Episode: 2}, modes: map[string][]string{"search": {"q"}}},
 		{name: "no pack search", episode: TVEpisode{Title: title, TVDBID: 12345, Season: 1}, modes: map[string][]string{"search": {"q"}}},
 		{name: "no title", episode: TVEpisode{Title: " ", TVDBID: 12345, Season: 1, Episode: 2}, modes: map[string][]string{"search": {"q"}}},
+		// The daily episode aired 2026-12-20 23:30 in New York (2026-12-21 UTC).
+		{name: "daily ID and local date title", episode: daily, modes: map[string][]string{"tv": {"q", "tvdbid", "season", "ep"}, "search": {"q"}},
+			want: []string{"cat=5000%2C5040&ep=12%2F20&season=2026&t=tvsearch&tvdbid=777", "cat=5000%2C5040&q=Evening+Ledger+2026.12.20&t=tvsearch"}},
+		{name: "daily generic title", episode: daily, modes: map[string][]string{"tv": {"tvdbid", "season"}, "search": {"q"}},
+			want: []string{"cat=5000%2C5040&q=Evening+Ledger+2026.12.20&t=search"}},
+		{name: "daily ignores numbers", episode: TVEpisode{Title: "Evening Ledger", TVDBID: 777, Season: 2026, Episode: 140, Daily: true},
+			modes: map[string][]string{"tv": {"q", "tvdbid", "season", "ep"}, "search": {"q"}}},
+		{name: "daily invalid date", episode: TVEpisode{Title: "Evening Ledger", Daily: true, AirDate: "2026-12-21T04:30:00Z"},
+			modes: map[string][]string{"search": {"q"}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			queries := TVEpisodeQueries(test.episode, Caps{Modes: test.modes}, test.overrides, []int{5000, 5040})

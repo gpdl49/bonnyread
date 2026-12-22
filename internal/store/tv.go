@@ -39,6 +39,8 @@ type TVSeriesInput struct {
 	Year                *int
 	OriginalLanguage    string
 	SuggestedSeriesType seriesinfo.SuggestedSeriesType
+	// SuggestedSeriesTypeOrigin marks a seeded suggestion (MET-031).
+	SuggestedSeriesTypeOrigin *seriesinfo.SuggestedSeriesTypeOrigin
 }
 
 func (store *Store) CreateTVSeries(ctx context.Context, input TVSeriesInput) (*ent.Entity, error) {
@@ -76,6 +78,7 @@ func createTVSeries(ctx context.Context, tx *Tx, input TVSeriesInput) (*ent.Enti
 	if input.SuggestedSeriesType != "" {
 		info.SetSuggestedSeriesType(input.SuggestedSeriesType)
 	}
+	info.SetNillableSuggestedSeriesTypeOrigin(input.SuggestedSeriesTypeOrigin)
 	return series, info.Exec(ctx)
 }
 
@@ -216,7 +219,9 @@ func tvdbIdentity(namespace string, tvdbID int64) predicate.ExternalID {
 }
 
 type TVTitleInput struct {
-	SeriesID          int64
+	SeriesID int64
+	// SeriesType is the user's explicit choice. Without one the Title is
+	// standard, even when the catalog suggests daily or anime (MET-021).
 	SeriesType        *title.SeriesType
 	UseSceneNumbering *bool
 	IncludeSpecials   bool
@@ -225,17 +230,13 @@ type TVTitleInput struct {
 func (store *Store) CreateTVTitle(ctx context.Context, input TVTitleInput) (*ent.Title, error) {
 	var libraryTitle *ent.Title
 	err := store.Transact(ctx, func(tx *Tx) error {
-		info, err := tx.Catalog.SeriesInfo.Query().Where(seriesinfo.IDEQ(input.SeriesID),
-			seriesinfo.HasEntityWith(entity.KindEQ(entity.KindSeries))).Only(ctx)
-		if err != nil {
+		if _, err := tx.Catalog.SeriesInfo.Query().Where(seriesinfo.IDEQ(input.SeriesID),
+			seriesinfo.HasEntityWith(entity.KindEQ(entity.KindSeries))).OnlyID(ctx); err != nil {
 			return err
 		}
-		seriesType := title.SeriesType(info.SuggestedSeriesType)
-		if input.SeriesType != nil {
-			seriesType = *input.SeriesType
-		}
+		var err error
 		libraryTitle, err = tx.Catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
-			SetEntityID(input.SeriesID).SetSeriesType(seriesType).SetNillableUseSceneNumbering(input.UseSceneNumbering).
+			SetEntityID(input.SeriesID).SetSeriesType(newTVTitleSeriesType(input.SeriesType)).SetNillableUseSceneNumbering(input.UseSceneNumbering).
 			SetIncludeSpecials(input.IncludeSpecials).Save(ctx)
 		return err
 	})

@@ -84,14 +84,30 @@ func eligibleTVSearch(slot *ent.ItemSlot, now time.Time) bool {
 	row := slot.Edges.Item
 	info := row.Edges.EpisodeInfo
 	placement := slot.Edges.TitleSlot
-	return valueOf(placement.Edges.Title.SeriesType) == title.SeriesTypeStandard && info.SeasonNumber > 0 && info.EpisodeNumber > 0 &&
+	numbering := false
+	switch valueOf(placement.Edges.Title.SeriesType) {
+	case title.SeriesTypeStandard:
+		numbering = true
+	case title.SeriesTypeDaily:
+		_, numbering = tvDailyAirDate(info)
+	}
+	return numbering && info.SeasonNumber > 0 && info.EpisodeNumber > 0 &&
 		!valueOf(placement.Edges.Title.UseSceneNumbering) && !info.UnverifiedScene &&
 		row.CatalogState == item.CatalogStateComplete && tvEpisodeBody(now, row, info, slot).Wanted
 }
 
+func tvDailyAmbiguousProblem() error {
+	return problem(http.StatusConflict, "conflict", "Another episode of this daily series has the same air date.")
+}
+
 func (app *App) createTVEpisodeSearch(ctx context.Context, tx *store.Tx, slot *ent.ItemSlot) (httpapi.Reply, error) {
 	if !eligibleTVSearch(slot, app.clock()) {
-		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "Search requires a wanted, aired standard TV episode with verified numbering.")
+		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "Search requires a wanted, aired standard or daily TV episode with verified numbering.")
+	}
+	if err := checkTVDailyIdentity(ctx, tx.Catalog, slot); errors.Is(err, errTVDailyAmbiguous) {
+		return httpapi.Reply{}, tvDailyAmbiguousProblem()
+	} else if err != nil {
+		return httpapi.Reply{}, err
 	}
 	search, err := tx.QueueTVSearch(ctx, slot.ID)
 	if err != nil {
@@ -188,8 +204,12 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 	if err != nil || tvdbID <= 0 {
 		return work.failTVSearch(ctx, search.ID, nil)
 	}
-	info := slot.Edges.Item.Edges.EpisodeInfo
-	criteria := acquisition.TVEpisode{Title: series.Edges.Entity.Title, TVDBID: tvdbID, Season: info.SeasonNumber, Episode: info.EpisodeNumber}
+	if err := checkTVDailyIdentity(ctx, catalog, slot); errors.Is(err, errTVDailyAmbiguous) {
+		return work.failTVSearch(ctx, search.ID, nil)
+	} else if err != nil {
+		return err
+	}
+	criteria := tvEpisodeCriteria(slot, series.Edges.Entity.Title, tvdbID)
 	eval, err := loadTVSearchEvaluation(ctx, catalog, slot, criteria)
 	if err != nil {
 		return err
@@ -328,7 +348,8 @@ func loadTVSearchEvaluation(ctx context.Context, catalog *ent.Client, slot *ent.
 		return nil, err
 	}
 	target := evaluate.Target{
-		Episode:   &evaluate.EpisodeTarget{SeriesTitle: episode.Title, Season: episode.Season, Episode: episode.Episode},
+		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, Season: episode.Season, Episode: episode.Episode,
+			Daily: episode.Daily, AirDate: episode.AirDate},
 		Monitored: slot.Monitored, RuntimeMinutes: valueOf(slot.Edges.Item.RuntimeMin),
 	}
 	target.SizeDefinitions, err = movieSizeDefinitions(ctx, catalog) // Both slots use the video quality family.

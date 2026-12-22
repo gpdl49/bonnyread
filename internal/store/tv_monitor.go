@@ -98,11 +98,12 @@ func (tx *Tx) monitoringTVTitleSlot(ctx context.Context, input TVMonitoringInput
 
 	libraryTitle, err := catalog.Title.Query().Where(title.EntityIDEQ(input.SeriesID), title.MediaKindEQ(title.MediaKindTv)).Only(ctx)
 	if ent.IsNotFound(err) {
-		var info *ent.SeriesInfo
-		info, err = catalog.SeriesInfo.Query().Where(seriesinfo.IDEQ(input.SeriesID)).Only(ctx)
+		// Monitoring is not a series type choice, so the Title is standard
+		// whatever the catalog suggests (MET-021).
+		_, err = catalog.SeriesInfo.Query().Where(seriesinfo.IDEQ(input.SeriesID)).OnlyID(ctx)
 		if err == nil {
 			libraryTitle, err = catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
-				SetEntityID(input.SeriesID).SetSeriesType(title.SeriesType(info.SuggestedSeriesType)).Save(ctx)
+				SetEntityID(input.SeriesID).SetSeriesType(newTVTitleSeriesType(nil)).Save(ctx)
 		}
 	}
 	if err != nil {

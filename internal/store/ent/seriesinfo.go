@@ -26,6 +26,8 @@ type SeriesInfo struct {
 	OriginalLanguage string `json:"original_language,omitempty"`
 	// SuggestedSeriesType holds the value of the "suggested_series_type" field.
 	SuggestedSeriesType seriesinfo.SuggestedSeriesType `json:"suggested_series_type,omitempty"`
+	// SuggestedSeriesTypeOrigin holds the value of the "suggested_series_type_origin" field.
+	SuggestedSeriesTypeOrigin *seriesinfo.SuggestedSeriesTypeOrigin `json:"suggested_series_type_origin,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the SeriesInfoQuery when eager-loading is set.
 	Edges        SeriesInfoEdges `json:"edges"`
@@ -59,7 +61,7 @@ func (*SeriesInfo) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case seriesinfo.FieldID:
 			values[i] = new(sql.NullInt64)
-		case seriesinfo.FieldOriginalLanguage, seriesinfo.FieldSuggestedSeriesType:
+		case seriesinfo.FieldOriginalLanguage, seriesinfo.FieldSuggestedSeriesType, seriesinfo.FieldSuggestedSeriesTypeOrigin:
 			values[i] = new(sql.NullString)
 		case seriesinfo.FieldCreatedAt, seriesinfo.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -107,6 +109,13 @@ func (_m *SeriesInfo) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field suggested_series_type", values[i])
 			} else if value.Valid {
 				_m.SuggestedSeriesType = seriesinfo.SuggestedSeriesType(value.String)
+			}
+		case seriesinfo.FieldSuggestedSeriesTypeOrigin:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field suggested_series_type_origin", values[i])
+			} else if value.Valid {
+				_m.SuggestedSeriesTypeOrigin = new(seriesinfo.SuggestedSeriesTypeOrigin)
+				*_m.SuggestedSeriesTypeOrigin = seriesinfo.SuggestedSeriesTypeOrigin(value.String)
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -160,6 +169,11 @@ func (_m *SeriesInfo) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("suggested_series_type=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SuggestedSeriesType))
+	builder.WriteString(", ")
+	if v := _m.SuggestedSeriesTypeOrigin; v != nil {
+		builder.WriteString("suggested_series_type_origin=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

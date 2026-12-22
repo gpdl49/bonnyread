@@ -245,6 +245,36 @@ func SuggestedSeriesTypeNotIn(vs ...SuggestedSeriesType) predicate.SeriesInfo {
 	return predicate.SeriesInfo(sql.FieldNotIn(FieldSuggestedSeriesType, vs...))
 }
 
+// SuggestedSeriesTypeOriginEQ applies the EQ predicate on the "suggested_series_type_origin" field.
+func SuggestedSeriesTypeOriginEQ(v SuggestedSeriesTypeOrigin) predicate.SeriesInfo {
+	return predicate.SeriesInfo(sql.FieldEQ(FieldSuggestedSeriesTypeOrigin, v))
+}
+
+// SuggestedSeriesTypeOriginNEQ applies the NEQ predicate on the "suggested_series_type_origin" field.
+func SuggestedSeriesTypeOriginNEQ(v SuggestedSeriesTypeOrigin) predicate.SeriesInfo {
+	return predicate.SeriesInfo(sql.FieldNEQ(FieldSuggestedSeriesTypeOrigin, v))
+}
+
+// SuggestedSeriesTypeOriginIn applies the In predicate on the "suggested_series_type_origin" field.
+func SuggestedSeriesTypeOriginIn(vs ...SuggestedSeriesTypeOrigin) predicate.SeriesInfo {
+	return predicate.SeriesInfo(sql.FieldIn(FieldSuggestedSeriesTypeOrigin, vs...))
+}
+
+// SuggestedSeriesTypeOriginNotIn applies the NotIn predicate on the "suggested_series_type_origin" field.
+func SuggestedSeriesTypeOriginNotIn(vs ...SuggestedSeriesTypeOrigin) predicate.SeriesInfo {
+	return predicate.SeriesInfo(sql.FieldNotIn(FieldSuggestedSeriesTypeOrigin, vs...))
+}
+
+// SuggestedSeriesTypeOriginIsNil applies the IsNil predicate on the "suggested_series_type_origin" field.
+func SuggestedSeriesTypeOriginIsNil() predicate.SeriesInfo {
+	return predicate.SeriesInfo(sql.FieldIsNull(FieldSuggestedSeriesTypeOrigin))
+}
+
+// SuggestedSeriesTypeOriginNotNil applies the NotNil predicate on the "suggested_series_type_origin" field.
+func SuggestedSeriesTypeOriginNotNil() predicate.SeriesInfo {
+	return predicate.SeriesInfo(sql.FieldNotNull(FieldSuggestedSeriesTypeOrigin))
+}
+
 // HasEntity applies the HasEdge predicate on the "entity" edge.
 func HasEntity() predicate.SeriesInfo {
 	return predicate.SeriesInfo(func(s *sql.Selector) {

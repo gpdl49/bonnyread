@@ -47858,19 +47858,20 @@ func (m *SearchMutation) ResetEdge(name string) error {
 // SeriesInfoMutation represents an operation that mutates the SeriesInfo nodes in the graph.
 type SeriesInfoMutation struct {
 	config
-	op                    Op
-	typ                   string
-	id                    *int64
-	created_at            *time.Time
-	updated_at            *time.Time
-	original_language     *string
-	suggested_series_type *seriesinfo.SuggestedSeriesType
-	clearedFields         map[string]struct{}
-	entity                *int64
-	clearedentity         bool
-	done                  bool
-	oldValue              func(context.Context) (*SeriesInfo, error)
-	predicates            []predicate.SeriesInfo
+	op                           Op
+	typ                          string
+	id                           *int64
+	created_at                   *time.Time
+	updated_at                   *time.Time
+	original_language            *string
+	suggested_series_type        *seriesinfo.SuggestedSeriesType
+	suggested_series_type_origin *seriesinfo.SuggestedSeriesTypeOrigin
+	clearedFields                map[string]struct{}
+	entity                       *int64
+	clearedentity                bool
+	done                         bool
+	oldValue                     func(context.Context) (*SeriesInfo, error)
+	predicates                   []predicate.SeriesInfo
 }
 
 var _ ent.Mutation = (*SeriesInfoMutation)(nil)
@@ -48134,6 +48135,55 @@ func (m *SeriesInfoMutation) ResetSuggestedSeriesType() {
 	m.suggested_series_type = nil
 }
 
+// SetSuggestedSeriesTypeOrigin sets the "suggested_series_type_origin" field.
+func (m *SeriesInfoMutation) SetSuggestedSeriesTypeOrigin(ssto seriesinfo.SuggestedSeriesTypeOrigin) {
+	m.suggested_series_type_origin = &ssto
+}
+
+// SuggestedSeriesTypeOrigin returns the value of the "suggested_series_type_origin" field in the mutation.
+func (m *SeriesInfoMutation) SuggestedSeriesTypeOrigin() (r seriesinfo.SuggestedSeriesTypeOrigin, exists bool) {
+	v := m.suggested_series_type_origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSuggestedSeriesTypeOrigin returns the old "suggested_series_type_origin" field's value of the SeriesInfo entity.
+// If the SeriesInfo object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeriesInfoMutation) OldSuggestedSeriesTypeOrigin(ctx context.Context) (v *seriesinfo.SuggestedSeriesTypeOrigin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSuggestedSeriesTypeOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSuggestedSeriesTypeOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSuggestedSeriesTypeOrigin: %w", err)
+	}
+	return oldValue.SuggestedSeriesTypeOrigin, nil
+}
+
+// ClearSuggestedSeriesTypeOrigin clears the value of the "suggested_series_type_origin" field.
+func (m *SeriesInfoMutation) ClearSuggestedSeriesTypeOrigin() {
+	m.suggested_series_type_origin = nil
+	m.clearedFields[seriesinfo.FieldSuggestedSeriesTypeOrigin] = struct{}{}
+}
+
+// SuggestedSeriesTypeOriginCleared returns if the "suggested_series_type_origin" field was cleared in this mutation.
+func (m *SeriesInfoMutation) SuggestedSeriesTypeOriginCleared() bool {
+	_, ok := m.clearedFields[seriesinfo.FieldSuggestedSeriesTypeOrigin]
+	return ok
+}
+
+// ResetSuggestedSeriesTypeOrigin resets all changes to the "suggested_series_type_origin" field.
+func (m *SeriesInfoMutation) ResetSuggestedSeriesTypeOrigin() {
+	m.suggested_series_type_origin = nil
+	delete(m.clearedFields, seriesinfo.FieldSuggestedSeriesTypeOrigin)
+}
+
 // SetEntityID sets the "entity" edge to the Entity entity by id.
 func (m *SeriesInfoMutation) SetEntityID(id int64) {
 	m.entity = &id
@@ -48207,7 +48257,7 @@ func (m *SeriesInfoMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SeriesInfoMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.created_at != nil {
 		fields = append(fields, seriesinfo.FieldCreatedAt)
 	}
@@ -48219,6 +48269,9 @@ func (m *SeriesInfoMutation) Fields() []string {
 	}
 	if m.suggested_series_type != nil {
 		fields = append(fields, seriesinfo.FieldSuggestedSeriesType)
+	}
+	if m.suggested_series_type_origin != nil {
+		fields = append(fields, seriesinfo.FieldSuggestedSeriesTypeOrigin)
 	}
 	return fields
 }
@@ -48236,6 +48289,8 @@ func (m *SeriesInfoMutation) Field(name string) (ent.Value, bool) {
 		return m.OriginalLanguage()
 	case seriesinfo.FieldSuggestedSeriesType:
 		return m.SuggestedSeriesType()
+	case seriesinfo.FieldSuggestedSeriesTypeOrigin:
+		return m.SuggestedSeriesTypeOrigin()
 	}
 	return nil, false
 }
@@ -48253,6 +48308,8 @@ func (m *SeriesInfoMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldOriginalLanguage(ctx)
 	case seriesinfo.FieldSuggestedSeriesType:
 		return m.OldSuggestedSeriesType(ctx)
+	case seriesinfo.FieldSuggestedSeriesTypeOrigin:
+		return m.OldSuggestedSeriesTypeOrigin(ctx)
 	}
 	return nil, fmt.Errorf("unknown SeriesInfo field %s", name)
 }
@@ -48290,6 +48347,13 @@ func (m *SeriesInfoMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSuggestedSeriesType(v)
 		return nil
+	case seriesinfo.FieldSuggestedSeriesTypeOrigin:
+		v, ok := value.(seriesinfo.SuggestedSeriesTypeOrigin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSuggestedSeriesTypeOrigin(v)
+		return nil
 	}
 	return fmt.Errorf("unknown SeriesInfo field %s", name)
 }
@@ -48323,6 +48387,9 @@ func (m *SeriesInfoMutation) ClearedFields() []string {
 	if m.FieldCleared(seriesinfo.FieldOriginalLanguage) {
 		fields = append(fields, seriesinfo.FieldOriginalLanguage)
 	}
+	if m.FieldCleared(seriesinfo.FieldSuggestedSeriesTypeOrigin) {
+		fields = append(fields, seriesinfo.FieldSuggestedSeriesTypeOrigin)
+	}
 	return fields
 }
 
@@ -48339,6 +48406,9 @@ func (m *SeriesInfoMutation) ClearField(name string) error {
 	switch name {
 	case seriesinfo.FieldOriginalLanguage:
 		m.ClearOriginalLanguage()
+		return nil
+	case seriesinfo.FieldSuggestedSeriesTypeOrigin:
+		m.ClearSuggestedSeriesTypeOrigin()
 		return nil
 	}
 	return fmt.Errorf("unknown SeriesInfo nullable field %s", name)
@@ -48359,6 +48429,9 @@ func (m *SeriesInfoMutation) ResetField(name string) error {
 		return nil
 	case seriesinfo.FieldSuggestedSeriesType:
 		m.ResetSuggestedSeriesType()
+		return nil
+	case seriesinfo.FieldSuggestedSeriesTypeOrigin:
+		m.ResetSuggestedSeriesTypeOrigin()
 		return nil
 	}
 	return fmt.Errorf("unknown SeriesInfo field %s", name)

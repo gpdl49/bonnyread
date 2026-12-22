@@ -41,6 +41,7 @@ func TestTVPayloadClaims(t *testing.T) {
 			"Harbor.Signal.S01E02.S01E03", "Harbor.Signal.S01E02.1080p.S01E03", "Harbor.Signal.S01E02.S02E02", "Harbor.Signal.S01.1080p",
 			"Harbor Signal Season 2 Episode 2", "Harbor Signal Episode 3", "E03", "S01E03", "Harbor.Signal.2021.01.11",
 			"Harbor.Signal.S01E02.2021.01.11", "Harbor Signal - 03", "Harbor.Signal.S01E02.sample", "sample",
+			"Harbor Signal Episode 2-3", "Harbor.Signal.E02+E03", "Harbor.Signal.Ep.2&3",
 		},
 		tvNameUnparseable: {
 			"", "b7e2f9047c1d4a5e9f3056a8c2d1e0f4", "018f29b0-7a50-e123-aada-7a1bee152002", "xK3s9Qe4Lw", "S01E02", "Pilot",
@@ -52,6 +53,47 @@ func TestTVPayloadClaims(t *testing.T) {
 				t.Errorf("claim(%q) = %d, want %d", name, got, want)
 			}
 		}
+	}
+}
+
+// TestTVPayloadDailyClaims checks a daily episode that aired at 23:30 New
+// York time on 2026-12-20, which is 04:30 UTC on 2026-12-21. Only the local
+// date names it.
+func TestTVPayloadDailyClaims(t *testing.T) {
+	identity := tvPayloadIdentity{
+		titles: map[string]bool{"eveningledger": true, "theeveningledger": true},
+		season: 2026, episode: 140, airDate: "2026-12-20", daily: true,
+	}
+	for want, names := range map[tvNameClaim][]string{
+		tvNameConfirms: {
+			"Evening.Ledger.2026.12.20.1080p.WEB-DL-GROUP", "evening ledger 2026-12-20 [720p]", "The.Evening.Ledger.2026.12.20",
+			"Evening.Ledger.2026.12.20.Guest.Night.1080p", "Evening.Ledger.S2026E140.2026.12.20",
+			"Evening Ledger - 2026-12-20 - 12 Angry Guests",
+		},
+		tvNameContradicts: {
+			"Evening.Ledger.2026.12.21.1080p", "Evening.Ledger.2026.12.19", "Evening.Ledger.Weekend.2026.12.20",
+			"Morning.Ledger.2026.12.20", "Evening.Ledger.2026.12.20.2026.12.21", "Evening.Ledger.2026.12.20.Part.2",
+			"Evening.Ledger.2026.12.20.pt1", "Evening.Ledger.S2026E141.2026.12.20", "Evening.Ledger.2026.12.20.sample",
+			// Day and episode ranges name more than this episode.
+			"Evening.Ledger.2026.12.20-21.1080p", "Evening.Ledger.2026.12.20+21", "Evening.Ledger.2026.12.20.to.21",
+			"Evening Ledger 2026-12-20 and 21", "Evening.Ledger.2026.12.20.Ep.140-141", "Evening.Ledger.2026.12.20.E140&E141",
+			// The date names the episode, so another series is a contradiction
+			// even when a season or episode marker agrees.
+			"Morning.Ledger.2026.12.20.E140", "Morning.Ledger.E140.2026.12.20", "Morning Ledger 2026-12-20 Episode 140",
+			"Morning.Ledger.S2026E140.2026.12.20",
+		},
+		tvNameUnparseable: {"", "2026.12.20.1080p", "b7e2f9047c1d4a5e9f3056a8c2d1e0f4", "Guest Night", "Evening.Ledger.2026.12.20.E140"},
+	} {
+		for _, name := range names {
+			if got := identity.claim(name); got != want {
+				t.Errorf("claim(%q) = %d, want %d", name, got, want)
+			}
+		}
+	}
+	// A standard series keeps treating a bare matching date as unparseable.
+	identity.daily = false
+	if got := identity.claim("Evening.Ledger.2026.12.20.1080p"); got != tvNameUnparseable {
+		t.Errorf("standard claim of a date = %d", got)
 	}
 }
 
@@ -291,6 +333,28 @@ func TestTVImportPlanDestinations(t *testing.T) {
 
 	f.must(catalog.Title.UpdateOneID(f.place.TitleID).SetSeriesType(title.SeriesTypeDaily).Exec(ctx))
 	expect("daily series", tvImportRelease, tvImportFile, series+"Season 1/Harbor Signal - 2021-01-10 - Low - Tide.mkv")
+	daily := series + "Season 1/Harbor Signal - 2021-01-10 - Low - Tide.mkv"
+	expect("daily file by air date", "Harbor.Signal.2021.01.10.1080p", "Harbor.Signal.2021.01.10.1080p.mkv", daily)
+	expect("daily obfuscated file", "Harbor.Signal.2021.01.10.1080p", "xK3s9Qe4Lw.mkv", daily)
+	// The release title confirms the episode, but a filename that names
+	// something else is never imported through that fallback.
+	for _, file := range []string{"Harbor.Signal.2021.01.11.mkv", "Harbor.Signal.2021.01.10.Part.2.mkv", "Harbor.Signal.Extra.2021.01.10.mkv",
+		"Harbor.Signal.2021.01.10-11.mkv", "Mountain.Signal.2021.01.10.E02.mkv", "Mountain.Signal.S01E02.2021.01.10.mkv",
+		"Harbor.Signal.2021.01.10.E02-E03.mkv"} {
+		if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", file); !errors.Is(err, errTVImportMismatch) {
+			t.Errorf("daily %s: %v", file, err)
+		}
+	}
+	// Another episode with the same air date makes the date ambiguous.
+	sameDay := "2021-01-10"
+	second, err := f.app.store.CreateTVEpisode(ctx, store.TVEpisodeInput{SeasonID: f.info.SeasonID, TVDBID: 303, Title: "Second Show",
+		EpisodeNumber: 3, AirDate: &sameDay})
+	f.must(err)
+	if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", "Harbor.Signal.2021.01.10.1080p.mkv"); !errors.Is(err, errTVImportMismatch) ||
+		!errors.Is(err, errTVDailyAmbiguous) {
+		t.Errorf("ambiguous daily air date: %v", err)
+	}
+	f.must(catalog.Item.DeleteOneID(second.ID).Exec(ctx))
 	f.must(catalog.Title.UpdateOneID(f.place.TitleID).SetSeriesType(title.SeriesTypeStandard).Exec(ctx))
 
 	f.must(catalog.Item.UpdateOneID(f.slot.ItemID).SetTitle("TBA").Exec(ctx))

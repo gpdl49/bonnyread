@@ -1,4 +1,4 @@
-h1:s+calXlOuKfFGoYlJPXpzDti+jVgHOeWouyjvrxU0Ck=
+h1:T5maentXTb7WwXtUbnO0baFxohpA3pMJEXh7M/qS7a4=
 20261216090000_postgres_catalog.sql h1:gM5h3NDbGZhqgj3pVBLT+wrEQ2IBxz8SVNa+G0sJ6sI=
 20261216093000_drop_naming_assignments.sql h1:aE7x7u0gH46wzsglcshCK+ZFJisFAv8BV2UeppxAXB8=
 20261216094000_identity_settings.sql h1:Jtk6I+4D4gZAcTcMlgYaMJ94PVFalQilY7SaMFMujkQ=
@@ -12,3 +12,4 @@ h1:s+calXlOuKfFGoYlJPXpzDti+jVgHOeWouyjvrxU0Ck=
 20261221101554_tv_acquisition.sql h1:CEfOjgS16Vl9DHM4Ajdqvj8P1x3ND35lKLppqFnvziA=
 20261221103827_catalog_files.sql h1:zys2F3fS5VN10hLr+cYE/L65JQC/MbD75//1Dt/LKqw=
 20261222044254_subtitles.sql h1:t69LQzVjgYlClB/owK8858fM1AcNiP4Q7OLHKAL09nY=
+20261222044745_series_type_origin.sql h1:1yIzVhiXw6MMouUMakBURX4lG6NYCmYyhozxDcGNvX4=

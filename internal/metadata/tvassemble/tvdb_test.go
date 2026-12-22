@@ -60,6 +60,12 @@ func fixtures() map[string]string {
 // fixture return 404; a numeric fixture is returned as that HTTP status.
 func assemble(t *testing.T, replies map[string]string) (Snapshot, error) {
 	t.Helper()
+	return assembleSeries(t, replies, 101)
+}
+
+// assembleSeries is assemble for any TVDB series ID.
+func assembleSeries(t *testing.T, replies map[string]string, seriesID int64) (Snapshot, error) {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v4/login" {
 			io.WriteString(w, `{"data":{"token":"invented-token"}}`)
@@ -100,7 +106,7 @@ func assemble(t *testing.T, replies map[string]string) (Snapshot, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return assembler.Assemble(t.Context(), tvdbRef(metadata.Series, 101))
+	return assembler.Assemble(t.Context(), tvdbRef(metadata.Series, seriesID))
 }
 
 func ptr[T any](value T) *T { return &value }

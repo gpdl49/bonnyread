@@ -77,6 +77,20 @@ func (_c *SeriesInfoCreate) SetNillableSuggestedSeriesType(v *seriesinfo.Suggest
 	return _c
 }
 
+// SetSuggestedSeriesTypeOrigin sets the "suggested_series_type_origin" field.
+func (_c *SeriesInfoCreate) SetSuggestedSeriesTypeOrigin(v seriesinfo.SuggestedSeriesTypeOrigin) *SeriesInfoCreate {
+	_c.mutation.SetSuggestedSeriesTypeOrigin(v)
+	return _c
+}
+
+// SetNillableSuggestedSeriesTypeOrigin sets the "suggested_series_type_origin" field if the given value is not nil.
+func (_c *SeriesInfoCreate) SetNillableSuggestedSeriesTypeOrigin(v *seriesinfo.SuggestedSeriesTypeOrigin) *SeriesInfoCreate {
+	if v != nil {
+		_c.SetSuggestedSeriesTypeOrigin(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SeriesInfoCreate) SetID(v int64) *SeriesInfoCreate {
 	_c.mutation.SetID(v)
@@ -159,6 +173,11 @@ func (_c *SeriesInfoCreate) check() error {
 			return &ValidationError{Name: "suggested_series_type", err: fmt.Errorf(`ent: validator failed for field "SeriesInfo.suggested_series_type": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.SuggestedSeriesTypeOrigin(); ok {
+		if err := seriesinfo.SuggestedSeriesTypeOriginValidator(v); err != nil {
+			return &ValidationError{Name: "suggested_series_type_origin", err: fmt.Errorf(`ent: validator failed for field "SeriesInfo.suggested_series_type_origin": %w`, err)}
+		}
+	}
 	if len(_c.mutation.EntityIDs()) == 0 {
 		return &ValidationError{Name: "entity", err: errors.New(`ent: missing required edge "SeriesInfo.entity"`)}
 	}
@@ -209,6 +228,10 @@ func (_c *SeriesInfoCreate) createSpec() (*SeriesInfo, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SuggestedSeriesType(); ok {
 		_spec.SetField(seriesinfo.FieldSuggestedSeriesType, field.TypeEnum, value)
 		_node.SuggestedSeriesType = value
+	}
+	if value, ok := _c.mutation.SuggestedSeriesTypeOrigin(); ok {
+		_spec.SetField(seriesinfo.FieldSuggestedSeriesTypeOrigin, field.TypeEnum, value)
+		_node.SuggestedSeriesTypeOrigin = &value
 	}
 	if nodes := _c.mutation.EntityIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
