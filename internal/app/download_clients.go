@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
+	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -27,7 +29,8 @@ const movieTorrentClientID = "movie"
 type torrentDownloader interface {
 	Version(context.Context) (string, error)
 	EnsureCategory(context.Context, string) error
-	Add(context.Context, qbittorrent.AddRequest) error
+	// Add returns the info hash when the client reports it.
+	Add(context.Context, qbittorrent.AddRequest) (string, error)
 	List(context.Context, string, string) ([]qbittorrent.Torrent, error)
 	FreeSpace(context.Context) (qbittorrent.Space, error)
 	Remove(context.Context, string, bool) error
@@ -75,6 +78,9 @@ func torrentTarget(config qbittorrent.Config) string {
 	if config.Mode == qbittorrent.Qui {
 		identity += "\x00qui\x00" + config.Secret
 	}
+	if config.Mode == transmissionMode {
+		identity += "\x00transmission"
+	}
 	target := sha256.Sum256([]byte(identity))
 	return hex.EncodeToString(target[:])
 }
@@ -95,7 +101,7 @@ func (app *App) torrentClient(ctx context.Context) (*torrentConnection, error) {
 		return cached, nil
 	}
 	app.torrent.close()
-	client, err := qbittorrent.New(config)
+	client, err := newTorrentDownloader(config)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +163,11 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 	if input.Username != nil {
 		config.User = *input.Username
 	}
-	client, err := qbittorrent.New(config)
+	client, err := newTorrentDownloader(config)
+	if err == nil && !input.Mode.Valid() {
+		// The public API decides which transports can be saved.
+		err = qbittorrent.ErrConfig
+	}
 	if err != nil {
 		return gen.TorrentClient{}, problem(http.StatusUnprocessableEntity, "validation_failed", "Enter a base URL and credentials for the selected authentication mode.")
 	}
@@ -227,8 +237,11 @@ func (app *App) TestTorrentClient(ctx context.Context) (gen.TorrentClientTest, e
 		return gen.TorrentClientTest{}, problem(http.StatusConflict, "protocol_unsupported", "Configure a torrent client first.")
 	}
 	version, err := connection.client.Version(ctx)
+	if errors.Is(err, transmission.ErrVersion) {
+		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "This Transmission version is not supported. Use Transmission 4.0.x (RPC v17).")
+	}
 	if err != nil {
-		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "Could not connect to WebAPI v2. Check the URL and credentials.")
+		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "Could not connect to the torrent client. Check the URL and credentials.")
 	}
 	return gen.TorrentClientTest{WebApiVersion: version}, nil
 }

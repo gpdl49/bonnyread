@@ -41,6 +41,21 @@ import (
 
 func openIndexerTestApp(t *testing.T) *App {
 	t.Helper()
+	return openTestApp(t, indexerTestConfig(t))
+}
+
+func openTestApp(t *testing.T, config Config) *App {
+	t.Helper()
+	app, err := Open(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Close() })
+	return app
+}
+
+func indexerTestConfig(t *testing.T) Config {
+	t.Helper()
 	root := t.TempDir()
 	for _, dir := range []string{"download", "library"} {
 		if err := os.Mkdir(filepath.Join(root, dir), 0700); err != nil {
@@ -56,16 +71,11 @@ func openIndexerTestApp(t *testing.T) *App {
 	server.Config.Handler = fixture.HTTP(fixtureOrigin, "synthetic-fixture-key")
 	server.Start()
 	t.Cleanup(server.Close)
-	app, err := Open(t.Context(), Config{
+	return Config{
 		StateDir: filepath.Join(root, "state"), DownloadDir: filepath.Join(root, "download"), LibraryDir: filepath.Join(root, "library"),
 		IndexerOrigin: server.URL, IndexerKey: "synthetic-fixture-key", NZBFastOrigin: "http://127.0.0.1:1",
 		NZBFastKey: "synthetic-download-key", OwnerName: "test-owner", OwnerPasswordFile: password,
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = app.Close() })
-	return app
 }
 
 const syntheticIndexerKey = "synthetic-managed-indexer-key"

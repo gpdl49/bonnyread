@@ -49,7 +49,7 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 	return work.sendDownload(ctx, row, client, data)
 }
 
-// torrentDownloadClient binds WebAPI operations to this download root and
+// torrentDownloadClient binds client operations to this download root and
 // translates their results to the existing durable workflow contract.
 type torrentDownloadClient struct {
 	transport torrentDownloader
@@ -70,11 +70,11 @@ func (c torrentDownloadClient) Add(ctx context.Context, marker string, data []by
 	} else {
 		input.File = data
 	}
-	err := c.transport.Add(ctx, input)
+	hash, err := c.transport.Add(ctx, input)
 	if errors.Is(err, qbittorrent.ErrRejected) || errors.Is(err, qbittorrent.ErrConfig) {
 		err = nzbfast.ErrRejected
 	}
-	return nzbfast.AddReceipt{}, err
+	return nzbfast.AddReceipt{ClientID: hash}, err
 }
 
 func (c torrentDownloadClient) Observe(ctx context.Context, marker, hash string) (nzbfast.Observation, error) {

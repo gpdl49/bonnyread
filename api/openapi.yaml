@@ -1556,11 +1556,11 @@ paths:
   /api/v1/settings/download-client/test:
     post:
       operationId: testTorrentClient
-      summary: Test the configured torrent client's WebAPI
+      summary: Test the connection to the configured torrent client
       x-permission: settings:manage
       responses:
         '200':
-          description: Detected WebAPI version.
+          description: Detected client version.
           content:
             application/json:
               schema:
@@ -7120,10 +7120,12 @@ components:
           description: 'Also check new and changed passwords with the Have I Been Pwned range API (k-anonymity: only the first five hexadecimal characters of the password''s SHA-1 are sent) through the default egress. If the request fails, only the bundled list applies. Off by default.'
     TorrentClientMode:
       type: string
+      description: How Bonnyread connects to the client. `cookie` and `bearer` use a qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy key, and `transmission` uses Transmission RPC v17 (Transmission 4.0.x) with a username and password.
       enum:
         - cookie
         - bearer
         - qui
+        - transmission
     TorrentClient:
       type: object
       additionalProperties: false
@@ -7227,6 +7229,7 @@ components:
       properties:
         webApiVersion:
           type: string
+          description: The qBittorrent WebAPI version, or the Transmission version in `transmission` mode.
     MovieMetadataResults:
       type: object
       required:

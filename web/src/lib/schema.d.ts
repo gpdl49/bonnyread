@@ -1123,7 +1123,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test the configured torrent client's WebAPI */
+        /** Test the connection to the configured torrent client */
         post: operations["testTorrentClient"];
         delete?: never;
         options?: never;
@@ -3575,8 +3575,11 @@ export interface components {
             /** @description Also check new and changed passwords with the Have I Been Pwned range API (k-anonymity: only the first five hexadecimal characters of the password's SHA-1 are sent) through the default egress. If the request fails, only the bundled list applies. Off by default. */
             breachedPasswordOnlineCheck: boolean;
         };
-        /** @enum {string} */
-        TorrentClientMode: "cookie" | "bearer" | "qui";
+        /**
+         * @description How Bonnyread connects to the client. `cookie` and `bearer` use a qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy key, and `transmission` uses Transmission RPC v17 (Transmission 4.0.x) with a username and password.
+         * @enum {string}
+         */
+        TorrentClientMode: "cookie" | "bearer" | "qui" | "transmission";
         TorrentClient: {
             configured: boolean;
             url?: string;
@@ -3628,6 +3631,7 @@ export interface components {
             seedPollSeconds: number;
         };
         TorrentClientTest: {
+            /** @description The qBittorrent WebAPI version, or the Transmission version in `transmission` mode. */
             webApiVersion: string;
         };
         MovieMetadataResults: {
@@ -5939,7 +5943,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Detected WebAPI version. */
+            /** @description Detected client version. */
             200: {
                 headers: {
                     [name: string]: unknown;

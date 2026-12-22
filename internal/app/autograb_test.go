@@ -41,7 +41,11 @@ type autograbHarness struct {
 
 func newAutograbHarness(t *testing.T) *autograbHarness {
 	t.Helper()
-	app := openIndexerTestApp(t)
+	return newAutograbHarnessFor(t, openIndexerTestApp(t))
+}
+
+func newAutograbHarnessFor(t *testing.T, app *App) *autograbHarness {
+	t.Helper()
 	ctx := t.Context()
 	movie, err := app.store.Catalog.Movie.Create().SetMetadataID("fixture:lantern-harbor").SetTitle("Lantern Harbor").
 		SetYear(2024).SetRuntimeMinutes(118).SetSlot(Slot).Save(ctx)

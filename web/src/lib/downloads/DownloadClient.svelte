@@ -7,7 +7,16 @@
   let { principal }: { principal: Schema['Principal'] | undefined } = $props();
   const api = createAPI(base);
   const endpoint = '/api/v1/settings/download-client';
-  const modeLabels = { cookie: 'qBittorrent WebUI login', bearer: 'qBittorrent API key', qui: 'Qui client proxy' };
+  const modeLabels: Record<Schema['TorrentClientMode'], string> = {
+    cookie: 'qBittorrent WebUI login', bearer: 'qBittorrent API key', qui: 'Qui client proxy', transmission: 'Transmission RPC'
+  };
+  // Modes that sign in with a username. The others use only a key.
+  const usernameLabels: Partial<Record<Schema['TorrentClientMode'], string>> = {
+    cookie: 'WebUI username', transmission: 'RPC username'
+  };
+  const secretLabels: Record<Schema['TorrentClientMode'], string> = {
+    cookie: 'WebUI password', bearer: 'API key', qui: 'Client proxy key', transmission: 'RPC password'
+  };
   const obligationLabels: Record<Schema['SeedObligationMode'], string> = {
     ratio_or_time: 'Ratio or time', ratio_and_time: 'Ratio and time', time_only: 'Time only'
   };
@@ -64,7 +73,7 @@
       ...seeding, seedSeconds: Math.round(seedHours * 3600),
       stallPublicSeconds: Math.round(stallPublicMinutes * 60), stallPrivateSeconds: Math.round(stallPrivateMinutes * 60)
     };
-    settings = await read(api.PUT(endpoint, { body: { url, mode, secret, seeding: body, ...(mode === 'cookie' ? { username } : {}) } }));
+    settings = await read(api.PUT(endpoint, { body: { url, mode, secret, seeding: body, ...(usernameLabels[mode] ? { username } : {}) } }));
     url = settings.url ?? '';
     showSeeding(settings.seeding);
     secret = '';
@@ -74,7 +83,7 @@
 
   async function testConnection() {
     const result = await read(api.POST('/api/v1/settings/download-client/test'));
-    status = `Connected to WebAPI ${result.webApiVersion}.`;
+    status = `Connected. Client version: ${result.webApiVersion}.`;
   }
 
   async function remove() {
@@ -102,7 +111,7 @@
     {/if}
     {#if manage}
       <form onsubmit={(event) => { event.preventDefault(); void run(save); }}>
-        <label>Authentication
+        <label>Connection
           <select bind:value={mode} onchange={() => { username = ''; secret = ''; }}>
             {#each Object.entries(modeLabels) as [value, label] (value)}
               <option {value}>{label}</option>
@@ -115,10 +124,13 @@
         {#if mode === 'qui'}
           <p>Enter the Qui base URL and paste the key from its Client proxy URL.</p>
         {/if}
-        {#if mode === 'cookie'}
-          <label>WebUI username <input bind:value={username} autocomplete="off" required /></label>
+        {#if mode === 'transmission'}
+          <p>Requires Transmission 4.0.x (RPC v17) with RPC authentication on. A URL without a path uses <code>/transmission/rpc</code>.</p>
         {/if}
-        <label>{mode === 'cookie' ? 'WebUI password' : mode === 'qui' ? 'Client proxy key' : 'API key'}
+        {#if usernameLabels[mode]}
+          <label>{usernameLabels[mode]} <input bind:value={username} autocomplete="off" required /></label>
+        {/if}
+        <label>{secretLabels[mode]}
           <input type="password" bind:value={secret} autocomplete="new-password" required />
         </label>
         <fieldset>

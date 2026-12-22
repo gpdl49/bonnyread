@@ -130,6 +130,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-207 | `grabbable` predicate | `monitored(i,s)`, ignoring `released`, `include_specials` and `search_hold` |
 | OPN-208 | Event naming: Go type names vs notifiable ids | CamelCase Go types; dotted lowercase notifiable ids mapped per area |
 | OPN-209 | Signal that reports a search's grabs | Evaluation emits `SearchEvaluated{search_id, grabbed}` |
+| OPN-210 | Transmission transport | Closed 2026-12-22. Keep the native transport for Transmission 4.0.x (RPC v17) only. |
 
 ## Concepts
 
@@ -904,6 +905,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 | open-issues.md §C Runtime | OPN-065–072 (the first runtime bullet is split into OPN-065 and OPN-066) |
 | Raised while writing the specification (no design-doc question) | OPN-101–138 |
 | Cross-file consistency review, needing a decision | OPN-201–209 |
+| Transport decision, closed | OPN-210 |
 
 ## Review findings needing a decision
 
@@ -964,3 +966,10 @@ These entries were found by the cross-file consistency review of 2026-09-28. Eac
 - Phase: P1.
 - Source: ACQ-090; DLD-118; EVL-103.
 - Used by: 03-acquisition.md, 04-evaluation.md, 05-downloads.md.
+
+## Closed transport decision
+
+**OPN-210** (MUST) **Closed 2026-12-22.** Keep the native Transmission transport in `internal/downloads/transmission` for Transmission 4.0.x (RPC v17) only. It uses the shared outbound HTTP policy, keeps daemon text out of errors and does not retry a write whose outcome is unknown. The real-daemon qualification and synthetic restart test are described in the [README](../../README.md#transmission-qualification).
+- Phase: P1.
+- Source: DLD-027.
+- Used by: 05-downloads.md.

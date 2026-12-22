@@ -123,13 +123,15 @@ _Source: design/downloads.md §3.3._
 | Adapter | Protocol | Library | Marker | Notes |
 |---|---|---|---|---|
 | qBittorrent (Web API v2 only) | torrent | `autobrr/go-qbittorrent` | info hash | `sync/maindata` incremental listing; tags; file priorities; `excluded_file_names`; reannounce |
-| Transmission ≥ 4.0 | torrent | `hekmon/transmissionrpc/v3` | info hash | labels; `files-unwanted`; reannounce |
+| Transmission 4.0.x (RPC v17 only) | torrent | native (`internal/downloads/transmission`) | info hash | labels; `files-unwanted`; reannounce |
 | Deluge 2 | torrent | `autobrr/go-deluge` (GPL-2.0-or-later, used under AGPL-3.0) | info hash | label plug-in; file priorities |
 | rTorrent | torrent | `autobrr/go-rtorrent` | info hash | file priorities |
 | NZBFast | usenet | native HTTP JSON | `nzbname` = Download UUID | External downloader, with history observations and settled completion (D21, DLD-036) |
 | Torrent blackhole | torrent | in-process | file name carries UUID | no progress, no labels, no removal of seeding items |
 
 _Source: design/downloads.md §3.3 Supported clients; analysis/autobrr.md §client table; D5._
+
+The Transmission adapter requires daemon RPC authentication and **MUST** reject any RPC version other than 17, including RPC v18 in Transmission 4.1. [Transmission 4.0.6 RPC specification](https://github.com/transmission/transmission/blob/4.0.6/docs/rpc-spec.md) · [OPN-210](15-open-items.md#closed-transport-decision)
 
 **DLD-028** (SHOULD) After phase 1, bonnyread **SHOULD** add Aria2 (JSON-RPC, as in autobrr `pkg/aria2`) and Flood adapters behind the same interface. Synology Download Station, RQBit, Tribler and Freebox **MAY** follow on demand. _Source: design/downloads.md §3.3; analysis/autobrr.md._
 

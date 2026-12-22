@@ -206,7 +206,7 @@ type SeedLimitSetter interface { SetSeedLimits(ctx, ref, SeedLimits) error }
 - `FailReason ∈ {None, UsenetRepairFailed, UsenetUnpackFailed, UsenetMissingArticles, Encrypted, DuplicateRejected, DiskFull, Other}`;
 - `AltSpeedActive`.
 
-**Supported clients in phase 1:** qBittorrent (API v2 only; drop `QBittorrentProxyV1`), Transmission (≥ 4.0 for labels), Deluge 2, rTorrent, SABnzbd, NZBGet (current only; drop the v12/v13 paths), torrent and Usenet blackhole. Later: Aria2, Flood, Synology Download Station, RQBit, Tribler, Freebox, if demanded. Dropped: uTorrent, Vuze, Hadouken, NZBVortex, Pneumatic (`sonarr.md` §10). qBittorrent, Deluge and rTorrent adapters build on `autobrr/go-qbittorrent`, `go-deluge` and `go-rtorrent` (`comparison.md` §6).
+**Supported clients in phase 1:** qBittorrent (API v2 only; drop `QBittorrentProxyV1`), Transmission (4.0.x only, native RPC v17 with labels), Deluge 2, rTorrent, SABnzbd, NZBGet (current only; drop the v12/v13 paths), torrent and Usenet blackhole. Later: Aria2, Flood, Synology Download Station, RQBit, Tribler, Freebox, if demanded. Dropped: uTorrent, Vuze, Hadouken, NZBVortex, Pneumatic (`sonarr.md` §10). qBittorrent, Deluge and rTorrent adapters build on `autobrr/go-qbittorrent`, `go-deluge` and `go-rtorrent` (`comparison.md` §6).
 
 **Blackhole** writes the `.torrent`/`.nzb` into a watch folder. `ClientRef` is the file name. Completion comes from the completed folder, with the size-stability wait of `ScanWatchFolder.cs`. Caps: no progress, no labels, no removal of seeding items. Only `max_age` and import-related policies apply.
 
