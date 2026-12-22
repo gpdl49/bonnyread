@@ -517,6 +517,16 @@ func (refresh *tvRefresh) applySeries(ctx context.Context, input TVCatalogSeries
 			return nil, err
 		}
 	}
+	// Only the catalog suggestion follows upstream. Title.series_type is the
+	// user's and is never read or written here (MET-021).
+	if suggestion := SuggestTVSeriesType(input.Seasons); refreshableTVSuggestion(info) && !suggestion.stored(info) {
+		refresh.delta.SeriesUpdated = true
+		update := info.Update().SetSuggestedSeriesType(suggestion.Type)
+		setOrClear(suggestion.Origin, update.SetSuggestedSeriesTypeOrigin, update.ClearSuggestedSeriesTypeOrigin)
+		if err := update.Exec(ctx); err != nil {
+			return nil, err
+		}
+	}
 	series := refresh.series
 	row := series.Update().SetRefreshedAt(fetchedAt)
 	if series.Title == input.Title && equalPtr(series.Year, input.Year) && series.CatalogState == entity.CatalogStateComplete {

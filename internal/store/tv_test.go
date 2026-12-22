@@ -246,7 +246,8 @@ func TestTVLibraryAndScopedTitles(t *testing.T) {
 		t.Fatal(err)
 	}
 	show, err = db.Catalog.Title.Get(ctx, show.ID)
-	if err != nil || show.SeriesType == nil || *show.SeriesType != title.SeriesTypeDaily ||
+	// The suggested daily type is not applied without a choice (MET-021).
+	if err != nil || show.SeriesType == nil || *show.SeriesType != title.SeriesTypeStandard ||
 		show.UseSceneNumbering == nil || !*show.UseSceneNumbering {
 		t.Fatalf("catalog refresh changed library settings: %v (%v)", show, err)
 	}

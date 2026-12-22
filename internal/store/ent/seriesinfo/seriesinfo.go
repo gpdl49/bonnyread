@@ -23,6 +23,8 @@ const (
 	FieldOriginalLanguage = "original_language"
 	// FieldSuggestedSeriesType holds the string denoting the suggested_series_type field in the database.
 	FieldSuggestedSeriesType = "suggested_series_type"
+	// FieldSuggestedSeriesTypeOrigin holds the string denoting the suggested_series_type_origin field in the database.
+	FieldSuggestedSeriesTypeOrigin = "suggested_series_type_origin"
 	// EdgeEntity holds the string denoting the entity edge name in mutations.
 	EdgeEntity = "entity"
 	// Table holds the table name of the seriesinfo in the database.
@@ -43,6 +45,7 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldOriginalLanguage,
 	FieldSuggestedSeriesType,
+	FieldSuggestedSeriesTypeOrigin,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -91,6 +94,28 @@ func SuggestedSeriesTypeValidator(sst SuggestedSeriesType) error {
 	}
 }
 
+// SuggestedSeriesTypeOrigin defines the type for the "suggested_series_type_origin" enum field.
+type SuggestedSeriesTypeOrigin string
+
+// SuggestedSeriesTypeOrigin values.
+const (
+	SuggestedSeriesTypeOriginDailyHeuristic SuggestedSeriesTypeOrigin = "daily_heuristic"
+)
+
+func (ssto SuggestedSeriesTypeOrigin) String() string {
+	return string(ssto)
+}
+
+// SuggestedSeriesTypeOriginValidator is a validator for the "suggested_series_type_origin" field enum values. It is called by the builders before save.
+func SuggestedSeriesTypeOriginValidator(ssto SuggestedSeriesTypeOrigin) error {
+	switch ssto {
+	case SuggestedSeriesTypeOriginDailyHeuristic:
+		return nil
+	default:
+		return fmt.Errorf("seriesinfo: invalid enum value for suggested_series_type_origin field: %q", ssto)
+	}
+}
+
 // OrderOption defines the ordering options for the SeriesInfo queries.
 type OrderOption func(*sql.Selector)
 
@@ -117,6 +142,11 @@ func ByOriginalLanguage(opts ...sql.OrderTermOption) OrderOption {
 // BySuggestedSeriesType orders the results by the suggested_series_type field.
 func BySuggestedSeriesType(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSuggestedSeriesType, opts...).ToFunc()
+}
+
+// BySuggestedSeriesTypeOrigin orders the results by the suggested_series_type_origin field.
+func BySuggestedSeriesTypeOrigin(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSuggestedSeriesTypeOrigin, opts...).ToFunc()
 }
 
 // ByEntityField orders the results by entity field.

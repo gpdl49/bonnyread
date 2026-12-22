@@ -1,0 +1,98 @@
+package store
+
+import (
+	"strconv"
+
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+)
+
+// A series type suggestion is catalog metadata (DOM-016). It is shown to the
+// user and is never applied to a Title without an explicit choice (MET-021):
+// a Title created without one is standard, whatever the suggestion says.
+// Refresh updates the suggestion and never touches Title.series_type, so a
+// user's choice survives refresh and no existing file is renamed by it.
+
+// TVSeriesTypeSuggestion is a suggested series type and the origin of a seeded
+// suggestion (MET-031). Origin is nil for the standard fallback.
+type TVSeriesTypeSuggestion struct {
+	Type   seriesinfo.SuggestedSeriesType
+	Origin *seriesinfo.SuggestedSeriesTypeOrigin
+}
+
+const (
+	dailyHeuristicMinEpisodes = 100 // A daily season has more than this many episodes.
+	dailyHeuristicFirstYear   = 1900
+	dailyHeuristicLastYear    = 2199
+)
+
+// SuggestTVSeriesType applies the daily heuristic of MET-031 to a series'
+// canonical (default order) seasons. It suggests daily when every regular
+// season is numbered by year and at least one of them has more than 100
+// episodes. A season is numbered by year when its number is a plausible year
+// and, if any of its episodes is dated, equals the year of its first dated
+// episode. Specials are ignored. Anything else is standard.
+func SuggestTVSeriesType(seasons []TVCatalogSeason) TVSeriesTypeSuggestion {
+	standard := TVSeriesTypeSuggestion{Type: seriesinfo.SuggestedSeriesTypeStandard}
+	regular, large := 0, false
+	for _, season := range seasons {
+		if season.Number <= 0 {
+			continue
+		}
+		regular++
+		if season.Number < dailyHeuristicFirstYear || season.Number > dailyHeuristicLastYear {
+			return standard
+		}
+		if year, ok := firstAiredYear(season.Episodes); ok && year != season.Number {
+			return standard
+		}
+		large = large || len(season.Episodes) > dailyHeuristicMinEpisodes
+	}
+	if regular == 0 || !large {
+		return standard
+	}
+	origin := seriesinfo.SuggestedSeriesTypeOriginDailyHeuristic
+	return TVSeriesTypeSuggestion{Type: seriesinfo.SuggestedSeriesTypeDaily, Origin: &origin}
+}
+
+// firstAiredYear returns the year of the earliest valid air date.
+func firstAiredYear(episodes []TVCatalogEpisode) (int, bool) {
+	first := ""
+	for _, episode := range episodes {
+		if episode.AirDate == nil || len(*episode.AirDate) != len("2006-01-02") {
+			continue
+		}
+		if first == "" || *episode.AirDate < first {
+			first = *episode.AirDate
+		}
+	}
+	if first == "" {
+		return 0, false
+	}
+	year, err := strconv.Atoi(first[:4])
+	return year, err == nil
+}
+
+// refreshableTVSuggestion reports whether refresh may replace the stored suggestion: it
+// is the standard fallback or was seeded by the heuristic. A suggestion from
+// another origin is kept.
+func refreshableTVSuggestion(info *ent.SeriesInfo) bool {
+	if info.SuggestedSeriesTypeOrigin == nil {
+		return info.SuggestedSeriesType == seriesinfo.SuggestedSeriesTypeStandard
+	}
+	return *info.SuggestedSeriesTypeOrigin == seriesinfo.SuggestedSeriesTypeOriginDailyHeuristic
+}
+
+func (suggestion TVSeriesTypeSuggestion) stored(info *ent.SeriesInfo) bool {
+	return info.SuggestedSeriesType == suggestion.Type && equalPtr(info.SuggestedSeriesTypeOrigin, suggestion.Origin)
+}
+
+// newTVTitleSeriesType is the series type of a new Title: the user's explicit
+// choice, else standard. A suggestion alone never selects daily or anime.
+func newTVTitleSeriesType(choice *title.SeriesType) title.SeriesType {
+	if choice != nil {
+		return *choice
+	}
+	return title.SeriesTypeStandard
+}

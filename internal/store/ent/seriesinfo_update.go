@@ -68,6 +68,26 @@ func (_u *SeriesInfoUpdate) SetNillableSuggestedSeriesType(v *seriesinfo.Suggest
 	return _u
 }
 
+// SetSuggestedSeriesTypeOrigin sets the "suggested_series_type_origin" field.
+func (_u *SeriesInfoUpdate) SetSuggestedSeriesTypeOrigin(v seriesinfo.SuggestedSeriesTypeOrigin) *SeriesInfoUpdate {
+	_u.mutation.SetSuggestedSeriesTypeOrigin(v)
+	return _u
+}
+
+// SetNillableSuggestedSeriesTypeOrigin sets the "suggested_series_type_origin" field if the given value is not nil.
+func (_u *SeriesInfoUpdate) SetNillableSuggestedSeriesTypeOrigin(v *seriesinfo.SuggestedSeriesTypeOrigin) *SeriesInfoUpdate {
+	if v != nil {
+		_u.SetSuggestedSeriesTypeOrigin(*v)
+	}
+	return _u
+}
+
+// ClearSuggestedSeriesTypeOrigin clears the value of the "suggested_series_type_origin" field.
+func (_u *SeriesInfoUpdate) ClearSuggestedSeriesTypeOrigin() *SeriesInfoUpdate {
+	_u.mutation.ClearSuggestedSeriesTypeOrigin()
+	return _u
+}
+
 // Mutation returns the SeriesInfoMutation object of the builder.
 func (_u *SeriesInfoUpdate) Mutation() *SeriesInfoMutation {
 	return _u.mutation
@@ -116,6 +136,11 @@ func (_u *SeriesInfoUpdate) check() error {
 			return &ValidationError{Name: "suggested_series_type", err: fmt.Errorf(`ent: validator failed for field "SeriesInfo.suggested_series_type": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.SuggestedSeriesTypeOrigin(); ok {
+		if err := seriesinfo.SuggestedSeriesTypeOriginValidator(v); err != nil {
+			return &ValidationError{Name: "suggested_series_type_origin", err: fmt.Errorf(`ent: validator failed for field "SeriesInfo.suggested_series_type_origin": %w`, err)}
+		}
+	}
 	if _u.mutation.EntityCleared() && len(_u.mutation.EntityIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "SeriesInfo.entity"`)
 	}
@@ -145,6 +170,12 @@ func (_u *SeriesInfoUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.SuggestedSeriesType(); ok {
 		_spec.SetField(seriesinfo.FieldSuggestedSeriesType, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.SuggestedSeriesTypeOrigin(); ok {
+		_spec.SetField(seriesinfo.FieldSuggestedSeriesTypeOrigin, field.TypeEnum, value)
+	}
+	if _u.mutation.SuggestedSeriesTypeOriginCleared() {
+		_spec.ClearField(seriesinfo.FieldSuggestedSeriesTypeOrigin, field.TypeEnum)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -203,6 +234,26 @@ func (_u *SeriesInfoUpdateOne) SetNillableSuggestedSeriesType(v *seriesinfo.Sugg
 	if v != nil {
 		_u.SetSuggestedSeriesType(*v)
 	}
+	return _u
+}
+
+// SetSuggestedSeriesTypeOrigin sets the "suggested_series_type_origin" field.
+func (_u *SeriesInfoUpdateOne) SetSuggestedSeriesTypeOrigin(v seriesinfo.SuggestedSeriesTypeOrigin) *SeriesInfoUpdateOne {
+	_u.mutation.SetSuggestedSeriesTypeOrigin(v)
+	return _u
+}
+
+// SetNillableSuggestedSeriesTypeOrigin sets the "suggested_series_type_origin" field if the given value is not nil.
+func (_u *SeriesInfoUpdateOne) SetNillableSuggestedSeriesTypeOrigin(v *seriesinfo.SuggestedSeriesTypeOrigin) *SeriesInfoUpdateOne {
+	if v != nil {
+		_u.SetSuggestedSeriesTypeOrigin(*v)
+	}
+	return _u
+}
+
+// ClearSuggestedSeriesTypeOrigin clears the value of the "suggested_series_type_origin" field.
+func (_u *SeriesInfoUpdateOne) ClearSuggestedSeriesTypeOrigin() *SeriesInfoUpdateOne {
+	_u.mutation.ClearSuggestedSeriesTypeOrigin()
 	return _u
 }
 
@@ -267,6 +318,11 @@ func (_u *SeriesInfoUpdateOne) check() error {
 			return &ValidationError{Name: "suggested_series_type", err: fmt.Errorf(`ent: validator failed for field "SeriesInfo.suggested_series_type": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.SuggestedSeriesTypeOrigin(); ok {
+		if err := seriesinfo.SuggestedSeriesTypeOriginValidator(v); err != nil {
+			return &ValidationError{Name: "suggested_series_type_origin", err: fmt.Errorf(`ent: validator failed for field "SeriesInfo.suggested_series_type_origin": %w`, err)}
+		}
+	}
 	if _u.mutation.EntityCleared() && len(_u.mutation.EntityIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "SeriesInfo.entity"`)
 	}
@@ -313,6 +369,12 @@ func (_u *SeriesInfoUpdateOne) sqlSave(ctx context.Context) (_node *SeriesInfo, 
 	}
 	if value, ok := _u.mutation.SuggestedSeriesType(); ok {
 		_spec.SetField(seriesinfo.FieldSuggestedSeriesType, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.SuggestedSeriesTypeOrigin(); ok {
+		_spec.SetField(seriesinfo.FieldSuggestedSeriesTypeOrigin, field.TypeEnum, value)
+	}
+	if _u.mutation.SuggestedSeriesTypeOriginCleared() {
+		_spec.ClearField(seriesinfo.FieldSuggestedSeriesTypeOrigin, field.TypeEnum)
 	}
 	_node = &SeriesInfo{config: _u.config}
 	_spec.Assign = _node.assignValues

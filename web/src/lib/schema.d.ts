@@ -630,7 +630,7 @@ export interface paths {
         put?: never;
         /**
          * Start a manual search for one TV episode
-         * @description The episode must belong to the series and be wanted, aired and numbered in standard season and episode order. The search is for the episode's configured acquisition slot and is scoped to its TV library target.
+         * @description The episode must belong to the series and be wanted and aired. A standard series needs a season and episode number; a series already classified as daily needs a local air date that no other episode of the series shares. The search is for the episode's configured acquisition slot and is scoped to its TV library target.
          */
         post: operations["createTVEpisodeSearch"];
         delete?: never;

@@ -76,8 +76,10 @@ func (store *Store) IngestTVSeries(ctx context.Context, input TVCatalogSeries) (
 			return err
 		}
 		created = true
+		suggestion := SuggestTVSeriesType(input.Seasons)
 		series, err = createTVSeries(ctx, tx, TVSeriesInput{
 			TVDBID: input.TVDBID, Title: input.Title, Year: input.Year, OriginalLanguage: input.OriginalLanguage,
+			SuggestedSeriesType: suggestion.Type, SuggestedSeriesTypeOrigin: suggestion.Origin,
 		})
 		if err != nil {
 			return fmt.Errorf("TVDB series %d: %w", input.TVDBID, err)

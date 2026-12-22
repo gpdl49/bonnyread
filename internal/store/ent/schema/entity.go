@@ -75,6 +75,9 @@ func (SeriesInfo) Fields() []ent.Field {
 		field.Int64("id").Immutable().Annotations(entsql.Annotation{Incremental: &incremental}),
 		field.String("original_language").Optional(),
 		field.Enum("suggested_series_type").Values("standard", "daily", "anime").Default("standard"),
+		// suggested_series_type_origin marks a seeded, non-default suggestion
+		// (MET-031). It is null for the standard fallback.
+		field.Enum("suggested_series_type_origin").Values("daily_heuristic").Optional().Nillable(),
 	)
 }
 

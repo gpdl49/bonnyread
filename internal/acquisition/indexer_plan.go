@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // MovieQueries plans the advertised ID tiers before title search. A title is
@@ -48,20 +49,29 @@ func MovieQueries(movie Movie, caps Caps, overrides map[string][]string, categor
 	return queries
 }
 
-// TVEpisode describes one standard episode in the provider's default order.
+// TVEpisode describes one standard episode in the provider's default order,
+// or one daily episode by its air date.
 type TVEpisode struct {
 	Title           string
 	TVDBID          int64 // Series ID.
 	Season, Episode int
+	// Daily searches by AirDate: EpisodeInfo.air_date (yyyy-MM-dd), the local
+	// calendar date of first broadcast and never a UTC date.
+	Daily   bool
+	AirDate string
 }
 
 // TVEpisodeQueries uses an advertised season and episode pair for tvsearch.
 // It tries a TVDB series ID first and adds a title tier. A textual query
 // carries SxxEyy when the indexer lacks structured TV title search. The
 // caller still needs to validate the release against the requested episode.
-// Specials, daily and absolute numbering need their own search criteria.
+// Specials and absolute numbering need their own search criteria. A daily
+// episode is searched by air date instead (ACQ-079).
 func TVEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
 	title := strings.TrimSpace(episode.Title)
+	if episode.Daily {
+		return tvDailyQueries(title, episode, caps, overrides, categories)
+	}
 	if title == "" || episode.Season <= 0 || episode.Episode <= 0 {
 		return nil
 	}
@@ -84,6 +94,34 @@ func TVEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]strin
 		queries = append(queries, url.Values{"t": {"search"}, "q": {fmt.Sprintf("%s S%02dE%02d", title, episode.Season, episode.Episode)}})
 	case tvTitle:
 		queries = append(queries, url.Values{"t": {"tvsearch"}, "q": {fmt.Sprintf("%s S%02dE%02d", title, episode.Season, episode.Episode)}})
+	}
+	for _, query := range queries {
+		setCategories(query, categories)
+	}
+	return queries
+}
+
+// tvDailyQueries tries the Newznab daily convention (season=yyyy, ep=MM/dd)
+// with the TVDB series ID first, then a title search for "<title> yyyy.MM.dd".
+func tvDailyQueries(title string, episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
+	aired, err := time.Parse(time.DateOnly, episode.AirDate)
+	if title == "" || err != nil {
+		return nil
+	}
+	tv := searchParameters(caps, overrides, "tv")
+	var queries []url.Values
+	if episode.TVDBID > 0 && slices.Contains(tv, "tvdbid") && slices.Contains(tv, "season") && slices.Contains(tv, "ep") {
+		queries = append(queries, url.Values{
+			"t": {"tvsearch"}, "season": {aired.Format("2006")}, "ep": {aired.Format("01/02")},
+			"tvdbid": {strconv.FormatInt(episode.TVDBID, 10)},
+		})
+	}
+	text := title + " " + aired.Format("2006.01.02")
+	switch {
+	case slices.Contains(tv, "q"):
+		queries = append(queries, url.Values{"t": {"tvsearch"}, "q": {text}})
+	case slices.Contains(searchParameters(caps, overrides, "search"), "q"):
+		queries = append(queries, url.Values{"t": {"search"}, "q": {text}})
 	}
 	for _, query := range queries {
 		setCategories(query, categories)

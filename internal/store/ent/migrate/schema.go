@@ -1724,6 +1724,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "original_language", Type: field.TypeString, Nullable: true},
 		{Name: "suggested_series_type", Type: field.TypeEnum, Enums: []string{"standard", "daily", "anime"}, Default: "standard"},
+		{Name: "suggested_series_type_origin", Type: field.TypeEnum, Nullable: true, Enums: []string{"daily_heuristic"}},
 	}
 	// SeriesInfosTable holds the schema information for the "series_infos" table.
 	SeriesInfosTable = &schema.Table{
