@@ -74,9 +74,9 @@ func videoPath(path string) bool {
 	return extension == ".mp4" || extension == ".mkv"
 }
 
-// stageHardlink pins both directories and checks the result against the open
-// source. A renamed or replaced source cannot be published as this effect.
-func stageHardlink(ctx context.Context, source, target *os.Root, name, stage string, reader *os.File, want Fingerprint) (bool, error) {
+// stageHardlink pins both directories. A successful link gives the caller
+// exclusive ownership of the stage name, including during verification.
+func stageHardlink(source, target *os.Root, name, stage string) (bool, error) {
 	from, err := source.Open(".")
 	if err != nil {
 		return false, err
@@ -94,23 +94,27 @@ func stageHardlink(ctx context.Context, source, target *os.Root, name, stage str
 	if err != nil {
 		return false, err
 	}
+	return true, nil
+}
+
+func verifyStagedHardlink(ctx context.Context, target *os.Root, stage string, reader *os.File, want Fingerprint) error {
 	original, err := reader.Stat()
 	if err != nil {
-		return false, err
+		return err
 	}
 	linked, err := target.Lstat(stage)
 	if err != nil {
-		return false, err
+		return err
 	}
 	if !linked.Mode().IsRegular() || !os.SameFile(original, linked) {
-		return false, errors.Join(errors.New("source changed while staging hardlink"), target.Remove(stage))
+		return errors.New("source changed while staging hardlink")
 	}
 	got, err := inspect(ctx, target, stage)
 	if err != nil {
-		return false, err
+		return err
 	}
 	if got != want {
-		return false, errors.New("source changed after import was planned")
+		return errors.New("source changed after import was planned")
 	}
-	return true, nil
+	return nil
 }

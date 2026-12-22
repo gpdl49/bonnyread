@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func TestTorrentPlacementRetainsSource(t *testing.T) {
@@ -55,7 +57,7 @@ func TestTorrentPlacementRetainsSource(t *testing.T) {
 				t.Fatal(err)
 			}
 			copies := 0
-			effect := Effect{ID: marker, Source: source, Destination: "movie.mp4", Fingerprint: fingerprint,
+			effect := Effect{AttemptID: uuid.New(), ID: marker, Source: source, Destination: "movie.mp4", Fingerprint: fingerprint,
 				PreferHardlink: true, BeforeCopy: func(*os.Root) error { copies++; return nil }}
 			for range 2 {
 				if err := roots.Commit(t.Context(), effect); err != nil {
@@ -70,7 +72,7 @@ func TestTorrentPlacementRetainsSource(t *testing.T) {
 			if fromErr != nil || toErr != nil || os.SameFile(from, to) == crossDevice {
 				t.Fatalf("unexpected inode relationship: %v, %v", fromErr, toErr)
 			}
-			if _, err := os.Stat(filepath.Join(library, ".bonnyread-import-"+marker+".part")); !errors.Is(err, os.ErrNotExist) {
+			if _, err := os.Stat(filepath.Join(library, ".bonnyread-import-"+marker+"."+effect.AttemptID.String()+".part")); !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("staging file remains: %v", err)
 			}
 		})

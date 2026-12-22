@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
@@ -500,6 +501,7 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adopt
 		}
 	}
 	effect.RootPath, effect.RootMarker = root.Path, root.Marker
+	effect.AttemptID = uuid.New()
 	work.app.SuppressWatch(root.ID, effect.Destination)
 	return work.app.files.Commit(ctx, effect)
 }

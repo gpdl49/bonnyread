@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 const marker = "018f29b0-7a50-7afe-aada-7a1bee152001"
@@ -42,7 +44,7 @@ func TestReplayAfterInterruptedAndCompletedCopy(t *testing.T) {
 
 	stage := filepath.Join(library, targetDir, ".bonnyread-import-"+marker+".part")
 	writeFile(t, stage, "partial")
-	effect := Effect{ID: marker, Source: source, Destination: destination, Fingerprint: fingerprint}
+	effect := Effect{AttemptID: uuid.New(), ID: marker, Source: source, Destination: destination, Fingerprint: fingerprint}
 	run := func() {
 		t.Helper()
 		reopened, err := Open(downloads, library)
@@ -72,8 +74,8 @@ func TestReplayAfterInterruptedAndCompletedCopy(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(downloads, source)); err != nil {
 		t.Fatalf("source missing after placement: %v", err)
 	}
-	if _, err := os.Lstat(stage); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("stage remains after replay: %v", err)
+	if got, err := os.ReadFile(stage); err != nil || string(got) != "partial" {
+		t.Fatalf("legacy stage changed: %q, %v", got, err)
 	}
 
 	writeFile(t, path, "unrelated movie")
@@ -182,7 +184,7 @@ func TestCommitRejectsLibraryAliases(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			effect := Effect{ID: marker, Source: "source.mkv", Destination: filepath.FromSlash(test.destination), Fingerprint: fingerprint}
+			effect := Effect{AttemptID: uuid.New(), ID: marker, Source: "source.mkv", Destination: filepath.FromSlash(test.destination), Fingerprint: fingerprint}
 			if err := roots.Commit(ctx, effect); !errors.Is(err, ErrConflict) {
 				t.Fatalf("commit with existing %q: %v", test.existing, err)
 			}
@@ -208,5 +210,64 @@ func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAttemptStageOwnership(t *testing.T) {
+	for _, method := range []string{"copy", "hardlink"} {
+		t.Run(method, func(t *testing.T) {
+			base := t.TempDir()
+			downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
+			createDirectory(t, downloads)
+			createDirectory(t, library)
+			writeFile(t, filepath.Join(downloads, "source.mp4"), "expected bytes")
+			roots, err := Open(downloads, library)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer roots.Close()
+			ctx := t.Context()
+			want, err := roots.Inspect(ctx, "source.mp4")
+			if err != nil {
+				t.Fatal(err)
+			}
+			effect := Effect{ID: marker, Source: "source.mp4", Destination: "movie.mp4", Fingerprint: want, PreferHardlink: method == "hardlink"}
+			if err := roots.Commit(ctx, effect); err == nil {
+				t.Fatal("accepted a missing attempt identity")
+			}
+			stage := func(id uuid.UUID) string {
+				return filepath.Join(library, ".bonnyread-import-"+marker+"."+id.String()+".part")
+			}
+			effect.AttemptID = uuid.New()
+			other := stage(effect.AttemptID)
+			writeFile(t, other, "other attempt")
+			if err := roots.Commit(ctx, effect); !errors.Is(err, os.ErrExist) {
+				t.Fatalf("occupied stage: %v", err)
+			}
+			effect.AttemptID = uuid.New()
+			effect.Fingerprint.Size++
+			if err := roots.Commit(ctx, effect); err == nil {
+				t.Fatal("accepted a fingerprint mismatch")
+			}
+			for _, path := range []string{stage(effect.AttemptID), filepath.Join(library, effect.Destination)} {
+				if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("unexpected file after fingerprint mismatch: %s (%v)", path, err)
+				}
+			}
+			effect.Fingerprint = want
+			effect.AttemptID = uuid.New()
+			if err := roots.Commit(ctx, effect); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(filepath.Join(library, effect.Destination)); err != nil || string(got) != "expected bytes" {
+				t.Fatalf("published content = %q (%v)", got, err)
+			}
+			if _, err := os.Stat(stage(effect.AttemptID)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("published attempt stage remains: %v", err)
+			}
+			if got, err := os.ReadFile(other); err != nil || string(got) != "other attempt" {
+				t.Fatalf("other attempt content = %q (%v)", got, err)
+			}
+		})
 	}
 }

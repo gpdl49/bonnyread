@@ -29,7 +29,22 @@ type interruptedPlacement struct {
 }
 
 func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.Effect) error {
-	if roots.afterPublication {
+	if !roots.afterPublication {
+		// Model the bytes left by a worker interrupted during its exclusive copy.
+		dir := filepath.Dir(filepath.Join(effect.RootPath, effect.Destination))
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return err
+		}
+		stage := filepath.Join(dir, ".bonnyread-import-"+effect.ID+"."+effect.AttemptID.String()+".part")
+		file, err := os.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			return err
+		}
+		_, err = file.WriteString("interrupted fixture")
+		if err := errors.Join(err, file.Close()); err != nil {
+			return err
+		}
+	} else {
 		if err := roots.mediaRoots.Commit(ctx, effect); err != nil {
 			return err
 		}
@@ -194,6 +209,15 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	}
 	if got, err := os.ReadFile(target); err != nil || string(got) != string(payload) {
 		t.Fatalf("recovered file differs from payload: %v", err)
+	}
+	if !afterPublication {
+		stages, err := filepath.Glob(filepath.Join(filepath.Dir(target), ".bonnyread-import-*.part"))
+		if err != nil || len(stages) != 1 {
+			t.Fatalf("expected the interrupted attempt's stage after replay, got %v (%v)", stages, err)
+		}
+		if got, err := os.ReadFile(stages[0]); err != nil || string(got) != "interrupted fixture" {
+			t.Fatalf("interrupted stage changed during replay: %q (%v)", got, err)
+		}
 	}
 	row, err := restored.store.Catalog.Download.Get(ctx, marker)
 	if err != nil || row.LibraryPath != effect.Destination {
