@@ -65,6 +65,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/solverclearance"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
+	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
@@ -1661,6 +1662,20 @@ func init() {
 	subjectDescID := subjectFields[0].Descriptor()
 	// subject.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	subject.IDValidator = subjectDescID.Validators[0].(func(string) error)
+	subtitleFields := schema.Subtitle{}.Fields()
+	_ = subtitleFields
+	// subtitleDescHi is the schema descriptor for hi field.
+	subtitleDescHi := subtitleFields[4].Descriptor()
+	// subtitle.DefaultHi holds the default value on creation for the hi field.
+	subtitle.DefaultHi = subtitleDescHi.Default.(bool)
+	// subtitleDescForced is the schema descriptor for forced field.
+	subtitleDescForced := subtitleFields[5].Descriptor()
+	// subtitle.DefaultForced holds the default value on creation for the forced field.
+	subtitle.DefaultForced = subtitleDescForced.Default.(bool)
+	// subtitleDescIsDefault is the schema descriptor for is_default field.
+	subtitleDescIsDefault := subtitleFields[6].Descriptor()
+	// subtitle.DefaultIsDefault holds the default value on creation for the is_default field.
+	subtitle.DefaultIsDefault = subtitleDescIsDefault.Default.(bool)
 	tvdownloadFields := schema.TVDownload{}.Fields()
 	_ = tvdownloadFields
 	// tvdownloadDescCreatedAt is the schema descriptor for created_at field.

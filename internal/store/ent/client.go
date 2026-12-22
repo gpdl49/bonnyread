@@ -77,6 +77,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/solverclearance"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
+	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
@@ -220,6 +221,8 @@ type Client struct {
 	SolverClearance *SolverClearanceClient
 	// Subject is the client for interacting with the Subject builders.
 	Subject *SubjectClient
+	// Subtitle is the client for interacting with the Subtitle builders.
+	Subtitle *SubtitleClient
 	// TVDownload is the client for interacting with the TVDownload builders.
 	TVDownload *TVDownloadClient
 	// TVSearch is the client for interacting with the TVSearch builders.
@@ -313,6 +316,7 @@ func (c *Client) init() {
 	c.Solver = NewSolverClient(c.config)
 	c.SolverClearance = NewSolverClearanceClient(c.config)
 	c.Subject = NewSubjectClient(c.config)
+	c.Subtitle = NewSubtitleClient(c.config)
 	c.TVDownload = NewTVDownloadClient(c.config)
 	c.TVSearch = NewTVSearchClient(c.config)
 	c.Title = NewTitleClient(c.config)
@@ -477,6 +481,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Solver:                   NewSolverClient(cfg),
 		SolverClearance:          NewSolverClearanceClient(cfg),
 		Subject:                  NewSubjectClient(cfg),
+		Subtitle:                 NewSubtitleClient(cfg),
 		TVDownload:               NewTVDownloadClient(cfg),
 		TVSearch:                 NewTVSearchClient(cfg),
 		Title:                    NewTitleClient(cfg),
@@ -568,6 +573,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Solver:                   NewSolverClient(cfg),
 		SolverClearance:          NewSolverClearanceClient(cfg),
 		Subject:                  NewSubjectClient(cfg),
+		Subtitle:                 NewSubtitleClient(cfg),
 		TVDownload:               NewTVDownloadClient(cfg),
 		TVSearch:                 NewTVSearchClient(cfg),
 		Title:                    NewTitleClient(cfg),
@@ -620,9 +626,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
 		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.TVDownload, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile,
-		c.User, c.WatcherNode,
+		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -645,9 +651,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
 		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.TVDownload, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile,
-		c.User, c.WatcherNode,
+		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -780,6 +786,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SolverClearance.mutate(ctx, m)
 	case *SubjectMutation:
 		return c.Subject.mutate(ctx, m)
+	case *SubtitleMutation:
+		return c.Subtitle.mutate(ctx, m)
 	case *TVDownloadMutation:
 		return c.TVDownload.mutate(ctx, m)
 	case *TVSearchMutation:
@@ -9771,6 +9779,155 @@ func (c *SubjectClient) mutate(ctx context.Context, m *SubjectMutation) (Value, 
 	}
 }
 
+// SubtitleClient is a client for the Subtitle schema.
+type SubtitleClient struct {
+	config
+}
+
+// NewSubtitleClient returns a client for the Subtitle from the given config.
+func NewSubtitleClient(c config) *SubtitleClient {
+	return &SubtitleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `subtitle.Hooks(f(g(h())))`.
+func (c *SubtitleClient) Use(hooks ...Hook) {
+	c.hooks.Subtitle = append(c.hooks.Subtitle, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `subtitle.Intercept(f(g(h())))`.
+func (c *SubtitleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Subtitle = append(c.inters.Subtitle, interceptors...)
+}
+
+// Create returns a builder for creating a Subtitle entity.
+func (c *SubtitleClient) Create() *SubtitleCreate {
+	mutation := newSubtitleMutation(c.config, OpCreate)
+	return &SubtitleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Subtitle entities.
+func (c *SubtitleClient) CreateBulk(builders ...*SubtitleCreate) *SubtitleCreateBulk {
+	return &SubtitleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SubtitleClient) MapCreateBulk(slice any, setFunc func(*SubtitleCreate, int)) *SubtitleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SubtitleCreateBulk{err: fmt.Errorf("calling to SubtitleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SubtitleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SubtitleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Subtitle.
+func (c *SubtitleClient) Update() *SubtitleUpdate {
+	mutation := newSubtitleMutation(c.config, OpUpdate)
+	return &SubtitleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SubtitleClient) UpdateOne(_m *Subtitle) *SubtitleUpdateOne {
+	mutation := newSubtitleMutation(c.config, OpUpdateOne, withSubtitle(_m))
+	return &SubtitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SubtitleClient) UpdateOneID(id int64) *SubtitleUpdateOne {
+	mutation := newSubtitleMutation(c.config, OpUpdateOne, withSubtitleID(id))
+	return &SubtitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Subtitle.
+func (c *SubtitleClient) Delete() *SubtitleDelete {
+	mutation := newSubtitleMutation(c.config, OpDelete)
+	return &SubtitleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SubtitleClient) DeleteOne(_m *Subtitle) *SubtitleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SubtitleClient) DeleteOneID(id int64) *SubtitleDeleteOne {
+	builder := c.Delete().Where(subtitle.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SubtitleDeleteOne{builder}
+}
+
+// Query returns a query builder for Subtitle.
+func (c *SubtitleClient) Query() *SubtitleQuery {
+	return &SubtitleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSubtitle},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Subtitle entity by its id.
+func (c *SubtitleClient) Get(ctx context.Context, id int64) (*Subtitle, error) {
+	return c.Query().Where(subtitle.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SubtitleClient) GetX(ctx context.Context, id int64) *Subtitle {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryMediaFile queries the media_file edge of a Subtitle.
+func (c *SubtitleClient) QueryMediaFile(_m *Subtitle) *CatalogFileQuery {
+	query := (&CatalogFileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(subtitle.Table, subtitle.FieldID, id),
+			sqlgraph.To(catalogfile.Table, catalogfile.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, subtitle.MediaFileTable, subtitle.MediaFileColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SubtitleClient) Hooks() []Hook {
+	return c.hooks.Subtitle
+}
+
+// Interceptors returns the client interceptors.
+func (c *SubtitleClient) Interceptors() []Interceptor {
+	return c.inters.Subtitle
+}
+
+func (c *SubtitleClient) mutate(ctx context.Context, m *SubtitleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SubtitleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SubtitleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SubtitleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SubtitleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Subtitle mutation op: %q", m.Op())
+	}
+}
+
 // TVDownloadClient is a client for the TVDownload schema.
 type TVDownloadClient struct {
 	config
@@ -11259,9 +11416,9 @@ type (
 		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
 		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, TVDownload,
-		TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret,
-		UnmappedFile, User, WatcherNode []ent.Hook
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, UnmappedFile, User, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CatalogFile, CatalogFileLink,
@@ -11275,9 +11432,9 @@ type (
 		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RoleAssignment,
 		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, TVDownload,
-		TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret,
-		UnmappedFile, User, WatcherNode []ent.Interceptor
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, UnmappedFile, User, WatcherNode []ent.Interceptor
 	}
 )
 

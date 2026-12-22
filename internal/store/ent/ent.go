@@ -74,6 +74,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/solverclearance"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subject"
+	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
@@ -206,6 +207,7 @@ func checkColumn(t, c string) error {
 			solver.Table:                   solver.ValidColumn,
 			solverclearance.Table:          solverclearance.ValidColumn,
 			subject.Table:                  subject.ValidColumn,
+			subtitle.Table:                 subtitle.ValidColumn,
 			tvdownload.Table:               tvdownload.ValidColumn,
 			tvsearch.Table:                 tvsearch.ValidColumn,
 			title.Table:                    title.ValidColumn,

@@ -1,0 +1,6 @@
+-- Create "subtitles" table
+CREATE TABLE `subtitles` (`id` integer NOT NULL PRIMARY KEY AUTOINCREMENT, `origin` text NOT NULL, `language` text NOT NULL, `hi` bool NOT NULL DEFAULT (false), `forced` bool NOT NULL DEFAULT (false), `is_default` bool NOT NULL DEFAULT (false), `format` text NOT NULL, `stream_index` integer NULL, `provider` text NULL, `provider_sub_id` text NULL, `release_info` text NULL, `uploader` text NULL, `score` integer NULL, `score_max` integer NULL, `matches` json NULL, `sync` json NULL, `mods` json NULL, `media_file_id` integer NOT NULL, CONSTRAINT `subtitles_catalog_files_media_file` FOREIGN KEY (`media_file_id`) REFERENCES `catalog_files` (`id`) ON DELETE CASCADE, CONSTRAINT `subtitle_stream_index` CHECK ((origin = 'embedded' AND stream_index IS NOT NULL AND stream_index >= 0) OR (origin <> 'embedded' AND stream_index IS NULL)));
+-- Create index "subtitle_media_file_id_stream_index" to table: "subtitles"
+CREATE UNIQUE INDEX `subtitle_media_file_id_stream_index` ON `subtitles` (`media_file_id`, `stream_index`);
+-- Create index "subtitle_media_file_id_language_forced" to table: "subtitles"
+CREATE INDEX `subtitle_media_file_id_language_forced` ON `subtitles` (`media_file_id`, `language`, `forced`);

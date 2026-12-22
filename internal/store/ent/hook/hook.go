@@ -753,6 +753,18 @@ func (f SubjectFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SubjectMutation", m)
 }
 
+// The SubtitleFunc type is an adapter to allow the use of ordinary
+// function as Subtitle mutator.
+type SubtitleFunc func(context.Context, *ent.SubtitleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SubtitleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SubtitleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SubtitleMutation", m)
+}
+
 // The TVDownloadFunc type is an adapter to allow the use of ordinary
 // function as TVDownload mutator.
 type TVDownloadFunc func(context.Context, *ent.TVDownloadMutation) (ent.Value, error)

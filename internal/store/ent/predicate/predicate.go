@@ -192,6 +192,9 @@ type SolverClearance func(*sql.Selector)
 // Subject is the predicate function for subject builders.
 type Subject func(*sql.Selector)
 
+// Subtitle is the predicate function for subtitle builders.
+type Subtitle func(*sql.Selector)
+
 // TVDownload is the predicate function for tvdownload builders.
 type TVDownload func(*sql.Selector)
 
