@@ -60,6 +60,12 @@ catalog handoff for one match in the request slot. Only a `requestable` answer o
 request form; an absent series and one outside the principal's request scope both read
 `not_in_catalog`, and the UI does not tell them apart.
 
+The request form's "Search when fulfilled" choice sends `searchOnFulfil`. It starts off, and
+resets to off after each submitted request. When it is on, fulfilment (at auto-approval, approval
+or a later fulfilment job) queues one exact search per regular episode in scope that has aired and
+is not yet complete in the slot; specials and unaired episodes are skipped. Results are stored for
+review and nothing is grabbed automatically. The request list marks requests that carry the choice.
+
 Principals whose role grants `request:approve` for TV (Owner, Admin, Manager) also get a review
 queue on the same page: other requesters' pending requests, with Approve and Decline (an optional
 reason, at most 512 characters, which the requester sees), and approved requests whose fulfilment
@@ -83,6 +89,6 @@ the P1 kinds with requests.
 
 `e2e/requests.spec.ts` checks the shipped absence against the real binary and drives the staged
 UI with a contract-shaped fake (`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts`,
-`e2e/request-approval.spec.ts` and `e2e/request-policy.spec.ts` run the same command built with `-tags stagedrequests`, which serves the drafts through the
+`e2e/request-approval.spec.ts`, `e2e/request-policy.spec.ts` and `e2e/request-search.spec.ts` run the same command built with `-tags stagedrequests`, which serves the drafts through the
 real adapter (`internal/requestapi`); only the browser suite builds that variant. Requests use
 the built-in `tv-hd` slot, because the drafts list no slots.

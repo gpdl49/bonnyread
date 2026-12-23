@@ -136,7 +136,7 @@ export class FakeRequests {
       this.failNextCreate = undefined;
       return this.problem(route, failure);
     }
-    if (body.preset !== 'all' || body.searchOnFulfil !== false || !('entityId' in body.target) || body.slotId !== 'tv-hd') {
+    if (body.preset !== 'all' || typeof body.searchOnFulfil !== 'boolean' || !('entityId' in body.target) || body.slotId !== 'tv-hd') {
       return this.problem(route, { status: 422, code: 'validation_failed', detail: 'Only complete TV series and seasons can be requested.' });
     }
     const candidate = { target: body.target, includeSpecials: body.includeSpecials ?? false };
@@ -162,7 +162,7 @@ export class FakeRequests {
     const created: UserRequest = {
       id: String(this.nextId++), requestedBy: this.userId, target: body.target, slotId: body.slotId, mediaKind: 'tv',
       includeSpecials: candidate.includeSpecials, status: 'pending', quotaUnits: units, createdAt: '2026-12-22T10:00:00Z',
-      preset: 'all', searchOnFulfil: false
+      preset: 'all', searchOnFulfil: body.searchOnFulfil
     };
     this.requests.push(created);
     this.quota = { ...this.quota, used: this.quota.used + units, remaining: this.quota.remaining === null ? null : this.quota.remaining - units,
