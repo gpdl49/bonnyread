@@ -23,10 +23,11 @@ const ContentType = string(expfmt.FmtText)
 
 // Process is this process's registry: Go runtime, process and HTTP metrics.
 type Process struct {
-	registry             *prometheus.Registry
-	requests             *prometheus.CounterVec
-	duration             *prometheus.HistogramVec
-	evaluationRejections *prometheus.CounterVec
+	registry                    *prometheus.Registry
+	requests                    *prometheus.CounterVec
+	duration                    *prometheus.HistogramVec
+	evaluationRejections        *prometheus.CounterVec
+	evaluationSelectionFallback prometheus.Counter
 }
 
 // NewProcess builds a registry with Go runtime and process collectors and the
@@ -50,7 +51,7 @@ func NewProcess() *Process {
 		p.requests, p.duration,
 	)
 	registerRegexMetrics(p.registry)
-	p.evaluationRejections = registerEvaluationMetrics(p.registry)
+	p.evaluationRejections, p.evaluationSelectionFallback = registerEvaluationMetrics(p.registry)
 	registerHousekeepingMetrics(p.registry)
 	return p
 }

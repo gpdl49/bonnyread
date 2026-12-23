@@ -66,6 +66,7 @@ const (
 
 	SupersededBy Code = "SupersededBy"
 	HeldBy       Code = "HeldBy"
+	DominatedBy  Code = "DominatedBy"
 
 	IncumbentChanged Code = "IncumbentChanged"
 )

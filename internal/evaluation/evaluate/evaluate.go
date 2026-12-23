@@ -4,8 +4,8 @@
 // rank key. It is pure: profiles, incumbents and the blocklist arrive in the
 // caller's snapshot, and nothing here reads the database (EVL-002).
 //
-// Stage 5c delay timing is Compiled.Timing (delay.go); persisted holds and
-// the grab transaction live with the caller, which owns the database.
+// Compiled.Timing handles stage 5c and SelectTV handles TV combination
+// selection at stage 6. The caller manages persisted holds and commit.
 //
 // Outstanding: availability holds.
 package evaluate
@@ -47,6 +47,7 @@ type Release struct {
 	Size            int64  // bytes; 0 when unknown
 	PublishedAt     time.Time
 	IndexerPriority int
+	IndexerFlags    cond.Known[cond.IndexerFlags]
 	Seeders         int // -1 when unknown
 	Leechers        int // -1 when unknown
 	// Languages are indexer-declared languages; nil when not declared.
@@ -129,8 +130,11 @@ type Options struct {
 	Propers Propers
 	// PreferTorrent is the delay policy's preferred protocol; Usenet is
 	// preferred when no delay profile exists.
-	PreferTorrent bool
-	Now           time.Time
+	PreferTorrent      bool
+	PreferIndexerFlags bool
+	// Anime uses Sonarr's anime tie-break for the matched TV Title.
+	Anime bool
+	Now   time.Time
 }
 
 // Verdict is a decision's verdict.
@@ -149,22 +153,27 @@ type FormatScore struct {
 
 // Decision is a candidate's verdict with its findings and rank key.
 type Decision struct {
-	Matched  bool
-	Verdict  Verdict
-	Findings []Finding
-	Quality  QualityModel
-	Group    string
-	Score    int
-	Formats  []FormatScore
-	Key      rank.Key
+	// ReleaseID is available even for releases rejected before ranking.
+	ReleaseID string
+	Matched   bool
+	Verdict   Verdict
+	Findings  []Finding
+	Quality   QualityModel
+	Group     string
+	Score     int
+	Formats   []FormatScore
+	Key       rank.Key
 	// Until is when a Deferred decision becomes releasable (EVL-075).
 	Until time.Time
-	// Episodes are the episodes a matched Season release covers, in
-	// ascending order; FullSeason marks a season pack. Gain is the covered
-	// episodes the accepted release fills or upgrades (EVL-071, EVL-072).
+	// Season and Episodes identify the full payload of a matched TV release.
+	// FullSeason marks a season pack. Gain is the subset that fills or
+	// upgrades a slot (EVL-071, EVL-072).
+	Season     int
 	Episodes   []int
 	FullSeason bool
 	Gain       []int
+	// SelectionFallback records that the component exhausted its exact search budget.
+	SelectionFallback bool
 }
 
 // Reasons returns the codes of the non-pass findings; for an accepted
@@ -238,7 +247,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		opt.Propers = PreferAndUpgrade
 	}
 	r := &run{c: c, opt: opt}
-	d := Decision{Quality: QualityModel{Quality: quality.Unknown}}
+	d := Decision{ReleaseID: release.ID, Quality: QualityModel{Quality: quality.Unknown}}
 
 	var parsed movie.Release
 	var season covered
@@ -248,15 +257,16 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		r.add(StageMatch, r.matchCode(), Fail, map[string]any{"reason": "ambiguous_target"})
 	case target.Season != nil:
 		parsed, season = r.matchSeason(release.Title, *target.Season)
-		d.Episodes, d.FullSeason = season.numbers(), season.full
+		d.Season, d.Episodes, d.FullSeason = target.Season.Season, season.numbers(), season.full
 		runtime *= len(season.episodes)
 	case target.Episode != nil:
 		parsed = r.matchEpisode(release.Title, *target.Episode)
+		d.Season, d.Episodes = target.Episode.Season, []int{target.Episode.Episode}
 	default:
 		parsed = r.matchMovie(release.Title, target)
 	}
 	if r.rejected {
-		d.Episodes, d.FullSeason = nil, false
+		d.Season, d.Episodes, d.FullSeason = 0, nil, false
 		return r.decision(d)
 	}
 
@@ -264,7 +274,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	attrs := parsed.Attributes
 
 	// Stage 3: facts and item gates.
-	base := cond.Facts{Protocol: cond.Is(release.Protocol), IndexerID: cond.Is(release.IndexerID)}
+	base := cond.Facts{Protocol: cond.Is(release.Protocol), IndexerID: cond.Is(release.IndexerID), IndexerFlags: release.IndexerFlags}
 	if release.Size > 0 {
 		base.Size = cond.Is(release.Size)
 	}
@@ -336,13 +346,25 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		}
 	} else {
 		c.incumbents(ctx, r, d, target, opt)
+		if target.Episode != nil && !r.rejected {
+			d.Gain = slices.Clone(d.Episodes)
+		}
 	}
 
 	revision := d.Quality.Revision
 	if opt.Propers == DoNotPrefer {
 		revision = Revision{}
 	}
+	var firstEpisode, indexerFlagScore int
+	if len(d.Episodes) > 0 {
+		firstEpisode = d.Episodes[0]
+	}
+	if opt.PreferIndexerFlags && release.IndexerFlags.Known {
+		indexerFlagScore = release.IndexerFlags.Value.RankScore()
+	}
 	d.Key = rank.Build(rank.Release{
+		FullSeason: d.FullSeason, EpisodeCount: len(d.Episodes), FirstEpisode: firstEpisode,
+		Anime: opt.Anime, IndexerFlagScore: indexerFlagScore,
 		ID: release.ID, Torrent: release.Protocol == "torrent", PreferTorrent: opt.PreferTorrent,
 		IndexerPriority: release.IndexerPriority, Seeders: release.Seeders, Leechers: release.Leechers,
 		PublishedAt: release.PublishedAt, Size: release.Size, PreferredSize: preferredSize,
