@@ -293,28 +293,64 @@ class ExtractorTest(unittest.TestCase):
         }
         """)
 
-    def test_radarr_partial_revision_asserts_only_named_fields(self):
-        cases, report, _ = self.run_app("radarr", {"R.cs": self.REVISION_FIXTURE})
-        got = {c["title"]: c["attributes"]["revision"] for c in cases.values()}
-        self.assertEqual(got, {
-            "Lantern.Harbor.2024.PROPER.720p": {"version": 2},  # real and is_repack are never filled in
-            "Lantern.Harbor.2024.REAL.720p": {"real": 1},
-            "Lantern.Harbor.2024.REPACK.720p": {"is_repack": True, "version": 2},
-            "Lantern.Harbor.2024.PROPER.1080p": {"is_repack": False, "version": 2},
-            "Lantern.Harbor.2024.RERIP.720p": {"is_repack": True},
-        })
-        self.assertNotIn("partial-revision", report["unprojected"])
-        self.assertEqual(report["unprojected"]["conflicting-assertions:revision"], 2)
-        self.assertEqual(report["unprojected"]["type-mismatch:revision.version"], 1)  # version 0
-        self.assertEqual(report["unprojected"]["axis-poisoned:revision"], 1)
-        self.assertEqual(report["unprojected"]["invalid-for-schema:revision"], 2)  # repack at version 1
-        self.assertEqual(report["skipped"], {"no-projectable-assertion": 3})
+    def test_partial_revision_asserts_only_named_fields(self):
+        for app in ("radarr", "sonarr"):
+            with self.subTest(app=app):  # each app builds its own fixture repository
+                cases, report, _ = self.run_app(app, {"R.cs": self.REVISION_FIXTURE})
+                got = {c["title"]: c["attributes"]["revision"] for c in cases.values()}
+                self.assertEqual(got, {
+                    "Lantern.Harbor.2024.PROPER.720p": {"version": 2},  # real and is_repack are never filled in
+                    "Lantern.Harbor.2024.REAL.720p": {"real": 1},
+                    "Lantern.Harbor.2024.REPACK.720p": {"is_repack": True, "version": 2},
+                    "Lantern.Harbor.2024.PROPER.1080p": {"is_repack": False, "version": 2},
+                    "Lantern.Harbor.2024.RERIP.720p": {"is_repack": True},
+                })
+                self.assertNotIn("partial-revision", report["unprojected"])
+                self.assertEqual(report["unprojected"]["conflicting-assertions:revision"], 2)
+                self.assertEqual(report["unprojected"]["type-mismatch:revision.version"], 1)  # version 0
+                self.assertEqual(report["unprojected"]["axis-poisoned:revision"], 1)
+                self.assertEqual(report["unprojected"]["invalid-for-schema:revision"], 2)  # repack at version 1
+                self.assertEqual(report["skipped"], {"no-projectable-assertion": 3})
 
-    def test_sonarr_partial_revision_stays_unprojected(self):
+    def test_revision_apps_gate_projection(self):
+        ax.REVISION_APPS.discard("sonarr")
+        self.addCleanup(ax.REVISION_APPS.add, "sonarr")
         cases, report, _ = self.run_app("sonarr", {"R.cs": self.REVISION_FIXTURE})
         self.assertEqual(cases, {})
         self.assertEqual(report["unprojected"]["partial-revision"], 13)
         self.assertEqual(report["skipped"], {"no-projectable-assertion": 8})
+
+    def test_fingerprinted_sonarr_helper_projects_version(self):
+        tests = {"Q.cs": fixture("""
+        [TestCase("Reed.Lake.S01E01.720p.WEB-DL", false)]
+        [TestCase("Reed.Lake.S01E02.PROPER.720p.WEB-DL", true)]
+        public void webdl(string title, bool proper)
+        {
+            ParseAndVerifyQuality(title, Quality.WEBDL720p, proper);
+        }
+
+        private void ParseAndVerifyQuality(string title, Quality expected, bool proper)
+        {
+            var parsed = QualityParser.ParseQuality(title);
+            parsed.Quality.Should().Be(expected);
+            parsed.Revision.Version.Should().Be(proper ? 2 : 1);
+        }
+        """)}
+        cases, report, _ = self.run_app("sonarr", tests)
+        self.assertEqual(cases, {})  # fingerprint differs from the pinned helper
+        self.assertEqual(report["skipped"], {"helper-call-not-expanded": 2})
+
+        ax.HELPER_FINGERPRINTS["sonarr"] = ax.helper_fingerprint(ax.lex(tests["Q.cs"]))
+        self.tmp.cleanup()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        cases, _, _ = self.run_app("sonarr", tests)
+        got = {c["title"]: c["attributes"] for c in cases.values()}
+        quality = {"modifier": "none", "resolution": 720, "source": "webdl"}
+        self.assertEqual(got, {
+            "Reed.Lake.S01E01.720p.WEB-DL": {**quality, "revision": {"version": 1}},
+            "Reed.Lake.S01E02.PROPER.720p.WEB-DL": {**quality, "revision": {"version": 2}},
+        })
 
     def test_row_accounting_ignores_and_generators(self):
         _, report, _ = self.run_app("radarr", {"G.cs": fixture("""

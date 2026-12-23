@@ -126,7 +126,8 @@ LANGUAGES = {  # Arr language name -> ISO 639-1; "Unknown" is the agreed sentine
 }
 # The one helper accepted, pinned by sha256 over its rendered declaration (see helper_fingerprint).
 # Any other body, overload or revision is "helper-call-not-expanded". Audited semantics:
-#   sonarr: asserts QualityModel.Quality equals the Quality argument (plus a partial revision).
+#   sonarr: asserts QualityModel.Quality equals the Quality argument, and
+#           Revision.Version == (proper ? 2 : 1).
 #   radarr: asserts Source always, Resolution only when not Unknown, Modifier only when not
 #           NONE, and Revision.Version == (proper ? 2 : 1).
 HELPER = "ParseAndVerifyQuality"
@@ -137,8 +138,8 @@ HELPER_FINGERPRINTS = {
 SKIP_ROW_ARGS = {"Ignore", "IgnoreReason", "Explicit", "ExpectedResult"}
 # Apps whose revision assertions are projected as partial revision objects. Each asserted
 # field (real, version, is_repack) is compared alone; unasserted fields are never filled
-# in. Sonarr revisions stay unprojected until the TV evaluator owns them.
-REVISION_APPS = {"radarr"}
+# in. Both pinned apps are projected; the set stays so a new app opts in explicitly.
+REVISION_APPS = {"radarr", "sonarr"}
 
 
 class Unsupported(Exception):
@@ -311,16 +312,17 @@ def helper_fingerprint(tokens):
 
 def helper_facts(app, title, args):
     """Facts for the fingerprinted helper call; args are evaluated values after the title."""
-    revision = (title, "quality", "Revision.Version", None, "Be", None)  # sonarr: not projected
+    def version(proper):  # both pinned bodies assert Version == (proper ? 2 : 1)
+        return (2 if proper else 1) if isinstance(proper, bool) else None
+
     if app == "sonarr" and len(args) == 2 and isinstance(args[0], tuple) and args[0][0] == "Quality":
-        return [(title, "quality", "@sonarr-quality", None, "Be", args[0]), revision]
+        return [(title, "quality", "@sonarr-quality", None, "Be", args[0]),
+                (title, "quality", "Revision.Version", None, "Be", version(args[1]))]
     if app == "radarr" and len(args) in (3, 4):
         source, resolution = args[0], args[2]
         modifier = args[3] if len(args) == 4 else ("Modifier", "NONE")
-        proper = args[1]  # the pinned body asserts Version == (proper ? 2 : 1)
-        version = (2 if proper else 1) if isinstance(proper, bool) else None
         facts = [(title, "quality", "Quality.Source", None, "Be", source),
-                 (title, "quality", "Revision.Version", None, "Be", version)]
+                 (title, "quality", "Revision.Version", None, "Be", version(args[1]))]
         if resolution != ("Resolution", "Unknown"):
             facts.append((title, "quality", "Quality.Resolution", None, "Be", resolution))
         if modifier != ("Modifier", "NONE"):
