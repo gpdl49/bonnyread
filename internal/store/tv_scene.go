@@ -26,6 +26,16 @@ func position(n xem.Numbering) episodePosition { return episodePosition{n.Season
 type sceneTarget struct {
 	itemID, tvdbID int64
 	absolute       int
+	sceneSeason    *int
+	sceneEpisode   *int
+	sceneAbsolute  *int
+	unverified     bool
+}
+
+func (t sceneTarget) equal(other sceneTarget) bool {
+	return t.itemID == other.itemID && t.tvdbID == other.tvdbID && t.absolute == other.absolute &&
+		equalPtr(t.sceneSeason, other.sceneSeason) && equalPtr(t.sceneEpisode, other.sceneEpisode) &&
+		equalPtr(t.sceneAbsolute, other.sceneAbsolute) && t.unverified == other.unverified
 }
 
 type sceneSnapshot struct {
@@ -48,7 +58,11 @@ func readSceneSnapshot(ctx context.Context, tx *Tx, tvdbID int64) (sceneSnapshot
 	result = sceneSnapshot{series.ID, series.RefreshedAt, make(map[episodePosition]sceneTarget, len(catalog.episodeByID))}
 	for id, node := range catalog.episodeByID {
 		info := node.Edges.EpisodeInfo
-		target := sceneTarget{itemID: info.ID, tvdbID: id}
+		target := sceneTarget{
+			itemID: info.ID, tvdbID: id,
+			sceneSeason: info.SceneSeason, sceneEpisode: info.SceneEpisode, sceneAbsolute: info.SceneAbsolute,
+			unverified: info.UnverifiedScene,
+		}
 		if info.AbsoluteNumber != nil {
 			target.absolute = *info.AbsoluteNumber
 		}
@@ -63,6 +77,7 @@ func readSceneSnapshot(ctx context.Context, tx *Tx, tvdbID int64) (sceneSnapshot
 
 // ApplyXEMMappings fetches outside the transaction and binds the result to the
 // same catalog generation, TVDB episode identities and default-order positions.
+// A concurrent scene update also invalidates the lookup.
 // Ambiguous links are returned in provider order for a future multi-link model.
 // Unlisted episodes keep their scene fields, including extrapolated values.
 func (store *Store) ApplyXEMMappings(ctx context.Context, tvdbID int64, source SceneMappingSource) (xem.Mappings, error) {
@@ -93,7 +108,8 @@ func (store *Store) ApplyXEMMappings(ctx context.Context, tvdbID int64, source S
 		if err != nil {
 			return err
 		}
-		if current.seriesID != before.seriesID || !sameInstant(current.refreshed, before.refreshed) || !maps.Equal(current.episodes, before.episodes) {
+		if current.seriesID != before.seriesID || !sameInstant(current.refreshed, before.refreshed) ||
+			!maps.EqualFunc(current.episodes, before.episodes, sceneTarget.equal) {
 			return ErrStaleSceneMapping
 		}
 

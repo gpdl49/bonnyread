@@ -142,3 +142,28 @@ func TestXEMRejectsMappingAcrossRenumber(t *testing.T) {
 		t.Fatalf("fresh mapping = %+v", got)
 	}
 }
+
+func TestXEMRejectsMappingAcrossSceneUpdate(t *testing.T) {
+	ctx := t.Context()
+	db := openTVTestStore(t)
+	mustIngest(t, db, ingestFixture(), true)
+
+	old := xem.Mapping{Canonical: xem.Numbering{Season: 1, Episode: 1}, Scene: xem.Numbering{Season: 3, Episode: 7}}
+	newer := old
+	newer.Scene.Episode = 8
+	_, err := db.ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
+		_, err := db.ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
+			return xem.Mappings{newer}, nil
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return xem.Mappings{old}, nil
+	}))
+	if !errors.Is(err, ErrStaleSceneMapping) {
+		t.Fatalf("expected stale lookup, got %v", err)
+	}
+	if got := mustEpisode(t, db, 930); !equalPtr(got.SceneEpisode, new(8)) {
+		t.Fatalf("newer scene mapping was overwritten: %+v", got)
+	}
+}
