@@ -20,16 +20,24 @@ func RequestQuotaReadKinds(p Principal, subjectID string, named bool) ([]string,
 	}
 	var readable []string
 	for _, kind := range kinds {
-		for _, a := range p.Assignments {
-			if p.grants(a, "user:read") && len(a.LibraryGroups) == 0 && a.coversKind(kind) &&
-				(a.Ownership != OwnershipOwn || p.UserID == subjectID) {
-				readable = append(readable, kind)
-				break
-			}
+		if p.CanAccessWholeKindQuota("user:read", kind, subjectID) {
+			readable = append(readable, kind)
 		}
 	}
 	if len(readable) == 0 {
 		return nil, denied
 	}
 	return readable, nil
+}
+
+// CanAccessWholeKindQuota requires one assignment covering the whole kind. Quotas
+// span all library groups. Ownership applies only to an individual override.
+func (p Principal) CanAccessWholeKindQuota(permission, kind, subject string) bool {
+	for _, a := range p.Assignments {
+		if p.grants(a, permission) && a.coversKind(kind) && len(a.LibraryGroups) == 0 &&
+			(a.Ownership != OwnershipOwn || subject != "" && p.UserID == subject) {
+			return true
+		}
+	}
+	return false
 }

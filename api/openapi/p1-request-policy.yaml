@@ -1,0 +1,195 @@
+openapi: 3.1.0
+info:
+  title: Bonnyread draft request policy administration
+  version: 0.1.0
+security:
+  - session: []
+  - bearer: []
+  - apiKey: []
+paths:
+  /api/v1/request-quota-defaults/{subject}/{kind}:
+    parameters:
+      - $ref: '#/components/parameters/QuotaDefaultSubject'
+      - $ref: '#/components/parameters/QuotaPolicyKind'
+    get:
+      operationId: getRequestQuotaDefault
+      summary: Read the configured quota for the global fallback or a built-in role.
+      x-permission: user:read
+      responses:
+        '200': {$ref: '#/components/responses/ConfiguredQuotaResponse'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+    put:
+      operationId: putRequestQuotaDefault
+      summary: Replace the configured quota for the global fallback or a built-in role.
+      description: |
+        Requires user:update across all library groups for this media kind. Only
+        Owners can change the Owner default. For any pair of roles that can
+        grant request creation for the kind, one rolling policy must admit every
+        request the other would admit. If both admit the same requests, their
+        reporting windows must agree. Ambiguous defaults return 409.
+      x-permission: user:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RequestQuotaSetting'}
+      responses:
+        '200': {$ref: '#/components/responses/ConfiguredQuotaResponse'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+    delete:
+      operationId: deleteRequestQuotaDefault
+      summary: Remove the configured quota for the global fallback or a built-in role and restore inheritance.
+      description: Returns 409 if restoring the built-in default would leave an ambiguous role window.
+      x-permission: user:update
+      responses:
+        '204': {description: The quota is inherited.}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+  /api/v1/users/{id}/quota-overrides/{kind}:
+    parameters:
+      - $ref: '#/components/parameters/QuotaUserId'
+      - $ref: '#/components/parameters/QuotaPolicyKind'
+    get:
+      operationId: getUserQuotaOverride
+      summary: Read the configured quota for a user.
+      x-permission: user:read
+      responses:
+        '200': {$ref: '#/components/responses/ConfiguredQuotaResponse'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+    put:
+      operationId: putUserQuotaOverride
+      summary: Replace the configured quota for a user.
+      x-permission: user:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RequestQuotaSetting'}
+      responses:
+        '200': {$ref: '#/components/responses/ConfiguredQuotaResponse'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+    delete:
+      operationId: deleteUserQuotaOverride
+      summary: Remove the configured quota for a user and restore inheritance.
+      x-permission: user:update
+      responses:
+        '204': {description: The quota is inherited.}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+
+  /api/v1/slot-definitions/{id}/request-rights:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+    get:
+      operationId: getSlotRequestRights
+      summary: Read configured and effective request rights for a slot.
+      x-permission: library:read
+      responses:
+        '200': {$ref: '#/components/responses/SlotRequestRightsResponse'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+    put:
+      operationId: putSlotRequestRights
+      summary: Replace both request-rights settings for a slot.
+      description: Requires library:update for the slot's media kind across all library groups.
+      x-permission: library:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SlotRequestRightsSetting'}
+      responses:
+        '200': {$ref: '#/components/responses/SlotRequestRightsResponse'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {$ref: 'first-live.yaml#/components/securitySchemes/session'}
+    bearer: {$ref: 'first-live.yaml#/components/securitySchemes/bearer'}
+    apiKey: {$ref: 'first-live.yaml#/components/securitySchemes/apiKey'}
+  parameters:
+    QuotaDefaultSubject:
+      name: subject
+      in: path
+      required: true
+      schema: {type: string, enum: [global, owner, admin, manager, member, requester, viewer, service]}
+    QuotaUserId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    QuotaPolicyKind:
+      name: kind
+      in: path
+      required: true
+      schema: {type: string, enum: [movie, tv, music, book, adult, comic]}
+  responses:
+    ConfiguredQuotaResponse:
+      description: Explicit configuration. A null configured value means inheritance.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ConfiguredRequestQuota'}
+    SlotRequestRightsResponse:
+      description: Configured overrides and effective rights, including inherited defaults.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/SlotRequestRights'}
+  schemas:
+    RequestQuotaSetting:
+      type: object
+      additionalProperties: false
+      required: [limit, days]
+      properties:
+        limit: {type: [integer, 'null'], format: int64, minimum: 0, description: Null explicitly grants unlimited quota.}
+        days: {type: integer, minimum: 1, maximum: 106751}
+    ConfiguredRequestQuota:
+      type: object
+      additionalProperties: false
+      required: [configured]
+      properties:
+        configured:
+          $ref: '#/components/schemas/NullableRequestQuotaSetting'
+    NullableRequestQuotaSetting:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [limit, days]
+      properties:
+        limit: {type: [integer, 'null'], format: int64, minimum: 0}
+        days: {type: integer, minimum: 1, maximum: 106751}
+    SlotRequestRole:
+      type: string
+      enum: [owner, admin, manager, member, requester, viewer, service]
+    SlotRequestRightsSetting:
+      type: object
+      additionalProperties: false
+      required: [requestableBy, autoApproveFor]
+      properties:
+        requestableBy:
+          type: [array, 'null']
+          description: Null inherits the built-in list. An empty array grants no roles.
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/SlotRequestRole'}
+        autoApproveFor:
+          type: [array, 'null']
+          description: Null inherits the built-in list. An empty array grants no roles.
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/SlotRequestRole'}
+    EffectiveSlotRequestRights:
+      type: object
+      additionalProperties: false
+      required: [requestableBy, autoApproveFor]
+      properties:
+        requestableBy:
+          type: array
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/SlotRequestRole'}
+        autoApproveFor:
+          type: array
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/SlotRequestRole'}
+    SlotRequestRights:
+      type: object
+      additionalProperties: false
+      required: [configured, effective]
+      properties:
+        configured: {$ref: '#/components/schemas/SlotRequestRightsSetting'}
+        effective: {$ref: '#/components/schemas/EffectiveSlotRequestRights'}

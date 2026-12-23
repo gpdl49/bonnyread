@@ -12,3 +12,6 @@ var RequestQuotas []byte
 
 //go:embed p1-request-discovery.yaml
 var RequestDiscovery []byte
+
+//go:embed p1-request-policy.yaml
+var RequestPolicy []byte
