@@ -18,7 +18,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"

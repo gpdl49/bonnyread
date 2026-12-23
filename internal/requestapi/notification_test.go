@@ -16,7 +16,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -87,11 +89,78 @@ func extendSpec(contracts []Contract) (*openapi3.T, error) {
 				return nil, err
 			}
 		}
+		if err := extendEnums(live, draft[enumExtensions]); err != nil {
+			return nil, err
+		}
 	}
 	if raw, err = json.Marshal(live); err != nil {
 		return nil, err
 	}
 	return openapi3.NewLoader().LoadFromData(raw)
+}
+
+// enumExtensions is the top-level key with which a contract adds values to a
+// published enum: a map from a #/components/… pointer to a list of
+// {value, varname}. The varname keeps x-enum-varnames aligned with enum.
+const enumExtensions = "x-enum-extensions"
+
+// extendEnums adds the values of each extension to the enum at its pointer. A
+// pointer that is not an enum, or a value that is already there, is an error.
+func extendEnums(live map[string]any, extensions any) error {
+	if extensions == nil {
+		return nil
+	}
+	byPointer, ok := extensions.(map[string]any)
+	if !ok {
+		return fmt.Errorf("%s is not a map", enumExtensions)
+	}
+	for pointer, added := range byPointer {
+		target, ok := resolvePointer(live, pointer)
+		enum, isEnum := target["enum"].([]any)
+		if !ok || !isEnum {
+			return fmt.Errorf("%s: %q is not a published enum", enumExtensions, pointer)
+		}
+		names, hasNames := target["x-enum-varnames"].([]any)
+		values, ok := added.([]any)
+		if !ok || len(values) == 0 {
+			return fmt.Errorf("%s: %q adds no values", enumExtensions, pointer)
+		}
+		for _, raw := range values {
+			entry, _ := raw.(map[string]any)
+			value, _ := entry["value"].(string)
+			name, _ := entry["varname"].(string)
+			if value == "" || name == "" || len(entry) != 2 {
+				return fmt.Errorf("%s: %q needs exactly a value and a varname", enumExtensions, pointer)
+			}
+			if slices.Contains(enum, any(value)) {
+				return fmt.Errorf("%s: %q already lists %q", enumExtensions, pointer, value)
+			}
+			enum = append(enum, value)
+			names = append(names, name)
+		}
+		target["enum"] = enum
+		if hasNames {
+			target["x-enum-varnames"] = names
+		}
+	}
+	return nil
+}
+
+func resolvePointer(document map[string]any, pointer string) (map[string]any, bool) {
+	path, ok := strings.CutPrefix(pointer, "#/components/")
+	if !ok {
+		return nil, false
+	}
+	node := document["components"]
+	for _, part := range strings.Split(path, "/") {
+		parent, ok := node.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		node = parent[strings.ReplaceAll(strings.ReplaceAll(part, "~1", "/"), "~0", "~")]
+	}
+	target, ok := node.(map[string]any)
+	return target, ok
 }
 
 // mergeNamed adds the members of from[key] to into[key]. A member that only

@@ -6,8 +6,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/gpdl49/bonnyread/internal/httpapi/quotacontract"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -52,7 +51,7 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 	assertQuota := func(kind string, days int, limit string) {
 		t.Helper()
 		res := check(alice, "GET", mine, "", 200, "")
-		var quotas quotacontract.RequestQuotas
+		var quotas wire.RequestQuotas
 		s.must(json.Unmarshal(res.body, &quotas))
 		actual, err := json.Marshal(quotas[kind].Limit)
 		s.must(err)

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -198,8 +199,18 @@ func notificationCursorError() error {
 }
 
 func (app *App) ListNotificationEventTypes(context.Context) (gen.NotificationEventTypeList, error) {
+	return notificationEventTypes(contract.Types), nil
+}
+
+// ListStagedNotificationEventTypes is the event catalog of the staged request
+// server: the published types and the staged ones.
+func (app *App) ListStagedNotificationEventTypes(context.Context) (gen.NotificationEventTypeList, error) {
+	return notificationEventTypes(append(slices.Clone(contract.Types), contract.StagedTypes()...)), nil
+}
+
+func notificationEventTypes(types []contract.EventType) gen.NotificationEventTypeList {
 	out := gen.NotificationEventTypeList{}
-	for _, kind := range contract.Types {
+	for _, kind := range types {
 		audience := gen.NotificationEventTypeAudience("media")
 		if kind.Admin {
 			audience = "admin"
@@ -209,12 +220,22 @@ func (app *App) ListNotificationEventTypes(context.Context) (gen.NotificationEve
 			DataSchema: "#/components/schemas/" + kind.DataSchema,
 		})
 	}
-	return out, nil
+	return out
 }
 
 func (app *App) ListNotificationTemplates(context.Context) (gen.NotificationTemplateCatalog, error) {
+	return notificationTemplates(notify.TemplateEventTypes()), nil
+}
+
+// ListStagedNotificationTemplates is the template catalog of the staged
+// request server, which also documents the staged types' defaults.
+func (app *App) ListStagedNotificationTemplates(context.Context) (gen.NotificationTemplateCatalog, error) {
+	return notificationTemplates(notify.StagedTemplateEventTypes()), nil
+}
+
+func notificationTemplates(types []contract.EventType) gen.NotificationTemplateCatalog {
 	out := gen.NotificationTemplateCatalog{Items: []gen.NotificationTemplateDefault{}}
-	for _, kind := range notify.TemplateEventTypes() {
+	for _, kind := range types {
 		variables := notify.Variables(kind.ID)
 		item := gen.NotificationTemplateDefault{
 			EventType: kind.ID, Description: kind.Description, Template: templateResource(notify.DefaultTemplate(kind.ID)),
@@ -227,7 +248,7 @@ func (app *App) ListNotificationTemplates(context.Context) (gen.NotificationTemp
 		}
 		out.Items = append(out.Items, item)
 	}
-	return out, nil
+	return out
 }
 
 // PreviewNotificationTemplate renders against a synthetic event only.

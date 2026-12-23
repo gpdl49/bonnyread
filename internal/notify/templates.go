@@ -163,6 +163,13 @@ func TemplateEventTypes() []contract.EventType {
 	return append(types, contract.EventType{ID: contract.Test, Description: "A test notification."})
 }
 
+// StagedTemplateEventTypes is TemplateEventTypes with the staged types, which
+// only the staged request server lists. Overrides of a staged type are still
+// rejected: ValidateTemplate accepts only TemplateEventTypes.
+func StagedTemplateEventTypes() []contract.EventType {
+	return append(TemplateEventTypes(), contract.StagedTypes()...)
+}
+
 func lookupTemplateType(eventType string) (contract.EventType, bool) {
 	for _, kind := range TemplateEventTypes() {
 		if kind.ID == eventType {

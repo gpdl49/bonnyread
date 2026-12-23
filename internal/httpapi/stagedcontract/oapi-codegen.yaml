@@ -1,4 +1,4 @@
-package: discoverycontract
+package: stagedcontract
 output: models.gen.go
 generate:
   models: true

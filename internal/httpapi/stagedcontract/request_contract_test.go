@@ -1,4 +1,4 @@
-package requestcontract
+package stagedcontract
 
 import (
 	"encoding/json"

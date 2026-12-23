@@ -3,22 +3,12 @@ package requestapi
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/api/openapi"
 	"github.com/gpdl49/bonnyread/internal/app"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/policycontract"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
 
-func requestPolicyContract(core *app.App) httpapi.Contract {
-	return httpapi.Contract{Document: openapi.RequestPolicy, Register: func(b httpapi.Bindings) {
-		strict := wire.NewStrictHandlerWithOptions(policies{core}, nil, wire.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc: b.RequestError, ResponseErrorHandlerFunc: b.ResponseError,
-		})
-		wire.HandlerWithOptions(strict, wire.StdHTTPServerOptions{BaseRouter: b.Router, ErrorHandlerFunc: b.RequestError})
-	}}
-}
-
+// policies adapts the quota and slot-right administration.
 type policies struct{ core *app.App }
 
 func (api policies) GetRequestQuotaDefault(ctx context.Context, req wire.GetRequestQuotaDefaultRequestObject) (wire.GetRequestQuotaDefaultResponseObject, error) {
