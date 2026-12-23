@@ -97,21 +97,85 @@ func claimConformanceJob(t *testing.T, ctx context.Context, db *Store) *river.Jo
 	t.Helper()
 	// Run River's real claim statement directly so the test controls when
 	// attempts are handed out, without River also finalizing them.
-	var driver riverdriver.Driver[*sql.Tx] = riversqlite.New(db.State.DB)
-	if db.IsPostgres() {
-		driver = riverdatabasesql.New(db.State.DB)
-	}
-	now := time.Now().UTC().Add(time.Second)
-	result, err := driver.GetExecutor().JobGetAvailable(ctx, &riverdriver.JobGetAvailableParams{
-		ClientID: "conformance", Queue: river.QueueDefault, MaxToLock: 1, MaxAttemptedBy: 5, Now: &now,
-	})
+	jobs, err := claimAvailableConformanceJobs(ctx, db.State.DB, db.IsPostgres(), "conformance")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Jobs) != 1 {
-		t.Fatalf("claimed %d jobs, want 1", len(result.Jobs))
+	if len(jobs) != 1 {
+		t.Fatalf("claimed %d jobs, want 1", len(jobs))
 	}
-	return &river.Job[conformanceJob]{JobRow: result.Jobs[0]}
+	return &river.Job[conformanceJob]{JobRow: jobs[0]}
+}
+
+func claimAvailableConformanceJobs(ctx context.Context, db *sql.DB, postgres bool, node string) ([]*rivertype.JobRow, error) {
+	var driver riverdriver.Driver[*sql.Tx] = riversqlite.New(db)
+	if postgres {
+		driver = riverdatabasesql.New(db)
+	}
+	now := time.Now().UTC().Add(time.Second)
+	result, err := driver.GetExecutor().JobGetAvailable(ctx, &riverdriver.JobGetAvailableParams{
+		ClientID: node, Queue: river.QueueDefault, MaxToLock: 1, MaxAttemptedBy: 5, Now: &now,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result.Jobs, nil
+}
+
+func checkCompetingClaims(t *testing.T, config DatabaseConfig) {
+	ctx, cancel := context.WithTimeout(t.Context(), conformanceDeadline)
+	defer cancel()
+	dir := t.TempDir()
+	one := openConformanceStoreConfig(t, ctx, dir, nil, config)
+	var peer *sql.DB
+	if config.IsPostgres() {
+		peer = openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config).State.DB
+	} else {
+		peer = storetest.SQLitePeer(t, dir)
+	}
+
+	inserted, err := one.Queue.Insert(ctx, conformanceJob{Target: "claim once"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type claimResult struct {
+		node string
+		jobs []*rivertype.JobRow
+		err  error
+	}
+	start := make(chan struct{})
+	results := make(chan claimResult, 2)
+	for i, db := range []*sql.DB{one.State.DB, peer} {
+		go func() {
+			node := []string{"node-a", "node-b"}[i]
+			<-start
+			jobs, err := claimAvailableConformanceJobs(ctx, db, config.IsPostgres(), node)
+			results <- claimResult{node, jobs, err}
+		}()
+	}
+	close(start)
+	first, second := <-results, <-results
+	for _, result := range []claimResult{first, second} {
+		if result.err != nil {
+			t.Fatalf("%s claim: %v", result.node, result.err)
+		}
+	}
+	if len(first.jobs) == 0 {
+		first, second = second, first
+	}
+	if len(first.jobs) != 1 || len(second.jobs) != 0 {
+		t.Fatalf("claims returned %d and %d jobs, want exactly one winner", len(first.jobs), len(second.jobs))
+	}
+	job := first.jobs[0]
+	if job.ID != inserted.Job.ID || job.Attempt != 1 || job.State != rivertype.JobStateRunning ||
+		!slices.Equal(job.AttemptedBy, []string{first.node}) {
+		t.Fatalf("invalid claim from %s: %+v", first.node, job)
+	}
+	saved, err := one.Queue.JobGet(ctx, inserted.Job.ID)
+	if err != nil || saved.Attempt != 1 || saved.State != rivertype.JobStateRunning ||
+		!slices.Equal(saved.AttemptedBy, []string{first.node}) {
+		t.Fatalf("persisted claim: %+v, %v", saved, err)
+	}
 }
 
 func checkTransaction(t *testing.T, config DatabaseConfig) {
@@ -459,11 +523,15 @@ func checkSubjectFence(t *testing.T, config DatabaseConfig) {
 	}
 	// Bypass the production worker slot to isolate the generation guard.
 	// The first queue row is still running with the original claim identity.
-	replacement := claimConformanceJob(t, ctx, db)
+	peer := db
+	if config.IsPostgres() {
+		peer = openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+	}
+	replacement := claimConformanceJob(t, ctx, peer)
 	if err := db.Transact(ctx, func(tx *Tx) error { return db.CheckAttempt(ctx, tx, first.JobRow) }); err != nil {
 		t.Fatal(err)
 	}
-	newFence, err := db.Claim(ctx, oldFence.Subject, replacement.JobRow)
+	newFence, err := peer.Claim(ctx, oldFence.Subject, replacement.JobRow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -471,7 +539,7 @@ func checkSubjectFence(t *testing.T, config DatabaseConfig) {
 		t.Fatalf("replacement fence %+v, previous %+v", newFence, oldFence)
 	}
 	assertConformanceFence(t, ctx, db, oldFence, first)
-	if err := db.Transact(ctx, func(tx *Tx) error { return db.CheckFence(ctx, tx, newFence, replacement.JobRow) }); err != nil {
+	if err := peer.Transact(ctx, func(tx *Tx) error { return peer.CheckFence(ctx, tx, newFence, replacement.JobRow) }); err != nil {
 		t.Fatal(err)
 	}
 	assertConformanceRows(t, ctx, db.State.DB, conformanceRows{running: 2})
@@ -598,6 +666,7 @@ func TestPlatformStoreConformance(t *testing.T) {
 		name  string
 		check func(*testing.T, DatabaseConfig)
 	}{
+		{"competing_claims", checkCompetingClaims},
 		{"transaction", checkTransaction},
 		{"pending_dedupe", checkPendingDedupe},
 		{"cancellation_fence", checkCancellationFence},

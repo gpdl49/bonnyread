@@ -189,8 +189,13 @@ func leaseDB(t *testing.T) (*sql.DB, *sql.DB) {
 
 func TestLeaseProtocol(t *testing.T) {
 	t.Run("sqlite", func(t *testing.T) {
-		a, b := leaseDB(t)
-		checkLeaseProtocol(t, a, b, false)
+		dir := t.TempDir()
+		catalog, err := store.OpenConfigured(t.Context(), dir, store.DatabaseConfig{}, store.BackupOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = catalog.Close() })
+		checkLeaseProtocol(t, catalog.State.DB, storetest.SQLitePeer(t, dir), false)
 	})
 	t.Run("postgres", func(t *testing.T) {
 		database := store.PostgreSQL(storetest.PostgresDSN(t))
@@ -212,7 +217,36 @@ func checkLeaseProtocol(t *testing.T, dbA, dbB *sql.DB, postgres bool) {
 	clock := func() time.Time { return now }
 	a := &Leases{DB: dbA, Node: "a", TTL: 15 * time.Second, Now: clock}
 	b := &Leases{DB: dbB, Node: "b", TTL: 15 * time.Second, Now: clock}
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	// Both holders contend for a fresh lease through independent connections.
+	type outcome struct {
+		node  string
+		lease Lease
+		ok    bool
+		err   error
+	}
+	start := make(chan struct{})
+	results := make(chan outcome, 2)
+	for _, holder := range []*Leases{a, b} {
+		go func() {
+			<-start
+			lease, ok, err := holder.Acquire(ctx, "watch:contended")
+			results <- outcome{holder.Node, lease, ok, err}
+		}()
+	}
+	close(start)
+	left, right := <-results, <-results
+	if !left.ok {
+		left, right = right, left
+	}
+	if left.err != nil || right.err != nil || !left.ok || right.ok || left.lease.Token != 1 {
+		t.Fatalf("contended acquire: %+v, %+v", left, right)
+	}
+	if node, live, err := b.Holder(ctx, left.lease.Name); err != nil || !live || node != left.node {
+		t.Fatalf("contended holder = %s, %t, %v; want %s", node, live, err, left.node)
+	}
 
 	first, ok, err := a.Acquire(ctx, "watch:r1")
 	if err != nil || !ok || first.Token != 1 {
@@ -221,16 +255,16 @@ func checkLeaseProtocol(t *testing.T, dbA, dbB *sql.DB, postgres bool) {
 	if _, ok, err := b.Acquire(ctx, "watch:r1"); err != nil || ok {
 		t.Fatalf("b took a held lease: %v %v", ok, err)
 	}
-	if node, live, _ := b.Holder(ctx, "watch:r1"); node != "a" || !live {
-		t.Fatalf("holder = %s %v", node, live)
+	if node, live, err := b.Holder(ctx, "watch:r1"); err != nil || node != "a" || !live {
+		t.Fatalf("holder = %s %v %v", node, live, err)
 	}
 	now = now.Add(10 * time.Second)
 	if ok, err := a.Renew(ctx, first); err != nil || !ok {
 		t.Fatalf("renew = %v %v", ok, err)
 	}
 	now = now.Add(14 * time.Second)
-	if _, ok, _ := b.Acquire(ctx, "watch:r1"); ok {
-		t.Fatal("b took a renewed lease")
+	if _, ok, err := b.Acquire(ctx, "watch:r1"); err != nil || ok {
+		t.Fatalf("b acquire against renewed lease = %v, %v", ok, err)
 	}
 	// a stops renewing: b takes the expired lease with a new token, a's
 	// renewal and fenced writes fail.
@@ -249,7 +283,7 @@ func checkLeaseProtocol(t *testing.T, dbA, dbB *sql.DB, postgres bool) {
 		t.Fatalf("stale renew succeeded: %v %v", ok, err)
 	}
 	fence := func(db *sql.DB, lease Lease) error {
-		tx, err := db.Begin()
+		tx, err := db.BeginTx(ctx, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -258,6 +292,12 @@ func checkLeaseProtocol(t *testing.T, dbA, dbB *sql.DB, postgres bool) {
 	}
 	if err := fence(dbA, first); !errors.Is(err, ErrLeaseLost) {
 		t.Fatalf("stale fence = %v", err)
+	}
+	if err := a.Release(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	if node, live, err := a.Holder(ctx, second.Name); err != nil || !live || node != b.Node {
+		t.Fatalf("stale release affected current holder: %s, %t, %v", node, live, err)
 	}
 	if err := fence(dbB, second); err != nil {
 		t.Fatalf("current fence = %v", err)

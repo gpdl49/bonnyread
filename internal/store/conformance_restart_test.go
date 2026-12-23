@@ -12,8 +12,11 @@ import (
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver"
+	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 const conformanceCrashDir = "BONNYREAD_CONFORMANCE_CRASH_DIR"
@@ -88,6 +91,59 @@ func TestSQLiteConformanceHardRestart(t *testing.T) {
 	final, err := db.Queue.JobGet(ctx, jobID)
 	if err != nil || final.Attempt != 2 || final.State != rivertype.JobStateCompleted {
 		t.Fatalf("replayed job: %+v, %v", final, err)
+	}
+}
+
+func TestPostgresConformancePeerRescue(t *testing.T) {
+	config := PostgreSQL(storetest.PostgresDSN(t))
+	ctx, cancel := context.WithTimeout(t.Context(), conformanceDeadline)
+	defer cancel()
+	original := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+	if _, err := original.Queue.Insert(ctx, conformanceJob{Target: "peer rescue"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	stale := claimConformanceJob(t, ctx, original)
+	fence, err := original.Claim(ctx, "movie:1", stale.JobRow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Model an abandoned claim past the rescue horizon. Leave the state
+	// running so only River maintenance can make it eligible for the peer.
+	stale.JobRow, err = riverdatabasesql.New(original.State.DB).GetExecutor().JobUpdateFull(ctx, &riverdriver.JobUpdateFullParams{
+		ID:                  stale.ID,
+		AttemptedAtDoUpdate: true,
+		AttemptedAt:         new(time.Now().Add(-time.Hour)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var peer *Store
+	replayed := make(chan error, 1)
+	peer = openConformanceStoreConfig(t, ctx, t.TempDir(), &conformanceWorker{
+		retryAt: time.Now(),
+		run: func(ctx context.Context, job *river.Job[conformanceJob]) error {
+			err := replayConformanceJob(ctx, peer, job, stale, fence)
+			replayed <- err
+			return err
+		},
+	}, config)
+	startConformanceQueue(t, ctx, peer)
+	select {
+	case err := <-replayed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if err := peer.Queue.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	assertConformanceRows(t, ctx, original.State.DB, conformanceRows{movies: 1, events: 1, completed: 1})
+	job, err := original.Queue.JobGet(ctx, stale.ID)
+	if err != nil || job.Attempt != 2 || job.State != rivertype.JobStateCompleted {
+		t.Fatalf("rescued job: %+v, %v", job, err)
 	}
 }
 
