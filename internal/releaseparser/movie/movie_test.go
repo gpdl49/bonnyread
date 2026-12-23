@@ -167,15 +167,17 @@ func TestParseMovieQualityNearTitleBoundary(t *testing.T) {
 }
 
 // Radarr's QualityParser returns DVD for a DVD source match before any
-// remux handling, so a DVD remux keeps the DVD source. Blu-ray and HD DVD
-// remuxes stay Blu-ray remuxes. A yearless title must see the DVD tag too.
+// remux handling, so a DVD remux keeps the DVD source. A DVD5/DVD9/DVD-R
+// tag is Radarr's DVD-R quality, which carries the remux modifier. Blu-ray
+// and HD DVD remuxes stay Blu-ray remuxes. A yearless title must see the
+// DVD tag too.
 func TestParseMovieDVDRemuxKeepsDVDSource(t *testing.T) {
 	tests := []struct {
 		release, title, source, modifier string
 		year                             int
 	}{
 		{"Copper Kettle AKA The Kettle S01 NTSC DVD DD5.1 MPEG-2 REMUX-GRP", "Copper Kettle", "dvd", "none", 0},
-		{"Copper.Kettle.1998.PAL.DVD9.REMUX.DD5.1-GRP", "Copper Kettle", "dvd", "none", 1998},
+		{"Copper.Kettle.1998.PAL.DVD9.REMUX.DD5.1-GRP", "Copper Kettle", "dvd", "remux", 1998},
 		{"Copper.Kettle.2007.1080p.HD.DVD.REMUX.VC-1-GRP", "Copper Kettle", "bluray", "remux", 2007},
 		{"Copper.Kettle.2007.1080p.BluRay.REMUX.AVC-GRP", "Copper Kettle", "bluray", "remux", 2007},
 	}
@@ -220,6 +222,129 @@ func TestParseMovieGroupBeforeTrailingAnnotation(t *testing.T) {
 			}
 			if strings.HasSuffix(tt.suffix, "English") && !slices.Contains(got.Attributes.Languages, "en") {
 				t.Fatalf("missing trailing language: %+v", got.Attributes)
+			}
+		})
+	}
+}
+
+// Radarr keeps the dots of single-letter acronyms and "Dr." in titles and
+// reads underscores as spaces (ParseMovieMatchCollection).
+func TestParseMovieTitleAcronyms(t *testing.T) {
+	tests := []struct{ release, title string }{
+		{"Quill.Harbor.from.U.N.I.T.2019.1080p.BluRay.x264-GRP", "Quill Harbor from U.N.I.T."},
+		{"R.O.O.K.2013.720p.BluRay.x264-GRP", "R.O.O.K."},
+		{"Q.R.S.2.2013.LIMITED.720p.BluRay.x264-GRP", "Q.R.S. 2"},
+		{"Return.to.L.A.1990.1080p.BluRay", "Return to L.A."},
+		{"A.I.Quill.Harbor.(2001)", "A.I. Quill Harbor"},
+		{"3.Nights.in.L.A.1996.GERMAN.DL.720p.WEB.H264-GRP", "3 Nights in L.A."},
+		{"Die.Reise.des.Dr.Lindqvist.2020.German.DL.1080p.WEBRip.x264-GRP", "Die Reise des Dr. Lindqvist"},
+		{"Plan.B.2021.1080p.WEB-DL.x264-GRP", "Plan B"},
+		{"Q_R_S_2013_720p_BluRay_x264-GRP", "Q R S"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.release, func(t *testing.T) {
+			got, err := movie.Parse(tt.release)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Title != tt.title {
+				t.Fatalf("title %q, want %q", got.Title, tt.title)
+			}
+		})
+	}
+}
+
+func TestParseMovieLateYears(t *testing.T) {
+	tests := []struct {
+		release, title string
+		year           int
+	}{
+		// After a German tracker tag Radarr takes the first later year.
+		{"Der.Quill.German.Bluray.Some.Extra.Words.2001", "Der Quill", 2001},
+		// A yearless name may carry the year after its technical tags.
+		{"Quill Harbor FRENCH BluRay 720p 2016 abcde", "Quill Harbor FRENCH", 2016},
+		// A year inside the trailing release group never counts.
+		{"Quill.Harbor.1080p.WEB-DL.x264-Quill.Harbor.2024", "Quill Harbor", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.release, func(t *testing.T) {
+			got, err := movie.Parse(tt.release)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Title != tt.title || got.Year != tt.year {
+				t.Fatalf("got %q (%d), want %q (%d)", got.Title, got.Year, tt.title, tt.year)
+			}
+		})
+	}
+}
+
+func TestParseHashedAnimeTitleKeepsParentheses(t *testing.T) {
+	got, err := movie.Parse("[Grp] Quill 2.22 - Harbor (Not) Found (1080p BD HEVC FLAC) [1A2B3C4D].mkv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Quill 2 22 - Harbor (Not) Found" || got.Attributes.Group != "Grp" || got.Attributes.Hash != "1A2B3C4D" {
+		t.Fatalf("unexpected parse: %+v", got)
+	}
+}
+
+// The quality follows Radarr's QualityParser on the whole title, except that
+// the release group is masked and a bare codec stays Unknown.
+func TestParseMovieQualityFollowsRadarr(t *testing.T) {
+	tests := []struct {
+		release, source string
+		resolution      int
+		modifier        string
+	}{
+		{"Quill.Harbor.2013.BDISO", "bluray", 1080, "brdisk"},
+		{"Quill.Harbor.2014.1080p.Blu-ray.AVC.DTS-HD.MA.5.1-GRP", "bluray", 1080, "brdisk"},
+		{"Quill.Harbor.2009.1080i.HDTV.AAC2.0.MPEG2-GRP", "hdtv", 1080, "rawhd"},
+		{"Quill.Harbor.2007.DVD5.NTSC", "dvd", 480, "remux"},
+		{"Quill.Harbor.2007.DVDRip.XviD-GRP", "dvd", 0, "none"},
+		{"Quill.Harbor.2020.1080p.AMZN.WEB.", "webdl", 1080, "none"},
+		{"Quill Harbor - 2020 1080p Viva MKV WEB", "webdl", 1080, "none"},
+		{"Quill Harbor S01E01 [WEBDL].mkv", "webdl", 720, "none"},
+		{"Quill Harbor S01E01 [HDTV]", "hdtv", 720, "none"},
+		{"Quill.Harbor.S02E15.avi", "hdtv", 480, "none"},
+		{"Quill.Harbor.S03E01.Episode.Name.m2ts", "bluray", 720, "none"},
+		{"[Grp] Quill Harbor (540p) [AB12CD34].mkv", "webdl", 480, "none"},
+		{"Quill.Harbor.US.S12E17.HR.WS.PDTV.X264-GRP", "hdtv", 720, "none"},
+		{"Quill.Harbor.2024.1080p.x264-WEBDL", "hdtv", 1080, "none"},
+		{"Quill.Harbor.2021.x264-GRP", "", 0, "none"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.release, func(t *testing.T) {
+			got, err := movie.Parse(tt.release)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := got.Attributes
+			if a.Source != tt.source || a.Resolution != tt.resolution || a.Modifier != tt.modifier {
+				t.Fatalf("got %q %d %q, want %q %d %q", a.Source, a.Resolution, a.Modifier, tt.source, tt.resolution, tt.modifier)
+			}
+		})
+	}
+}
+
+// Radarr's exception group lists at the pin, including numeric names.
+func TestParseMovieExceptionGroups(t *testing.T) {
+	tests := []struct{ release, group string }{
+		{"Quill Harbor (2009) (2160p BluRay x265 10bit HDR FreetheFish)", "FreetheFish"},
+		{"Quill Harbor (2015) [BDRemux 1080p AVC ES-EN DTS-HD MA 5.1 Subs][HDO]", "HDO"},
+		{"Quill Harbor 2024 2160p WEB-DL DoVi HDR10+ H265 DDP 5.1 Atmos-126811", "126811"},
+		{"Quill Harbor 2017 [Koten_Gars] [Blu-ray][MKV][h264][1080p][TrueHD 5.1]", "Koten_Gars"},
+		{"Quill Harbor (2024) 2160p WEB-DL ESP DD+ 5.1 H.265-Eml HDTeam", "Eml HDTeam"},
+		{"Quill Harbor 2024 mUHD 10Bits DoVi HDR10 2160p BluRay DD 5 1 x265 TMd", "TMd"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.release, func(t *testing.T) {
+			got, err := movie.Parse(tt.release)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Attributes.Group != tt.group {
+				t.Fatalf("group %q, want %q", got.Attributes.Group, tt.group)
 			}
 		})
 	}

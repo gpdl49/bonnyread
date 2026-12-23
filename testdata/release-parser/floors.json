@@ -4,11 +4,11 @@
   "provenance_sha256": "607d1c63bf45ee951b8795d504e7d754cb0af11bbd5aa86f27d21d874b8512f7",
   "counts": {
     "structure": {
-      "minimum": 112,
+      "minimum": 124,
       "total": 124
     },
     "attributes.group": {
-      "minimum": 141,
+      "minimum": 170,
       "total": 170
     },
     "attributes.hardcoded_subs": {
@@ -20,151 +20,21 @@
       "total": 4
     },
     "attributes.modifier": {
-      "minimum": 28,
+      "minimum": 55,
       "total": 55
     },
     "attributes.resolution": {
-      "minimum": 210,
+      "minimum": 237,
       "total": 237
     },
     "attributes.source": {
-      "minimum": 223,
+      "minimum": 245,
       "total": 245
     },
     "combined": {
-      "minimum": 443,
+      "minimum": 545,
       "total": 545
     }
   },
-  "known_failures": {
-    "attributes.group": [
-      "radarr-releasegroupparserfixture-l100",
-      "radarr-releasegroupparserfixture-l101",
-      "radarr-releasegroupparserfixture-l102",
-      "radarr-releasegroupparserfixture-l103",
-      "radarr-releasegroupparserfixture-l104",
-      "radarr-releasegroupparserfixture-l105",
-      "radarr-releasegroupparserfixture-l106",
-      "radarr-releasegroupparserfixture-l111",
-      "radarr-releasegroupparserfixture-l112",
-      "radarr-releasegroupparserfixture-l125",
-      "radarr-releasegroupparserfixture-l126",
-      "radarr-releasegroupparserfixture-l127",
-      "radarr-releasegroupparserfixture-l128",
-      "radarr-releasegroupparserfixture-l129",
-      "radarr-releasegroupparserfixture-l132",
-      "radarr-releasegroupparserfixture-l70",
-      "radarr-releasegroupparserfixture-l71",
-      "radarr-releasegroupparserfixture-l73",
-      "radarr-releasegroupparserfixture-l75",
-      "radarr-releasegroupparserfixture-l82",
-      "radarr-releasegroupparserfixture-l83",
-      "radarr-releasegroupparserfixture-l84",
-      "radarr-releasegroupparserfixture-l87",
-      "radarr-releasegroupparserfixture-l90",
-      "radarr-releasegroupparserfixture-l91",
-      "radarr-releasegroupparserfixture-l92",
-      "radarr-releasegroupparserfixture-l93",
-      "radarr-releasegroupparserfixture-l97",
-      "radarr-releasegroupparserfixture-l98"
-    ],
-    "attributes.modifier": [
-      "radarr-qualityparserfixture-l348",
-      "radarr-qualityparserfixture-l364",
-      "radarr-qualityparserfixture-l377",
-      "radarr-qualityparserfixture-l378",
-      "radarr-qualityparserfixture-l379",
-      "radarr-qualityparserfixture-l380",
-      "radarr-qualityparserfixture-l381",
-      "radarr-qualityparserfixture-l382",
-      "radarr-qualityparserfixture-l383",
-      "radarr-qualityparserfixture-l384",
-      "radarr-qualityparserfixture-l385",
-      "radarr-qualityparserfixture-l386",
-      "radarr-qualityparserfixture-l387",
-      "radarr-qualityparserfixture-l388",
-      "radarr-qualityparserfixture-l389",
-      "radarr-qualityparserfixture-l391",
-      "radarr-qualityparserfixture-l392",
-      "radarr-qualityparserfixture-l394",
-      "radarr-qualityparserfixture-l401",
-      "radarr-qualityparserfixture-l402",
-      "radarr-qualityparserfixture-l86",
-      "radarr-qualityparserfixture-l87",
-      "radarr-qualityparserfixture-l88",
-      "radarr-qualityparserfixture-l89",
-      "radarr-qualityparserfixture-l90",
-      "radarr-qualityparserfixture-l91",
-      "radarr-qualityparserfixture-l92"
-    ],
-    "attributes.resolution": [
-      "radarr-qualityparserfixture-l103",
-      "radarr-qualityparserfixture-l104",
-      "radarr-qualityparserfixture-l118",
-      "radarr-qualityparserfixture-l119",
-      "radarr-qualityparserfixture-l127",
-      "radarr-qualityparserfixture-l131",
-      "radarr-qualityparserfixture-l135",
-      "radarr-qualityparserfixture-l136",
-      "radarr-qualityparserfixture-l164",
-      "radarr-qualityparserfixture-l174",
-      "radarr-qualityparserfixture-l257",
-      "radarr-qualityparserfixture-l373",
-      "radarr-qualityparserfixture-l374",
-      "radarr-qualityparserfixture-l375",
-      "radarr-qualityparserfixture-l376",
-      "radarr-qualityparserfixture-l378",
-      "radarr-qualityparserfixture-l382",
-      "radarr-qualityparserfixture-l386",
-      "radarr-qualityparserfixture-l390",
-      "radarr-qualityparserfixture-l391",
-      "radarr-qualityparserfixture-l393",
-      "radarr-qualityparserfixture-l394",
-      "radarr-qualityparserfixture-l54",
-      "radarr-qualityparserfixture-l64",
-      "radarr-qualityparserfixture-l65",
-      "radarr-qualityparserfixture-l66",
-      "radarr-qualityparserfixture-l91"
-    ],
-    "attributes.source": [
-      "radarr-qualityparserfixture-l103",
-      "radarr-qualityparserfixture-l104",
-      "radarr-qualityparserfixture-l116",
-      "radarr-qualityparserfixture-l137",
-      "radarr-qualityparserfixture-l206",
-      "radarr-qualityparserfixture-l207",
-      "radarr-qualityparserfixture-l208",
-      "radarr-qualityparserfixture-l211",
-      "radarr-qualityparserfixture-l213",
-      "radarr-qualityparserfixture-l236",
-      "radarr-qualityparserfixture-l237",
-      "radarr-qualityparserfixture-l238",
-      "radarr-qualityparserfixture-l239",
-      "radarr-qualityparserfixture-l240",
-      "radarr-qualityparserfixture-l257",
-      "radarr-qualityparserfixture-l297",
-      "radarr-qualityparserfixture-l384",
-      "radarr-qualityparserfixture-l54",
-      "radarr-qualityparserfixture-l64",
-      "radarr-qualityparserfixture-l65",
-      "radarr-qualityparserfixture-l66",
-      "radarr-qualityparserfixture-l91"
-    ],
-    "structure.title": [
-      "radarr-parserfixture-l108",
-      "radarr-parserfixture-l126",
-      "radarr-parserfixture-l36",
-      "radarr-parserfixture-l39",
-      "radarr-parserfixture-l40",
-      "radarr-parserfixture-l44",
-      "radarr-parserfixture-l45",
-      "radarr-parserfixture-l62",
-      "radarr-parserfixture-l88"
-    ],
-    "structure.year": [
-      "radarr-parserfixture-l118",
-      "radarr-parserfixture-l238",
-      "radarr-parserfixture-l239"
-    ]
-  }
+  "known_failures": {}
 }

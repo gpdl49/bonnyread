@@ -86,6 +86,7 @@ observations.
 | Radarr movie | rls hybrid | 56/124 (45.2%) | 127/245 | 175/237 | 17/55 | — | — | 4/4 | 77/170 | — | 225/545 | 214.625 / 569.375 |
 | Radarr movie | Runtime movie (historical) | 111/124 (89.5%) | 216/245 | 204/237 | 28/55 | — | — | 4/4 | 131/170 | — | 426/545 | 63.500 / 163.417 |
 | Radarr movie | Runtime movie (parity) | 112/124 (90.3%) | 223/245 | 210/237 | 28/55 | — | — | 4/4 | 141/170 | — | 443/545 | 71.417 / 205.333 |
+| Radarr movie | Runtime movie (E1.1, 2026-12-23) | 124/124 (100.0%) | 245/245 | 237/237 | 55/55 | — | — | 4/4 | 170/170 | — | 545/545 | see [E1.1](#e11-radarr-projection-status) |
 
 The historical runtime rows come from separate local runs on the same machine
 and Go version. The parity rows were measured on 2026-12-15 using Go 1.27.4
@@ -137,6 +138,82 @@ on those axes. The pinned Dictionarry dataset has **zero custom-format
 reference assertions** after SQL replay, so CF agreement remains unmeasured
 for all three candidates. [Arr extraction audit](arr-audit.md) ·
 [Dictionarry audit](dictionarry-audit.md)
+
+## E1.1 Radarr projection status
+
+Measured on 2026-12-23 at the branch head on linux/amd64, Go 1.27.1,
+`GOMAXPROCS=1`, against `radarr-movie.json` with SHA-256
+`c63c45603f0148862a0a8c53f25937f614eed10d4088876ac501d5fbad5404dd`
+(the CI fetch lane's pinned export):
+
+| Field | Before (main `d10f737`) | After |
+| --- | ---: | ---: |
+| structure | 112/124 | 124/124 |
+| attributes.source | 223/245 | 245/245 |
+| attributes.resolution | 210/237 | 237/237 |
+| attributes.modifier | 28/55 | 55/55 |
+| attributes.group | 141/170 | 170/170 |
+| attributes.language | 4/4 | 4/4 |
+| attributes.hardcoded_subs | 4/4 | 4/4 |
+| combined | 443/545 | 545/545 |
+
+There were zero parse errors, invalid observations and expected differences.
+No reviewed exception is claimed. [floors.json](floors.json) now requires
+every projected assertion and lists no known failures. The synthetic movie
+corpus stays at 46/46.
+
+The changes in `internal/releaseparser/movie`:
+
+- **Quality.** `quality.go` ports Radarr's `QualityParser.ParseQuality`
+  decision tree at the pin, including the extension fallback and
+  `QualityFinder`. It runs on the whole title, as Radarr does, not only on the
+  metadata suffix. Radarr's `BRDISKRegex` nests unbounded lookaheads and
+  timed out on the 4 KiB fuzz seeds, so `isBRDisk` evaluates the same predicate
+  as a fixed sequence of linear scans. `TestBRDiskMatchesRadarrExpression`
+  compares the two on 20,000 generated names. A local run over 200,000 names
+  plus every title in both pinned Arr corpora found no difference.
+- **Release groups.** The exact and bracket exception lists now match Radarr's
+  `ReleaseGroupParser` at the pin. Exact exceptions are returned as written,
+  including the numeric `126811`.
+- **Titles.** Single-letter acronyms and `Dr.` keep their dots
+  (`ParseMovieMatchCollection`). Underscores now read as spaces, so they never
+  form acronyms.
+- **Years.** After a German or TrueFrench tracker tag, the first later year
+  counts, as in Radarr's tracker rule. A yearless name may take a year after
+  its first technical tag.
+- **Hashed anime titles.** The title runs to the last opening bracket before
+  the hash, so parentheses inside the title survive.
+
+Deliberate differences from Radarr. No pinned Radarr row exercises any of them:
+
+| Behavior | Radarr | Bonnyread | Reason |
+| --- | --- | --- | --- |
+| Group name supplies the quality (`…1080p.x264-WEBDL`) | WEBDL-1080p | HDTV-1080p (group masked) | A group name is not a source claim (`TestFixtureProfileEquivalence`) |
+| Bare codec, no source or resolution (`…2021.x264-Grp`) | SDTV | Unknown | A codec says nothing about the source (`TestDeriveFromParsedTitles`) |
+| Year inside the trailing dash group | Title absorbs the group, year accepted | Ignored | A year in the group must not identify the movie |
+| `Koten Gars` written with a space | Not an exception | `Koten_Gars` | Separator normalization happens before group matching |
+| `Fight-BB`, `KCRT` | Not exceptions in Radarr | Exceptions | Kept from the earlier Sonarr-derived list |
+
+Latency on the same host, two evaluator runs each: main `d10f737` p50
+198–201 µs, p99 567–705 µs. This branch p50 317–363 µs, p99 739–741 µs. The extra
+cost is the whole-title quality pass and the BR-DISK scans.
+
+**E1.1 is not closed by this measurement.** What remains open:
+
+- **Radarr rows that are not projected.** The exporter emits 545 of the 1,034
+  inline rows it finds. Skip reasons: unsupported subject 184, folder-mode
+  entry 114, no projectable assertion 107, block statement 36, unsupported
+  argument 22, unsupported local 15, unsupported accessor 6, unparsed argument
+  5. Recognized assertions it leaves unprojected: partial revision 286,
+  contains-only language 40, rejection or whole result 23, poisoned language
+  axis 8, `Original` language 5, raw hardcoded-subtitle token 4. The emitted
+  rows assert no codec or HDR. Two `TestCaseSource` declarations are not
+  expanded. Until the exporter projects these rows, a 545/545 score does not
+  cover "every case" of the Radarr suite.
+- **Sonarr.** The Sonarr TV corpus (996 projected cases) is scored by the TV
+  parser and evaluator work, not by the movie runtime, and this measurement
+  does not cover it.
+- **Dictionarry agreement** and the RDM-020 fixture review are unchanged.
 
 ## Regex coverage
 
@@ -294,7 +371,9 @@ known mismatches by assertion field and stable case ID. An additional mismatch
 on any field fails the test even if a different case improves. A new parse
 error, unsupported observation, or invalid observation also fails. To raise
 a floor, review the new counts and remove the resolved mismatch IDs using
-the evaluator's `-details` output in a private disposable directory.
+the evaluator's `-details` output in a private disposable directory. Since
+2026-12-23 every minimum equals its total and the known-mismatch list is
+empty, so any mismatch fails.
 
 ## Match timeout under the race detector
 
@@ -317,8 +396,11 @@ compare the result with the full scan.
 | Worst single match inside `Parse` under `-race` (3 probe runs before, 2 after) | 79.6–305.1 ms | 42.8–44.7 µs |
 | Whole `Parse` under `-race` | 222–252 ms | 149–151 ms |
 
-The remaining heavy rules (`sourceRule`, `languageName`, `edition` and
-`trackerLanguage`) are already linear. Each needs about 3 ms on a 4 KiB seed
+The remaining heavy rules (`qualitySource`, `languageName`, `edition` and
+`trackerLanguage`) are already linear. Radarr's BR-DISK expression is not
+linear. It timed out on four 4 KiB seeds even without the race detector, so the
+parser evaluates it as linear scans (`isBRDisk`, see
+[E1.1](#e11-radarr-projection-status)). `TestBRDiskStaysLinear` covers those seeds. Each needs about 3 ms on a 4 KiB seed
 without the race detector and about 30 times as long with it. On the
 committed seeds, probe runs measured up to 108 ms per match, with one 366 ms
 outlier while other jobs shared the machine. An uncommitted probe of 4 KiB of
