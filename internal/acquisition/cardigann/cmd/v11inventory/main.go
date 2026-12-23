@@ -32,7 +32,9 @@ type fileResult struct {
 	Candidates, Compiled int
 	Failures             map[string]int
 	// Labels count rejected scalars containing each marker, once per scalar.
-	Markers map[string]int
+	Markers  map[string]int
+	Render   *renderResult  `json:",omitempty"`
+	Fixtures *fixtureResult `json:",omitempty"`
 }
 
 type inputCounts struct {
@@ -53,12 +55,24 @@ func main() {
 	dir := flag.String("dir", "", "local flat definitions/v11 directory")
 	tree := flag.String("tree", "", "expected 40-hex Git tree ID from the verified commit")
 	partial := flag.Bool("report-invalid", false, "emit partial counts for readable YAML and exit unsuccessfully if any document is rejected")
+	render := flag.Bool("render", false, "execute brace candidates with synthetic empty and populated contexts")
+	fixtures := flag.String("fixtures", "", "local golden manifest for a verified tree (implies -render)")
 	flag.Parse()
 	if *dir == "" || flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
-	r, err := inventory(*dir, *tree, *partial)
+	var options scanOptions
+	options.render = *render || *fixtures != ""
+	if *fixtures != "" {
+		var err error
+		options.fixtures, err = loadCases(*fixtures)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	r, err := inventoryWithOptions(*dir, *tree, *partial || options.render, options)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -69,8 +83,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	if len(r.RejectedYAML) > 0 {
-		fmt.Fprintf(os.Stderr, "%d YAML files rejected; inventory incomplete\n", len(r.RejectedYAML))
+	if n := r.failedFiles(); n > 0 {
+		fmt.Fprintf(os.Stderr, "%d definitions failed\n", n)
 		os.Exit(1)
 	}
 }
@@ -83,6 +97,15 @@ func objectID(kind string, data []byte) []byte {
 }
 
 func inventory(dir, expected string, reportInvalid bool) (report, error) {
+	return inventoryWithOptions(dir, expected, reportInvalid, scanOptions{})
+}
+
+type scanOptions struct {
+	render   bool
+	fixtures *goldenManifest
+}
+
+func inventoryWithOptions(dir, expected string, reportInvalid bool, options scanOptions) (report, error) {
 	id, err := hex.DecodeString(expected)
 	if err != nil || len(id) != sha1.Size {
 		return report{}, errors.New("expected a full Git SHA-1 tree ID")
@@ -144,8 +167,18 @@ func inventory(dir, expected string, reportInvalid bool) (report, error) {
 		return report{}, errors.New("verified tree contains no YAML files")
 	}
 	r := report{Tree: hex.EncodeToString(id), FilesByMarker: map[string]int{}}
+	if options.fixtures != nil {
+		if options.fixtures.Tree != r.Tree {
+			return report{}, errors.New("golden manifest tree does not match verified Git tree")
+		}
+		for name := range options.fixtures.Definitions {
+			if !slices.ContainsFunc(fixtures, func(f fixture) bool { return f.name == name }) {
+				return report{}, errors.New("golden manifest names an unknown definition")
+			}
+		}
+	}
 	for _, f := range fixtures {
-		result, err := scan(f.name, f.data)
+		result, err := scanWithOptions(f.name, f.data, options)
 		if reportInvalid && errors.Is(err, errDocument) {
 			r.RejectedYAML = append(r.RejectedYAML, f.name)
 			continue
@@ -168,19 +201,33 @@ func inventory(dir, expected string, reportInvalid bool) (report, error) {
 var errDocument = errors.New("expected one valid YAML document")
 
 func scan(name string, data []byte) (fileResult, error) {
+	return scanWithOptions(name, data, scanOptions{})
+}
+
+func scanWithOptions(name string, data []byte, options scanOptions) (fileResult, error) {
 	r := fileResult{File: name, Failures: map[string]int{}, Markers: map[string]int{}}
+	if options.render {
+		r.Render = &renderResult{}
+	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
 	if dec.Decode(&doc) != nil || dec.Decode(new(yaml.Node)) != io.EOF {
 		return r, fmt.Errorf("%q: %w", name, errDocument)
 	}
-	r.SearchInputs = searchInputs(doc.Content[0])
+	root := doc.Content[0]
+	r.SearchInputs = searchInputs(root)
+	if options.fixtures != nil {
+		r.Fixtures = runCases(root, options.fixtures.Definitions[name])
+	}
 	stack := []*yaml.Node{&doc}
 	for len(stack) > 0 {
 		i := len(stack) - 1
 		node := stack[i]
 		stack = stack[:i]
-		stack = append(stack, node.Content...) // physical nodes only, never expand aliases
+		// Visit physical nodes in source order without expanding aliases.
+		for j := len(node.Content) - 1; j >= 0; j-- {
+			stack = append(stack, node.Content[j])
+		}
 		if node.Kind != yaml.ScalarNode || node.ShortTag() != "!!str" {
 			continue
 		}
@@ -189,19 +236,21 @@ func scan(name string, data []byte) (fileResult, error) {
 			continue
 		}
 		r.Candidates++
-		_, err := cardigann.Compile(s)
-		switch err {
-		case nil:
+		tmpl, err := cardigann.Compile(s)
+		if err == nil {
 			r.Compiled++
+			if options.render {
+				r.Render.check(node, tmpl)
+			}
 			continue
-		case cardigann.ErrLimit:
-			r.Failures["limit"]++
-		case cardigann.ErrSyntax:
-			r.Failures["syntax"]++
-		case cardigann.ErrAction:
-			r.Failures["unsupported"]++
-		default:
+		}
+		kind := templateError(err)
+		if kind == "unexpected" {
 			return r, fmt.Errorf("%q: unexpected compiler error", name)
+		}
+		r.Failures[kind]++
+		if options.render {
+			r.Render.Failures = append(r.Render.Failures, templateFailure{node.Line, node.Column, "compile", kind})
 		}
 		for marker := range markers(s) {
 			r.Markers[marker]++

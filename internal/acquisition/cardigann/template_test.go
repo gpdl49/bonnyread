@@ -41,7 +41,7 @@ func TestCompileErrors(t *testing.T) {
 		{"}}", ErrSyntax}, {"{{.Keywords", ErrSyntax}, {"{{ {{.Keywords}}", ErrSyntax},
 		{"{{}}", ErrAction}, {"{{if .Keywords}}", ErrSyntax}, {"{{.Query.}}", ErrAction},
 		{"{{.Query.Name | escape}}", ErrAction}, {`{{join .Categories "," extra}}`, ErrAction},
-		{`{{join .Categories "\n"}}`, ErrAction}, {"{{.Config.secret}}", ErrAction},
+		{`{{join .Categories "\n"}}`, ErrAction}, {"{{.Config.}}", ErrAction},
 		{strings.Repeat("x", MaxSourceBytes+1), ErrLimit},
 		{strings.Repeat("{{.Keywords}}", MaxActions+1), ErrLimit},
 	} {
@@ -91,10 +91,10 @@ func TestConditionalErrors(t *testing.T) {
 		{"{{if .Keywords}}{{else}}", ErrSyntax},
 		{"{{if .Keywords}}{{if .Query.Ep}}{{end}}", ErrSyntax},
 		{"{{if .Keywords}}{{else if .Query.Q}}{{end}}", ErrAction},
-		{"{{if .Query.Absent}}{{.Config.secret}}{{end}}", ErrAction},
-		{"{{if and .Keywords .Query.Ep}}{{end}}", ErrAction},
+		{"{{if .Query.Absent}}{{unknown .Config.secret}}{{end}}", ErrAction},
+		{"{{if and .Keywords}}{{end}}", ErrAction},
 		{`{{if eq .Keywords "x" "y"}}{{end}}`, ErrAction},
-		{`{{if eq .Query.Q .Keywords}}{{end}}`, ErrAction},
+		{`{{if eq .Query.Q (.Keywords}}{{end}}`, ErrAction},
 		{`{{if ne .Keywords "a\b"}}{{end}}`, ErrAction},
 	} {
 		if _, err := Compile(tc.source); err != tc.want {
@@ -137,5 +137,34 @@ func TestConditionalLimits(t *testing.T) {
 				t.Fatalf("render = %q, %v; want %q, %v", got, err, tc.want, tc.err)
 			}
 		})
+	}
+}
+
+func TestRangeLimits(t *testing.T) {
+	const loop = "{{range .Categories}}"
+	const end = "{{end}}"
+	for _, source := range []string{loop + end, loop + loop + end + end} {
+		tmpl, err := Compile(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		count := MaxCategories
+		if source == loop+end {
+			count++
+		}
+		got, err := tmpl.Render(SearchValues{Categories: make([]string, count)})
+		if got != "" || err != ErrLimit {
+			t.Fatalf("rendered %q, error %v", got, err)
+		}
+	}
+	if _, err := Compile(loop + "{{else}}" + end); err != ErrSyntax {
+		t.Fatalf("range else: %v", err)
+	}
+}
+
+func TestExpressionNestingLimit(t *testing.T) {
+	source := "{{if " + strings.Repeat("(", MaxNesting+1) + ".True" + strings.Repeat(")", MaxNesting+1) + "}}{{end}}"
+	if _, err := Compile(source); err != ErrLimit {
+		t.Fatalf("nested expression: %v", err)
 	}
 }
