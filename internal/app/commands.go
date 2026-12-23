@@ -31,14 +31,15 @@ import (
 )
 
 type workArgs struct {
-	Action        string `json:"action"`
-	MovieID       int    `json:"movieId"`
-	Target        string `json:"target"`
-	Owner         string `json:"owner"`
-	Requester     string `json:"requester,omitempty"`
-	Automatic     bool   `json:"automatic,omitempty"`
-	AfterJobID    int64  `json:"afterJobId,omitempty"`
-	TorrentTarget string `json:"torrentTarget,omitempty"`
+	Action         string                `json:"action"`
+	MovieID        int                   `json:"movieId"`
+	Target         string                `json:"target"`
+	Owner          string                `json:"owner"`
+	Requester      string                `json:"requester,omitempty"`
+	Automatic      bool                  `json:"automatic,omitempty"`
+	AfterJobID     int64                 `json:"afterJobId,omitempty"`
+	TorrentTarget  string                `json:"torrentTarget,omitempty"`
+	TVRequestScope *tvRequestSearchScope `json:"tvRequestScope,omitempty"`
 }
 
 func (workArgs) Kind() string { return "first_live" }

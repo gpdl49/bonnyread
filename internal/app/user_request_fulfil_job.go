@@ -217,7 +217,7 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 		if err != nil {
 			return err
 		}
-		if err := fulfilRequestedTVScope(ctx, tx, row, *row.FulfilmentRootID); err != nil {
+		if err := w.app.fulfilRequestedTVScope(ctx, tx, row, *row.FulfilmentRootID); err != nil {
 			return requestFulfilmentProblem(err)
 		}
 		return recordRequestFulfilment(ctx, tx, row.ID)

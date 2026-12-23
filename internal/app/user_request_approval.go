@@ -117,7 +117,7 @@ func (app *App) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Use
 		if seriesID, root, err = approvedRequestRoot(ctx, tx, row); err != nil {
 			return nil, err
 		}
-		err = fulfilRequestedTVScope(ctx, tx, row, root)
+		err = app.fulfilRequestedTVScope(ctx, tx, row, root)
 		if errors.As(err, &waiting) {
 			// The plan may have stopped before the placement was checked.
 			_, err = resolveRequestTVPlacement(ctx, tx, &tvRequestPlan{SeriesID: seriesID, SlotID: row.SlotID}, root)
@@ -173,19 +173,21 @@ func requestSeriesID(target *ent.Entity) int64 {
 
 // fulfilRequestedTVScope applies a series or season request in root only. A
 // deferred error means that nothing was written.
-func fulfilRequestedTVScope(ctx context.Context, tx *store.Tx, row *ent.UserRequest, root string) error {
+func (app *App) fulfilRequestedTVScope(ctx context.Context, tx *store.Tx, row *ent.UserRequest, root string) error {
 	intent, plan, err := storedTVRequestPlan(ctx, tx, row)
 	if err != nil {
 		return err
 	}
 	// Follows created here do not search for new episodes. An existing Follow
 	// keeps its own setting.
-	searches, err := executeTVRequestPlan(ctx, tx, intent, plan, tvRequestExecutionOptions{Preset: plan.Preset, AuthorizedRootID: root})
+	searches, err := executeTVRequestPlan(ctx, tx, intent, plan, tvRequestExecutionOptions{Preset: plan.Preset, SearchOnFulfil: plan.SearchOnFulfil, AuthorizedRootID: root})
 	if err != nil {
 		return err
 	}
-	if len(searches) != 0 {
-		return errors.New("fulfilment produced searches that approval cannot queue")
+	for _, target := range searches {
+		if err := app.queueRequestTVSearch(ctx, tx, target.ItemSlotID); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -195,9 +197,6 @@ func fulfilRequestedTVScope(ctx context.Context, tx *store.Tx, row *ent.UserRequ
 func storedTVRequestPlan(ctx context.Context, tx *store.Tx, row *ent.UserRequest) (intent request.Intent, plan *tvRequestPlan, err error) {
 	if row.Preset == nil || row.SearchOnFulfil == nil {
 		return intent, nil, problem(409, "conflict", "This request predates stored fulfilment choices. Withdraw it and request again.")
-	}
-	if *row.SearchOnFulfil {
-		return intent, nil, problem(409, "conflict", "Searching on fulfilment is unavailable.")
 	}
 	scope := request.Scope{Kind: row.Edges.Slot.MediaKind, SlotID: row.SlotID, EntityID: *row.EntityID, IncludeSpecials: row.IncludeSpecials}
 	for _, child := range row.Edges.Scope {

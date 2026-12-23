@@ -155,7 +155,6 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 		{"single episode", alice, with(first, func(b *wire.CreateUserRequest) { b.Target = target(fmt.Sprintf(`{"itemId":"%d"}`, f.info.ID)) }), "validation_failed"},
 		{"no preset", alice, with(first, func(b *wire.CreateUserRequest) { b.Preset = nil }), "validation_failed"},
 		{"no search choice", alice, with(first, func(b *wire.CreateUserRequest) { b.SearchOnFulfil = nil }), "validation_failed"},
-		{"search on fulfil", alice, with(first, func(b *wire.CreateUserRequest) { b.SearchOnFulfil = &yes }), "validation_failed"},
 		{"season of another series", alice, request(series, f.info.SeasonID), "validation_failed"},
 		{"specials without opt-in", alice, request(series, seasons[0]), "validation_failed"},
 		{"stub series", alice, request(stubSeasons[1]), "conflict"},

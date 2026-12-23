@@ -35,7 +35,7 @@ import (
 // (DOM-068). If fulfilment is refused, nothing is stored: DOM-065 has no pending
 // state for this case.
 //
-// Movies, single episodes, stubs and search-on-fulfil are refused.
+// Movies, single episodes and stubs are refused.
 func (app *App) CreateUserRequest(ctx context.Context, params wire.CreateUserRequestParams, body wire.CreateUserRequest) (RequestResult, error) {
 	const op = "createUserRequest"
 	var result RequestResult
@@ -258,14 +258,14 @@ func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, sc
 	if body.Preset == nil || *body.Preset != wire.RequestPresetAll {
 		return problem(422, "validation_failed", "State the preset. Only all is supported.")
 	}
-	if body.SearchOnFulfil == nil || *body.SearchOnFulfil {
-		return problem(422, "validation_failed", "State searchOnFulfil. Only false is supported.")
+	if body.SearchOnFulfil == nil {
+		return problem(422, "validation_failed", "State searchOnFulfil.")
 	}
 	intent, err := request.New(requester, scope)
 	if err != nil {
 		return problem(422, "validation_failed", "The request scope is invalid.")
 	}
-	plan, err := planTVRequest(ctx, tx, intent, string(*body.Preset), false)
+	plan, err := planTVRequest(ctx, tx, intent, string(*body.Preset), *body.SearchOnFulfil)
 	if err != nil {
 		return err
 	}
