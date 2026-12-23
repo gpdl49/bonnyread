@@ -40,6 +40,10 @@ export async function fakeTVIndexer() {
     // A daily episode is searched by year and month/day (the Newznab daily convention).
     const releases = target.join(':') === `${harborSignal.id}:1:1:5000` ? tvReleaseTitles
       : target.join(':') === `${morningLedger.id}:2025:01/01:5000` ? tvDailyReleaseTitles : undefined;
+    // Harbor Signal's second aired episode has no releases yet, by TVDB ID or
+    // by the title fallback that follows an unmatched ID search.
+    const secondEpisode = params.get('tvdbid') === String(harborSignal.id) || params.get('q') === harborSignal.name;
+    if (secondEpisode && target.slice(1).join(':') === '1:2:5000') return response.end('<rss><channel></channel></rss>');
     if (!releases) return response.writeHead(400).end();
     // A known size makes acceptance depend on the episode runtime from TheTVDB.
     const items = Object.entries(releases).map(([id, title]) =>

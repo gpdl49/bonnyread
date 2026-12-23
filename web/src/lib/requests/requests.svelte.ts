@@ -25,6 +25,8 @@ export type TVRequestDraft = {
   /** Empty means the whole series. */
   seasonIds: string[];
   includeSpecials: boolean;
+  /** Queue one search per wanted, aired, regular episode in scope at fulfilment. Off unless chosen. */
+  searchOnFulfil: boolean;
 };
 
 /**
@@ -200,7 +202,7 @@ export class RequestBook {
       slotId: tvRequestSlotId,
       includeSpecials: draft.seasonIds.length ? false : draft.includeSpecials,
       preset: 'all',
-      searchOnFulfil: false
+      searchOnFulfil: draft.searchOnFulfil
     };
     try {
       const { data, etag } = await this.keys.run('create', body, (key) => settle(this.api.POST('/api/v1/requests', {

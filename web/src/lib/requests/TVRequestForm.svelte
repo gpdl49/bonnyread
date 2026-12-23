@@ -22,6 +22,7 @@
   let scope = $state<'series' | 'seasons'>('series');
   let chosen = $state<string[]>([]);
   let includeSpecials = $state(false);
+  let searchOnFulfil = $state(false);
 
   const seriesId = $derived(details.series.id);
   const seasons = $derived(details.seasons);
@@ -71,10 +72,11 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!units) return;
-    const created = await book.create({ seriesId, seasonIds: scope === 'seasons' ? chosen : [], includeSpecials });
+    const created = await book.create({ seriesId, seasonIds: scope === 'seasons' ? chosen : [], includeSpecials, searchOnFulfil });
     if (created) {
       chosen = [];
       includeSpecials = false;
+      searchOnFulfil = false;
     }
   }
 </script>
@@ -100,6 +102,14 @@
           {/each}
         </fieldset>
       {/if}
+      <div>
+        <label><input type="checkbox" bind:checked={searchOnFulfil} aria-describedby="tv-request-search-scope" /> Search when fulfilled</label>
+        <p class="detail" id="tv-request-search-scope">
+          When the request is fulfilled, search indexers once for each regular episode in scope that has already aired
+          and is not yet complete in this slot. Specials and episodes that have not aired yet are not searched. Results are listed for
+          review; nothing is downloaded automatically.
+        </p>
+      </div>
       <p class="detail" role="status">
         {units} season{units === 1 ? '' : 's'} counted against your quota.
         {#if book.quota}{quotaSummary(book.quota)}.{/if}
