@@ -2,6 +2,7 @@ package app
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 // sendFrom is send with a chosen client address, for throttle keys.
@@ -267,6 +269,47 @@ func TestConcurrentOwnerRemovalsKeepAnOwner(t *testing.T) {
 	}
 	if n := enabledOwners(); n != 1 {
 		t.Fatalf("%d enabled Owners after the race", n)
+	}
+}
+
+func TestSessionAuthenticationDuringOwnerDemotion(t *testing.T) {
+	for _, engine := range []string{"sqlite", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			h := openIdentityApp(t, func(config *Config) {
+				if engine == "postgres" {
+					config.Database = store.PostgreSQL(storetest.PostgresDSN(t))
+				}
+			})
+			owner := h.login()
+			secondID := h.createUser(owner, "second-owner", "owner")
+			firstID := h.user(secondID).CreatedBy
+
+			// Commit the self-demotion just before the disable request queries the
+			// actor. Separate reads would already hold the old session version.
+			type disableRequestKey struct{}
+			demoted := false
+			h.core.store.Catalog.User.Intercept(ent.InterceptFunc(func(next ent.Querier) ent.Querier {
+				return ent.QuerierFunc(func(ctx context.Context, query ent.Query) (ent.Value, error) {
+					if ctx.Value(disableRequestKey{}) != nil && !demoted {
+						h.expect(h.send("PUT", "/api/v1/users/"+firstID+"/role", `{"role":"admin"}`, cookieCredential(owner)), 200, "")
+						demoted = true
+					}
+					return next.Query(ctx, query)
+				})
+			}))
+			r := h.request("POST", "/api/v1/users/"+secondID+"/disable", "", cookieCredential(owner))
+			w := httptest.NewRecorder()
+			h.handler.ServeHTTP(w, r.WithContext(context.WithValue(t.Context(), disableRequestKey{}, true)))
+
+			h.expect(w, 403, "forbidden")
+			if !demoted || h.user(firstID).Role != user.RoleAdmin {
+				t.Fatal("the first Owner was not demoted")
+			}
+			if survivor := h.user(secondID); survivor.Disabled || survivor.Role != user.RoleOwner {
+				t.Fatal("the other Owner did not remain enabled")
+			}
+			h.expect(h.send("GET", "/api/v1/auth/me", "", cookieCredential(owner)), 200, "")
+		})
 	}
 }
 
