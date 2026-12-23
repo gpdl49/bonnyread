@@ -6,7 +6,9 @@ bounded branches and Go-side projection into its release vocabulary. The
 Radarr movie structure, edition, identifier and hashed-release rules are
 adapted from `Parser.cs`. `quality.go` ports the pinned Radarr
 `QualityParser` decision tree, `MediaFileExtensions` table and the
-`QualityFinder` cases it reaches. It evaluates `BRDISKRegex` as an equivalent
+`QualityFinder` cases it reaches. The revision rules in `rules.go` and
+`revisionOf` in `attributes.go` adapt the pinned `ParseQualityModifiers`
+(2026-12-23). It evaluates `BRDISKRegex` as an equivalent
 sequence of linear scans. The release-group exception lists follow the pinned
 `ReleaseGroupParser`. The remaining attribute rules build on the evaluator’s
 limited port of the pinned `LanguageParser` and `ReleaseGroupParser`.

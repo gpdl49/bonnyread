@@ -2,6 +2,7 @@ package releaseparser
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -163,7 +164,7 @@ func (report *Report) compare(fixture Case, section, axis string, expected, actu
 		case err != nil:
 			finding.Result = InvalidObservation
 			finding.Detail = err.Error()
-		case bytes.Equal(want, got):
+		case bytes.Equal(want, maskRevision(axis, want, got)):
 			if !hasDifference {
 				return Match
 			}
@@ -173,7 +174,7 @@ func (report *Report) compare(fixture Case, section, axis string, expected, actu
 			finding.Result = Mismatch
 			if hasDifference {
 				allowed, _ := axisValue(report.Kind, section, axis, difference.Actual)
-				if bytes.Equal(allowed, got) {
+				if bytes.Equal(allowed, maskRevision(axis, allowed, got)) {
 					finding.Result = ExpectedMismatch
 					finding.Detail = fmt.Sprintf("%s (%s)", difference.Reason, difference.Issue)
 				}
@@ -184,6 +185,34 @@ func (report *Report) compare(fixture Case, section, axis string, expected, actu
 	}
 	report.Findings = append(report.Findings, finding)
 	return finding.Result
+}
+
+// maskRevision keeps only the revision fields that want asserts, so a partial
+// revision compares exactly on the fields it names. Both values are canonical
+// axisValue output. Other axes, and a null on either side, compare unchanged.
+func maskRevision(axis string, want, got []byte) []byte {
+	if axis != "revision" {
+		return got
+	}
+	var expected, observed revision
+	if json.Unmarshal(want, &expected) != nil || json.Unmarshal(got, &observed) != nil ||
+		bytes.Equal(want, []byte("null")) || bytes.Equal(got, []byte("null")) {
+		return got
+	}
+	if expected.Real == nil {
+		observed.Real = nil
+	}
+	if expected.Version == nil {
+		observed.Version = nil
+	}
+	if expected.IsRepack == nil {
+		observed.IsRepack = nil
+	}
+	masked, err := json.Marshal(observed)
+	if err != nil {
+		return got
+	}
+	return masked
 }
 
 func orderedKeys(axes Axes) []string {

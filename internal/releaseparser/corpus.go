@@ -71,10 +71,12 @@ type Source struct {
 	LicenseURL  string `json:"license_url,omitempty"`
 }
 
+// revision asserts any non-empty subset of its fields. An omitted field makes
+// no assertion, so an upstream test that checks only the version stays exact.
 type revision struct {
-	Real     *int  `json:"real"`
-	Version  *int  `json:"version"`
-	IsRepack *bool `json:"is_repack"`
+	Real     *int  `json:"real,omitempty"`
+	Version  *int  `json:"version,omitempty"`
+	IsRepack *bool `json:"is_repack,omitempty"`
 }
 
 var slug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -306,10 +308,13 @@ func axisValue(kind, section, axis string, raw json.RawMessage) ([]byte, error) 
 		if err := decode(bytes.NewReader(raw), &value); err != nil {
 			return nil, err
 		}
-		if value.Real == nil || value.Version == nil || value.IsRepack == nil || *value.Real < 0 || *value.Version < 1 {
-			return nil, fmt.Errorf("revision requires real >= 0, version >= 1 and is_repack")
+		if value.Real == nil && value.Version == nil && value.IsRepack == nil {
+			return nil, fmt.Errorf("revision requires at least one of real, version and is_repack")
 		}
-		if *value.IsRepack && *value.Version < 2 {
+		if (value.Real != nil && *value.Real < 0) || (value.Version != nil && *value.Version < 1) {
+			return nil, fmt.Errorf("revision requires real >= 0 and version >= 1")
+		}
+		if value.IsRepack != nil && *value.IsRepack && value.Version != nil && *value.Version < 2 {
 			return nil, fmt.Errorf("repack revision requires version >= 2")
 		}
 		return json.Marshal(value)

@@ -349,3 +349,41 @@ func TestParseMovieExceptionGroups(t *testing.T) {
 		})
 	}
 }
+
+func TestParseRevision(t *testing.T) {
+	for _, tt := range []struct {
+		release string
+		want    movie.Revision
+	}{
+		{"Quiet.Orchard.2019.1080p.WEB-DL-GRP", movie.Revision{Version: 1}},
+		{"Quiet.Orchard.2019.PROPER.1080p.WEB-DL-GRP", movie.Revision{Version: 2}},
+		{"Quiet.Orchard.2019.REPACK.1080p.WEB-DL-GRP", movie.Revision{Version: 2, IsRepack: true}},
+		{"Quiet.Orchard.2019.REPACK3.1080p.WEB-DL-GRP", movie.Revision{Version: 4, IsRepack: true}},
+		{"Quiet.Orchard.2019.RERIP2.1080p.BluRay-GRP", movie.Revision{Version: 3, IsRepack: true}},
+		{"Quiet.Orchard.2019.REAL.REAL.PROPER.720p.HDTV-GRP", movie.Revision{Real: 2, Version: 2}},
+		{"Quiet.Orchard.2019.real.proper.720p.HDTV-GRP", movie.Revision{Version: 2}}, // REAL is case-sensitive
+		// Without a year the title span is uncertain, so tags inside it still count.
+		{"Quiet.Orchard.REAL.PROPER.720p.HDTV-GRP", movie.Revision{Real: 1, Version: 2}},
+		{"Quiet Orchard S02E03 REPACK 720p HDTV x264 GRP", movie.Revision{Version: 2, IsRepack: true}},
+		// A year anchors the title, so a title word is not a revision tag.
+		{"Proper.Real.Harbor.2019.1080p.WEB-DL-GRP", movie.Revision{Version: 1}},
+		{"Quiet.Orchard.2019.720p.HDTV.x264-REPACK-GRP", movie.Revision{Version: 2, IsRepack: true}},
+		// Anime versions need a digit or an opening bracket before the v.
+		{"[Fansub] Quiet Orchard - 04v2 (1080p) [0A1B2C3D]", movie.Revision{Version: 2}},
+		{"Quiet Orchard - 2019v3 - (BD 1080p) [Fansub]", movie.Revision{Version: 3}},
+		{"[Fansub] Quiet Orchard [v2] [BD 1080p]", movie.Revision{Version: 2}},
+		{"[Fansub] Quiet Orchard v2 [BD1080p][0A1B2C3D]", movie.Revision{Version: 1}},
+		{"Quiet Orchard - 04v2 PROPER (1080p)", movie.Revision{Version: 3}},
+		{"Quiet_Orchard_2019_PROPER_720p_HDTV-GRP", movie.Revision{Version: 2}},
+	} {
+		t.Run(tt.release, func(t *testing.T) {
+			got, err := movie.Parse(tt.release)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Attributes.Revision != tt.want {
+				t.Errorf("revision %+v, want %+v", got.Attributes.Revision, tt.want)
+			}
+		})
+	}
+}

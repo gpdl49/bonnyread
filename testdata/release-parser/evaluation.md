@@ -129,6 +129,10 @@ subtitle assertions unsupported. The cascade lost to stock on Sonarr hashes
 | Partial revision assertions omitted | 309 | 286 |
 | Membership-only language assertions omitted | 153 | 40 |
 
+This table records the D8 spike export. Since 2026-12-23 the Radarr export
+emits 580 rows and projects its partial revision assertions (see
+[Revision coverage](#revision-coverage-2026-12-23)).
+
 The Arr totals cover the projection, with overlapping omitted-assertion
 reasons recorded for all discovered rows. The exporter audit has the per-file
 inventory, license basis and the full skip and omission counts. The pinned
@@ -198,18 +202,48 @@ Latency on the same host, two evaluator runs each: main `d10f737` p50
 198–201 µs, p99 567–705 µs. This branch p50 317–363 µs, p99 739–741 µs. The extra
 cost is the whole-title quality pass and the BR-DISK scans.
 
+### Revision coverage (2026-12-23)
+
+The exporter now projects Radarr's revision assertions as partial revision
+objects. Each asserted field (`version`, `real`, `is_repack`) is compared on
+its own and unasserted fields are never filled in. The pinned helper's
+`proper` argument asserts version 2 or 1. This covers all 286 partial revision
+assertions the exporter used to drop and emits 35 more rows (the anime version
+and revision-regex fixtures and the repack table). Sonarr revisions stay
+unprojected and the Sonarr export is byte-identical.
+
+Measured on darwin/arm64, Go 1.27.5, `GOMAXPROCS=1`, with the CI command
+on a fresh pinned export. `radarr-movie.json` SHA-256
+`742bf85f328e63a73978acbafe0878c2e7d4ce8acfaa3505a5ad414f52f30cd9`:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| structure | 124/124 | 124/124 |
+| attributes.revision | 256/280 | 280/280 |
+| other attributes | at totals | at totals |
+| combined | 556/580 | 580/580 |
+
+The runtime fix reads the revision as Radarr's `ParseQualityModifiers` does
+and, like Radarr, from the whole name rather than the metadata suffix. It
+keeps one deliberate difference. When a year anchors the movie title, the
+revision is read from the year onward, so a title word such as "Proper" is not
+a PROPER tag. Radarr would read it. Without a year the whole name is used, as
+in Radarr. Radarr's version rule also needs a digit or `[` before an anime
+`v2`, so a bare ` v2 ` no longer counts. Every earlier floor field is still
+at its total and `known_failures` stays empty.
+
 **E1.1 is not closed by this measurement.** What remains open:
 
-- **Radarr rows that are not projected.** The exporter emits 545 of the 1,034
+- **Radarr rows that are not projected.** The exporter emits 580 of the 1,034
   inline rows it finds. Skip reasons: unsupported subject 184, folder-mode
-  entry 114, no projectable assertion 107, block statement 36, unsupported
+  entry 114, no projectable assertion 72, block statement 36, unsupported
   argument 22, unsupported local 15, unsupported accessor 6, unparsed argument
-  5. Recognized assertions it leaves unprojected: partial revision 286,
-  contains-only language 40, rejection or whole result 23, poisoned language
-  axis 8, `Original` language 5, raw hardcoded-subtitle token 4. The emitted
-  rows assert no codec or HDR. Two `TestCaseSource` declarations are not
-  expanded. Until the exporter projects these rows, a 545/545 score does not
-  cover "every case" of the Radarr suite.
+  5. Recognized assertions it leaves unprojected: contains-only language 40,
+  rejection or whole result 23, poisoned language axis 8, `Original`
+  language 5, raw hardcoded-subtitle token 4. The emitted rows assert no codec
+  or HDR. Two `TestCaseSource` declarations are not expanded. Until the
+  exporter projects these rows, a 580/580 score does not cover "every case"
+  of the Radarr suite.
 - **Sonarr.** The Sonarr TV corpus (996 projected cases) is scored by the TV
   parser and evaluator work, not by the movie runtime, and this measurement
   does not cover it.

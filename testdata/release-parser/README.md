@@ -75,7 +75,7 @@ Adapters normalize their outputs to the agreed vocabulary before scoring.
 | Movie structure | `secondary_year` and `tmdb_id` integers, `imdb_id` string, `editions` string array |
 | TV structure | `seasons`, `episodes` and `absolute_numbers` integer arrays, `air_date` YYYY-MM-DD string, `air_date_part` integer, `full_season`, `multi_season`, `partial_season`, `possible_special` and `special` booleans |
 | Attributes | `source`, `modifier`, `codec`, `group` and `hash` strings, `resolution` integer scan lines, `hdr`, `language` and `hardcoded_subs` string arrays, `obfuscated` boolean |
-| Revision | `revision` object with integer `real` (at least 0), integer `version` (at least 1), and boolean `is_repack` |
+| Revision | `revision` object with any non-empty subset of integer `real` (at least 0), integer `version` (at least 1) and boolean `is_repack`; a repack at a present version needs version 2 or later. Only the present fields are compared, so `{"version": 2}` asserts the version alone |
 
 The starter vocabularies include `webdl`, `webrip`, `bluray`, `hdtv`,
 `dvd`, `cam`, `telesync` for source, `none`, `remux`, `screener` for

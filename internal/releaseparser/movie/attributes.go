@@ -148,12 +148,6 @@ func (m *matcher) attributes(title string, input []rune, attrs *Attributes) {
 			attrs.HDR = append(attrs.HDR, tag)
 		}
 	}
-	attrs.Revision.Version = max(1, number(capture(m.find(version, input), "version")))
-	attrs.Revision.IsRepack = m.find(repack, input) != nil
-	if attrs.Revision.IsRepack || m.find(proper, input) != nil {
-		attrs.Revision.Version++
-	}
-	attrs.Revision.Real = len(m.all(real, input))
 	attrs.Multi = m.find(multi, input) != nil
 	attrs.Languages = m.languages(input)
 	for _, match := range m.all(hardcodedSubs, input) {
@@ -165,6 +159,31 @@ func (m *matcher) attributes(title string, input []rune, attrs *Attributes) {
 			attrs.HardcodedSubs = append(attrs.HardcodedSubs, code)
 		}
 	}
+}
+
+// revisionOf reads the revision as Radarr's ParseQualityModifiers does: an
+// explicit version (v2, [v2], REPACK2), then PROPER or REPACK/RERIP bumping it
+// by one (to 2 without a version), and REAL counted case-sensitively on the
+// unnormalized text. Unlike the quality, the
+// group is not masked: Radarr reads a REPACK or REAL tag wherever it appears.
+func (m *matcher) revisionOf(text string) Revision {
+	normalized := []rune(strings.TrimSpace(strings.ReplaceAll(text, "_", " ")))
+	revision := Revision{Version: 1}
+	bumped := 2
+	if match := m.find(version, normalized); match != nil {
+		explicit := number(capture(match, "version"))
+		// A v0 tag would make Radarr report version 0, which the corpus
+		// contract forbids, so the version stays at least 1.
+		revision.Version, bumped = max(explicit, 1), max(explicit+1, 1)
+	}
+	if m.find(proper, normalized) != nil {
+		revision.Version = bumped
+	}
+	if m.find(repack, normalized) != nil {
+		revision.Version, revision.IsRepack = bumped, true
+	}
+	revision.Real = len(m.all(real, []rune(text)))
+	return revision
 }
 
 func (m *matcher) languages(input []rune) []string {

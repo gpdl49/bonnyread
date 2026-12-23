@@ -47,6 +47,7 @@ RADARR_HELPER = """
             if (resolution != Resolution.Unknown) { result.Quality.Resolution.Should().Be((int)resolution); }
             result.Quality.Source.Should().Be(source);
             if (modifier != Modifier.NONE) { result.Quality.Modifier.Should().Be(modifier); }
+            result.Revision.Version.Should().Be(proper ? 2 : 1);
         }
 """
 
@@ -246,17 +247,74 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(unprojected["unknown-enum:quality"], 1)
         self.assertEqual(sum(v for k, v in unprojected.items() if k.startswith("axis-poisoned:")), 3)
 
-    def test_partial_revision_is_never_completed(self):
-        cases, report, _ = self.run_app("radarr", {"R.cs": fixture("""
+    REVISION_FIXTURE = fixture("""
         [TestCase("Lantern.Harbor.2024.PROPER.720p", 2)]
         public void version_only(string title, int version)
         {
             QualityParser.ParseQuality(title).Revision.Version.Should().Be(version);
         }
-        """)})
+
+        [TestCase("Lantern.Harbor.2024.REAL.720p", 1)]
+        public void real_only(string title, int real)
+        {
+            QualityParser.ParseQuality(title).Revision.Real.Should().Be(real);
+        }
+
+        [TestCase("Lantern.Harbor.2024.REPACK.720p", true, 2)]
+        [TestCase("Lantern.Harbor.2024.PROPER.1080p", false, 2)]
+        public void repack(string title, bool isRepack, int version)
+        {
+            var result = QualityParser.ParseQuality(title);
+            result.Revision.Version.Should().Be(version);
+            result.Revision.IsRepack.Should().Be(isRepack);
+        }
+
+        [TestCase("Lantern.Harbor.2024.RERIP.720p")]
+        public void repack_flag(string title)
+        {
+            QualityParser.ParseQuality(title).Revision.IsRepack.Should().BeTrue();
+        }
+
+        [TestCase("Lantern.Harbor.2024.REPACK2.720p", 3, 2)]
+        public void conflicting(string title, int first, int second)
+        {
+            var result = QualityParser.ParseQuality(title);
+            result.Revision.Version.Should().Be(first);
+            result.Revision.Version.Should().Be(second);
+        }
+
+        [TestCase("Lantern.Harbor.2024.720p", 0, false)]
+        [TestCase("Lantern.Harbor.2024.REPACK.720p", 1, true)]
+        public void invalid(string title, int version, bool isRepack)
+        {
+            var result = QualityParser.ParseQuality(title);
+            result.Revision.Version.Should().Be(version);
+            result.Revision.IsRepack.Should().Be(isRepack);
+        }
+        """)
+
+    def test_radarr_partial_revision_asserts_only_named_fields(self):
+        cases, report, _ = self.run_app("radarr", {"R.cs": self.REVISION_FIXTURE})
+        got = {c["title"]: c["attributes"]["revision"] for c in cases.values()}
+        self.assertEqual(got, {
+            "Lantern.Harbor.2024.PROPER.720p": {"version": 2},  # real and is_repack are never filled in
+            "Lantern.Harbor.2024.REAL.720p": {"real": 1},
+            "Lantern.Harbor.2024.REPACK.720p": {"is_repack": True, "version": 2},
+            "Lantern.Harbor.2024.PROPER.1080p": {"is_repack": False, "version": 2},
+            "Lantern.Harbor.2024.RERIP.720p": {"is_repack": True},
+        })
+        self.assertNotIn("partial-revision", report["unprojected"])
+        self.assertEqual(report["unprojected"]["conflicting-assertions:revision"], 2)
+        self.assertEqual(report["unprojected"]["type-mismatch:revision.version"], 1)  # version 0
+        self.assertEqual(report["unprojected"]["axis-poisoned:revision"], 1)
+        self.assertEqual(report["unprojected"]["invalid-for-schema:revision"], 2)  # repack at version 1
+        self.assertEqual(report["skipped"], {"no-projectable-assertion": 3})
+
+    def test_sonarr_partial_revision_stays_unprojected(self):
+        cases, report, _ = self.run_app("sonarr", {"R.cs": self.REVISION_FIXTURE})
         self.assertEqual(cases, {})
-        self.assertEqual(report["unprojected"]["partial-revision"], 1)
-        self.assertEqual(report["skipped"]["no-projectable-assertion"], 1)
+        self.assertEqual(report["unprojected"]["partial-revision"], 13)
+        self.assertEqual(report["skipped"], {"no-projectable-assertion": 8})
 
     def test_row_accounting_ignores_and_generators(self):
         _, report, _ = self.run_app("radarr", {"G.cs": fixture("""
@@ -324,7 +382,7 @@ class ExtractorTest(unittest.TestCase):
             ParseAndVerifyQuality(title, QualitySource.WEBDL, proper, Resolution.R720p);
         }
 
-        [TestCase("Salt.Marsh.2010.CAM", false)]
+        [TestCase("Salt.Marsh.2010.PROPER.CAM", true)]
         public void cam(string title, bool proper)
         {
             ParseAndVerifyQuality(title, QualitySource.CAM, proper, Resolution.Unknown);
@@ -347,9 +405,12 @@ class ExtractorTest(unittest.TestCase):
         cases, _, _ = self.run_app("radarr", tests)
         got = {c["title"]: c["attributes"] for c in cases.values()}
         self.assertEqual(got, {
-            "Salt.Marsh.2010.720p.WEB-DL": {"resolution": 720, "source": "webdl"},  # NONE modifier unasserted
-            "Salt.Marsh.2010.CAM": {"source": "cam"},  # Unknown resolution unasserted, not null
-            "Salt.Marsh.2010.1080p.REMUX": {"modifier": "remux", "resolution": 1080, "source": "bluray"},
+            # NONE modifier unasserted; proper false asserts version 1 only
+            "Salt.Marsh.2010.720p.WEB-DL": {"resolution": 720, "revision": {"version": 1}, "source": "webdl"},
+            # Unknown resolution unasserted, not null
+            "Salt.Marsh.2010.PROPER.CAM": {"revision": {"version": 2}, "source": "cam"},
+            "Salt.Marsh.2010.1080p.REMUX": {"modifier": "remux", "resolution": 1080, "revision": {"version": 1},
+                                            "source": "bluray"},
         })
         changed = {"Q.cs": tests["Q.cs"].replace("if (modifier != Modifier.NONE)", "if (true)")}
         self.assertNotEqual(ax.helper_fingerprint(ax.lex(changed["Q.cs"])), ax.HELPER_FINGERPRINTS["radarr"])
