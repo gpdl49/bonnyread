@@ -131,6 +131,10 @@ var ErrInvalidPatch = errors.New("invalid profile patch")
 // not depend on the order of patches. Both layers are classified against
 // upstream, never against each other.
 func Merge(upstream map[string]Value, patches []Patch, strategy Strategy) (Result, error) {
+	return mergeWithResolutions(upstream, patches, strategy, nil)
+}
+
+func mergeWithResolutions(upstream map[string]Value, patches []Patch, strategy Strategy, resolutions map[patchKey]Resolution) (Result, error) {
 	switch strategy {
 	case StrategyOverride, StrategyAlign, StrategyAsk:
 	default:
@@ -151,44 +155,35 @@ func Merge(upstream map[string]Value, patches []Patch, strategy Strategy) (Resul
 		if i > 0 && ordered[i-1].Path == p.Path && ordered[i-1].Layer == p.Layer {
 			return Result{}, invalid("two %s patches on path %q", p.Layer, p.Path)
 		}
-		outcome := mergeOne(p, upstream[p.Path], strategy)
+		current := upstream[p.Path]
+		key := patchKey{p.Layer, p.Path}
+		var outcome Outcome
+		if resolution, selected := resolutions[key]; selected {
+			if p.State != StatePending {
+				return Result{}, staleConflict(key)
+			}
+			var err error
+			outcome, err = resolvePending(p, current, resolution)
+			if err != nil {
+				return Result{}, err
+			}
+			delete(resolutions, key)
+		} else {
+			outcome = mergeOne(p, current, strategy)
+		}
 		result.Outcomes = append(result.Outcomes, outcome)
 		switch {
 		case outcome.Deleted:
-		case p.Value.IsAbsent():
+		case outcome.Patch.Value.IsAbsent():
 			delete(result.Effective, p.Path)
 		default:
-			result.Effective[p.Path] = p.Value
+			result.Effective[p.Path] = outcome.Patch.Value
 		}
+	}
+	if len(resolutions) > 0 {
+		return Result{}, ErrStaleConflict
 	}
 	return result, nil
-}
-
-// Resolve applies a user's answer to a pending patch, against the upstream
-// value current at resolution time (PRF-042).
-func Resolve(p Patch, upstream Value, resolution Resolution) (Outcome, error) {
-	if err := validate(p); err != nil {
-		return Outcome{}, err
-	}
-	if p.State != StatePending {
-		return Outcome{}, invalid("the patch on path %q has no pending conflict", p.Path)
-	}
-	var outcome Outcome
-	class := classify(p, upstream)
-	switch resolution {
-	case ResolutionKeep:
-		if class == ClassSatisfied {
-			outcome = remove(p, class)
-		} else {
-			outcome = override(p, upstream, class)
-		}
-	case ResolutionTake:
-		outcome = remove(p, class)
-	default:
-		return Outcome{}, invalid("unknown resolution %q", resolution)
-	}
-	outcome.Event = EventResolved
-	return outcome, nil
 }
 
 // classify follows the order of PRF-038: an upstream that reached the
