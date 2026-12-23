@@ -176,16 +176,17 @@ func TestAuthenticationAndOrigin(t *testing.T) {
 		r.Header.Set("Authorization", "Bearer ignored")
 		checkProblem(t, serve(h, r), 401, "unauthenticated")
 	}
+	for _, peer := range []string{"127.0.0.1:50000", "[::1]:50000", "192.0.2.1:50000"} {
+		r := httptest.NewRequest("GET", "/api/v1/items", nil)
+		r.RemoteAddr = peer
+		r.Header.Set("Remote-User", "owner")
+		r.Header.Set("Remote-Groups", "owners")
+		r.Header.Set("X-Forwarded-For", "127.0.0.1")
+		checkProblem(t, serve(h, r), 401, "unauthenticated")
+	}
 	r := request("GET", "/api/v1/items", "")
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: "other"})
 	checkProblem(t, serve(h, r), 401, "unauthenticated")
-	for _, suffix := range []string{"?tOkEn=private", "?%61pi_key=private", "?cursor=%62rd_abc", "?topics=brk_abc", "?access_token=private"} {
-		w := serve(h, request("GET", "/api/v1/events"+suffix, ""))
-		checkProblem(t, w, 400, "query_credential_rejected")
-		if strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "_abc") {
-			t.Fatal("response included a query credential")
-		}
-	}
 	for _, headers := range []struct{ origin, fetch string }{
 		{"", ""}, {"https://other.example", ""}, {"null", "same-origin"},
 		{"https://other.example", "same-origin"}, {testOrigin, "same-site"},
@@ -219,6 +220,28 @@ func TestAuthenticationAndOrigin(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"openapi":"3.1.0"`) ||
 		!strings.Contains(w.Body.String(), `"operationId":"createSearch"`) || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("OpenAPI: %d %v", w.Code, w.Header())
+	}
+}
+
+func TestQueryCredentialsRejectedAcrossHTTPEntryPoints(t *testing.T) {
+	h := handlerFor(t, newObserved())
+	for _, path := range []string{"/api/v1/meta", "/api/v1/items", "/api/v1/events", "/api/v1/openapi.json", "/metrics", "/metrics/cluster"} {
+		t.Run(path, func(t *testing.T) {
+			for _, query := range []string{
+				"apikey=fixture-secret", "%61pi_key=fixture-secret", "tOkEn=fixture-secret", "access_token=fixture-secret",
+				"cursor=%62rd_fixture-secret", "topics=harmless&topics=brk_fixture-secret", "%62rk_fixture-secret=ignored",
+			} {
+				// A valid cookie cannot override the query rejection.
+				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+				r := request("GET", path+"?"+query, "").WithContext(ctx)
+				w := serve(h, r)
+				cancel()
+				checkProblem(t, w, 400, "query_credential_rejected")
+				if strings.Contains(w.Body.String(), "fixture-secret") {
+					t.Fatal("response included a query credential")
+				}
+			}
+		})
 	}
 }
 
