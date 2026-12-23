@@ -115,6 +115,11 @@ type Target struct {
 	Imported func(Release) bool
 	// Episode selects a standard TV episode slot. A nil Episode selects a movie.
 	Episode *EpisodeTarget
+	// Season selects the multi-episode and full season releases of one
+	// standard season. Its episodes carry their own monitoring and
+	// incumbents, so Monitored and Incumbents are ignored, and
+	// RuntimeMinutes is per episode. Episode and Season are exclusive.
+	Season *SeasonTarget
 }
 
 // Options configure one evaluation.
@@ -154,6 +159,12 @@ type Decision struct {
 	Key      rank.Key
 	// Until is when a Deferred decision becomes releasable (EVL-075).
 	Until time.Time
+	// Episodes are the episodes a matched Season release covers, in
+	// ascending order; FullSeason marks a season pack. Gain is the covered
+	// episodes the accepted release fills or upgrades (EVL-071, EVL-072).
+	Episodes   []int
+	FullSeason bool
+	Gain       []int
 }
 
 // Reasons returns the codes of the non-pass findings; for an accepted
@@ -230,12 +241,22 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	d := Decision{Quality: QualityModel{Quality: quality.Unknown}}
 
 	var parsed movie.Release
-	if target.Episode == nil {
-		parsed = r.matchMovie(release.Title, target)
-	} else {
+	var season covered
+	runtime := target.RuntimeMinutes
+	switch {
+	case target.Episode != nil && target.Season != nil:
+		r.add(StageMatch, r.matchCode(), Fail, map[string]any{"reason": "ambiguous_target"})
+	case target.Season != nil:
+		parsed, season = r.matchSeason(release.Title, *target.Season)
+		d.Episodes, d.FullSeason = season.numbers(), season.full
+		runtime *= len(season.episodes)
+	case target.Episode != nil:
 		parsed = r.matchEpisode(release.Title, *target.Episode)
+	default:
+		parsed = r.matchMovie(release.Title, target)
 	}
 	if r.rejected {
+		d.Episodes, d.FullSeason = nil, false
 		return r.decision(d)
 	}
 
@@ -266,6 +287,15 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		f.Episode = cond.Is(episode.Episode)
 		f.Editions = cond.Known[[]string]{}
 	}
+	if target.Season != nil {
+		f.ReleaseType = cond.Is("multi_episode")
+		if season.full {
+			f.ReleaseType = cond.Is("season_pack")
+		}
+		f.Season = cond.Is(target.Season.Season)
+		f.Episode = cond.Known[int]{}
+		f.Editions = cond.Known[[]string]{}
+	}
 	d.Quality, d.Group = qualityModel(attrs), attrs.Group
 
 	if target.Blocklisted != nil {
@@ -276,7 +306,9 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		}
 		r.check(StageItem, Blocklisted, hit, params)
 	}
-	if opt.Mode != Interactive {
+	if target.Season != nil {
+		r.seasonGates(*target.Season, season)
+	} else if opt.Mode != Interactive {
 		r.check(StageItem, NotMonitored, !target.Monitored, nil)
 	}
 	if target.Imported != nil {
@@ -294,11 +326,17 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		params["format"] = dominant
 	}
 	r.check(StageProfile, CFBelowMinimum, d.Score < c.MinFormatScore, params)
-	preferredSize := c.sizeGate(r, release.Size, target, d.Quality.Quality)
+	preferredSize := c.sizeGate(r, release.Size, target.SizeDefinitions, runtime, d.Quality.Quality)
 	r.spaceGate(target.FreeSpace, release.Size, target.MinimumFreeBytes)
 
 	// Stage 5b: the candidate must beat every holder (EVL-063).
-	c.incumbents(ctx, r, d, target, opt)
+	if target.Season != nil {
+		if gain := c.seasonIncumbents(ctx, r, d, *target.Season, season, opt); !r.rejected {
+			d.Gain = gain
+		}
+	} else {
+		c.incumbents(ctx, r, d, target, opt)
+	}
 
 	revision := d.Quality.Revision
 	if opt.Propers == DoNotPrefer {
@@ -406,34 +444,37 @@ func (c *Compiled) incumbents(ctx context.Context, r *run, d Decision, target Ta
 	}
 	failed := false
 	for _, holder := range target.Incumbents {
-		facts := holder.Facts
-		holderScore, _ := c.score(ctx, &facts)
-		params := map[string]any{
-			"incumbent": string(holder.Kind), "id": holder.ID, "quality": holder.Quality.Quality,
-			"score": holderScore, "candidateScore": d.Score,
-		}
-		reject := func(code Code) {
+		if code, params := c.beat(ctx, holder, d, opt); code != "" {
 			failed = true
 			r.add(StageIncumbent, code, Fail, params)
-		}
-		if !c.CutoffNotMet(holder.Quality, holderScore, &d.Quality) {
-			reject(CutoffMet)
-			continue
-		}
-		if code := c.Upgrade(holder.Quality, holderScore, d.Quality, d.Score, opt.Propers); code != "" {
-			reject(code)
-			continue
-		}
-		if holder.Kind == File {
-			if code := c.propers(holder, d, opt); code != "" {
-				reject(code)
-				continue
-			}
 		}
 	}
 	if !failed {
 		r.add(StageIncumbent, Upgrade, Pass, map[string]any{"incumbents": len(target.Incumbents)})
 	}
+}
+
+// beat compares the candidate with one holder (EVL-063). It returns the
+// rejection code, empty when the candidate wins, and the finding params.
+func (c *Compiled) beat(ctx context.Context, holder Incumbent, d Decision, opt Options) (Code, map[string]any) {
+	facts := holder.Facts
+	holderScore, _ := c.score(ctx, &facts)
+	params := map[string]any{
+		"incumbent": string(holder.Kind), "id": holder.ID, "quality": holder.Quality.Quality,
+		"score": holderScore, "candidateScore": d.Score,
+	}
+	if !c.CutoffNotMet(holder.Quality, holderScore, &d.Quality) {
+		return CutoffMet, params
+	}
+	if code := c.Upgrade(holder.Quality, holderScore, d.Quality, d.Score, opt.Propers); code != "" {
+		return code, params
+	}
+	if holder.Kind == File {
+		if code := c.propers(holder, d, opt); code != "" {
+			return code, params
+		}
+	}
+	return "", params
 }
 
 // propers applies the repack same-group rule (EVL-069) and the proper rules

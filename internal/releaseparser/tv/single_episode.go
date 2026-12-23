@@ -1,4 +1,5 @@
-// Package tv matches the standard episode names used by the first TV fixture.
+// Package tv matches standard TV release names: single episodes, daily
+// episodes, and multi-episode and full season coverage.
 package tv
 
 import (
