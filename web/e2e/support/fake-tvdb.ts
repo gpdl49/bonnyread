@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { same } from './fake-nzbfast';
-import { ambiguousIMDbID, eveningAtlas, harborSignal } from './tv-catalog-fixtures';
+import { ambiguousIMDbID, eveningAtlas, harborSignal, morningLedger } from './tv-catalog-fixtures';
 
 /**
  * A fake of TheTVDB v4 login and catalog reads, reached through the
@@ -95,7 +95,7 @@ function catalogResponse(url: URL, refreshed: boolean) {
   if (url.pathname === `/v4/search/remoteid/${ambiguousIMDbID}`) {
     return [harborSignal, eveningAtlas].map(({ id, name }) => ({ series: { id, name } }));
   }
-  const series = [harborSignal, eveningAtlas].find(({ id }) => url.pathname === `/v4/series/${id}/extended`);
+  const series = [harborSignal, eveningAtlas, morningLedger].find(({ id }) => url.pathname === `/v4/series/${id}/extended`);
   if (series) return series;
   if (url.searchParams.get('page') !== '0') return;
   if (url.pathname === `/v4/series/${harborSignal.id}/episodes/default`) {
@@ -110,6 +110,14 @@ function catalogResponse(url: URL, refreshed: boolean) {
       { id: 9301, seasonNumber: 1, number: 1 }, { id: 9302, seasonNumber: 1, number: 2 },
       ...(refreshed ? [{ id: 9303, seasonNumber: 1, number: 3 }] : [])
     ] };
+  }
+  if (url.pathname === `/v4/series/${morningLedger.id}/episodes/default`) {
+    const first = Date.parse(`${morningLedger.opening.airDate}T00:00:00Z`);
+    return { series: { id: morningLedger.id }, episodes: Array.from({ length: morningLedger.episodes }, (_, index) => ({
+      id: 9400 + index, seriesId: morningLedger.id, seasonNumber: 2025, number: index + 1, runtime: 42,
+      name: index === 0 ? morningLedger.opening.name : `Ledger Day ${index + 1}`,
+      aired: new Date(first + index * 86_400_000).toISOString().slice(0, 10)
+    })) };
   }
   if (url.pathname === `/v4/series/${eveningAtlas.id}/episodes/default`) {
     return { series: { id: eveningAtlas.id }, episodes: [

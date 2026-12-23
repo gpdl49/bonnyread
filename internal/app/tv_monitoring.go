@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 )
 
@@ -63,9 +64,13 @@ func (app *App) readTVSeriesDetails(ctx context.Context, seriesID int64) (httpap
 	if err != nil && !ent.IsNotFound(err) {
 		return httpapi.Reply{}, err
 	}
+	seriesType, err := tvSeriesTypeState(ctx, catalog, seriesID)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
 	result := gen.TVSeriesDetails{
 		Series: tvSeriesBody(record.Edges.Entity, record.Value), MonitoringConfigured: configured != nil,
-		Seasons: []gen.TVSeason{},
+		Seasons: []gen.TVSeason{}, SeriesType: seriesType,
 	}
 	seasons, err := catalog.Entity.Query().Where(entity.ParentIDEQ(seriesID), entity.KindEQ(entity.KindSeason)).
 		Order(entity.ByNumber(), entity.ByID()).All(ctx)
@@ -126,6 +131,58 @@ func (app *App) refreshTVSeries(ctx context.Context, value string) (httpapi.Repl
 			return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "TVDB metadata conflicts with this series in the catalog.")
 		}
 		return httpapi.Reply{}, notFound(err, "TV series not found.")
+	}
+	return app.readTVSeriesDetails(ctx, seriesID)
+}
+
+// tvSeriesTypeState reports the series type in use, which is the TV Title's
+// stored choice or standard, beside the catalog suggestion and its origin
+// (DOM-016, MET-021, MET-031). The suggestion is never applied here.
+func tvSeriesTypeState(ctx context.Context, catalog *ent.Client, seriesID int64) (gen.TVSeriesTypeState, error) {
+	info, err := catalog.SeriesInfo.Get(ctx, seriesID)
+	if err != nil {
+		return gen.TVSeriesTypeState{}, notFound(err, "TV series not found.")
+	}
+	state := gen.TVSeriesTypeState{Selected: gen.TVSeriesTypeStateSelectedStandard,
+		Suggested: gen.TVSeriesTypeStateSuggested(info.SuggestedSeriesType)}
+	if info.SuggestedSeriesTypeOrigin != nil {
+		origin := gen.TVSeriesTypeStateSuggestionOrigin(*info.SuggestedSeriesTypeOrigin)
+		state.SuggestionOrigin = &origin
+	}
+	libraryTitle, err := catalog.Title.Query().Where(title.EntityIDEQ(seriesID), title.MediaKindEQ(title.MediaKindTv)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return gen.TVSeriesTypeState{}, err
+	}
+	if libraryTitle != nil && libraryTitle.SeriesType != nil {
+		state.Selected = gen.TVSeriesTypeStateSelected(*libraryTitle.SeriesType)
+	}
+	return state, nil
+}
+
+// setTVSeriesType stores the user's standard or daily choice (MET-021). The
+// choice changes how wanted episodes are searched, matched and imported from
+// now on; files already in the library keep their names.
+func (app *App) setTVSeriesType(ctx context.Context, value, choice string) (httpapi.Reply, error) {
+	if err := authorizeTarget(ctx, "library:update", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+		return httpapi.Reply{}, err
+	}
+	seriesID, err := tvCatalogID(value)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	seriesType := title.SeriesType(choice)
+	if seriesType != title.SeriesTypeStandard && seriesType != title.SeriesTypeDaily {
+		return httpapi.Reply{}, problem(http.StatusBadRequest, "validation_failed", "Choose standard or daily.")
+	}
+	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		if _, err := tvSeriesRecord(ctx, tx.Catalog, seriesID); err != nil {
+			return err
+		}
+		_, err := tx.SetTVSeriesType(ctx, seriesID, seriesType)
+		return notFound(err, "TV series not found.")
+	})
+	if err != nil {
+		return httpapi.Reply{}, err
 	}
 	return app.readTVSeriesDetails(ctx, seriesID)
 }

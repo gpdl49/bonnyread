@@ -23,6 +23,7 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv/series":                                            {"GET", "POST"},
 	"/api/v1/tv/series/{seriesId}":                                 {"GET"},
 	"/api/v1/tv/series/{seriesId}/refresh":                         {"POST"},
+	"/api/v1/tv/series/{seriesId}/series-type":                     {"PUT"},
 	"/api/v1/tv/series/{seriesId}/episodes/{episodeId}/monitoring": {"PUT"},
 	"/api/v1/tv/wanted":                                            {"GET"},
 	"/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches":   {"POST"},

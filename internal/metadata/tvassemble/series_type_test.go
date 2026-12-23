@@ -54,6 +54,17 @@ func suggestionOf(t *testing.T, db *store.Store, seriesID int64) (seriesinfo.Sug
 	return info.SuggestedSeriesType, info.SuggestedSeriesTypeOrigin
 }
 
+// choose records the user's series type choice as the API does.
+func choose(t *testing.T, db *store.Store, seriesID int64, choice title.SeriesType) {
+	t.Helper()
+	if err := db.Transact(t.Context(), func(tx *store.Tx) error {
+		_, err := tx.SetTVSeriesType(t.Context(), seriesID, choice)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestDailySeriesTypeSuggestion follows a year-numbered TVDB series from
 // ingest through refresh. The heuristic suggests daily, the suggestion follows
 // upstream, and a Title's series type changes only by explicit choice.
@@ -102,9 +113,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 	}
 
 	// The user chooses daily; refresh changes only the suggestion.
-	if err := db.Catalog.Title.UpdateOneID(implicit.ID).SetSeriesType(title.SeriesTypeDaily).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
+	choose(t, db, series.ID, title.SeriesTypeDaily)
 	before, err := db.Catalog.Title.Get(ctx, implicit.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -123,9 +132,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 	}
 
 	// A user's standard choice also survives a daily suggestion.
-	if err := db.Catalog.Title.UpdateOneID(implicit.ID).SetSeriesType(title.SeriesTypeStandard).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
+	choose(t, db, series.ID, title.SeriesTypeStandard)
 	if _, err := Refresh(ctx, db, assembleDaily(t, 130), time.Now()); err != nil {
 		t.Fatal(err)
 	}

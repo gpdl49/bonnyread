@@ -26,6 +26,23 @@ export const eveningAtlas = {
   seasons: [{ id: 9211, number: 1, type: { id: 1, type: 'official' } }]
 };
 
+// A year-numbered series with more than 100 episodes in one season, so the
+// daily heuristic suggests the daily series type.
+export const morningLedger = {
+  id: 9103,
+  name: 'Morning Ledger',
+  year: '2025',
+  firstAired: '2025-01-01',
+  airsTime: '07:00',
+  originalCountry: 'usa',
+  originalLanguage: 'eng',
+  defaultSeasonType: 1,
+  seasons: [{ id: 9221, number: 2025, name: '2025', type: { id: 1, type: 'official' } }],
+  // The first episode is searched by its local air date.
+  opening: { name: 'Opening Bell', airDate: '2025-01-01' },
+  episodes: 101
+};
+
 export const ambiguousIMDbID = 'tt0081020';
 
 export const tmdbSeries = [

@@ -39,6 +39,11 @@ export function episodeCode(season: number, episode: number) {
   return `S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`;
 }
 
+/** A daily episode is identified by its local air date, a standard one by its number. */
+export function episodeLabel(daily: boolean, season: number, episode: { number: number; airDate?: string }) {
+  return daily && episode.airDate ? episode.airDate : episodeCode(season, episode.number);
+}
+
 export function acquisitionError(cause: unknown, unauthenticated: () => void, fallback: string) {
   if (cause instanceof APIError) {
     if (cause.status === 401) {

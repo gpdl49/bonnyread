@@ -78,6 +78,8 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.getTVSeriesDetails(ctx, call.SeriesID)
 	case "refreshTVSeries":
 		return app.refreshTVSeries(ctx, call.SeriesID)
+	case "setTVSeriesType":
+		return app.setTVSeriesType(ctx, call.SeriesID, call.SeriesType)
 	case "setTVEpisodeMonitoring":
 		return app.setTVEpisodeMonitoring(ctx, call.SeriesID, call.EpisodeID, call.Monitored)
 	case "listTVWanted":
