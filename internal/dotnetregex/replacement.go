@@ -22,7 +22,7 @@ type Replacement struct {
 
 // CompileReplacement compiles the pattern and .NET substitution together.
 func CompileReplacement(pattern, replacement string) (*Replacement, error) {
-	compiled, err := shared.compile(pattern, regexp2.None)
+	compiled, err := CompileCaseSensitive(pattern)
 	if err != nil {
 		return nil, err
 	}

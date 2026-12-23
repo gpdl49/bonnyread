@@ -32,10 +32,11 @@ type fileResult struct {
 	Candidates, Compiled int
 	Failures             map[string]int
 	// Labels count rejected scalars containing each marker, once per scalar.
-	Markers    map[string]int
-	Render     *renderResult     `json:",omitempty"`
-	Fixtures   *fixtureResult    `json:",omitempty"`
-	Validation *validationResult `json:",omitempty"`
+	Markers     map[string]int
+	Render      *renderResult      `json:",omitempty"`
+	Fixtures    *fixtureResult     `json:",omitempty"`
+	Validation  *validationResult  `json:",omitempty"`
+	FilterRegex *filterRegexCounts `json:",omitempty"`
 }
 
 type inputCounts struct {
@@ -44,9 +45,10 @@ type inputCounts struct {
 
 type report struct {
 	SearchInputs         inputCounts
-	RejectedYAML         []string      `json:",omitempty"`
-	YAMLFailures         []yamlFailure `json:",omitempty"`
-	SchemaVersion        int           `json:",omitempty"`
+	RejectedYAML         []string           `json:",omitempty"`
+	YAMLFailures         []yamlFailure      `json:",omitempty"`
+	SchemaVersion        int                `json:",omitempty"`
+	FilterRegex          *filterRegexCounts `json:",omitempty"`
 	Tree                 string
 	Files                []fileResult
 	Candidates, Compiled int
@@ -64,7 +66,7 @@ func main() {
 	dir := flag.String("dir", "", "local flat definitions/v11 directory")
 	tree := flag.String("tree", "", "expected 40-hex Git tree ID from the verified commit")
 	partial := flag.Bool("report-invalid", false, "emit partial counts for readable YAML and exit unsuccessfully if any document is rejected")
-	validate := flag.Bool("validate", false, "validate v11 definitions against schema.json from the verified tree")
+	validate := flag.Bool("validate", false, "validate v11 schema and standalone filter regexes from the verified tree")
 	render := flag.Bool("render", false, "execute brace candidates with synthetic empty and populated contexts")
 	fixtures := flag.String("fixtures", "", "local golden manifest for a verified tree (implies -render)")
 	flag.Parse()
@@ -190,6 +192,7 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 			return report{}, err
 		}
 		r.SchemaVersion = 11
+		r.FilterRegex = &filterRegexCounts{}
 	}
 	if options.fixtures != nil {
 		if options.fixtures.Tree != r.Tree {
@@ -219,6 +222,12 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 			return report{}, err
 		}
 		r.Files = append(r.Files, result)
+		if r.FilterRegex != nil {
+			r.FilterRegex.Regexp += result.FilterRegex.Regexp
+			r.FilterRegex.ReReplace += result.FilterRegex.ReReplace
+			r.FilterRegex.Compiled += result.FilterRegex.Compiled
+			r.FilterRegex.Probed += result.FilterRegex.Probed
+		}
 		r.SearchInputs.Strings += result.SearchInputs.Strings
 		r.SearchInputs.Compiled += result.SearchInputs.Compiled
 		r.Candidates += result.Candidates
@@ -253,6 +262,8 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 		if err != nil {
 			return r, fmt.Errorf("%q: %w", name, err)
 		}
+		counts := checkFilterRegexes(root, r.Validation)
+		r.FilterRegex = &counts
 	}
 	r.SearchInputs = searchInputs(root)
 	if options.fixtures != nil {
