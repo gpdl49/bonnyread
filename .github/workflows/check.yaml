@@ -138,7 +138,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Verify Radarr parser floor against pinned corpora
+      - name: Verify Radarr and Sonarr parser floors against pinned corpora
         shell: sh
         run: |
           set -eu
@@ -146,8 +146,8 @@ jobs:
           trap 'rm -rf -- "${export_dir%/*}"' EXIT
           set +e
           output=$(cd internal/releaseparser/eval && \
-            BONNYREAD_RADARR_EXPORT="$export_dir" GOMAXPROCS=1 \
-            go test -count=1 -run '^TestRadarrRuntimeFloor$' -v . 2>&1)
+            BONNYREAD_RADARR_EXPORT="$export_dir" BONNYREAD_SONARR_EXPORT="$export_dir" GOMAXPROCS=1 \
+            go test -count=1 -run '^(TestRadarrRuntimeFloor|TestSonarrRuntimeFloor)$' -v . 2>&1)
           status=$?
           printf '%s\n' "$output" | grep -E 'floor_test\.go:[0-9]+: ' || true
           exit "$status"
