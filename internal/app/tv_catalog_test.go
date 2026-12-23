@@ -3,11 +3,14 @@ package app
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 )
 
 func TestTVCatalogAccessAndPagination(t *testing.T) {
@@ -46,4 +49,50 @@ func TestTVCatalogAccessAndPagination(t *testing.T) {
 	f.expect(f.call(http.MethodPost, catalog, `{"metadataId":"tvdb:101"}`, mixed), http.StatusForbidden, "forbidden")
 	_, grouped := f.scopedUser("grouped-tv-viewer", fmt.Sprintf(`{"role":"viewer","kinds":["tv"],"libraryGroupIds":[%q]}`, f.groups["A"]))
 	f.expect(f.call(http.MethodGet, catalog, "", grouped), http.StatusNotFound, "not_found")
+}
+
+func TestTVCatalogTMDbIMDbLink(t *testing.T) {
+	var calls atomic.Int32
+	providers := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v4/login":
+			fmt.Fprint(w, `{"data":{"token":"invented-token"}}`)
+		case "/v4/series/101/extended":
+			fmt.Fprint(w, `{"data":{"id":101,"name":"The Indigo Ferry"}}`)
+		case "/v4/series/101/episodes/default":
+			fmt.Fprint(w, `{"data":{"series":{"id":101},"episodes":[]}}`)
+		case "/3/tv/51":
+			switch calls.Add(1) {
+			case 1:
+				fmt.Fprint(w, `{"id":51,"external_ids":{"tvdb_id":101,"imdb_id":"tt0000051"}}`)
+			case 2:
+				fmt.Fprint(w, `{"id":51,"external_ids":{"tvdb_id":101,"imdb_id":"tt0000052"}}`)
+			default:
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(providers.Close)
+	h := openIdentityApp(t, func(cfg *Config) { cfg.TVDBOrigin, cfg.TMDbOrigin = providers.URL, providers.URL })
+	f := &scopeFixture{identityHarness: h, owner: h.login()}
+	for _, source := range []string{"tvdb", "tmdb"} {
+		f.expect(f.call("PUT", "/api/v1/metadata/credentials/"+source+"/api-key", `{"secret":"fixture-only"}`, f.owner), 200, "")
+	}
+	const catalog = "/api/v1/tv/series"
+	w := f.call("POST", catalog, `{"metadataId":"tvdb:101"}`, f.owner)
+	f.expect(w, 200, "")
+	series := decode[gen.TVSeries](t, w)
+	for _, status := range []int{200, 200, 503} {
+		f.expect(f.call("POST", catalog, `{"metadataId":"tmdb:51"}`, f.owner), status, "")
+	}
+	f.expect(f.call("POST", catalog+"/"+series.Id+"/refresh", "", f.owner), 200, "")
+	link, err := h.core.store.Catalog.ExternalID.Query().Where(externalid.ProviderEQ("imdb"), externalid.NamespaceEQ("series")).WithEntity().Only(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if link.Value != "tt0000051" || link.State != externalid.StateActive || fmt.Sprint(link.Edges.Entity.ID) != series.Id || series.MetadataId != "tvdb:101" || calls.Load() != 3 {
+		t.Fatalf("IMDb link %v, series %+v, TMDb calls %d", link, series, calls.Load())
+	}
 }

@@ -62,8 +62,9 @@ func (app *App) addTVSeries(ctx context.Context, id string) (httpapi.Reply, erro
 	if err != nil || numericID <= 0 || strconv.FormatInt(numericID, 10) != value || (ref.Source != tmdb.SourceID && ref.Source != tvdb.SourceID) {
 		return httpapi.Reply{}, problem(http.StatusUnprocessableEntity, "validation_failed", "Choose a valid TMDb or TVDB series ID.")
 	}
+	var imdbID string
 	if ref.Source == tmdb.SourceID {
-		ref, err = tvresolve.Resolve(ctx, app.tmdb, app.tvdb, ref)
+		resolved, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, ref)
 		if selection, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
 			candidates := make([]gen.TVMetadataCandidate, 0, len(selection.Candidates))
 			for _, match := range selection.Candidates {
@@ -80,11 +81,13 @@ func (app *App) addTVSeries(ctx context.Context, id string) (httpapi.Reply, erro
 		if err != nil {
 			return httpapi.Reply{}, tvProviderProblem(err)
 		}
+		ref, imdbID = resolved.Ref, resolved.IMDbID
 	}
 	snapshot, err := app.tvAssembler.Assemble(ctx, ref)
 	if err != nil {
 		return httpapi.Reply{}, tvProviderProblem(err)
 	}
+	snapshot.Series.IMDbID = imdbID
 	series, _, err := tvassemble.Ingest(ctx, app.store, snapshot)
 	if errors.Is(err, store.ErrTVCatalogDiffers) {
 		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "This series already exists with different catalog metadata.")

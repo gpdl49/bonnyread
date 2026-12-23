@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
@@ -195,10 +196,16 @@ func TestTVEnrichment(t *testing.T) {
 			q.Get("language") != "en-US" || q.Get("include_image_language") != "en,null" {
 			t.Error("expected TV enrichment and default language")
 		}
-		_, _ = fmt.Fprint(w, `{"id":43,"poster_path":"/series.jpg","vote_average":8.5,"vote_count":100,
-			"images":{"logos":[{"file_path":"/lantern-logo.png"}]},
-			"external_ids":{"imdb_id":"tt9000043","tvdb_id":9000042},
-			"content_ratings":{"results":[{"iso_3166_1":"CA","rating":"PG"}]}}`)
+		_, _ = fmt.Fprint(w, `{"id":43,"name":"The Lantern Keeper","number_of_seasons":1,
+			"seasons":[{"id":430,"season_number":1,"episode_count":6}],
+			"poster_path":"/series.jpg","backdrop_path":"/primary-backdrop.jpg","vote_average":8.5,"vote_count":100,
+			"images":{"posters":[{"file_path":"/series.jpg","iso_639_1":"en","width":400,"height":600,
+				"vote_average":7.25,"vote_count":4},{"file_path":"/series.jpg"}],
+				"backdrops":[{"file_path":"/lantern-backdrop.jpg","iso_639_1":null,"width":1920,"height":1080}],
+				"logos":[{"file_path":"/lantern-logo.png","iso_639_1":"en"},{"file_path":""}]},
+			"external_ids":{"imdb_id":"tt9000043","tvdb_id":9000042,"wikidata_id":"Q9000043"},
+			"content_ratings":{"results":[{"iso_3166_1":"CA","rating":"PG"},
+				{"iso_3166_1":"US","rating":"TV-14"},{"iso_3166_1":"GB","rating":""}]}}`)
 	})
 	doc, err := client.Fetch(t.Context(), ref(metadata.Series, 43), metadata.FetchOpts{})
 	if err != nil {
@@ -209,10 +216,76 @@ func TestTVEnrichment(t *testing.T) {
 		t.Fatal("expected a TMDb fetch result")
 	}
 	tv, ok := result.Record.(*TV)
-	if !ok || tv.VoteAverage != 8.5 || tv.ExternalIDs.TVDBID != 9000042 ||
-		len(tv.Images.Logos) != 1 || len(tv.ContentRatings.Results) != 1 ||
-		tv.ContentRatings.Results[0].Rating != "PG" {
-		t.Fatal("expected TV enrichment details")
+	if !ok || tv.ID != 43 || tv.ExternalIDs.TVDBID != 9000042 || tv.ExternalIDs.WikidataID != "Q9000043" {
+		t.Fatal("expected a TV record with its decoded external IDs")
+	}
+	want := TVEnrichment{
+		Posters: []Image{{FilePath: "/series.jpg", Language: "en", Width: 400, Height: 600,
+			Rating: Rating{VoteAverage: 7.25, VoteCount: 4}}},
+		Fanart: []Image{
+			{FilePath: "/lantern-backdrop.jpg", Width: 1920, Height: 1080},
+			{FilePath: "/primary-backdrop.jpg"},
+		},
+		Logos:  []Image{{FilePath: "/lantern-logo.png", Language: "en"}},
+		Rating: &Rating{VoteAverage: 8.5, VoteCount: 100},
+		Certifications: []ContentRating{
+			{Country: "CA", Rating: "PG"},
+			{Country: "US", Rating: "TV-14"},
+		},
+		ExternalIDs: TVExternalIDs{IMDbID: "tt9000043", TVDBID: 9000042},
+	}
+	got := tv.Enrichment()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Enrichment() = %#v, want %#v", got, want)
+	}
+	got.Posters[0].FilePath = "/other.jpg"
+	got.Rating.VoteCount = 0
+	got.Certifications[0].Rating = ""
+	if got := tv.Enrichment(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("Enrichment() after modifying its previous result = %#v, want %#v", got, want)
+	}
+}
+
+func TestTVEnrichmentWithSparseResponses(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		body string
+		want TVEnrichment
+	}{
+		{
+			name: "null and empty fields",
+			body: `{"id":43,"poster_path":null,"backdrop_path":null,"vote_average":0,"vote_count":0,
+				"images":{"posters":[],"backdrops":[],"logos":[]},
+				"external_ids":{"imdb_id":null,"tvdb_id":null},"content_ratings":{"results":[]}}`,
+		},
+		{
+			name: "details without appended data",
+			body: `{"id":43,"poster_path":"/only-poster.jpg"}`,
+			want: TVEnrichment{Posters: []Image{{FilePath: "/only-poster.jpg"}}},
+		},
+		{
+			name: "one external ID and a certification",
+			body: `{"id":43,"external_ids":{"imdb_id":null,"tvdb_id":9000042},
+				"content_ratings":{"results":[{"iso_3166_1":" ca ","rating":" PG "}, {"rating":"PG"}]}}`,
+			want: TVEnrichment{
+				ExternalIDs:    TVExternalIDs{TVDBID: 9000042},
+				Certifications: []ContentRating{{Country: "CA", Rating: "PG"}},
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client := testClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = fmt.Fprint(w, test.body)
+			})
+			doc, err := client.Fetch(t.Context(), ref(metadata.Series, 43), metadata.FetchOpts{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := doc.(metadata.FetchResult).Record.(*TV).Enrichment()
+			if !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("Enrichment() = %#v, want %#v", got, test.want)
+			}
+		})
 	}
 }
 

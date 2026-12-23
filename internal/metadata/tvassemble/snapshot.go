@@ -1,7 +1,7 @@
 // Package tvassemble builds normalized TV snapshots from a structure authority.
 //
-// The TVDB client does not currently decode these fields, so a Snapshot cannot
-// carry them: series status, overview, remote IDs, network, runtime and artwork;
+// The TVDB client does not currently decode these fields, so its structure lacks
+// the following: series status, overview, remote IDs, network, runtime and artwork;
 // season artwork; episode overview, finale type and artwork; the text of
 // episode translations (only the languages are listed); and any indication of a
 // streaming release zone. TVDBAiring.StreamingZone therefore stays empty.
@@ -55,6 +55,7 @@ type Snapshot struct {
 }
 
 type Series struct {
+	IMDbID           string // Optional catalog link from TMDb resolution.
 	Ref              metadata.Ref
 	Name             string
 	Year             *int

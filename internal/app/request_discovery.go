@@ -84,7 +84,7 @@ func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (
 	}
 	out := wire.TVRequestTarget{TmdbId: tmdbID, SlotId: slotID}
 
-	ref, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: tmdbID})
+	resolved, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: tmdbID})
 	if _, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
 		out.Status = wire.SelectionRequired
 		return out, nil
@@ -94,6 +94,7 @@ func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (
 	}
 
 	out.Status = wire.NotInCatalog
+	ref := resolved.Ref
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
 		series, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(string(ref.Source)),
 			externalid.NamespaceEQ(string(metadata.Series)), externalid.ValueEQ(ref.ID), externalid.StateEQ(externalid.StateActive)).
