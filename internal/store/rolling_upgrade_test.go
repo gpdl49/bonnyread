@@ -149,3 +149,110 @@ func addSyntheticMigration(t *testing.T, dir *migrate.MemDir, name, sql string) 
 		t.Fatal(err)
 	}
 }
+
+// E1.5 for current TV, subtitle and request data: a node on this build keeps
+// reading and writing populated rows while a newer node applies an expand
+// migration to those tables, and a restart on this build tolerates it.
+func TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+	defer cancel()
+	config := PostgreSQL(storetest.PostgresDSN(t))
+	db := postgresDB(t, ctx, config)
+	if err := migrateCatalogDialect(ctx, db, dialect.Postgres, populatedBaseVersion); err != nil {
+		t.Fatal(err)
+	}
+	seedPopulatedBase(t, ctx, db, true)
+	open := func() *Store {
+		t.Helper()
+		node, err := OpenConfigured(ctx, t.TempDir(), config, BackupOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = node.Close() })
+		return node
+	}
+	old := open()
+	seedPopulatedHead(t, ctx, old.Catalog)
+	// Each read goes through the generated client, which names its columns,
+	// as the running build's handlers and workers do.
+	read := func(label string, node *Store, wantRequests, wantSubtitles int) {
+		t.Helper()
+		c := node.Catalog
+		counts := map[string]int{
+			"titles":              len(c.Title.Query().AllX(ctx)),
+			"title_slots":         len(c.TitleSlot.Query().AllX(ctx)),
+			"item_slots":          len(c.ItemSlot.Query().AllX(ctx)),
+			"episode_infos":       len(c.EpisodeInfo.Query().AllX(ctx)),
+			"series_infos":        len(c.SeriesInfo.Query().AllX(ctx)),
+			"tv_searches":         len(c.TVSearch.Query().AllX(ctx)),
+			"tv_downloads":        len(c.TVDownload.Query().AllX(ctx)),
+			"catalog_files":       len(c.CatalogFile.Query().AllX(ctx)),
+			"catalog_extra_files": len(c.CatalogExtraFile.Query().AllX(ctx)),
+			"subtitles":           len(c.Subtitle.Query().WithMediaFile().AllX(ctx)),
+			"user_requests":       len(c.UserRequest.Query().WithScope().WithRequester().AllX(ctx)),
+			"request_quota":       len(c.RequestQuota.Query().AllX(ctx)),
+			"follows":             len(c.Follow.Query().AllX(ctx)),
+		}
+		for table, n := range counts {
+			if n == 0 {
+				t.Errorf("%s: no %s rows", label, table)
+			}
+		}
+		if counts["user_requests"] != wantRequests || counts["subtitles"] != wantSubtitles {
+			t.Fatalf("%s: requests=%d subtitles=%d, want %d and %d", label, counts["user_requests"], counts["subtitles"], wantRequests, wantSubtitles)
+		}
+	}
+	read("old before rollout", old, 5, 2)
+
+	next := open()
+	dir, err := catalogMigrationDir(dialect.Postgres)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addSyntheticMigration(t, dir, "20990101000000_next.sql", `ALTER TABLE user_requests ADD COLUMN rollout_note text;
+ALTER TABLE subtitles ADD COLUMN rollout_score integer;
+ALTER TABLE episode_infos ADD COLUMN rollout_flag boolean NOT NULL DEFAULT false;
+CREATE TABLE rollout_request_audit (id bigint PRIMARY KEY, request_id bigint NOT NULL REFERENCES user_requests (id) ON DELETE CASCADE);`)
+	if err := migrateCatalogDir(ctx, next.State.DB, dialect.Postgres, "", dir); err != nil {
+		t.Fatal(err)
+	}
+
+	// The old node reads and writes across the newer schema.
+	read("old after expand", old, 5, 2)
+	at := populatedAt.Add(96 * time.Hour)
+	old.Catalog.UserRequest.UpdateOneID(600).SetStatus("approved").SetDecidedBy("u-admin").SetDecidedAt(at).ExecX(ctx)
+	created := old.Catalog.UserRequest.Create().SetRequestedBy("u-req").SetSlotID("tv-hd").SetEntityID(102).
+		SetIncludeSpecials(true).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
+	old.Catalog.RequestChild.Create().SetRequestID(created.ID).SetEntityID(102).ExecX(ctx)
+	old.Catalog.Subtitle.Create().SetID(522).SetMediaFileID(500).SetOrigin("external").SetLanguage("ja").
+		SetFormat("srt").SetMatches([]string{"episode"}).ExecX(ctx)
+	old.Catalog.ItemSlot.UpdateOneID(422).SetMonitored(true).ExecX(ctx)
+
+	// The newer node writes its columns beside the old node's rows.
+	for _, statement := range []string{
+		"UPDATE user_requests SET rollout_note = 'next' WHERE id = 600",
+		"UPDATE subtitles SET rollout_score = 7 WHERE id = 521",
+		"UPDATE episode_infos SET rollout_flag = true WHERE id = 200",
+		"INSERT INTO rollout_request_audit (id, request_id) VALUES (1, 600)",
+	} {
+		if _, err := next.State.DB.ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var unset int
+	if err := next.State.DB.QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM user_requests WHERE rollout_note IS NULL AND id = $1) +
+		(SELECT count(*) FROM subtitles WHERE rollout_score IS NULL AND id = 522) +
+		(SELECT count(*) FROM episode_infos WHERE NOT rollout_flag AND id = 201)`, created.ID).Scan(&unset); err != nil || unset != 3 {
+		t.Fatalf("old node's rows under the new columns = %d, %v", unset, err)
+	}
+	read("old after mixed writes", old, 6, 3)
+	approved := old.Catalog.UserRequest.GetX(ctx, 600)
+	if approved.Status != "approved" || approved.DecidedBy == nil || *approved.DecidedBy != "u-admin" {
+		t.Fatalf("old node's approval = %+v", approved)
+	}
+
+	// A restart of this build tolerates the unknown expand migration.
+	restarted := open()
+	read("restarted", restarted, 6, 3)
+}
