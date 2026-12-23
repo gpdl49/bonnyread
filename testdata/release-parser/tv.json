@@ -131,6 +131,74 @@
       }
     },
     {
+      "id": "quillmere-locks-short-range",
+      "title": "Quillmere.Locks.S04E11-12.720p.HDTV.x264-SLUICE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Quillmere Locks",
+        "seasons": [
+          4
+        ],
+        "episodes": [
+          11,
+          12
+        ]
+      },
+      "attributes": {
+        "source": "hdtv",
+        "resolution": 720,
+        "group": "SLUICE",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "pebble-and-pike-season-word",
+      "title": "Pebble.and.Pike.Season.3.1080p.WEB-DL.x264-SHINGLE",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Pebble and Pike",
+        "seasons": [
+          3
+        ],
+        "episodes": [],
+        "full_season": true
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 1080,
+        "group": "SHINGLE",
+        "codec": "h264"
+      }
+    },
+    {
+      "id": "copper-kettle-row-complete-pack",
+      "title": "Copper.Kettle.Row.S01.COMPLETE.720p.WEB-DL.x264-TINDER",
+      "source": "bonnyread-synthetic",
+      "hints": {
+        "search_kind": "tv"
+      },
+      "structure": {
+        "title": "Copper Kettle Row",
+        "seasons": [
+          1
+        ],
+        "episodes": [],
+        "full_season": true
+      },
+      "attributes": {
+        "source": "webdl",
+        "resolution": 720,
+        "group": "TINDER",
+        "codec": "h264"
+      }
+    },
+    {
       "id": "low-tide-almanac-multi-season",
       "title": "Low.Tide.Almanac.S01-S03.720p.WEB-DL.x264-SEAWALL",
       "source": "bonnyread-synthetic",

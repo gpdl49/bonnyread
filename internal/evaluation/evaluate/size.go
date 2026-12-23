@@ -34,22 +34,24 @@ func DefaultSizeDefinition(q quality.Quality) SizeDefinition {
 	return SizeDefinition{Max: &maxRate}
 }
 
-func (c *Compiled) sizeGate(r *run, size int64, target Target, id string) float64 {
+// sizeGate checks size against runtimeMinutes, the runtime of every
+// episode or movie the release covers.
+func (c *Compiled) sizeGate(r *run, size int64, definitions map[string]SizeDefinition, runtimeMinutes int, id string) float64 {
 	if size <= 0 {
 		r.add(StageProfile, SizeUnknown, UnknownState, nil)
 		return 0
 	}
-	def, ok := target.SizeDefinitions[id]
+	def, ok := definitions[id]
 	if !ok {
 		return 0
 	}
-	if target.RuntimeMinutes <= 0 {
+	if runtimeMinutes <= 0 {
 		r.add(StageProfile, UnknownRuntime, Fail, map[string]any{"quality": id})
 		return 0
 	}
-	scale := float64(target.RuntimeMinutes) * sizeUnit
+	scale := float64(runtimeMinutes) * sizeUnit
 	rate := float64(size) / scale
-	params := map[string]any{"quality": id, "sizeBytes": size, "runtimeMinutes": target.RuntimeMinutes,
+	params := map[string]any{"quality": id, "sizeBytes": size, "runtimeMinutes": runtimeMinutes,
 		"mbPerMinute": rate, "minMbPerMinute": def.Min}
 	if def.Max != nil {
 		params["maxMbPerMinute"] = *def.Max
