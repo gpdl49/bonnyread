@@ -352,10 +352,17 @@ type scanOutcome struct {
 // transaction. It only reads the root.
 func (app *App) runScan(ctx context.Context, args scanArgs) error {
 	app.rootMu.RLock()
-	defer app.rootMu.RUnlock()
 	root, err := scanRoots(app.store.Catalog).Where(rootfolder.IDEQ(args.RootID)).Only(ctx)
 	if err != nil {
+		app.rootMu.RUnlock()
 		return river.JobCancel(err)
+	}
+	// The root folder API cannot edit or remove the reserved TV root.
+	// Release the lock before walking the library or probing its files.
+	if root.ID == tvMonitoringRootID && root.MediaKind == rootfolder.MediaKindTv {
+		app.rootMu.RUnlock()
+	} else {
+		defer app.rootMu.RUnlock()
 	}
 	started := time.Now().UnixMilli()
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error {

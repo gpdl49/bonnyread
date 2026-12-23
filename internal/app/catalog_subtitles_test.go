@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
@@ -105,6 +107,70 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 		f.must(f.app.runScan(ctx, full))
 		if catalog.Subtitle.Query().ExistX(ctx) || catalog.CatalogExtraFile.Query().ExistX(ctx) || catalog.ExtraFile.Query().CountX(ctx) != 1 {
 			t.Fatal("sidecar removal did not cascade correctly")
+		}
+	})
+}
+
+func TestTVSubtitleScanLeavesRootFoldersResponsive(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, _, _ := journaledTVFixture(t, database)
+		f.app.scans.prober = nil
+		f.run(tvImportAction)
+		f.want(tvdownload.PhaseImported, "library_file_recorded")
+		movies := filepath.Join(filepath.Dir(f.library), "another-movie-root")
+		f.must(os.Mkdir(movies, 0700))
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		paused, release := make(chan struct{}), make(chan struct{})
+		f.app.scans.prober = catalogSubtitleProber(func(ctx context.Context, _ string) (libraryscan.MediaInfo, error) {
+			close(paused)
+			select {
+			case <-release:
+				return libraryscan.MediaInfo{}, nil
+			case <-ctx.Done():
+				return libraryscan.MediaInfo{}, ctx.Err()
+			}
+		})
+		scanDone := make(chan struct{})
+		var scanErr error
+		go func() {
+			defer close(scanDone)
+			scanErr = f.app.runScan(ctx, scanArgs{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanTriggerSchedule})
+		}()
+		t.Cleanup(func() {
+			cancel()
+			<-scanDone
+		})
+		select {
+		case <-paused:
+		case <-scanDone:
+			t.Fatalf("scan finished before probing: %v", scanErr)
+		case <-time.After(10 * time.Second):
+			t.Fatal("scan did not reach the probe")
+		}
+
+		writeDone := make(chan struct{})
+		var writeErr error
+		go func() {
+			defer close(writeDone)
+			_, writeErr = f.app.CreateRootFolder(ctx, gen.RootFolderCreateInput{Path: movies, Kind: gen.RootFolderCreateMovie})
+		}()
+		t.Cleanup(func() {
+			cancel()
+			<-writeDone
+		})
+		select {
+		case <-writeDone:
+			f.must(writeErr)
+		case <-time.After(10 * time.Second):
+			t.Fatal("creating a movie root waited for the paused TV probe")
+		}
+		close(release)
+		<-scanDone
+		f.must(scanErr)
+		if file := f.app.store.Catalog.CatalogFile.Query().OnlyX(ctx); file.SubtitleProbeKey == nil {
+			t.Fatal("the scan did not record its successful probe")
 		}
 	})
 }
