@@ -129,24 +129,52 @@ type lane struct {
 	counts  []string
 }
 
-// outcome records a case. A pending case must still fail.
-func (l *lane) outcome(id string, passed bool, tally *[3]int) {
+func (l *lane) outcome(id string, evaluated, agrees bool, tally *[3]int) {
+	l.t.Helper()
+	if err := l.tallyCase(id, evaluated, agrees, tally); err != nil {
+		l.t.Error(err)
+	}
+}
+
+// tallyCase counts a pending disagreement only when evaluation completed.
+func (l *lane) tallyCase(id string, evaluated, agrees bool, tally *[3]int) error {
 	if l.seen[id] {
-		l.t.Fatalf("duplicate case %s", id)
+		return fmt.Errorf("duplicate case %s", id)
 	}
 	l.seen[id] = true
 	_, isPending := l.pending[id]
 	switch {
-	case isPending && passed:
-		l.t.Errorf("%s passes but is listed as pending", id)
+	case !evaluated:
+		tally[1]++
+		return fmt.Errorf("%s could not be evaluated", id)
+	case isPending && agrees:
 		tally[0]++
+		return fmt.Errorf("%s passes but is listed as pending", id)
 	case isPending:
 		tally[2]++
-	case passed:
+	case agrees:
 		tally[0]++
 	default:
-		l.t.Errorf("%s failed", id)
 		tally[1]++
+		return fmt.Errorf("%s disagrees with its expectation", id)
+	}
+	return nil
+}
+
+func TestDictionarryOutcomeRejectsUnevaluatedPendingCase(t *testing.T) {
+	const id = "v1/pattern/Invented/1"
+	l := lane{t: t, pending: map[string]string{id: "synthetic disagreement"}, seen: map[string]bool{}}
+	var tally [3]int
+	err := l.tallyCase(id, false, false, &tally)
+	if err == nil || tally != [3]int{0, 1, 0} {
+		t.Fatalf("execution failure: err = %v, tally = %v", err, tally)
+	}
+
+	l.seen = map[string]bool{}
+	tally = [3]int{}
+	err = l.tallyCase(id, true, false, &tally)
+	if err != nil || tally != [3]int{0, 0, 1} {
+		t.Fatalf("evaluated disagreement: err = %v, tally = %v", err, tally)
 	}
 }
 
@@ -198,13 +226,13 @@ func (l *lane) runV2Tests(index *customformat.Index, kind string, tests []pcdTes
 		}
 		id := fmt.Sprintf("v2/cf/%s/%d", test.format, test.id)
 		if kind != "movie" {
-			// The runtime parser is movie-only; series rows must be listed.
-			l.outcome(id, false, &tally)
+			// Series rows need a runtime TV condition-facts adapter.
+			l.outcome(id, false, false, &tally)
 			continue
 		}
 		f, err := facts.Movie(test.title, cond.Facts{}, facts.Item{})
 		matched := err == nil && index.Evaluate(context.Background(), cond.NewInput(&f), false).Contains(test.format)
-		l.outcome(id, err == nil && matched == test.shouldMatch, &tally)
+		l.outcome(id, err == nil, matched == test.shouldMatch, &tally)
 	}
 	l.logTally("v2 custom-format tests ("+kind+")", tally)
 }
@@ -212,14 +240,15 @@ func (l *lane) runV2Tests(index *customformat.Index, kind string, tests []pcdTes
 func (l *lane) runPatternTests(v1 *v1Database, cache *dotnetregex.Cache) {
 	var tally [3]int
 	for _, pattern := range v1.patternTests {
-		re, err := cache.Compile(pattern.Pattern)
+		re, compileErr := cache.Compile(pattern.Pattern)
 		for _, test := range pattern.Tests {
 			id := fmt.Sprintf("v1/pattern/%s/%d", pattern.Name, test.ID)
-			matched := false
-			if err == nil {
-				_, matched, err = re.Match(dotnetregex.NewText(test.Input))
+			if compileErr != nil {
+				l.outcome(id, false, false, &tally)
+				continue
 			}
-			l.outcome(id, err == nil && matched == test.Expected, &tally)
+			_, matched, err := re.Match(dotnetregex.NewText(test.Input))
+			l.outcome(id, err == nil, matched == test.Expected, &tally)
 		}
 	}
 	l.logTally("v1 pattern tests", tally)
@@ -261,7 +290,7 @@ func (l *lane) runFormatTests(v1 *v1Database, cache *dotnetregex.Cache) {
 			}
 			f, err := facts.Movie(test.Input, cond.Facts{}, facts.Item{})
 			matched := err == nil && index.Evaluate(context.Background(), cond.NewInput(&f), false).Contains(format.Name)
-			l.outcome(id, err == nil && matched == test.Expected, &tally)
+			l.outcome(id, err == nil, matched == test.Expected, &tally)
 		}
 	}
 	l.logTally("v1 custom-format tests", tally)
@@ -278,17 +307,20 @@ func (l *lane) comparePrefilter(patterns []*dotnetregex.Regex, titles []string) 
 		}
 		for _, title := range titles {
 			text := dotnetregex.NewText(title)
-			_, a, errA := re.Match(text)
-			_, b, errB := re.MatchUnfiltered(text)
+			spanA, a, errA := re.Match(text)
+			spanB, b, errB := re.MatchUnfiltered(text)
 			if errA != nil || errB != nil {
 				timeouts++
 				continue
 			}
 			comparisons++
-			if a != b {
+			if a != b || spanA != spanB {
 				l.t.Errorf("prefilter changed a result for pattern %x", re.Key())
 			}
 		}
+	}
+	if timeouts > 0 {
+		l.t.Errorf("prefilter comparison was incomplete: %d comparisons timed out", timeouts)
 	}
 	line := fmt.Sprintf("prefilter: %d of %d patterns filtered, %d comparisons over %d titles, %d timeouts",
 		filtered, len(patterns), comparisons, len(titles), timeouts)
