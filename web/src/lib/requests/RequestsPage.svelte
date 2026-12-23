@@ -3,6 +3,8 @@
   import { onMount } from 'svelte';
   import { createAPI, describe, type Schema } from '$lib/api';
   import { canAccessTV } from '$lib/security/permissions';
+  import ApprovalQueuePanel from './ApprovalQueuePanel.svelte';
+  import { ApprovalQueue } from './approvals.svelte';
   import RequestList from './RequestList.svelte';
   import TVDiscoveryPanel from './TVDiscoveryPanel.svelte';
   import { TVDiscovery } from './discovery.svelte';
@@ -17,6 +19,8 @@
 
   const book = new RequestBook(base, () => principal?.user.id, () => unauthenticated());
   const discovery = new TVDiscovery(base, () => unauthenticated());
+  // A decision can change the approver's own list and quota as well.
+  const queue = new ApprovalQueue(base, () => unauthenticated(), () => void book.refreshAll());
   const api = createAPI(base);
   let checked = $state(false);
   let loadError = $state('');
@@ -32,8 +36,9 @@
         if (support?.state === 'unauthenticated') return unauthenticated();
         book.access = requestAccess(support, principal);
         discovery.enabled = book.access.discover;
+        queue.access = book.access;
         checked = true;
-        await book.refreshAll();
+        await Promise.all([book.refreshAll(), queue.list()]);
       } catch (cause) {
         if (!signal.signal.aborted) loadError = describe(cause);
         checked = true;
@@ -43,6 +48,7 @@
       signal.abort();
       book.dispose();
       discovery.dispose();
+      queue.dispose();
     };
   });
 
@@ -55,7 +61,7 @@
   // Series titles are only readable with TV library access; otherwise the catalog ID is shown.
   $effect(() => {
     if (!canAccessTV(principal, 'library:read')) return;
-    for (const request of book.items) {
+    for (const request of [...book.items, ...queue.items]) {
       const id = targetEntity(request);
       if (id && !(id in titles)) void loadTitle(id);
     }
@@ -80,7 +86,7 @@
   <p class="banner" role="status">Loading requests…</p>
 {:else if loadError}
   <p class="banner error" role="alert">{loadError}</p>
-{:else if !book.access.list && !book.access.quota && !book.access.discover}
+{:else if !book.access.list && !book.access.quota && !book.access.discover && !queue.enabled}
   <p class="banner" role="status">Requests are not available on this server.</p>
 {:else}
   <section class="panel" aria-labelledby="my-requests-title">
@@ -118,6 +124,9 @@
       <p class="empty">You can also request a series from the <a href="#tv">TV library</a>.</p>
     {/if}
   </section>
+  {#if queue.enabled}
+    <ApprovalQueuePanel {queue} {describeTarget} />
+  {/if}
   {#if book.access.discover}
     <TVDiscoveryPanel {discovery} {book} />
   {/if}

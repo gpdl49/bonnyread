@@ -60,8 +60,17 @@ catalog handoff for one match in the request slot. Only a `requestable` answer o
 request form; an absent series and one outside the principal's request scope both read
 `not_in_catalog`, and the UI does not tell them apart.
 
+Principals whose role grants `request:approve` for TV (Owner, Admin, Manager) also get a review
+queue on the same page: other requesters' pending requests, with Approve and Decline (an optional
+reason, at most 512 characters, which the requester sees), and approved requests whose fulfilment
+stopped, with Retry. Each decision reads the request's ETag, sends it in `If-Match` and keeps its
+`Idempotency-Key` until the server answers for good, so a lost response replays. A stale version
+(412) or illegal transition (409) re-reads the request and shows its current state; a request outside
+the approver's library groups is not listed and reads as absent. Requester names are shown as user
+IDs, because approvers may lack `user:read`.
+
 `e2e/requests.spec.ts` checks the shipped absence against the real binary and drives the staged
-UI with a contract-shaped fake (`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts`
-runs the same command built with `-tags stagedrequests`, which serves the drafts through the
+UI with a contract-shaped fake (`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts` and
+`e2e/request-approval.spec.ts` run the same command built with `-tags stagedrequests`, which serves the drafts through the
 real adapter (`internal/requestapi`); only the browser suite builds that variant. Requests use
 the built-in `tv-hd` slot, because the drafts list no slots.
