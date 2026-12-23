@@ -44,7 +44,15 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 			}
 		}
 		group := match.GroupByName("group")
-		if rule != codecDashGroup && (m.find(invalidGroup, group.Runes()) != nil ||
+		if rule == exceptionGroup {
+			// Listed names are returned as written, including numeric ones.
+			value := group.String()
+			if strings.EqualFold(value, "Koten Gars") {
+				value = strings.ReplaceAll(value, " ", "_")
+			}
+			return value, append(slices.Clone(input[:group.Index]), input[group.Index+group.Length:]...)
+		}
+		if rule != codecDashGroup && rule != knownBracketGroup && (m.find(invalidGroup, group.Runes()) != nil ||
 			m.find(qualityBoundary, group.Runes()) != nil || m.find(compactDiscQuality, group.Runes()) != nil) {
 			continue
 		}
@@ -103,29 +111,20 @@ func (m *matcher) groupEnd(input []rune) int {
 	return end
 }
 
-func (m *matcher) attributes(input []rune, attrs *Attributes) {
-	attrs.Source, attrs.Modifier = m.source(input)
-	attrs.Resolution = m.resolution(input)
-	switch {
-	case attrs.Source != "webdl" && attrs.Source != "webrip" && m.find(brdisk, input) != nil:
-		attrs.Source, attrs.Modifier = "bluray", "brdisk"
-	case m.find(rawHD, input) != nil:
-		attrs.Source, attrs.Modifier = "hdtv", "rawhd"
-	case m.find(remux, input) != nil && attrs.Source != "webdl" && attrs.Source != "webrip" && attrs.Source != "dvd":
-		// Radarr's QualityParser returns DVD for a DVD source before any
-		// remux handling, so "DVD REMUX" stays DVD (QualityParser.cs).
-		attrs.Source, attrs.Modifier = "bluray", "remux"
-	}
-	if attrs.Resolution == 0 {
-		switch attrs.Source {
-		case "bluray":
-			attrs.Resolution, attrs.ResolutionInferred = 720, true
-		case "webdl", "webrip", "dvd", "hdtv":
-			attrs.Resolution, attrs.ResolutionInferred = 480, true
-		}
-	} else if attrs.Source == "" {
-		attrs.Source = "hdtv"
-	}
+// attributes reads the quality from the whole original title, as Radarr's
+// QualityParser does, and the remaining observations from the metadata suffix.
+//
+// Unlike Radarr, the release group is masked first so that a group name such
+// as WEBDL cannot supply the quality.
+func (m *matcher) attributes(title string, input []rune, attrs *Attributes) {
+	parsed := m.parseQuality(maskGroup(title, attrs.Group))
+	attrs.Source, attrs.Resolution, attrs.Modifier = parsed.source, parsed.resolution, parsed.modifier
+	// The resolution is inferred when the title names none, for example an
+	// SDTV fallback or Radarr's 720p default for an unqualified Blu-ray.
+	named := []rune(strings.ReplaceAll(title, "_", " "))
+	attrs.ResolutionInferred = parsed.resolution != 0 &&
+		m.qualityResolution(named) != parsed.resolution &&
+		number(capture(m.find(compactResolution, named), "resolution")) != parsed.resolution
 	if match := m.find(codecRule, input); match != nil {
 		attrs.Codec = compact(match.String())
 		switch attrs.Codec {
@@ -168,49 +167,6 @@ func (m *matcher) attributes(input []rune, attrs *Attributes) {
 	}
 }
 
-func (m *matcher) source(input []rune) (string, string) {
-	if match := m.find(sourceRule, input); match != nil {
-		for _, source := range []string{"bluray", "webdl", "webrip", "hdtv", "bdrip", "dvd", "screener", "telesync", "telecine", "cam", "workprint", "regional"} {
-			if capture(match, source) == "" {
-				continue
-			}
-			switch source {
-			case "bdrip":
-				return "bluray", "none"
-			case "screener", "regional":
-				return "dvd", source
-			default:
-				return source, "none"
-			}
-		}
-	}
-	switch {
-	case m.find(animeWeb, input) != nil:
-		return "webdl", "none"
-	case m.find(animeBluray, input) != nil:
-		return "bluray", "none"
-	default:
-		return "", "none"
-	}
-}
-
-func (m *matcher) resolution(input []rune) int {
-	if match := m.find(compactResolution, input); match != nil {
-		return number(capture(match, "resolution"))
-	}
-	if match := m.find(resolutionRule, input); match != nil {
-		for _, resolution := range []string{"360", "480", "540", "576", "720", "1080", "2160", "4320"} {
-			if capture(match, "r"+resolution) != "" {
-				return number(resolution)
-			}
-		}
-	}
-	if m.find(uhdRule, input) != nil {
-		return 2160
-	}
-	return 0
-}
-
 func (m *matcher) languages(input []rune) []string {
 	var languages []string
 	for _, rule := range []*regexp2.Regexp{languageName, languageTag} {
@@ -228,6 +184,19 @@ func (m *matcher) languages(input []rune) []string {
 		languages = append(languages, "en")
 	}
 	return languages
+}
+
+// maskGroup removes the last occurrence of the parsed group from the title.
+// The parser reads underscores as spaces, so the search does too.
+func maskGroup(title, group string) string {
+	if group == "" {
+		return title
+	}
+	index := strings.LastIndex(strings.ReplaceAll(title, "_", " "), strings.ReplaceAll(group, "_", " "))
+	if index < 0 {
+		return title
+	}
+	return title[:index] + title[index+len(group):]
 }
 
 var compactSeparators = strings.NewReplacer(".", "", " ", "", "-", "")

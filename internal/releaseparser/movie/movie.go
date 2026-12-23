@@ -55,7 +55,8 @@ type Revision struct {
 	IsRepack bool `json:"is_repack"`
 }
 
-var releaseSeparators = strings.NewReplacer("_", ".", "【", "[", "】", "]")
+// Radarr reads underscores as spaces, so they never form title acronyms.
+var releaseSeparators = strings.NewReplacer("_", " ", "【", "[", "】", "]")
 var titleSeparators = strings.NewReplacer(".", " ", "_", " ")
 
 var (
@@ -134,7 +135,7 @@ func Parse(title string) (Release, error) {
 	if len(qualityPrefixInput) != 0 {
 		suffix = append(slices.Clone(qualityPrefixInput), suffix...)
 	}
-	m.attributes(suffix, attrs)
+	m.attributes(title, suffix, attrs)
 	if m.err != nil {
 		return Release{}, m.err
 	}
@@ -152,7 +153,15 @@ func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
 	}
 
 	for _, rule := range rules {
-		match := m.find(rule, name)
+		target := name
+		if rule == animeInfo {
+			hash := m.find(hashTag, input)
+			if hash == nil {
+				continue
+			}
+			target = input[:hash.Index]
+		}
+		match := m.find(rule, target)
 		if match == nil {
 			continue
 		}
@@ -168,7 +177,9 @@ func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
 			// Keep the language/edition in the suffix and find a year after
 			// the language tag if the tracker supplied one.
 			tagEnd := match.Index + match.Length
-			out.Year = number(capture(m.find(secondaryYear, input[tagEnd:]), "year"))
+			if tagEnd < len(input) {
+				out.Year = number(capture(m.findFrom(trackerYear, input, tagEnd+1), "year"))
+			}
 			if out.Year == 0 && m.find(plainYear, title.Runes()) != nil {
 				continue
 			}
@@ -189,6 +200,16 @@ func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
 		return match.GroupByName("title").Runes(), input[len(name):]
 	}
 	if len(name) < len(input) {
+		// Only before a trailing dash group, so a year inside the release
+		// group cannot identify the movie.
+		end := len(input)
+		for index := len(input) - 1; index >= len(name); index-- {
+			if input[index] == '-' {
+				end = index
+				break
+			}
+		}
+		out.Year = number(capture(m.findFrom(lateYear, input[:end], len(name)), "year"))
 		return name, input[len(name):]
 	}
 	// Attribute-only indexer entries still carry useful observations.
@@ -199,13 +220,13 @@ func (m *matcher) titles(title []rune) (string, []string) {
 	var titles []string
 	start := 0
 	for _, separator := range m.all(alternateTitle, title) {
-		value := cleanTitle(string(title[start:separator.Index]))
+		value := titleText(string(title[start:separator.Index]))
 		if value != "" && !slices.Contains(titles, value) {
 			titles = append(titles, value)
 		}
 		start = separator.Index + separator.Length
 	}
-	value := cleanTitle(string(title[start:]))
+	value := titleText(string(title[start:]))
 	if start != 0 {
 		value = strings.TrimSuffix(value, ")")
 	}
@@ -216,6 +237,43 @@ func (m *matcher) titles(title []rune) (string, []string) {
 		return "", nil
 	}
 	return titles[0], titles[1:]
+}
+
+// titleText joins dot-separated words with spaces like cleanTitle, but keeps
+// the dots of acronyms (U.N.C.L.E., L.A.) and "Dr." as Radarr's
+// ParseMovieMatchCollection does.
+func titleText(title string) string {
+	parts := strings.Split(strings.Trim(title, " ._-"), ".")
+	var out strings.Builder
+	acronym := false
+	for n, part := range parts {
+		next := ""
+		if n+1 < len(parts) {
+			next = parts[n+1]
+		}
+		lower := strings.ToLower(part)
+		single := utf8.RuneCountInString(part) == 1
+		switch {
+		case single && lower != "a" && !isInteger(part) && (acronym || n < len(parts)-1) &&
+			(acronym || utf8.RuneCountInString(next) != 1 || !isInteger(next)),
+			lower == "a" && (acronym || utf8.RuneCountInString(next) == 1),
+			lower == "dr":
+			out.WriteString(part + ".")
+			acronym = true
+		default:
+			if acronym {
+				out.WriteString(" ")
+				acronym = false
+			}
+			out.WriteString(part + " ")
+		}
+	}
+	return strings.Join(strings.Fields(out.String()), " ")
+}
+
+func isInteger(value string) bool {
+	_, err := strconv.Atoi(strings.TrimSpace(value))
+	return err == nil
 }
 
 func cleanTitle(title string) string {

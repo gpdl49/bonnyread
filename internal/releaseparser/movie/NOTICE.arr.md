@@ -1,11 +1,15 @@
 # Arr parser rule adaptations
 
-`rules.go` contains the movie runtime’s Go/regexp2 adaptation dated 2026-12-14.
+`rules.go` and `quality.go` contain the movie runtime’s Go/regexp2 adaptation (2026-12-14, quality port 2026-12-23).
 Bonnyread selects and combines rules from the following pinned sources, with
 bounded branches and Go-side projection into its release vocabulary. The
 Radarr movie structure, edition, identifier and hashed-release rules are
-adapted from `Parser.cs`. Attribute rules build on the evaluator’s limited
-port of the pinned `QualityParser`, `LanguageParser` and `ReleaseGroupParser`.
+adapted from `Parser.cs`. `quality.go` ports the pinned Radarr
+`QualityParser` decision tree, `MediaFileExtensions` table and the
+`QualityFinder` cases it reaches. It evaluates `BRDISKRegex` as an equivalent
+sequence of linear scans. The release-group exception lists follow the pinned
+`ReleaseGroupParser`. The remaining attribute rules build on the evaluator’s
+limited port of the pinned `LanguageParser` and `ReleaseGroupParser`.
 
 - Sonarr at `a8a82905e7cebad06a8414d84124cd13899abb89`.
   Copyright (C) 2014–2017 Mark McDowall, Keivan Beigi, Taloth Saldono and contributors.
