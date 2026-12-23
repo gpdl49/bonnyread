@@ -34,6 +34,12 @@ var shared = NewCache(DefaultCacheSize)
 // Compile normalises and compiles pattern through the shared node cache.
 func Compile(pattern string) (*Regex, error) { return shared.Compile(pattern) }
 
+// CompileCaseSensitive compiles through the shared cache with .NET's default
+// case sensitivity. Inline pattern options still apply.
+func CompileCaseSensitive(pattern string) (*Regex, error) {
+	return shared.compile(pattern, regexp2.None)
+}
+
 // SharedLen reports the number of patterns in the shared cache
 // (bonnyread_regex_cache_entries, PRF-109).
 func SharedLen() int { return shared.Len() }
