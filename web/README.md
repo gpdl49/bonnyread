@@ -48,8 +48,8 @@ current browser tab.
 ## Staged requests
 
 `src/lib/requests/` holds the requester side of the staged TV request workflow. Its types come
-from the draft contracts `../api/openapi/p1-requests.yaml`, `p1-request-quotas.yaml` and
-`p1-request-discovery.yaml` (`npm run generate` writes them; the check rejects stale ones). The
+from the draft contracts `../api/openapi/p1-requests.yaml`, `p1-request-quotas.yaml`,
+`p1-request-discovery.yaml` and `p1-request-policy.yaml` (`npm run generate` writes them; the check rejects stale ones). The
 UI reads the live `/api/v1/openapi.json` and shows a control only when the server advertises its
 operation and the principal holds the permission, so shipped builds, which publish no draft,
 show no request controls and send no request calls.
@@ -69,8 +69,20 @@ stopped, with Retry. Each decision reads the request's ETag, sends it in `If-Mat
 the approver's library groups is not listed and reads as absent. Requester names are shown as user
 IDs, because approvers may lack `user:read`.
 
+A Request policy panel on the same page administers quotas and slot rights (IAM-068, IAM-069,
+IAM-080, IAM-081). Principals with `user:read` across every library group for a kind (Owner,
+Admin) read the TV and movie quota defaults for the global fallback and each built-in role, and one
+user's override; with `user:update` they replace a setting or restore inheritance. Only an Owner
+can change the Owner default or an Owner's override. Principals with `library:read` across every
+library group for TV read the `tv-hd` slot's effective and configured request rights; with
+`library:update` (Manager and up) they choose roles for each list or return it to the built-in
+roles. These writes carry no version: a refused write (403, 404 when the target is outside the
+principal's scope, 409 when two role defaults would have no single most generous window, 422)
+shows the server's reason and re-reads the setting. The quota sections cover TV and movies only,
+the P1 kinds with requests.
+
 `e2e/requests.spec.ts` checks the shipped absence against the real binary and drives the staged
-UI with a contract-shaped fake (`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts` and
-`e2e/request-approval.spec.ts` run the same command built with `-tags stagedrequests`, which serves the drafts through the
+UI with a contract-shaped fake (`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts`,
+`e2e/request-approval.spec.ts` and `e2e/request-policy.spec.ts` run the same command built with `-tags stagedrequests`, which serves the drafts through the
 real adapter (`internal/requestapi`); only the browser suite builds that variant. Requests use
 the built-in `tv-hd` slot, because the drafts list no slots.

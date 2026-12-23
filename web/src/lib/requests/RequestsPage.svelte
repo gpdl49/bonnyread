@@ -6,6 +6,8 @@
   import ApprovalQueuePanel from './ApprovalQueuePanel.svelte';
   import { ApprovalQueue } from './approvals.svelte';
   import RequestList from './RequestList.svelte';
+  import RequestPolicyPanel from './RequestPolicyPanel.svelte';
+  import { RequestPolicy } from './policy.svelte';
   import TVDiscoveryPanel from './TVDiscoveryPanel.svelte';
   import { TVDiscovery } from './discovery.svelte';
   import { RequestBook } from './requests.svelte';
@@ -21,6 +23,7 @@
   const discovery = new TVDiscovery(base, () => unauthenticated());
   // A decision can change the approver's own list and quota as well.
   const queue = new ApprovalQueue(base, () => unauthenticated(), () => void book.refreshAll());
+  const policy = new RequestPolicy(base, () => unauthenticated());
   const api = createAPI(base);
   let checked = $state(false);
   let loadError = $state('');
@@ -37,8 +40,10 @@
         book.access = requestAccess(support, principal);
         discovery.enabled = book.access.discover;
         queue.access = book.access;
+        policy.support = support;
+        policy.principal = principal;
         checked = true;
-        await Promise.all([book.refreshAll(), queue.list()]);
+        await Promise.all([book.refreshAll(), queue.list(), policy.load()]);
       } catch (cause) {
         if (!signal.signal.aborted) loadError = describe(cause);
         checked = true;
@@ -49,6 +54,7 @@
       book.dispose();
       discovery.dispose();
       queue.dispose();
+      policy.dispose();
     };
   });
 
@@ -86,7 +92,7 @@
   <p class="banner" role="status">Loading requests…</p>
 {:else if loadError}
   <p class="banner error" role="alert">{loadError}</p>
-{:else if !book.access.list && !book.access.quota && !book.access.discover && !queue.enabled}
+{:else if !book.access.list && !book.access.quota && !book.access.discover && !queue.enabled && !policy.enabled}
   <p class="banner" role="status">Requests are not available on this server.</p>
 {:else}
   <section class="panel" aria-labelledby="my-requests-title">
@@ -129,5 +135,8 @@
   {/if}
   {#if book.access.discover}
     <TVDiscoveryPanel {discovery} {book} />
+  {/if}
+  {#if policy.enabled}
+    <RequestPolicyPanel {policy} />
   {/if}
 {/if}
