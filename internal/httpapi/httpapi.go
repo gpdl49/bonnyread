@@ -110,7 +110,11 @@ func newContractHandler(backend Backend, publicOrigin string, spec *openapi3.T, 
 		return nil, mux.err
 	}
 	mux.ServeMux.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
-		if _, _, err := s.authenticate(r); err != nil {
+		principal, _, err := s.authenticate(r)
+		if err == nil {
+			err = s.authorize(r.Context(), "getOpenAPIDocument", "authenticated", nil, principal)
+		}
+		if err != nil {
 			writeError(w, r.Context(), err)
 			return
 		}
