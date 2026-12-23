@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -40,6 +41,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -362,6 +364,46 @@ func init() {
 	delayslotDescSlot := delayslotFields[3].Descriptor()
 	// delayslot.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
 	delayslot.SlotValidator = delayslotDescSlot.Validators[0].(func(string) error)
+	devicecredentialFields := schema.DeviceCredential{}.Fields()
+	_ = devicecredentialFields
+	// devicecredentialDescUserID is the schema descriptor for user_id field.
+	devicecredentialDescUserID := devicecredentialFields[1].Descriptor()
+	// devicecredential.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	devicecredential.UserIDValidator = devicecredentialDescUserID.Validators[0].(func(string) error)
+	// devicecredentialDescName is the schema descriptor for name field.
+	devicecredentialDescName := devicecredentialFields[2].Descriptor()
+	// devicecredential.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	devicecredential.NameValidator = func() func(string) error {
+		validators := devicecredentialDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// devicecredentialDescSecretHash is the schema descriptor for secret_hash field.
+	devicecredentialDescSecretHash := devicecredentialFields[3].Descriptor()
+	// devicecredential.SecretHashValidator is a validator for the "secret_hash" field. It is called by the builders before save.
+	devicecredential.SecretHashValidator = devicecredentialDescSecretHash.Validators[0].(func([]byte) error)
+	// devicecredentialDescHint is the schema descriptor for hint field.
+	devicecredentialDescHint := devicecredentialFields[4].Descriptor()
+	// devicecredential.HintValidator is a validator for the "hint" field. It is called by the builders before save.
+	devicecredential.HintValidator = devicecredentialDescHint.Validators[0].(func(string) error)
+	// devicecredentialDescCreatedAt is the schema descriptor for created_at field.
+	devicecredentialDescCreatedAt := devicecredentialFields[6].Descriptor()
+	// devicecredential.DefaultCreatedAt holds the default value on creation for the created_at field.
+	devicecredential.DefaultCreatedAt = devicecredentialDescCreatedAt.Default.(func() time.Time)
+	// devicecredentialDescID is the schema descriptor for id field.
+	devicecredentialDescID := devicecredentialFields[0].Descriptor()
+	// devicecredential.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	devicecredential.IDValidator = devicecredentialDescID.Validators[0].(func(string) error)
 	downloadFields := schema.Download{}.Fields()
 	_ = downloadFields
 	// downloadDescMovieID is the schema descriptor for movie_id field.
@@ -1014,6 +1056,16 @@ func init() {
 			return nil
 		}
 	}()
+	localosidentityFields := schema.LocalOSIdentity{}.Fields()
+	_ = localosidentityFields
+	// localosidentityDescUserID is the schema descriptor for user_id field.
+	localosidentityDescUserID := localosidentityFields[1].Descriptor()
+	// localosidentity.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	localosidentity.UserIDValidator = localosidentityDescUserID.Validators[0].(func(string) error)
+	// localosidentityDescID is the schema descriptor for id field.
+	localosidentityDescID := localosidentityFields[0].Descriptor()
+	// localosidentity.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	localosidentity.IDValidator = localosidentityDescID.Validators[0].(func(string) error)
 	loginchallengeFields := schema.LoginChallenge{}.Fields()
 	_ = loginchallengeFields
 	// loginchallengeDescUserID is the schema descriptor for user_id field.
@@ -1990,16 +2042,20 @@ func init() {
 	userDescDisabled := userFields[7].Descriptor()
 	// user.DefaultDisabled holds the default value on creation for the disabled field.
 	user.DefaultDisabled = userDescDisabled.Default.(bool)
+	// userDescAllowLocalPairing is the schema descriptor for allow_local_pairing field.
+	userDescAllowLocalPairing := userFields[8].Descriptor()
+	// user.DefaultAllowLocalPairing holds the default value on creation for the allow_local_pairing field.
+	user.DefaultAllowLocalPairing = userDescAllowLocalPairing.Default.(bool)
 	// userDescPrincipalVersion is the schema descriptor for principal_version field.
-	userDescPrincipalVersion := userFields[8].Descriptor()
+	userDescPrincipalVersion := userFields[9].Descriptor()
 	// user.DefaultPrincipalVersion holds the default value on creation for the principal_version field.
 	user.DefaultPrincipalVersion = userDescPrincipalVersion.Default.(int64)
 	// userDescCreatedAt is the schema descriptor for created_at field.
-	userDescCreatedAt := userFields[10].Descriptor()
+	userDescCreatedAt := userFields[11].Descriptor()
 	// user.DefaultCreatedAt holds the default value on creation for the created_at field.
 	user.DefaultCreatedAt = userDescCreatedAt.Default.(func() time.Time)
 	// userDescUpdatedAt is the schema descriptor for updated_at field.
-	userDescUpdatedAt := userFields[11].Descriptor()
+	userDescUpdatedAt := userFields[12].Descriptor()
 	// user.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	user.DefaultUpdatedAt = userDescUpdatedAt.Default.(func() time.Time)
 	// userDescID is the schema descriptor for id field.

@@ -153,6 +153,18 @@ func (f DelaySlotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DelaySlotMutation", m)
 }
 
+// The DeviceCredentialFunc type is an adapter to allow the use of ordinary
+// function as DeviceCredential mutator.
+type DeviceCredentialFunc func(context.Context, *ent.DeviceCredentialMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DeviceCredentialFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DeviceCredentialMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DeviceCredentialMutation", m)
+}
+
 // The DownloadFunc type is an adapter to allow the use of ordinary
 // function as Download mutator.
 type DownloadFunc func(context.Context, *ent.DownloadMutation) (ent.Value, error)
@@ -451,6 +463,18 @@ func (f LibraryScanFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LibraryScanMutation", m)
+}
+
+// The LocalOSIdentityFunc type is an adapter to allow the use of ordinary
+// function as LocalOSIdentity mutator.
+type LocalOSIdentityFunc func(context.Context, *ent.LocalOSIdentityMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LocalOSIdentityFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LocalOSIdentityMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LocalOSIdentityMutation", m)
 }
 
 // The LoginChallengeFunc type is an adapter to allow the use of ordinary

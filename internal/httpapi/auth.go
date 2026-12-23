@@ -169,6 +169,9 @@ func (s *server) authenticate(r *http.Request) (Principal, string, error) {
 		} else if scheme, value, ok := strings.Cut(authorization[0], " "); ok && strings.EqualFold(scheme, "Bearer") {
 			secret = strings.TrimSpace(value)
 		}
+		if len(authorization) == 1 && strings.HasPrefix(secret, "brd_") {
+			return s.resolve(r.Context(), CredentialDevice, secret, unauthenticated)
+		}
 		if !strings.HasPrefix(secret, "brk_") {
 			return Principal{}, "", unauthenticated
 		}

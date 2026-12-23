@@ -4259,6 +4259,7 @@ components:
           enum:
             - session
             - api_key
+            - device
         permissions:
           type: array
           description: Effective permission grants; `*` grants everything.
@@ -4417,6 +4418,7 @@ components:
               enum:
                 - session
                 - api_key
+                - device
             system:
               type: string
         action:

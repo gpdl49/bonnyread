@@ -42,6 +42,9 @@ type DelayProfile func(*sql.Selector)
 // DelaySlot is the predicate function for delayslot builders.
 type DelaySlot func(*sql.Selector)
 
+// DeviceCredential is the predicate function for devicecredential builders.
+type DeviceCredential func(*sql.Selector)
+
 // Download is the predicate function for download builders.
 type Download func(*sql.Selector)
 
@@ -116,6 +119,9 @@ type LibraryGroupMember func(*sql.Selector)
 
 // LibraryScan is the predicate function for libraryscan builders.
 type LibraryScan func(*sql.Selector)
+
+// LocalOSIdentity is the predicate function for localosidentity builders.
+type LocalOSIdentity func(*sql.Selector)
 
 // LoginChallenge is the predicate function for loginchallenge builders.
 type LoginChallenge func(*sql.Selector)

@@ -407,7 +407,7 @@ func TestAPIKeysAreHashedShownOnceScopedAndRevocable(t *testing.T) {
 	if !regexp.MustCompile(`^brk_[a-z2-7]{16}_[A-Za-z0-9_-]{43}$`).MatchString(created.Secret) {
 		t.Fatalf("secret format %q", created.Secret)
 	}
-	id, raw, _ := parseAPIKey(created.Secret)
+	id, raw, _ := parseBearer(created.Secret, apiKeyPrefix)
 	if id != created.ApiKey.ID || created.ApiKey.Hint != raw[:4] || created.ApiKey.Owner.Kind != "human" ||
 		created.ApiKey.ExpiresAt == nil || created.ApiKey.ExpiresAt.Sub(time.Now()) < 364*24*time.Hour {
 		t.Fatalf("created key %+v", created.ApiKey)
@@ -463,7 +463,7 @@ func TestAPIKeysAreHashedShownOnceScopedAndRevocable(t *testing.T) {
 	w = h.send("POST", "/api/v1/api-keys", `{"name":"short","permissions":["library:read"],"expiresAt":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}`, cookieCredential(session))
 	h.expect(w, 201, "")
 	short := decode[struct{ Secret string }](t, w).Secret
-	shortID, _, _ := parseAPIKey(short)
+	shortID, _, _ := parseBearer(short, apiKeyPrefix)
 	if _, err := h.core.store.State.DB.ExecContext(t.Context(), "UPDATE api_keys SET expires_at = ? WHERE id = ?", time.Now().Add(-time.Minute).UTC(), shortID); err != nil {
 		t.Fatal(err)
 	}
@@ -744,7 +744,7 @@ func TestOwnerBackfillAndRehash(t *testing.T) {
 	if _, err := h.core.store.Catalog.User.Delete().Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.core.ensureOwnerUser(ctx); err != nil {
+	if err := h.core.setupOwner(ctx, "", "", false); err != nil {
 		t.Fatal(err)
 	}
 	owner, err := h.core.store.Catalog.User.Query().Only(ctx)

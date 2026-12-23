@@ -23,7 +23,7 @@ var sanitisedColumns = map[string]map[string]any{
 
 func omitSanitisedTable(name string) bool {
 	switch name {
-	case "api_keys", "credentials", "indexer_discovered_releases", "indexer_searches", "notification_deliveries",
+	case "api_keys", "device_credentials", "local_os_identities", "credentials", "indexer_discovered_releases", "indexer_searches", "notification_deliveries",
 		"login_challenges", "login_throttles", "operations", "pending_grabs", "sessions",
 		"totp_recovery_codes", "totp_secrets", "solver_clearances":
 		return true

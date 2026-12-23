@@ -60,11 +60,11 @@ func (app *App) Execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	switch call.Operation {
 	case "getMeta":
-		return response(200, map[string]any{
-			"serverId": app.server.InstanceID, "name": "Bonnyread", "version": BuildVersion,
-			"apiVersion": BuildVersion, "minClientApiVersion": MinClientAPIVersion,
-			"signInMethods": []string{"password"}, "setupComplete": true,
-		})
+		meta, err := app.serverMeta(ctx)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		return response(200, meta)
 	case "listItems":
 		return app.listItems(ctx, call)
 	case "searchMovieMetadata":

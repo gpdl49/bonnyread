@@ -38,6 +38,8 @@ type Tx struct {
 	DelayProfile *DelayProfileClient
 	// DelaySlot is the client for interacting with the DelaySlot builders.
 	DelaySlot *DelaySlotClient
+	// DeviceCredential is the client for interacting with the DeviceCredential builders.
+	DeviceCredential *DeviceCredentialClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
@@ -88,6 +90,8 @@ type Tx struct {
 	LibraryGroupMember *LibraryGroupMemberClient
 	// LibraryScan is the client for interacting with the LibraryScan builders.
 	LibraryScan *LibraryScanClient
+	// LocalOSIdentity is the client for interacting with the LocalOSIdentity builders.
+	LocalOSIdentity *LocalOSIdentityClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
@@ -313,6 +317,7 @@ func (tx *Tx) init() {
 	tx.CustomFormatCondition = NewCustomFormatConditionClient(tx.config)
 	tx.DelayProfile = NewDelayProfileClient(tx.config)
 	tx.DelaySlot = NewDelaySlotClient(tx.config)
+	tx.DeviceCredential = NewDeviceCredentialClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
 	tx.EgressProxy = NewEgressProxyClient(tx.config)
 	tx.Entity = NewEntityClient(tx.config)
@@ -338,6 +343,7 @@ func (tx *Tx) init() {
 	tx.LibraryGroup = NewLibraryGroupClient(tx.config)
 	tx.LibraryGroupMember = NewLibraryGroupMemberClient(tx.config)
 	tx.LibraryScan = NewLibraryScanClient(tx.config)
+	tx.LocalOSIdentity = NewLocalOSIdentityClient(tx.config)
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)

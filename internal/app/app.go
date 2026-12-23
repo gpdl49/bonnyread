@@ -52,6 +52,7 @@ type Config struct {
 	NZBFastKey        string
 	OwnerName         string
 	OwnerPasswordFile string
+	LocalPairing      bool
 	RadarrPreview     SettingsPreviewSource
 	SonarrPreview     SettingsPreviewSource
 	// TVDBOrigin replaces TheTVDB's production origin. Test-only: the e2e
@@ -97,6 +98,8 @@ type App struct {
 	notifications   *notify.Service
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
+	localHTTPURL       string
+	localPairing       localPairingState
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
@@ -207,7 +210,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.recoverSanitisedOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
-	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
+	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile, config.LocalPairing); err != nil {
 		return err
 	}
 	if err := app.cleanBackupSpools(ctx); err != nil {
