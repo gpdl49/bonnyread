@@ -1,6 +1,10 @@
 package validate
 
-import "github.com/gpdl49/bonnyread/internal/profiles/merge"
+import (
+	"slices"
+
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
+)
 
 // CheckEdit runs merge.Edit for a user write into layer and rejects it when
 // the candidate, or the effective state the re-merge will store, introduces a
@@ -31,8 +35,12 @@ func CheckEdit(db *Database, self int64, a merge.Aggregate, layer merge.Layer, s
 		return merge.EditResult{}, err
 	}
 	before := Validate(db, self, a, current.Effective)
-	problems := Introduced(before, Validate(db, self, a, candidate))
-	problems = append(problems, Introduced(append(before, problems...), Validate(db, self, a, after.Effective))...)
+	problems := Introduced(before, current.Effective, Validate(db, self, a, candidate), candidate)
+	for _, p := range Introduced(before, current.Effective, Validate(db, self, a, after.Effective), after.Effective) {
+		if !slices.Contains(problems, p) {
+			problems = append(problems, p)
+		}
+	}
 	if err := reject(problems); err != nil {
 		return merge.EditResult{}, err
 	}
@@ -57,7 +65,8 @@ func CheckResolution(db *Database, self int64, a merge.Aggregate, upstream map[s
 	if err != nil {
 		return merge.Result{}, err
 	}
-	problems := Introduced(Validate(db, self, a, current.Effective), Validate(db, self, a, resolved.Effective))
+	problems := Introduced(Validate(db, self, a, current.Effective), current.Effective,
+		Validate(db, self, a, resolved.Effective), resolved.Effective)
 	if err := reject(problems); err != nil {
 		return merge.Result{}, err
 	}

@@ -16,8 +16,9 @@
 //
 // Upstream content may already break these rules: a pull records such
 // problems without failing (PRF-025). A write is therefore rejected only for
-// problems it introduces, so an unrelated edit of an entity that carries an
-// upstream problem still succeeds.
+// problems it introduces (see Introduced): an unrelated edit of an entity
+// that carries an upstream problem still succeeds, but replacing an invalid
+// value with another invalid value is rejected.
 package validate
 
 import (
@@ -62,10 +63,16 @@ const (
 )
 
 // Problem is one broken rule at one path of the aggregate.
+//
+// Messages never contain the values of the aggregate, such as names or
+// patterns, so they can be logged and returned next to an entity id.
 type Problem struct {
 	Code    Code
 	Path    string
 	Message string
+	// sources lists, NUL-separated, the paths whose values decide the
+	// problem. Introduced compares their values.
+	sources string
 }
 
 func (p Problem) String() string { return fmt.Sprintf("%s: %s (%s)", p.Path, p.Message, p.Code) }
@@ -172,20 +179,34 @@ func Validate(db *Database, self int64, a merge.Aggregate, doc map[string]merge.
 	return slices.Compact(v.problems)
 }
 
-// Introduced returns the problems of after that before does not have,
-// compared by code and path.
-func Introduced(before, after []Problem) []Problem {
+// Introduced returns the problems of the after doc that the before doc does
+// not already have. A problem is already present only when before has a
+// problem with the same code and path and every path that decides it holds
+// the same value in both docs. Replacing an invalid value with another
+// invalid value is therefore introduced, while an unrelated edit keeps an
+// upstream problem without introducing it. beforeProblems and afterProblems
+// are the results of Validate on beforeDoc and afterDoc.
+func Introduced(beforeProblems []Problem, beforeDoc map[string]merge.Value, afterProblems []Problem, afterDoc map[string]merge.Value) []Problem {
 	old := map[[2]string]bool{}
-	for _, p := range before {
+	for _, p := range beforeProblems {
 		old[[2]string{string(p.Code), p.Path}] = true
 	}
 	var out []Problem
-	for _, p := range after {
-		if !old[[2]string{string(p.Code), p.Path}] {
+	for _, p := range afterProblems {
+		if !old[[2]string{string(p.Code), p.Path}] || !unchanged(p, beforeDoc, afterDoc) {
 			out = append(out, p)
 		}
 	}
 	return out
+}
+
+func unchanged(p Problem, before, after map[string]merge.Value) bool {
+	for _, path := range strings.Split(p.sources, "\x00") {
+		if before[path] != after[path] {
+			return false
+		}
+	}
+	return true
 }
 
 // CheckWrite rejects a candidate that introduces a problem absent from the
@@ -195,7 +216,7 @@ func CheckWrite(db *Database, self int64, a merge.Aggregate, current, candidate 
 	if current != nil {
 		before = Validate(db, self, a, current)
 	}
-	return reject(Introduced(before, Validate(db, self, a, candidate)))
+	return reject(Introduced(before, current, Validate(db, self, a, candidate), candidate))
 }
 
 func reject(problems []Problem) error {
@@ -214,7 +235,12 @@ type validator struct {
 }
 
 func (v *validator) add(code Code, path, format string, args ...any) {
-	v.problems = append(v.problems, Problem{Code: code, Path: path, Message: fmt.Sprintf(format, args...)})
+	v.addFrom([]string{path}, code, path, format, args...)
+}
+
+// addFrom records a problem decided by the values at sources.
+func (v *validator) addFrom(sources []string, code Code, path, format string, args ...any) {
+	v.problems = append(v.problems, Problem{Code: code, Path: path, Message: fmt.Sprintf(format, args...), sources: strings.Join(sources, "\x00")})
 }
 
 // scalar returns the value of a scalar field.
@@ -244,8 +270,7 @@ func (v *validator) name() {
 	}
 	for _, id := range v.db.byName[nameKey{v.a, FoldName(name)}] {
 		if id != v.self {
-			other := v.db.byID[id]
-			v.add(CodeNameDuplicate, "name", "the name %q is already used by %s %d %q in this database", name, v.a, id, other.Name)
+			v.add(CodeNameDuplicate, "name", "the name is already used by %s %d in this database", v.a, id)
 			return
 		}
 	}
@@ -289,6 +314,11 @@ func (v *validator) regex() {
 		return
 	}
 	if _, err := dotnetregex.Compile(pattern); err != nil {
+		// regexp2 errors omit the pattern, but the normaliser's error
+		// names the block taken from it.
+		if errors.Is(err, dotnetregex.ErrUnknownBlock) {
+			err = &dotnetregex.CompileError{Err: dotnetregex.ErrUnknownBlock}
+		}
 		v.add(CodePatternCompile, "pattern", "%v", err)
 	}
 }
@@ -312,7 +342,7 @@ func (v *validator) customFormat() {
 		if raw, ok := condition["domain"]; ok {
 			var domain string
 			if json.Unmarshal(raw, &domain) != nil || !validDomain(merge.Domain(domain)) {
-				v.add(CodeDomain, path, "unknown condition domain %s", raw)
+				v.add(CodeDomain, path, "unknown condition domain")
 			}
 		}
 		raw, ok := condition["regex"]
@@ -373,7 +403,7 @@ func (v *validator) items() {
 		case q == "":
 			v.add(CodeItems, path, "item %d has an empty quality", i)
 		case qualities[q]:
-			v.add(CodeItems, path, "quality %q appears more than once", q)
+			v.add(CodeItems, path, "item %d repeats a quality", i)
 		}
 		qualities[q] = true
 	}
@@ -390,11 +420,11 @@ func (v *validator) items() {
 			case strings.TrimSpace(it.Group.Name) == "":
 				v.add(CodeItems, path, "group item %d has no name", i)
 			case groups[name]:
-				v.add(CodeItems, path, "group %q appears more than once", it.Group.Name)
+				v.add(CodeItems, path, "group item %d repeats a group name", i)
 			}
 			groups[name] = true
 			if len(it.Group.Members) == 0 {
-				v.add(CodeItems, path, "group %q has no members", it.Group.Name)
+				v.add(CodeItems, path, "group item %d has no members", i)
 			}
 			for _, q := range it.Group.Members {
 				quality(i, q)
@@ -445,6 +475,7 @@ func (v *validator) delay(field string) (present bool) {
 // minimum_custom_format_score, as the PCD columns are named.
 func (v *validator) delayProfile() {
 	usenet, torrent := v.delay("usenet_delay"), v.delay("torrent_delay")
+	pairing := []string{"protocol", "usenet_delay", "torrent_delay"}
 	value, ok := v.scalar("protocol")
 	var protocol struct {
 		Preferred string `json:"preferred_protocol"`
@@ -455,18 +486,18 @@ func (v *validator) delayProfile() {
 		switch protocol.Preferred {
 		case PreferUsenet, PreferTorrent:
 			if !usenet || !torrent {
-				v.add(CodeDelayProtocol, "protocol", "%s needs both usenet_delay and torrent_delay", protocol.Preferred)
+				v.addFrom(pairing, CodeDelayProtocol, "protocol", "%s needs both usenet_delay and torrent_delay", protocol.Preferred)
 			}
 		case OnlyUsenet:
 			if !usenet || torrent {
-				v.add(CodeDelayProtocol, "protocol", "only_usenet needs usenet_delay and no torrent_delay")
+				v.addFrom(pairing, CodeDelayProtocol, "protocol", "only_usenet needs usenet_delay and no torrent_delay")
 			}
 		case OnlyTorrent:
 			if !torrent || usenet {
-				v.add(CodeDelayProtocol, "protocol", "only_torrent needs torrent_delay and no usenet_delay")
+				v.addFrom(pairing, CodeDelayProtocol, "protocol", "only_torrent needs torrent_delay and no usenet_delay")
 			}
 		default:
-			v.add(CodeDelayProtocol, "protocol", "unknown preferred_protocol %q", protocol.Preferred)
+			v.add(CodeDelayProtocol, "protocol", "unknown preferred_protocol")
 		}
 	}
 	value, ok = v.scalar("bypass")
