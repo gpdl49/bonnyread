@@ -56,11 +56,14 @@ func (app *App) setupOwner(ctx context.Context, name, passwordFile string, allow
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
+		hasUsers, err := tx.Catalog.User.Query().Exist(ctx)
+		if err != nil {
+			return err
+		}
 		if server != nil {
 			app.server = server
-			exists, err := tx.Catalog.User.Query().Exist(ctx)
-			if err != nil || exists {
-				return err
+			if hasUsers {
+				return nil
 			}
 			if !pendingLocalServer(server) {
 				// Upgrade a catalog predating the users table. Its legacy
@@ -105,6 +108,11 @@ func (app *App) setupOwner(ctx context.Context, name, passwordFile string, allow
 			if err != nil {
 				return err
 			}
+		}
+		// A catalog can already have users when the server identity is
+		// initialized. Preserve its accounts just as the legacy path did.
+		if hasUsers {
+			return nil
 		}
 		_, err = createBootstrapOwner(ctx, tx, log, name, encodePHC(salt, hash, argonMemory, argonTime, argonThreads))
 		return err
