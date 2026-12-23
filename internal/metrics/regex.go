@@ -7,7 +7,6 @@ import (
 )
 
 // regexSource labels timeouts from the shared .NET regex path (PLT-134).
-// Call sites that need their own label pass it through dotnetregex later.
 const regexSource = "dotnetregex"
 
 func registerRegexMetrics(registry *prometheus.Registry) {
@@ -31,8 +30,9 @@ func registerRegexMetrics(registry *prometheus.Registry) {
 	// Pre-create the series so it is exported at zero.
 	timeoutCounter := timeouts.WithLabelValues(regexSource)
 	dotnetregex.SetHooks(&dotnetregex.Hooks{
-		MatchTimeout: timeoutCounter.Inc,
-		PatternSlow:  slow.Inc,
-		CacheEvict:   evictions.Inc,
+		MatchTimeout:          timeoutCounter.Inc,
+		CardigannMatchTimeout: timeouts.WithLabelValues("cardigann").Inc,
+		PatternSlow:           slow.Inc,
+		CacheEvict:            evictions.Inc,
 	})
 }

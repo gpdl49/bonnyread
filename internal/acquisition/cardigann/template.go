@@ -21,9 +21,11 @@ const (
 )
 
 var (
-	ErrSyntax = errors.New("cardigann: malformed template delimiters")
-	ErrAction = errors.New("cardigann: unsupported template action")
-	ErrLimit  = errors.New("cardigann: template limit exceeded")
+	ErrSyntax      = errors.New("cardigann: malformed template delimiters")
+	ErrAction      = errors.New("cardigann: unsupported template action")
+	ErrLimit       = errors.New("cardigann: template limit exceeded")
+	ErrRegex       = errors.New("cardigann: invalid regex replacement")
+	ErrDownloadURI = errors.New("cardigann: invalid download URI")
 )
 
 // SearchValues contains raw text. Map keys omit the namespace prefix.
@@ -36,6 +38,8 @@ type SearchValues struct {
 	Result     map[string]string
 	Today      time.Time
 	Categories []string
+	// DownloadURI is the optional absolute HTTP(S) URL for download templates.
+	DownloadURI string
 }
 
 // Template is an immutable compiled search input. Its zero value renders empty.
@@ -156,6 +160,7 @@ func Compile(source string) (Template, error) {
 
 // Render substitutes values verbatim in a single pass. Errors return empty output.
 func (t Template) Render(v SearchValues) (string, error) {
+	values := evaluation{SearchValues: v}
 	var out strings.Builder
 	write := func(s string) bool {
 		if len(s) > MaxOutputBytes-out.Len() {
@@ -180,7 +185,11 @@ func (t Template) Render(v SearchValues) (string, error) {
 			if evaluated > MaxEvaluatedConditions {
 				return "", ErrLimit
 			}
-			if p.expr.evaluate(v, current) == "" {
+			value := p.expr.evaluate(&values, current)
+			if values.err != nil {
+				return "", values.err
+			}
+			if value == "" {
 				pc = p.target
 			}
 			continue
@@ -214,7 +223,10 @@ func (t Template) Render(v SearchValues) (string, error) {
 			}
 			continue
 		case substitute:
-			s = p.expr.evaluate(v, current)
+			s = p.expr.evaluate(&values, current)
+			if values.err != nil {
+				return "", values.err
+			}
 		case joinCategories:
 			if len(v.Categories) > MaxCategories {
 				return "", ErrLimit

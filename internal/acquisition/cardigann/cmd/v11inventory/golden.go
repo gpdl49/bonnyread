@@ -178,7 +178,7 @@ func extractReleases(search *yaml.Node, c goldenCase) ([]acquisition.Release, st
 		return nil, "unsupported-rows"
 	}
 	fields := field(search, "fields")
-	if !onlyKeys(fields, "title", "download", "details", "size", "category", "date", "seeders", "leechers") {
+	if fields == nil || fields.Kind != yaml.MappingNode {
 		return nil, "unsupported-fields"
 	}
 	selectors, kind := compileFields(fields)
@@ -251,8 +251,21 @@ type releaseField struct {
 
 func compileFields(fields *yaml.Node) ([]releaseField, string) {
 	var result []releaseField
+	seen := map[string]bool{}
 	for i := 0; i < len(fields.Content); i += 2 {
 		key, value := fields.Content[i], fields.Content[i+1]
+		if !isString(key) || seen[key.Value] {
+			return nil, "unsupported-fields"
+		}
+		switch key.Value {
+		case "title", "download", "details", "size", "category", "date", "seeders", "leechers":
+		default:
+			// Underscore-prefixed fields provide intermediate .Result bindings.
+			if !strings.HasPrefix(key.Value, "_") || len(key.Value) == 1 {
+				return nil, "unsupported-fields"
+			}
+		}
+		seen[key.Value] = true
 		if !onlyKeys(value, "selector", "text") || len(value.Content) != 2 || !isString(value.Content[1]) {
 			return nil, "unsupported-field"
 		}

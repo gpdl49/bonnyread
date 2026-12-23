@@ -1,5 +1,5 @@
 {
-  "Tree": "db4309af073f074ddd9c97a0a470450b4ab3f3be",
+  "Tree": "85a3d7c29e3d10ff31e2a2a326fa2fed23e09207",
   "Definitions": {
     "lantern.yml": [
       {
@@ -76,6 +76,84 @@
           "query": "recent",
           "cats": "",
           "ordered": ""
+        },
+        "WantReleases": []
+      }
+    ],
+    "orchard.yml": [
+      {
+        "PathIndex": 1,
+        "Values": {
+          "Keywords": "woodland  cinema",
+          "Query": {
+            "Type": "archive"
+          },
+          "Today": "2026-01-03T00:00:00Z"
+        },
+        "ResponseURL": "https://orchard.invalid/api/catalog",
+        "Body": [
+          {
+            "filename": "Élf Grove.edition",
+            "url": "/archives/elf.torrent",
+            "stats": {
+              "leechers": 9
+            }
+          },
+          {
+            "filename": "Cedar Grove",
+            "url": "cedar.torrent",
+            "stats": {
+              "leechers": 0
+            }
+          }
+        ],
+        "WantPath": "/api/catalog",
+        "WantInputs": {
+          "query": "woodland-cinema",
+          "limit": "25",
+          "year": "2025"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://orchard.invalid/archives/elf.torrent",
+            "key": "bd47e7bd55d4a0e18d77529c9da7b8c865a48fdaa50e1a336c7232f3e32ad505",
+            "title": "Élf Grove",
+            "attributes": {
+              "leechers": "9"
+            },
+            "priority": 0,
+            "download": "https://orchard.invalid/archives/elf.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://orchard.invalid/api/cedar.torrent",
+            "key": "e8eaaa1d24eece42c89c1da19cda6450bbc2302c98b87b557ed81fbeacc44fa2",
+            "title": "Cedar Grove",
+            "attributes": {
+              "leechers": "0"
+            },
+            "priority": 0,
+            "download": "https://orchard.invalid/api/cedar.torrent"
+          }
+        ]
+      },
+      {
+        "PathIndex": 1,
+        "Values": {
+          "Keywords": "new growth",
+          "Query": {
+            "Type": "other"
+          },
+          "Today": "2026-07-10T00:00:00Z"
+        },
+        "ResponseURL": "https://orchard.invalid/api/recent",
+        "Body": [],
+        "WantPath": "/api/recent",
+        "WantInputs": {
+          "query": "new-growth",
+          "limit": "25",
+          "year": "2026"
         },
         "WantReleases": []
       }

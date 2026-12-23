@@ -69,6 +69,7 @@ func TestRegexMetricsExposition(t *testing.T) {
 	})
 	for _, want := range []string{
 		`bonnyread_regex_timeouts_total{source="dotnetregex"} 1`,
+		`bonnyread_regex_timeouts_total{source="cardigann"} 0`,
 		"bonnyread_regex_slow_patterns_total 1",
 		"bonnyread_regex_cache_evictions_total 2",
 		"bonnyread_regex_cache_entries ",
@@ -77,6 +78,34 @@ func TestRegexMetricsExposition(t *testing.T) {
 			t.Errorf("exposition lacks %q\n%s", want, body)
 		}
 	}
+}
+
+func TestCardigannTimeoutMetric(t *testing.T) {
+	p := NewProcess()
+	replacement, err := dotnetregex.CompileReplacement(`^ok|(?:a|aa)+$`, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := replacement.Replace("ok"+strings.Repeat("a", 4096)+"!", 8192, time.Now().Add(5*time.Second)); !errors.Is(err, dotnetregex.ErrTimeout) {
+		t.Fatalf("replacement timeout err = %v", err)
+	}
+	families, err := p.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, family := range families {
+		if family.GetName() != "bonnyread_regex_timeouts_total" {
+			continue
+		}
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				if label.GetName() == "source" && label.GetValue() == "cardigann" && metric.GetCounter().GetValue() == 1 {
+					return
+				}
+			}
+		}
+	}
+	t.Fatal("missing Cardigann timeout increment")
 }
 
 func TestProcessExposition(t *testing.T) {

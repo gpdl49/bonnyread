@@ -3,6 +3,8 @@ package dotnetregex
 import (
 	"container/list"
 	"sync"
+
+	"github.com/dlclark/regexp2"
 )
 
 // DefaultCacheSize is the node-local bound of PRF-100.
@@ -39,11 +41,15 @@ func SharedLen() int { return shared.Len() }
 // Compile returns the cached pattern for the normalised text, compiling it
 // on a miss.
 func (c *Cache) Compile(pattern string) (*Regex, error) {
+	return c.compile(pattern, regexp2.IgnoreCase)
+}
+
+func (c *Cache) compile(pattern string, options regexp2.RegexOptions) (*Regex, error) {
 	normalized, err := Normalize(pattern)
 	if err != nil {
 		return nil, &CompileError{Err: err}
 	}
-	key := keyOf(normalized)
+	key := keyOf(normalized, options)
 	c.mu.Lock()
 	if element, ok := c.items[key]; ok {
 		c.order.MoveToFront(element)
@@ -54,7 +60,7 @@ func (c *Cache) Compile(pattern string) (*Regex, error) {
 
 	// Compile outside the lock. A concurrent miss on the same key compiles
 	// twice and keeps the first entry stored.
-	compiled, err := compileNormalized(normalized)
+	compiled, err := compileNormalized(normalized, options)
 	if err != nil {
 		return nil, err
 	}

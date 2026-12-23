@@ -1,0 +1,27 @@
+id: orchard-fixture
+name: Orchard Fixture
+search:
+  inputs:
+    query: '{{.Keywords}}'
+    limit: '25'
+  paths:
+    - path: /api/recent
+      response:
+        type: json
+    - path: '/api/{{if or (eq .Query.Type "movie") (or (eq .Query.Type "series") (or (eq .Config.featured .True) (or (eq .Query.Type "catalog") (eq .Query.Type "archive"))))}}catalog{{else}}recent{{end}}'
+      inputs:
+        query: '{{re_replace .Keywords "\s+" "-"}}'
+        year: '{{.Today.Year}}'
+      response:
+        type: json
+  rows:
+    selector: ''
+  fields:
+    _rawtitle:
+      selector: filename
+    title:
+      text: '{{re_replace .Result._rawtitle "^(?<title>.+)\.edition$" "${title}"}}'
+    download:
+      selector: url
+    leechers:
+      selector: stats.leechers
