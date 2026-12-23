@@ -27,6 +27,8 @@ func (CatalogFile) Fields() []ent.Field {
 		field.Int64("size_bytes").NonNegative(),
 		// Null when the content has not been hashed.
 		field.String("sha256").NotEmpty().Optional().Nillable(),
+		// Set only after a successful subtitle probe, including empty results.
+		field.String("subtitle_probe_key").Optional().Nillable(),
 		field.Enum("state").Values("present", "missing").Default("present"),
 		field.Time("missing_since").Optional().Nillable(),
 	)

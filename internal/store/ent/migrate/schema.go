@@ -170,6 +170,35 @@ var (
 			},
 		},
 	}
+	// CatalogExtraFilesColumns holds the columns for the "catalog_extra_files" table.
+	CatalogExtraFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "path", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"subtitle"}},
+		{Name: "managed", Type: field.TypeBool},
+		{Name: "subtitle_id", Type: field.TypeInt64, Unique: true},
+	}
+	// CatalogExtraFilesTable holds the schema information for the "catalog_extra_files" table.
+	CatalogExtraFilesTable = &schema.Table{
+		Name:       "catalog_extra_files",
+		Columns:    CatalogExtraFilesColumns,
+		PrimaryKey: []*schema.Column{CatalogExtraFilesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "catalog_extra_files_subtitles_extra_file",
+				Columns:    []*schema.Column{CatalogExtraFilesColumns[4]},
+				RefColumns: []*schema.Column{SubtitlesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "catalogextrafile_path",
+				Unique:  false,
+				Columns: []*schema.Column{CatalogExtraFilesColumns[1]},
+			},
+		},
+	}
 	// CatalogFilesColumns holds the columns for the "catalog_files" table.
 	CatalogFilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -178,6 +207,7 @@ var (
 		{Name: "path", Type: field.TypeString},
 		{Name: "size_bytes", Type: field.TypeInt64},
 		{Name: "sha256", Type: field.TypeString, Nullable: true},
+		{Name: "subtitle_probe_key", Type: field.TypeString, Nullable: true},
 		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
 		{Name: "missing_since", Type: field.TypeTime, Nullable: true},
 		{Name: "root_folder_id", Type: field.TypeString},
@@ -191,13 +221,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "catalog_files_root_folders_root_folder",
-				Columns:    []*schema.Column{CatalogFilesColumns[8]},
+				Columns:    []*schema.Column{CatalogFilesColumns[9]},
 				RefColumns: []*schema.Column{RootFoldersColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "catalog_files_title_slots_title_slot",
-				Columns:    []*schema.Column{CatalogFilesColumns[9]},
+				Columns:    []*schema.Column{CatalogFilesColumns[10]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -206,12 +236,12 @@ var (
 			{
 				Name:    "catalogfile_root_folder_id_path",
 				Unique:  true,
-				Columns: []*schema.Column{CatalogFilesColumns[8], CatalogFilesColumns[3]},
+				Columns: []*schema.Column{CatalogFilesColumns[9], CatalogFilesColumns[3]},
 			},
 			{
 				Name:    "catalogfile_title_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{CatalogFilesColumns[9]},
+				Columns: []*schema.Column{CatalogFilesColumns[10]},
 			},
 		},
 	}
@@ -2463,6 +2493,7 @@ var (
 		AltTitlesTable,
 		AuditEventsTable,
 		BlocklistsTable,
+		CatalogExtraFilesTable,
 		CatalogFilesTable,
 		CatalogFileLinksTable,
 		CredentialsTable,
@@ -2547,6 +2578,7 @@ func init() {
 		"alt_title_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
 	}
+	CatalogExtraFilesTable.ForeignKeys[0].RefTable = SubtitlesTable
 	CatalogFilesTable.ForeignKeys[0].RefTable = RootFoldersTable
 	CatalogFilesTable.ForeignKeys[1].RefTable = TitleSlotsTable
 	CatalogFilesTable.Annotation = &entsql.Annotation{}

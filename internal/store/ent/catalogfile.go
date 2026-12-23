@@ -33,6 +33,8 @@ type CatalogFile struct {
 	SizeBytes int64 `json:"size_bytes,omitempty"`
 	// Sha256 holds the value of the "sha256" field.
 	Sha256 *string `json:"sha256,omitempty"`
+	// SubtitleProbeKey holds the value of the "subtitle_probe_key" field.
+	SubtitleProbeKey *string `json:"subtitle_probe_key,omitempty"`
 	// State holds the value of the "state" field.
 	State catalogfile.State `json:"state,omitempty"`
 	// MissingSince holds the value of the "missing_since" field.
@@ -94,7 +96,7 @@ func (*CatalogFile) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case catalogfile.FieldID, catalogfile.FieldTitleSlotID, catalogfile.FieldSizeBytes:
 			values[i] = new(sql.NullInt64)
-		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldState:
+		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState:
 			values[i] = new(sql.NullString)
 		case catalogfile.FieldCreatedAt, catalogfile.FieldUpdatedAt, catalogfile.FieldMissingSince:
 			values[i] = new(sql.NullTime)
@@ -162,6 +164,13 @@ func (_m *CatalogFile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Sha256 = new(string)
 				*_m.Sha256 = value.String
+			}
+		case catalogfile.FieldSubtitleProbeKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field subtitle_probe_key", values[i])
+			} else if value.Valid {
+				_m.SubtitleProbeKey = new(string)
+				*_m.SubtitleProbeKey = value.String
 			}
 		case catalogfile.FieldState:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -249,6 +258,11 @@ func (_m *CatalogFile) String() string {
 	builder.WriteString(", ")
 	if v := _m.Sha256; v != nil {
 		builder.WriteString("sha256=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.SubtitleProbeKey; v != nil {
+		builder.WriteString("subtitle_probe_key=")
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")

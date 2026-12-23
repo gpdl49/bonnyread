@@ -90,6 +90,11 @@ func Sha256(v string) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldSha256, v))
 }
 
+// SubtitleProbeKey applies equality check predicate on the "subtitle_probe_key" field. It's identical to SubtitleProbeKeyEQ.
+func SubtitleProbeKey(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldSubtitleProbeKey, v))
+}
+
 // MissingSince applies equality check predicate on the "missing_since" field. It's identical to MissingSinceEQ.
 func MissingSince(v time.Time) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldMissingSince, v))
@@ -448,6 +453,81 @@ func Sha256EqualFold(v string) predicate.CatalogFile {
 // Sha256ContainsFold applies the ContainsFold predicate on the "sha256" field.
 func Sha256ContainsFold(v string) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldContainsFold(FieldSha256, v))
+}
+
+// SubtitleProbeKeyEQ applies the EQ predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyNEQ applies the NEQ predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyNEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyIn applies the In predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldSubtitleProbeKey, vs...))
+}
+
+// SubtitleProbeKeyNotIn applies the NotIn predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyNotIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldSubtitleProbeKey, vs...))
+}
+
+// SubtitleProbeKeyGT applies the GT predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyGT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyGTE applies the GTE predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyGTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyLT applies the LT predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyLT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyLTE applies the LTE predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyLTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyContains applies the Contains predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyContains(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContains(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyHasPrefix applies the HasPrefix predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyHasPrefix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasPrefix(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyHasSuffix applies the HasSuffix predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyHasSuffix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasSuffix(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyIsNil applies the IsNil predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldSubtitleProbeKey))
+}
+
+// SubtitleProbeKeyNotNil applies the NotNil predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldSubtitleProbeKey))
+}
+
+// SubtitleProbeKeyEqualFold applies the EqualFold predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyEqualFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEqualFold(FieldSubtitleProbeKey, v))
+}
+
+// SubtitleProbeKeyContainsFold applies the ContainsFold predicate on the "subtitle_probe_key" field.
+func SubtitleProbeKeyContainsFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContainsFold(FieldSubtitleProbeKey, v))
 }
 
 // StateEQ applies the EQ predicate on the "state" field.

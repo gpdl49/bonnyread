@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 )
@@ -62,9 +63,11 @@ type Subtitle struct {
 type SubtitleEdges struct {
 	// MediaFile holds the value of the media_file edge.
 	MediaFile *CatalogFile `json:"media_file,omitempty"`
+	// ExtraFile holds the value of the extra_file edge.
+	ExtraFile *CatalogExtraFile `json:"extra_file,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // MediaFileOrErr returns the MediaFile value or an error if the edge
@@ -76,6 +79,17 @@ func (e SubtitleEdges) MediaFileOrErr() (*CatalogFile, error) {
 		return nil, &NotFoundError{label: catalogfile.Label}
 	}
 	return nil, &NotLoadedError{edge: "media_file"}
+}
+
+// ExtraFileOrErr returns the ExtraFile value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e SubtitleEdges) ExtraFileOrErr() (*CatalogExtraFile, error) {
+	if e.ExtraFile != nil {
+		return e.ExtraFile, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: catalogextrafile.Label}
+	}
+	return nil, &NotLoadedError{edge: "extra_file"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -239,6 +253,11 @@ func (_m *Subtitle) Value(name string) (ent.Value, error) {
 // QueryMediaFile queries the "media_file" edge of the Subtitle entity.
 func (_m *Subtitle) QueryMediaFile() *CatalogFileQuery {
 	return NewSubtitleClient(_m.config).QueryMediaFile(_m)
+}
+
+// QueryExtraFile queries the "extra_file" edge of the Subtitle entity.
+func (_m *Subtitle) QueryExtraFile() *CatalogExtraFileQuery {
+	return NewSubtitleClient(_m.config).QueryExtraFile(_m)
 }
 
 // Update returns a builder for updating this Subtitle.

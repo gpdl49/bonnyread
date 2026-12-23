@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
@@ -193,6 +194,12 @@ func init() {
 	blocklistDescCreatedAt := blocklistFields[9].Descriptor()
 	// blocklist.DefaultCreatedAt holds the default value on creation for the created_at field.
 	blocklist.DefaultCreatedAt = blocklistDescCreatedAt.Default.(func() time.Time)
+	catalogextrafileFields := schema.CatalogExtraFile{}.Fields()
+	_ = catalogextrafileFields
+	// catalogextrafileDescPath is the schema descriptor for path field.
+	catalogextrafileDescPath := catalogextrafileFields[2].Descriptor()
+	// catalogextrafile.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	catalogextrafile.PathValidator = catalogextrafileDescPath.Validators[0].(func(string) error)
 	catalogfileFields := schema.CatalogFile{}.Fields()
 	_ = catalogfileFields
 	// catalogfileDescCreatedAt is the schema descriptor for created_at field.

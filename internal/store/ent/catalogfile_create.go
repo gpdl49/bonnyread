@@ -97,6 +97,20 @@ func (_c *CatalogFileCreate) SetNillableSha256(v *string) *CatalogFileCreate {
 	return _c
 }
 
+// SetSubtitleProbeKey sets the "subtitle_probe_key" field.
+func (_c *CatalogFileCreate) SetSubtitleProbeKey(v string) *CatalogFileCreate {
+	_c.mutation.SetSubtitleProbeKey(v)
+	return _c
+}
+
+// SetNillableSubtitleProbeKey sets the "subtitle_probe_key" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableSubtitleProbeKey(v *string) *CatalogFileCreate {
+	if v != nil {
+		_c.SetSubtitleProbeKey(*v)
+	}
+	return _c
+}
+
 // SetState sets the "state" field.
 func (_c *CatalogFileCreate) SetState(v catalogfile.State) *CatalogFileCreate {
 	_c.mutation.SetState(v)
@@ -304,6 +318,10 @@ func (_c *CatalogFileCreate) createSpec() (*CatalogFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Sha256(); ok {
 		_spec.SetField(catalogfile.FieldSha256, field.TypeString, value)
 		_node.Sha256 = &value
+	}
+	if value, ok := _c.mutation.SubtitleProbeKey(); ok {
+		_spec.SetField(catalogfile.FieldSubtitleProbeKey, field.TypeString, value)
+		_node.SubtitleProbeKey = &value
 	}
 	if value, ok := _c.mutation.State(); ok {
 		_spec.SetField(catalogfile.FieldState, field.TypeEnum, value)

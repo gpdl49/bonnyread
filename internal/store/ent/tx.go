@@ -22,6 +22,8 @@ type Tx struct {
 	AuditEvent *AuditEventClient
 	// Blocklist is the client for interacting with the Blocklist builders.
 	Blocklist *BlocklistClient
+	// CatalogExtraFile is the client for interacting with the CatalogExtraFile builders.
+	CatalogExtraFile *CatalogExtraFileClient
 	// CatalogFile is the client for interacting with the CatalogFile builders.
 	CatalogFile *CatalogFileClient
 	// CatalogFileLink is the client for interacting with the CatalogFileLink builders.
@@ -303,6 +305,7 @@ func (tx *Tx) init() {
 	tx.AltTitle = NewAltTitleClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
 	tx.Blocklist = NewBlocklistClient(tx.config)
+	tx.CatalogExtraFile = NewCatalogExtraFileClient(tx.config)
 	tx.CatalogFile = NewCatalogFileClient(tx.config)
 	tx.CatalogFileLink = NewCatalogFileLinkClient(tx.config)
 	tx.Credential = NewCredentialClient(tx.config)

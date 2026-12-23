@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
+	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 )
@@ -79,4 +82,40 @@ func subtitleFormat(codec string) string {
 	default:
 		return codec
 	}
+}
+
+// IndexSubtitleSidecar records the observed sidecar and its shared subtitle
+// row together. Each caller holds the catalog transaction lock.
+func IndexSubtitleSidecar(ctx context.Context, tx *store.Tx, file *ent.CatalogFile, observed ExtraAdd) error {
+	extras := tx.Catalog.CatalogExtraFile
+	extra, err := extras.Query().Where(catalogextrafile.PathEQ(observed.Path),
+		catalogextrafile.HasSubtitleWith(subtitle.HasMediaFileWith(catalogfile.RootFolderIDEQ(file.RootFolderID)))).
+		WithSubtitle().Only(ctx)
+
+	language := observed.Language
+	if language == "" {
+		language = "und"
+	}
+	format := strings.TrimPrefix(strings.ToLower(path.Ext(observed.Path)), ".")
+	switch {
+	case ent.IsNotFound(err):
+		row, err := tx.Catalog.Subtitle.Create().SetMediaFileID(file.ID).
+			SetOrigin(subtitle.OriginExternal).SetLanguage(language).SetFormat(format).
+			SetForced(observed.Forced).SetHi(observed.HearingImpaired).Save(ctx)
+		if err != nil {
+			return err
+		}
+		return extras.Create().SetSubtitleID(row.ID).SetPath(observed.Path).
+			SetKind(catalogextrafile.KindSubtitle).SetManaged(true).Exec(ctx)
+	case err != nil:
+		return err
+	}
+	row := extra.Edges.Subtitle
+	// An indexed sidecar keeps its owner and acquisition metadata.
+	if row.MediaFileID == file.ID && row.Origin == subtitle.OriginExternal &&
+		(row.Language != language || row.Format != format || row.Forced != observed.Forced || row.Hi != observed.HearingImpaired) {
+		return row.Update().SetLanguage(language).SetFormat(format).
+			SetForced(observed.Forced).SetHi(observed.HearingImpaired).Exec(ctx)
+	}
+	return nil
 }

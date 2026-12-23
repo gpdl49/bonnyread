@@ -18,6 +18,9 @@ type AuditEvent func(*sql.Selector)
 // Blocklist is the predicate function for blocklist builders.
 type Blocklist func(*sql.Selector)
 
+// CatalogExtraFile is the predicate function for catalogextrafile builders.
+type CatalogExtraFile func(*sql.Selector)
+
 // CatalogFile is the predicate function for catalogfile builders.
 type CatalogFile func(*sql.Selector)
 
