@@ -25,6 +25,7 @@ func (User) Fields() []ent.Field {
 		// argon2id PHC string (IAM-020); absent for service accounts.
 		field.String("password_hash").Optional().Sensitive(),
 		field.Bool("disabled").Default(false),
+		field.Bool("allow_local_pairing").Default(true),
 		// Bumped with role, identity and disabled-state changes (IAM-016).
 		field.Int64("principal_version").Default(1),
 		field.String("created_by").Optional(),

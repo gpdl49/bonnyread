@@ -94,7 +94,7 @@ var (
 		{Name: "at", Type: field.TypeTime},
 		{Name: "actor_user_id", Type: field.TypeString, Nullable: true},
 		{Name: "actor_credential_id", Type: field.TypeString, Nullable: true},
-		{Name: "actor_credential_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"session", "api_key"}},
+		{Name: "actor_credential_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"session", "api_key", "device"}},
 		{Name: "actor_system", Type: field.TypeString, Nullable: true},
 		{Name: "action", Type: field.TypeString},
 		{Name: "operation_id", Type: field.TypeString, Nullable: true},
@@ -410,6 +410,31 @@ var (
 				Name:    "delayslot_delay_profile_id",
 				Unique:  false,
 				Columns: []*schema.Column{DelaySlotsColumns[5]},
+			},
+		},
+	}
+	// DeviceCredentialsColumns holds the columns for the "device_credentials" table.
+	DeviceCredentialsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Size: 64},
+		{Name: "secret_hash", Type: field.TypeBytes},
+		{Name: "hint", Type: field.TypeString},
+		{Name: "principal_version", Type: field.TypeInt64},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "last_used_at", Type: field.TypeTime},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+	}
+	// DeviceCredentialsTable holds the schema information for the "device_credentials" table.
+	DeviceCredentialsTable = &schema.Table{
+		Name:       "device_credentials",
+		Columns:    DeviceCredentialsColumns,
+		PrimaryKey: []*schema.Column{DeviceCredentialsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "devicecredential_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{DeviceCredentialsColumns[1]},
 			},
 		},
 	}
@@ -1255,6 +1280,17 @@ var (
 		Name:       "library_scans",
 		Columns:    LibraryScansColumns,
 		PrimaryKey: []*schema.Column{LibraryScansColumns[0]},
+	}
+	// LocalOsIdentitiesColumns holds the columns for the "local_os_identities" table.
+	LocalOsIdentitiesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+	}
+	// LocalOsIdentitiesTable holds the schema information for the "local_os_identities" table.
+	LocalOsIdentitiesTable = &schema.Table{
+		Name:       "local_os_identities",
+		Columns:    LocalOsIdentitiesColumns,
+		PrimaryKey: []*schema.Column{LocalOsIdentitiesColumns[0]},
 	}
 	// LoginChallengesColumns holds the columns for the "login_challenges" table.
 	LoginChallengesColumns = []*schema.Column{
@@ -2390,6 +2426,7 @@ var (
 		{Name: "permissions", Type: field.TypeJSON, Nullable: true},
 		{Name: "password_hash", Type: field.TypeString, Nullable: true},
 		{Name: "disabled", Type: field.TypeBool, Default: false},
+		{Name: "allow_local_pairing", Type: field.TypeBool, Default: true},
 		{Name: "principal_version", Type: field.TypeInt64, Default: 1},
 		{Name: "created_by", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
@@ -2501,6 +2538,7 @@ var (
 		CustomFormatConditionsTable,
 		DelayProfilesTable,
 		DelaySlotsTable,
+		DeviceCredentialsTable,
 		DownloadsTable,
 		EgressProxiesTable,
 		EntitiesTable,
@@ -2526,6 +2564,7 @@ var (
 		LibraryGroupsTable,
 		LibraryGroupMembersTable,
 		LibraryScansTable,
+		LocalOsIdentitiesTable,
 		LoginChallengesTable,
 		LoginThrottlesTable,
 		MediaFilesTable,

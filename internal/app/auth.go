@@ -42,74 +42,109 @@ const (
 	argonKeyLen  = 32
 )
 
-func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
-	server, err := app.store.Catalog.Server.Query().Only(ctx)
-	if err == nil {
-		app.server = server
-		return app.ensureOwnerUser(ctx)
-	}
-	if !ent.IsNotFound(err) {
-		return err
-	}
-	if name == "" || passwordFile == "" {
-		return errors.New("initial Owner requires BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD_FILE")
-	}
-	data, err := os.ReadFile(passwordFile)
-	if err != nil {
-		return errors.New("could not read initial Owner password file")
-	}
-	password := strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r")
-	if len(name) > 128 {
-		return errors.New("invalid initial Owner identity")
-	}
-	if err := checkOfflinePasswordPolicy(password); err != nil {
-		return fmt.Errorf("initial Owner: %w", err)
-	}
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return err
-	}
-	id, err := uuid.NewV7()
-	if err != nil {
-		return err
-	}
-	app.server, err = app.store.Catalog.Server.Create().SetInstanceID(id.String()).SetOwnerName(name).
-		SetOwnerSalt(salt).SetOwnerHash(hashPassword(password, salt)).Save(ctx)
-	if err != nil {
-		return err
-	}
-	return app.ensureOwnerUser(ctx)
+// A pending local installation has its stable server ID but no legacy
+// password. These sentinel bytes also distinguish it from a sanitised import.
+const localBootstrapName = "local-bootstrap"
+
+func pendingLocalServer(server *ent.Server) bool {
+	return server.OwnerName == localBootstrapName && len(server.OwnerSalt) == 1 && len(server.OwnerHash) == argonKeyLen
 }
 
-// ensureOwnerUser creates the Owner's user row from the bootstrap Owner on
-// the server row when no user exists yet. This also upgrades a catalog that
-// predates the users table; the server row's Owner columns stay for
-// expand/contract (RDM-001) and are no longer read for sign-in.
-func (app *App) ensureOwnerUser(ctx context.Context) error {
+func (app *App) setupOwner(ctx context.Context, name, passwordFile string, allowLocal bool) error {
 	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
-		exists, err := tx.Catalog.User.Query().Exist(ctx)
-		if err != nil || exists {
+		server, err := tx.Catalog.Server.Query().Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		id, err := uuid.NewV7()
+		hasUsers, err := tx.Catalog.User.Query().Exist(ctx)
 		if err != nil {
 			return err
 		}
-		owner, err := tx.Catalog.User.Create().SetID(id.String()).SetKind(user.KindHuman).
-			SetUsername(app.server.OwnerName).SetUsernameFolded(foldUsername(app.server.OwnerName)).
-			SetRole(user.RoleOwner).SetPasswordHash(encodePHC(app.server.OwnerSalt, app.server.OwnerHash, argonMemory, argonTime, argonThreads)).
-			Save(ctx)
+		if server != nil {
+			app.server = server
+			if hasUsers {
+				return nil
+			}
+			if !pendingLocalServer(server) {
+				// Upgrade a catalog predating the users table. Its legacy
+				// Owner columns are no longer used for sign-in after this.
+				phc := encodePHC(server.OwnerSalt, server.OwnerHash, argonMemory, argonTime, argonThreads)
+				_, err := createBootstrapOwner(ctx, tx, log, server.OwnerName, phc)
+				return err
+			}
+		}
+		if allowLocal && name == "" && passwordFile == "" {
+			if server == nil {
+				var unusableVerifier [argonKeyLen]byte
+				if _, err := rand.Read(unusableVerifier[:]); err != nil {
+					return err
+				}
+				app.server, err = createServer(ctx, tx, localBootstrapName, []byte{0}, unusableVerifier[:])
+				return err
+			}
+			return nil
+		}
+		if name == "" || passwordFile == "" {
+			return errors.New("initial Owner requires BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD_FILE")
+		}
+		data, err := os.ReadFile(passwordFile)
 		if err != nil {
+			return errors.New("could not read initial Owner password file")
+		}
+		password := strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r")
+		if len(name) > 128 {
+			return errors.New("invalid initial Owner identity")
+		}
+		if err := checkOfflinePasswordPolicy(password); err != nil {
+			return fmt.Errorf("initial Owner: %w", err)
+		}
+		salt := make([]byte, 16)
+		if _, err := rand.Read(salt); err != nil {
 			return err
 		}
-		if _, err := createAssignment(ctx, log, owner, defaultAssignment(user.RoleOwner), "", false); err != nil {
-			return err
+		hash := hashPassword(password, salt)
+		if server == nil {
+			app.server, err = createServer(ctx, tx, name, salt, hash)
+			if err != nil {
+				return err
+			}
 		}
-		record := userTarget(owner)
-		record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, "bootstrap"
-		record.diff = map[string]any{"after": map[string]any{"kind": "human", "role": "owner"}}
-		return log.record(record)
+		// A catalog can already have users when the server identity is
+		// initialized. Preserve its accounts just as the legacy path did.
+		if hasUsers {
+			return nil
+		}
+		_, err = createBootstrapOwner(ctx, tx, log, name, encodePHC(salt, hash, argonMemory, argonTime, argonThreads))
+		return err
 	})
+}
+
+func createServer(ctx context.Context, tx *store.Tx, name string, salt, hash []byte) (*ent.Server, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	return tx.Catalog.Server.Create().SetInstanceID(id.String()).SetOwnerName(name).
+		SetOwnerSalt(salt).SetOwnerHash(hash).Save(ctx)
+}
+
+func createBootstrapOwner(ctx context.Context, tx *store.Tx, log *auditLog, name, phc string) (*ent.User, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	owner, err := tx.Catalog.User.Create().SetID(id.String()).SetKind(user.KindHuman).
+		SetUsername(name).SetUsernameFolded(foldUsername(name)).SetRole(user.RoleOwner).SetPasswordHash(phc).Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := createAssignment(ctx, log, owner, defaultAssignment(user.RoleOwner), "", false); err != nil {
+		return nil, err
+	}
+	record := userTarget(owner)
+	record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, "bootstrap"
+	record.diff = map[string]any{"after": map[string]any{"kind": "human", "role": "owner"}}
+	return owner, log.record(record)
 }
 
 func hashPassword(password string, salt []byte) []byte {
@@ -411,6 +446,8 @@ func (app *App) Authenticate(ctx context.Context, kind httpapi.CredentialKind, s
 	switch kind {
 	case httpapi.CredentialSession:
 		return app.authenticateSession(ctx, secret)
+	case httpapi.CredentialDevice:
+		return app.authenticateDevice(ctx, secret)
 	case httpapi.CredentialAPIKey:
 		return app.authenticateAPIKey(ctx, secret)
 	}

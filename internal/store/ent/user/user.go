@@ -28,6 +28,8 @@ const (
 	FieldPasswordHash = "password_hash"
 	// FieldDisabled holds the string denoting the disabled field in the database.
 	FieldDisabled = "disabled"
+	// FieldAllowLocalPairing holds the string denoting the allow_local_pairing field in the database.
+	FieldAllowLocalPairing = "allow_local_pairing"
 	// FieldPrincipalVersion holds the string denoting the principal_version field in the database.
 	FieldPrincipalVersion = "principal_version"
 	// FieldCreatedBy holds the string denoting the created_by field in the database.
@@ -52,6 +54,7 @@ var Columns = []string{
 	FieldPermissions,
 	FieldPasswordHash,
 	FieldDisabled,
+	FieldAllowLocalPairing,
 	FieldPrincipalVersion,
 	FieldCreatedBy,
 	FieldCreatedAt,
@@ -76,6 +79,8 @@ var (
 	UsernameFoldedValidator func(string) error
 	// DefaultDisabled holds the default value on creation for the "disabled" field.
 	DefaultDisabled bool
+	// DefaultAllowLocalPairing holds the default value on creation for the "allow_local_pairing" field.
+	DefaultAllowLocalPairing bool
 	// DefaultPrincipalVersion holds the default value on creation for the "principal_version" field.
 	DefaultPrincipalVersion int64
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -173,6 +178,11 @@ func ByPasswordHash(opts ...sql.OrderTermOption) OrderOption {
 // ByDisabled orders the results by the disabled field.
 func ByDisabled(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDisabled, opts...).ToFunc()
+}
+
+// ByAllowLocalPairing orders the results by the allow_local_pairing field.
+func ByAllowLocalPairing(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAllowLocalPairing, opts...).ToFunc()
 }
 
 // ByPrincipalVersion orders the results by the principal_version field.

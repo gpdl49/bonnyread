@@ -16,3 +16,34 @@ Run `go generate ./internal/httpapi/gen` with the first-live contract at `api/op
 - `GET /api/v1/health` uses the backend's `HealthBackend`. The `health.failed` and `health.restored` events stream on the `health` topic.
 - The outer mux owns request guards and RFC 9457 responses for routes it serves directly. Disable URL query logging at that layer if it could capture credentials before the API rejects them.
 - `NewWithContracts` serves further contracts through the same middleware and adds them to the served document. It refuses a path or component name that the first-live contract already uses. A contract may add values to a published enum only through its top-level `x-enum-extensions` (a `#/components/…` pointer to `{value, varname}` entries); a pointer that is not an enum, or a value already listed, is refused. `internal/requestapi` uses it for the joined staged contract `api/openapi/p1-staged.yaml` (request lifecycle, quota reads, quota and slot-right policy, TV discovery, and the request event in the notification catalogs), bound by `stagedcontract`. Edit the `p1-*.yaml` sources, then run `go generate ./api/openapi/... ./internal/httpapi/stagedcontract/...`; tests reject a stale join or stale bindings. Only the `stagedrequests` build of `cmd/bonnyread` imports `internal/requestapi`; the default build must not before the operations are published, and a test checks this.
+
+## Local first-Owner pairing
+
+On Linux, set `LOCAL_ENDPOINT=default` to listen at
+`<state>/run/bonnyread.sock`, or supply a Unix socket pathname in a dedicated
+directory. The service account must be able to assign the `bonnyread` group.
+That group and any comma-separated OS usernames in
+`LOCAL_PAIRING_PRINCIPALS` need traverse access to the directories above
+the socket's parent. The listener sets the parent and socket permissions
+for the group and adds Linux ACL entries for the explicit grants.
+A configured endpoint fails to start if the platform cannot verify OS peers
+or if the socket pathname is occupied.
+
+This socket serves `GET /api/v1/meta`, `POST /api/v1/local/pair`, and
+`POST /api/v1/local/pair/complete`. A native client first verifies the
+server's OS credentials. It sends `{"device":{"name":"Desktop"}}` to begin
+pairing. To create the first Owner, it sends the returned `pairingId`, the
+same `device` object, and `username` and `password` to the completion
+endpoint. The authorization is single-use, expires after ten minutes and
+must be used by the same OS account on the same server process. If the
+client enrols TOTP, it also sends `totp: {"secret":"…","code":"…"}` with
+a randomly generated 160-bit seed encoded as unpadded base32 and a current six-digit code. TOTP is
+required when the public listener is exposed beyond loopback. Completion
+returns `deviceCredential` and, if enrolled, `recoveryCodes` once. Use
+the device credential as an HTTP bearer. On later pairing a linked OS
+user receives a fresh credential, and an unlinked user receives
+`{"step":"sign-in"}`.
+
+Unattended password-file bootstrap remains available. This Linux backend
+requires explicit local-endpoint configuration and ships without a desktop
+installer or a desktop client.

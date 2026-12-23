@@ -84,6 +84,11 @@ func Disabled(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldDisabled, v))
 }
 
+// AllowLocalPairing applies equality check predicate on the "allow_local_pairing" field. It's identical to AllowLocalPairingEQ.
+func AllowLocalPairing(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldAllowLocalPairing, v))
+}
+
 // PrincipalVersion applies equality check predicate on the "principal_version" field. It's identical to PrincipalVersionEQ.
 func PrincipalVersion(v int64) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldPrincipalVersion, v))
@@ -372,6 +377,16 @@ func DisabledEQ(v bool) predicate.User {
 // DisabledNEQ applies the NEQ predicate on the "disabled" field.
 func DisabledNEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldNEQ(FieldDisabled, v))
+}
+
+// AllowLocalPairingEQ applies the EQ predicate on the "allow_local_pairing" field.
+func AllowLocalPairingEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldAllowLocalPairing, v))
+}
+
+// AllowLocalPairingNEQ applies the NEQ predicate on the "allow_local_pairing" field.
+func AllowLocalPairingNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldAllowLocalPairing, v))
 }
 
 // PrincipalVersionEQ applies the EQ predicate on the "principal_version" field.

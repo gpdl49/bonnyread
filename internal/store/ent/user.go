@@ -32,6 +32,8 @@ type User struct {
 	PasswordHash string `json:"-"`
 	// Disabled holds the value of the "disabled" field.
 	Disabled bool `json:"disabled,omitempty"`
+	// AllowLocalPairing holds the value of the "allow_local_pairing" field.
+	AllowLocalPairing bool `json:"allow_local_pairing,omitempty"`
 	// PrincipalVersion holds the value of the "principal_version" field.
 	PrincipalVersion int64 `json:"principal_version,omitempty"`
 	// CreatedBy holds the value of the "created_by" field.
@@ -52,7 +54,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case user.FieldPermissions:
 			values[i] = new([]byte)
-		case user.FieldDisabled:
+		case user.FieldDisabled, user.FieldAllowLocalPairing:
 			values[i] = new(sql.NullBool)
 		case user.FieldPrincipalVersion:
 			values[i] = new(sql.NullInt64)
@@ -124,6 +126,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field disabled", values[i])
 			} else if value.Valid {
 				_m.Disabled = value.Bool
+			}
+		case user.FieldAllowLocalPairing:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field allow_local_pairing", values[i])
+			} else if value.Valid {
+				_m.AllowLocalPairing = value.Bool
 			}
 		case user.FieldPrincipalVersion:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -211,6 +219,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("disabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Disabled))
+	builder.WriteString(", ")
+	builder.WriteString("allow_local_pairing=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AllowLocalPairing))
 	builder.WriteString(", ")
 	builder.WriteString("principal_version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PrincipalVersion))

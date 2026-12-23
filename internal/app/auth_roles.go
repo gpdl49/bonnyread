@@ -112,6 +112,11 @@ func loopbackHost(host string) bool {
 
 func (app *App) setupIdentity(config Config) error {
 	app.loopbackOnly = loopbackOnly(config.ListenAddress, config.PublicOrigin)
+	app.localHTTPURL = config.PublicOrigin
+	if app.localHTTPURL == "" {
+		app.localHTTPURL = "http://127.0.0.1:7979"
+	}
+	app.localHTTPURL = strings.TrimRight(app.localHTTPURL, "/") + config.MountPath
 	app.now = time.Now
 	app.auditRetentionDays = config.AuditRetentionDays
 	if app.auditRetentionDays == 0 {

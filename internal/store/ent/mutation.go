@@ -27,6 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -52,6 +53,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -117,6 +119,7 @@ const (
 	TypeCustomFormatCondition    = "CustomFormatCondition"
 	TypeDelayProfile             = "DelayProfile"
 	TypeDelaySlot                = "DelaySlot"
+	TypeDeviceCredential         = "DeviceCredential"
 	TypeDownload                 = "Download"
 	TypeEgressProxy              = "EgressProxy"
 	TypeEntity                   = "Entity"
@@ -142,6 +145,7 @@ const (
 	TypeLibraryGroup             = "LibraryGroup"
 	TypeLibraryGroupMember       = "LibraryGroupMember"
 	TypeLibraryScan              = "LibraryScan"
+	TypeLocalOSIdentity          = "LocalOSIdentity"
 	TypeLoginChallenge           = "LoginChallenge"
 	TypeLoginThrottle            = "LoginThrottle"
 	TypeMediaFile                = "MediaFile"
@@ -10454,6 +10458,774 @@ func (m *DelaySlotMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown DelaySlot edge %s", name)
+}
+
+// DeviceCredentialMutation represents an operation that mutates the DeviceCredential nodes in the graph.
+type DeviceCredentialMutation struct {
+	config
+	op                   Op
+	typ                  string
+	id                   *string
+	user_id              *string
+	name                 *string
+	secret_hash          *[]byte
+	hint                 *string
+	principal_version    *int64
+	addprincipal_version *int64
+	created_at           *time.Time
+	last_used_at         *time.Time
+	revoked_at           *time.Time
+	clearedFields        map[string]struct{}
+	done                 bool
+	oldValue             func(context.Context) (*DeviceCredential, error)
+	predicates           []predicate.DeviceCredential
+}
+
+var _ ent.Mutation = (*DeviceCredentialMutation)(nil)
+
+// devicecredentialOption allows management of the mutation configuration using functional options.
+type devicecredentialOption func(*DeviceCredentialMutation)
+
+// newDeviceCredentialMutation creates new mutation for the DeviceCredential entity.
+func newDeviceCredentialMutation(c config, op Op, opts ...devicecredentialOption) *DeviceCredentialMutation {
+	m := &DeviceCredentialMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDeviceCredential,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDeviceCredentialID sets the ID field of the mutation.
+func withDeviceCredentialID(id string) devicecredentialOption {
+	return func(m *DeviceCredentialMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DeviceCredential
+		)
+		m.oldValue = func(ctx context.Context) (*DeviceCredential, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DeviceCredential.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDeviceCredential sets the old DeviceCredential of the mutation.
+func withDeviceCredential(node *DeviceCredential) devicecredentialOption {
+	return func(m *DeviceCredentialMutation) {
+		m.oldValue = func(context.Context) (*DeviceCredential, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DeviceCredentialMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DeviceCredentialMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DeviceCredential entities.
+func (m *DeviceCredentialMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DeviceCredentialMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DeviceCredentialMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DeviceCredential.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *DeviceCredentialMutation) SetUserID(s string) {
+	m.user_id = &s
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *DeviceCredentialMutation) UserID() (r string, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *DeviceCredentialMutation) ResetUserID() {
+	m.user_id = nil
+}
+
+// SetName sets the "name" field.
+func (m *DeviceCredentialMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *DeviceCredentialMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *DeviceCredentialMutation) ResetName() {
+	m.name = nil
+}
+
+// SetSecretHash sets the "secret_hash" field.
+func (m *DeviceCredentialMutation) SetSecretHash(b []byte) {
+	m.secret_hash = &b
+}
+
+// SecretHash returns the value of the "secret_hash" field in the mutation.
+func (m *DeviceCredentialMutation) SecretHash() (r []byte, exists bool) {
+	v := m.secret_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSecretHash returns the old "secret_hash" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldSecretHash(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSecretHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSecretHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecretHash: %w", err)
+	}
+	return oldValue.SecretHash, nil
+}
+
+// ResetSecretHash resets all changes to the "secret_hash" field.
+func (m *DeviceCredentialMutation) ResetSecretHash() {
+	m.secret_hash = nil
+}
+
+// SetHint sets the "hint" field.
+func (m *DeviceCredentialMutation) SetHint(s string) {
+	m.hint = &s
+}
+
+// Hint returns the value of the "hint" field in the mutation.
+func (m *DeviceCredentialMutation) Hint() (r string, exists bool) {
+	v := m.hint
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHint returns the old "hint" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldHint(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHint is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHint requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHint: %w", err)
+	}
+	return oldValue.Hint, nil
+}
+
+// ResetHint resets all changes to the "hint" field.
+func (m *DeviceCredentialMutation) ResetHint() {
+	m.hint = nil
+}
+
+// SetPrincipalVersion sets the "principal_version" field.
+func (m *DeviceCredentialMutation) SetPrincipalVersion(i int64) {
+	m.principal_version = &i
+	m.addprincipal_version = nil
+}
+
+// PrincipalVersion returns the value of the "principal_version" field in the mutation.
+func (m *DeviceCredentialMutation) PrincipalVersion() (r int64, exists bool) {
+	v := m.principal_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrincipalVersion returns the old "principal_version" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldPrincipalVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrincipalVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrincipalVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrincipalVersion: %w", err)
+	}
+	return oldValue.PrincipalVersion, nil
+}
+
+// AddPrincipalVersion adds i to the "principal_version" field.
+func (m *DeviceCredentialMutation) AddPrincipalVersion(i int64) {
+	if m.addprincipal_version != nil {
+		*m.addprincipal_version += i
+	} else {
+		m.addprincipal_version = &i
+	}
+}
+
+// AddedPrincipalVersion returns the value that was added to the "principal_version" field in this mutation.
+func (m *DeviceCredentialMutation) AddedPrincipalVersion() (r int64, exists bool) {
+	v := m.addprincipal_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPrincipalVersion resets all changes to the "principal_version" field.
+func (m *DeviceCredentialMutation) ResetPrincipalVersion() {
+	m.principal_version = nil
+	m.addprincipal_version = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DeviceCredentialMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DeviceCredentialMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DeviceCredentialMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (m *DeviceCredentialMutation) SetLastUsedAt(t time.Time) {
+	m.last_used_at = &t
+}
+
+// LastUsedAt returns the value of the "last_used_at" field in the mutation.
+func (m *DeviceCredentialMutation) LastUsedAt() (r time.Time, exists bool) {
+	v := m.last_used_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastUsedAt returns the old "last_used_at" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldLastUsedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastUsedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastUsedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastUsedAt: %w", err)
+	}
+	return oldValue.LastUsedAt, nil
+}
+
+// ResetLastUsedAt resets all changes to the "last_used_at" field.
+func (m *DeviceCredentialMutation) ResetLastUsedAt() {
+	m.last_used_at = nil
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (m *DeviceCredentialMutation) SetRevokedAt(t time.Time) {
+	m.revoked_at = &t
+}
+
+// RevokedAt returns the value of the "revoked_at" field in the mutation.
+func (m *DeviceCredentialMutation) RevokedAt() (r time.Time, exists bool) {
+	v := m.revoked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevokedAt returns the old "revoked_at" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldRevokedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevokedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevokedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevokedAt: %w", err)
+	}
+	return oldValue.RevokedAt, nil
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (m *DeviceCredentialMutation) ClearRevokedAt() {
+	m.revoked_at = nil
+	m.clearedFields[devicecredential.FieldRevokedAt] = struct{}{}
+}
+
+// RevokedAtCleared returns if the "revoked_at" field was cleared in this mutation.
+func (m *DeviceCredentialMutation) RevokedAtCleared() bool {
+	_, ok := m.clearedFields[devicecredential.FieldRevokedAt]
+	return ok
+}
+
+// ResetRevokedAt resets all changes to the "revoked_at" field.
+func (m *DeviceCredentialMutation) ResetRevokedAt() {
+	m.revoked_at = nil
+	delete(m.clearedFields, devicecredential.FieldRevokedAt)
+}
+
+// Where appends a list predicates to the DeviceCredentialMutation builder.
+func (m *DeviceCredentialMutation) Where(ps ...predicate.DeviceCredential) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DeviceCredentialMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DeviceCredentialMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DeviceCredential, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DeviceCredentialMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DeviceCredentialMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DeviceCredential).
+func (m *DeviceCredentialMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DeviceCredentialMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.user_id != nil {
+		fields = append(fields, devicecredential.FieldUserID)
+	}
+	if m.name != nil {
+		fields = append(fields, devicecredential.FieldName)
+	}
+	if m.secret_hash != nil {
+		fields = append(fields, devicecredential.FieldSecretHash)
+	}
+	if m.hint != nil {
+		fields = append(fields, devicecredential.FieldHint)
+	}
+	if m.principal_version != nil {
+		fields = append(fields, devicecredential.FieldPrincipalVersion)
+	}
+	if m.created_at != nil {
+		fields = append(fields, devicecredential.FieldCreatedAt)
+	}
+	if m.last_used_at != nil {
+		fields = append(fields, devicecredential.FieldLastUsedAt)
+	}
+	if m.revoked_at != nil {
+		fields = append(fields, devicecredential.FieldRevokedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DeviceCredentialMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case devicecredential.FieldUserID:
+		return m.UserID()
+	case devicecredential.FieldName:
+		return m.Name()
+	case devicecredential.FieldSecretHash:
+		return m.SecretHash()
+	case devicecredential.FieldHint:
+		return m.Hint()
+	case devicecredential.FieldPrincipalVersion:
+		return m.PrincipalVersion()
+	case devicecredential.FieldCreatedAt:
+		return m.CreatedAt()
+	case devicecredential.FieldLastUsedAt:
+		return m.LastUsedAt()
+	case devicecredential.FieldRevokedAt:
+		return m.RevokedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DeviceCredentialMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case devicecredential.FieldUserID:
+		return m.OldUserID(ctx)
+	case devicecredential.FieldName:
+		return m.OldName(ctx)
+	case devicecredential.FieldSecretHash:
+		return m.OldSecretHash(ctx)
+	case devicecredential.FieldHint:
+		return m.OldHint(ctx)
+	case devicecredential.FieldPrincipalVersion:
+		return m.OldPrincipalVersion(ctx)
+	case devicecredential.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case devicecredential.FieldLastUsedAt:
+		return m.OldLastUsedAt(ctx)
+	case devicecredential.FieldRevokedAt:
+		return m.OldRevokedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DeviceCredential field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DeviceCredentialMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case devicecredential.FieldUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case devicecredential.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case devicecredential.FieldSecretHash:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSecretHash(v)
+		return nil
+	case devicecredential.FieldHint:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHint(v)
+		return nil
+	case devicecredential.FieldPrincipalVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrincipalVersion(v)
+		return nil
+	case devicecredential.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case devicecredential.FieldLastUsedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastUsedAt(v)
+		return nil
+	case devicecredential.FieldRevokedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevokedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DeviceCredential field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DeviceCredentialMutation) AddedFields() []string {
+	var fields []string
+	if m.addprincipal_version != nil {
+		fields = append(fields, devicecredential.FieldPrincipalVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DeviceCredentialMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case devicecredential.FieldPrincipalVersion:
+		return m.AddedPrincipalVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DeviceCredentialMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case devicecredential.FieldPrincipalVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPrincipalVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DeviceCredential numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DeviceCredentialMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(devicecredential.FieldRevokedAt) {
+		fields = append(fields, devicecredential.FieldRevokedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DeviceCredentialMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DeviceCredentialMutation) ClearField(name string) error {
+	switch name {
+	case devicecredential.FieldRevokedAt:
+		m.ClearRevokedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DeviceCredential nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DeviceCredentialMutation) ResetField(name string) error {
+	switch name {
+	case devicecredential.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case devicecredential.FieldName:
+		m.ResetName()
+		return nil
+	case devicecredential.FieldSecretHash:
+		m.ResetSecretHash()
+		return nil
+	case devicecredential.FieldHint:
+		m.ResetHint()
+		return nil
+	case devicecredential.FieldPrincipalVersion:
+		m.ResetPrincipalVersion()
+		return nil
+	case devicecredential.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case devicecredential.FieldLastUsedAt:
+		m.ResetLastUsedAt()
+		return nil
+	case devicecredential.FieldRevokedAt:
+		m.ResetRevokedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DeviceCredential field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DeviceCredentialMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DeviceCredentialMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DeviceCredentialMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DeviceCredentialMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DeviceCredentialMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DeviceCredentialMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DeviceCredentialMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DeviceCredential unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DeviceCredentialMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DeviceCredential edge %s", name)
 }
 
 // DownloadMutation represents an operation that mutates the Download nodes in the graph.
@@ -33243,6 +34015,338 @@ func (m *LibraryScanMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *LibraryScanMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown LibraryScan edge %s", name)
+}
+
+// LocalOSIdentityMutation represents an operation that mutates the LocalOSIdentity nodes in the graph.
+type LocalOSIdentityMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	user_id       *string
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*LocalOSIdentity, error)
+	predicates    []predicate.LocalOSIdentity
+}
+
+var _ ent.Mutation = (*LocalOSIdentityMutation)(nil)
+
+// localosidentityOption allows management of the mutation configuration using functional options.
+type localosidentityOption func(*LocalOSIdentityMutation)
+
+// newLocalOSIdentityMutation creates new mutation for the LocalOSIdentity entity.
+func newLocalOSIdentityMutation(c config, op Op, opts ...localosidentityOption) *LocalOSIdentityMutation {
+	m := &LocalOSIdentityMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLocalOSIdentity,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLocalOSIdentityID sets the ID field of the mutation.
+func withLocalOSIdentityID(id string) localosidentityOption {
+	return func(m *LocalOSIdentityMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LocalOSIdentity
+		)
+		m.oldValue = func(ctx context.Context) (*LocalOSIdentity, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LocalOSIdentity.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLocalOSIdentity sets the old LocalOSIdentity of the mutation.
+func withLocalOSIdentity(node *LocalOSIdentity) localosidentityOption {
+	return func(m *LocalOSIdentityMutation) {
+		m.oldValue = func(context.Context) (*LocalOSIdentity, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LocalOSIdentityMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LocalOSIdentityMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LocalOSIdentity entities.
+func (m *LocalOSIdentityMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LocalOSIdentityMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LocalOSIdentityMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LocalOSIdentity.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *LocalOSIdentityMutation) SetUserID(s string) {
+	m.user_id = &s
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *LocalOSIdentityMutation) UserID() (r string, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the LocalOSIdentity entity.
+// If the LocalOSIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LocalOSIdentityMutation) OldUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *LocalOSIdentityMutation) ResetUserID() {
+	m.user_id = nil
+}
+
+// Where appends a list predicates to the LocalOSIdentityMutation builder.
+func (m *LocalOSIdentityMutation) Where(ps ...predicate.LocalOSIdentity) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LocalOSIdentityMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LocalOSIdentityMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LocalOSIdentity, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LocalOSIdentityMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LocalOSIdentityMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LocalOSIdentity).
+func (m *LocalOSIdentityMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LocalOSIdentityMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.user_id != nil {
+		fields = append(fields, localosidentity.FieldUserID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LocalOSIdentityMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case localosidentity.FieldUserID:
+		return m.UserID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LocalOSIdentityMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case localosidentity.FieldUserID:
+		return m.OldUserID(ctx)
+	}
+	return nil, fmt.Errorf("unknown LocalOSIdentity field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LocalOSIdentityMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case localosidentity.FieldUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LocalOSIdentity field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LocalOSIdentityMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LocalOSIdentityMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LocalOSIdentityMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown LocalOSIdentity numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LocalOSIdentityMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LocalOSIdentityMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LocalOSIdentityMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown LocalOSIdentity nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LocalOSIdentityMutation) ResetField(name string) error {
+	switch name {
+	case localosidentity.FieldUserID:
+		m.ResetUserID()
+		return nil
+	}
+	return fmt.Errorf("unknown LocalOSIdentity field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LocalOSIdentityMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LocalOSIdentityMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LocalOSIdentityMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LocalOSIdentityMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LocalOSIdentityMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LocalOSIdentityMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LocalOSIdentityMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown LocalOSIdentity unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LocalOSIdentityMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown LocalOSIdentity edge %s", name)
 }
 
 // LoginChallengeMutation represents an operation that mutates the LoginChallenge nodes in the graph.
@@ -65289,6 +66393,7 @@ type UserMutation struct {
 	appendpermissions    []string
 	password_hash        *string
 	disabled             *bool
+	allow_local_pairing  *bool
 	principal_version    *int64
 	addprincipal_version *int64
 	created_by           *string
@@ -65699,6 +66804,42 @@ func (m *UserMutation) ResetDisabled() {
 	m.disabled = nil
 }
 
+// SetAllowLocalPairing sets the "allow_local_pairing" field.
+func (m *UserMutation) SetAllowLocalPairing(b bool) {
+	m.allow_local_pairing = &b
+}
+
+// AllowLocalPairing returns the value of the "allow_local_pairing" field in the mutation.
+func (m *UserMutation) AllowLocalPairing() (r bool, exists bool) {
+	v := m.allow_local_pairing
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowLocalPairing returns the old "allow_local_pairing" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldAllowLocalPairing(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowLocalPairing is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowLocalPairing requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowLocalPairing: %w", err)
+	}
+	return oldValue.AllowLocalPairing, nil
+}
+
+// ResetAllowLocalPairing resets all changes to the "allow_local_pairing" field.
+func (m *UserMutation) ResetAllowLocalPairing() {
+	m.allow_local_pairing = nil
+}
+
 // SetPrincipalVersion sets the "principal_version" field.
 func (m *UserMutation) SetPrincipalVersion(i int64) {
 	m.principal_version = &i
@@ -65959,7 +67100,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.kind != nil {
 		fields = append(fields, user.FieldKind)
 	}
@@ -65980,6 +67121,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.disabled != nil {
 		fields = append(fields, user.FieldDisabled)
+	}
+	if m.allow_local_pairing != nil {
+		fields = append(fields, user.FieldAllowLocalPairing)
 	}
 	if m.principal_version != nil {
 		fields = append(fields, user.FieldPrincipalVersion)
@@ -66018,6 +67162,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.PasswordHash()
 	case user.FieldDisabled:
 		return m.Disabled()
+	case user.FieldAllowLocalPairing:
+		return m.AllowLocalPairing()
 	case user.FieldPrincipalVersion:
 		return m.PrincipalVersion()
 	case user.FieldCreatedBy:
@@ -66051,6 +67197,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldPasswordHash(ctx)
 	case user.FieldDisabled:
 		return m.OldDisabled(ctx)
+	case user.FieldAllowLocalPairing:
+		return m.OldAllowLocalPairing(ctx)
 	case user.FieldPrincipalVersion:
 		return m.OldPrincipalVersion(ctx)
 	case user.FieldCreatedBy:
@@ -66118,6 +67266,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDisabled(v)
+		return nil
+	case user.FieldAllowLocalPairing:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowLocalPairing(v)
 		return nil
 	case user.FieldPrincipalVersion:
 		v, ok := value.(int64)
@@ -66265,6 +67420,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldDisabled:
 		m.ResetDisabled()
+		return nil
+	case user.FieldAllowLocalPairing:
+		m.ResetAllowLocalPairing()
 		return nil
 	case user.FieldPrincipalVersion:
 		m.ResetPrincipalVersion()

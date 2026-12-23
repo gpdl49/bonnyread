@@ -3756,7 +3756,7 @@ components:
           description: The caller's role assignments and their scopes (IAM-063).
           items:
             $ref: '#/components/schemas/RoleAssignment'
-        credentialKind: {type: string, enum: [session, api_key]}
+        credentialKind: {type: string, enum: [session, api_key, device]}
         permissions:
           type: array
           description: Effective permission grants; `*` grants everything.
@@ -3842,7 +3842,7 @@ components:
             userId: {type: string, format: uuid}
             username: {type: string}
             credentialId: {type: string}
-            credentialKind: {type: string, enum: [session, api_key]}
+            credentialKind: {type: string, enum: [session, api_key, device]}
             system: {type: string}
         action: {type: string}
         operationId: {type: string}
