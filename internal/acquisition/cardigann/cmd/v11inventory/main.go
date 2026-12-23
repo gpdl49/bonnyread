@@ -32,9 +32,10 @@ type fileResult struct {
 	Candidates, Compiled int
 	Failures             map[string]int
 	// Labels count rejected scalars containing each marker, once per scalar.
-	Markers  map[string]int
-	Render   *renderResult  `json:",omitempty"`
-	Fixtures *fixtureResult `json:",omitempty"`
+	Markers    map[string]int
+	Render     *renderResult     `json:",omitempty"`
+	Fixtures   *fixtureResult    `json:",omitempty"`
+	Validation *validationResult `json:",omitempty"`
 }
 
 type inputCounts struct {
@@ -43,7 +44,9 @@ type inputCounts struct {
 
 type report struct {
 	SearchInputs         inputCounts
-	RejectedYAML         []string `json:",omitempty"`
+	RejectedYAML         []string      `json:",omitempty"`
+	YAMLFailures         []yamlFailure `json:",omitempty"`
+	SchemaVersion        int           `json:",omitempty"`
 	Tree                 string
 	Files                []fileResult
 	Candidates, Compiled int
@@ -51,10 +54,17 @@ type report struct {
 	FilesByMarker map[string]int
 }
 
+type yamlFailure struct {
+	File         string
+	Kind         string
+	Line, Column int `json:",omitempty"`
+}
+
 func main() {
 	dir := flag.String("dir", "", "local flat definitions/v11 directory")
 	tree := flag.String("tree", "", "expected 40-hex Git tree ID from the verified commit")
 	partial := flag.Bool("report-invalid", false, "emit partial counts for readable YAML and exit unsuccessfully if any document is rejected")
+	validate := flag.Bool("validate", false, "validate v11 definitions against schema.json from the verified tree")
 	render := flag.Bool("render", false, "execute brace candidates with synthetic empty and populated contexts")
 	fixtures := flag.String("fixtures", "", "local golden manifest for a verified tree (implies -render)")
 	flag.Parse()
@@ -63,6 +73,7 @@ func main() {
 		os.Exit(2)
 	}
 	var options scanOptions
+	options.validate = *validate
 	options.render = *render || *fixtures != ""
 	if *fixtures != "" {
 		var err error
@@ -72,7 +83,7 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	r, err := inventoryWithOptions(*dir, *tree, *partial || options.render, options)
+	r, err := inventoryWithOptions(*dir, *tree, *partial || options.render || options.validate, options)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -101,6 +112,8 @@ func inventory(dir, expected string, reportInvalid bool) (report, error) {
 }
 
 type scanOptions struct {
+	validate bool
+	schema   *definitionSchema
 	render   bool
 	fixtures *goldenManifest
 }
@@ -130,6 +143,7 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 		data []byte
 	}
 	var fixtures []fixture
+	var schemaData []byte
 	for _, entry := range entries {
 		info, err := entry.Info()
 		if err != nil {
@@ -155,6 +169,9 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 		}
 		fmt.Fprintf(&tree, "%s %s%c", mode, entry.Name(), 0)
 		tree.Write(objectID("blob", data))
+		if options.validate && entry.Name() == "schema.json" {
+			schemaData = data
+		}
 		switch filepath.Ext(entry.Name()) {
 		case ".yml", ".yaml":
 			fixtures = append(fixtures, fixture{entry.Name(), data})
@@ -167,6 +184,13 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 		return report{}, errors.New("verified tree contains no YAML files")
 	}
 	r := report{Tree: hex.EncodeToString(id), FilesByMarker: map[string]int{}}
+	if options.validate {
+		options.schema, err = compileDefinitionSchema(schemaData)
+		if err != nil {
+			return report{}, err
+		}
+		r.SchemaVersion = 11
+	}
 	if options.fixtures != nil {
 		if options.fixtures.Tree != r.Tree {
 			return report{}, errors.New("golden manifest tree does not match verified Git tree")
@@ -181,6 +205,14 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 		result, err := scanWithOptions(f.name, f.data, options)
 		if reportInvalid && errors.Is(err, errDocument) {
 			r.RejectedYAML = append(r.RejectedYAML, f.name)
+			if options.validate {
+				failure := yamlFailure{File: f.name, Kind: "invalid-document"}
+				var detail *yamlProjectionError
+				if errors.As(err, &detail) {
+					failure.Kind, failure.Line, failure.Column = detail.Kind, detail.Line, detail.Column
+				}
+				r.YAMLFailures = append(r.YAMLFailures, failure)
+			}
 			continue
 		}
 		if err != nil {
@@ -211,10 +243,17 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
-	if dec.Decode(&doc) != nil || dec.Decode(new(yaml.Node)) != io.EOF {
+	if dec.Decode(&doc) != nil || len(doc.Content) != 1 || dec.Decode(new(yaml.Node)) != io.EOF {
 		return r, fmt.Errorf("%q: %w", name, errDocument)
 	}
 	root := doc.Content[0]
+	if options.schema != nil {
+		var err error
+		r.Validation, err = options.schema.validate(root)
+		if err != nil {
+			return r, fmt.Errorf("%q: %w", name, err)
+		}
+	}
 	r.SearchInputs = searchInputs(root)
 	if options.fixtures != nil {
 		r.Fixtures = runCases(root, options.fixtures.Definitions[name])

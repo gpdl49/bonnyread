@@ -52,6 +52,21 @@ Render mode executes each compiling candidate with an empty context and a determ
 | `swarmazon-api.yml` | YAML decoder line 82 | Unknown escape character |
 | `tormac.yml` | YAML decoder line 119 | Unknown escape character |
 
+## Offline v11 schema validation
+
+Add `-validate` to compile `schema.json` from the same verified tree and validate each definition before its template and fixture checks. The command uses JSON Schema draft 2019-09 with format assertions and local schema references. It disables external schema loads. For the pinned feed, `schema.json` comes from the archive. The golden harness has its own project-authored schema for the synthetic definitions.
+
+Each decoded definition includes `Validation.Errors`, `Validation.Warnings` and up to 16 issues. Issues use source line and column and a keyword or fixed code. Counts include omitted issues. Extra properties are warnings, and hard issues take precedence in the detail limit. The YAML conversion preserves scalar types and the spelling of mapping keys, including numeric category IDs and boolean-looking case labels. It rejects duplicate keys, aliases, merge keys, unsupported values and inputs beyond the depth or node limit. YAML rejections appear in `RejectedYAML` and `YAMLFailures` independently of schema findings. Schema errors, rejected YAML and template compile failures set exit status 1 in validation mode.
+
+```fish
+env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
+  -validate -render -dir "$dir" -tree "$tree" > "$scratch/validation.json"
+jq -r '.YAMLFailures[]?, (.Files[] | select(.Validation.Errors > 0 or .Validation.Warnings > 0) | {File, Validation})' "$scratch/validation.json"
+shasum -a 256 "$scratch/validation.json"
+```
+
+All 553 decoded definitions at the pin passed schema validation with zero warnings. The other four files failed YAML decoding as listed above. The combined schema and render report exits 1 for those four files and the existing `1337x.yml` template compile error. Its SHA-256 is `5f6f11a6fa106e2614bb12d63d6b8abe89847bad56ea469b8f6945582248a8d6`.
+
 ## Golden request and Release assertions
 
 Run the self-contained synthetic lane from Bonnyread's root:
@@ -59,10 +74,10 @@ Run the self-contained synthetic lane from Bonnyread's root:
 ```fish
 set golden internal/acquisition/cardigann/cmd/v11inventory/testdata/golden
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
-  -dir "$golden/definitions" -tree 85a3d7c29e3d10ff31e2a2a326fa2fed23e09207 \
-  -fixtures "$golden/cases.json"
+  -dir "$golden/definitions" -tree 734564a50e2d93dbe5deaf8055c2788cf280dc81 \
+  -validate -fixtures "$golden/cases.json"
 ```
 
-A local manifest binds its cases to the verified tree. Each key under `Definitions` is a YAML filename. Each case supplies a zero-based search path index (default 0), explicit render values, a response URL and an inline JSON body. The expected raw path, merged input values and ordered normalized Releases are required. An empty expected result is written as `[]`. The report identifies failures by definition, one-based case index and failure code, and returns status 1 for a missing fixture, unsupported extraction or assertion failure. The committed synthetic lane covers four cases across two project-authored definitions. The Lantern cases exercise nested JSON records and category inputs. The Orchard cases exercise top-level JSON arrays, path selection, merged inputs, January year rollover, regex normalization of row values, relative download URLs, and ordered multi-row Releases. Both definitions have an explicit empty response case. The golden report SHA-256 is `8f3ad9e453ab9e6e38cba2529c62af66ae7e8dfbc22b3330cbbce2c9e68d282e`.
+A local manifest binds its cases to the verified tree. Each key under `Definitions` is a YAML filename. Each case supplies a zero-based search path index (default 0), explicit render values, a response URL and an inline JSON body. The expected raw path, merged input values and ordered normalized Releases are required. An empty expected result is written as `[]`. The report identifies failures by definition, one-based case index and failure code, and returns status 1 for a missing fixture, unsupported extraction or assertion failure. The committed synthetic lane covers four cases across two project-authored definitions. The Lantern cases exercise nested JSON records and category inputs. The Orchard cases exercise top-level JSON arrays, path selection, merged inputs, January year rollover, regex normalization of row values, relative download URLs, and ordered multi-row Releases. Both definitions have an explicit empty response case. Both definitions passed schema validation, and the four cases passed. The combined golden report SHA-256 is `6bdec3f4a1dbd33c5161cdfe25bb1022f448c7ccfa5bfe0e3f5a140f64a0fd7b`.
 
-The fixture extractor covers JSON search responses, dotted object selectors, scalar selected fields and template field text with underscore-prefixed intermediate row values, with HTTP(S) URLs resolved relative to the supplied fixture URL. It handles a subset of torrent Release fields, with integer sizes in bytes, canonical numeric categories and RFC3339 dates. Other formats, selector modifiers, filters, login, download steps, full schema validation and per-definition recorded upstream responses remain open under E1.2 and ACQ-035. The verified v11 tree is used for compiler and render coverage. The Release assertions use the separately pinned project-authored synthetic definition and response fixtures.
+The fixture extractor covers JSON search responses, dotted object selectors, scalar selected fields and template field text with underscore-prefixed intermediate row values, with HTTP(S) URLs resolved relative to the supplied fixture URL. It handles a subset of torrent Release fields, with integer sizes in bytes, canonical numeric categories and RFC3339 dates. Other formats, selector modifiers, filter execution and standalone filter regex compilation, login, download steps and per-definition recorded upstream responses remain open under E1.2 and ACQ-035. The verified v11 tree is used for schema, template compiler and synthetic render coverage. The Release assertions use the separately pinned project-authored synthetic definition and response fixtures.
