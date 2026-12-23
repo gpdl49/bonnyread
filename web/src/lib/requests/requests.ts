@@ -6,9 +6,9 @@ import type { components as quotaComponents, paths as quotaPaths } from './quota
 import type { components as requestComponents, paths as requestPaths } from './requests-schema';
 
 // Types come from the staged contracts (api/openapi/p1-requests.yaml,
-// p1-request-quotas.yaml and p1-request-discovery.yaml). Nothing here is
-// reachable unless the server advertises the operation in its live OpenAPI
-// document; shipped builds do not.
+// p1-request-quotas.yaml, p1-request-discovery.yaml and
+// p1-request-policy.yaml). Nothing here is reachable unless the server
+// advertises the operation in its live OpenAPI document; shipped builds do not.
 export type RequestSchema = requestComponents['schemas'];
 export type UserRequest = RequestSchema['UserRequest'];
 export type KindQuota = quotaComponents['schemas']['KindQuota'];
@@ -28,7 +28,16 @@ const operations = {
   retryUserRequest: { path: '/api/v1/requests/{id}/retry', method: 'post', status: '200' },
   getMyRequestQuota: { path: '/api/v1/users/me/quota', method: 'get', status: '200' },
   searchRequestableTV: { path: '/api/v1/discover/tv/search', method: 'get', status: '200' },
-  getTVRequestTarget: { path: '/api/v1/discover/tv/{tmdbId}/request-target', method: 'get', status: '200' }
+  getTVRequestTarget: { path: '/api/v1/discover/tv/{tmdbId}/request-target', method: 'get', status: '200' },
+  // Policy administration (p1-request-policy.yaml).
+  getRequestQuotaDefault: { path: '/api/v1/request-quota-defaults/{subject}/{kind}', method: 'get', status: '200' },
+  putRequestQuotaDefault: { path: '/api/v1/request-quota-defaults/{subject}/{kind}', method: 'put', status: '200' },
+  deleteRequestQuotaDefault: { path: '/api/v1/request-quota-defaults/{subject}/{kind}', method: 'delete', status: '204' },
+  getUserQuotaOverride: { path: '/api/v1/users/{id}/quota-overrides/{kind}', method: 'get', status: '200' },
+  putUserQuotaOverride: { path: '/api/v1/users/{id}/quota-overrides/{kind}', method: 'put', status: '200' },
+  deleteUserQuotaOverride: { path: '/api/v1/users/{id}/quota-overrides/{kind}', method: 'delete', status: '204' },
+  getSlotRequestRights: { path: '/api/v1/slot-definitions/{id}/request-rights', method: 'get', status: '200' },
+  putSlotRequestRights: { path: '/api/v1/slot-definitions/{id}/request-rights', method: 'put', status: '200' }
 } as const;
 
 export type RequestOperation = keyof typeof operations;

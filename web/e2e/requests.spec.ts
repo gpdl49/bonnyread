@@ -7,7 +7,9 @@ import type { Stack } from './support/stack';
 import { harborSignal } from './support/tv-catalog-fixtures';
 import { region } from './support/workflow';
 
-const staged = (url: URL) => /\/api\/v1\/(requests(\/|$)|users\/me\/quota$|discover\/)/.test(url.pathname);
+const staged = (url: URL) =>
+  /\/api\/v1\/(requests(\/|$)|users\/me\/quota$|discover\/|request-quota-defaults\/|users\/[^/]+\/quota-overrides\/|slot-definitions\/[^/]+\/request-rights$)/
+    .test(url.pathname);
 
 function recordStaged(page: Page) {
   const seen: string[] = [];
@@ -41,6 +43,8 @@ test('the published app advertises no request operations and shows no request co
   await expect(region(page, 'Find TV series to request')).toHaveCount(0);
   // The Owner holds request:approve, but no review queue appears without the routes.
   await expect(region(page, 'Requests to review')).toHaveCount(0);
+  // The Owner holds user:* and library:update, but no policy controls appear either.
+  await expect(region(page, 'Request policy')).toHaveCount(0);
   expect(seen, 'staged request calls').toEqual([]);
 
   // A Requester, who has no library access, gets no discovery or request controls either.
