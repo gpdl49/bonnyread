@@ -63,3 +63,27 @@ limiter stores spacing and cooldown on SQLite and uses caller-supplied time.
 SQLite watcher leases likewise use a node-local clock. River row claims and
 attempt fencing guard persisted effects, while jobs for the same subject on
 different PostgreSQL workers can overlap before a fenced write (PLT-033).
+
+## E1.5 and E1.6 upgrade and copy checks
+
+| Area | Checks | Evidence |
+| --- | --- | --- |
+| `db copy` (E1.6, ARC-018) | `TestDatabaseCopyPostgres`, `TestDatabaseCopyRefusesActiveSQLite`, `TestCopyUpgradesAnOlderSQLiteSnapshot` | The command refuses an active writer, an unmigrated target and a target with modified seeds or rows. A row-dropping trigger fails count verification and rolls back. Catalog rows, events and River jobs, their dedupe keys and sequences arrive intact. A snapshot at the first migration is upgraded on scratch and copied without changing the source. |
+| Populated TV, subtitle and request data (E1.6, RDM-001) | `TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines` | One fixture writes series, seasons, episodes, external and alternate IDs, titles, title and item slots, TV searches and downloads, catalog files and links, embedded and downloaded subtitles, users, requests in every status and request scopes at `20261222045000`. The test then compares every catalog table, column by column, in four databases: the SQLite catalog upgraded through every later migration, PostgreSQL upgraded through the same migrations, `db copy` from the older SQLite snapshot and `db copy` at the current schema after request quotas, TV follows, subtitle sidecars and the newer request columns are written. Only migration-seeded timestamps may differ between the two upgrades. Request IDs continue above a deleted SQLite high-water mark, and the application reads the copied catalog through its edges. |
+| Rolling upgrade (E1.5, ARC-049–050) | `TestPostgresRollingUpgrade`, `TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows` | Old and new nodes claim River jobs on either side of a synthetic expand migration, a restart tolerates the unknown expand and an older node refuses an unknown contract. With populated TV, subtitle and request rows, a node on this build keeps reading every domain table and approves, creates and scopes requests, adds subtitles and updates item slots while a newer node fills new columns and a new table. A restart of this build reads the mixed rows. |
+
+Timestamps compare at PostgreSQL's microsecond precision. The comparison reads
+rows with its own engine-neutral normaliser rather than the backup package's
+row reader. The PostgreSQL cases run in the `postgres` job of the Check
+workflow and skip without `BONNYREAD_TEST_POSTGRES_DSN`. They use disposable
+schemas and temporary SQLite directories.
+
+```sh
+go test -race -count=1 ./internal/store ./cmd/bonnyread \
+  -run 'Test(DatabaseCopy|CopyUpgrades|PopulatedTVSubtitleRequest|PostgresRollingUpgrade)'
+```
+
+The rolling-upgrade checks use a synthetic newer migration directory, because
+there is no previous P1 release binary or tag to run beside this build. The
+oasdiff half of E1.5 is `scripts/check-api-compatibility` in the
+`api-compatibility` job.
