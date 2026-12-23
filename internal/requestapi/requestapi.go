@@ -9,30 +9,46 @@ import (
 	"github.com/gpdl49/bonnyread/api/openapi"
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi/discoverycontract"
-	"github.com/gpdl49/bonnyread/internal/httpapi/quotacontract"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 )
 
-// New is httpapi.New with the draft operations.
+// New is httpapi.New with the joined staged contract (api/openapi/p1-staged.yaml):
+// request lifecycle, quota reads, quota and slot-right policy, TV discovery,
+// and the staged request types in the notification catalogs.
 func New(core *app.App, publicOrigin string) (http.Handler, error) {
-	return httpapi.NewWithContracts(core, publicOrigin,
-		httpapi.Contract{Document: openapi.Requests, Register: func(b httpapi.Bindings) {
-			strict := wire.NewStrictHandlerWithOptions(requests{core}, nil, wire.StrictHTTPServerOptions{
-				RequestErrorHandlerFunc: b.RequestError, ResponseErrorHandlerFunc: b.ResponseError})
-			wire.HandlerWithOptions(strict, wire.StdHTTPServerOptions{BaseRouter: b.Router, ErrorHandlerFunc: b.RequestError})
-		}},
-		httpapi.Contract{Document: openapi.RequestQuotas, Register: func(b httpapi.Bindings) {
-			strict := quotacontract.NewStrictHandlerWithOptions(quotas{core}, nil, quotacontract.StrictHTTPServerOptions{
-				RequestErrorHandlerFunc: b.RequestError, ResponseErrorHandlerFunc: b.ResponseError})
-			quotacontract.HandlerWithOptions(strict, quotacontract.StdHTTPServerOptions{BaseRouter: b.Router, ErrorHandlerFunc: b.RequestError})
-		}},
-		requestPolicyContract(core),
-		httpapi.Contract{Document: openapi.RequestDiscovery, Register: func(b httpapi.Bindings) {
-			strict := discoverycontract.NewStrictHandlerWithOptions(discovery{core}, nil, discoverycontract.StrictHTTPServerOptions{
-				RequestErrorHandlerFunc: b.RequestError, ResponseErrorHandlerFunc: b.ResponseError})
-			discoverycontract.HandlerWithOptions(strict, discoverycontract.StdHTTPServerOptions{BaseRouter: b.Router, ErrorHandlerFunc: b.RequestError})
-		}})
+	return httpapi.NewWithContracts(stagedBackend{core}, publicOrigin, Contract(core))
+}
+
+// Contract binds every staged operation to core.
+func Contract(core *app.App) httpapi.Contract {
+	return httpapi.Contract{Document: openapi.Staged, Register: func(b httpapi.Bindings) {
+		strict := wire.NewStrictHandlerWithOptions(server{requests{core}, quotas{core}, policies{core}, discovery{core}}, nil,
+			wire.StrictHTTPServerOptions{RequestErrorHandlerFunc: b.RequestError, ResponseErrorHandlerFunc: b.ResponseError})
+		wire.HandlerWithOptions(strict, wire.StdHTTPServerOptions{BaseRouter: b.Router, ErrorHandlerFunc: b.RequestError})
+	}}
+}
+
+// server is every staged operation.
+type server struct {
+	requests
+	quotas
+	policies
+	discovery
+}
+
+var _ wire.StrictServerInterface = server{}
+
+// stagedBackend is the application with the staged notification catalogs.
+// Every other operation, including template validation, is the published one.
+type stagedBackend struct{ *app.App }
+
+func (b stagedBackend) ListNotificationEventTypes(ctx context.Context) (gen.NotificationEventTypeList, error) {
+	return b.ListStagedNotificationEventTypes(ctx)
+}
+
+func (b stagedBackend) ListNotificationTemplates(ctx context.Context) (gen.NotificationTemplateCatalog, error) {
+	return b.ListStagedNotificationTemplates(ctx)
 }
 
 // requests adapts the application operations to the draft request bindings.
@@ -132,37 +148,37 @@ func (api requests) WithdrawUserRequest(ctx context.Context, req wire.WithdrawUs
 // quotas adapts the quota reads.
 type quotas struct{ core *app.App }
 
-func (api quotas) GetMyRequestQuota(ctx context.Context, _ quotacontract.GetMyRequestQuotaRequestObject) (quotacontract.GetMyRequestQuotaResponseObject, error) {
+func (api quotas) GetMyRequestQuota(ctx context.Context, _ wire.GetMyRequestQuotaRequestObject) (wire.GetMyRequestQuotaResponseObject, error) {
 	body, err := api.core.GetMyRequestQuota(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return quotacontract.GetMyRequestQuota200JSONResponse{QuotasJSONResponse: quotacontract.QuotasJSONResponse(body)}, nil
+	return wire.GetMyRequestQuota200JSONResponse{QuotasJSONResponse: wire.QuotasJSONResponse(body)}, nil
 }
 
-func (api quotas) GetUserRequestQuota(ctx context.Context, req quotacontract.GetUserRequestQuotaRequestObject) (quotacontract.GetUserRequestQuotaResponseObject, error) {
+func (api quotas) GetUserRequestQuota(ctx context.Context, req wire.GetUserRequestQuotaRequestObject) (wire.GetUserRequestQuotaResponseObject, error) {
 	body, err := api.core.GetUserRequestQuota(ctx, req.Id.String())
 	if err != nil {
 		return nil, err
 	}
-	return quotacontract.GetUserRequestQuota200JSONResponse{QuotasJSONResponse: quotacontract.QuotasJSONResponse(body)}, nil
+	return wire.GetUserRequestQuota200JSONResponse{QuotasJSONResponse: wire.QuotasJSONResponse(body)}, nil
 }
 
 // discovery adapts the requester TV discovery reads.
 type discovery struct{ core *app.App }
 
-func (api discovery) SearchRequestableTV(ctx context.Context, req discoverycontract.SearchRequestableTVRequestObject) (discoverycontract.SearchRequestableTVResponseObject, error) {
+func (api discovery) SearchRequestableTV(ctx context.Context, req wire.SearchRequestableTVRequestObject) (wire.SearchRequestableTVResponseObject, error) {
 	body, err := api.core.SearchRequestableTV(ctx, req.Params.Q)
 	if err != nil {
 		return nil, err
 	}
-	return discoverycontract.SearchRequestableTV200JSONResponse(body), nil
+	return wire.SearchRequestableTV200JSONResponse(body), nil
 }
 
-func (api discovery) GetTVRequestTarget(ctx context.Context, req discoverycontract.GetTVRequestTargetRequestObject) (discoverycontract.GetTVRequestTargetResponseObject, error) {
+func (api discovery) GetTVRequestTarget(ctx context.Context, req wire.GetTVRequestTargetRequestObject) (wire.GetTVRequestTargetResponseObject, error) {
 	body, err := api.core.GetTVRequestTarget(ctx, req.TmdbId, req.Params.SlotId)
 	if err != nil {
 		return nil, err
 	}
-	return discoverycontract.GetTVRequestTarget200JSONResponse(body), nil
+	return wire.GetTVRequestTarget200JSONResponse(body), nil
 }

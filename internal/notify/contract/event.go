@@ -46,11 +46,16 @@ var Types = []EventType{
 }
 
 // staged types are routed and rendered, but the published catalog does not list
-// them, because nothing in the served API can cause one yet. Move a type to
-// Types together with its schema in api/openapi.yaml.
+// them, because nothing in the published API can cause one yet. Only the
+// stagedrequests server lists them (api/openapi/p1-request-notifications.yaml).
+// Move a type to Types together with its schema in api/openapi.yaml.
 var staged = []EventType{
 	{RequestFulfilmentFailed, "An approved request cannot be fulfilled until someone acts.", "NotificationRequestFulfilmentData", "request:read", false},
 }
+
+// StagedTypes lists the staged types, which the staged request server adds to
+// the catalog.
+func StagedTypes() []EventType { return slices.Clone(staged) }
 
 func Lookup(kind string) (EventType, bool) {
 	for _, types := range [][]EventType{Types, staged} {

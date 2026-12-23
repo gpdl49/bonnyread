@@ -1,4 +1,4 @@
-package discoverycontract
+package stagedcontract
 
 import (
 	"strings"

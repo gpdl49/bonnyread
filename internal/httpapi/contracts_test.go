@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/getkin/kin-openapi/openapi3"
+
 	"github.com/gpdl49/bonnyread/api/openapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 )
@@ -67,15 +69,34 @@ func TestDraftContractsExtendTheLiveOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	merged, err := extendSpec([]Contract{{Document: openapi.Requests}, {Document: openapi.RequestQuotas}})
+	merged, err := extendSpec([]Contract{{Document: openapi.Staged}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := merged.Validate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := merged.Paths.Len(), live.Paths.Len()+8; got != want {
+	// Requests (6), quota reads (2), policy (3) and discovery (2).
+	if got, want := merged.Paths.Len(), live.Paths.Len()+13; got != want {
 		t.Fatalf("%d paths, want %d", got, want)
+	}
+	// The staged catalog lists the request event; the published one does not.
+	const staged = "request.fulfilment_failed"
+	eventID := func(doc *openapi3.T) *openapi3.Schema {
+		return doc.Components.Schemas["NotificationEventType"].Value.Properties["id"].Value
+	}
+	if !slices.Contains(eventID(merged).Enum, any(staged)) || slices.Contains(eventID(live).Enum, any(staged)) {
+		t.Fatalf("event enum: staged %v, published %v", eventID(merged).Enum, eventID(live).Enum)
+	}
+	if names := eventID(merged).Extensions["x-enum-varnames"].([]any); len(names) != len(eventID(merged).Enum) ||
+		names[len(names)-1] != "NotificationEventRequestFulfilmentFailed" {
+		t.Fatalf("event varnames: %v", names)
+	}
+	if merged.Components.Schemas["NotificationRequestFulfilmentData"] == nil || live.Components.Schemas["NotificationRequestFulfilmentData"] != nil {
+		t.Fatal("the request event data schema must be staged only")
+	}
+	if _, leaked := merged.Extensions["x-enum-extensions"]; leaked {
+		t.Fatal("the served document repeats the enum extensions")
 	}
 	// The movie search target keeps its looser ID; a request's needs a catalog ID.
 	item := func(name string) error {
@@ -92,6 +113,12 @@ func TestDraftContractsExtendTheLiveOne(t *testing.T) {
 		"path":     {head + "paths: {/api/v1/searches: {}}", `paths "/api/v1/searches" is already published`},
 		"dangling": {head + "components: {schemas: {Draft: {$ref: 'first-live.yaml#/components/schemas/Missing'}}}", "Missing"},
 		"security": {"openapi: 3.1.0\nsecurity: []", "default security"},
+		"not enum": {head + "x-enum-extensions: {'#/components/schemas/ItemTarget': [{value: x, varname: X}]}", "is not a published enum"},
+		"missing":  {head + "x-enum-extensions: {'#/components/schemas/Missing/properties/id': [{value: x, varname: X}]}", "is not a published enum"},
+		"listed": {head + "x-enum-extensions: {'#/components/schemas/NotificationEventType/properties/id': [{value: job.failed, varname: X}]}",
+			`already lists "job.failed"`},
+		"varname": {head + "x-enum-extensions: {'#/components/schemas/NotificationEventType/properties/id': [{value: x}]}", "a value and a varname"},
+		"empty":   {head + "x-enum-extensions: {'#/components/schemas/NotificationEventType/properties/id': []}", "adds no values"},
 	} {
 		if _, err := extendSpec([]Contract{{Document: []byte(tc.document)}}); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v", name, err)

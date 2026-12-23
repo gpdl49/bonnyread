@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  title: Bonnyread draft request notification catalog
+  version: 0.1.0
+  description: >-
+    Request events that the staged server lists in the notification event and template catalogs
+    (listNotificationEventTypes, listNotificationTemplates). The published catalogs omit them,
+    because nothing in the published API can cause one. The payload schema is
+    NotificationRequestFulfilmentData, and the webhook is receiveRequestFulfilmentFailed.
+security:
+  - session: []
+  - bearer: []
+  - apiKey: []
+x-enum-extensions:
+  '#/components/schemas/NotificationEventType/properties/id':
+    - value: request.fulfilment_failed
+      varname: NotificationEventRequestFulfilmentFailed

@@ -29,8 +29,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	"github.com/gpdl49/bonnyread/internal/httpapi/quotacontract"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/requestapi"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -576,15 +575,15 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// The quota reads report what creation enforces, including stored overrides.
 	const mine = "/api/v1/users/me/quota"
 	named := func(id string) string { return "/api/v1/users/" + id + "/quota" }
-	quota := func(who caller, path string) quotacontract.KindQuota {
+	quota := func(who caller, path string) wire.KindQuota {
 		t.Helper()
-		var body quotacontract.RequestQuotas
+		var body wire.RequestQuotas
 		if res := s.send(who, "GET", path, ""); json.Unmarshal(res.body, &body) != nil || res.StatusCode != 200 || res.Header.Get("Cache-Control") != "no-store" {
 			t.Fatalf("quota: %d %s %v", res.StatusCode, res.body, res.Header)
 		}
 		return body["tv"]
 	}
-	for _, got := range []quotacontract.KindQuota{quota(alice, mine), quota(owner, named(alice.id)), quota(s.apiKey(alice, `"request:read"`), mine)} {
+	for _, got := range []wire.KindQuota{quota(alice, mine), quota(owner, named(alice.id)), quota(s.apiKey(alice, `"request:read"`), mine)} {
 		if got.Limit.MustGet() != 10 || got.Used != 1 || got.Remaining.MustGet() != 9 || !got.ResetsAt.MustGet().Equal(resets) {
 			t.Fatalf("quota: %+v", got)
 		}

@@ -13,7 +13,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/requestcontract"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -225,6 +225,22 @@ func TestStagedNotificationIsNotListed(t *testing.T) {
 		if item.EventType == kind.ID {
 			t.Fatal("the template catalog lists a staged type")
 		}
+	}
+	// Only the staged request server's catalogs list it.
+	stagedList, err := (&App{}).ListStagedNotificationEventTypes(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	stagedTemplates, err := (&App{}).ListStagedNotificationTemplates(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stagedList.Items) != len(list.Items)+1 || string(stagedList.Items[len(list.Items)].Id) != kind.ID ||
+		stagedList.Items[len(list.Items)].Audience != "media" {
+		t.Fatalf("staged event catalog: %+v", stagedList.Items)
+	}
+	if len(stagedTemplates.Items) != len(templates.Items)+1 || stagedTemplates.Items[len(templates.Items)].EventType != kind.ID {
+		t.Fatalf("staged template catalog: %+v", stagedTemplates.Items)
 	}
 	template := notify.DefaultTemplate(kind.ID)
 	if errs := notify.ValidateTemplate(template); len(errs) == 0 {

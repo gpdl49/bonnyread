@@ -1,17 +1,12 @@
-// Package openapi embeds the draft contracts, which are not published. A server
-// that does not import it contains neither document.
+// Package openapi embeds the joined staged request contract, which is not
+// published. A server that does not import it contains none of its operations.
 package openapi
 
 import _ "embed"
 
-//go:embed p1-requests.yaml
-var Requests []byte
+//go:generate go run ./internal/joinstaged p1-staged.yaml
 
-//go:embed p1-request-quotas.yaml
-var RequestQuotas []byte
-
-//go:embed p1-request-discovery.yaml
-var RequestDiscovery []byte
-
-//go:embed p1-request-policy.yaml
-var RequestPolicy []byte
+// Staged is p1-staged.yaml, the join of StagedSources.
+//
+//go:embed p1-staged.yaml
+var Staged []byte

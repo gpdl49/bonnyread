@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/discoverycontract"
+	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvresolve"
@@ -86,14 +86,14 @@ func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (
 
 	resolved, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: tmdbID})
 	if _, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
-		out.Status = wire.SelectionRequired
+		out.Status = wire.TVRequestTargetStatusSelectionRequired
 		return out, nil
 	}
 	if err != nil {
 		return wire.TVRequestTarget{}, tvProviderProblem(err)
 	}
 
-	out.Status = wire.NotInCatalog
+	out.Status = wire.TVRequestTargetStatusNotInCatalog
 	ref := resolved.Ref
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
 		series, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(string(ref.Source)),
@@ -115,7 +115,7 @@ func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (
 		case err != nil:
 			return err
 		case probe == httpapi.RequestSlotRefused:
-			out.Status = wire.SlotNotRequestable
+			out.Status = wire.TVRequestTargetStatusSlotNotRequestable
 			return nil
 		case probe != httpapi.RequestCreatable:
 			return nil
@@ -134,7 +134,7 @@ func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (
 			target.Seasons = append(target.Seasons, wire.TVRequestableSeason{EntityId: strconv.FormatInt(season.ID, 10),
 				Number: *season.Number, Title: season.Title})
 		}
-		out.Status, out.Target = wire.Requestable, &target
+		out.Status, out.Target = wire.TVRequestTargetStatusRequestable, &target
 		return nil
 	})
 	if err != nil {
