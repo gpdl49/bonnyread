@@ -78,6 +78,20 @@ func (_c *UserCreate) SetNillableDisabled(v *bool) *UserCreate {
 	return _c
 }
 
+// SetAllowLocalPairing sets the "allow_local_pairing" field.
+func (_c *UserCreate) SetAllowLocalPairing(v bool) *UserCreate {
+	_c.mutation.SetAllowLocalPairing(v)
+	return _c
+}
+
+// SetNillableAllowLocalPairing sets the "allow_local_pairing" field if the given value is not nil.
+func (_c *UserCreate) SetNillableAllowLocalPairing(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetAllowLocalPairing(*v)
+	}
+	return _c
+}
+
 // SetPrincipalVersion sets the "principal_version" field.
 func (_c *UserCreate) SetPrincipalVersion(v int64) *UserCreate {
 	_c.mutation.SetPrincipalVersion(v)
@@ -193,6 +207,10 @@ func (_c *UserCreate) defaults() {
 		v := user.DefaultDisabled
 		_c.mutation.SetDisabled(v)
 	}
+	if _, ok := _c.mutation.AllowLocalPairing(); !ok {
+		v := user.DefaultAllowLocalPairing
+		_c.mutation.SetAllowLocalPairing(v)
+	}
 	if _, ok := _c.mutation.PrincipalVersion(); !ok {
 		v := user.DefaultPrincipalVersion
 		_c.mutation.SetPrincipalVersion(v)
@@ -243,6 +261,9 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.Disabled(); !ok {
 		return &ValidationError{Name: "disabled", err: errors.New(`ent: missing required field "User.disabled"`)}
+	}
+	if _, ok := _c.mutation.AllowLocalPairing(); !ok {
+		return &ValidationError{Name: "allow_local_pairing", err: errors.New(`ent: missing required field "User.allow_local_pairing"`)}
 	}
 	if _, ok := _c.mutation.PrincipalVersion(); !ok {
 		return &ValidationError{Name: "principal_version", err: errors.New(`ent: missing required field "User.principal_version"`)}
@@ -320,6 +341,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Disabled(); ok {
 		_spec.SetField(user.FieldDisabled, field.TypeBool, value)
 		_node.Disabled = value
+	}
+	if value, ok := _c.mutation.AllowLocalPairing(); ok {
+		_spec.SetField(user.FieldAllowLocalPairing, field.TypeBool, value)
+		_node.AllowLocalPairing = value
 	}
 	if value, ok := _c.mutation.PrincipalVersion(); ok {
 		_spec.SetField(user.FieldPrincipalVersion, field.TypeInt64, value)

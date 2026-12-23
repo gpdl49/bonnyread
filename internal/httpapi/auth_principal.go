@@ -11,6 +11,7 @@ type CredentialKind string
 const (
 	CredentialSession CredentialKind = "session"
 	CredentialAPIKey  CredentialKind = "api_key"
+	CredentialDevice  CredentialKind = "device"
 )
 
 // Principal is the authenticated subject of a request: a user plus the

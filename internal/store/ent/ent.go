@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -49,6 +50,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -162,6 +164,7 @@ func checkColumn(t, c string) error {
 			customformatcondition.Table:    customformatcondition.ValidColumn,
 			delayprofile.Table:             delayprofile.ValidColumn,
 			delayslot.Table:                delayslot.ValidColumn,
+			devicecredential.Table:         devicecredential.ValidColumn,
 			download.Table:                 download.ValidColumn,
 			egressproxy.Table:              egressproxy.ValidColumn,
 			entity.Table:                   entity.ValidColumn,
@@ -187,6 +190,7 @@ func checkColumn(t, c string) error {
 			librarygroup.Table:             librarygroup.ValidColumn,
 			librarygroupmember.Table:       librarygroupmember.ValidColumn,
 			libraryscan.Table:              libraryscan.ValidColumn,
+			localosidentity.Table:          localosidentity.ValidColumn,
 			loginchallenge.Table:           loginchallenge.ValidColumn,
 			loginthrottle.Table:            loginthrottle.ValidColumn,
 			mediafile.Table:                mediafile.ValidColumn,

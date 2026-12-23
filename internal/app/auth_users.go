@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -367,7 +368,7 @@ func (app *App) CreateUser(ctx context.Context, input gen.UserInput) (gen.User, 
 }
 
 // revokeCredentials deletes the user's sessions and pending sign-in
-// challenges and revokes its API keys, except the session keep. It returns
+// challenges and revokes its device credentials and API keys, except the session keep. It returns
 // the deleted session ids and the number of revoked keys.
 func revokeCredentials(ctx context.Context, client *ent.Client, userID, keep string, now time.Time) ([]string, int, error) {
 	sessions, err := client.Session.Query().Where(session.UserIDEQ(userID), session.IDNEQ(keep)).IDs(ctx)
@@ -378,6 +379,9 @@ func revokeCredentials(ctx context.Context, client *ent.Client, userID, keep str
 		return nil, 0, err
 	}
 	if _, err := client.LoginChallenge.Delete().Where(loginchallenge.UserIDEQ(userID)).Exec(ctx); err != nil {
+		return nil, 0, err
+	}
+	if err := revokeDevices(ctx, client, userID, now); err != nil {
 		return nil, 0, err
 	}
 	keys, err := client.APIKey.Update().Where(apikey.UserIDEQ(userID), apikey.RevokedAtIsNil()).SetRevokedAt(now).Save(ctx)
@@ -607,6 +611,9 @@ func (app *App) ChangePassword(ctx context.Context, current, replacement string)
 // heartbeat, which re-resolves the credential.
 func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, error) {
 	client := log.client
+	if err := revokeDevices(ctx, client, u.ID, time.Now().UTC()); err != nil {
+		return nil, err
+	}
 	updated, err := client.User.UpdateOne(u).AddPrincipalVersion(1).SetUpdatedAt(time.Now().UTC()).Save(ctx)
 	if err != nil {
 		return nil, err
@@ -652,6 +659,10 @@ func bumpRights(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, err
 		return nil, err
 	}
 	if err := client.APIKey.Update().Where(apikey.UserIDEQ(u.ID), apikey.PrincipalVersionEQ(before), apikey.RevokedAtIsNil()).
+		SetPrincipalVersion(after).Exec(ctx); err != nil {
+		return nil, err
+	}
+	if err := client.DeviceCredential.Update().Where(devicecredential.UserIDEQ(u.ID), devicecredential.PrincipalVersionEQ(before), devicecredential.RevokedAtIsNil()).
 		SetPrincipalVersion(after).Exec(ctx); err != nil {
 		return nil, err
 	}

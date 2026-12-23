@@ -19,6 +19,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/localpeer"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/telemetry"
 	"github.com/gpdl49/bonnyread/web"
@@ -87,8 +88,12 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	localEndpoint, pairingPrincipals, err := localPairingConfig()
+	if err != nil {
+		return err
+	}
 	config := app.Config{
-		Database:      database,
+		Database: database, LocalPairing: localEndpoint != "",
 		RadarrPreview: radarrPreview, SonarrPreview: sonarrPreview,
 		StateDir: stateDirectory(), DownloadDir: os.Getenv("BONNYREAD_DOWNLOAD_DIR"), LibraryDir: os.Getenv("BONNYREAD_LIBRARY_DIR"),
 		TVLibraryDir:  os.Getenv("BONNYREAD_TV_LIBRARY_DIR"),
@@ -152,8 +157,22 @@ func run(ctx context.Context, args []string) error {
 		mux.Handle(base+"/", http.StripPrefix(base, httpapi.AtMount(surface, base)))
 		handler = mux
 	}
+	var local *localpeer.Endpoint
+	if localEndpoint != "" {
+		local, err = openLocalPairing(localEndpoint, config.StateDir, pairingPrincipals, core)
+		if err != nil {
+			return err
+		}
+		defer local.Close()
+	}
 	if err := core.Start(ctx); err != nil {
 		return err
+	}
+	var localDone <-chan error
+	if local != nil {
+		result := make(chan error, 1)
+		localDone = result
+		go func() { result <- local.Serve() }()
 	}
 	server := &http.Server{
 		Addr: listen, Handler: handler,
@@ -167,6 +186,10 @@ func run(ctx context.Context, args []string) error {
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return errors.Join(err, core.Stop(shutdown))
+	case err := <-localDone:
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return errors.Join(err, server.Close(), core.Stop(shutdown))
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()

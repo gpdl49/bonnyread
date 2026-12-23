@@ -55,6 +55,8 @@ func logicalTables() ([]*schema.Table, error) {
 		"searches":            {catalogschema.MoviesTable},
 		"root_folders":        {catalogschema.SlotDefinitionsTable},
 		"users":               {catalogschema.ServersTable},
+		"device_credentials":  {catalogschema.UsersTable},
+		"local_os_identities": {catalogschema.UsersTable},
 		"api_keys":            {catalogschema.UsersTable},
 		"login_challenges":    {catalogschema.UsersTable},
 		"role_assignments":    {catalogschema.UsersTable},

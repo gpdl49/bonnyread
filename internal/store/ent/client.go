@@ -27,6 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -52,6 +53,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -126,6 +128,8 @@ type Client struct {
 	DelayProfile *DelayProfileClient
 	// DelaySlot is the client for interacting with the DelaySlot builders.
 	DelaySlot *DelaySlotClient
+	// DeviceCredential is the client for interacting with the DeviceCredential builders.
+	DeviceCredential *DeviceCredentialClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
@@ -176,6 +180,8 @@ type Client struct {
 	LibraryGroupMember *LibraryGroupMemberClient
 	// LibraryScan is the client for interacting with the LibraryScan builders.
 	LibraryScan *LibraryScanClient
+	// LocalOSIdentity is the client for interacting with the LocalOSIdentity builders.
+	LocalOSIdentity *LocalOSIdentityClient
 	// LoginChallenge is the client for interacting with the LoginChallenge builders.
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
@@ -281,6 +287,7 @@ func (c *Client) init() {
 	c.CustomFormatCondition = NewCustomFormatConditionClient(c.config)
 	c.DelayProfile = NewDelayProfileClient(c.config)
 	c.DelaySlot = NewDelaySlotClient(c.config)
+	c.DeviceCredential = NewDeviceCredentialClient(c.config)
 	c.Download = NewDownloadClient(c.config)
 	c.EgressProxy = NewEgressProxyClient(c.config)
 	c.Entity = NewEntityClient(c.config)
@@ -306,6 +313,7 @@ func (c *Client) init() {
 	c.LibraryGroup = NewLibraryGroupClient(c.config)
 	c.LibraryGroupMember = NewLibraryGroupMemberClient(c.config)
 	c.LibraryScan = NewLibraryScanClient(c.config)
+	c.LocalOSIdentity = NewLocalOSIdentityClient(c.config)
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
@@ -451,6 +459,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
 		DelayProfile:             NewDelayProfileClient(cfg),
 		DelaySlot:                NewDelaySlotClient(cfg),
+		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
@@ -476,6 +485,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LibraryGroup:             NewLibraryGroupClient(cfg),
 		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
 		LibraryScan:              NewLibraryScanClient(cfg),
+		LocalOSIdentity:          NewLocalOSIdentityClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
@@ -548,6 +558,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
 		DelayProfile:             NewDelayProfileClient(cfg),
 		DelaySlot:                NewDelaySlotClient(cfg),
+		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
@@ -573,6 +584,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LibraryGroup:             NewLibraryGroupClient(cfg),
 		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
 		LibraryScan:              NewLibraryScanClient(cfg),
+		LocalOSIdentity:          NewLocalOSIdentityClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
@@ -645,21 +657,22 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CatalogExtraFile,
 		c.CatalogFile, c.CatalogFileLink, c.Credential, c.CustomFormat,
-		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.Download,
-		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
-		c.ExternalID, c.ExtraFile, c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue,
-		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
-		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVDownload, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User,
-		c.UserRequest, c.WatcherNode,
+		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.DeviceCredential,
+		c.Download, c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings,
+		c.Event, c.ExternalID, c.ExtraFile, c.Follow, c.GrabDecision, c.GrabSlot,
+		c.HealthIssue, c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease,
+		c.IndexerSchedule, c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item,
+		c.ItemSlot, c.Lease, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
+		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie,
+		c.NamingScheme, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PendingGrab,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.ReleaseDecision,
+		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
+		c.Subtitle, c.TVDownload, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.UserRequest,
+		c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -671,21 +684,22 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.Blocklist, c.CatalogExtraFile,
 		c.CatalogFile, c.CatalogFileLink, c.Credential, c.CustomFormat,
-		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.Download,
-		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
-		c.ExternalID, c.ExtraFile, c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue,
-		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
-		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.Operation, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVDownload, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User,
-		c.UserRequest, c.WatcherNode,
+		c.CustomFormatCondition, c.DelayProfile, c.DelaySlot, c.DeviceCredential,
+		c.Download, c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings,
+		c.Event, c.ExternalID, c.ExtraFile, c.Follow, c.GrabDecision, c.GrabSlot,
+		c.HealthIssue, c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease,
+		c.IndexerSchedule, c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item,
+		c.ItemSlot, c.Lease, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
+		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie,
+		c.NamingScheme, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PendingGrab,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.ReleaseDecision,
+		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
+		c.Subtitle, c.TVDownload, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.UserRequest,
+		c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -718,6 +732,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DelayProfile.mutate(ctx, m)
 	case *DelaySlotMutation:
 		return c.DelaySlot.mutate(ctx, m)
+	case *DeviceCredentialMutation:
+		return c.DeviceCredential.mutate(ctx, m)
 	case *DownloadMutation:
 		return c.Download.mutate(ctx, m)
 	case *EgressProxyMutation:
@@ -768,6 +784,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LibraryGroupMember.mutate(ctx, m)
 	case *LibraryScanMutation:
 		return c.LibraryScan.mutate(ctx, m)
+	case *LocalOSIdentityMutation:
+		return c.LocalOSIdentity.mutate(ctx, m)
 	case *LoginChallengeMutation:
 		return c.LoginChallenge.mutate(ctx, m)
 	case *LoginThrottleMutation:
@@ -2608,6 +2626,139 @@ func (c *DelaySlotClient) mutate(ctx context.Context, m *DelaySlotMutation) (Val
 		return (&DelaySlotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown DelaySlot mutation op: %q", m.Op())
+	}
+}
+
+// DeviceCredentialClient is a client for the DeviceCredential schema.
+type DeviceCredentialClient struct {
+	config
+}
+
+// NewDeviceCredentialClient returns a client for the DeviceCredential from the given config.
+func NewDeviceCredentialClient(c config) *DeviceCredentialClient {
+	return &DeviceCredentialClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `devicecredential.Hooks(f(g(h())))`.
+func (c *DeviceCredentialClient) Use(hooks ...Hook) {
+	c.hooks.DeviceCredential = append(c.hooks.DeviceCredential, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `devicecredential.Intercept(f(g(h())))`.
+func (c *DeviceCredentialClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DeviceCredential = append(c.inters.DeviceCredential, interceptors...)
+}
+
+// Create returns a builder for creating a DeviceCredential entity.
+func (c *DeviceCredentialClient) Create() *DeviceCredentialCreate {
+	mutation := newDeviceCredentialMutation(c.config, OpCreate)
+	return &DeviceCredentialCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DeviceCredential entities.
+func (c *DeviceCredentialClient) CreateBulk(builders ...*DeviceCredentialCreate) *DeviceCredentialCreateBulk {
+	return &DeviceCredentialCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DeviceCredentialClient) MapCreateBulk(slice any, setFunc func(*DeviceCredentialCreate, int)) *DeviceCredentialCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DeviceCredentialCreateBulk{err: fmt.Errorf("calling to DeviceCredentialClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DeviceCredentialCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DeviceCredentialCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DeviceCredential.
+func (c *DeviceCredentialClient) Update() *DeviceCredentialUpdate {
+	mutation := newDeviceCredentialMutation(c.config, OpUpdate)
+	return &DeviceCredentialUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DeviceCredentialClient) UpdateOne(_m *DeviceCredential) *DeviceCredentialUpdateOne {
+	mutation := newDeviceCredentialMutation(c.config, OpUpdateOne, withDeviceCredential(_m))
+	return &DeviceCredentialUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DeviceCredentialClient) UpdateOneID(id string) *DeviceCredentialUpdateOne {
+	mutation := newDeviceCredentialMutation(c.config, OpUpdateOne, withDeviceCredentialID(id))
+	return &DeviceCredentialUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DeviceCredential.
+func (c *DeviceCredentialClient) Delete() *DeviceCredentialDelete {
+	mutation := newDeviceCredentialMutation(c.config, OpDelete)
+	return &DeviceCredentialDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DeviceCredentialClient) DeleteOne(_m *DeviceCredential) *DeviceCredentialDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DeviceCredentialClient) DeleteOneID(id string) *DeviceCredentialDeleteOne {
+	builder := c.Delete().Where(devicecredential.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DeviceCredentialDeleteOne{builder}
+}
+
+// Query returns a query builder for DeviceCredential.
+func (c *DeviceCredentialClient) Query() *DeviceCredentialQuery {
+	return &DeviceCredentialQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDeviceCredential},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DeviceCredential entity by its id.
+func (c *DeviceCredentialClient) Get(ctx context.Context, id string) (*DeviceCredential, error) {
+	return c.Query().Where(devicecredential.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DeviceCredentialClient) GetX(ctx context.Context, id string) *DeviceCredential {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DeviceCredentialClient) Hooks() []Hook {
+	return c.hooks.DeviceCredential
+}
+
+// Interceptors returns the client interceptors.
+func (c *DeviceCredentialClient) Interceptors() []Interceptor {
+	return c.inters.DeviceCredential
+}
+
+func (c *DeviceCredentialClient) mutate(ctx context.Context, m *DeviceCredentialMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DeviceCredentialCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DeviceCredentialUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DeviceCredentialUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DeviceCredentialDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DeviceCredential mutation op: %q", m.Op())
 	}
 }
 
@@ -6381,6 +6532,139 @@ func (c *LibraryScanClient) mutate(ctx context.Context, m *LibraryScanMutation) 
 		return (&LibraryScanDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown LibraryScan mutation op: %q", m.Op())
+	}
+}
+
+// LocalOSIdentityClient is a client for the LocalOSIdentity schema.
+type LocalOSIdentityClient struct {
+	config
+}
+
+// NewLocalOSIdentityClient returns a client for the LocalOSIdentity from the given config.
+func NewLocalOSIdentityClient(c config) *LocalOSIdentityClient {
+	return &LocalOSIdentityClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `localosidentity.Hooks(f(g(h())))`.
+func (c *LocalOSIdentityClient) Use(hooks ...Hook) {
+	c.hooks.LocalOSIdentity = append(c.hooks.LocalOSIdentity, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `localosidentity.Intercept(f(g(h())))`.
+func (c *LocalOSIdentityClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LocalOSIdentity = append(c.inters.LocalOSIdentity, interceptors...)
+}
+
+// Create returns a builder for creating a LocalOSIdentity entity.
+func (c *LocalOSIdentityClient) Create() *LocalOSIdentityCreate {
+	mutation := newLocalOSIdentityMutation(c.config, OpCreate)
+	return &LocalOSIdentityCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LocalOSIdentity entities.
+func (c *LocalOSIdentityClient) CreateBulk(builders ...*LocalOSIdentityCreate) *LocalOSIdentityCreateBulk {
+	return &LocalOSIdentityCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LocalOSIdentityClient) MapCreateBulk(slice any, setFunc func(*LocalOSIdentityCreate, int)) *LocalOSIdentityCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LocalOSIdentityCreateBulk{err: fmt.Errorf("calling to LocalOSIdentityClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LocalOSIdentityCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LocalOSIdentityCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LocalOSIdentity.
+func (c *LocalOSIdentityClient) Update() *LocalOSIdentityUpdate {
+	mutation := newLocalOSIdentityMutation(c.config, OpUpdate)
+	return &LocalOSIdentityUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LocalOSIdentityClient) UpdateOne(_m *LocalOSIdentity) *LocalOSIdentityUpdateOne {
+	mutation := newLocalOSIdentityMutation(c.config, OpUpdateOne, withLocalOSIdentity(_m))
+	return &LocalOSIdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LocalOSIdentityClient) UpdateOneID(id string) *LocalOSIdentityUpdateOne {
+	mutation := newLocalOSIdentityMutation(c.config, OpUpdateOne, withLocalOSIdentityID(id))
+	return &LocalOSIdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LocalOSIdentity.
+func (c *LocalOSIdentityClient) Delete() *LocalOSIdentityDelete {
+	mutation := newLocalOSIdentityMutation(c.config, OpDelete)
+	return &LocalOSIdentityDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LocalOSIdentityClient) DeleteOne(_m *LocalOSIdentity) *LocalOSIdentityDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LocalOSIdentityClient) DeleteOneID(id string) *LocalOSIdentityDeleteOne {
+	builder := c.Delete().Where(localosidentity.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LocalOSIdentityDeleteOne{builder}
+}
+
+// Query returns a query builder for LocalOSIdentity.
+func (c *LocalOSIdentityClient) Query() *LocalOSIdentityQuery {
+	return &LocalOSIdentityQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLocalOSIdentity},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LocalOSIdentity entity by its id.
+func (c *LocalOSIdentityClient) Get(ctx context.Context, id string) (*LocalOSIdentity, error) {
+	return c.Query().Where(localosidentity.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LocalOSIdentityClient) GetX(ctx context.Context, id string) *LocalOSIdentity {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *LocalOSIdentityClient) Hooks() []Hook {
+	return c.hooks.LocalOSIdentity
+}
+
+// Interceptors returns the client interceptors.
+func (c *LocalOSIdentityClient) Interceptors() []Interceptor {
+	return c.inters.LocalOSIdentity
+}
+
+func (c *LocalOSIdentityClient) mutate(ctx context.Context, m *LocalOSIdentityMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LocalOSIdentityCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LocalOSIdentityUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LocalOSIdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LocalOSIdentityDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LocalOSIdentity mutation op: %q", m.Op())
 	}
 }
 
@@ -12338,36 +12622,36 @@ type (
 	hooks struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CatalogExtraFile, CatalogFile,
 		CatalogFileLink, Credential, CustomFormat, CustomFormatCondition, DelayProfile,
-		DelaySlot, Download, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
-		Event, ExternalID, ExtraFile, Follow, GrabDecision, GrabSlot, HealthIssue,
-		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
-		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle, MediaFile,
-		Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Hook
+		DelaySlot, DeviceCredential, Download, EgressProxy, Entity, EpisodeInfo,
+		EvaluationSettings, Event, ExternalID, ExtraFile, Follow, GrabDecision,
+		GrabSlot, HealthIssue, IdentitySettings, Indexer, IndexerDiscoveredRelease,
+		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot,
+		Lease, LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity,
+		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingScheme,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, Operation, PendingGrab, ProfileScore, QualityProfile,
+		QualitySize, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CatalogExtraFile, CatalogFile,
 		CatalogFileLink, Credential, CustomFormat, CustomFormatCondition, DelayProfile,
-		DelaySlot, Download, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
-		Event, ExternalID, ExtraFile, Follow, GrabDecision, GrabSlot, HealthIssue,
-		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
-		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LoginChallenge, LoginThrottle, MediaFile,
-		Movie, NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Interceptor
+		DelaySlot, DeviceCredential, Download, EgressProxy, Entity, EpisodeInfo,
+		EvaluationSettings, Event, ExternalID, ExtraFile, Follow, GrabDecision,
+		GrabSlot, HealthIssue, IdentitySettings, Indexer, IndexerDiscoveredRelease,
+		IndexerSchedule, IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot,
+		Lease, LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity,
+		LoginChallenge, LoginThrottle, MediaFile, Movie, NamingScheme,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, Operation, PendingGrab, ProfileScore, QualityProfile,
+		QualitySize, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

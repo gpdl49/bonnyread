@@ -26,13 +26,13 @@ import (
 
 const (
 	apiKeyPrefix         = "brk_"
-	apiKeyIDLength       = 16                   // base32 of 10 random bytes
-	apiKeySecretLength   = 43                   // base64url of 32 random bytes
+	bearerIDLength       = 16                   // base32 of 10 random bytes
+	bearerSecretLength   = 43                   // base64url of 32 random bytes
 	defaultAPIKeyExpiry  = 365 * 24 * time.Hour // IAM-053
 	apiKeyLastUsedWindow = time.Minute          // IAM-055
 )
 
-func newAPIKeySecret() (id, secret string, err error) {
+func newBearerSecret() (id, secret string, err error) {
 	raw := make([]byte, 10)
 	if _, err := rand.Read(raw); err != nil {
 		return "", "", err
@@ -45,23 +45,23 @@ func newAPIKeySecret() (id, secret string, err error) {
 	return id, base64.RawURLEncoding.EncodeToString(random), nil
 }
 
-func apiKeySecretHash(secret string) []byte {
+func bearerSecretHash(secret string) []byte {
 	sum := sha256.Sum256([]byte(secret))
 	return sum[:]
 }
 
-// parseAPIKey splits `brk_<id>_<secret>`. The secret may contain `_`, so
+// parseBearer splits an API key or device bearer. The secret may contain `_`, so
 // the parts are found by their fixed lengths.
-func parseAPIKey(value string) (id, secret string, ok bool) {
-	rest, found := strings.CutPrefix(value, apiKeyPrefix)
-	if !found || len(rest) != apiKeyIDLength+1+apiKeySecretLength || rest[apiKeyIDLength] != '_' {
+func parseBearer(value, prefix string) (id, secret string, ok bool) {
+	rest, found := strings.CutPrefix(value, prefix)
+	if !found || len(rest) != bearerIDLength+1+bearerSecretLength || rest[bearerIDLength] != '_' {
 		return "", "", false
 	}
-	return rest[:apiKeyIDLength], rest[apiKeyIDLength+1:], true
+	return rest[:bearerIDLength], rest[bearerIDLength+1:], true
 }
 
 func (app *App) authenticateAPIKey(ctx context.Context, value string) (httpapi.Principal, error) {
-	id, secret, ok := parseAPIKey(value)
+	id, secret, ok := parseBearer(value, apiKeyPrefix)
 	if !ok {
 		return httpapi.Principal{}, nil
 	}
@@ -72,7 +72,7 @@ func (app *App) authenticateAPIKey(ctx context.Context, value string) (httpapi.P
 	if err != nil {
 		return httpapi.Principal{}, err
 	}
-	if subtle.ConstantTimeCompare(apiKeySecretHash(secret), key.SecretHash) != 1 {
+	if subtle.ConstantTimeCompare(bearerSecretHash(secret), key.SecretHash) != 1 {
 		return httpapi.Principal{}, nil
 	}
 	now := time.Now().UTC()
@@ -169,12 +169,12 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 				return err
 			}
 		}
-		id, secret, err := newAPIKeySecret()
+		id, secret, err := newBearerSecret()
 		if err != nil {
 			return err
 		}
 		create := tx.Catalog.APIKey.Create().SetID(id).SetUserID(owner.ID).SetName(input.Name).
-			SetSecretHash(apiKeySecretHash(secret)).SetHint(secret[:4]).SetPermissions(permissions).
+			SetSecretHash(bearerSecretHash(secret)).SetHint(secret[:4]).SetPermissions(permissions).
 			SetPrincipalVersion(owner.PrincipalVersion).SetCreatedBy(creator.ID).SetCreatedAt(now).SetNillableExpiresAt(expires)
 		key, err := create.Save(ctx)
 		if err != nil {

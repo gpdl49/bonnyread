@@ -123,6 +123,20 @@ func (_u *UserUpdate) SetNillableDisabled(v *bool) *UserUpdate {
 	return _u
 }
 
+// SetAllowLocalPairing sets the "allow_local_pairing" field.
+func (_u *UserUpdate) SetAllowLocalPairing(v bool) *UserUpdate {
+	_u.mutation.SetAllowLocalPairing(v)
+	return _u
+}
+
+// SetNillableAllowLocalPairing sets the "allow_local_pairing" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableAllowLocalPairing(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetAllowLocalPairing(*v)
+	}
+	return _u
+}
+
 // SetPrincipalVersion sets the "principal_version" field.
 func (_u *UserUpdate) SetPrincipalVersion(v int64) *UserUpdate {
 	_u.mutation.ResetPrincipalVersion()
@@ -291,6 +305,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Disabled(); ok {
 		_spec.SetField(user.FieldDisabled, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.AllowLocalPairing(); ok {
+		_spec.SetField(user.FieldAllowLocalPairing, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.PrincipalVersion(); ok {
 		_spec.SetField(user.FieldPrincipalVersion, field.TypeInt64, value)
 	}
@@ -422,6 +439,20 @@ func (_u *UserUpdateOne) SetDisabled(v bool) *UserUpdateOne {
 func (_u *UserUpdateOne) SetNillableDisabled(v *bool) *UserUpdateOne {
 	if v != nil {
 		_u.SetDisabled(*v)
+	}
+	return _u
+}
+
+// SetAllowLocalPairing sets the "allow_local_pairing" field.
+func (_u *UserUpdateOne) SetAllowLocalPairing(v bool) *UserUpdateOne {
+	_u.mutation.SetAllowLocalPairing(v)
+	return _u
+}
+
+// SetNillableAllowLocalPairing sets the "allow_local_pairing" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableAllowLocalPairing(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetAllowLocalPairing(*v)
 	}
 	return _u
 }
@@ -623,6 +654,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Disabled(); ok {
 		_spec.SetField(user.FieldDisabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.AllowLocalPairing(); ok {
+		_spec.SetField(user.FieldAllowLocalPairing, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.PrincipalVersion(); ok {
 		_spec.SetField(user.FieldPrincipalVersion, field.TypeInt64, value)

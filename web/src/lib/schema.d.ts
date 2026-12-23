@@ -2517,7 +2517,7 @@ export interface components {
             /** @description The caller's role assignments and their scopes (IAM-063). */
             assignments: components["schemas"]["RoleAssignment"][];
             /** @enum {string} */
-            credentialKind: "session" | "api_key";
+            credentialKind: "session" | "api_key" | "device";
             /** @description Effective permission grants; `*` grants everything. */
             permissions: string[];
             /** @description The server listens and is published only on loopback addresses (IAM-024). */
@@ -2582,7 +2582,7 @@ export interface components {
                 username?: string;
                 credentialId?: string;
                 /** @enum {string} */
-                credentialKind?: "session" | "api_key";
+                credentialKind?: "session" | "api_key" | "device";
                 system?: string;
             };
             action: string;
