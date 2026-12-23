@@ -7,6 +7,8 @@ import "sync/atomic"
 type Hooks struct {
 	// MatchTimeout runs after each match that hits MatchTimeout.
 	MatchTimeout func()
+	// CardigannMatchTimeout observes timed-out replacements from Cardigann.
+	CardigannMatchTimeout func()
 	// PatternSlow runs the first time a compiled pattern times out (EVL-048).
 	PatternSlow func()
 	// CacheEvict runs once per LRU eviction.
@@ -19,7 +21,7 @@ var hooks atomic.Pointer[Hooks]
 // patterns are matching.
 func SetHooks(h *Hooks) { hooks.Store(h) }
 
-func noteMatchTimeout(r *Regex) {
+func noteMatchTimeout(r *Regex, cardigann bool) {
 	h := hooks.Load()
 	first := r.timeouts.Add(1) == 1
 	if h == nil {
@@ -28,7 +30,11 @@ func noteMatchTimeout(r *Regex) {
 	if first && h.PatternSlow != nil {
 		h.PatternSlow()
 	}
-	if h.MatchTimeout != nil {
+	if cardigann {
+		if h.CardigannMatchTimeout != nil {
+			h.CardigannMatchTimeout()
+		}
+	} else if h.MatchTimeout != nil {
 		h.MatchTimeout()
 	}
 }

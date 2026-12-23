@@ -163,7 +163,7 @@ func TestRangeLimits(t *testing.T) {
 }
 
 func TestExpressionNestingLimit(t *testing.T) {
-	source := "{{if " + strings.Repeat("(", MaxNesting+1) + ".True" + strings.Repeat(")", MaxNesting+1) + "}}{{end}}"
+	source := "{{if " + strings.Repeat("(", maxExpressionDepth+1) + ".True" + strings.Repeat(")", maxExpressionDepth+1) + "}}{{end}}"
 	if _, err := Compile(source); err != ErrLimit {
 		t.Fatalf("nested expression: %v", err)
 	}

@@ -1,7 +1,7 @@
 // Package dotnetregex is the shared path for patterns written in .NET regex
 // syntax: custom formats, profile gates, rules and indexer definitions (D1,
 // PRF-098 to PRF-102, EVL-046 to EVL-048). It normalises named Unicode
-// blocks, compiles on regexp2 in default (.NET) mode with IgnoreCase, bounds
+// blocks, compiles on regexp2 in default (.NET) mode, bounds
 // every match with a timeout, caches compiled patterns by content and puts a
 // literal prefilter in front of the engine.
 package dotnetregex
@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -21,12 +22,6 @@ import (
 // MatchTimeout bounds each match (PRF-099). Race-instrumented builds widen
 // it; see timeout_race.go.
 const MatchTimeout = 100 * time.Millisecond * timeoutScale
-
-// Options are fixed for every pattern on this path. They are part of the
-// cache key so a future option change cannot reuse old entries.
-const options = regexp2.IgnoreCase
-
-const optionsKey = "IgnoreCase"
 
 // ErrTimeout reports a match that exceeded MatchTimeout. Callers treat it as
 // an unknown result, never as a match (PRF-102, EVL-048).
@@ -45,7 +40,11 @@ func (e *CompileError) Unwrap() error { return e.Err }
 // sha256(normalised pattern, NUL, options) (PRF-100).
 type Key [sha256.Size]byte
 
-func keyOf(normalized string) Key {
+func keyOf(normalized string, options regexp2.RegexOptions) Key {
+	optionsKey := strconv.Itoa(int(options))
+	if options == regexp2.IgnoreCase {
+		optionsKey = "IgnoreCase" // Keep the existing addresses for evaluation patterns.
+	}
 	return sha256.Sum256([]byte(normalized + "\x00" + optionsKey))
 }
 
@@ -75,7 +74,7 @@ func (r *Regex) Timeouts() uint64 { return r.timeouts.Load() }
 // (EVL-048).
 func (r *Regex) Slow() bool { return r.Timeouts() > 0 }
 
-func compileNormalized(normalized string) (*Regex, error) {
+func compileNormalized(normalized string, options regexp2.RegexOptions) (*Regex, error) {
 	re, err := regexp2.Compile(normalized, options)
 	if err != nil {
 		return nil, &CompileError{Err: errors.New(compileReason(err))}
@@ -83,7 +82,7 @@ func compileNormalized(normalized string) (*Regex, error) {
 	re.MatchTimeout = MatchTimeout
 	return &Regex{
 		normalized: normalized,
-		key:        keyOf(normalized),
+		key:        keyOf(normalized, options),
 		re:         re,
 		literal:    mandatoryLiteral(normalized),
 	}, nil
@@ -151,7 +150,7 @@ func (r *Regex) MatchUnfiltered(text *Text) (Span, bool, error) {
 func (r *Regex) run(text *Text) (Span, bool, error) {
 	match, err := r.re.FindRunesMatch(text.runes)
 	if err != nil {
-		noteMatchTimeout(r)
+		noteMatchTimeout(r, false)
 		return Span{}, false, fmt.Errorf("%w after %v", ErrTimeout, MatchTimeout)
 	}
 	if match == nil {

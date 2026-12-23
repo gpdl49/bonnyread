@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
+	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"gopkg.in/yaml.v3"
 )
 
@@ -36,6 +37,12 @@ func templateError(err error) string {
 		return "limit"
 	case errors.Is(err, cardigann.ErrSyntax):
 		return "syntax"
+	case errors.Is(err, cardigann.ErrRegex):
+		return "invalid-regex"
+	case errors.Is(err, dotnetregex.ErrTimeout):
+		return "regex-timeout"
+	case errors.Is(err, cardigann.ErrDownloadURI):
+		return "invalid-download-uri"
 	case errors.Is(err, cardigann.ErrAction):
 		return "unsupported"
 	default:
@@ -48,10 +55,11 @@ var contextReference = regexp.MustCompile(`\.(Query|Config|Result)\.([A-Za-z0-9_
 func (r *renderResult) check(node *yaml.Node, tmpl cardigann.Template) {
 	empty := cardigann.SearchValues{Today: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)}
 	populated := cardigann.SearchValues{
-		Today:      time.Date(2026, time.June, 1, 0, 0, 0, 0, time.UTC),
-		Keywords:   "Synthetic Fixture",
-		Categories: []string{"101", "202"},
-		Query:      map[string]string{}, Config: map[string]string{}, Result: map[string]string{},
+		Today:       time.Date(2026, time.June, 1, 0, 0, 0, 0, time.UTC),
+		Keywords:    "Synthetic Fixture",
+		Categories:  []string{"101", "202"},
+		DownloadURI: "https://fixture.invalid/info/example?id=123",
+		Query:       map[string]string{}, Config: map[string]string{}, Result: map[string]string{},
 	}
 	bindings := map[string]map[string]string{"Query": populated.Query, "Config": populated.Config, "Result": populated.Result}
 	for _, ref := range contextReference.FindAllStringSubmatch(node.Value, -1) {

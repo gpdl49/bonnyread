@@ -1,18 +1,26 @@
 package cardigann
 
 import (
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 )
 
 var scalarName = regexp.MustCompile(`^\.(Query|Config|Result)\.([A-Za-z0-9_][A-Za-z0-9_-]*)$`)
 
+var downloadQueryName = regexp.MustCompile(`^\.DownloadUri\.Query\.([A-Za-z0-9_][A-Za-z0-9_-]*)$`)
+
+const maxExpressionDepth = 12
+
 type expression struct {
-	token string
-	value string
-	args  []expression
+	token       string
+	value       string
+	args        []expression
+	replacement *dotnetregex.Replacement
 }
 
 func parseExpression(source string) (expression, error) {
@@ -21,7 +29,11 @@ func parseExpression(source string) (expression, error) {
 	if err != nil {
 		return expression{}, err
 	}
-	if p.next() != "" {
+	switch p.next() {
+	case "":
+	case ")":
+		return expression{}, ErrSyntax
+	default:
 		return expression{}, ErrAction
 	}
 	return expr, nil
@@ -37,9 +49,16 @@ func (p *expressionParser) next() string {
 	end := 1
 	switch p.rest[0] {
 	case '"':
-		i := strings.IndexByte(p.rest[1:], '"')
-		if i >= 0 {
-			end = i + 2
+		for i := 1; i < len(p.rest); i++ {
+			switch p.rest[i] {
+			case '\\':
+				i++
+			case '"':
+				end = i + 1
+			}
+			if end > 1 {
+				break
+			}
 		}
 	case '(', ')':
 	default:
@@ -54,7 +73,7 @@ func (p *expressionParser) next() string {
 }
 
 func (p *expressionParser) parse(depth int) (expression, error) {
-	if depth > MaxNesting {
+	if depth > maxExpressionDepth {
 		return expression{}, ErrLimit
 	}
 	token := p.next()
@@ -84,19 +103,56 @@ func (p *expressionParser) parse(depth int) (expression, error) {
 			return expression{}, ErrAction
 		}
 		return expr, nil
-	case ".", ".Keywords", ".True", ".False", ".Today.Year", ".Categories":
+	case "re_replace":
+		input, err := p.parse(depth + 1)
+		if err != nil {
+			return expression{}, err
+		}
+		pattern, patternOK := quoted(p.next())
+		replacement, replacementOK := quoted(p.next())
+		if !patternOK || !replacementOK {
+			return expression{}, ErrAction
+		}
+		compiled, err := dotnetregex.CompileReplacement(pattern, replacement)
+		if err != nil {
+			return expression{}, ErrRegex
+		}
+		return expression{token: token, args: []expression{input}, replacement: compiled}, nil
+	case ".", ".Keywords", ".True", ".False", ".Today.Year", ".Categories", ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath":
 		return expression{token: token}, nil
 	}
 	if name := scalarName.FindStringSubmatch(token); name != nil {
 		return expression{token: name[1], value: name[2]}, nil
 	}
-	if len(token) >= 2 && token[0] == '"' && !strings.ContainsAny(token[1:len(token)-1], "\\{}\r\n") {
-		return expression{value: token[1 : len(token)-1]}, nil
+	if name := downloadQueryName.FindStringSubmatch(token); name != nil {
+		return expression{token: ".DownloadUri.Query", value: name[1]}, nil
+	}
+	if value, ok := quoted(token); ok && !strings.ContainsAny(value, "\\{}") {
+		return expression{value: value}, nil
 	}
 	return expression{}, ErrAction
 }
 
-func (e expression) evaluate(v SearchValues, current string) string {
+func quoted(token string) (string, bool) {
+	if len(token) < 2 || token[0] != '"' || token[len(token)-1] != '"' {
+		return "", false
+	}
+	value := token[1 : len(token)-1]
+	return value, !strings.ContainsAny(value, "\r\n")
+}
+
+type evaluation struct {
+	SearchValues
+	err           error
+	regexDeadline time.Time
+	download      *url.URL
+	downloadQuery url.Values
+}
+
+func (e expression) evaluate(v *evaluation, current string) string {
+	if v.err != nil {
+		return ""
+	}
 	switch e.token {
 	case "and", "or":
 		var value string
@@ -112,6 +168,22 @@ func (e expression) evaluate(v SearchValues, current string) string {
 		if equal == (e.token == "eq") {
 			return "True"
 		}
+	case "re_replace":
+		input := e.args[0].evaluate(v, current)
+		if v.err != nil {
+			return ""
+		}
+		if v.regexDeadline.IsZero() {
+			v.regexDeadline = time.Now().Add(250 * time.Millisecond)
+		}
+		value, err := e.replacement.Replace(input, MaxOutputBytes, v.regexDeadline)
+		v.err = err
+		if err == dotnetregex.ErrReplaceLimit {
+			v.err = ErrLimit
+		}
+		return value
+	case ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath", ".DownloadUri.Query":
+		return v.downloadValue(e.token, e.value)
 	case ".":
 		return current
 	case ".Keywords":
@@ -140,4 +212,41 @@ func (e expression) evaluate(v SearchValues, current string) string {
 		return e.value
 	}
 	return ""
+}
+
+func (v *evaluation) downloadValue(token, key string) string {
+	if v.DownloadURI == "" {
+		return ""
+	}
+	if v.download == nil {
+		if len(v.DownloadURI) > MaxOutputBytes {
+			v.err = ErrLimit
+			return ""
+		}
+		u, err := url.Parse(v.DownloadURI)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+			v.err = ErrDownloadURI
+			return ""
+		}
+		if u.Path == "" {
+			u.Path = "/"
+		}
+		v.download = u
+	}
+	switch token {
+	case ".DownloadUri.AbsoluteUri":
+		return v.download.String()
+	case ".DownloadUri.AbsolutePath":
+		return v.download.EscapedPath()
+	default:
+		if v.downloadQuery == nil {
+			query, err := url.ParseQuery(v.download.RawQuery)
+			if err != nil {
+				v.err = ErrDownloadURI
+				return ""
+			}
+			v.downloadQuery = query
+		}
+		return v.downloadQuery.Get(key)
+	}
 }
