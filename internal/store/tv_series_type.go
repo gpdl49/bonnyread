@@ -1,9 +1,11 @@
 package store
 
 import (
+	"context"
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 )
@@ -95,4 +97,30 @@ func newTVTitleSeriesType(choice *title.SeriesType) title.SeriesType {
 		return *choice
 	}
 	return title.SeriesTypeStandard
+}
+
+// SetTVSeriesType stores the user's series type choice on the series' TV
+// Title, creating the Title if the series has none (DOM-016, MET-021). It
+// only writes the Title: no file is moved or renamed, so published files keep
+// their names and only later imports render with the new type (IMP-097).
+// changed reports whether the stored type differs from before.
+func (tx *Tx) SetTVSeriesType(ctx context.Context, seriesID int64, choice title.SeriesType) (changed bool, err error) {
+	catalog := tx.Catalog
+	if _, err := catalog.SeriesInfo.Query().Where(seriesinfo.IDEQ(seriesID),
+		seriesinfo.HasEntityWith(entity.KindEQ(entity.KindSeries))).OnlyID(ctx); err != nil {
+		return false, err
+	}
+	libraryTitle, err := catalog.Title.Query().Where(title.EntityIDEQ(seriesID), title.MediaKindEQ(title.MediaKindTv)).Only(ctx)
+	if ent.IsNotFound(err) {
+		_, err = catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
+			SetEntityID(seriesID).SetSeriesType(newTVTitleSeriesType(&choice)).Save(ctx)
+		return choice != title.SeriesTypeStandard, err
+	}
+	if err != nil {
+		return false, err
+	}
+	if libraryTitle.SeriesType != nil && *libraryTitle.SeriesType == choice {
+		return false, nil
+	}
+	return true, libraryTitle.Update().SetSeriesType(choice).Exec(ctx)
 }

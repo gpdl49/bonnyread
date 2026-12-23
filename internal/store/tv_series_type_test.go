@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 )
@@ -71,5 +72,65 @@ func TestNewTVTitleNeedsExplicitType(t *testing.T) {
 		if show.SeriesType == nil || *show.SeriesType != want {
 			t.Errorf("choice %s: Title type %v", fmt.Sprint(choice), show.SeriesType)
 		}
+	}
+}
+
+// TestSetTVSeriesType checks that a choice creates or updates only the
+// series' TV Title, reports whether it changed, and leaves the suggestion.
+func TestSetTVSeriesType(t *testing.T) {
+	ctx := t.Context()
+	db := openTVTestStore(t)
+	set := func(seriesID int64, choice title.SeriesType) bool {
+		t.Helper()
+		var changed bool
+		if err := db.Transact(ctx, func(tx *Tx) error {
+			var err error
+			changed, err = tx.SetTVSeriesType(ctx, seriesID, choice)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return changed
+	}
+	typeOf := func(seriesID int64) title.SeriesType {
+		t.Helper()
+		row := db.Catalog.Title.Query().Where(title.EntityIDEQ(seriesID)).OnlyX(ctx)
+		return *row.SeriesType
+	}
+
+	// Without a Title, a daily choice creates one; standard is no change.
+	daily, standard := createTVTestSeries(t, db, 801), createTVTestSeries(t, db, 802)
+	if !set(daily.ID, title.SeriesTypeDaily) || typeOf(daily.ID) != title.SeriesTypeDaily {
+		t.Fatalf("daily choice without a Title: %s", typeOf(daily.ID))
+	}
+	if set(standard.ID, title.SeriesTypeStandard) || typeOf(standard.ID) != title.SeriesTypeStandard {
+		t.Fatalf("standard choice without a Title: %s", typeOf(standard.ID))
+	}
+
+	// An existing Title is updated in place, and repeating a choice is a no-op.
+	show := db.Catalog.Title.Query().Where(title.EntityIDEQ(daily.ID)).OnlyX(ctx)
+	if set(daily.ID, title.SeriesTypeDaily) {
+		t.Fatal("repeating daily reported a change")
+	}
+	if !set(daily.ID, title.SeriesTypeStandard) || typeOf(daily.ID) != title.SeriesTypeStandard {
+		t.Fatalf("standard choice kept %s", typeOf(daily.ID))
+	}
+	if titles := db.Catalog.Title.Query().CountX(ctx); titles != 2 || db.Catalog.Title.GetX(ctx, show.ID).EntityID == nil {
+		t.Fatalf("choices created %d Titles", titles)
+	}
+	if typeOf(standard.ID) != title.SeriesTypeStandard {
+		t.Fatal("a choice changed another series")
+	}
+	if info := db.Catalog.SeriesInfo.GetX(ctx, daily.ID); info.SuggestedSeriesType != seriesinfo.SuggestedSeriesTypeDaily {
+		t.Fatalf("a choice changed the suggestion to %s", info.SuggestedSeriesType)
+	}
+
+	// A series that is not in the catalog is not found.
+	err := db.Transact(ctx, func(tx *Tx) error {
+		_, err := tx.SetTVSeriesType(ctx, 999_999, title.SeriesTypeDaily)
+		return err
+	})
+	if !ent.IsNotFound(err) {
+		t.Fatalf("unknown series: %v", err)
 	}
 }

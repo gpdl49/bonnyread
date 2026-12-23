@@ -4,7 +4,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { APIError, createAPI, read, readPages, type Schema } from '$lib/api';
   import { downloadPhases } from '$lib/workflow-labels';
-  import { acquisitionError, episodeCode, supportsTVCommand, tvCommand, tvRetryImportPath } from './tv-acquisition';
+  import { acquisitionError, episodeLabel, supportsTVCommand, tvCommand, tvRetryImportPath } from './tv-acquisition';
 
   let { details, queuedId, canRetryImport, unauthenticated }: {
     details: Schema['TVSeriesDetails'];
@@ -26,8 +26,9 @@
   let retrySupported = $state(false);
   let retrying = $state('');
 
+  const daily = $derived(details.seriesType.selected === 'daily');
   const episodeNames = $derived(new Map(details.seasons.flatMap((season) => season.episodes.map((episode) =>
-    [episode.id, `${episodeCode(season.number, episode.number)} · ${episode.title}`] as const))));
+    [episode.id, `${episodeLabel(daily, season.number, episode)} · ${episode.title}`] as const))));
 
   const pending = $derived(Boolean(queuedId && !downloads?.some(({ id }) => id === queuedId)));
   const active = $derived(downloads?.some(({ phase }) => phase === 'submitting' || phase === 'downloading' ||

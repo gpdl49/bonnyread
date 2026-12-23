@@ -3,10 +3,10 @@ import { dirname, join } from 'node:path';
 import type { Page } from '@playwright/test';
 import type { Schema } from '../src/lib/api';
 import { tvCategory } from './support/fake-nzbfast';
-import { fakeTVIndexer, tvNZB, tvReleaseTitles } from './support/fake-tv-indexer';
+import { fakeTVIndexer, tvDailyReleaseTitles, tvNZB, tvReleaseTitles } from './support/fake-tv-indexer';
 import { expect, expectAccessible, expectNoSecrets, signIn, test } from './support/fixtures';
 import { fixtureMedia, type Stack } from './support/stack';
-import { ambiguousIMDbID, eveningAtlas, harborSignal } from './support/tv-catalog-fixtures';
+import { ambiguousIMDbID, eveningAtlas, harborSignal, morningLedger } from './support/tv-catalog-fixtures';
 import { libraryFiles, region } from './support/workflow';
 
 async function openTVLibrary(page: Page, stack: Stack, includeTMDb = true) {
@@ -208,6 +208,91 @@ test.describe('TV episode monitoring', () => {
       expect(stack.nzbfast.adds).toHaveLength(1);
       expect(await movieState()).toEqual(moviesBefore);
       expect(await libraryFiles(stack)).toEqual([]);
+    } finally {
+      await indexer.close();
+    }
+  });
+
+  test('chooses daily numbering explicitly, keeps it across refresh and searches by local air date', async ({ page, stack, network }) => {
+    const indexer = await fakeTVIndexer();
+    try {
+      await openTVLibrary(page, stack, false);
+      await registerTVIndexer(page, indexer);
+      const add = region(page, 'Add TV series');
+      await add.getByLabel('TVDB ID').fill(String(morningLedger.id));
+      await add.getByRole('button', { name: 'Add by TVDB ID' }).click();
+      const open = region(page, 'TV series').getByRole('button', { name: `Open ${morningLedger.name}` });
+      await open.click();
+
+      // The heuristic suggests daily; the series stays standard until the user chooses.
+      const detail = region(page, morningLedger.name);
+      const seriesType = region(page, 'Series type');
+      await expect(seriesType).toContainText('In use: Standard.');
+      await expect(seriesType).toContainText('Suggested: Daily (TheTVDB seasons are numbered by year and one has more than 100 episodes).');
+      await expect(seriesType).toContainText('A suggestion is only applied when you choose it.');
+      const choose = seriesType.getByRole('form', { name: 'Choose series type' });
+      const save = choose.getByRole('button', { name: 'Save series type' });
+      await expect(choose.getByLabel('Standard')).toBeChecked();
+      await expect(save).toBeDisabled();
+
+      const episode = detail.getByRole('listitem').filter({ hasText: morningLedger.opening.name });
+      await episode.getByRole('button', { name: `Monitor ${morningLedger.opening.name}`, exact: true }).click();
+      await expect(episode.getByRole('button', { name: `Search releases for S2025E01 ${morningLedger.opening.name}` })).toBeVisible();
+
+      await choose.getByLabel('Daily').check();
+      const [chosen] = await Promise.all([
+        page.waitForResponse((response) => response.request().method() === 'PUT'
+          && /^\/api\/v1\/tv\/series\/\d+\/series-type$/.test(new URL(response.url()).pathname)),
+        save.click()
+      ]);
+      expect(chosen.status()).toBe(200);
+      expect(chosen.request().postDataJSON()).toEqual({ seriesType: 'daily' });
+      const chosenBody: Schema['TVSeriesDetails'] = await chosen.json();
+      expect(chosenBody.seriesType).toEqual({ selected: 'daily', suggested: 'daily', suggestionOrigin: 'daily_heuristic' });
+      await expect(detail.getByText('Daily numbering selected. Files already in the library keep their names.')).toBeVisible();
+      await expect(seriesType).toContainText('In use: Daily.');
+      await expect(seriesType).not.toContainText('A suggestion is only applied');
+      await expectAccessible(page, 'TV series type choice');
+
+      // The choice is stored, so it survives a reload and a metadata refresh.
+      await page.reload();
+      await open.click();
+      await expect(seriesType).toContainText('In use: Daily.');
+      await expect(choose.getByLabel('Daily')).toBeChecked();
+      await detail.getByRole('button', { name: 'Refresh metadata' }).click();
+      await expect(detail.getByText('Series metadata refreshed.')).toBeVisible();
+      await expect(seriesType).toContainText('In use: Daily.');
+
+      // A daily episode is searched, matched and imported by its local air date.
+      const label = `${morningLedger.opening.airDate} ${morningLedger.opening.name}`;
+      await episode.getByRole('button', { name: `Search releases for ${label}` }).click();
+      const releases = region(page, `Releases for ${morningLedger.name} · ${morningLedger.opening.airDate} · ${morningLedger.opening.name}`);
+      const exact = releases.getByRole('listitem').filter({ has: page.getByText(tvDailyReleaseTitles['daily-exact'], { exact: true }) });
+      await expect(exact.getByText('Accepted', { exact: true })).toBeVisible();
+      for (const title of [tvDailyReleaseTitles['daily-next'], tvDailyReleaseTitles['daily-numbered']]) {
+        const rejected = releases.getByRole('listitem').filter({ has: page.getByText(title, { exact: true }) });
+        await expect(rejected.getByText('Rejected', { exact: true })).toBeVisible();
+      }
+      expect(indexer.searches).toEqual([[String(morningLedger.id), '2025', '01/01', '5000']]);
+      await releases.getByRole('button', { name: `Grab release ${tvDailyReleaseTitles['daily-exact']}` }).click();
+      await expect.poll(() => stack.nzbfast.adds.length).toBe(1);
+      const tracked = region(page, 'TV downloads').getByRole('listitem').filter({ hasText: tvDailyReleaseTitles['daily-exact'] });
+      await expect(tracked.getByText(`${morningLedger.opening.airDate} · ${morningLedger.opening.name}`, { exact: true })).toBeVisible();
+      await stack.nzbfast.complete(stack.nzbfast.adds[0]!.id, `${tvDailyReleaseTitles['daily-exact']}.mp4`);
+      await expect(tracked.getByText('Imported', { exact: true })).toBeVisible({ timeout: 60_000 });
+      const placed = join(stack.dirs.tvLibrary, `tvdb-${morningLedger.id}`, 'Season 2025',
+        `${morningLedger.name} - ${morningLedger.opening.airDate} - ${morningLedger.opening.name}.mp4`);
+      expect(await readFile(placed)).toEqual(await readFile(fixtureMedia));
+
+      // Choosing standard again leaves the published daily file name alone.
+      await choose.getByLabel('Standard').check();
+      await save.click();
+      await expect(detail.getByText('Standard numbering selected. Files already in the library keep their names.')).toBeVisible();
+      await expect(seriesType).toContainText('In use: Standard.');
+      await expect(seriesType).toContainText('Suggested: Daily');
+      expect(await readFile(placed)).toEqual(await readFile(fixtureMedia));
+      expect(indexer.nzbRequests).toEqual(['daily-exact']);
+      await expectNoSecrets(page, network, [...stack.forbidden, stack.tvdb.acceptedKey]);
     } finally {
       await indexer.close();
     }

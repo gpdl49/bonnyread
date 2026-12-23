@@ -5,7 +5,7 @@
   import { canAccessTV, canAccessTVAcquisition } from '$lib/security/permissions';
   import TVDownloads from './TVDownloads.svelte';
   import TVEpisodeSearch from './TVEpisodeSearch.svelte';
-  import { episodeCode } from './tv-acquisition';
+  import { episodeLabel } from './tv-acquisition';
   import TVRequestForm from '$lib/requests/TVRequestForm.svelte';
   import { RequestBook } from '$lib/requests/requests.svelte';
   import { discoverRequestSupport, mayRequest, requestAccess } from '$lib/requests/requests';
@@ -30,7 +30,7 @@
   let matches = $state<Candidate[]>();
   let selection = $state<{ metadataId: string; message: string; candidates: Candidate[] }>();
   let resolvedIds = $state<Record<string, string>>({});
-  let busy = $state<'' | 'list' | 'search' | 'add' | 'details' | 'refresh' | 'monitor' | 'wanted'>('');
+  let busy = $state<'' | 'list' | 'search' | 'add' | 'details' | 'refresh' | 'monitor' | 'wanted' | 'series-type'>('');
   let catalogError = $state('');
   let actionError = $state('');
   let notice = $state('');
@@ -44,6 +44,9 @@
   let wantedLoaded = $state(false);
   let wantedError = $state('');
   let selectedEpisode = $state<{ id: string; label: string }>();
+  type SeriesTypeChoice = Schema['SetTVSeriesType']['seriesType'];
+  let seriesTypeChoice = $state<SeriesTypeChoice>('standard');
+  const daily = $derived(details?.seriesType.selected === 'daily');
   let queuedDownload = $state('');
   // Staged requests stay hidden unless the server advertises them (see $lib/requests).
   const requestBook = new RequestBook(base, () => principal?.user.id, () => unauthenticated());
@@ -70,11 +73,28 @@
     return '';
   }
 
+  const seriesTypeLabels: Record<Schema['TVSeriesTypeState']['selected'], string> = {
+    standard: 'Standard', daily: 'Daily', anime: 'Anime'
+  };
+  const suggestionOrigins: Record<NonNullable<Schema['TVSeriesTypeState']['suggestionOrigin']>, string> = {
+    daily_heuristic: 'TheTVDB seasons are numbered by year and one has more than 100 episodes'
+  };
+
+  function searchable(season: number, episode: Episode) {
+    return season > 0 && episode.number > 0 && (!daily || Boolean(episode.airDate));
+  }
+
   function selectEpisode(series: Series, season: number, episode: Episode) {
     selectedEpisode = {
       id: episode.id,
-      label: `${series.title} · ${episodeCode(season, episode.number)} · ${episode.title}`
+      label: `${series.title} · ${episodeLabel(daily, season, episode)} · ${episode.title}`
     };
+  }
+
+  function showDetails(next: Schema['TVSeriesDetails']) {
+    details = next;
+    const selected = next.seriesType.selected;
+    seriesTypeChoice = selected === 'daily' ? 'daily' : 'standard';
   }
 
   function failure(cause: unknown) {
@@ -196,9 +216,9 @@
     await tick();
     detailHeading?.focus();
     try {
-      details = await read(api.GET('/api/v1/tv/series/{seriesId}', {
+      showDetails(await read(api.GET('/api/v1/tv/series/{seriesId}', {
         params: { path: { seriesId: item.id } }, signal: requests.signal
-      }));
+      })));
     } catch (cause) {
       detailError = failure(cause);
     } finally {
@@ -212,14 +232,36 @@
     detailError = '';
     detailNotice = '';
     try {
-      details = await read(api.POST('/api/v1/tv/series/{seriesId}/refresh', {
+      showDetails(await read(api.POST('/api/v1/tv/series/{seriesId}/refresh', {
         params: { path: { seriesId: opened.id } }, signal: requests.signal
-      }));
-      const item = details.series;
+      })));
+      const item = details!.series;
       opened = item;
       selectedEpisode = undefined;
       series = series.map((prior) => prior.id === item.id ? item : prior);
       detailNotice = 'Series metadata refreshed.';
+    } catch (cause) {
+      detailError = failure(cause);
+      return;
+    } finally {
+      busy = '';
+    }
+    await loadWanted();
+  }
+
+  async function saveSeriesType(event: SubmitEvent) {
+    event.preventDefault();
+    if (!details || busy || !canUpdate || seriesTypeChoice === details.seriesType.selected) return;
+    busy = 'series-type';
+    detailError = '';
+    detailNotice = '';
+    try {
+      showDetails(await read(api.PUT('/api/v1/tv/series/{seriesId}/series-type', {
+        params: { path: { seriesId: details.series.id } },
+        body: { seriesType: seriesTypeChoice }, signal: requests.signal
+      })));
+      selectedEpisode = undefined;
+      detailNotice = `${seriesTypeLabels[details!.seriesType.selected]} numbering selected. Files already in the library keep their names.`;
     } catch (cause) {
       detailError = failure(cause);
       return;
@@ -386,9 +428,36 @@
       {#if busy === 'details'}<p class="empty" role="status">Loading seasons and episodes…</p>{/if}
       {#if busy === 'refresh'}<p class="empty" role="status">Refreshing series metadata…</p>{/if}
       {#if busy === 'monitor'}<p class="empty" role="status">Updating episode monitoring…</p>{/if}
+      {#if busy === 'series-type'}<p class="empty" role="status">Saving series type…</p>{/if}
       {#if detailError}<p class="empty" role="alert">{detailError}</p>{/if}
       {#if detailNotice}<p class="empty" role="status">{detailNotice}</p>{/if}
       {#if details}
+        {@const seriesType = details.seriesType}
+        <section class="series-type" aria-labelledby="tv-series-type-title">
+          <h3 id="tv-series-type-title">Series type</h3>
+          <p class="detail">
+            In use: <strong>{seriesTypeLabels[seriesType.selected]}</strong>.
+            {#if seriesType.selected === 'daily'}Episodes are searched, matched and named by their local air date.
+            {:else if seriesType.selected === 'standard'}Episodes are searched, matched and named by season and episode number.{/if}
+          </p>
+          <p class="detail">
+            Suggested: <strong>{seriesTypeLabels[seriesType.suggested]}</strong>{seriesType.suggestionOrigin
+              ? ` (${suggestionOrigins[seriesType.suggestionOrigin]})` : ''}.
+            {#if seriesType.suggested !== seriesType.selected}A suggestion is only applied when you choose it.{/if}
+          </p>
+          {#if canUpdate}
+            <form class="lookup" aria-label="Choose series type" onsubmit={saveSeriesType}>
+              <fieldset>
+                <legend>Numbering</legend>
+                <label><input type="radio" name="tv-series-type" value="standard" bind:group={seriesTypeChoice} /> Standard</label>
+                <label><input type="radio" name="tv-series-type" value="daily" bind:group={seriesTypeChoice} /> Daily</label>
+              </fieldset>
+              <div class="field-row">
+                <button class="button secondary" disabled={busy !== '' || seriesTypeChoice === seriesType.selected}>Save series type</button>
+              </div>
+            </form>
+          {/if}
+        </section>
         {#if canUpdate && !details.monitoringConfigured}
           <p class="empty">Set <code>BONNYREAD_TV_LIBRARY_DIR</code> to a dedicated writable folder to monitor episodes.</p>
         {/if}
@@ -408,13 +477,14 @@
                       <p class="detail">
                         Episode {episode.number}
                         {#if episode.airDate} · <time datetime={episode.airDate}>{episode.airDate}</time>{/if}
+                        {#if daily && !episode.airDate} · No air date{/if}
                       </p>
                       {#if coverage(episode)}<p class="detail">{coverage(episode)}</p>{/if}
                     </div>
                     <div class="episode-actions">
-                      {#if canSearch && details.monitoringConfigured && episode.wanted && season.number > 0 && episode.number > 0}
+                      {#if canSearch && details.monitoringConfigured && episode.wanted && searchable(season.number, episode)}
                         <button type="button" class="button secondary" disabled={busy !== '' || selectedEpisode?.id === episode.id}
-                          aria-label={`Search releases for ${episodeCode(season.number, episode.number)} ${episode.title}`}
+                          aria-label={`Search releases for ${episodeLabel(daily, season.number, episode)} ${episode.title}`}
                           onclick={() => details && selectEpisode(details.series, season.number, episode)}>Search releases</button>
                       {/if}
                       {#if canUpdate && (details.monitoringConfigured || episode.monitored)}
@@ -491,4 +561,9 @@
   .lower-panel { margin-top: 20px; }
   .episode-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .season-title { padding: 12px 18px; border-top: 1px solid var(--line); font-size: .94rem; }
+  .series-type { padding: 12px 18px; border-top: 1px solid var(--line); }
+  .series-type h3 { font-size: .94rem; margin: 0 0 6px; }
+  .series-type form { padding: 8px 0 0; }
+  fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  legend { font-weight: 600; margin-bottom: 6px; width: 100%; }
 </style>

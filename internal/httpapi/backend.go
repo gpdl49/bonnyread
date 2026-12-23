@@ -35,6 +35,7 @@ type Call struct {
 	SeriesID       string
 	EpisodeID      string
 	Monitored      bool
+	SeriesType     string
 	ItemID         string
 	SearchID       string
 	ResultID       string

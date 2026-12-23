@@ -579,6 +579,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/series/{seriesId}/series-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose standard or daily numbering for a TV series
+         * @description Stores the user's series type choice on the library title, creating the title if the series has none. The catalog suggestion is never applied without this choice, and metadata refresh never changes it. Existing library files keep their names; only later imports use the chosen type. A daily series is searched, matched and imported by each episode's local air date.
+         */
+        put: operations["setTVSeriesType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tv/series/{seriesId}/episodes/{episodeId}/monitoring": {
         parameters: {
             query?: never;
@@ -2607,6 +2629,28 @@ export interface components {
             series: components["schemas"]["TVSeries"];
             seasons: components["schemas"]["TVSeason"][];
             monitoringConfigured: boolean;
+            seriesType: components["schemas"]["TVSeriesTypeState"];
+        };
+        TVSeriesTypeState: {
+            /**
+             * @description The series type used for search, matching and naming. It is standard until the user chooses another; a suggestion alone never changes it.
+             * @enum {string}
+             */
+            selected: "standard" | "daily" | "anime";
+            /**
+             * @description The series type the catalog metadata suggests.
+             * @enum {string}
+             */
+            suggested: "standard" | "daily" | "anime";
+            /**
+             * @description Where a seeded suggestion came from. daily_heuristic means every regular TVDB season is numbered by year and one has more than 100 episodes. Omitted for the standard fallback.
+             * @enum {string}
+             */
+            suggestionOrigin?: "daily_heuristic";
+        };
+        SetTVSeriesType: {
+            /** @enum {string} */
+            seriesType: "standard" | "daily";
         };
         TVSeason: {
             id: components["schemas"]["TVCatalogID"];
@@ -4978,6 +5022,33 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The catalog series after refreshing metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSeriesDetails"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setTVSeriesType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTVSeriesType"];
+            };
+        };
+        responses: {
+            /** @description The catalog series with its chosen series type. */
             200: {
                 headers: {
                     [name: string]: unknown;

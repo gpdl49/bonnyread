@@ -1,11 +1,18 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { harborSignal } from './tv-catalog-fixtures';
+import { harborSignal, morningLedger } from './tv-catalog-fixtures';
 
 export const tvReleaseTitles = {
   exact: 'Harbor.Signal.S01E01.1080p.WEB-DL.H264-Synthetic',
   other: 'Harbor.Signal.S01E02.1080p.WEB-DL.H264-Synthetic',
   pack: 'Harbor.Signal.S01.1080p.WEB-DL.H264-Synthetic'
+};
+
+// Daily releases carry the local air date. Only the first names the episode.
+export const tvDailyReleaseTitles = {
+  'daily-exact': 'Morning.Ledger.2025.01.01.1080p.WEB-DL.H264-Synthetic',
+  'daily-next': 'Morning.Ledger.2025.01.02.1080p.WEB-DL.H264-Synthetic',
+  'daily-numbered': 'Morning.Ledger.S2025E01.1080p.WEB-DL.H264-Synthetic'
 };
 
 export const tvNZB = '<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file><segments><segment>synthetic-harbor-signal-episode</segment></segments></file></nzb>';
@@ -24,15 +31,18 @@ export async function fakeTVIndexer() {
     if (params.get('t') === 'get') {
       const id = params.get('id') ?? '';
       nzbRequests.push(id);
-      if (id !== 'exact') return response.writeHead(404).end();
+      if (id !== 'exact' && id !== 'daily-exact') return response.writeHead(404).end();
       return response.end(tvNZB);
     }
     if (params.get('t') !== 'tvsearch') return response.writeHead(400).end();
     const target = ['tvdbid', 'season', 'ep', 'cat'].map((name) => params.get(name) ?? '');
     searches.push(target);
-    if (target.join(':') !== `${harborSignal.id}:1:1:5000`) return response.writeHead(400).end();
+    // A daily episode is searched by year and month/day (the Newznab daily convention).
+    const releases = target.join(':') === `${harborSignal.id}:1:1:5000` ? tvReleaseTitles
+      : target.join(':') === `${morningLedger.id}:2025:01/01:5000` ? tvDailyReleaseTitles : undefined;
+    if (!releases) return response.writeHead(400).end();
     // A known size makes acceptance depend on the episode runtime from TheTVDB.
-    const items = Object.entries(tvReleaseTitles).map(([id, title]) =>
+    const items = Object.entries(releases).map(([id, title]) =>
       `<item><guid>${id}</guid><title>${title}</title><enclosure url="/api?t=get&amp;id=${id}&amp;apikey=${key}" length="1024"/><attr name="category" value="5000"/></item>`);
     response.end(`<rss><channel>${items.join('')}</channel></rss>`);
   });

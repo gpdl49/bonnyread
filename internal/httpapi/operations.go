@@ -59,6 +59,10 @@ func (s *server) RefreshTVSeries(ctx context.Context, req gen.RefreshTVSeriesReq
 	return s.execute(ctx, Call{SeriesID: req.SeriesId}, http.StatusOK, false, false)
 }
 
+func (s *server) SetTVSeriesType(ctx context.Context, req gen.SetTVSeriesTypeRequestObject) (gen.SetTVSeriesTypeResponseObject, error) {
+	return s.execute(ctx, Call{SeriesID: req.SeriesId, SeriesType: string(req.Body.SeriesType)}, http.StatusOK, false, false)
+}
+
 func (s *server) SetTVEpisodeMonitoring(ctx context.Context, req gen.SetTVEpisodeMonitoringRequestObject) (gen.SetTVEpisodeMonitoringResponseObject, error) {
 	return s.execute(ctx, Call{SeriesID: req.SeriesId, EpisodeID: req.EpisodeId, Monitored: req.Body.Monitored}, http.StatusOK, false, false)
 }
@@ -176,6 +180,7 @@ func (r replyResponse) VisitGetTVSeriesDetailsResponse(w http.ResponseWriter) er
 	return r.write(w)
 }
 func (r replyResponse) VisitRefreshTVSeriesResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r replyResponse) VisitSetTVSeriesTypeResponse(w http.ResponseWriter) error { return r.write(w) }
 func (r replyResponse) VisitSetTVEpisodeMonitoringResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }

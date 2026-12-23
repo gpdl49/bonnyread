@@ -161,10 +161,14 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	}
 	// The catalog suggests daily, as the heuristic does for a year-numbered
 	// series with more than 100 episodes. The suggestion alone is not applied.
-	must(catalog.SeriesInfo.UpdateOneID(series.ID).SetSuggestedSeriesType(seriesinfo.SuggestedSeriesTypeDaily).Exec(ctx))
+	must(catalog.SeriesInfo.UpdateOneID(series.ID).SetSuggestedSeriesType(seriesinfo.SuggestedSeriesTypeDaily).
+		SetSuggestedSeriesTypeOrigin(seriesinfo.SuggestedSeriesTypeOriginDailyHeuristic).Exec(ctx))
 
 	seriesPath := "/api/v1/tv/series/" + strconv.FormatInt(series.ID, 10)
-	episodes := decode[gen.TVSeriesDetails](t, f.call(http.MethodGet, seriesPath, "", f.owner)).Seasons[0].Episodes
+	typePath := seriesPath + "/series-type"
+	details := decode[gen.TVSeriesDetails](t, f.call(http.MethodGet, seriesPath, "", f.owner))
+	checkTVSeriesTypeState(t, details.SeriesType, gen.TVSeriesTypeStateSelectedStandard)
+	episodes := details.Seasons[0].Episodes
 	if len(episodes) != 4 {
 		t.Fatalf("got %d episodes", len(episodes))
 	}
@@ -180,13 +184,26 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	for _, episode := range episodes {
 		f.expect(f.call(http.MethodPut, seriesPath+"/episodes/"+episode.Id+"/monitoring", `{"monitored":true}`, f.owner), http.StatusOK, "")
 	}
-	// Monitoring created a standard Title. No public API confirms a series
-	// type yet, so the fixture records the user's daily choice directly.
+	// Monitoring created a standard Title; only the user's choice makes it
+	// daily. The choice needs library:update on TV.
 	libraryTitle := catalog.Title.Query().Where(title.EntityIDEQ(series.ID)).OnlyX(ctx)
 	if libraryTitle.SeriesType == nil || *libraryTitle.SeriesType != title.SeriesTypeStandard {
 		t.Fatalf("monitoring applied the suggested series type: %v", libraryTitle.SeriesType)
 	}
-	must(catalog.Title.UpdateOneID(libraryTitle.ID).SetSeriesType(title.SeriesTypeDaily).Exec(ctx))
+	_, tvViewer := f.scopedUser("tv-viewer", `{"role":"viewer","kinds":["tv"]}`)
+	f.expect(f.call(http.MethodPut, typePath, `{"seriesType":"daily"}`, tvViewer), http.StatusForbidden, "forbidden")
+	_, movieAdmin := f.scopedUser("movie-admin", `{"role":"admin","kinds":["movie"]}`)
+	f.expect(f.call(http.MethodPut, typePath, `{"seriesType":"daily"}`, movieAdmin), http.StatusNotFound, "not_found")
+	f.expect(f.call(http.MethodPut, typePath, `{"seriesType":"anime"}`, f.owner), http.StatusBadRequest, "validation_failed")
+	f.expect(f.call(http.MethodPut, "/api/v1/tv/series/999999/series-type", `{"seriesType":"daily"}`, f.owner), http.StatusNotFound, "not_found")
+	if got := catalog.Title.GetX(ctx, libraryTitle.ID).SeriesType; *got != title.SeriesTypeStandard {
+		t.Fatalf("a refused choice stored %s", *got)
+	}
+	chosen := f.call(http.MethodPut, typePath, `{"seriesType":"daily"}`, f.owner)
+	f.expect(chosen, http.StatusOK, "")
+	checkTVSeriesTypeState(t, decode[gen.TVSeriesDetails](t, chosen).SeriesType, gen.TVSeriesTypeStateSelectedDaily)
+	checkTVSeriesTypeState(t, decode[gen.TVSeriesDetails](t, f.call(http.MethodGet, seriesPath, "", f.owner)).SeriesType,
+		gen.TVSeriesTypeStateSelectedDaily)
 	f.expect(f.call(http.MethodPost, "/api/v1/indexers", fmt.Sprintf(`{"name":"Synthetic TV","driver":"newznab","baseUrl":%q,"apiKey":%q}`,
 		indexerURL, syntheticIndexerKey), f.owner), http.StatusCreated, "")
 	if err := h.core.Start(context.Background()); err != nil {
@@ -254,8 +271,33 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	if err != nil || !bytes.Equal(content, services.payload) {
 		t.Fatalf("library file differs from the payload: %d bytes, %v", len(content), err)
 	}
-	link := catalog.CatalogFileLink.Query().WithItemSlot().OnlyX(ctx)
+	link := catalog.CatalogFileLink.Query().WithItemSlot().WithFile().OnlyX(ctx)
 	if link.Edges.ItemSlot.ItemID != first || link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete {
 		t.Errorf("the file covers item %d with %s", link.Edges.ItemSlot.ItemID, link.Edges.ItemSlot.Coverage)
+	}
+
+	// Choosing standard again changes later imports only: the published
+	// daily file keeps its name and its catalog record.
+	back := f.call(http.MethodPut, typePath, `{"seriesType":"standard"}`, f.owner)
+	f.expect(back, http.StatusOK, "")
+	checkTVSeriesTypeState(t, decode[gen.TVSeriesDetails](t, back).SeriesType, gen.TVSeriesTypeStateSelectedStandard)
+	if content, err := os.ReadFile(filepath.Join(library, filepath.FromSlash(want))); err != nil || !bytes.Equal(content, services.payload) {
+		t.Fatalf("the daily file changed after choosing standard: %d bytes, %v", len(content), err)
+	}
+	if after := catalog.CatalogFileLink.Query().WithFile().OnlyX(ctx); after.Edges.File.Path != link.Edges.File.Path {
+		t.Fatalf("the catalog file moved from %q to %q", link.Edges.File.Path, after.Edges.File.Path)
+	}
+	if path := catalog.TVDownload.GetX(ctx, id).LibraryPath; path == nil || *path != want {
+		t.Fatalf("the download's library path changed to %q", valueOf(path))
+	}
+}
+
+// checkTVSeriesTypeState checks the series type in use beside the fixture's
+// daily heuristic suggestion, which is reported whatever the user chose.
+func checkTVSeriesTypeState(t *testing.T, state gen.TVSeriesTypeState, selected gen.TVSeriesTypeStateSelected) {
+	t.Helper()
+	if state.Selected != selected || state.Suggested != gen.TVSeriesTypeStateSuggestedDaily ||
+		state.SuggestionOrigin == nil || *state.SuggestionOrigin != gen.TVSeriesTypeStateSuggestionOriginDailyHeuristic {
+		t.Fatalf("series type %+v (origin %v), want %s with the daily heuristic suggestion", state, state.SuggestionOrigin, selected)
 	}
 }
