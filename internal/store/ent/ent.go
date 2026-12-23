@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
@@ -153,6 +154,7 @@ func checkColumn(t, c string) error {
 			alttitle.Table:                 alttitle.ValidColumn,
 			auditevent.Table:               auditevent.ValidColumn,
 			blocklist.Table:                blocklist.ValidColumn,
+			catalogextrafile.Table:         catalogextrafile.ValidColumn,
 			catalogfile.Table:              catalogfile.ValidColumn,
 			catalogfilelink.Table:          catalogfilelink.ValidColumn,
 			credential.Table:               credential.ValidColumn,

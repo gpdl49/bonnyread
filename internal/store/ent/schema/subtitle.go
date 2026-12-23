@@ -10,7 +10,7 @@ import (
 )
 
 // Subtitle is owned by the shared catalog file. A sidecar path belongs to
-// its extra file; legacy movie extras do not identify canonical catalog files.
+// its catalog extra file.
 type Subtitle struct{ ent.Schema }
 
 func (Subtitle) Fields() []ent.Field {
@@ -40,6 +40,7 @@ func (Subtitle) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.To("media_file", CatalogFile.Type).Field("media_file_id").Unique().Required().Immutable().
 			Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("extra_file", CatalogExtraFile.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

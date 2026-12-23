@@ -52,14 +52,16 @@ const (
 
 // Input is everything a reconciliation reads.
 type Input struct {
-	Mode    Mode
-	Scope   string // ModeTargeted only
-	Known   []Known
-	Extras  []KnownExtra
-	Movies  []Movie
-	Listing Listing
-	NowMs   int64
-	Grace   time.Duration
+	Mode   Mode
+	Scope  string // ModeTargeted only
+	Known  []Known
+	Extras []KnownExtra
+	// ReservedVideoPaths belong to canonical files outside the legacy catalog.
+	ReservedVideoPaths map[string]bool
+	Movies             []Movie
+	Listing            Listing
+	NowMs              int64
+	Grace              time.Duration
 }
 
 // Update records a present file's current size, mtime and key. Quiet
@@ -217,7 +219,7 @@ func Reconcile(in Input) Result {
 	claimed := map[string]bool{}
 	if in.Mode != ModeLight {
 		for _, entry := range in.Listing.Entries {
-			if entry.Class != ClassVideo || entry.Key == "" || byPath[entry.Path] != nil {
+			if entry.Class != ClassVideo || entry.Key == "" || byPath[entry.Path] != nil || in.ReservedVideoPaths[entry.Path] {
 				continue
 			}
 			known := gone[entry.Key]
@@ -322,7 +324,7 @@ func reconcileNew(in *Input, out *Result, listed map[string]Entry, byPath map[st
 	entries := slices.Clone(in.Listing.Entries)
 	slices.SortFunc(entries, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
 	for _, entry := range entries {
-		if entry.Class != ClassVideo || byPath[entry.Path] != nil || claimed[entry.Path] {
+		if entry.Class != ClassVideo || byPath[entry.Path] != nil || claimed[entry.Path] || in.ReservedVideoPaths[entry.Path] {
 			continue
 		}
 		folder := path.Dir(entry.Path)
@@ -362,7 +364,7 @@ func reconcileNew(in *Input, out *Result, listed map[string]Entry, byPath map[st
 func reconcileExtras(in *Input, out *Result, listed map[string]Entry) {
 	owners := map[string]int{} // media path after moves and links → known ID (0 for links)
 	for _, known := range in.Known {
-		if _, ok := listed[known.Path]; ok && inScope(in.Mode, in.Scope, known.Path) {
+		if _, ok := listed[known.Path]; ok && !in.ReservedVideoPaths[known.Path] && inScope(in.Mode, in.Scope, known.Path) {
 			owners[known.Path] = known.ID
 		}
 	}
@@ -374,37 +376,11 @@ func reconcileExtras(in *Input, out *Result, listed map[string]Entry) {
 	for _, link := range out.Links {
 		owners[link.Path] = 0
 	}
-	// Videos (catalogued or not) per folder decide sidecar ownership.
-	videos := map[string][]string{}
-	for _, entry := range in.Listing.Entries {
-		if entry.Class == ClassVideo {
-			folder := path.Dir(entry.Path)
-			videos[folder] = append(videos[folder], path.Base(entry.Path))
+	want := map[string]ExtraAdd{}
+	for _, extra := range MatchExtras(in.Listing.Entries) {
+		if _, ok := owners[extra.OwnerPath]; ok {
+			want[extra.OwnerPath+"\x00"+extra.Path] = extra
 		}
-	}
-	want := map[string]ExtraAdd{} // owner path + "\x00" + extra path
-	for _, entry := range in.Listing.Entries {
-		kind := extraKind(entry.Class)
-		if kind == "" {
-			continue
-		}
-		folder := path.Dir(entry.Path)
-		if parent := path.Dir(folder); kind == ExtraSubtitle && subtitleDirectory(path.Base(folder)) && len(videos[folder]) == 0 {
-			folder = parent
-		}
-		owner := extraOwner(path.Base(entry.Path), kind, videos[folder])
-		if owner == "" {
-			continue
-		}
-		ownerPath := path.Join(folder, owner)
-		if _, ok := owners[ownerPath]; !ok {
-			continue
-		}
-		extra := ExtraAdd{OwnerPath: ownerPath, Path: entry.Path, Kind: kind, Managed: kind == ExtraSubtitle}
-		if kind == ExtraSubtitle {
-			extra.Language, extra.Forced, extra.HearingImpaired = subtitleTags(strings.TrimSuffix(owner, path.Ext(owner)), path.Base(entry.Path))
-		}
-		want[ownerPath+"\x00"+entry.Path] = extra
 	}
 	knownPath := map[int]string{}
 	for _, known := range in.Known {
@@ -436,6 +412,41 @@ func reconcileExtras(in *Input, out *Result, listed map[string]Entry) {
 	for _, key := range keys {
 		out.ExtrasAdd = append(out.ExtrasAdd, want[key])
 	}
+}
+
+// MatchExtras associates sidecars using all videos in the listing, including
+// those without a catalog owner. Callers decide which matched owners they track.
+func MatchExtras(entries []Entry) []ExtraAdd {
+	// Videos (catalogued or not) per folder decide sidecar ownership.
+	videos := map[string][]string{}
+	for _, entry := range entries {
+		if entry.Class == ClassVideo {
+			folder := path.Dir(entry.Path)
+			videos[folder] = append(videos[folder], path.Base(entry.Path))
+		}
+	}
+	var extras []ExtraAdd
+	for _, entry := range entries {
+		kind := extraKind(entry.Class)
+		if kind == "" {
+			continue
+		}
+		folder := path.Dir(entry.Path)
+		if parent := path.Dir(folder); kind == ExtraSubtitle && subtitleDirectory(path.Base(folder)) && len(videos[folder]) == 0 {
+			folder = parent
+		}
+		owner := extraOwner(path.Base(entry.Path), kind, videos[folder])
+		if owner == "" {
+			continue
+		}
+		ownerPath := path.Join(folder, owner)
+		extra := ExtraAdd{OwnerPath: ownerPath, Path: entry.Path, Kind: kind, Managed: kind == ExtraSubtitle}
+		if kind == ExtraSubtitle {
+			extra.Language, extra.Forced, extra.HearingImpaired = subtitleTags(strings.TrimSuffix(owner, path.Ext(owner)), path.Base(entry.Path))
+		}
+		extras = append(extras, extra)
+	}
+	return extras
 }
 
 // sameFile reports whether entry is plausibly known's file under another

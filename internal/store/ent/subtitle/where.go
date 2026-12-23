@@ -821,6 +821,29 @@ func HasMediaFileWith(preds ...predicate.CatalogFile) predicate.Subtitle {
 	})
 }
 
+// HasExtraFile applies the HasEdge predicate on the "extra_file" edge.
+func HasExtraFile() predicate.Subtitle {
+	return predicate.Subtitle(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, ExtraFileTable, ExtraFileColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasExtraFileWith applies the HasEdge predicate on the "extra_file" edge with a given conditions (other predicates).
+func HasExtraFileWith(preds ...predicate.CatalogExtraFile) predicate.Subtitle {
+	return predicate.Subtitle(func(s *sql.Selector) {
+		step := newExtraFileStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Subtitle) predicate.Subtitle {
 	return predicate.Subtitle(sql.AndPredicates(predicates...))

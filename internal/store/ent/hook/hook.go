@@ -57,6 +57,18 @@ func (f BlocklistFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BlocklistMutation", m)
 }
 
+// The CatalogExtraFileFunc type is an adapter to allow the use of ordinary
+// function as CatalogExtraFile mutator.
+type CatalogExtraFileFunc func(context.Context, *ent.CatalogExtraFileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CatalogExtraFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CatalogExtraFileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CatalogExtraFileMutation", m)
+}
+
 // The CatalogFileFunc type is an adapter to allow the use of ordinary
 // function as CatalogFile mutator.
 type CatalogFileFunc func(context.Context, *ent.CatalogFileMutation) (ent.Value, error)

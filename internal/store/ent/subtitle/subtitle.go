@@ -50,6 +50,8 @@ const (
 	FieldMods = "mods"
 	// EdgeMediaFile holds the string denoting the media_file edge name in mutations.
 	EdgeMediaFile = "media_file"
+	// EdgeExtraFile holds the string denoting the extra_file edge name in mutations.
+	EdgeExtraFile = "extra_file"
 	// Table holds the table name of the subtitle in the database.
 	Table = "subtitles"
 	// MediaFileTable is the table that holds the media_file relation/edge.
@@ -59,6 +61,13 @@ const (
 	MediaFileInverseTable = "catalog_files"
 	// MediaFileColumn is the table column denoting the media_file relation/edge.
 	MediaFileColumn = "media_file_id"
+	// ExtraFileTable is the table that holds the extra_file relation/edge.
+	ExtraFileTable = "catalog_extra_files"
+	// ExtraFileInverseTable is the table name for the CatalogExtraFile entity.
+	// It exists in this package in order to avoid circular dependency with the "catalogextrafile" package.
+	ExtraFileInverseTable = "catalog_extra_files"
+	// ExtraFileColumn is the table column denoting the extra_file relation/edge.
+	ExtraFileColumn = "subtitle_id"
 )
 
 // Columns holds all SQL columns for subtitle fields.
@@ -215,10 +224,24 @@ func ByMediaFileField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newMediaFileStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByExtraFileField orders the results by extra_file field.
+func ByExtraFileField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newExtraFileStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newMediaFileStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(MediaFileInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, false, MediaFileTable, MediaFileColumn),
+	)
+}
+func newExtraFileStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ExtraFileInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, ExtraFileTable, ExtraFileColumn),
 	)
 }

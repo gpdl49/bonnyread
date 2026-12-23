@@ -90,6 +90,26 @@ func (_u *CatalogFileUpdate) ClearSha256() *CatalogFileUpdate {
 	return _u
 }
 
+// SetSubtitleProbeKey sets the "subtitle_probe_key" field.
+func (_u *CatalogFileUpdate) SetSubtitleProbeKey(v string) *CatalogFileUpdate {
+	_u.mutation.SetSubtitleProbeKey(v)
+	return _u
+}
+
+// SetNillableSubtitleProbeKey sets the "subtitle_probe_key" field if the given value is not nil.
+func (_u *CatalogFileUpdate) SetNillableSubtitleProbeKey(v *string) *CatalogFileUpdate {
+	if v != nil {
+		_u.SetSubtitleProbeKey(*v)
+	}
+	return _u
+}
+
+// ClearSubtitleProbeKey clears the value of the "subtitle_probe_key" field.
+func (_u *CatalogFileUpdate) ClearSubtitleProbeKey() *CatalogFileUpdate {
+	_u.mutation.ClearSubtitleProbeKey()
+	return _u
+}
+
 // SetState sets the "state" field.
 func (_u *CatalogFileUpdate) SetState(v catalogfile.State) *CatalogFileUpdate {
 	_u.mutation.SetState(v)
@@ -259,6 +279,12 @@ func (_u *CatalogFileUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if _u.mutation.Sha256Cleared() {
 		_spec.ClearField(catalogfile.FieldSha256, field.TypeString)
 	}
+	if value, ok := _u.mutation.SubtitleProbeKey(); ok {
+		_spec.SetField(catalogfile.FieldSubtitleProbeKey, field.TypeString, value)
+	}
+	if _u.mutation.SubtitleProbeKeyCleared() {
+		_spec.ClearField(catalogfile.FieldSubtitleProbeKey, field.TypeString)
+	}
 	if value, ok := _u.mutation.State(); ok {
 		_spec.SetField(catalogfile.FieldState, field.TypeEnum, value)
 	}
@@ -391,6 +417,26 @@ func (_u *CatalogFileUpdateOne) SetNillableSha256(v *string) *CatalogFileUpdateO
 // ClearSha256 clears the value of the "sha256" field.
 func (_u *CatalogFileUpdateOne) ClearSha256() *CatalogFileUpdateOne {
 	_u.mutation.ClearSha256()
+	return _u
+}
+
+// SetSubtitleProbeKey sets the "subtitle_probe_key" field.
+func (_u *CatalogFileUpdateOne) SetSubtitleProbeKey(v string) *CatalogFileUpdateOne {
+	_u.mutation.SetSubtitleProbeKey(v)
+	return _u
+}
+
+// SetNillableSubtitleProbeKey sets the "subtitle_probe_key" field if the given value is not nil.
+func (_u *CatalogFileUpdateOne) SetNillableSubtitleProbeKey(v *string) *CatalogFileUpdateOne {
+	if v != nil {
+		_u.SetSubtitleProbeKey(*v)
+	}
+	return _u
+}
+
+// ClearSubtitleProbeKey clears the value of the "subtitle_probe_key" field.
+func (_u *CatalogFileUpdateOne) ClearSubtitleProbeKey() *CatalogFileUpdateOne {
+	_u.mutation.ClearSubtitleProbeKey()
 	return _u
 }
 
@@ -592,6 +638,12 @@ func (_u *CatalogFileUpdateOne) sqlSave(ctx context.Context) (_node *CatalogFile
 	}
 	if _u.mutation.Sha256Cleared() {
 		_spec.ClearField(catalogfile.FieldSha256, field.TypeString)
+	}
+	if value, ok := _u.mutation.SubtitleProbeKey(); ok {
+		_spec.SetField(catalogfile.FieldSubtitleProbeKey, field.TypeString, value)
+	}
+	if _u.mutation.SubtitleProbeKeyCleared() {
+		_spec.ClearField(catalogfile.FieldSubtitleProbeKey, field.TypeString)
 	}
 	if value, ok := _u.mutation.State(); ok {
 		_spec.SetField(catalogfile.FieldState, field.TypeEnum, value)

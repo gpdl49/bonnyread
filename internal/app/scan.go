@@ -31,6 +31,7 @@ import (
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 )
 
@@ -122,7 +123,7 @@ func (app *App) scheduleScans() {
 		}, nil))
 }
 
-// startScans starts the watcher followers for the movie roots.
+// startScans starts the watcher followers for video roots.
 func (app *App) startScans(ctx context.Context) {
 	service := app.scans
 	if service == nil {
@@ -164,7 +165,7 @@ func (app *App) stopScans() {
 	}
 }
 
-// syncWatchers follows the watcher lease of every movie root that allows
+// syncWatchers follows the watcher lease of every video root that allows
 // watching. Each PostgreSQL watcher refreshes independently.
 func (app *App) syncWatchers(ctx context.Context) error {
 	service := app.scans
@@ -178,7 +179,7 @@ func (app *App) syncWatchers(ctx context.Context) error {
 		return nil
 	}
 	app.rootMu.RLock()
-	roots, err := movieRoots(app.store.Catalog).All(ctx)
+	roots, err := scanRoots(app.store.Catalog).All(ctx)
 	app.rootMu.RUnlock()
 	if err != nil {
 		return err
@@ -222,6 +223,7 @@ func (app *App) watcherSchedule(ctx context.Context, root libraryscan.WatchRoot,
 			return err
 		}
 		for _, folder := range folders {
+			folder = libraryscan.SidecarScanScope(folder)
 			args := scanArgs{RootID: root.ID, Mode: string(libraryscan.ModeTargeted), Scope: folder, Trigger: scanTriggerWatcher}
 			if folder == "." {
 				args.Mode, args.Scope = string(libraryscan.ModeFull), ""
@@ -258,7 +260,7 @@ func (app *App) queueDueScans(ctx context.Context) error {
 		}
 	}
 	app.rootMu.RLock()
-	roots, err := movieRoots(app.store.Catalog).IDs(ctx)
+	roots, err := scanRoots(app.store.Catalog).IDs(ctx)
 	app.rootMu.RUnlock()
 	if err != nil {
 		return err
@@ -330,6 +332,10 @@ func (app *App) enqueueScan(ctx context.Context, tx *store.Tx, args scanArgs) (*
 	}
 }
 
+func scanRoots(catalog *ent.Client) *ent.RootFolderQuery {
+	return catalog.RootFolder.Query().Where(rootfolder.MediaKindIn(rootfolder.MediaKindMovie, rootfolder.MediaKindTv))
+}
+
 // scanOutcome is what one scan of one root found and applied.
 type scanOutcome struct {
 	status scanrow.Status
@@ -338,6 +344,8 @@ type scanOutcome struct {
 	// qualities are the re-derived quality ids of changed files, by
 	// MediaFile ID (IMP-079 item 2).
 	qualities map[int]string
+	// subtitles are keyed by canonical CatalogFile ID.
+	subtitles map[int64]catalogSubtitleObservation
 }
 
 // runScan scans one root and applies the result to the catalog in one
@@ -345,7 +353,7 @@ type scanOutcome struct {
 func (app *App) runScan(ctx context.Context, args scanArgs) error {
 	app.rootMu.RLock()
 	defer app.rootMu.RUnlock()
-	root, err := getMovieRoot(ctx, app.store.Catalog, args.RootID)
+	root, err := scanRoots(app.store.Catalog).Where(rootfolder.IDEQ(args.RootID)).Only(ctx)
 	if err != nil {
 		return river.JobCancel(err)
 	}
@@ -368,6 +376,10 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 	}
 	defer dir.Close()
 	input, err := app.scanInput(ctx, root, dir, args)
+	var files []*ent.CatalogFile
+	if err == nil {
+		files, err = app.catalogScanFiles(ctx, root, dir, &input)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return err
@@ -376,8 +388,13 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 		_ = app.finishScan(ctx, root, args, outcome, nil, nil)
 		return err
 	}
-	outcome.result = libraryscan.Reconcile(input)
-	outcome.qualities = app.examineChanged(ctx, root, outcome.result)
+	outcome.subtitles = app.observeScannedSubtitles(ctx, root, input.Listing, files)
+	if root.MediaKind == rootfolder.MediaKindMovie {
+		outcome.result = libraryscan.Reconcile(input)
+		outcome.qualities = app.examineChanged(ctx, root, outcome.result)
+	} else {
+		outcome.result.Counts.Scanned = len(input.Listing.Entries)
+	}
 	if outcome.result.RootEmpty {
 		outcome.status = scanrow.StatusRootEmpty
 	}
@@ -480,6 +497,11 @@ func (app *App) finishScan(ctx context.Context, root *ent.RootFolder, args scanA
 		counts := outcome.result.Counts
 		changed := false
 		if dir != nil {
+			if err := applyScannedSubtitles(ctx, tx, root.ID, dir, outcome.subtitles, args.Mode != string(libraryscan.ModeLight)); err != nil {
+				return err
+			}
+		}
+		if dir != nil && root.MediaKind == rootfolder.MediaKindMovie {
 			applied, newUnmapped, err := app.applyScan(ctx, tx, audit, root, args, outcome, dir, known, now)
 			if err != nil {
 				return err
@@ -502,6 +524,10 @@ func (app *App) finishScan(ctx context.Context, root *ent.RootFolder, args scanA
 		}
 		if err := update.Exec(ctx); err != nil {
 			return err
+		}
+		// The scan event API exposes movie roots.
+		if root.MediaKind != rootfolder.MediaKindMovie {
+			return nil
 		}
 		// Unattended scans that found nothing new publish no event, so an
 		// idle library does not grow the event log every hour.

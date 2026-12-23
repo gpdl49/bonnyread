@@ -92,6 +92,15 @@ func subtitleDirectory(name string) bool {
 	return strings.EqualFold(name, "subs") || strings.EqualFold(name, "subtitles")
 }
 
+// SidecarScanScope includes a subtitle subfolder's parent video when a
+// watcher observes a change inside the subfolder.
+func SidecarScanScope(folder string) string {
+	if subtitleDirectory(path.Base(folder)) {
+		return path.Dir(folder)
+	}
+	return folder
+}
+
 func fileStem(name string) string {
 	return strings.ToLower(strings.TrimSuffix(name, path.Ext(name)))
 }
@@ -135,7 +144,7 @@ func subtitleTags(videoStem, name string) (lang string, forced, hi bool) {
 		switch part {
 		case "forced":
 			forced = true
-		case "hi", "sdh":
+		case "hi", "cc", "sdh":
 			hi = true
 		default:
 			code, _, _ := strings.Cut(part, "-")

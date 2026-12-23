@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 )
@@ -280,9 +281,34 @@ func (_u *SubtitleUpdate) ClearMods() *SubtitleUpdate {
 	return _u
 }
 
+// SetExtraFileID sets the "extra_file" edge to the CatalogExtraFile entity by ID.
+func (_u *SubtitleUpdate) SetExtraFileID(id int64) *SubtitleUpdate {
+	_u.mutation.SetExtraFileID(id)
+	return _u
+}
+
+// SetNillableExtraFileID sets the "extra_file" edge to the CatalogExtraFile entity by ID if the given value is not nil.
+func (_u *SubtitleUpdate) SetNillableExtraFileID(id *int64) *SubtitleUpdate {
+	if id != nil {
+		_u = _u.SetExtraFileID(*id)
+	}
+	return _u
+}
+
+// SetExtraFile sets the "extra_file" edge to the CatalogExtraFile entity.
+func (_u *SubtitleUpdate) SetExtraFile(v *CatalogExtraFile) *SubtitleUpdate {
+	return _u.SetExtraFileID(v.ID)
+}
+
 // Mutation returns the SubtitleMutation object of the builder.
 func (_u *SubtitleUpdate) Mutation() *SubtitleMutation {
 	return _u.mutation
+}
+
+// ClearExtraFile clears the "extra_file" edge to the CatalogExtraFile entity.
+func (_u *SubtitleUpdate) ClearExtraFile() *SubtitleUpdate {
+	_u.mutation.ClearExtraFile()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -419,6 +445,35 @@ func (_u *SubtitleUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.ModsCleared() {
 		_spec.ClearField(subtitle.FieldMods, field.TypeJSON)
+	}
+	if _u.mutation.ExtraFileCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   subtitle.ExtraFileTable,
+			Columns: []string{subtitle.ExtraFileColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogextrafile.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ExtraFileIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   subtitle.ExtraFileTable,
+			Columns: []string{subtitle.ExtraFileColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogextrafile.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -692,9 +747,34 @@ func (_u *SubtitleUpdateOne) ClearMods() *SubtitleUpdateOne {
 	return _u
 }
 
+// SetExtraFileID sets the "extra_file" edge to the CatalogExtraFile entity by ID.
+func (_u *SubtitleUpdateOne) SetExtraFileID(id int64) *SubtitleUpdateOne {
+	_u.mutation.SetExtraFileID(id)
+	return _u
+}
+
+// SetNillableExtraFileID sets the "extra_file" edge to the CatalogExtraFile entity by ID if the given value is not nil.
+func (_u *SubtitleUpdateOne) SetNillableExtraFileID(id *int64) *SubtitleUpdateOne {
+	if id != nil {
+		_u = _u.SetExtraFileID(*id)
+	}
+	return _u
+}
+
+// SetExtraFile sets the "extra_file" edge to the CatalogExtraFile entity.
+func (_u *SubtitleUpdateOne) SetExtraFile(v *CatalogExtraFile) *SubtitleUpdateOne {
+	return _u.SetExtraFileID(v.ID)
+}
+
 // Mutation returns the SubtitleMutation object of the builder.
 func (_u *SubtitleUpdateOne) Mutation() *SubtitleMutation {
 	return _u.mutation
+}
+
+// ClearExtraFile clears the "extra_file" edge to the CatalogExtraFile entity.
+func (_u *SubtitleUpdateOne) ClearExtraFile() *SubtitleUpdateOne {
+	_u.mutation.ClearExtraFile()
+	return _u
 }
 
 // Where appends a list predicates to the SubtitleUpdate builder.
@@ -861,6 +941,35 @@ func (_u *SubtitleUpdateOne) sqlSave(ctx context.Context) (_node *Subtitle, err 
 	}
 	if _u.mutation.ModsCleared() {
 		_spec.ClearField(subtitle.FieldMods, field.TypeJSON)
+	}
+	if _u.mutation.ExtraFileCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   subtitle.ExtraFileTable,
+			Columns: []string{subtitle.ExtraFileColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogextrafile.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ExtraFileIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   subtitle.ExtraFileTable,
+			Columns: []string{subtitle.ExtraFileColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogextrafile.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_node = &Subtitle{config: _u.config}
 	_spec.Assign = _node.assignValues

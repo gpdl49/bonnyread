@@ -6,17 +6,20 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
@@ -77,6 +80,18 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		if err := f.work(work); !errors.Is(err, interrupted) {
 			t.Fatalf("interrupted import: %v", err)
 		}
+		destination := f.destination(row)
+		sidecar := strings.TrimSuffix(destination, filepath.Ext(destination)) + ".en.sdh.forced.srt"
+		f.must(os.WriteFile(sidecar, []byte("synthetic subtitle"), 0600))
+		f.app.scans.prober = catalogSubtitleProber(func(_ context.Context, name string) (libraryscan.MediaInfo, error) {
+			if name != destination {
+				t.Fatalf("probed %q, want %q", name, destination)
+			}
+			return libraryscan.MediaInfo{SubtitleStreams: []libraryscan.SubtitleStream{
+				{Index: 3, Codec: "subrip", Language: "fra", Forced: true, Default: true},
+			}}, nil
+		})
+		catalog := f.app.store.Catalog
 		published, err := os.Stat(f.destination(row))
 		f.must(err)
 		f.wantSlot(itemslot.CoverageNone, 0)
@@ -99,6 +114,9 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 			t.Fatalf("import with a failed notification enqueue: %v", err)
 		}
 		f.wantSlot(itemslot.CoverageNone, 0)
+		if catalog.Subtitle.Query().CountX(t.Context()) != 0 || catalog.CatalogExtraFile.Query().CountX(t.Context()) != 0 {
+			t.Fatal("subtitle records survived the rolled-back import")
+		}
 		wantTVNotifications(t, f.app, row.NzbURL)
 
 		f.must(f.work(work))
@@ -124,6 +142,20 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		f.wantNext("")
 		routes := wantTVNotifications(t, f.app, row.NzbURL, contract.FileImported, contract.DownloadImported)
 		file := f.app.store.Catalog.CatalogFile.Query().OnlyX(t.Context())
+		embedded := catalog.Subtitle.Query().Where(subtitle.OriginEQ(subtitle.OriginEmbedded)).OnlyX(t.Context())
+		external := catalog.Subtitle.Query().Where(subtitle.OriginEQ(subtitle.OriginExternal)).OnlyX(t.Context())
+		extra := catalog.CatalogExtraFile.Query().OnlyX(t.Context())
+		sidecarPath, err := filepath.Rel(f.library, sidecar)
+		f.must(err)
+		if embedded.MediaFileID != file.ID || embedded.StreamIndex == nil || *embedded.StreamIndex != 3 || embedded.Format != "srt" ||
+			embedded.Language != "fra" || !embedded.Forced || !embedded.IsDefault {
+			t.Fatalf("embedded track: %+v", embedded)
+		}
+		if external.MediaFileID != file.ID || extra.SubtitleID != external.ID ||
+			external.Language != "en" || !external.Hi || !external.Forced || external.Format != "srt" ||
+			extra.Path != filepath.ToSlash(sidecarPath) || !extra.Managed {
+			t.Fatalf("sidecar track: %+v, extra: %+v", external, extra)
+		}
 		data := routes[contract.FileImported].Data
 		if data.File == nil || data.File.ID != strconv.FormatInt(file.ID, 10) || data.File.RootID != file.RootFolderID ||
 			data.File.Path != file.Path || data.File.SizeBytes != file.SizeBytes || data.SourcePath != *row.SourcePath ||

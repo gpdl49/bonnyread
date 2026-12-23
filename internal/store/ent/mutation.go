@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
@@ -108,6 +109,7 @@ const (
 	TypeAltTitle                 = "AltTitle"
 	TypeAuditEvent               = "AuditEvent"
 	TypeBlocklist                = "Blocklist"
+	TypeCatalogExtraFile         = "CatalogExtraFile"
 	TypeCatalogFile              = "CatalogFile"
 	TypeCatalogFileLink          = "CatalogFileLink"
 	TypeCredential               = "Credential"
@@ -4507,6 +4509,557 @@ func (m *BlocklistMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Blocklist edge %s", name)
 }
 
+// CatalogExtraFileMutation represents an operation that mutates the CatalogExtraFile nodes in the graph.
+type CatalogExtraFileMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int64
+	_path           *string
+	kind            *catalogextrafile.Kind
+	managed         *bool
+	clearedFields   map[string]struct{}
+	subtitle        *int64
+	clearedsubtitle bool
+	done            bool
+	oldValue        func(context.Context) (*CatalogExtraFile, error)
+	predicates      []predicate.CatalogExtraFile
+}
+
+var _ ent.Mutation = (*CatalogExtraFileMutation)(nil)
+
+// catalogextrafileOption allows management of the mutation configuration using functional options.
+type catalogextrafileOption func(*CatalogExtraFileMutation)
+
+// newCatalogExtraFileMutation creates new mutation for the CatalogExtraFile entity.
+func newCatalogExtraFileMutation(c config, op Op, opts ...catalogextrafileOption) *CatalogExtraFileMutation {
+	m := &CatalogExtraFileMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCatalogExtraFile,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCatalogExtraFileID sets the ID field of the mutation.
+func withCatalogExtraFileID(id int64) catalogextrafileOption {
+	return func(m *CatalogExtraFileMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CatalogExtraFile
+		)
+		m.oldValue = func(ctx context.Context) (*CatalogExtraFile, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CatalogExtraFile.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCatalogExtraFile sets the old CatalogExtraFile of the mutation.
+func withCatalogExtraFile(node *CatalogExtraFile) catalogextrafileOption {
+	return func(m *CatalogExtraFileMutation) {
+		m.oldValue = func(context.Context) (*CatalogExtraFile, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CatalogExtraFileMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CatalogExtraFileMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of CatalogExtraFile entities.
+func (m *CatalogExtraFileMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CatalogExtraFileMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CatalogExtraFileMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CatalogExtraFile.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSubtitleID sets the "subtitle_id" field.
+func (m *CatalogExtraFileMutation) SetSubtitleID(i int64) {
+	m.subtitle = &i
+}
+
+// SubtitleID returns the value of the "subtitle_id" field in the mutation.
+func (m *CatalogExtraFileMutation) SubtitleID() (r int64, exists bool) {
+	v := m.subtitle
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubtitleID returns the old "subtitle_id" field's value of the CatalogExtraFile entity.
+// If the CatalogExtraFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogExtraFileMutation) OldSubtitleID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubtitleID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubtitleID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubtitleID: %w", err)
+	}
+	return oldValue.SubtitleID, nil
+}
+
+// ResetSubtitleID resets all changes to the "subtitle_id" field.
+func (m *CatalogExtraFileMutation) ResetSubtitleID() {
+	m.subtitle = nil
+}
+
+// SetPath sets the "path" field.
+func (m *CatalogExtraFileMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *CatalogExtraFileMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the CatalogExtraFile entity.
+// If the CatalogExtraFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogExtraFileMutation) OldPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *CatalogExtraFileMutation) ResetPath() {
+	m._path = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *CatalogExtraFileMutation) SetKind(c catalogextrafile.Kind) {
+	m.kind = &c
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *CatalogExtraFileMutation) Kind() (r catalogextrafile.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the CatalogExtraFile entity.
+// If the CatalogExtraFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogExtraFileMutation) OldKind(ctx context.Context) (v catalogextrafile.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *CatalogExtraFileMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetManaged sets the "managed" field.
+func (m *CatalogExtraFileMutation) SetManaged(b bool) {
+	m.managed = &b
+}
+
+// Managed returns the value of the "managed" field in the mutation.
+func (m *CatalogExtraFileMutation) Managed() (r bool, exists bool) {
+	v := m.managed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldManaged returns the old "managed" field's value of the CatalogExtraFile entity.
+// If the CatalogExtraFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogExtraFileMutation) OldManaged(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldManaged is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldManaged requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldManaged: %w", err)
+	}
+	return oldValue.Managed, nil
+}
+
+// ResetManaged resets all changes to the "managed" field.
+func (m *CatalogExtraFileMutation) ResetManaged() {
+	m.managed = nil
+}
+
+// ClearSubtitle clears the "subtitle" edge to the Subtitle entity.
+func (m *CatalogExtraFileMutation) ClearSubtitle() {
+	m.clearedsubtitle = true
+	m.clearedFields[catalogextrafile.FieldSubtitleID] = struct{}{}
+}
+
+// SubtitleCleared reports if the "subtitle" edge to the Subtitle entity was cleared.
+func (m *CatalogExtraFileMutation) SubtitleCleared() bool {
+	return m.clearedsubtitle
+}
+
+// SubtitleIDs returns the "subtitle" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SubtitleID instead. It exists only for internal usage by the builders.
+func (m *CatalogExtraFileMutation) SubtitleIDs() (ids []int64) {
+	if id := m.subtitle; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSubtitle resets all changes to the "subtitle" edge.
+func (m *CatalogExtraFileMutation) ResetSubtitle() {
+	m.subtitle = nil
+	m.clearedsubtitle = false
+}
+
+// Where appends a list predicates to the CatalogExtraFileMutation builder.
+func (m *CatalogExtraFileMutation) Where(ps ...predicate.CatalogExtraFile) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CatalogExtraFileMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CatalogExtraFileMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CatalogExtraFile, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CatalogExtraFileMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CatalogExtraFileMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CatalogExtraFile).
+func (m *CatalogExtraFileMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CatalogExtraFileMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.subtitle != nil {
+		fields = append(fields, catalogextrafile.FieldSubtitleID)
+	}
+	if m._path != nil {
+		fields = append(fields, catalogextrafile.FieldPath)
+	}
+	if m.kind != nil {
+		fields = append(fields, catalogextrafile.FieldKind)
+	}
+	if m.managed != nil {
+		fields = append(fields, catalogextrafile.FieldManaged)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CatalogExtraFileMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case catalogextrafile.FieldSubtitleID:
+		return m.SubtitleID()
+	case catalogextrafile.FieldPath:
+		return m.Path()
+	case catalogextrafile.FieldKind:
+		return m.Kind()
+	case catalogextrafile.FieldManaged:
+		return m.Managed()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CatalogExtraFileMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case catalogextrafile.FieldSubtitleID:
+		return m.OldSubtitleID(ctx)
+	case catalogextrafile.FieldPath:
+		return m.OldPath(ctx)
+	case catalogextrafile.FieldKind:
+		return m.OldKind(ctx)
+	case catalogextrafile.FieldManaged:
+		return m.OldManaged(ctx)
+	}
+	return nil, fmt.Errorf("unknown CatalogExtraFile field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CatalogExtraFileMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case catalogextrafile.FieldSubtitleID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubtitleID(v)
+		return nil
+	case catalogextrafile.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
+		return nil
+	case catalogextrafile.FieldKind:
+		v, ok := value.(catalogextrafile.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case catalogextrafile.FieldManaged:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetManaged(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CatalogExtraFile field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CatalogExtraFileMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CatalogExtraFileMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CatalogExtraFileMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown CatalogExtraFile numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CatalogExtraFileMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CatalogExtraFileMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CatalogExtraFileMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown CatalogExtraFile nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CatalogExtraFileMutation) ResetField(name string) error {
+	switch name {
+	case catalogextrafile.FieldSubtitleID:
+		m.ResetSubtitleID()
+		return nil
+	case catalogextrafile.FieldPath:
+		m.ResetPath()
+		return nil
+	case catalogextrafile.FieldKind:
+		m.ResetKind()
+		return nil
+	case catalogextrafile.FieldManaged:
+		m.ResetManaged()
+		return nil
+	}
+	return fmt.Errorf("unknown CatalogExtraFile field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CatalogExtraFileMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.subtitle != nil {
+		edges = append(edges, catalogextrafile.EdgeSubtitle)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CatalogExtraFileMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case catalogextrafile.EdgeSubtitle:
+		if id := m.subtitle; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CatalogExtraFileMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CatalogExtraFileMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CatalogExtraFileMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedsubtitle {
+		edges = append(edges, catalogextrafile.EdgeSubtitle)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CatalogExtraFileMutation) EdgeCleared(name string) bool {
+	switch name {
+	case catalogextrafile.EdgeSubtitle:
+		return m.clearedsubtitle
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CatalogExtraFileMutation) ClearEdge(name string) error {
+	switch name {
+	case catalogextrafile.EdgeSubtitle:
+		m.ClearSubtitle()
+		return nil
+	}
+	return fmt.Errorf("unknown CatalogExtraFile unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CatalogExtraFileMutation) ResetEdge(name string) error {
+	switch name {
+	case catalogextrafile.EdgeSubtitle:
+		m.ResetSubtitle()
+		return nil
+	}
+	return fmt.Errorf("unknown CatalogExtraFile edge %s", name)
+}
+
 // CatalogFileMutation represents an operation that mutates the CatalogFile nodes in the graph.
 type CatalogFileMutation struct {
 	config
@@ -4519,6 +5072,7 @@ type CatalogFileMutation struct {
 	size_bytes         *int64
 	addsize_bytes      *int64
 	sha256             *string
+	subtitle_probe_key *string
 	state              *catalogfile.State
 	missing_since      *time.Time
 	clearedFields      map[string]struct{}
@@ -4936,6 +5490,55 @@ func (m *CatalogFileMutation) ResetSha256() {
 	delete(m.clearedFields, catalogfile.FieldSha256)
 }
 
+// SetSubtitleProbeKey sets the "subtitle_probe_key" field.
+func (m *CatalogFileMutation) SetSubtitleProbeKey(s string) {
+	m.subtitle_probe_key = &s
+}
+
+// SubtitleProbeKey returns the value of the "subtitle_probe_key" field in the mutation.
+func (m *CatalogFileMutation) SubtitleProbeKey() (r string, exists bool) {
+	v := m.subtitle_probe_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubtitleProbeKey returns the old "subtitle_probe_key" field's value of the CatalogFile entity.
+// If the CatalogFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileMutation) OldSubtitleProbeKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubtitleProbeKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubtitleProbeKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubtitleProbeKey: %w", err)
+	}
+	return oldValue.SubtitleProbeKey, nil
+}
+
+// ClearSubtitleProbeKey clears the value of the "subtitle_probe_key" field.
+func (m *CatalogFileMutation) ClearSubtitleProbeKey() {
+	m.subtitle_probe_key = nil
+	m.clearedFields[catalogfile.FieldSubtitleProbeKey] = struct{}{}
+}
+
+// SubtitleProbeKeyCleared returns if the "subtitle_probe_key" field was cleared in this mutation.
+func (m *CatalogFileMutation) SubtitleProbeKeyCleared() bool {
+	_, ok := m.clearedFields[catalogfile.FieldSubtitleProbeKey]
+	return ok
+}
+
+// ResetSubtitleProbeKey resets all changes to the "subtitle_probe_key" field.
+func (m *CatalogFileMutation) ResetSubtitleProbeKey() {
+	m.subtitle_probe_key = nil
+	delete(m.clearedFields, catalogfile.FieldSubtitleProbeKey)
+}
+
 // SetState sets the "state" field.
 func (m *CatalogFileMutation) SetState(c catalogfile.State) {
 	m.state = &c
@@ -5163,7 +5766,7 @@ func (m *CatalogFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CatalogFileMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.created_at != nil {
 		fields = append(fields, catalogfile.FieldCreatedAt)
 	}
@@ -5184,6 +5787,9 @@ func (m *CatalogFileMutation) Fields() []string {
 	}
 	if m.sha256 != nil {
 		fields = append(fields, catalogfile.FieldSha256)
+	}
+	if m.subtitle_probe_key != nil {
+		fields = append(fields, catalogfile.FieldSubtitleProbeKey)
 	}
 	if m.state != nil {
 		fields = append(fields, catalogfile.FieldState)
@@ -5213,6 +5819,8 @@ func (m *CatalogFileMutation) Field(name string) (ent.Value, bool) {
 		return m.SizeBytes()
 	case catalogfile.FieldSha256:
 		return m.Sha256()
+	case catalogfile.FieldSubtitleProbeKey:
+		return m.SubtitleProbeKey()
 	case catalogfile.FieldState:
 		return m.State()
 	case catalogfile.FieldMissingSince:
@@ -5240,6 +5848,8 @@ func (m *CatalogFileMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldSizeBytes(ctx)
 	case catalogfile.FieldSha256:
 		return m.OldSha256(ctx)
+	case catalogfile.FieldSubtitleProbeKey:
+		return m.OldSubtitleProbeKey(ctx)
 	case catalogfile.FieldState:
 		return m.OldState(ctx)
 	case catalogfile.FieldMissingSince:
@@ -5301,6 +5911,13 @@ func (m *CatalogFileMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSha256(v)
+		return nil
+	case catalogfile.FieldSubtitleProbeKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubtitleProbeKey(v)
 		return nil
 	case catalogfile.FieldState:
 		v, ok := value.(catalogfile.State)
@@ -5367,6 +5984,9 @@ func (m *CatalogFileMutation) ClearedFields() []string {
 	if m.FieldCleared(catalogfile.FieldSha256) {
 		fields = append(fields, catalogfile.FieldSha256)
 	}
+	if m.FieldCleared(catalogfile.FieldSubtitleProbeKey) {
+		fields = append(fields, catalogfile.FieldSubtitleProbeKey)
+	}
 	if m.FieldCleared(catalogfile.FieldMissingSince) {
 		fields = append(fields, catalogfile.FieldMissingSince)
 	}
@@ -5389,6 +6009,9 @@ func (m *CatalogFileMutation) ClearField(name string) error {
 		return nil
 	case catalogfile.FieldSha256:
 		m.ClearSha256()
+		return nil
+	case catalogfile.FieldSubtitleProbeKey:
+		m.ClearSubtitleProbeKey()
 		return nil
 	case catalogfile.FieldMissingSince:
 		m.ClearMissingSince()
@@ -5421,6 +6044,9 @@ func (m *CatalogFileMutation) ResetField(name string) error {
 		return nil
 	case catalogfile.FieldSha256:
 		m.ResetSha256()
+		return nil
+	case catalogfile.FieldSubtitleProbeKey:
+		m.ResetSubtitleProbeKey()
 		return nil
 	case catalogfile.FieldState:
 		m.ResetState()
@@ -55405,6 +56031,8 @@ type SubtitleMutation struct {
 	clearedFields     map[string]struct{}
 	media_file        *int64
 	clearedmedia_file bool
+	extra_file        *int64
+	clearedextra_file bool
 	done              bool
 	oldValue          func(context.Context) (*Subtitle, error)
 	predicates        []predicate.Subtitle
@@ -56378,6 +57006,45 @@ func (m *SubtitleMutation) ResetMediaFile() {
 	m.clearedmedia_file = false
 }
 
+// SetExtraFileID sets the "extra_file" edge to the CatalogExtraFile entity by id.
+func (m *SubtitleMutation) SetExtraFileID(id int64) {
+	m.extra_file = &id
+}
+
+// ClearExtraFile clears the "extra_file" edge to the CatalogExtraFile entity.
+func (m *SubtitleMutation) ClearExtraFile() {
+	m.clearedextra_file = true
+}
+
+// ExtraFileCleared reports if the "extra_file" edge to the CatalogExtraFile entity was cleared.
+func (m *SubtitleMutation) ExtraFileCleared() bool {
+	return m.clearedextra_file
+}
+
+// ExtraFileID returns the "extra_file" edge ID in the mutation.
+func (m *SubtitleMutation) ExtraFileID() (id int64, exists bool) {
+	if m.extra_file != nil {
+		return *m.extra_file, true
+	}
+	return
+}
+
+// ExtraFileIDs returns the "extra_file" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ExtraFileID instead. It exists only for internal usage by the builders.
+func (m *SubtitleMutation) ExtraFileIDs() (ids []int64) {
+	if id := m.extra_file; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetExtraFile resets all changes to the "extra_file" edge.
+func (m *SubtitleMutation) ResetExtraFile() {
+	m.extra_file = nil
+	m.clearedextra_file = false
+}
+
 // Where appends a list predicates to the SubtitleMutation builder.
 func (m *SubtitleMutation) Where(ps ...predicate.Subtitle) {
 	m.predicates = append(m.predicates, ps...)
@@ -56885,9 +57552,12 @@ func (m *SubtitleMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SubtitleMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.media_file != nil {
 		edges = append(edges, subtitle.EdgeMediaFile)
+	}
+	if m.extra_file != nil {
+		edges = append(edges, subtitle.EdgeExtraFile)
 	}
 	return edges
 }
@@ -56900,13 +57570,17 @@ func (m *SubtitleMutation) AddedIDs(name string) []ent.Value {
 		if id := m.media_file; id != nil {
 			return []ent.Value{*id}
 		}
+	case subtitle.EdgeExtraFile:
+		if id := m.extra_file; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SubtitleMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -56918,9 +57592,12 @@ func (m *SubtitleMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SubtitleMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.clearedmedia_file {
 		edges = append(edges, subtitle.EdgeMediaFile)
+	}
+	if m.clearedextra_file {
+		edges = append(edges, subtitle.EdgeExtraFile)
 	}
 	return edges
 }
@@ -56931,6 +57608,8 @@ func (m *SubtitleMutation) EdgeCleared(name string) bool {
 	switch name {
 	case subtitle.EdgeMediaFile:
 		return m.clearedmedia_file
+	case subtitle.EdgeExtraFile:
+		return m.clearedextra_file
 	}
 	return false
 }
@@ -56942,6 +57621,9 @@ func (m *SubtitleMutation) ClearEdge(name string) error {
 	case subtitle.EdgeMediaFile:
 		m.ClearMediaFile()
 		return nil
+	case subtitle.EdgeExtraFile:
+		m.ClearExtraFile()
+		return nil
 	}
 	return fmt.Errorf("unknown Subtitle unique edge %s", name)
 }
@@ -56952,6 +57634,9 @@ func (m *SubtitleMutation) ResetEdge(name string) error {
 	switch name {
 	case subtitle.EdgeMediaFile:
 		m.ResetMediaFile()
+		return nil
+	case subtitle.EdgeExtraFile:
+		m.ResetExtraFile()
 		return nil
 	}
 	return fmt.Errorf("unknown Subtitle edge %s", name)

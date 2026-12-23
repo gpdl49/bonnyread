@@ -29,6 +29,8 @@ const (
 	FieldSizeBytes = "size_bytes"
 	// FieldSha256 holds the string denoting the sha256 field in the database.
 	FieldSha256 = "sha256"
+	// FieldSubtitleProbeKey holds the string denoting the subtitle_probe_key field in the database.
+	FieldSubtitleProbeKey = "subtitle_probe_key"
 	// FieldState holds the string denoting the state field in the database.
 	FieldState = "state"
 	// FieldMissingSince holds the string denoting the missing_since field in the database.
@@ -74,6 +76,7 @@ var Columns = []string{
 	FieldTitleSlotID,
 	FieldSizeBytes,
 	FieldSha256,
+	FieldSubtitleProbeKey,
 	FieldState,
 	FieldMissingSince,
 }
@@ -172,6 +175,11 @@ func BySizeBytes(opts ...sql.OrderTermOption) OrderOption {
 // BySha256 orders the results by the sha256 field.
 func BySha256(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSha256, opts...).ToFunc()
+}
+
+// BySubtitleProbeKey orders the results by the subtitle_probe_key field.
+func BySubtitleProbeKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSubtitleProbeKey, opts...).ToFunc()
 }
 
 // ByState orders the results by the state field.

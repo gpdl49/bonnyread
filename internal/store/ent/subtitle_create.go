@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
 )
@@ -213,6 +214,25 @@ func (_c *SubtitleCreate) SetMediaFile(v *CatalogFile) *SubtitleCreate {
 	return _c.SetMediaFileID(v.ID)
 }
 
+// SetExtraFileID sets the "extra_file" edge to the CatalogExtraFile entity by ID.
+func (_c *SubtitleCreate) SetExtraFileID(id int64) *SubtitleCreate {
+	_c.mutation.SetExtraFileID(id)
+	return _c
+}
+
+// SetNillableExtraFileID sets the "extra_file" edge to the CatalogExtraFile entity by ID if the given value is not nil.
+func (_c *SubtitleCreate) SetNillableExtraFileID(id *int64) *SubtitleCreate {
+	if id != nil {
+		_c = _c.SetExtraFileID(*id)
+	}
+	return _c
+}
+
+// SetExtraFile sets the "extra_file" edge to the CatalogExtraFile entity.
+func (_c *SubtitleCreate) SetExtraFile(v *CatalogExtraFile) *SubtitleCreate {
+	return _c.SetExtraFileID(v.ID)
+}
+
 // Mutation returns the SubtitleMutation object of the builder.
 func (_c *SubtitleCreate) Mutation() *SubtitleMutation {
 	return _c.mutation
@@ -404,6 +424,22 @@ func (_c *SubtitleCreate) createSpec() (*Subtitle, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.MediaFileID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ExtraFileIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   subtitle.ExtraFileTable,
+			Columns: []string{subtitle.ExtraFileColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogextrafile.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

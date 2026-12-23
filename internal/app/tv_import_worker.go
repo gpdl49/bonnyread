@@ -94,6 +94,14 @@ func (work attempt) importTV(ctx context.Context) error {
 		// Once River discards the job, tvImportRecoveryWorker blocks the row.
 		return err
 	}
+	// Probe the published file outside the catalog transaction. If the
+	// process stops here, replay verifies placement and repeats discovery.
+	var subtitles catalogSubtitleObservation
+	dir, unavailable := openScanRoot(root)
+	if unavailable == "" {
+		defer dir.Close()
+		subtitles = work.app.observeImportedSubtitles(ctx, root, dir, *row.LibraryPath, *row.SizeBytes)
+	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version)
 		if detail := tvImportRefusal(err); detail != "" {
@@ -101,6 +109,11 @@ func (work attempt) importTV(ctx context.Context) error {
 		}
 		if err != nil {
 			return err
+		}
+		if dir != nil {
+			if err := applyCatalogSubtitles(ctx, tx, dir, file, subtitles, false); err != nil {
+				return err
+			}
 		}
 		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
