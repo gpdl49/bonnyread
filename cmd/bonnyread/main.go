@@ -129,7 +129,7 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer core.Close()
-	api, err := httpapi.New(core, publicOrigin)
+	api, err := newAPI(core, publicOrigin)
 	if err != nil {
 		return err
 	}

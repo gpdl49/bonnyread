@@ -2,11 +2,12 @@ import type { Page, Request } from '@playwright/test';
 import type { Schema } from '../src/lib/api';
 import { FakeRequests, assertAdvertisedMatchesDrafts } from './support/fake-requests';
 import { expect, expectAccessible, signIn, test } from './support/fixtures';
+import { addHarborSignal, createUser, ownerAPI, saveMetadataKeys, signInAs } from './support/request-catalog';
 import type { Stack } from './support/stack';
 import { harborSignal } from './support/tv-catalog-fixtures';
 import { region } from './support/workflow';
 
-const staged = (url: URL) => /\/api\/v1\/(requests(\/|$)|users\/me\/quota$)/.test(url.pathname);
+const staged = (url: URL) => /\/api\/v1\/(requests(\/|$)|users\/me\/quota$|discover\/)/.test(url.pathname);
 
 function recordStaged(page: Page) {
   const seen: string[] = [];
@@ -19,25 +20,11 @@ function recordStaged(page: Page) {
 
 async function openHarborSignal(page: Page, stack: Stack) {
   await signIn(page, stack);
-  await page.getByRole('link', { name: 'Metadata sources', exact: true }).click();
-  const credentials = region(page, 'Metadata sources');
-  for (const [source, key] of [['TMDB', stack.tmdb.key], ['TheTVDB', stack.tvdb.acceptedKey]] as const) {
-    const form = credentials.getByRole('form', { name: `${source} API key` });
-    await form.getByLabel('API key').fill(key);
-    await form.getByRole('button', { name: `Save ${source} API key` }).click();
-    await expect(credentials.getByRole('status')).toHaveText(`${source} override API key saved.`);
-  }
-  await page.getByRole('link', { name: 'TV', exact: true }).click();
-  const add = region(page, 'Add TV series');
-  await add.getByLabel('Series title').fill(harborSignal.name);
-  await add.getByRole('button', { name: 'Search TMDb' }).click();
-  await add.getByRole('list', { name: 'TMDb matches' })
-    .getByRole('button', { name: `Add ${harborSignal.name} (${harborSignal.year})` }).click();
-  await region(page, 'TV series').getByRole('button', { name: `Open ${harborSignal.name}` }).click();
-  await expect(region(page, harborSignal.name).getByText('First Watch')).toBeVisible();
+  await saveMetadataKeys(page, stack);
+  await addHarborSignal(page);
 }
 
-test('the published app advertises no request operations and shows no request controls', async ({ page, stack }) => {
+test('the published app advertises no request operations and shows no request controls', async ({ page, stack, playwright, browser }) => {
   const seen = recordStaged(page);
   await openHarborSignal(page, stack);
   const contract = await (await page.request.get('/api/v1/openapi.json')).json() as { paths: Record<string, unknown> };
@@ -51,7 +38,19 @@ test('the published app advertises no request operations and shows no request co
   await expect(page.getByRole('heading', { name: 'My requests', level: 1 })).toBeVisible();
   await expect(page.getByText('Requests are not available on this server.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Requests', exact: true })).toBeVisible();
+  await expect(region(page, 'Find TV series to request')).toHaveCount(0);
   expect(seen, 'staged request calls').toEqual([]);
+
+  // A Requester, who has no library access, gets no discovery or request controls either.
+  const requester = await createUser(await ownerAPI(playwright, stack), 'rowan', 'requester');
+  let theirs: string[] = [];
+  const { context, page: other } = await signInAs(browser, stack, requester, (watched) => { theirs = recordStaged(watched); });
+  await expect(other.getByRole('link', { name: 'Requests', exact: true })).toHaveCount(0);
+  await other.goto('/#requests');
+  await expect(other.getByText('Requests are not available on this server.')).toBeVisible();
+  await expect(region(other, 'Find TV series to request')).toHaveCount(0);
+  expect(theirs, 'staged request calls by the Requester').toEqual([]);
+  await context.close();
 });
 
 test('advertised operations stay hidden without request permissions', async ({ page, stack }) => {
@@ -177,6 +176,8 @@ test.describe('staged TV requests', () => {
     await expect(list.getByRole('listitem')).toHaveCount(2);
     await expect(list.getByRole('listitem').filter({ hasText: `${harborSignal.name} · 2 seasons` }).getByText('Pending approval')).toBeVisible();
     await expect(page.getByText('TV quota: 1 of 3 seasons left in a 7-day window')).toBeVisible();
+    // The fake advertises no discovery operations, so the page offers no TMDb search.
+    await expect(region(page, 'Find TV series to request')).toHaveCount(0);
     await expectAccessible(page, 'My requests');
     expect(fake.calls.every((call) => /^(GET|POST) \/api\/v1\/(requests|users\/me\/quota)/.test(call))).toBe(true);
   });

@@ -1,10 +1,23 @@
 <script lang="ts">
-  import type { Schema } from '$lib/api';
   import RequestList from './RequestList.svelte';
   import type { RequestBook } from './requests.svelte';
   import { activeStatuses, quotaSummary, targetEntity, targetSeasons, type UserRequest } from './requests';
 
-  let { book, details }: { book: RequestBook; details: Schema['TVSeriesDetails'] } = $props();
+  /**
+   * The series and seasons to request: a TV library entry, or a discovery
+   * handoff target for a principal without library:read.
+   */
+  type RequestableSeries = {
+    series: { id: string; title: string };
+    seasons: readonly { id: string; number: number; title: string }[];
+  };
+
+  let { book, details, feedback = true }: {
+    book: RequestBook;
+    details: RequestableSeries;
+    /** Show the book's error and notice here; off when the page shows them. */
+    feedback?: boolean;
+  } = $props();
 
   let scope = $state<'series' | 'seasons'>('series');
   let chosen = $state<string[]>([]);
@@ -104,8 +117,10 @@
       </div>
     </form>
   {/if}
-  {#if book.error}<p class="empty" role="alert">{book.error}</p>{/if}
-  {#if book.notice}<p class="empty" role="status">{book.notice}</p>{/if}
+  {#if feedback}
+    {#if book.error}<p class="empty" role="alert">{book.error}</p>{/if}
+    {#if book.notice}<p class="empty" role="status">{book.notice}</p>{/if}
+  {/if}
   {#if book.access.list}
     {#if mine.length}
       <RequestList {book} items={mine} label={`Your requests for ${details.series.title}`} describeTarget={describe} highlight={highlighted} />
