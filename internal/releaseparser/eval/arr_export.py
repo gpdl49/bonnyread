@@ -95,9 +95,9 @@ PROPERTIES = {
     ("quality", "Quality.Source"): ("attributes", "source", "source"),
     ("quality", "Quality.Resolution"): ("attributes", "resolution", "resolution"),
     ("quality", "Quality.Modifier"): ("attributes", "modifier", "modifier"),
-    ("quality", "Revision.Real"): ("attributes", "revision", "partial"),
-    ("quality", "Revision.Version"): ("attributes", "revision", "partial"),
-    ("quality", "Revision.IsRepack"): ("attributes", "revision", "partial"),
+    ("quality", "Revision.Real"): ("attributes", "revision", "revision:real"),
+    ("quality", "Revision.Version"): ("attributes", "revision", "revision:version"),
+    ("quality", "Revision.IsRepack"): ("attributes", "revision", "revision:is_repack"),
     ("group", ""): ("attributes", "group", "string"),
     ("languages", ""): ("attributes", "language", "languages"),
 }
@@ -128,13 +128,17 @@ LANGUAGES = {  # Arr language name -> ISO 639-1; "Unknown" is the agreed sentine
 # Any other body, overload or revision is "helper-call-not-expanded". Audited semantics:
 #   sonarr: asserts QualityModel.Quality equals the Quality argument (plus a partial revision).
 #   radarr: asserts Source always, Resolution only when not Unknown, Modifier only when not
-#           NONE (plus a partial revision).
+#           NONE, and Revision.Version == (proper ? 2 : 1).
 HELPER = "ParseAndVerifyQuality"
 HELPER_FINGERPRINTS = {
     "sonarr": "ba5b2c581cf1a8899432744bbdd3cc202e8eadcd897e896dfbb3ed13aed4e630",
     "radarr": "7cba186a4b3bb3f401e2971a59efa55989d8a8abc066fa1b6d78cb3ceeb69a80",
 }
 SKIP_ROW_ARGS = {"Ignore", "IgnoreReason", "Explicit", "ExpectedResult"}
+# Apps whose revision assertions are projected as partial revision objects. Each asserted
+# field (real, version, is_repack) is compared alone; unasserted fields are never filled
+# in. Sonarr revisions stay unprojected until the TV evaluator owns them.
+REVISION_APPS = {"radarr"}
 
 
 class Unsupported(Exception):
@@ -307,13 +311,16 @@ def helper_fingerprint(tokens):
 
 def helper_facts(app, title, args):
     """Facts for the fingerprinted helper call; args are evaluated values after the title."""
-    revision = (title, "quality", "Revision.Version", None, "Be", None)  # always partial
+    revision = (title, "quality", "Revision.Version", None, "Be", None)  # sonarr: not projected
     if app == "sonarr" and len(args) == 2 and isinstance(args[0], tuple) and args[0][0] == "Quality":
         return [(title, "quality", "@sonarr-quality", None, "Be", args[0]), revision]
     if app == "radarr" and len(args) in (3, 4):
         source, resolution = args[0], args[2]
         modifier = args[3] if len(args) == 4 else ("Modifier", "NONE")
-        facts = [(title, "quality", "Quality.Source", None, "Be", source), revision]
+        proper = args[1]  # the pinned body asserts Version == (proper ? 2 : 1)
+        version = (2 if proper else 1) if isinstance(proper, bool) else None
+        facts = [(title, "quality", "Quality.Source", None, "Be", source),
+                 (title, "quality", "Revision.Version", None, "Be", version)]
         if resolution != ("Resolution", "Unknown"):
             facts.append((title, "quality", "Quality.Resolution", None, "Be", resolution))
         if modifier != ("Modifier", "NONE"):
@@ -434,6 +441,8 @@ def project(app, kind, facts, ref):
         if target is None:
             unprojected[f"no-corpus-axis:{entry_kind}.{prop}"] += 1
             continue
+        if target[2] == "revision:is_repack" and verb in ("BeTrue", "BeFalse") and not acc:
+            val, verb = verb == "BeTrue", "Be"
         try:
             shape, v, note = convert(app, target[2], val, ref)
             if note:
@@ -463,8 +472,15 @@ def project(app, kind, facts, ref):
 
 def convert(app, shape, val, ref):
     """Convert one expected value to the corpus vocabulary: (shape, value, normalization note)."""
-    if shape == "partial":
-        raise Unsupported("partial-revision")
+    if shape.startswith("revision:"):  # one asserted field of a partial revision object
+        field = shape.partition(":")[2]
+        if app not in REVISION_APPS:
+            raise Unsupported("partial-revision")
+        ok = isinstance(val, bool) if field == "is_repack" else \
+            type(val) is int and val >= (1 if field == "version" else 0)
+        if not ok:
+            raise Unsupported(f"type-mismatch:revision.{field}")
+        return "revision", {field: val}, None
     if shape == "sonarr-quality":  # Quality.cs declaration -> (source, resolution, modifier)
         if not (isinstance(val, tuple) and val[0] == "Quality" and val[1] in ref["qualities"]):
             raise Unsupported("unknown-enum:quality")
@@ -526,6 +542,15 @@ def fold(axis, items):
         return json.loads(values.pop())
     if len({item[0] for item in items}) != 1:
         raise Unsupported("mixed-shapes")
+    if shape == "revision":  # merge asserted fields; a field asserted twice must agree
+        merged = {}
+        for _, op, v in items:
+            if op != "Be":
+                raise Unsupported(f"unsupported-verb:{op}")
+            for field, value in v.items():
+                if merged.setdefault(field, value) != value or type(merged[field]) is not type(value):
+                    raise Unsupported("conflicting-assertions")
+        return merged
     seen, wrapped = {}, []
     for _, op, v in items:
         if shape == "wrap":
@@ -619,6 +644,12 @@ def validate(kind, axis, v):
     elif axis in ("seasons", "episodes", "absolute_numbers"):
         ok = isinstance(v, list) and all(type(i) is int and i >= 0 for i in v) and len(set(v)) == len(v)
         v = sorted(v) if ok else v
+    elif axis == "revision":  # mirrors corpus.go: a non-empty subset of the three fields
+        ok = isinstance(v, dict) and v and set(v) <= {"real", "version", "is_repack"} \
+            and all(isinstance(v[f], bool) if f == "is_repack" else type(v[f]) is int for f in v) \
+            and v.get("real", 0) >= 0 and v.get("version", 1) >= 1 \
+            and not (v.get("is_repack") is True and v.get("version", 2) < 2)
+        v = dict(sorted(v.items())) if ok else v
     elif axis in ("language", "hardcoded_subs", "editions"):
         ok = isinstance(v, list) and all(isinstance(i, str) and i.strip() for i in v) and len(set(v)) == len(v)
         v = sorted(v) if ok and axis != "editions" else v

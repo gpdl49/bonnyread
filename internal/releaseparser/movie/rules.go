@@ -78,13 +78,18 @@ var (
 	// Acquisition-style shorthand (for example BD2160p) counts as a named
 	// resolution when deciding whether the quality's resolution was inferred.
 	compactResolution = compile(`(?<!\d)(?<resolution>2160|1080|720|480)p(?!\w)`)
-	version           = compile(`(?:(?:\d[-. ]?|\[|[. ])v|\b(?:repack|rerip))(?<version>[0-9])(?:[-._ \]]|$)`)
-	proper            = compile(`\bproper\b`)
-	repack            = compile(`\b(?:repack|rerip)\d?\b`)
-	real              = compile(`(?-i:\bREAL\b)`)
 	codecRule         = compile(`\b(?:[hx][-_. ]?26[45]|AVC|HEVC|AV1|X-?viD|DivX|MPEG[-_. ]?2|VC[-_. ]?1|VP9)\b`)
 	hdrRule           = compile(`\b(?:Dolby[-_. ]?Vision\b|DoVi\b|DV\b|HDR10\+|HDR10Plus\b|HDR10\b|HDR\b|HLG\b)`)
 	languageName      = compile(`\b(?:english|eng|ing|french|truefrench|fr|vf[2qfi]?|fre|fra|german|swissgerman|videomann|ger|spanish|español|castellano|esp|spa(?!\(latino\))|italian|ita|japanese|jpn|jap|russian|rus|ru|chinese|mandarin|cantonese|korean|danish|dutch|icelandic|swedish|norwegian|finnish|portuguese|por|polish|hungarian|hun|ukrainian|ukr|thai|turkish|tur|greek|hebrew|hebdub|romanian|slovak|catalan|latvian|bulgarian|bgaudio|arabic|hindi|tamil|telugu|vietnamese)\b(?![-_. ]+subs?\b)`)
 	languageTag       = compile(`(?-i:(?<!(?i:sub)[-_. ])\b(?:LT|CZ|PL|BG|SK|DE)\b(?![-_. ]+(?i:subs?)\b))`)
 	germanMulti       = compile(`\bML\b`)
+)
+
+// Revision rules follow Radarr's QualityParser.ParseQualityModifiers at the
+// pin (see revisionOf).
+var (
+	version = compile(`\d[-._ ]?v(?<version>\d)[-._ ]|\[v(?<version>\d)\]|repack(?<version>\d)|rerip(?<version>\d)`)
+	proper  = compile(`\bproper\b`)
+	repack  = compile(`\b(?:repack\d?|rerip\d?)\b`)
+	real    = compile(`(?-i:\bREAL\b)`)
 )

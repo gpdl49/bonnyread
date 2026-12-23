@@ -149,3 +149,33 @@ func TestEvaluateComparesSets(t *testing.T) {
 		t.Fatalf("reordered sets must conform: %+v", report)
 	}
 }
+
+func TestEvaluateComparesPartialRevision(t *testing.T) {
+	for _, tc := range []struct {
+		name, want, got string
+		result          Result
+	}{
+		{"version only ignores real and repack", `{"version":2}`, `{"real":1,"version":2,"is_repack":true}`, Match},
+		{"real only", `{"real":1}`, `{"real":1,"version":1,"is_repack":false}`, Match},
+		{"asserted field differs", `{"version":2,"is_repack":true}`, `{"real":0,"version":2,"is_repack":false}`, Mismatch},
+		{"observation lacks an asserted field", `{"version":2,"real":0}`, `{"version":2}`, Mismatch},
+		{"complete revision stays exact", `{"real":0,"version":1,"is_repack":false}`, `{"real":1,"version":1,"is_repack":false}`, Mismatch},
+		{"null observation", `{"version":1}`, `null`, Mismatch},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			corpus := Corpus{Kind: "movie", Cases: []Case{{
+				ID: "revision", Facts: Facts{Attributes: Axes{"revision": json.RawMessage(tc.want)}},
+			}}}
+			report := Evaluate(corpus, func(string, Hints) (Facts, error) {
+				return Facts{Attributes: Axes{"revision": json.RawMessage(tc.got)}}, nil
+			})
+			got := Match
+			if len(report.Findings) > 0 {
+				got = report.Findings[0].Result
+			}
+			if got != tc.result || report.Attributes["revision"].Total != 1 {
+				t.Fatalf("got %q, want %q: %+v", got, tc.result, report)
+			}
+		})
+	}
+}

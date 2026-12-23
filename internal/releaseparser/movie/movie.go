@@ -108,6 +108,19 @@ func Parse(title string) (Release, error) {
 		name = input[:boundary.Index]
 	}
 	rawTitle, suffix := m.structure(input, name, &out)
+	// Radarr reads the revision from the whole name. A year anchors the movie
+	// title, so a title word such as Proper is not read as a PROPER tag then:
+	// the revision is read from the year onward (an anime "2018v2" needs the
+	// year's last digit). Without a year the title span is uncertain and the
+	// whole name is used.
+	revisionInput := title
+	if out.Year != 0 {
+		start := len(input) - len(suffix)
+		if at := lastIndex(input[:start], []rune(strconv.Itoa(out.Year))); at >= 0 {
+			start = at
+		}
+		revisionInput = string(input[start:])
+	}
 	// Some source tags immediately precede the yearless movie boundary.
 	// Include them in quality detection while retaining the title span.
 	var qualityPrefixInput []rune
@@ -136,6 +149,7 @@ func Parse(title string) (Release, error) {
 		suffix = append(slices.Clone(qualityPrefixInput), suffix...)
 	}
 	m.attributes(title, suffix, attrs)
+	attrs.Revision = m.revisionOf(revisionInput)
 	if m.err != nil {
 		return Release{}, m.err
 	}
@@ -286,4 +300,14 @@ func number(value string) int {
 		return 0
 	}
 	return n
+}
+
+// lastIndex returns the start of the last occurrence of needle in haystack, or -1.
+func lastIndex(haystack, needle []rune) int {
+	for at := len(haystack) - len(needle); at >= 0; at-- {
+		if slices.Equal(haystack[at:at+len(needle)], needle) {
+			return at
+		}
+	}
+	return -1
 }

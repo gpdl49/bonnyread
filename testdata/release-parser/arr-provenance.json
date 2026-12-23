@@ -2,6 +2,16 @@
   "schema_version": 1,
   "sources": [
     {
+      "id": "radarr-animeversionfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/AnimeVersionFixture.cs (git blob de247adbb46933986d692fd8168c2216c80302f1, raw sha256 fba178c066284babc0dd9f8cb0a94ccdd4dd4b5c54435e9fa67859afc03a2220) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/AnimeVersionFixture.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
       "id": "radarr-editionparserfixture",
       "origin": "upstream",
       "license": "GPL-3.0-only",
