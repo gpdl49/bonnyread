@@ -19,14 +19,12 @@ BONNYREAD_SONARR_EXPORT="$export_dir" GOMAXPROCS=1 \
 
 The test also reads `BONNYREAD_RADARR_EXPORT` when `BONNYREAD_SONARR_EXPORT`
 is unset, because one export directory holds both corpora. Without either
-it skips. The CI `parser-floor` job currently runs only
-`^TestRadarrRuntimeFloor$`; adding `|^TestSonarrRuntimeFloor$` to its
-`-run` pattern gates the TV floor with no other change.
+it skips. The CI `parser-floor` job runs both runtime floors.
 
 [sonarr-floors.json](sonarr-floors.json) pins the export
-(`sonarr-tv.json` SHA-256 from `scripts/parser-corpora-manifest.json`) and
-`arr-provenance.json`. Any change to `arr-provenance.json` needs its new
-SHA-256 in `provenance_sha256`.
+(`sonarr-tv.json` SHA-256 from `scripts/parser-corpora-manifest.json`)
+and its counts. The `arr-provenance.json` digest is shared with the Radarr
+floor and lives only in [floors.json](floors.json).
 
 ## Results at the Sonarr pin (2026-12-23)
 

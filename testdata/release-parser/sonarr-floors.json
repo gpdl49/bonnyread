@@ -1,7 +1,6 @@
 {
   "corpus_id": "sonarr-parsertests",
   "corpus_sha256": "79422a2383626e65f05cca7b35f757f80efc86945adb958928a6855b954bbc94",
-  "provenance_sha256": "607d1c63bf45ee951b8795d504e7d754cb0af11bbd5aa86f27d21d874b8512f7",
   "counts": {
     "structure": {
       "minimum": 524,

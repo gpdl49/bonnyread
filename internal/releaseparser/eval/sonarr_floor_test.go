@@ -31,7 +31,19 @@ func TestSonarrRuntimeFloor(t *testing.T) {
 	if err := json.Unmarshal(raw, &floor); err != nil {
 		t.Fatal(err)
 	}
-	provenance, err := releaseparser.LoadProvenance(readPinnedInput(t, filepath.Join(fixtures, "arr-provenance.json"), floor.ProvenanceSHA256))
+	if floor.ProvenanceSHA256 != "" {
+		t.Fatal("sonarr-floors.json must not pin provenance; floors.json owns the digest")
+	}
+	// Both Arr floors share one provenance pin, recorded in floors.json.
+	shared, err := os.ReadFile(filepath.Join(fixtures, "floors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var radarrFloor parserFloor
+	if err := json.Unmarshal(shared, &radarrFloor); err != nil {
+		t.Fatal(err)
+	}
+	provenance, err := releaseparser.LoadProvenance(readPinnedInput(t, filepath.Join(fixtures, "arr-provenance.json"), radarrFloor.ProvenanceSHA256))
 	if err != nil {
 		t.Fatal("pinned Arr provenance failed validation")
 	}
