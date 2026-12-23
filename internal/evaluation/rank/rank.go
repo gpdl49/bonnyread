@@ -19,6 +19,9 @@ const (
 	Revision        Name = "revision"
 	Score           Name = "score"
 	Protocol        Name = "protocol"
+	Coverage        Name = "coverage"
+	FirstItem       Name = "first_item"
+	IndexerFlags    Name = "indexer_flags"
 	IndexerPriority Name = "indexer_priority"
 	Peers           Name = "peers"
 	Age             Name = "age"
@@ -26,42 +29,52 @@ const (
 	ReleaseID       Name = "release_id"
 )
 
-// MovieKeys is the movie comparer order of EVL-081. The IndexerFlags key is
-// omitted because the slot setting that enables it is off by default and not
-// stored yet.
-var MovieKeys = []Name{Quality, Revision, Score, Protocol, IndexerPriority, Peers, Age, Size, ReleaseID}
+// MovieKeys is the movie display order, including the release-id tie-break.
+var MovieKeys = []Name{Quality, Revision, Score, Protocol, IndexerPriority, IndexerFlags, Peers, Age, Size, ReleaseID}
+
+// TVKeys is the EVL-081 TV comparer. Release IDs break ties only after
+// comparing the whole rank vector in selection (EVL-085).
+var TVKeys = []Name{Quality, Revision, Score, Protocol, Coverage, FirstItem, IndexerPriority, IndexerFlags, Peers, Age, Size}
 
 // Key is a candidate's precomputed rank tuple. Larger values rank better,
-// except IndexerPriority, where lower is better (Arr semantics), and
-// ReleaseID, where the lexicographically smaller id wins (EVL-085 step 3).
+// except IndexerPriority, FirstEpisode and ReleaseID, where lower is better.
 type Key struct {
 	QualityIndex int `json:"qualityIndex"`
 	// RevisionReal and RevisionVersion are zero when the propers policy is
 	// DoNotPrefer (EVL-070).
-	RevisionReal    int    `json:"revisionReal"`
-	RevisionVersion int    `json:"revisionVersion"`
-	Score           int    `json:"score"`
-	Preferred       bool   `json:"preferredProtocol"`
-	IndexerPriority int    `json:"indexerPriority"`
-	Torrent         bool   `json:"torrent"`
-	Seeders         int    `json:"seeders"`
-	Peers           int    `json:"peers"`
-	AgeBucket       int    `json:"ageBucket"`
-	SizeBucket      int64  `json:"sizeBucket"`
-	ReleaseID       string `json:"releaseId"`
+	RevisionReal     int    `json:"revisionReal"`
+	RevisionVersion  int    `json:"revisionVersion"`
+	Score            int    `json:"score"`
+	Preferred        bool   `json:"preferredProtocol"`
+	FullSeason       bool   `json:"fullSeason,omitempty"`
+	CoverageCount    int    `json:"coverageCount,omitempty"` // negative for standard TV, positive for anime
+	FirstEpisode     int    `json:"firstEpisode,omitempty"`
+	IndexerFlagScore int    `json:"indexerFlagScore,omitempty"`
+	IndexerPriority  int    `json:"indexerPriority"`
+	Torrent          bool   `json:"torrent"`
+	Seeders          int    `json:"seeders"`
+	Peers            int    `json:"peers"`
+	AgeBucket        int    `json:"ageBucket"`
+	SizeBucket       int64  `json:"sizeBucket"`
+	ReleaseID        string `json:"releaseId"`
 }
 
 // Release carries the per-release inputs of the comparer.
 type Release struct {
-	ID              string
-	Torrent         bool
-	PreferTorrent   bool
-	IndexerPriority int
-	Seeders         int // -1 when unknown
-	Leechers        int // -1 when unknown
-	PublishedAt     time.Time
-	Size            int64   // 0 when unknown
-	PreferredSize   float64 // bytes; 0 when unset
+	ID               string
+	FullSeason       bool
+	EpisodeCount     int
+	FirstEpisode     int
+	Anime            bool
+	IndexerFlagScore int // zero when flag preference is disabled
+	Torrent          bool
+	PreferTorrent    bool
+	IndexerPriority  int
+	Seeders          int // -1 when unknown
+	Leechers         int // -1 when unknown
+	PublishedAt      time.Time
+	Size             int64   // 0 when unknown
+	PreferredSize    float64 // bytes; 0 when unset
 }
 
 // Build precomputes the key (EVL-082). qualityIndex is the profile item
@@ -71,6 +84,12 @@ func Build(release Release, qualityIndex, revisionReal, revisionVersion, score i
 		QualityIndex: qualityIndex, RevisionReal: revisionReal, RevisionVersion: revisionVersion,
 		Score: score, Preferred: release.Torrent == release.PreferTorrent,
 		IndexerPriority: release.IndexerPriority, Torrent: release.Torrent, ReleaseID: release.ID,
+		FullSeason: release.FullSeason, CoverageCount: release.EpisodeCount,
+		FirstEpisode: release.FirstEpisode, IndexerFlagScore: release.IndexerFlagScore,
+	}
+	// Standard releases prefer fewer episodes. Anime releases prefer more.
+	if !release.Anime {
+		key.CoverageCount = -key.CoverageCount
 	}
 	if release.Torrent {
 		// Sonarr ComparePeersIfTorrent: round(log10) of seeders, then of peers.
@@ -137,6 +156,14 @@ func Compare(a, b Key, keys []Name) (int, Name) {
 			c = cmp.Compare(a.Score, b.Score)
 		case Protocol:
 			c = compareBool(a.Preferred, b.Preferred)
+		case Coverage:
+			if c = compareBool(a.FullSeason, b.FullSeason); c == 0 {
+				c = cmp.Compare(a.CoverageCount, b.CoverageCount)
+			}
+		case FirstItem:
+			c = cmp.Compare(b.FirstEpisode, a.FirstEpisode)
+		case IndexerFlags:
+			c = cmp.Compare(a.IndexerFlagScore, b.IndexerFlagScore)
 		case IndexerPriority:
 			c = cmp.Compare(b.IndexerPriority, a.IndexerPriority)
 		case Peers:
@@ -193,19 +220,27 @@ func Order(keys []Key, names []Name) []Placement {
 	for i := range order {
 		order[i] = i
 	}
-	slices.SortStableFunc(order, func(a, b int) int {
-		c, _ := Compare(keys[a], keys[b], names)
-		return -c
-	})
+	slices.SortStableFunc(order, func(a, b int) int { return compareBestFirst(keys[a], keys[b], names) })
 	placements := make([]Placement, len(order))
 	for position, index := range order {
 		placement := Placement{Index: index, Rank: position + 1}
 		if position > 0 {
 			winner := keys[order[0]]
 			_, placement.Key = Compare(winner, keys[index], names)
+			if placement.Key == "" && winner.ReleaseID != keys[index].ReleaseID {
+				placement.Key = ReleaseID
+			}
 			placement.LostTo = winner.ReleaseID
 		}
 		placements[position] = placement
 	}
 	return placements
+}
+
+// compareBestFirst orders candidates for display and search traversal.
+func compareBestFirst(a, b Key, names []Name) int {
+	if result, _ := Compare(a, b, names); result != 0 {
+		return -result
+	}
+	return cmp.Compare(a.ReleaseID, b.ReleaseID)
 }

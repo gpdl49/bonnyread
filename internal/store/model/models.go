@@ -101,18 +101,24 @@ type EvaluationFinding struct {
 
 // RankKey mirrors evaluation/rank.Key (EVL-082).
 type RankKey struct {
-	QualityIndex    int    `json:"qualityIndex"`
-	RevisionReal    int    `json:"revisionReal"`
-	RevisionVersion int    `json:"revisionVersion"`
-	Score           int    `json:"score"`
-	Preferred       bool   `json:"preferredProtocol"`
-	IndexerPriority int    `json:"indexerPriority"`
-	Torrent         bool   `json:"torrent"`
-	Seeders         int    `json:"seeders"`
-	Peers           int    `json:"peers"`
-	AgeBucket       int    `json:"ageBucket"`
-	SizeBucket      int64  `json:"sizeBucket"`
-	ReleaseID       string `json:"releaseId"`
+	QualityIndex int `json:"qualityIndex"`
+	// RevisionReal and RevisionVersion are zero when the propers policy is
+	// DoNotPrefer (EVL-070).
+	RevisionReal     int    `json:"revisionReal"`
+	RevisionVersion  int    `json:"revisionVersion"`
+	Score            int    `json:"score"`
+	Preferred        bool   `json:"preferredProtocol"`
+	FullSeason       bool   `json:"fullSeason,omitempty"`
+	CoverageCount    int    `json:"coverageCount,omitempty"`
+	FirstEpisode     int    `json:"firstEpisode,omitempty"`
+	IndexerFlagScore int    `json:"indexerFlagScore,omitempty"`
+	IndexerPriority  int    `json:"indexerPriority"`
+	Torrent          bool   `json:"torrent"`
+	Seeders          int    `json:"seeders"`
+	Peers            int    `json:"peers"`
+	AgeBucket        int    `json:"ageBucket"`
+	SizeBucket       int64  `json:"sizeBucket"`
+	ReleaseID        string `json:"releaseId"`
 }
 
 // QualityProfileItem is one profile item: a quality, or a group of equal

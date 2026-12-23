@@ -229,3 +229,28 @@ var flagViews = map[string]func(IndexerFlags) bool{
 	"freeleech75":  func(f IndexerFlags) bool { return f.DownloadFactor == 0.25 },
 	"doubleupload": func(f IndexerFlags) bool { return f.UploadFactor == 2 },
 }
+
+// RankScore is Radarr's score for the preferred indexer flags (EVL-081).
+func (f IndexerFlags) RankScore() int {
+	var internal, approved, golden bool
+	for _, flag := range f.Set {
+		switch canonicalFlag(flag) {
+		case "internal":
+			internal = true
+		case "approved":
+			approved = true
+		case "golden":
+			golden = true
+		}
+	}
+	score := 0
+	for _, preferred := range []bool{internal, approved, golden, flagViews["doubleupload"](f), flagViews["freeleech"](f)} {
+		if preferred {
+			score += 2
+		}
+	}
+	if flagViews["halfleech"](f) {
+		score++
+	}
+	return score
+}
