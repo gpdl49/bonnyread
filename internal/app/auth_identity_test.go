@@ -47,6 +47,18 @@ type identityHarness struct {
 
 func openIdentityApp(t *testing.T, mutate func(*Config)) *identityHarness {
 	t.Helper()
+	config := identityConfig(t)
+	if mutate != nil {
+		mutate(&config)
+	}
+	h := &identityHarness{t: t, clock: time.Unix(1_900_000_000, 0), config: config}
+	h.open()
+	t.Cleanup(func() { _ = h.core.Close() })
+	return h
+}
+
+func identityConfig(t *testing.T) Config {
+	t.Helper()
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -59,19 +71,12 @@ func openIdentityApp(t *testing.T, mutate func(*Config)) *identityHarness {
 	if err := os.WriteFile(filepath.Join(base, "owner"), []byte(identityPassword), 0600); err != nil {
 		t.Fatal(err)
 	}
-	config := Config{
+	return Config{
 		StateDir: filepath.Join(base, "state"), DownloadDir: filepath.Join(base, "downloads"),
 		LibraryDir: filepath.Join(base, "library"), IndexerOrigin: "http://127.0.0.1:1", IndexerKey: "fixture-key",
 		NZBFastOrigin: "http://127.0.0.1:1", NZBFastKey: "fixture-downloader-key",
 		OwnerName: "fixture-owner", OwnerPasswordFile: filepath.Join(base, "owner"),
 	}
-	if mutate != nil {
-		mutate(&config)
-	}
-	h := &identityHarness{t: t, clock: time.Unix(1_900_000_000, 0), config: config}
-	h.open()
-	t.Cleanup(func() { _ = h.core.Close() })
-	return h
 }
 
 // open starts the app on the harness's state directory with the harness
@@ -119,6 +124,13 @@ func keyCredential(name, value string) credential {
 
 func (h *identityHarness) send(method, route, body string, cred credential) *httptest.ResponseRecorder {
 	h.t.Helper()
+	w := httptest.NewRecorder()
+	h.handler.ServeHTTP(w, h.request(method, route, body, cred))
+	return w
+}
+
+func (h *identityHarness) request(method, route, body string, cred credential) *http.Request {
+	h.t.Helper()
 	r := httptest.NewRequest(method, route, strings.NewReader(body))
 	r.RemoteAddr = "127.0.0.1:50000"
 	if h.rotatePeers {
@@ -137,9 +149,7 @@ func (h *identityHarness) send(method, route, body string, cred credential) *htt
 	if cred.header[0] != "" {
 		r.Header.Set(cred.header[0], cred.header[1])
 	}
-	w := httptest.NewRecorder()
-	h.handler.ServeHTTP(w, r)
-	return w
+	return r
 }
 
 func (h *identityHarness) expect(w *httptest.ResponseRecorder, status int, code string) {
@@ -356,7 +366,7 @@ func TestTOTPMandatoryForOwnerWhenNotLoopbackOnly(t *testing.T) {
 	}
 	session := w.Result().Cookies()[0]
 	// Only enrolment, sign-out and /auth/me are reachable until enrolment.
-	for _, route := range []string{"/api/v1/items", "/api/v1/audit-events", "/api/v1/api-keys", "/api/v1/events"} {
+	for _, route := range []string{"/api/v1/items", "/api/v1/audit-events", "/api/v1/api-keys", "/api/v1/events", "/metrics", "/metrics/cluster"} {
 		h.expect(h.send("GET", route, "", cookieCredential(session)), 403, "totp_enrolment_required")
 	}
 	me := decode[struct {
