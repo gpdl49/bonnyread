@@ -28,8 +28,8 @@ paths:
         for one of the same seasons in the same slot. It returns 409 request_overlap, and a quota bypass
         does not lift it. The first implementation accepts complete, standard-numbered TV series and
         seasons only, with preset and searchOnFulfil stated explicitly. It returns 422 validation_failed
-        for other targets (movies, single episodes), for a missing preset or searchOnFulfil, and for
-        searchOnFulfil true, and 409 conflict for a catalog target that is not complete. If the principal
+        for other targets (movies, single episodes) or a missing preset or searchOnFulfil, and
+        409 conflict for a catalog target that is not complete. If the principal
         holds one of the slot's autoApproveFor roles in the target's scope, the request is approved and
         fulfilled in the same transaction, with the requester as decidedBy; otherwise it is pending. If the
         library root is unavailable, an auto-approved request is stored as approved without fulfilledAt, and
@@ -370,7 +370,7 @@ components:
         includeSpecials: {type: boolean, description: Applies only to TV requests.}
         bypassQuota: {type: boolean}
         preset: {$ref: '#/components/schemas/RequestPreset'}
-        searchOnFulfil: {type: boolean, description: Search once when the request is fulfilled. Only false is supported.}
+        searchOnFulfil: {type: boolean, description: Queue exact episode searches for eligible episodes in scope when the request is fulfilled.}
     RequestPreset:
       type: string
       description: One-shot monitoring selection applied at fulfilment (DOM-082). TV requests must state it.

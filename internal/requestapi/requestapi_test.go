@@ -526,7 +526,11 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	s.fails(s.send(alice, "POST", requests, one, "Idempotency-Key", ""), 400, "validation_failed")
 	s.fails(s.send(alice, "POST", requests, target(s.series[0][1], `,"quotaUnits":0`)), 400, "validation_failed")
 	s.fails(s.send(alice, "POST", requests, target(s.series[0][1], `,"requestedBy":"bob"`)), 400, "validation_failed")
-	s.fails(s.send(alice, "POST", requests, strings.Replace(one, `"searchOnFulfil":false`, `"searchOnFulfil":true`, 1)), 422, "validation_failed")
+	s.fails(s.send(alice, "POST", requests, strings.Replace(one, `,"searchOnFulfil":false`, "", 1)), 422, "validation_failed")
+	var episodeID int64
+	s.must(s.db.QueryRowContext(t.Context(), store.Bind(s.pg, "SELECT MIN(id) FROM items WHERE container_id = ?"), s.series[0][1]).Scan(&episodeID))
+	episodeRequest := fmt.Sprintf(`{"target":{"itemId":"%d"},"slotId":"tv-hd","preset":"all","searchOnFulfil":true}`, episodeID)
+	s.fails(s.send(alice, "POST", requests, episodeRequest), 422, "validation_failed")
 	s.fails(s.send(alice, "POST", requests, target("999999")), 404, "not_found")
 	if s.audits("ok")+s.audits("denied")+s.count("SELECT COUNT(*) FROM user_requests") != 0 {
 		t.Fatal("a rejected submission left a request or an audit entry")
@@ -937,6 +941,38 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	var none sql.NullString
 	if err := s.db.QueryRowContext(t.Context(), "SELECT id FROM tv_searches LIMIT 1").Scan(&none); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("the workflow started a search: %v %v", none, err)
+	}
+
+	// An explicit search choice is stored while pending. Approval fulfils
+	// the request and queues one search per episode in the chosen season.
+	season := s.series[2][2]
+	searchBody := strings.Replace(target(season), `"searchOnFulfil":false`, `"searchOnFulfil":true`, 1)
+	res = s.send(alice, "POST", requests, searchBody)
+	wantsSearch := s.ok(res, 201)
+	if wantsSearch.Status != wire.Pending || wantsSearch.SearchOnFulfil == nil || !*wantsSearch.SearchOnFulfil ||
+		s.count("SELECT COUNT(*) FROM tv_searches") != 0 {
+		t.Fatalf("pending search request: %s", res.body)
+	}
+	tag = res.Header.Get("ETag")
+	res = s.act(mod, wantsSearch.Id, "approve", tag, "", "Idempotency-Key", "approve-search")
+	if got := s.ok(res, 200); got.Status != wire.Approved || got.FulfilledAt == nil || got.SearchOnFulfil == nil || !*got.SearchOnFulfil {
+		t.Fatalf("approved search request: %s", res.body)
+	}
+	if again := s.act(mod, wantsSearch.Id, "approve", tag, "", "Idempotency-Key", "approve-search"); !bytes.Equal(again.body, res.body) || again.Header.Get("Idempotent-Replayed") != "true" {
+		t.Fatalf("search approval replay: %d %s", again.StatusCode, again.body)
+	}
+	scoped := s.count(`SELECT COUNT(DISTINCT slots.item_id)
+		FROM tv_searches searches
+		JOIN item_slots slots ON slots.id = searches.item_slot_id
+		JOIN items ON items.id = slots.item_id
+		JOIN river_job jobs ON jobs.args ->> 'target' = searches.id
+		WHERE jobs.kind = 'first_live' AND jobs.args ->> 'action' = 'tv_search'
+			AND slots.slot_definition_id = 'tv-hd' AND items.container_id = ?`, season)
+	searches := s.count("SELECT COUNT(*) FROM tv_searches")
+	jobs := s.count("SELECT COUNT(*) FROM river_job WHERE kind = 'first_live' AND args ->> 'action' = 'tv_search'")
+	downloads := s.count("SELECT COUNT(*) FROM tv_downloads")
+	if scoped != 2 || searches != 2 || jobs != 2 || downloads != 0 {
+		t.Fatalf("request acquisition: %d episode targets, %d searches, %d jobs, %d downloads", scoped, searches, jobs, downloads)
 	}
 
 	// Jobs of the movie and TV workflows read as before.

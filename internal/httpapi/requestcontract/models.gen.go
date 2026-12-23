@@ -300,7 +300,7 @@ type CreateUserRequest struct {
 	// Preset One-shot monitoring selection applied at fulfilment (DOM-082). TV requests must state it.
 	Preset *RequestPreset `json:"preset,omitempty"`
 
-	// SearchOnFulfil Search once when the request is fulfilled. Only false is supported.
+	// SearchOnFulfil Queue exact episode searches for eligible episodes in scope when the request is fulfilled.
 	SearchOnFulfil *bool  `json:"searchOnFulfil,omitempty"`
 	SlotId         string `json:"slotId"`
 

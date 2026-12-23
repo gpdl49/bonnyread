@@ -83,6 +83,9 @@ func tvEpisodeSearchSlot(ctx context.Context, catalog *ent.Client, series, episo
 func eligibleTVSearch(slot *ent.ItemSlot, now time.Time) bool {
 	row := slot.Edges.Item
 	info := row.Edges.EpisodeInfo
+	if info == nil {
+		return false
+	}
 	placement := slot.Edges.TitleSlot
 	numbering := false
 	switch valueOf(placement.Edges.Title.SeriesType) {
@@ -128,9 +131,11 @@ func (app *App) createTVEpisodeSearch(ctx context.Context, tx *store.Tx, slot *e
 }
 
 func loadTVSearch(ctx context.Context, catalog *ent.Client, id string) (*ent.TVSearch, error) {
-	return catalog.TVSearch.Query().Where(tvsearch.IDEQ(id)).WithItemSlot(func(slot *ent.ItemSlotQuery) {
-		slot.WithTitleSlot(withTVTitle).WithItem(func(row *ent.ItemQuery) { row.WithEpisodeInfo() })
-	}).Only(ctx)
+	return catalog.TVSearch.Query().Where(tvsearch.IDEQ(id)).WithItemSlot(withTVSearchSlot).Only(ctx)
+}
+
+func withTVSearchSlot(slot *ent.ItemSlotQuery) {
+	slot.WithTitleSlot(withTVTitle).WithItem(func(row *ent.ItemQuery) { row.WithEpisodeInfo() })
 }
 
 func authorizedTVSearch(ctx context.Context, catalog *ent.Client, permission, id string) (*ent.TVSearch, error) {
@@ -195,6 +200,15 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 	slot := search.Edges.ItemSlot
 	if !eligibleTVSearch(slot, work.app.clock()) || time.Since(search.CreatedAt) > indexerSearchTTL {
 		return work.failTVSearch(ctx, search.ID, nil)
+	}
+	if scope := work.job.Args.TVRequestScope; scope != nil {
+		valid, err := scope.matches(ctx, catalog, slot)
+		if err != nil {
+			return err
+		}
+		if !valid {
+			return work.failTVSearch(ctx, search.ID, nil)
+		}
 	}
 	series, err := tvSeriesRecord(ctx, catalog, valueOf(slot.Edges.TitleSlot.Edges.Title.EntityID))
 	if err != nil {
