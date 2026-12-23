@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/argon2"
 
@@ -421,21 +422,31 @@ func (app *App) authenticateSession(ctx context.Context, token string) (httpapi.
 		return httpapi.Principal{}, nil
 	}
 	id := tokenHash(token)
-	row, err := app.store.Catalog.Session.Query().Where(session.IDEQ(id), session.ExpiresAtGT(time.Now().UTC())).Only(ctx)
-	if ent.IsNotFound(err) || (err == nil && row.UserID == "") {
-		return httpapi.Principal{}, nil
-	}
-	if err != nil {
-		return httpapi.Principal{}, err
-	}
-	u, err := app.store.Catalog.User.Get(ctx, row.UserID)
+	// A role change advances both versions in one transaction. Read them in
+	// one statement so a valid session cannot look revoked across that commit.
+	const sessionVersionColumn = "session_principal_version"
+	u, err := app.store.Catalog.User.Query().Where(func(q *entsql.Selector) {
+		sessions := entsql.Table(session.Table)
+		q.Join(sessions).On(q.C(user.FieldID), sessions.C(session.FieldUserID))
+		q.Where(entsql.EQ(sessions.C(session.FieldID), id))
+		q.Where(entsql.GT(sessions.C(session.FieldExpiresAt), time.Now().UTC()))
+		q.AppendSelectAs(sessions.C(session.FieldPrincipalVersion), sessionVersionColumn)
+	}).Only(ctx)
 	if ent.IsNotFound(err) || (err == nil && u.Disabled) {
 		return httpapi.Principal{}, nil
 	}
 	if err != nil {
 		return httpapi.Principal{}, err
 	}
-	if row.PrincipalVersion != u.PrincipalVersion {
+	value, err := u.Value(sessionVersionColumn)
+	if err != nil {
+		return httpapi.Principal{}, err
+	}
+	version, ok := value.(int64)
+	if !ok {
+		return httpapi.Principal{}, fmt.Errorf("unexpected session principal version type %T", value)
+	}
+	if version != u.PrincipalVersion {
 		return httpapi.Principal{}, problem(401, "credential_revoked", "The account changed; sign in again.")
 	}
 	principal, err := app.principalFor(ctx, u, httpapi.CredentialSession, id)

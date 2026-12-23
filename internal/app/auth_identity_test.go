@@ -365,10 +365,14 @@ func TestTOTPMandatoryForOwnerWhenNotLoopbackOnly(t *testing.T) {
 		t.Fatalf("login step %q with %d cookies", step, len(w.Result().Cookies()))
 	}
 	session := w.Result().Cookies()[0]
-	// Only enrolment, sign-out and /auth/me are reachable until enrolment.
-	for _, route := range []string{"/api/v1/items", "/api/v1/audit-events", "/api/v1/api-keys", "/api/v1/events", "/metrics", "/metrics/cluster"} {
+	// Protected routes without an enrolment exemption are blocked.
+	for _, route := range []string{
+		"/api/v1/items", "/api/v1/audit-events", "/api/v1/api-keys", "/api/v1/events",
+		"/api/v1/openapi.json", "/metrics", "/metrics/cluster",
+	} {
 		h.expect(h.send("GET", route, "", cookieCredential(session)), 403, "totp_enrolment_required")
 	}
+	h.expect(h.send("GET", "/api/v1/meta", "", credential{}), 200, "")
 	me := decode[struct {
 		LoopbackOnly bool
 		Totp         struct{ Required, EnrolmentRequired bool }
@@ -378,6 +382,7 @@ func TestTOTPMandatoryForOwnerWhenNotLoopbackOnly(t *testing.T) {
 	}
 	secret, _ := h.enrol(session)
 	h.expect(h.send("GET", "/api/v1/items", "", cookieCredential(session)), 200, "")
+	h.expect(h.send("GET", "/api/v1/openapi.json", "", cookieCredential(session)), 200, "")
 	// Mandatory TOTP cannot be disabled.
 	h.expect(h.send("POST", "/api/v1/auth/totp/disable", `{"code":"`+h.code(secret, 1)+`"}`, cookieCredential(session)), 409, "totp_required")
 
