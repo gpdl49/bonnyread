@@ -39,6 +39,8 @@ test('the published app advertises no request operations and shows no request co
   await expect(page.getByText('Requests are not available on this server.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Requests', exact: true })).toBeVisible();
   await expect(region(page, 'Find TV series to request')).toHaveCount(0);
+  // The Owner holds request:approve, but no review queue appears without the routes.
+  await expect(region(page, 'Requests to review')).toHaveCount(0);
   expect(seen, 'staged request calls').toEqual([]);
 
   // A Requester, who has no library access, gets no discovery or request controls either.

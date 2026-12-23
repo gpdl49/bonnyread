@@ -23,6 +23,9 @@ const operations = {
   listUserRequests: { path: '/api/v1/requests', method: 'get', status: '200' },
   getUserRequest: { path: '/api/v1/requests/{id}', method: 'get', status: '200' },
   withdrawUserRequest: { path: '/api/v1/requests/{id}/withdraw', method: 'post', status: '200' },
+  approveUserRequest: { path: '/api/v1/requests/{id}/approve', method: 'post', status: '200' },
+  declineUserRequest: { path: '/api/v1/requests/{id}/decline', method: 'post', status: '200' },
+  retryUserRequest: { path: '/api/v1/requests/{id}/retry', method: 'post', status: '200' },
   getMyRequestQuota: { path: '/api/v1/users/me/quota', method: 'get', status: '200' },
   searchRequestableTV: { path: '/api/v1/discover/tv/search', method: 'get', status: '200' },
   getTVRequestTarget: { path: '/api/v1/discover/tv/{tmdbId}/request-target', method: 'get', status: '200' }
@@ -71,9 +74,15 @@ export type RequestAccess = {
   quota: boolean;
   /** Find TV series in TMDb and resolve them to catalog request targets, without library:read. */
   discover: boolean;
+  /** Review other principals' TV requests: list them, and approve or decline pending ones with If-Match. */
+  review: boolean;
+  /** Queue the stopped fulfilment of an approved request again with If-Match. */
+  retry: boolean;
 };
 
-export const noRequestAccess: RequestAccess = { create: false, list: false, withdraw: false, refresh: false, quota: false, discover: false };
+export const noRequestAccess: RequestAccess = {
+  create: false, list: false, withdraw: false, refresh: false, quota: false, discover: false, review: false, retry: false
+};
 
 /** Built-in roles that grant discover:read (internal/app/auth_roles.go). */
 const discoverRoles: readonly Role[] = ['owner', 'admin', 'manager', 'member', 'requester', 'viewer'];
@@ -88,6 +97,19 @@ function canDiscoverTV(principal: Schema['Principal']) {
     principal.assignments.some(({ role, kinds }) => discoverRoles.includes(role) && (kinds.length === 0 || kinds.includes('tv')));
 }
 
+/** Built-in roles that grant request:approve (internal/app/auth_roles.go, IAM-071). */
+const approverRoles: readonly Role[] = ['owner', 'admin', 'manager'];
+
+/**
+ * Some assignment of an approving role must cover TV. Library groups still
+ * narrow which requests the server lists and lets this principal decide; a
+ * request outside them reads as absent (404).
+ */
+function canApproveTV(principal: Schema['Principal']) {
+  return can(principal, 'request:approve') && can(principal, 'request:read') &&
+    principal.assignments.some(({ role, kinds }) => approverRoles.includes(role) && (kinds.length === 0 || kinds.includes('tv')));
+}
+
 /** Each control needs both the advertised operation and the principal's grant; the server still decides. */
 export function requestAccess(support: RequestSupport | undefined, principal: Schema['Principal'] | undefined): RequestAccess {
   if (support?.state !== 'ready' || !principal) return noRequestAccess;
@@ -100,13 +122,15 @@ export function requestAccess(support: RequestSupport | undefined, principal: Sc
     withdraw: has('withdrawUserRequest') && has('getUserRequest') && read && can(principal, 'request:update'),
     quota: has('getMyRequestQuota'),
     // A discovered series is only useful if it can be requested from here.
-    discover: has('searchRequestableTV') && has('getTVRequestTarget') && has('createUserRequest') && canDiscoverTV(principal)
+    discover: has('searchRequestableTV') && has('getTVRequestTarget') && has('createUserRequest') && canDiscoverTV(principal),
+    review: has('listUserRequests') && has('getUserRequest') && has('approveUserRequest') && has('declineUserRequest') && canApproveTV(principal),
+    retry: has('listUserRequests') && has('getUserRequest') && has('retryUserRequest') && canApproveTV(principal)
   };
 }
 
 /** Skip discovery for principals that could use none of the request operations. */
 export function mayRequest(principal: Schema['Principal'] | undefined) {
-  return can(principal, 'request:create') || can(principal, 'request:read');
+  return can(principal, 'request:create') || can(principal, 'request:read') || can(principal, 'request:approve');
 }
 
 export function createRequestAPI(base: string) {
@@ -209,6 +233,14 @@ export function quotaSummary(quota: KindQuota) {
   return `${quota.remaining ?? 0} of ${quota.limit} season${quota.limit === 1 ? '' : 's'} left in a ${quota.days}-day window`;
 }
 
+/** The longest decline reason the server stores (DeclineRequest.declineReason). */
+export const declineReasonLimit = 512;
+
+/** A pending request awaits a decision; an approved one whose fulfilment stopped needs a retry. */
+export function needsReview(request: UserRequest) {
+  return request.status === 'pending' || (request.status === 'approved' && request.fulfilment?.state === 'stopped');
+}
+
 /** Turns a staged contract problem into the requester's feedback. */
 export function requestProblem(cause: unknown, fallback: string): { message: string; overlap?: readonly string[] } {
   if (!(cause instanceof APIError)) return { message: cause instanceof Error ? cause.message : fallback };
@@ -231,6 +263,8 @@ export function requestProblem(cause: unknown, fallback: string): { message: str
       return { message: 'Your role cannot request TV series on this server.' };
     case 'precondition_failed':
       return { message: 'This request changed since it was loaded. Review its current status and try again.' };
+    case 'precondition_required':
+      return { message: 'The request version was missing. Reload the request and try again.' };
     case 'idempotency_in_progress':
       return { message: 'The previous attempt is still being processed. Try again in a moment.' };
   }
