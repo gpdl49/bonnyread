@@ -23,7 +23,8 @@ type templateFailure struct {
 func (r report) failedFiles() int {
 	count := len(r.RejectedYAML)
 	for _, file := range r.Files {
-		if (file.Render != nil && len(file.Render.Failures) > 0) ||
+		if (file.Validation != nil && (file.Validation.Errors > 0 || len(file.Failures) > 0)) ||
+			(file.Render != nil && len(file.Render.Failures) > 0) ||
 			(file.Fixtures != nil && len(file.Fixtures.Failures) > 0) {
 			count++
 		}

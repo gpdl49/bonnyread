@@ -9,14 +9,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 )
 
-const goldenTree = "85a3d7c29e3d10ff31e2a2a326fa2fed23e09207"
+const goldenTree = "734564a50e2d93dbe5deaf8055c2788cf280dc81"
 
 func TestGoldenFixture(t *testing.T) {
 	manifest, err := loadCases("testdata/golden/cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	opt := scanOptions{render: true, fixtures: manifest}
+	opt := scanOptions{validate: true, render: true, fixtures: manifest}
 	run := func() (report, []byte) {
 		t.Helper()
 		r, err := inventoryWithOptions("testdata/golden/definitions", goldenTree, true, opt)
@@ -30,16 +30,16 @@ func TestGoldenFixture(t *testing.T) {
 		return r, data
 	}
 	r, data := run()
-	if len(r.Files) != 2 || r.failedFiles() != 0 {
+	if len(r.Files) != 2 || r.SchemaVersion != 11 || r.failedFiles() != 0 {
 		t.Fatalf("report %s", data)
 	}
 	f := r.Files[0]
-	if f.Candidates != 6 || f.Compiled != 6 || f.Render.Rendered != 6 ||
+	if f.Validation == nil || f.Validation.Warnings != 0 || f.Candidates != 6 || f.Compiled != 6 || f.Render.Rendered != 6 ||
 		f.Fixtures.Cases != 2 || f.Fixtures.Passed != 2 {
 		t.Fatalf("report %s", data)
 	}
 	f = r.Files[1]
-	if f.File != "orchard.yml" || f.Candidates != 5 || f.Compiled != 5 || f.Render.Rendered != 5 ||
+	if f.Validation == nil || f.Validation.Warnings != 0 || f.File != "orchard.yml" || f.Candidates != 5 || f.Compiled != 5 || f.Render.Rendered != 5 ||
 		f.Fixtures.Cases != 2 || f.Fixtures.Passed != 2 {
 		t.Fatalf("report %s", data)
 	}
@@ -82,7 +82,7 @@ func TestGoldenReleaseOrder(t *testing.T) {
 	}
 	want := manifest.Definitions["orchard.yml"][0].WantReleases
 	want[0], want[1] = want[1], want[0]
-	r, err := inventoryWithOptions("testdata/golden/definitions", goldenTree, true, scanOptions{true, manifest})
+	r, err := inventoryWithOptions("testdata/golden/definitions", goldenTree, true, scanOptions{render: true, fixtures: manifest})
 	if err != nil || r.failedFiles() != 1 {
 		t.Fatalf("report %+v, error %v", r, err)
 	}
@@ -94,7 +94,7 @@ func TestGoldenReleaseOrder(t *testing.T) {
 
 func TestGoldenMissingFixtureAndMismatchedTree(t *testing.T) {
 	manifest := &goldenManifest{Tree: syntheticTree, Definitions: map[string][]goldenCase{}}
-	r, err := inventoryWithOptions("testdata/synthetic", syntheticTree, true, scanOptions{true, manifest})
+	r, err := inventoryWithOptions("testdata/synthetic", syntheticTree, true, scanOptions{render: true, fixtures: manifest})
 	if err != nil || r.failedFiles() != 2 || len(r.Files) != 2 {
 		t.Fatalf("report %+v, error %v", r, err)
 	}
@@ -104,12 +104,12 @@ func TestGoldenMissingFixtureAndMismatchedTree(t *testing.T) {
 		}
 	}
 	manifest.Tree = goldenTree
-	if _, err := inventoryWithOptions("testdata/synthetic", syntheticTree, true, scanOptions{true, manifest}); err == nil {
+	if _, err := inventoryWithOptions("testdata/synthetic", syntheticTree, true, scanOptions{render: true, fixtures: manifest}); err == nil {
 		t.Fatal("accepted fixture manifest pinned to a different definition tree")
 	}
 	manifest.Tree = syntheticTree
 	manifest.Definitions["absent.yml"] = []goldenCase{{}}
-	if _, err := inventoryWithOptions("testdata/synthetic", syntheticTree, true, scanOptions{true, manifest}); err == nil {
+	if _, err := inventoryWithOptions("testdata/synthetic", syntheticTree, true, scanOptions{render: true, fixtures: manifest}); err == nil {
 		t.Fatal("accepted a fixture case for a definition outside the verified tree")
 	}
 }

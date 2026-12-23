@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "type": "object",
+  "required": ["id", "name", "search"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "name": {"type": "string"},
+    "search": {"$ref": "#/$defs/search"}
+  },
+  "$defs": {
+    "search": {
+      "type": "object",
+      "required": ["paths", "rows", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["path", "response"],
+            "additionalProperties": false,
+            "properties": {
+              "path": {"type": "string"},
+              "inputs": {"$ref": "#/$defs/inputs"},
+              "response": {
+                "type": "object",
+                "required": ["type"],
+                "additionalProperties": false,
+                "properties": {"type": {"const": "json"}}
+              }
+            }
+          }
+        },
+        "inputs": {"$ref": "#/$defs/inputs"},
+        "rows": {
+          "type": "object",
+          "required": ["selector"],
+          "additionalProperties": false,
+          "properties": {"selector": {"type": "string"}}
+        },
+        "fields": {
+          "type": "object",
+          "required": ["title", "download"],
+          "additionalProperties": {
+            "type": "object",
+            "oneOf": [{"required": ["selector"]}, {"required": ["text"]}],
+            "additionalProperties": false,
+            "properties": {"selector": {"type": "string"}, "text": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "inputs": {"type": "object", "additionalProperties": {"type": "string"}}
+  }
+}
