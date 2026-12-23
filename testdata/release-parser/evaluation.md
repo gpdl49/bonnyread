@@ -209,8 +209,9 @@ objects. Each asserted field (`version`, `real`, `is_repack`) is compared on
 its own and unasserted fields are never filled in. The pinned helper's
 `proper` argument asserts version 2 or 1. This covers all 286 partial revision
 assertions the exporter used to drop and emits 35 more rows (the anime version
-and revision-regex fixtures and the repack table). Sonarr revisions stay
-unprojected and the Sonarr export is byte-identical.
+and revision-regex fixtures and the repack table). Sonarr revisions were
+projected the same way later the same day; see
+[sonarr-evaluation.md](sonarr-evaluation.md#revision-coverage-2026-12-23).
 
 Measured on darwin/arm64, Go 1.27.5, `GOMAXPROCS=1`, with the CI command
 on a fresh pinned export. `radarr-movie.json` SHA-256
@@ -244,7 +245,7 @@ at its total and `known_failures` stays empty.
   or HDR. Two `TestCaseSource` declarations are not expanded. Until the
   exporter projects these rows, a 580/580 score does not cover "every case"
   of the Radarr suite.
-- **Sonarr.** The Sonarr TV corpus (996 projected cases) is scored by the TV
+- **Sonarr.** The Sonarr TV corpus (1039 projected cases) is scored by the TV
   parser and evaluator work, not by the movie runtime, and this measurement
   does not cover it.
 - **Dictionarry agreement** and the RDM-020 fixture review are unchanged.

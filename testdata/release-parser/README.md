@@ -20,7 +20,7 @@ go test -count=1 -v ./internal/releaseparser/...
 CI fetches the pinned Sonarr and Radarr `ParserTests` sources at the commits
 listed in this README, verifies `scripts/parser-corpora-manifest.json`, runs
 `internal/releaseparser/eval/arr_export.py` into a disposable directory, and
-scores the runtime movie parser against the exported Radarr corpus. Upstream
+scores the runtime movie and TV parsers against the exported Radarr and Sonarr corpora. Upstream
 fixture text never enters the repository (D24).
 
 Local run from the repository root:

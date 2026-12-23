@@ -73,7 +73,7 @@
     }
   },
   "corpus_sha256": {
-    "sonarr-tv.json": "79422a2383626e65f05cca7b35f757f80efc86945adb958928a6855b954bbc94",
+    "sonarr-tv.json": "177b90ac9bf124c49332091fbb5d73c7b25c8c0867b76970341a22d14c0f5305",
     "radarr-movie.json": "742bf85f328e63a73978acbafe0878c2e7d4ce8acfaa3505a5ad414f52f30cd9"
   }
 }

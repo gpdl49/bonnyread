@@ -1,6 +1,6 @@
 {
   "corpus_id": "sonarr-parsertests",
-  "corpus_sha256": "79422a2383626e65f05cca7b35f757f80efc86945adb958928a6855b954bbc94",
+  "corpus_sha256": "177b90ac9bf124c49332091fbb5d73c7b25c8c0867b76970341a22d14c0f5305",
   "counts": {
     "structure": {
       "minimum": 524,
@@ -26,13 +26,17 @@
       "minimum": 260,
       "total": 260
     },
+    "attributes.revision": {
+      "minimum": 303,
+      "total": 303
+    },
     "attributes.source": {
       "minimum": 260,
       "total": 260
     },
     "combined": {
-      "minimum": 996,
-      "total": 996
+      "minimum": 1039,
+      "total": 1039
     }
   },
   "known_failures": {}
