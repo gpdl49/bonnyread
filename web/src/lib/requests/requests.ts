@@ -1,16 +1,21 @@
 import createClient from 'openapi-fetch';
 import { APIError, type Schema } from '$lib/api';
-import { can } from '$lib/security/permissions';
+import { can, type Role } from '$lib/security/permissions';
+import type { components as discoveryComponents, paths as discoveryPaths } from './discovery-schema';
 import type { components as quotaComponents, paths as quotaPaths } from './quota-schema';
 import type { components as requestComponents, paths as requestPaths } from './requests-schema';
 
-// Types come from the staged contracts (api/openapi/p1-requests.yaml and
-// p1-request-quotas.yaml). Nothing here is reachable unless the server
-// advertises the operation in its live OpenAPI document; shipped builds do not.
+// Types come from the staged contracts (api/openapi/p1-requests.yaml,
+// p1-request-quotas.yaml and p1-request-discovery.yaml). Nothing here is
+// reachable unless the server advertises the operation in its live OpenAPI
+// document; shipped builds do not.
 export type RequestSchema = requestComponents['schemas'];
 export type UserRequest = RequestSchema['UserRequest'];
 export type KindQuota = quotaComponents['schemas']['KindQuota'];
 export type RequestQuotas = quotaComponents['schemas']['RequestQuotas'];
+export type DiscoverySchema = discoveryComponents['schemas'];
+export type TVDiscoveryResult = DiscoverySchema['TVDiscoveryResult'];
+export type TVRequestTarget = DiscoverySchema['TVRequestTarget'];
 
 /** The requester-facing operations this slice uses, as the drafts define them. */
 const operations = {
@@ -18,7 +23,9 @@ const operations = {
   listUserRequests: { path: '/api/v1/requests', method: 'get', status: '200' },
   getUserRequest: { path: '/api/v1/requests/{id}', method: 'get', status: '200' },
   withdrawUserRequest: { path: '/api/v1/requests/{id}/withdraw', method: 'post', status: '200' },
-  getMyRequestQuota: { path: '/api/v1/users/me/quota', method: 'get', status: '200' }
+  getMyRequestQuota: { path: '/api/v1/users/me/quota', method: 'get', status: '200' },
+  searchRequestableTV: { path: '/api/v1/discover/tv/search', method: 'get', status: '200' },
+  getTVRequestTarget: { path: '/api/v1/discover/tv/{tmdbId}/request-target', method: 'get', status: '200' }
 } as const;
 
 export type RequestOperation = keyof typeof operations;
@@ -62,9 +69,24 @@ export type RequestAccess = {
   /** Refresh one request's status with If-None-Match. */
   refresh: boolean;
   quota: boolean;
+  /** Find TV series in TMDb and resolve them to catalog request targets, without library:read. */
+  discover: boolean;
 };
 
-export const noRequestAccess: RequestAccess = { create: false, list: false, withdraw: false, refresh: false, quota: false };
+export const noRequestAccess: RequestAccess = { create: false, list: false, withdraw: false, refresh: false, quota: false, discover: false };
+
+/** Built-in roles that grant discover:read (internal/app/auth_roles.go). */
+const discoverRoles: readonly Role[] = ['owner', 'admin', 'manager', 'member', 'requester', 'viewer'];
+
+/**
+ * Discovery is scoped by media kind alone (IAM-062): some assignment of a
+ * discovering role must cover TV, whatever its library groups. The handoff
+ * also needs request:create; the server checks it per kind as well.
+ */
+function canDiscoverTV(principal: Schema['Principal']) {
+  return can(principal, 'discover:read') && can(principal, 'request:create') &&
+    principal.assignments.some(({ role, kinds }) => discoverRoles.includes(role) && (kinds.length === 0 || kinds.includes('tv')));
+}
 
 /** Each control needs both the advertised operation and the principal's grant; the server still decides. */
 export function requestAccess(support: RequestSupport | undefined, principal: Schema['Principal'] | undefined): RequestAccess {
@@ -76,7 +98,9 @@ export function requestAccess(support: RequestSupport | undefined, principal: Sc
     list: has('listUserRequests') && read,
     refresh: has('getUserRequest') && read,
     withdraw: has('withdrawUserRequest') && has('getUserRequest') && read && can(principal, 'request:update'),
-    quota: has('getMyRequestQuota')
+    quota: has('getMyRequestQuota'),
+    // A discovered series is only useful if it can be requested from here.
+    discover: has('searchRequestableTV') && has('getTVRequestTarget') && has('createUserRequest') && canDiscoverTV(principal)
   };
 }
 
@@ -86,7 +110,7 @@ export function mayRequest(principal: Schema['Principal'] | undefined) {
 }
 
 export function createRequestAPI(base: string) {
-  return createClient<requestPaths & quotaPaths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
+  return createClient<requestPaths & quotaPaths & discoveryPaths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
 }
 
 /** The built-in TV slot that the first implementation marks as the default for requests (DOM-041). */

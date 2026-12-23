@@ -4,6 +4,8 @@
   import { createAPI, describe, type Schema } from '$lib/api';
   import { canAccessTV } from '$lib/security/permissions';
   import RequestList from './RequestList.svelte';
+  import TVDiscoveryPanel from './TVDiscoveryPanel.svelte';
+  import { TVDiscovery } from './discovery.svelte';
   import { RequestBook } from './requests.svelte';
   import { discoverRequestSupport, mayRequest, quotaSummary, requestAccess, targetEntity, targetSeasons, type UserRequest } from './requests';
 
@@ -14,6 +16,7 @@
   } = $props();
 
   const book = new RequestBook(base, () => principal?.user.id, () => unauthenticated());
+  const discovery = new TVDiscovery(base, () => unauthenticated());
   const api = createAPI(base);
   let checked = $state(false);
   let loadError = $state('');
@@ -28,6 +31,7 @@
         if (signal.signal.aborted) return;
         if (support?.state === 'unauthenticated') return unauthenticated();
         book.access = requestAccess(support, principal);
+        discovery.enabled = book.access.discover;
         checked = true;
         await book.refreshAll();
       } catch (cause) {
@@ -38,7 +42,14 @@
     return () => {
       signal.abort();
       book.dispose();
+      discovery.dispose();
     };
+  });
+
+  // A requestable discovery target names its series for principals without library:read.
+  $effect(() => {
+    const target = discovery.target?.target;
+    if (target && !titles[target.entityId]) titles[target.entityId] = target.title;
   });
 
   // Series titles are only readable with TV library access; otherwise the catalog ID is shown.
@@ -69,7 +80,7 @@
   <p class="banner" role="status">Loading requests…</p>
 {:else if loadError}
   <p class="banner error" role="alert">{loadError}</p>
-{:else if !book.access.list && !book.access.quota}
+{:else if !book.access.list && !book.access.quota && !book.access.discover}
   <p class="banner" role="status">Requests are not available on this server.</p>
 {:else}
   <section class="panel" aria-labelledby="my-requests-title">
@@ -83,8 +94,11 @@
     {:else if book.quotaLoaded}
       <p class="empty">You cannot request TV series.</p>
     {/if}
-    {#if book.error}<p class="empty" role="alert">{book.error}</p>{/if}
-    {#if book.notice}<p class="empty" role="status">{book.notice}</p>{/if}
+    <!-- An open request form shows the same feedback next to its controls. -->
+    {#if discovery.target?.status !== 'requestable'}
+      {#if book.error}<p class="empty" role="alert">{book.error}</p>{/if}
+      {#if book.notice}<p class="empty" role="status">{book.notice}</p>{/if}
+    {/if}
     {#if book.access.list}
       {#if book.items.length}
         <RequestList {book} items={book.items} label="Your requests" {describeTarget} />
@@ -101,7 +115,10 @@
       {/if}
     {/if}
     {#if book.access.create && canAccessTV(principal, 'library:read')}
-      <p class="empty">To request a series, open it in the <a href="#tv">TV library</a>.</p>
+      <p class="empty">You can also request a series from the <a href="#tv">TV library</a>.</p>
     {/if}
   </section>
+  {#if book.access.discover}
+    <TVDiscoveryPanel {discovery} {book} />
+  {/if}
 {/if}

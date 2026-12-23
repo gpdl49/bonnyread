@@ -5,6 +5,16 @@ import { Naming, namingEventTypes } from './naming.svelte';
 export const fixtureId = 'fixture:lantern-harbor';
 const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', 'principal.changed', ...namingEventTypes, ...healthEventTypes];
 const pageSize = 100;
+
+/**
+ * A principal without library:read or activity:read, such as a Requester,
+ * still uses the app (requests, security): a refused movie read is an empty
+ * list, not an unavailable server.
+ */
+function withoutLibrary(error: unknown): never[] {
+  if (error instanceof APIError && error.status === 403) return [];
+  throw error;
+}
 const jobLimit = 12;
 
 export class Dashboard {
@@ -60,7 +70,7 @@ export class Dashboard {
         this.session = 'sign-in';
         return;
       }
-      this.items = await this.getItems();
+      this.items = await this.getItems().catch(withoutLibrary);
       if (this.disposed) return;
       this.restore();
       this.session = 'ready';
@@ -369,8 +379,8 @@ export class Dashboard {
     const jobIds = [...this.jobIds];
     const revision = this.revision;
     const [items, downloads, results, ...jobs] = await Promise.allSettled([
-      this.getItems(),
-      this.getDownloads(),
+      this.getItems().catch(withoutLibrary),
+      this.getDownloads().catch(withoutLibrary),
       searchId ? this.getReleases(searchId) : Promise.resolve([]),
       ...jobIds.map((id) => this.getJob(id))
     ]);
