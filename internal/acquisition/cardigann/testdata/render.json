@@ -7,5 +7,11 @@
   {"name":"empty inner condition","source":"[{{if eq .Query.Type \"tv search\"}}TV{{if .Query.Ep}}:{{.Query.Ep}}{{else}} pack{{end}}{{else}}{{if ne .Keywords \"\"}}{{.Keywords}}{{else}}recent{{end}}{{end}}]","values":{"Query":{"Type":"tv search","Ep":""}},"want":"[TV pack]"},
   {"name":"case-sensitive fallback","source":"[{{if eq .Query.Type \"tv search\"}}TV{{if .Query.Ep}}:{{.Query.Ep}}{{else}} pack{{end}}{{else}}{{if ne .Keywords \"\"}}{{.Keywords}}{{else}}recent{{end}}{{end}}]","values":{"Query":{"Type":"TV search"},"Keywords":"A&B + β"},"want":"[A&B + β]"},
   {"name":"missing scalars","source":"[{{if eq .Query.Type \"tv search\"}}TV{{if .Query.Ep}}:{{.Query.Ep}}{{else}} pack{{end}}{{else}}{{if ne .Keywords \"\"}}{{.Keywords}}{{else}}recent{{end}}{{end}}]","values":{},"want":"[recent]"},
-  {"name":"literal false text is nonempty","source":"{{if\t.Query.Flag}}yes{{end}}","values":{"Query":{"Flag":"False"}},"want":"yes"}
+  {"name":"literal false text is nonempty","source":"{{if\t.Query.Flag}}yes{{end}}","values":{"Query":{"Flag":"False"}},"want":"yes"},
+  {"Name": "logical operands and literal false", "Source": "{{and .Config.enabled .Result.title}}|{{or .Query.Empty .Result.title \"fallback\"}}|{{if and (.Config.enabled) (eq .Query.Absent .False) (ne .Result.title .Keywords)}}yes{{else}}no{{end}}|{{.False}}|{{.True}}", "Values": {"Keywords": "other", "Config": {"enabled": "True"}, "Result": {"title": "{{inert}}"}}, "Want": "{{inert}}|{{inert}}|yes||True"},
+  {"Name": "set and unset operand", "Source": "{{and .False .Keywords}}|{{or .False \"fallback\"}}|{{if .Categories}}list{{else}}empty{{end}}", "Values": {"Keywords": "ignored"}, "Want": "|fallback|empty"},
+  {"Name": "category range order and scoping", "Source": "{{range .Categories}}[{{.}}:{{range .Categories}}{{.}}{{end}}:{{.}}]{{end}}/{{.}}", "Values": {"Categories": ["3", "1", "3"]}, "Want": "[3:313:3][1:313:1][3:313:3]/"},
+  {"Name": "category range empty", "Source": "before{{range .Categories}}{{.}}{{end}}after", "Want": "beforeafter"},
+  {"Name": "supplied January clock", "Source": "{{.Today.Year}}", "Values": {"Today": "2026-01-10T12:00:00Z"}, "Want": "2025"},
+  {"Name": "supplied June clock", "Source": "{{.Today.Year}}", "Values": {"Today": "2026-06-10T12:00:00Z"}, "Want": "2026"}
 ]

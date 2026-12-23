@@ -1,4 +1,4 @@
-// Package cardigann renders a bounded subset of Cardigann search input templates.
+// Package cardigann renders a bounded subset of Cardigann templates.
 // Compile once during definition validation, then render with each search's values.
 package cardigann
 
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Limits are inclusive. Byte limits apply to raw strings before any URL encoding.
@@ -16,6 +17,7 @@ const (
 	MaxEvaluatedConditions = 32
 	MaxCategories          = 256
 	MaxOutputBytes         = 32 * 1024
+	maxRenderSteps         = MaxActions * MaxCategories
 )
 
 var (
@@ -24,11 +26,15 @@ var (
 	ErrLimit  = errors.New("cardigann: template limit exceeded")
 )
 
-// SearchValues contains raw text. Query keys omit the ".Query." prefix.
+// SearchValues contains raw text. Map keys omit the namespace prefix.
+// Use "True" and the empty string for checkboxes. Today is caller-supplied.
 // Absent scalar fields render empty. Categories retain order and duplicates.
 type SearchValues struct {
 	Keywords   string
 	Query      map[string]string
+	Config     map[string]string
+	Result     map[string]string
+	Today      time.Time
 	Categories []string
 }
 
@@ -39,32 +45,25 @@ type operation uint8
 
 const (
 	literal operation = iota
-	keywords
-	query
+	substitute
 	joinCategories
 	branch
 	jump
+	beginRange
+	endRange
 )
 
 type part struct {
-	op        operation
-	text      string
-	target    int // next part after a skipped branch
-	predicate condition
+	op     operation
+	text   string
+	target int // next part after a skipped branch
+	expr   expression
 }
 
-var (
-	queryAction = regexp.MustCompile(`^\.Query\.(` + queryNamePattern + `)$`)
-	joinAction  = regexp.MustCompile(`^join[ \t]+\.Categories[ \t]+"([^"\\{}\r\n]*)"$`)
-)
+var joinAction = regexp.MustCompile(`^join[ \t]+\.Categories[ \t]+"([^"\\{}\r\n]*)"$`)
 
-// Compile accepts literal text, {{.Keywords}}, {{.Query.Name}}, and
-// {{join .Categories "separator"}}. Spaces and tabs may surround an action.
-// A separator may be empty but cannot contain quotes, backslashes, braces or newlines.
-// Blocks use {{if condition}}...{{else}}...{{end}} with an optional else.
-// Conditions test a scalar for nonempty text or compare it with a quoted string
-// using eq or ne (case-sensitive, same quoting rules as join). Only the selected branch consumes render budgets.
-// Doubled braces are reserved delimiters. Unsupported actions fail validation.
+// Compile validates all branches before rendering. The supported range form is
+// range .Categories, with a scoped current element (.) and no else branch.
 func Compile(source string) (Template, error) {
 	if len(source) > MaxSourceBytes {
 		return Template{}, ErrLimit
@@ -94,6 +93,7 @@ func Compile(source string) (Template, error) {
 		source = after
 		body = strings.Trim(body, " \t")
 		var p part
+		fields := strings.Fields(body)
 		switch {
 		case body == "else":
 			if len(blocks) == 0 {
@@ -112,29 +112,39 @@ func Compile(source string) (Template, error) {
 				return Template{}, ErrSyntax
 			}
 			last := len(blocks) - 1
-			t.parts[blocks[last]].target = len(t.parts)
+			open := blocks[last]
+			if t.parts[open].op == beginRange {
+				t.parts = append(t.parts, part{op: endRange, target: open + 1})
+			}
+			t.parts[open].target = len(t.parts)
 			blocks = blocks[:last]
 			continue
 		case strings.HasPrefix(body, "if ") || strings.HasPrefix(body, "if\t"):
 			if len(blocks) >= MaxNesting {
 				return Template{}, ErrLimit
 			}
-			c, err := parseCondition(strings.TrimLeft(body[2:], " \t"))
+			expr, err := parseExpression(body[2:])
 			if err != nil {
 				return Template{}, err
 			}
 			blocks = append(blocks, len(t.parts))
-			p = part{op: branch, predicate: c}
-		case body == ".Keywords":
-			p.op = keywords
-		default:
-			if m := queryAction.FindStringSubmatch(body); m != nil {
-				p = part{op: query, text: m[1]}
-			} else if m := joinAction.FindStringSubmatch(body); m != nil {
-				p = part{op: joinCategories, text: m[1]}
-			} else {
-				return Template{}, ErrAction
+			p = part{op: branch, expr: expr}
+		case len(fields) == 2 && fields[0] == "range" && fields[1] == ".Categories":
+			if len(blocks) >= MaxNesting {
+				return Template{}, ErrLimit
 			}
+			blocks = append(blocks, len(t.parts))
+			p.op = beginRange
+		default:
+			if m := joinAction.FindStringSubmatch(body); m != nil {
+				p = part{op: joinCategories, text: m[1]}
+				break
+			}
+			expr, err := parseExpression(body)
+			if err != nil {
+				return Template{}, err
+			}
+			p = part{op: substitute, expr: expr}
 		}
 		t.parts = append(t.parts, p)
 	}
@@ -155,7 +165,12 @@ func (t Template) Render(v SearchValues) (string, error) {
 		return true
 	}
 	evaluated := 0
-	for pc := 0; pc < len(t.parts); {
+	var loops []int
+	current := ""
+	for pc, steps := 0, 0; pc < len(t.parts); steps++ {
+		if steps >= maxRenderSteps {
+			return "", ErrLimit
+		}
 		p := t.parts[pc]
 		pc++
 		s := p.text
@@ -165,17 +180,41 @@ func (t Template) Render(v SearchValues) (string, error) {
 			if evaluated > MaxEvaluatedConditions {
 				return "", ErrLimit
 			}
-			if !p.predicate.matches(v) {
+			if p.expr.evaluate(v, current) == "" {
 				pc = p.target
 			}
 			continue
 		case jump:
 			pc = p.target
 			continue
-		case keywords:
-			s = v.Keywords
-		case query:
-			s = v.Query[p.text]
+		case beginRange:
+			if len(v.Categories) > MaxCategories {
+				return "", ErrLimit
+			}
+			if len(v.Categories) == 0 {
+				pc = p.target
+			} else {
+				loops = append(loops, 0)
+				current = v.Categories[0]
+			}
+			continue
+		case endRange:
+			last := len(loops) - 1
+			loops[last]++
+			if loops[last] < len(v.Categories) {
+				pc = p.target
+				current = v.Categories[loops[last]]
+			} else {
+				loops = loops[:last]
+				if len(loops) > 0 {
+					current = v.Categories[loops[last-1]]
+				} else {
+					current = ""
+				}
+			}
+			continue
+		case substitute:
+			s = p.expr.evaluate(v, current)
 		case joinCategories:
 			if len(v.Categories) > MaxCategories {
 				return "", ErrLimit

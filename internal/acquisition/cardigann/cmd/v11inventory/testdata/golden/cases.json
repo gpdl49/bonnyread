@@ -1,0 +1,84 @@
+{
+  "Tree": "db4309af073f074ddd9c97a0a470450b4ab3f3be",
+  "Definitions": {
+    "lantern.yml": [
+      {
+        "Values": {
+          "Keywords": "offline",
+          "Query": {
+            "Q": "Lantern"
+          },
+          "Config": {
+            "label": "Lantern Harbor 2026",
+            "preview": "True"
+          },
+          "Categories": [
+            "101",
+            "202"
+          ]
+        },
+        "ResponseURL": "https://lantern.invalid/api/preview",
+        "Body": {
+          "payload": {
+            "items": [
+              {
+                "links": {
+                  "details": "/fixtures/1",
+                  "download": "1.torrent"
+                },
+                "bytes": 123456,
+                "category": 2000,
+                "published": "2026-06-01T12:00:00Z",
+                "peers": {
+                  "seeders": 7
+                }
+              }
+            ]
+          }
+        },
+        "WantPath": "/api/preview",
+        "WantInputs": {
+          "query": "Lantern",
+          "cats": "[101][202]",
+          "ordered": "101,202"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://lantern.invalid/fixtures/1",
+            "key": "ffdd2ce1ffcfc3b7e65bd0238522a057f5824f61288b2f99e6f5bd7d41d8a3db",
+            "title": "Lantern Harbor 2026",
+            "size": 123456,
+            "publishedAt": "2026-06-01T12:00:00Z",
+            "categories": [
+              2000
+            ],
+            "attributes": {
+              "seeders": "7"
+            },
+            "priority": 0,
+            "download": "https://lantern.invalid/api/1.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": "recent"
+        },
+        "ResponseURL": "https://lantern.invalid/api/search",
+        "Body": {
+          "payload": {
+            "items": []
+          }
+        },
+        "WantPath": "/api/search",
+        "WantInputs": {
+          "query": "recent",
+          "cats": "",
+          "ordered": ""
+        },
+        "WantReleases": []
+      }
+    ]
+  }
+}

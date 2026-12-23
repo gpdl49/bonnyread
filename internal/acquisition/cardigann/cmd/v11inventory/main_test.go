@@ -20,11 +20,11 @@ func TestInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := report{Tree: syntheticTree, Candidates: 6, Compiled: 2,
-		FilesByMarker: map[string]int{"range": 2, "and": 1, ".Config": 1, "boolean constants": 1, "unclassified": 1},
+	want := report{Tree: syntheticTree, Candidates: 6, Compiled: 5,
+		FilesByMarker: map[string]int{"unclassified": 1},
 		Files: []fileResult{
-			{File: "alpha.yml", Candidates: 4, Compiled: 2, Failures: map[string]int{"unsupported": 2}, Markers: map[string]int{"range": 1, "and": 1, ".Config": 1, "boolean constants": 1}},
-			{File: "beta.yaml", Candidates: 2, Failures: map[string]int{"unsupported": 1, "syntax": 1}, Markers: map[string]int{"range": 1, "unclassified": 1}},
+			{File: "alpha.yml", Candidates: 4, Compiled: 4, Failures: map[string]int{}, Markers: map[string]int{}},
+			{File: "beta.yaml", Candidates: 2, Compiled: 1, Failures: map[string]int{"syntax": 1}, Markers: map[string]int{"unclassified": 1}},
 		},
 	}
 	if !reflect.DeepEqual(first, want) {

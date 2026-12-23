@@ -1,0 +1,30 @@
+id: lantern-fixture
+name: Lantern Fixture
+search:
+  inputs:
+    query: '{{or .Query.Q .Keywords}}'
+    cats: '{{range .Categories}}[{{.}}]{{end}}'
+  paths:
+    - path: '/api/{{if .Config.preview}}preview{{else}}search{{end}}'
+      inputs:
+        query: '{{or .Query.Q .Keywords}}'
+        ordered: '{{join .Categories ","}}'
+      response:
+        type: json
+  rows:
+    selector: payload.items
+  fields:
+    details:
+      selector: links.details
+    download:
+      selector: links.download
+    title:
+      text: '{{if .Result.details}}{{.Config.label}}{{else}}{{.Keywords}}{{end}}'
+    size:
+      selector: bytes
+    category:
+      selector: category
+    date:
+      selector: published
+    seeders:
+      selector: peers.seeders
