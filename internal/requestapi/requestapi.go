@@ -1,8 +1,5 @@
-// Package requestapi serves the draft request, request quota and request
-// discovery operations next
-// to the first-live API. No server uses it yet: cmd/bonnyread builds its handler
-// with httpapi.New, and must not import this package before the operations are
-// published.
+// Package requestapi serves the staged request operations alongside first-live.
+// Only the stagedrequests build of cmd/bonnyread uses this package.
 package requestapi
 
 import (
@@ -30,6 +27,7 @@ func New(core *app.App, publicOrigin string) (http.Handler, error) {
 				RequestErrorHandlerFunc: b.RequestError, ResponseErrorHandlerFunc: b.ResponseError})
 			quotacontract.HandlerWithOptions(strict, quotacontract.StdHTTPServerOptions{BaseRouter: b.Router, ErrorHandlerFunc: b.RequestError})
 		}},
+		requestPolicyContract(core),
 		httpapi.Contract{Document: openapi.RequestDiscovery, Register: func(b httpapi.Bindings) {
 			strict := discoverycontract.NewStrictHandlerWithOptions(discovery{core}, nil, discoverycontract.StrictHTTPServerOptions{
 				RequestErrorHandlerFunc: b.RequestError, ResponseErrorHandlerFunc: b.ResponseError})

@@ -32,20 +32,12 @@ func resolveRequestQuota(p httpapi.Principal, kind slotdefinition.MediaKind, ove
 
 	var candidates []request.Quota
 	for _, role := range roles {
-		q, ok := overrides.Roles[role]
+		q, ok, err := roleRequestQuota(kind, role, overrides.Roles)
+		if err != nil {
+			return request.Quota{}, err
+		}
 		if !ok {
-			// Custom roles and the Requester's other kinds inherit the global
-			// policy. The remaining built-in creators have explicit defaults.
-			r := user.Role(role)
-			if user.RoleValidator(r) != nil || r == user.RoleViewer ||
-				(r == user.RoleRequester && kind != slotdefinition.MediaKindMovie && kind != slotdefinition.MediaKindTv) {
-				continue
-			}
-			var err error
-			q, err = request.BuiltInQuota(kind, []user.Role{r})
-			if err != nil {
-				return request.Quota{}, err
-			}
+			continue
 		}
 		if _, err := checkedRequestQuota(q); err != nil {
 			return request.Quota{}, fmt.Errorf("role %q: %w", role, err)
@@ -60,6 +52,25 @@ func resolveRequestQuota(p httpapi.Principal, kind slotdefinition.MediaKind, ove
 		return request.Quota{Days: 7}, nil
 	}
 
+	return mostGenerousRoleQuota(candidates)
+}
+
+// roleRequestQuota returns the configured policy or the built-in role fallback.
+// A Requester's other kinds and custom roles without defaults inherit global.
+func roleRequestQuota(kind slotdefinition.MediaKind, role string, configured map[string]request.Quota) (request.Quota, bool, error) {
+	if q, ok := configured[role]; ok {
+		return q, true, nil
+	}
+	r := user.Role(role)
+	if user.RoleValidator(r) != nil || r == user.RoleViewer ||
+		(r == user.RoleRequester && kind != slotdefinition.MediaKindMovie && kind != slotdefinition.MediaKindTv) {
+		return request.Quota{}, false, nil
+	}
+	q, err := request.BuiltInQuota(kind, []user.Role{r})
+	return q, true, err
+}
+
+func mostGenerousRoleQuota(candidates []request.Quota) (request.Quota, error) {
 	// Check all candidates: an unlimited third role may dominate two
 	// otherwise incomparable finite windows. Equivalent admission rules with
 	// different reporting windows still leave IAM-084 usage ambiguous.

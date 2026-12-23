@@ -204,12 +204,21 @@ func (s *requestServer) conforms(r *http.Request, res reply, path string) {
 	s.Helper()
 	path, _, _ = strings.Cut(path, "?")
 	discover := strings.HasPrefix(path, "/api/v1/discover/")
-	if !strings.HasPrefix(path, "/api/v1/requests") && !strings.HasSuffix(path, "/quota") && !discover {
+	def := strings.HasPrefix(path, "/api/v1/request-quota-defaults/")
+	override := strings.Contains(path, "/quota-overrides/")
+	rights := strings.HasSuffix(path, "/request-rights")
+	if !strings.HasPrefix(path, "/api/v1/requests") && !strings.HasSuffix(path, "/quota") && !discover && !def && !override && !rights {
 		return
 	}
 	params := map[string]string{}
 	parts := strings.Split(path, "/")
 	switch {
+	case def:
+		params["subject"], parts[4] = parts[4], "{subject}"
+		params["kind"], parts[5] = parts[5], "{kind}"
+	case override:
+		params["id"], parts[4] = parts[4], "{id}"
+		params["kind"], parts[6] = parts[6], "{kind}"
 	case discover && len(parts) == 7:
 		params["tmdbId"], parts[5] = parts[5], "{tmdbId}"
 	case !discover && len(parts) > 4 && parts[4] != "me":
@@ -500,7 +509,9 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		}
 	}
 	slices.Sort(drafts)
-	if want := []string{"approveUserRequest", "createUserRequest", "declineUserRequest", "getMyRequestQuota", "getTVRequestTarget", "getUserRequest", "getUserRequestQuota", "listUserRequests", "retryUserRequest", "searchRequestableTV", "withdrawUserRequest"}; !slices.Equal(drafts, want) {
+	if want := []string{"approveUserRequest", "createUserRequest", "declineUserRequest", "deleteRequestQuotaDefault", "deleteUserQuotaOverride",
+		"getMyRequestQuota", "getRequestQuotaDefault", "getSlotRequestRights", "getTVRequestTarget", "getUserQuotaOverride", "getUserRequest", "getUserRequestQuota",
+		"listUserRequests", "putRequestQuotaDefault", "putSlotRequestRights", "putUserQuotaOverride", "retryUserRequest", "searchRequestableTV", "withdrawUserRequest"}; !slices.Equal(drafts, want) {
 		t.Fatalf("draft operations: %v", drafts)
 	}
 
