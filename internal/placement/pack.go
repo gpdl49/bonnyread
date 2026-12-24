@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/google/uuid"
@@ -67,6 +68,10 @@ func packStage(id uuid.UUID) string {
 // the catalog transaction commits. Replay accepts an existing destination
 // only if the staged name proves it was published by this journal.
 func (roots *Roots) CommitPack(ctx context.Context, library *os.Root, id uuid.UUID, effect Effect) error {
+	// Pack publication requires durable directory sync after linking the file.
+	if runtime.GOOS == "windows" {
+		return errors.ErrUnsupported
+	}
 	if id == uuid.Nil || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
 		return ErrConflict
 	}
@@ -148,6 +153,10 @@ func (roots *Roots) stagePack(ctx context.Context, target *os.Root, stage string
 // CleanPack removes only the journal's staging link after catalog commit.
 // The destination is never deleted by pack import.
 func CleanPack(library *os.Root, id uuid.UUID, destination string) error {
+	// Keep the staging link on platforms without durable directory sync.
+	if runtime.GOOS == "windows" {
+		return errors.ErrUnsupported
+	}
 	if id == uuid.Nil || !safeRelative(destination) {
 		return ErrConflict
 	}
