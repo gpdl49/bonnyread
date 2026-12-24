@@ -1,3 +1,5 @@
+//go:build linux || darwin
+
 package app
 
 import (
@@ -11,6 +13,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -48,11 +51,20 @@ func openLocalTestApp(t *testing.T, cfg Config) *App {
 
 func localTestClient(t *testing.T, core *App) *http.Client {
 	t.Helper()
-	dir, err := os.MkdirTemp("/dev/shm", "br-pair-")
+	// Keep the socket path short for sockaddr_un and free of symlinks for
+	// the endpoint's ancestor ownership check.
+	parent := ""
+	if runtime.GOOS == "linux" {
+		parent = "/dev/shm"
+	}
+	dir, err := os.MkdirTemp(parent, "br-pair-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		t.Fatal(err)
+	}
 	group, err := user.LookupGroupId(strconv.Itoa(os.Getegid()))
 	if err != nil {
 		t.Fatal(err)
