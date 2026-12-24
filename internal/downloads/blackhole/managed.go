@@ -6,25 +6,15 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"slices"
-	"syscall"
 	"time"
 
 	"github.com/google/uuid"
 )
 
 type FileID struct{ Device, Inode uint64 }
-
-func fileID(info fs.FileInfo) (FileID, error) {
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || stat.Ino == 0 {
-		return FileID{}, errors.New("filesystem identity unavailable")
-	}
-	return FileID{uint64(stat.Dev), uint64(stat.Ino)}, nil
-}
 
 func rootID(root *os.Root) (FileID, error) {
 	if root == nil {
@@ -41,6 +31,9 @@ type Roots struct{ Watch, Completed *os.Root }
 type RootIDs struct{ Watch, Completed FileID }
 
 func (roots Roots) identify() (RootIDs, error) {
+	if !platformSupported {
+		return RootIDs{}, ErrUnsupportedPlatform
+	}
 	w, err := rootID(roots.Watch)
 	if err != nil {
 		return RootIDs{}, err
@@ -91,6 +84,9 @@ type IntentStore interface {
 // nonzero record by compare-and-swap against Intent. After interruption or
 // an uncertain commit, recover the stored record exclusively via Reconcile.
 func Submit(ctx context.Context, store IntentStore, roots Roots, id uuid.UUID, torrent []byte, settle time.Duration) (Record, error) {
+	if !platformSupported {
+		return Record{}, ErrUnsupportedPlatform
+	}
 	if store == nil || id == uuid.Nil || len(torrent) == 0 || len(torrent) > MaxTorrentBytes || settle < 0 {
 		return Record{}, errors.New("invalid blackhole submission")
 	}

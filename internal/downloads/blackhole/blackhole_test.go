@@ -1,3 +1,5 @@
+//go:build darwin || linux
+
 package blackhole
 
 import (
@@ -5,7 +7,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -267,9 +268,6 @@ func TestPublishKeepsDestinationEntryOnConflict(t *testing.T) {
 }
 
 func TestObserveSameSizeRewriteWithRestoredMtime(t *testing.T) {
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
-		t.Skip("change-time tracking is available on Darwin and Linux")
-	}
 	root, id := tempRoot(t), uuid.New()
 	name := id.String() + ".mkv"
 	must(t, root.WriteFile(name, []byte("first"), 0600))

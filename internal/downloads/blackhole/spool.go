@@ -1,6 +1,7 @@
 // Package blackhole publishes original torrent metainfo and observes completed
 // payloads. Callers supply open, trusted roots dedicated to their configured
 // roles. The watcher must leave adapter-owned hidden entries alone.
+// Blackhole filesystem operations are supported on Linux and macOS.
 package blackhole
 
 import (
@@ -12,10 +13,12 @@ import (
 	"os"
 
 	"github.com/google/uuid"
-	"golang.org/x/sys/unix"
 )
 
 const MaxTorrentBytes = 16 << 20
+
+// ErrUnsupportedPlatform reports that the pinned filesystem operations are unavailable.
+var ErrUnsupportedPlatform = errors.New("blackhole filesystem operations require Linux or macOS")
 
 // ErrIndeterminate means the UUID was claimed but successful publication of
 // these bytes cannot be confirmed. Never retry by removing the claim.
@@ -25,6 +28,9 @@ var ErrIndeterminate = errors.New("blackhole publication requires reconciliation
 // The filesystem must support exclusive mkdir, hard links and directory sync.
 // Each UUID retains a hidden receipt for as long as replay is possible.
 func Publish(watch *os.Root, id uuid.UUID, torrent io.Reader) (string, error) {
+	if !platformSupported {
+		return "", ErrUnsupportedPlatform
+	}
 	if watch == nil || id == uuid.Nil || torrent == nil {
 		return "", errors.New("missing watch root, download UUID or torrent")
 	}
@@ -95,7 +101,7 @@ func publishBytes(watch *os.Root, id uuid.UUID, data []byte) (clientRef string, 
 	}
 	// Both endpoints are relative to opened directories. Linkat atomically
 	// exposes the complete file and fails if any destination entry exists.
-	if err := unix.Linkat(int(claimDir.Fd()), stage, int(watchDir.Fd()), ref, 0); err != nil {
+	if err := linkAt(claimDir, stage, watchDir, ref); err != nil {
 		return "", &os.LinkError{Op: "link", Old: stage, New: ref, Err: err}
 	}
 	if err := watchDir.Sync(); err != nil {

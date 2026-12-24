@@ -37,6 +37,9 @@ type Observation struct {
 // Observe accepts a bare UUID directory or file, or a single file whose stem
 // is exactly the UUID. Two matching entries make the observation ambiguous.
 func Observe(root *os.Root, id uuid.UUID, now time.Time, settle time.Duration, previous Observation) (Observation, error) {
+	if !platformSupported {
+		return Observation{}, ErrUnsupportedPlatform
+	}
 	cleared := Observation{last: previous.last}
 	if now.IsZero() {
 		return cleared, errors.New("invalid blackhole observation time")
