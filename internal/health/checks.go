@@ -8,9 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -71,7 +70,7 @@ func (StateCheck) Interval() time.Duration { return time.Minute }
 
 func (c StateCheck) Run(ctx context.Context) ([]Issue, error) {
 	var issues []Issue
-	if err := unix.Access(c.Dir, unix.R_OK|unix.W_OK|unix.X_OK); err != nil {
+	if err := checkDirectoryAccess(c.Dir, true); err != nil {
 		issues = append(issues, Issue{Code: CodeStateUnwritable, Severity: SeverityError, Subject: "state",
 			Args: map[string]any{"path": c.Dir, "reason": reason(err)}})
 	}
@@ -165,11 +164,11 @@ func (c RootsCheck) Run(ctx context.Context) ([]Issue, error) {
 				Args: args(map[string]any{"reason": why})})
 			continue
 		}
-		mode, want := uint32(unix.R_OK|unix.X_OK), "read_only"
+		want := "read_only"
 		if root.Writable {
-			mode, want = mode|unix.W_OK, "read_write"
+			want = "read_write"
 		}
-		if err := unix.Access(root.Path, mode); err != nil {
+		if err := checkDirectoryAccess(root.Path, root.Writable); err != nil {
 			issues = append(issues, Issue{Code: CodeRootAccess, Severity: SeverityError, Subject: subject,
 				Args: args(map[string]any{"access": want, "reason": reason(err)})})
 			continue
@@ -415,15 +414,6 @@ func (c BackupCheck) Run(context.Context) ([]Issue, error) {
 	return nil, nil
 }
 
-// FreeBytes returns the bytes available to unprivileged users at path.
-func FreeBytes(path string) (uint64, error) {
-	var stat unix.Statfs_t
-	if err := unix.Statfs(path, &stat); err != nil {
-		return 0, err
-	}
-	return uint64(stat.Bavail) * uint64(stat.Bsize), nil
-}
-
 // reason maps an error to a stable code instead of storing its text.
 func reason(err error) string {
 	switch {
@@ -431,7 +421,9 @@ func reason(err error) string {
 		return "not_found"
 	case errors.Is(err, fs.ErrPermission):
 		return "permission_denied"
-	case errors.Is(err, unix.EROFS):
+	case errors.Is(err, errors.ErrUnsupported):
+		return "unsupported"
+	case errors.Is(err, syscall.EROFS):
 		return "read_only_filesystem"
 	default:
 		return "unavailable"

@@ -7,12 +7,9 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
-
-	"golang.org/x/sys/unix"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
@@ -279,12 +276,4 @@ func torrentEvaluationTarget(ctx context.Context, target evaluate.Target, protoc
 	}
 	target.FreeSpace = append([]evaluate.Space{sample}, target.FreeSpace[1:]...)
 	return target
-}
-
-func sameFilesystem(left, right string) bool {
-	if !filepath.IsAbs(left) || !filepath.IsAbs(right) {
-		return false
-	}
-	var a, b unix.Stat_t
-	return unix.Stat(left, &a) == nil && unix.Stat(right, &b) == nil && a.Dev == b.Dev
 }
