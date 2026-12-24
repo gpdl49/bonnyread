@@ -1,0 +1,101 @@
+package tvimportplan
+
+import (
+	"path"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
+)
+
+var (
+	coordinate      = regexp.MustCompile(`(?i)s[0-9]{1,4}e([0-9]{1,4})`)
+	bareSeason      = regexp.MustCompile(`(?i)^(?:s[0-9]|season[-._ ]?[0-9])`)
+	ambiguousSuffix = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(?:(?:part|pt|vol|volume|disc|disk|cd|d)[-._ ]*[0-9ivx]+|(?:thru|or|[+&])[-._ ]*[0-9]+)(?:$|[^\p{L}\p{N}])`)
+)
+
+// withBareCoordinate supplies series context for a coordinate at the start
+// of a filename or folder. A name with its own prefix must match the catalog.
+func withBareCoordinate(name string, titles []string) (string, []string) {
+	const contextTitle = "Payload"
+	if bareSeason.MatchString(name) {
+		return contextTitle + "." + name, []string{contextTitle}
+	}
+	return name, titles
+}
+
+func videoEpisodes(name string, titles []string, season int) ([]int, bool) {
+	name, titles = withBareCoordinate(name, titles)
+	if coverage, ok := namedCoverage(name, titles); ok {
+		return coverage.Episodes, coverage.Season == season && !coverage.FullSeason
+	}
+	// Extract a candidate number, then let the existing single matcher
+	// confirm the complete claim, including the title and suffix.
+	match := coordinate.FindStringSubmatchIndex(name)
+	if match == nil || ambiguousSuffix.MatchString(name[match[1]:]) {
+		return nil, false
+	}
+	number, _ := strconv.Atoi(name[match[2]:match[3]])
+	for _, title := range titles {
+		if tv.MatchesSingleEpisode(name, title, season, number) {
+			return []int{number}, true
+		}
+	}
+	return nil, false
+}
+
+func foldersAgree(dir string, titles []string, season int, numbers []int, release map[int]Episode) bool {
+	if dir == "." {
+		return true
+	}
+	for _, folder := range strings.Split(dir, "/") {
+		if slices.ContainsFunc(titles, func(title string) bool { return strings.EqualFold(title, folder) }) {
+			continue
+		}
+		name, candidates := withBareCoordinate(folder, titles)
+		coverage, matched := namedCoverage(name, candidates)
+		if matched && coverage.FullSeason {
+			if coverage.Season != season {
+				return false
+			}
+			continue
+		}
+		episodes, ok := videoEpisodes(folder, titles, season)
+		if !ok {
+			return false
+		}
+		for _, number := range episodes {
+			if _, ok := release[number]; !ok {
+				return false
+			}
+		}
+		for _, number := range numbers {
+			if !slices.Contains(episodes, number) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func auxiliaryVideo(relative string) bool {
+	parts := strings.Split(relative, "/")
+	name := parts[len(parts)-1]
+	stem := strings.TrimRight(strings.TrimSuffix(name, path.Ext(name)), " ])")
+	last := strings.LastIndexAny(stem, " ._-([")
+	if auxiliary(stem[last+1:]) {
+		return true
+	}
+	return slices.ContainsFunc(parts[:len(parts)-1], auxiliary)
+}
+
+func auxiliary(name string) bool {
+	switch strings.ToLower(name) {
+	case "sample", "samples", "trailer", "trailers", "extra", "extras":
+		return true
+	default:
+		return false
+	}
+}
