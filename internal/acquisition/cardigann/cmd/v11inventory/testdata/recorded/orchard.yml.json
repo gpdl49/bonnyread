@@ -1,0 +1,111 @@
+{
+  "Tree": "317b6419626247b0e3849cc9c0226247b5c62fee",
+  "Definition": "orchard.yml",
+  "Blob": "21a6b2bd5b51757592b0aea16559e537bdd23305",
+  "Cases": [
+    {
+      "PathIndex": 1,
+      "Values": {
+        "Keywords": "woodland  cinema",
+        "Query": {
+          "Type": "archive"
+        },
+        "Today": "2026-01-03T00:00:00Z"
+      },
+      "ResponseURL": "https://orchard.invalid/api/catalog",
+      "Body": [
+        {
+          "filename": "catalog:\u00c9lf Grove.edition",
+          "url": "/archives/elf.torrent",
+          "stats": {
+            "leechers": 9
+          }
+        },
+        {
+          "filename": "Catalog:Case Mismatch.edition",
+          "url": "/archives/rejected.torrent",
+          "stats": {
+            "leechers": 3
+          }
+        },
+        {
+          "filename": "catalog:Cedar__Grove",
+          "url": "cedar.torrent",
+          "stats": {
+            "leechers": 0
+          }
+        }
+      ],
+      "WantPath": "/api/catalog",
+      "WantInputs": {
+        "query": "woodland-cinema",
+        "limit": "25",
+        "year": "2025"
+      },
+      "WantReleases": [
+        {
+          "protocol": "torrent",
+          "guid": "https://orchard.invalid/archives/elf.torrent",
+          "key": "bd47e7bd55d4a0e18d77529c9da7b8c865a48fdaa50e1a336c7232f3e32ad505",
+          "title": "\u00c9lf Grove",
+          "attributes": {
+            "leechers": "9"
+          },
+          "priority": 0,
+          "download": "https://orchard.invalid/archives/elf.torrent"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://orchard.invalid/api/cedar.torrent",
+          "key": "e8eaaa1d24eece42c89c1da19cda6450bbc2302c98b87b557ed81fbeacc44fa2",
+          "title": "Cedar Grove",
+          "attributes": {
+            "leechers": "0"
+          },
+          "priority": 0,
+          "download": "https://orchard.invalid/api/cedar.torrent"
+        }
+      ]
+    },
+    {
+      "PathIndex": 1,
+      "Values": {
+        "Keywords": "new growth",
+        "Query": {
+          "Type": "other"
+        },
+        "Today": "2026-07-10T00:00:00Z"
+      },
+      "ResponseURL": "https://orchard.invalid/api/recent",
+      "Body": [],
+      "WantPath": "/api/recent",
+      "WantInputs": {
+        "query": "new-growth",
+        "limit": "25",
+        "year": "2026"
+      },
+      "WantReleases": []
+    },
+    {
+      "Values": {
+        "Keywords": "discard"
+      },
+      "ResponseURL": "https://orchard.invalid/api/recent",
+      "Body": [
+        {
+          "filename": "catalog:",
+          "url": "/archives/empty-title.torrent",
+          "stats": {
+            "leechers": 2
+          }
+        }
+      ],
+      "WantPath": "/api/recent",
+      "WantInputs": {
+        "query": "discard",
+        "limit": "25"
+      },
+      "WantReleases": []
+    }
+  ]
+}

@@ -39,7 +39,8 @@ type goldenCase struct {
 
 type fixtureResult struct {
 	Cases, Passed int
-	Failures      []fixtureFailure `json:",omitempty"`
+	Failures      []fixtureFailure      `json:",omitempty"`
+	Render        *recordedRenderResult `json:",omitempty"` // recorded mode only
 }
 
 type fixtureFailure struct {
