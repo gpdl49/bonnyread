@@ -61,14 +61,32 @@ func CheckResolution(db *Database, self int64, a merge.Aggregate, upstream map[s
 	if err != nil {
 		return merge.Result{}, err
 	}
+	return checkMergedWrite(db, self, a, upstream, patches, strategy, resolved)
+}
+
+// CheckReset checks that removing the selected patches does not expose a new
+// validation problem in the resulting effective entity.
+func CheckReset(db *Database, self int64, a merge.Aggregate, layer merge.Layer, strategy merge.Strategy,
+	upstream map[string]merge.Value, patches []merge.Patch, paths []string,
+) (merge.Result, error) {
+	reset, err := merge.Reset(a, layer, upstream, patches, strategy, paths)
+	if err != nil {
+		return merge.Result{}, err
+	}
+	return checkMergedWrite(db, self, a, upstream, patches, strategy, reset)
+}
+
+func checkMergedWrite(db *Database, self int64, a merge.Aggregate, upstream map[string]merge.Value,
+	patches []merge.Patch, strategy merge.Strategy, next merge.Result,
+) (merge.Result, error) {
 	current, err := merge.Merge(upstream, patches, strategy)
 	if err != nil {
 		return merge.Result{}, err
 	}
 	problems := Introduced(Validate(db, self, a, current.Effective), current.Effective,
-		Validate(db, self, a, resolved.Effective), resolved.Effective)
+		Validate(db, self, a, next.Effective), next.Effective)
 	if err := reject(problems); err != nil {
 		return merge.Result{}, err
 	}
-	return resolved, nil
+	return next, nil
 }
