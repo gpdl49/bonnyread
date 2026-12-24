@@ -88,4 +88,32 @@ The fixture extractor applies literal `regexp` and `re_replace` filters in YAML 
 
 The extractor handles dotted object selectors, a subset of torrent Release fields and HTTP(S) URL resolution. Other response formats, selector modifiers, dynamic filter replacements, preprocessing, row predicates, login and download steps remain open. The capture adapter uses the shared wrapper for pattern validation and normalization and exposes timeouts to the offline extractor. A shared capture API with Cardigann timeout metrics remains needed for the live engine.
 
-The pinned upstream measurements above cover schema, compilation and synthetic probes or rendering. Recorded per-definition HTTP response coverage remains open under E1.2 and ACQ-035.
+The pinned upstream measurements above cover schema, compilation and synthetic probes or rendering.
+
+## Recorded per-definition response fixtures
+
+Add `-recorded` with a separately supplied local directory of recorded responses, and `-recorded-tree` with that directory's Git tree ID. The command verifies the fixture directory as its own flat Git tree, with the same regular-file and executable-bit rules as the definitions directory. The limits are 2,048 files, 8 MiB per file and 128 MiB total. Keep the directory outside the source tree. The command reads only local files and has no site transport. `-recorded` implies `-render`, cannot be combined with `-fixtures`, and works with `-validate`.
+
+```fish
+env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
+  -validate -dir "$dir" -tree "$tree" -recorded "$fixtures" -recorded-tree "$fixtures_tree" > "$scratch/recorded.json"
+jq '.Recorded' "$scratch/recorded.json"
+jq -r '.Files[] | select(.Fixtures.Failures or .Fixtures.Render.Failures) | {File, Fixtures}' "$scratch/recorded.json"
+```
+
+Each covered definition has one `<definition filename>.json` file, such as `lantern.yml.json`. Files without the `.json` extension, such as a provenance note, count toward the tree ID and are otherwise ignored. A fixture file has this form, and unknown fields make it invalid:
+
+```json
+{
+  "Tree": "<40-hex definitions tree>",
+  "Definition": "lantern.yml",
+  "Blob": "<40-hex Git blob ID of the definition file>",
+  "Cases": [ { "Values": {}, "ResponseURL": "https://example.invalid/api", "Body": {}, "WantPath": "/api", "WantInputs": {}, "WantReleases": [] } ]
+}
+```
+
+Cases use the golden case format above, with at most 64 cases per definition. Before running cases, the command checks that the fixture's tree, filename and definition blob match the verified definitions. This marks fixtures stale after an upstream definition changes. Each case then gets the golden request and normalized Release assertions. Each compiled brace candidate in the definition is executed with each case's render values. A template counts as rendered only if every case executes it without error. Like synthetic rendering, this checks execution, not output. Expected output is asserted only through the request path, inputs and Releases.
+
+Each definition's `Fixtures` result holds case counts, failures by one-based case and fixed code, and `Render` counts. Render failures carry the case, source line, column and fixed code. The top-level `Recorded` summary counts definitions in the verified tree as `Covered`, `Passed`, `Missing`, `Invalid` (malformed, absent or empty case list, or over the case limit), `Stale` (`pin-tree`, `pin-definition` or `pin-blob`) and `Rejected` (YAML decoding failed). It also has case and template totals and `FailuresByKind`. `Passed` also requires every brace candidate of the definition to compile. `.json` files that name no YAML definition are counted in `UnknownFixtures` without their names. Reports contain definition filenames, counts, source coordinates and fixed codes, never fixture values, URLs, bodies or decoder messages. Output is deterministic for a given pair of trees. Exit status is 1 if any definition is missing, invalid, stale, rejected or failing, or if an unknown fixture exists.
+
+The committed `testdata/recorded` directory (tree `9dec79fd2d5dc30b77fe50ca103c0b188e941a50`) holds synthetic fixtures for the two project-authored golden definitions, built from `cases.json`. All five cases pass and all 11 compiled templates render. The report SHA-256 with `-validate` is `cba2ea436e87be39e0c0d8ec80e60b13f54648db8178b8f4041de6c529bf6c5c`. No responses have been recorded from any indexer, so recorded coverage of the pinned Prowlarr feed is unmeasured. Run against that feed now, every decoded definition would be reported missing. The extractor limits above still apply. Definitions whose search path is not JSON, or which use selector modifiers, preprocessing, row predicates, login or download steps, fail with fixed `unsupported-*` codes even when a fixture is supplied. E1.2 and ACQ-035 remain open until reviewed recordings exist and CI runs this lane.

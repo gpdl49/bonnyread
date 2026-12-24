@@ -49,6 +49,7 @@ type report struct {
 	YAMLFailures         []yamlFailure      `json:",omitempty"`
 	SchemaVersion        int                `json:",omitempty"`
 	FilterRegex          *filterRegexCounts `json:",omitempty"`
+	Recorded             *recordedSummary   `json:",omitempty"`
 	Tree                 string
 	Files                []fileResult
 	Candidates, Compiled int
@@ -69,14 +70,24 @@ func main() {
 	validate := flag.Bool("validate", false, "validate v11 schema and standalone filter regexes from the verified tree")
 	render := flag.Bool("render", false, "execute brace candidates with synthetic empty and populated contexts")
 	fixtures := flag.String("fixtures", "", "local golden manifest for a verified tree (implies -render)")
+	recorded := flag.String("recorded", "", "local directory of per-definition recorded response fixtures (implies -render)")
+	recordedTree := flag.String("recorded-tree", "", "expected 40-hex Git tree ID of the -recorded directory")
 	flag.Parse()
-	if *dir == "" || flag.NArg() != 0 {
+	if *dir == "" || flag.NArg() != 0 || (*fixtures != "" && *recorded != "") || (*recorded == "") != (*recordedTree == "") {
 		flag.Usage()
 		os.Exit(2)
 	}
 	var options scanOptions
 	options.validate = *validate
-	options.render = *render || *fixtures != ""
+	options.render = *render || *fixtures != "" || *recorded != ""
+	if *recorded != "" {
+		var err error
+		options.recorded, err = loadRecorded(*recorded, *recordedTree)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "recorded fixtures:", err)
+			os.Exit(1)
+		}
+	}
 	if *fixtures != "" {
 		var err error
 		options.fixtures, err = loadCases(*fixtures)
@@ -100,6 +111,10 @@ func main() {
 		fmt.Fprintf(os.Stderr, "%d definitions failed\n", n)
 		os.Exit(1)
 	}
+	if r.Recorded != nil && r.Recorded.UnknownFixtures > 0 {
+		fmt.Fprintf(os.Stderr, "%d recorded fixtures name no definition\n", r.Recorded.UnknownFixtures)
+		os.Exit(1)
+	}
 }
 
 func objectID(kind string, data []byte) []byte {
@@ -118,52 +133,64 @@ type scanOptions struct {
 	schema   *definitionSchema
 	render   bool
 	fixtures *goldenManifest
+	recorded *recordedSet
 }
 
-func inventoryWithOptions(dir, expected string, reportInvalid bool, options scanOptions) (report, error) {
+type treeFile struct {
+	name string
+	data []byte
+}
+
+type treeLimits struct {
+	files, fileBytes, treeBytes int
+}
+
+var definitionLimits = treeLimits{maxFiles, maxFileBytes, maxTreeBytes}
+
+// readVerifiedTree reads every regular file of a flat directory in Git name
+// order and checks the directory against the expected Git tree object ID.
+func readVerifiedTree(dir, expected string, limits treeLimits) ([]treeFile, []byte, error) {
 	id, err := hex.DecodeString(expected)
 	if err != nil || len(id) != sha1.Size {
-		return report{}, errors.New("expected a full Git SHA-1 tree ID")
+		return nil, nil, errors.New("expected a full Git SHA-1 tree ID")
 	}
 	root, err := os.Open(dir)
 	if err != nil {
-		return report{}, err
+		return nil, nil, err
 	}
 	defer root.Close()
-	entries, err := root.ReadDir(maxFiles + 1)
+	entries, err := root.ReadDir(limits.files + 1)
 	if err != nil && err != io.EOF {
-		return report{}, err
+		return nil, nil, err
 	}
-	if len(entries) > maxFiles {
-		return report{}, errors.New("tree file limit exceeded")
+	if len(entries) > limits.files {
+		return nil, nil, errors.New("tree file limit exceeded")
 	}
 	slices.SortFunc(entries, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 	var tree bytes.Buffer
 	total := 0
-	type fixture struct {
-		name string
-		data []byte
-	}
-	var fixtures []fixture
-	var schemaData []byte
+	files := make([]treeFile, 0, len(entries))
 	for _, entry := range entries {
 		info, err := entry.Info()
 		if err != nil {
-			return report{}, err
+			return nil, nil, err
 		}
 		if !info.Mode().IsRegular() {
-			return report{}, fmt.Errorf("%q: expected regular file", entry.Name())
+			return nil, nil, fmt.Errorf("%q: expected regular file", entry.Name())
 		}
-		if info.Size() > maxFileBytes {
-			return report{}, fmt.Errorf("%q: file limit exceeded", entry.Name())
+		if info.Size() > int64(limits.fileBytes) {
+			return nil, nil, fmt.Errorf("%q: file limit exceeded", entry.Name())
 		}
 		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
-			return report{}, err
+			return nil, nil, err
+		}
+		if len(data) > limits.fileBytes {
+			return nil, nil, fmt.Errorf("%q: file limit exceeded", entry.Name())
 		}
 		total += len(data)
-		if total > maxTreeBytes {
-			return report{}, errors.New("tree byte limit exceeded")
+		if total > limits.treeBytes {
+			return nil, nil, errors.New("tree byte limit exceeded")
 		}
 		mode := "100644"
 		if info.Mode()&0100 != 0 {
@@ -171,16 +198,29 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 		}
 		fmt.Fprintf(&tree, "%s %s%c", mode, entry.Name(), 0)
 		tree.Write(objectID("blob", data))
-		if options.validate && entry.Name() == "schema.json" {
-			schemaData = data
-		}
-		switch filepath.Ext(entry.Name()) {
-		case ".yml", ".yaml":
-			fixtures = append(fixtures, fixture{entry.Name(), data})
-		}
+		files = append(files, treeFile{entry.Name(), data})
 	}
 	if !bytes.Equal(objectID("tree", tree.Bytes()), id) {
-		return report{}, errors.New("directory does not match expected Git tree")
+		return nil, nil, errors.New("directory does not match expected Git tree")
+	}
+	return files, id, nil
+}
+
+func inventoryWithOptions(dir, expected string, reportInvalid bool, options scanOptions) (report, error) {
+	files, id, err := readVerifiedTree(dir, expected, definitionLimits)
+	if err != nil {
+		return report{}, err
+	}
+	var fixtures []treeFile
+	var schemaData []byte
+	for _, f := range files {
+		if options.validate && f.name == "schema.json" {
+			schemaData = f.data
+		}
+		switch filepath.Ext(f.name) {
+		case ".yml", ".yaml":
+			fixtures = append(fixtures, f)
+		}
 	}
 	if len(fixtures) == 0 {
 		return report{}, errors.New("verified tree contains no YAML files")
@@ -199,10 +239,17 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 			return report{}, errors.New("golden manifest tree does not match verified Git tree")
 		}
 		for name := range options.fixtures.Definitions {
-			if !slices.ContainsFunc(fixtures, func(f fixture) bool { return f.name == name }) {
+			if !slices.ContainsFunc(fixtures, func(f treeFile) bool { return f.name == name }) {
 				return report{}, errors.New("golden manifest names an unknown definition")
 			}
 		}
+	}
+	if options.recorded != nil {
+		if options.fixtures != nil {
+			return report{}, errors.New("golden manifest and recorded fixtures are mutually exclusive")
+		}
+		options.render = true
+		options.recorded.bind(r.Tree, fixtures)
 	}
 	for _, f := range fixtures {
 		result, err := scanWithOptions(f.name, f.data, options)
@@ -235,6 +282,9 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 		for label := range result.Markers {
 			r.FilesByMarker[label]++
 		}
+	}
+	if options.recorded != nil {
+		summarizeRecorded(&r, options.recorded, len(fixtures))
 	}
 	return r, nil
 }
@@ -269,6 +319,11 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 	if options.fixtures != nil {
 		r.Fixtures = runCases(root, options.fixtures.Definitions[name])
 	}
+	var recordedCases []goldenCase
+	var templates []recordedTemplate
+	if options.recorded != nil {
+		r.Fixtures, recordedCases = runRecorded(root, name, data, options.recorded)
+	}
 	stack := []*yaml.Node{&doc}
 	for len(stack) > 0 {
 		i := len(stack) - 1
@@ -292,6 +347,9 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 			if options.render {
 				r.Render.check(node, tmpl)
 			}
+			if recordedCases != nil {
+				templates = append(templates, recordedTemplate{node.Line, node.Column, tmpl})
+			}
 			continue
 		}
 		kind := templateError(err)
@@ -305,6 +363,9 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 		for marker := range markers(s) {
 			r.Markers[marker]++
 		}
+	}
+	if recordedCases != nil {
+		r.Fixtures.Render = renderRecorded(templates, recordedCases)
 	}
 	return r, nil
 }
