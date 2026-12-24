@@ -8,10 +8,22 @@ import (
 func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
 	const valid = `{"schema_version":1,"id":"synthetic-movie","kind":"movie","cases":[
 	{"id":"sample","title":"Synthetic.2000","source":"synthetic","structure":{"year":2000},
-	"attributes":{"group":null,"revision":{"real":0,"version":1,"is_repack":false}}}]}`
+	"attributes":{"group":null,"revision":{"real":0,"version":1,"is_repack":false},"language_contains":["fr"]}}]}`
 	provenance := Provenance{SchemaVersion: 1, Sources: []Source{{ID: "synthetic", Origin: "synthetic", License: "AGPL-3.0-only", Description: "Example"}}}
 	if _, err := LoadCorpus(strings.NewReader(valid), provenance); err != nil {
 		t.Fatal(err)
+	}
+	// A language_contains expected difference names an observed language set
+	// that lacks a listed language, so an empty observation is valid.
+	withDifference := strings.Replace(valid, `"structure":`, `"source":"upstream-example","source_ref":"Example.cs:1","expected_differences":{"attributes.language_contains":{"actual":[],"reason":"pending","upstream_issue":"https://github.com/Radarr/Radarr/issues/1"}},"structure":`, 1)
+	upstream := Provenance{SchemaVersion: 1, Sources: []Source{{
+		ID: "upstream-example", Origin: "upstream", License: "GPL-3.0-only", Description: "Example",
+		Repository: "https://github.com/Radarr/Radarr", Revision: strings.Repeat("0", 40), Path: "Example.cs",
+		LicenseURL: "https://github.com/Radarr/Radarr/blob/main/LICENSE",
+	}}}
+	withDifference = strings.Replace(withDifference, `"source":"synthetic",`, ``, 1)
+	if _, err := LoadCorpus(strings.NewReader(withDifference), upstream); err != nil {
+		t.Fatalf("language_contains expected difference: %v", err)
 	}
 
 	for _, tc := range []struct {
@@ -24,7 +36,7 @@ func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
 		{"unknown source", `"source":"synthetic"`, `"source":"unknown"`},
 		{"wrong kind in hint", `"structure":`, `"hints":{"search_kind":"tv"},"structure":`},
 		{"no assertions", `"structure":{"year":2000},
-	"attributes":{"group":null,"revision":{"real":0,"version":1,"is_repack":false}}`, `"structure":{}`},
+	"attributes":{"group":null,"revision":{"real":0,"version":1,"is_repack":false},"language_contains":["fr"]}`, `"structure":{}`},
 		{"unsupported kind-specific field", `"year":2000`, `"seasons":[1]`},
 		{"out of range movie year", `"year":2000`, `"year":1799`},
 		{"negative resolution", `"group":null`, `"resolution":-1`},
@@ -32,6 +44,11 @@ func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
 		{"invalid HDR", `"group":null`, `"hdr":["not valid!"]`},
 		{"unnormalized language", `"group":null`, `"language":["English"]`},
 		{"invalid subtitle language", `"group":null`, `"hardcoded_subs":["???"]`},
+		{"null language_contains", `"group":null`, `"language_contains":null`},
+		{"empty language_contains", `"group":null`, `"language_contains":[]`},
+		{"unnormalized language_contains", `"group":null`, `"language_contains":["French"]`},
+		{"duplicate language_contains", `"group":null`, `"language_contains":["fr","fr"]`},
+		{"language_contains difference that satisfies it", `"structure":`, `"expected_differences":{"attributes.language_contains":{"actual":["en","fr"],"reason":"pending","upstream_issue":"https://github.com/example/example/issues/1"}},"structure":`},
 		{"negative ID", `"year":2000`, `"tmdb_id":-1`},
 		{"repack needs later version", `"is_repack":false`, `"is_repack":true`},
 		{"wrong type", `"year":2000`, `"year":"2000"`},

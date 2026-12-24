@@ -387,3 +387,42 @@ func TestParseRevision(t *testing.T) {
 		})
 	}
 }
+
+// The titles are original. Each token is one the pinned Radarr LanguageParser
+// recognises that the movie rules did not.
+func TestParseMovieRadarrLanguages(t *testing.T) {
+	for _, tc := range []struct {
+		title string
+		want  []string
+	}{
+		{"Copper Lantern 2011 Persian 1080p WEB-DL-Grp", []string{"fa"}},
+		{"Copper.Lantern.2011.BENGALI.720p.WEBRip-Grp", []string{"bn"}},
+		{"Copper.Lantern.2011.Tel.WEBRip-Grp", []string{"te"}},
+		{"Copper.Lantern.2011.Malayalam.1080p.WEB-DL-Grp", []string{"ml"}},
+		{"Copper.Lantern.2011.Kannada.1080p.WEB-DL-Grp", []string{"kn"}},
+		{"Copper.Lantern.2011.Albanian.1080p.WEB-DL-Grp", []string{"sq"}},
+		{"Copper.Lantern.2011.Afrikaans.1080p.WEB-DL-Grp", []string{"af"}},
+		{"Copper.Lantern.2011.Marathi.720p.WEBRip-Grp", []string{"mr"}},
+		{"Copper.Lantern.2011.720p.Tagalog.WEB-DL-Grp", []string{"tl"}},
+		{"Copper.Lantern.2011.720p.Urdu.WEB-DL-Grp", []string{"ur"}},
+		{"Copper.Lantern.2011.Rumantsch.WEB-DL-Grp", []string{"rm"}},
+		{"Copper Lantern 2011 Romansch WEB-DL-Grp", []string{"rm"}},
+		{"Copper.Lantern.2011.Khalkha.WEB-DL-Grp", []string{"mn"}},
+		{"Copper.Lantern.2011.Georgian.WEB-DL-Grp", []string{"ka"}},
+		{"Copper.Lantern.2011.KAT.WEB-DL-Grp", []string{"ka"}},
+		{"Copper.Lantern.2011.lv.WEBRip-Grp", []string{"lv"}},
+		{"Copper.Lantern.2011.1080p.WEB-DL.LAV.RUS-Grp", []string{"lv", "ru"}},
+		{"Copper.Lantern.2011.1080p.WEB-DL.Lat.Eng-Grp", []string{"en", "lv"}},
+		{"Copper.Lantern.2011.Georgian.Subs.WEB-DL-Grp", []string{"Unknown"}},
+		{"Copper.Lantern.2011.Latino.WEB-DL-Grp", []string{"Unknown"}},
+	} {
+		got, err := movie.Parse(tc.title)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.title, err)
+		}
+		languages := slices.Sorted(slices.Values(got.Attributes.Languages))
+		if !slices.Equal(languages, tc.want) {
+			t.Errorf("%s: languages %v, want %v", tc.title, languages, tc.want)
+		}
+	}
+}

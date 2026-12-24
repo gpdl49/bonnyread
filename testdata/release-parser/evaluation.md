@@ -131,7 +131,10 @@ subtitle assertions unsupported. The cascade lost to stock on Sonarr hashes
 
 This table records the D8 spike export. Since 2026-12-23 the Radarr export
 emits 580 rows and projects its partial revision assertions (see
-[Revision coverage](#revision-coverage-2026-12-23)).
+[Revision coverage](#revision-coverage-2026-12-23)). Since 2026-12-24 both
+exports project the membership-only language assertions as
+`language_contains` (see
+[Language containment coverage](#language-containment-coverage-2026-12-24)).
 
 The Arr totals cover the projection, with overlapping omitted-assertion
 reasons recorded for all discovered rows. The exporter audit has the per-file
@@ -233,18 +236,57 @@ in Radarr. Radarr's version rule also needs a digit or `[` before an anime
 `v2`, so a bare ` v2 ` no longer counts. Every earlier floor field is still
 at its total and `known_failures` stays empty.
 
+### Language containment coverage (2026-12-24)
+
+Most upstream language rows assert only that a language is among the parsed
+ones (`Contain` with no count, exact set, `First()` or `Single()`). The
+exporter used to drop them as `contains-only`. It now projects a language
+axis asserted only through `Contain` as the new attribute axis
+`language_contains`: a non-empty set of ISO 639-1 codes (or `Unknown`) that
+must all appear in the parser's observed `language` set. Other observed
+languages are allowed and nothing is filled in. A `Contain` mixed with any
+exact, count or position constraint keeps the earlier exact rules. A member
+without an ISO 639-1 code still poisons the axis. The evaluator scores
+`language_contains` against the observed `language` axis; adapters never
+emit it.
+
+This projects all 40 Radarr and all 153 Sonarr `contains-only` assertions,
+into 40 and 148 new rows. No existing case changed, no row was removed, and
+`arr-provenance.json` is unchanged (`ca48afa2…`). Measured on linux/amd64,
+Go 1.27.1, `GOMAXPROCS=1`, with the CI command on a fresh pinned export.
+`radarr-movie.json` SHA-256
+`1c97572a3fd661814c1ce27ad6941d934e22250b19a8bb3a6144fa094fb56c56`:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| attributes.language_contains | 9/40 | 40/40 |
+| other axes | at totals | at totals |
+| combined | 589/620 | 620/620 |
+
+The 31 misses were languages the movie rules did not recognise. The movie
+language rule now also reads the pinned Radarr `LanguageParser` names
+Persian, Bengali, Malayalam, Kannada, Albanian, Afrikaans, Marathi and
+Tagalog, and its tags `tel` (Telugu), `lat`/`lav`/`lv` (Latvian), `urdu`,
+`romansh`/`rumantsch`/`romansch`, `mongolian`/`khalkha` and
+`georgian`/`geo`/`ka`/`kat`. They stay word-bounded like the existing movie
+rules, whereas Radarr matches the names as substrings. Over every title in
+both pinned exports, the only other change in movie language output is one
+Radarr ParserFixture case with no language assertion, which now reports
+Malayalam from the name it carries. `TestParseMovieRadarrLanguages` covers
+the tokens on original titles. A deliberate mutation (dropping the Georgian
+tokens) failed the floor at 36/40 with the four case IDs logged.
+
 **E1.1 is not closed by this measurement.** What remains open:
 
-- **Radarr rows that are not projected.** The exporter emits 580 of the 1,034
+- **Radarr rows that are not projected.** The exporter emits 620 of the 1,034
   inline rows it finds. Skip reasons: unsupported subject 184, folder-mode
-  entry 114, no projectable assertion 72, block statement 36, unsupported
+  entry 114, block statement 36, no projectable assertion 32, unsupported
   argument 22, unsupported local 15, unsupported accessor 6, unparsed argument
-  5. Recognized assertions it leaves unprojected: contains-only language 40,
-  rejection or whole result 23, poisoned language axis 8, `Original`
-  language 5, raw hardcoded-subtitle token 4. The emitted rows assert no codec
-  or HDR. Two `TestCaseSource` declarations are not expanded. Until the
-  exporter projects these rows, a 580/580 score does not cover "every case"
-  of the Radarr suite.
+  5. Recognized assertions it leaves unprojected: rejection or whole result
+  23, poisoned language axis 8, `Original` language 5, raw hardcoded-subtitle
+  token 4. The emitted rows assert no codec or HDR. Two `TestCaseSource`
+  declarations are not expanded. Until the exporter projects these rows, a
+  620/620 score does not cover "every case" of the Radarr suite.
 - **Sonarr.** The Sonarr TV corpus (1039 projected cases) is scored by the TV
   parser and evaluator work, not by the movie runtime, and this measurement
   does not cover it.

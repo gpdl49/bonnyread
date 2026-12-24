@@ -40,7 +40,8 @@ floor and lives only in [floors.json](floors.json).
 | Combined | — | 996/996 |
 
 The 2026-12-23 revision projection below raises the combined total to
-1039/1039.
+1039/1039, and the 2026-12-24 language containment projection to
+1187/1187.
 
 Before this change the production TV code had matchers only (single
 episode, daily, coverage), which need the series title and target numbers
@@ -90,11 +91,33 @@ does, so no parser change was needed. A deliberate mutation (every
 revision reported as version 1) failed the floor at 261/303 with new
 mismatches logged by case ID.
 
+## Language containment coverage (2026-12-24)
+
+The exporter now projects Sonarr's membership-only language assertions
+(`Contain` with no count or exact set) as `language_contains`, the same way
+as Radarr's; see
+[evaluation.md](evaluation.md#language-containment-coverage-2026-12-24).
+All 153 former `contains-only` assertions become 148 new rows; the 1039
+existing cases are unchanged. The TV parser's port of Sonarr's
+`LanguageParser.ParseLanguages` already matched every one, so no parser
+change was needed.
+
+Measured on linux/amd64, Go 1.27.1, `GOMAXPROCS=1`, with the CI command on
+a fresh pinned export. `sonarr-tv.json` SHA-256
+`5ce4fda8daad1628f217850e0ef39802f6cf5cd11bbe37b302d3116beaa7c493`:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| attributes.language_contains | 148/148 | 148/148 |
+| other axes | at totals | at totals |
+| combined | 1187/1187 | 1187/1187 |
+
 ## Limits
 
-- The exporter projects 1039 of 1608 inline Sonarr rows. Rows it skips
+- The exporter projects 1187 of 1608 inline Sonarr rows. Rows it skips
   (rejections, unsupported subjects and statements, unprojected helpers)
-  stay unmeasured.
+  stay unmeasured. Language rows that name a language without an ISO 639-1
+  code still poison the language axis (16 assertions).
 - Sonarr's check that drops a trailing quality bracket before matching
   uses a fixed token list instead of the full quality parser.
 - Languages without an ISO 639-1 code fold to pt, es or nl, and

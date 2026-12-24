@@ -240,6 +240,8 @@ var shortLanguages = map[string]string{
 	"swissgerman": "de", "videomann": "de", "ger": "de", "español": "es", "castellano": "es", "esp": "es", "spa": "es",
 	"ita": "it", "jpn": "ja", "jap": "ja", "rus": "ru", "ru": "ru", "mandarin": "zh", "cantonese": "zh",
 	"por": "pt", "hun": "hu", "ukr": "uk", "tur": "tr", "hebdub": "he", "bgaudio": "bg",
+	"tel": "te", "lat": "lv", "lav": "lv", "lv": "lv", "rumantsch": "rm", "romansch": "rm", "khalkha": "mn",
+	"geo": "ka", "ka": "ka", "kat": "ka",
 	"LT": "lt", "CZ": "cs", "PL": "pl", "BG": "bg", "SK": "sk", "DE": "de",
 }
 
@@ -254,5 +256,8 @@ var isoCodes = map[string]string{
 	"romanian": "ro", "russian": "ru", "serbian": "sr", "slovak": "sk",
 	"slovenian": "sl", "spanish": "es", "swedish": "sv", "tamil": "ta",
 	"telugu": "te", "thai": "th", "turkish": "tr", "ukrainian": "uk",
-	"vietnamese": "vi", "unknown": "Unknown",
+	"vietnamese": "vi", "afrikaans": "af", "albanian": "sq", "bengali": "bn",
+	"georgian": "ka", "kannada": "kn", "malayalam": "ml", "marathi": "mr",
+	"mongolian": "mn", "romansh": "rm", "tagalog": "tl", "urdu": "ur",
+	"unknown": "Unknown",
 }
