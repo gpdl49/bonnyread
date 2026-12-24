@@ -1595,6 +1595,9 @@ var (
 		{Name: "kind", Type: field.TypeEnum, Enums: []string{"git", "local", "bundled"}},
 		{Name: "conflict_strategy", Type: field.TypeEnum, Enums: []string{"override", "align", "ask"}, Default: "override"},
 		{Name: "writable", Type: field.TypeBool, Default: false},
+		{Name: "pinned_commit", Type: field.TypeString, Nullable: true},
+		{Name: "applied_ops", Type: field.TypeJSON, Nullable: true},
+		{Name: "pin_revision", Type: field.TypeInt64, Default: 1},
 	}
 	// PcdDatabasesTable holds the schema information for the "pcd_databases" table.
 	PcdDatabasesTable = &schema.Table{

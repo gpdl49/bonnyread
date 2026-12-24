@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PcdDatabaseCreate is the builder for creating a PcdDatabase entity.
@@ -94,6 +95,40 @@ func (_c *PcdDatabaseCreate) SetNillableWritable(v *bool) *PcdDatabaseCreate {
 	return _c
 }
 
+// SetPinnedCommit sets the "pinned_commit" field.
+func (_c *PcdDatabaseCreate) SetPinnedCommit(v string) *PcdDatabaseCreate {
+	_c.mutation.SetPinnedCommit(v)
+	return _c
+}
+
+// SetNillablePinnedCommit sets the "pinned_commit" field if the given value is not nil.
+func (_c *PcdDatabaseCreate) SetNillablePinnedCommit(v *string) *PcdDatabaseCreate {
+	if v != nil {
+		_c.SetPinnedCommit(*v)
+	}
+	return _c
+}
+
+// SetAppliedOps sets the "applied_ops" field.
+func (_c *PcdDatabaseCreate) SetAppliedOps(v []model.PcdAppliedOp) *PcdDatabaseCreate {
+	_c.mutation.SetAppliedOps(v)
+	return _c
+}
+
+// SetPinRevision sets the "pin_revision" field.
+func (_c *PcdDatabaseCreate) SetPinRevision(v int64) *PcdDatabaseCreate {
+	_c.mutation.SetPinRevision(v)
+	return _c
+}
+
+// SetNillablePinRevision sets the "pin_revision" field if the given value is not nil.
+func (_c *PcdDatabaseCreate) SetNillablePinRevision(v *int64) *PcdDatabaseCreate {
+	if v != nil {
+		_c.SetPinRevision(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *PcdDatabaseCreate) SetID(v int64) *PcdDatabaseCreate {
 	_c.mutation.SetID(v)
@@ -151,6 +186,10 @@ func (_c *PcdDatabaseCreate) defaults() {
 		v := pcddatabase.DefaultWritable
 		_c.mutation.SetWritable(v)
 	}
+	if _, ok := _c.mutation.PinRevision(); !ok {
+		v := pcddatabase.DefaultPinRevision
+		_c.mutation.SetPinRevision(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -195,6 +234,19 @@ func (_c *PcdDatabaseCreate) check() error {
 	}
 	if _, ok := _c.mutation.Writable(); !ok {
 		return &ValidationError{Name: "writable", err: errors.New(`ent: missing required field "PcdDatabase.writable"`)}
+	}
+	if v, ok := _c.mutation.PinnedCommit(); ok {
+		if err := pcddatabase.PinnedCommitValidator(v); err != nil {
+			return &ValidationError{Name: "pinned_commit", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.pinned_commit": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.PinRevision(); !ok {
+		return &ValidationError{Name: "pin_revision", err: errors.New(`ent: missing required field "PcdDatabase.pin_revision"`)}
+	}
+	if v, ok := _c.mutation.PinRevision(); ok {
+		if err := pcddatabase.PinRevisionValidator(v); err != nil {
+			return &ValidationError{Name: "pin_revision", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.pin_revision": %w`, err)}
+		}
 	}
 	return nil
 }
@@ -255,6 +307,18 @@ func (_c *PcdDatabaseCreate) createSpec() (*PcdDatabase, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Writable(); ok {
 		_spec.SetField(pcddatabase.FieldWritable, field.TypeBool, value)
 		_node.Writable = value
+	}
+	if value, ok := _c.mutation.PinnedCommit(); ok {
+		_spec.SetField(pcddatabase.FieldPinnedCommit, field.TypeString, value)
+		_node.PinnedCommit = &value
+	}
+	if value, ok := _c.mutation.AppliedOps(); ok {
+		_spec.SetField(pcddatabase.FieldAppliedOps, field.TypeJSON, value)
+		_node.AppliedOps = value
+	}
+	if value, ok := _c.mutation.PinRevision(); ok {
+		_spec.SetField(pcddatabase.FieldPinRevision, field.TypeInt64, value)
+		_node.PinRevision = value
 	}
 	return _node, _spec
 }

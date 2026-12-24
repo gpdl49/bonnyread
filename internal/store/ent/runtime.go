@@ -1367,6 +1367,16 @@ func init() {
 	pcddatabaseDescWritable := pcddatabaseFields[7].Descriptor()
 	// pcddatabase.DefaultWritable holds the default value on creation for the writable field.
 	pcddatabase.DefaultWritable = pcddatabaseDescWritable.Default.(bool)
+	// pcddatabaseDescPinnedCommit is the schema descriptor for pinned_commit field.
+	pcddatabaseDescPinnedCommit := pcddatabaseFields[8].Descriptor()
+	// pcddatabase.PinnedCommitValidator is a validator for the "pinned_commit" field. It is called by the builders before save.
+	pcddatabase.PinnedCommitValidator = pcddatabaseDescPinnedCommit.Validators[0].(func(string) error)
+	// pcddatabaseDescPinRevision is the schema descriptor for pin_revision field.
+	pcddatabaseDescPinRevision := pcddatabaseFields[10].Descriptor()
+	// pcddatabase.DefaultPinRevision holds the default value on creation for the pin_revision field.
+	pcddatabase.DefaultPinRevision = pcddatabaseDescPinRevision.Default.(int64)
+	// pcddatabase.PinRevisionValidator is a validator for the "pin_revision" field. It is called by the builders before save.
+	pcddatabase.PinRevisionValidator = pcddatabaseDescPinRevision.Validators[0].(func(int64) error)
 	pcdentityFields := schema.PcdEntity{}.Fields()
 	_ = pcdentityFields
 	// pcdentityDescCreatedAt is the schema descriptor for created_at field.

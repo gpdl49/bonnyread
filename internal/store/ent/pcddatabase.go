@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PcdDatabase is the model entity for the PcdDatabase schema.
@@ -30,7 +32,13 @@ type PcdDatabase struct {
 	// ConflictStrategy holds the value of the "conflict_strategy" field.
 	ConflictStrategy pcddatabase.ConflictStrategy `json:"conflict_strategy,omitempty"`
 	// Writable holds the value of the "writable" field.
-	Writable     bool `json:"writable,omitempty"`
+	Writable bool `json:"writable,omitempty"`
+	// PinnedCommit holds the value of the "pinned_commit" field.
+	PinnedCommit *string `json:"pinned_commit,omitempty"`
+	// AppliedOps holds the value of the "applied_ops" field.
+	AppliedOps []model.PcdAppliedOp `json:"applied_ops,omitempty"`
+	// PinRevision holds the value of the "pin_revision" field.
+	PinRevision  int64 `json:"pin_revision,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -39,11 +47,13 @@ func (*PcdDatabase) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case pcddatabase.FieldAppliedOps:
+			values[i] = new([]byte)
 		case pcddatabase.FieldWritable:
 			values[i] = new(sql.NullBool)
-		case pcddatabase.FieldID:
+		case pcddatabase.FieldID, pcddatabase.FieldPinRevision:
 			values[i] = new(sql.NullInt64)
-		case pcddatabase.FieldName, pcddatabase.FieldShortName, pcddatabase.FieldKind, pcddatabase.FieldConflictStrategy:
+		case pcddatabase.FieldName, pcddatabase.FieldShortName, pcddatabase.FieldKind, pcddatabase.FieldConflictStrategy, pcddatabase.FieldPinnedCommit:
 			values[i] = new(sql.NullString)
 		case pcddatabase.FieldCreatedAt, pcddatabase.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -110,6 +120,27 @@ func (_m *PcdDatabase) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Writable = value.Bool
 			}
+		case pcddatabase.FieldPinnedCommit:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pinned_commit", values[i])
+			} else if value.Valid {
+				_m.PinnedCommit = new(string)
+				*_m.PinnedCommit = value.String
+			}
+		case pcddatabase.FieldAppliedOps:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field applied_ops", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.AppliedOps); err != nil {
+					return fmt.Errorf("unmarshal field applied_ops: %w", err)
+				}
+			}
+		case pcddatabase.FieldPinRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pin_revision", values[i])
+			} else if value.Valid {
+				_m.PinRevision = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -166,6 +197,17 @@ func (_m *PcdDatabase) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("writable=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Writable))
+	builder.WriteString(", ")
+	if v := _m.PinnedCommit; v != nil {
+		builder.WriteString("pinned_commit=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("applied_ops=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AppliedOps))
+	builder.WriteString(", ")
+	builder.WriteString("pin_revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PinRevision))
 	builder.WriteByte(')')
 	return builder.String()
 }

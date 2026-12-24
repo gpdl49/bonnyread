@@ -79,6 +79,16 @@ func Writable(v bool) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldWritable, v))
 }
 
+// PinnedCommit applies equality check predicate on the "pinned_commit" field. It's identical to PinnedCommitEQ.
+func PinnedCommit(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldPinnedCommit, v))
+}
+
+// PinRevision applies equality check predicate on the "pin_revision" field. It's identical to PinRevisionEQ.
+func PinRevision(v int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldPinRevision, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldCreatedAt, v))
@@ -337,6 +347,131 @@ func WritableEQ(v bool) predicate.PcdDatabase {
 // WritableNEQ applies the NEQ predicate on the "writable" field.
 func WritableNEQ(v bool) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldNEQ(FieldWritable, v))
+}
+
+// PinnedCommitEQ applies the EQ predicate on the "pinned_commit" field.
+func PinnedCommitEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldPinnedCommit, v))
+}
+
+// PinnedCommitNEQ applies the NEQ predicate on the "pinned_commit" field.
+func PinnedCommitNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldPinnedCommit, v))
+}
+
+// PinnedCommitIn applies the In predicate on the "pinned_commit" field.
+func PinnedCommitIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldPinnedCommit, vs...))
+}
+
+// PinnedCommitNotIn applies the NotIn predicate on the "pinned_commit" field.
+func PinnedCommitNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldPinnedCommit, vs...))
+}
+
+// PinnedCommitGT applies the GT predicate on the "pinned_commit" field.
+func PinnedCommitGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldPinnedCommit, v))
+}
+
+// PinnedCommitGTE applies the GTE predicate on the "pinned_commit" field.
+func PinnedCommitGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldPinnedCommit, v))
+}
+
+// PinnedCommitLT applies the LT predicate on the "pinned_commit" field.
+func PinnedCommitLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldPinnedCommit, v))
+}
+
+// PinnedCommitLTE applies the LTE predicate on the "pinned_commit" field.
+func PinnedCommitLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldPinnedCommit, v))
+}
+
+// PinnedCommitContains applies the Contains predicate on the "pinned_commit" field.
+func PinnedCommitContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldPinnedCommit, v))
+}
+
+// PinnedCommitHasPrefix applies the HasPrefix predicate on the "pinned_commit" field.
+func PinnedCommitHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldPinnedCommit, v))
+}
+
+// PinnedCommitHasSuffix applies the HasSuffix predicate on the "pinned_commit" field.
+func PinnedCommitHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldPinnedCommit, v))
+}
+
+// PinnedCommitIsNil applies the IsNil predicate on the "pinned_commit" field.
+func PinnedCommitIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldPinnedCommit))
+}
+
+// PinnedCommitNotNil applies the NotNil predicate on the "pinned_commit" field.
+func PinnedCommitNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldPinnedCommit))
+}
+
+// PinnedCommitEqualFold applies the EqualFold predicate on the "pinned_commit" field.
+func PinnedCommitEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldPinnedCommit, v))
+}
+
+// PinnedCommitContainsFold applies the ContainsFold predicate on the "pinned_commit" field.
+func PinnedCommitContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldPinnedCommit, v))
+}
+
+// AppliedOpsIsNil applies the IsNil predicate on the "applied_ops" field.
+func AppliedOpsIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldAppliedOps))
+}
+
+// AppliedOpsNotNil applies the NotNil predicate on the "applied_ops" field.
+func AppliedOpsNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldAppliedOps))
+}
+
+// PinRevisionEQ applies the EQ predicate on the "pin_revision" field.
+func PinRevisionEQ(v int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldPinRevision, v))
+}
+
+// PinRevisionNEQ applies the NEQ predicate on the "pin_revision" field.
+func PinRevisionNEQ(v int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldPinRevision, v))
+}
+
+// PinRevisionIn applies the In predicate on the "pin_revision" field.
+func PinRevisionIn(vs ...int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldPinRevision, vs...))
+}
+
+// PinRevisionNotIn applies the NotIn predicate on the "pin_revision" field.
+func PinRevisionNotIn(vs ...int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldPinRevision, vs...))
+}
+
+// PinRevisionGT applies the GT predicate on the "pin_revision" field.
+func PinRevisionGT(v int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldPinRevision, v))
+}
+
+// PinRevisionGTE applies the GTE predicate on the "pin_revision" field.
+func PinRevisionGTE(v int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldPinRevision, v))
+}
+
+// PinRevisionLT applies the LT predicate on the "pin_revision" field.
+func PinRevisionLT(v int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldPinRevision, v))
+}
+
+// PinRevisionLTE applies the LTE predicate on the "pin_revision" field.
+func PinRevisionLTE(v int64) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldPinRevision, v))
 }
 
 // And groups predicates with the AND operator between them.
