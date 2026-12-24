@@ -20,6 +20,8 @@ type Tx struct {
 	AltTitle *AltTitleClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// BlackholeState is the client for interacting with the BlackholeState builders.
+	BlackholeState *BlackholeStateClient
 	// Blocklist is the client for interacting with the Blocklist builders.
 	Blocklist *BlocklistClient
 	// CatalogExtraFile is the client for interacting with the CatalogExtraFile builders.
@@ -320,6 +322,7 @@ func (tx *Tx) init() {
 	tx.APIKey = NewAPIKeyClient(tx.config)
 	tx.AltTitle = NewAltTitleClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
+	tx.BlackholeState = NewBlackholeStateClient(tx.config)
 	tx.Blocklist = NewBlocklistClient(tx.config)
 	tx.CatalogExtraFile = NewCatalogExtraFileClient(tx.config)
 	tx.CatalogFile = NewCatalogFileClient(tx.config)

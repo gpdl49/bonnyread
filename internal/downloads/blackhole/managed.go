@@ -76,6 +76,8 @@ type Baseline struct {
 // IntentStore returns nil only to the winner of a durably committed, unique
 // insert keyed by Download UUID. Existing rows (including identical rows),
 // ambiguous commits and transaction rollbacks must all return an error.
+// A fenced store can also implement WithPublication to hold its fence while
+// the filesystem callback runs, after the intent transaction has committed.
 type IntentStore interface {
 	InsertIntent(context.Context, Record) error
 }
@@ -102,11 +104,24 @@ func Submit(ctx context.Context, store IntentStore, roots Roots, id uuid.UUID, t
 	if err := store.InsertIntent(ctx, r); err != nil {
 		return Record{}, err
 	}
-	if err := r.checkRoots(roots); err != nil {
-		r.Phase = Indeterminate
-		return r, errors.Join(ErrIndeterminate, err)
+	publish := func() error {
+		if err := r.checkRoots(roots); err != nil {
+			return errors.Join(ErrIndeterminate, err)
+		}
+		_, err := publishBytes(roots.Watch, id, torrent)
+		return err
 	}
-	if _, err := publishBytes(roots.Watch, id, torrent); err != nil {
+	if fenced, ok := store.(interface {
+		WithPublication(context.Context, func() error) error
+	}); ok {
+		err = fenced.WithPublication(ctx, publish)
+		if err != nil && !errors.Is(err, ErrIndeterminate) {
+			err = errors.Join(ErrIndeterminate, err)
+		}
+	} else {
+		err = publish()
+	}
+	if err != nil {
 		r.Phase = Indeterminate
 		return r, err
 	}
