@@ -17,7 +17,7 @@ var sanitisedColumns = map[string]map[string]any{
 	"searches":             {"releases": nil},
 	"torrent_clients":      {"username": "", "secret": ""},
 	"servers":              {"owner_hash": []byte{}, "owner_salt": []byte{}},
-	"tv_pack_grabs":        {"nzb_url": ""},
+	"tv_pack_grabs":        {"nzb_url": "", "offer_snapshot": nil, "client_id": "", "held_client_id": "", "detail": "credentials_removed"},
 	"tv_downloads":         {"nzb_url": "", "detail": "credentials_removed"},
 	"users":                {"password_hash": nil},
 }

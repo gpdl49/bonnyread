@@ -28,6 +28,97 @@ func (_u *TVPackGrabUpdate) Where(ps ...predicate.TVPackGrab) *TVPackGrabUpdate 
 	return _u
 }
 
+// SetPhase sets the "phase" field.
+func (_u *TVPackGrabUpdate) SetPhase(v tvpackgrab.Phase) *TVPackGrabUpdate {
+	_u.mutation.SetPhase(v)
+	return _u
+}
+
+// SetNillablePhase sets the "phase" field if the given value is not nil.
+func (_u *TVPackGrabUpdate) SetNillablePhase(v *tvpackgrab.Phase) *TVPackGrabUpdate {
+	if v != nil {
+		_u.SetPhase(*v)
+	}
+	return _u
+}
+
+// SetAddIntent sets the "add_intent" field.
+func (_u *TVPackGrabUpdate) SetAddIntent(v bool) *TVPackGrabUpdate {
+	_u.mutation.SetAddIntent(v)
+	return _u
+}
+
+// SetNillableAddIntent sets the "add_intent" field if the given value is not nil.
+func (_u *TVPackGrabUpdate) SetNillableAddIntent(v *bool) *TVPackGrabUpdate {
+	if v != nil {
+		_u.SetAddIntent(*v)
+	}
+	return _u
+}
+
+// SetVersion sets the "version" field.
+func (_u *TVPackGrabUpdate) SetVersion(v int64) *TVPackGrabUpdate {
+	_u.mutation.ResetVersion()
+	_u.mutation.SetVersion(v)
+	return _u
+}
+
+// SetNillableVersion sets the "version" field if the given value is not nil.
+func (_u *TVPackGrabUpdate) SetNillableVersion(v *int64) *TVPackGrabUpdate {
+	if v != nil {
+		_u.SetVersion(*v)
+	}
+	return _u
+}
+
+// AddVersion adds value to the "version" field.
+func (_u *TVPackGrabUpdate) AddVersion(v int64) *TVPackGrabUpdate {
+	_u.mutation.AddVersion(v)
+	return _u
+}
+
+// SetClientID sets the "client_id" field.
+func (_u *TVPackGrabUpdate) SetClientID(v string) *TVPackGrabUpdate {
+	_u.mutation.SetClientID(v)
+	return _u
+}
+
+// SetNillableClientID sets the "client_id" field if the given value is not nil.
+func (_u *TVPackGrabUpdate) SetNillableClientID(v *string) *TVPackGrabUpdate {
+	if v != nil {
+		_u.SetClientID(*v)
+	}
+	return _u
+}
+
+// SetHeldClientID sets the "held_client_id" field.
+func (_u *TVPackGrabUpdate) SetHeldClientID(v string) *TVPackGrabUpdate {
+	_u.mutation.SetHeldClientID(v)
+	return _u
+}
+
+// SetNillableHeldClientID sets the "held_client_id" field if the given value is not nil.
+func (_u *TVPackGrabUpdate) SetNillableHeldClientID(v *string) *TVPackGrabUpdate {
+	if v != nil {
+		_u.SetHeldClientID(*v)
+	}
+	return _u
+}
+
+// SetDetail sets the "detail" field.
+func (_u *TVPackGrabUpdate) SetDetail(v string) *TVPackGrabUpdate {
+	_u.mutation.SetDetail(v)
+	return _u
+}
+
+// SetNillableDetail sets the "detail" field if the given value is not nil.
+func (_u *TVPackGrabUpdate) SetNillableDetail(v *string) *TVPackGrabUpdate {
+	if v != nil {
+		_u.SetDetail(*v)
+	}
+	return _u
+}
+
 // AddTargetIDs adds the "targets" edge to the TVPackGrabTarget entity by IDs.
 func (_u *TVPackGrabUpdate) AddTargetIDs(ids ...int) *TVPackGrabUpdate {
 	_u.mutation.AddTargetIDs(ids...)
@@ -98,6 +189,16 @@ func (_u *TVPackGrabUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *TVPackGrabUpdate) check() error {
+	if v, ok := _u.mutation.Phase(); ok {
+		if err := tvpackgrab.PhaseValidator(v); err != nil {
+			return &ValidationError{Name: "phase", err: fmt.Errorf(`ent: validator failed for field "TVPackGrab.phase": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Version(); ok {
+		if err := tvpackgrab.VersionValidator(v); err != nil {
+			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "TVPackGrab.version": %w`, err)}
+		}
+	}
 	if _u.mutation.TitleSlotCleared() && len(_u.mutation.TitleSlotIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "TVPackGrab.title_slot"`)
 	}
@@ -121,6 +222,30 @@ func (_u *TVPackGrabUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 				ps[i](selector)
 			}
 		}
+	}
+	if _u.mutation.OfferSnapshotCleared() {
+		_spec.ClearField(tvpackgrab.FieldOfferSnapshot, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.Phase(); ok {
+		_spec.SetField(tvpackgrab.FieldPhase, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.AddIntent(); ok {
+		_spec.SetField(tvpackgrab.FieldAddIntent, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Version(); ok {
+		_spec.SetField(tvpackgrab.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedVersion(); ok {
+		_spec.AddField(tvpackgrab.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ClientID(); ok {
+		_spec.SetField(tvpackgrab.FieldClientID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.HeldClientID(); ok {
+		_spec.SetField(tvpackgrab.FieldHeldClientID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Detail(); ok {
+		_spec.SetField(tvpackgrab.FieldDetail, field.TypeString, value)
 	}
 	if _u.mutation.TargetsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -185,6 +310,97 @@ type TVPackGrabUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *TVPackGrabMutation
+}
+
+// SetPhase sets the "phase" field.
+func (_u *TVPackGrabUpdateOne) SetPhase(v tvpackgrab.Phase) *TVPackGrabUpdateOne {
+	_u.mutation.SetPhase(v)
+	return _u
+}
+
+// SetNillablePhase sets the "phase" field if the given value is not nil.
+func (_u *TVPackGrabUpdateOne) SetNillablePhase(v *tvpackgrab.Phase) *TVPackGrabUpdateOne {
+	if v != nil {
+		_u.SetPhase(*v)
+	}
+	return _u
+}
+
+// SetAddIntent sets the "add_intent" field.
+func (_u *TVPackGrabUpdateOne) SetAddIntent(v bool) *TVPackGrabUpdateOne {
+	_u.mutation.SetAddIntent(v)
+	return _u
+}
+
+// SetNillableAddIntent sets the "add_intent" field if the given value is not nil.
+func (_u *TVPackGrabUpdateOne) SetNillableAddIntent(v *bool) *TVPackGrabUpdateOne {
+	if v != nil {
+		_u.SetAddIntent(*v)
+	}
+	return _u
+}
+
+// SetVersion sets the "version" field.
+func (_u *TVPackGrabUpdateOne) SetVersion(v int64) *TVPackGrabUpdateOne {
+	_u.mutation.ResetVersion()
+	_u.mutation.SetVersion(v)
+	return _u
+}
+
+// SetNillableVersion sets the "version" field if the given value is not nil.
+func (_u *TVPackGrabUpdateOne) SetNillableVersion(v *int64) *TVPackGrabUpdateOne {
+	if v != nil {
+		_u.SetVersion(*v)
+	}
+	return _u
+}
+
+// AddVersion adds value to the "version" field.
+func (_u *TVPackGrabUpdateOne) AddVersion(v int64) *TVPackGrabUpdateOne {
+	_u.mutation.AddVersion(v)
+	return _u
+}
+
+// SetClientID sets the "client_id" field.
+func (_u *TVPackGrabUpdateOne) SetClientID(v string) *TVPackGrabUpdateOne {
+	_u.mutation.SetClientID(v)
+	return _u
+}
+
+// SetNillableClientID sets the "client_id" field if the given value is not nil.
+func (_u *TVPackGrabUpdateOne) SetNillableClientID(v *string) *TVPackGrabUpdateOne {
+	if v != nil {
+		_u.SetClientID(*v)
+	}
+	return _u
+}
+
+// SetHeldClientID sets the "held_client_id" field.
+func (_u *TVPackGrabUpdateOne) SetHeldClientID(v string) *TVPackGrabUpdateOne {
+	_u.mutation.SetHeldClientID(v)
+	return _u
+}
+
+// SetNillableHeldClientID sets the "held_client_id" field if the given value is not nil.
+func (_u *TVPackGrabUpdateOne) SetNillableHeldClientID(v *string) *TVPackGrabUpdateOne {
+	if v != nil {
+		_u.SetHeldClientID(*v)
+	}
+	return _u
+}
+
+// SetDetail sets the "detail" field.
+func (_u *TVPackGrabUpdateOne) SetDetail(v string) *TVPackGrabUpdateOne {
+	_u.mutation.SetDetail(v)
+	return _u
+}
+
+// SetNillableDetail sets the "detail" field if the given value is not nil.
+func (_u *TVPackGrabUpdateOne) SetNillableDetail(v *string) *TVPackGrabUpdateOne {
+	if v != nil {
+		_u.SetDetail(*v)
+	}
+	return _u
 }
 
 // AddTargetIDs adds the "targets" edge to the TVPackGrabTarget entity by IDs.
@@ -270,6 +486,16 @@ func (_u *TVPackGrabUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *TVPackGrabUpdateOne) check() error {
+	if v, ok := _u.mutation.Phase(); ok {
+		if err := tvpackgrab.PhaseValidator(v); err != nil {
+			return &ValidationError{Name: "phase", err: fmt.Errorf(`ent: validator failed for field "TVPackGrab.phase": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Version(); ok {
+		if err := tvpackgrab.VersionValidator(v); err != nil {
+			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "TVPackGrab.version": %w`, err)}
+		}
+	}
 	if _u.mutation.TitleSlotCleared() && len(_u.mutation.TitleSlotIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "TVPackGrab.title_slot"`)
 	}
@@ -310,6 +536,30 @@ func (_u *TVPackGrabUpdateOne) sqlSave(ctx context.Context) (_node *TVPackGrab, 
 				ps[i](selector)
 			}
 		}
+	}
+	if _u.mutation.OfferSnapshotCleared() {
+		_spec.ClearField(tvpackgrab.FieldOfferSnapshot, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.Phase(); ok {
+		_spec.SetField(tvpackgrab.FieldPhase, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.AddIntent(); ok {
+		_spec.SetField(tvpackgrab.FieldAddIntent, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Version(); ok {
+		_spec.SetField(tvpackgrab.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedVersion(); ok {
+		_spec.AddField(tvpackgrab.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ClientID(); ok {
+		_spec.SetField(tvpackgrab.FieldClientID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.HeldClientID(); ok {
+		_spec.SetField(tvpackgrab.FieldHeldClientID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Detail(); ok {
+		_spec.SetField(tvpackgrab.FieldDetail, field.TypeString, value)
 	}
 	if _u.mutation.TargetsCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -46,14 +46,14 @@ func loadTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 		return nil, err
 	}
 	defer tx.Rollback()
-	snapshot, err := readTVSeasonEvaluation(ctx, tx.Client(), titleSlotID, seasonID, now)
+	snapshot, err := readTVSeasonEvaluation(ctx, tx.Client(), titleSlotID, seasonID, now, "")
 	if err != nil {
 		return nil, err
 	}
 	return snapshot, tx.Commit()
 }
 
-func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time) (*tvSeasonEvaluation, error) {
+func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time, ownGrabID string) (*tvSeasonEvaluation, error) {
 	placement, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(titleSlotID), titleslot.HasTitleWith(
 		title.KindEQ(title.KindSeries), title.MediaKindEQ(title.MediaKindTv))).WithTitle().Only(ctx)
 	if err != nil {
@@ -115,7 +115,7 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 		return nil, err
 	}
 	snapshot.target.Blocklisted = blocklist.lookup
-	return snapshot, snapshot.loadEpisodes(ctx, catalog, placement, seasonID, now)
+	return snapshot, snapshot.loadEpisodes(ctx, catalog, placement, seasonID, now, ownGrabID)
 }
 
 func authorizeTVSeasonPlacement(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot) error {
@@ -158,7 +158,7 @@ func tvSeasonPackPolicy(override map[string]any) (evaluate.PackPolicy, error) {
 	return evaluate.PackPolicy{}, problem(http.StatusConflict, "conflict", "This TV placement has an invalid pack policy.")
 }
 
-func (snapshot *tvSeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot, seasonID int64, now time.Time) error {
+func (snapshot *tvSeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot, seasonID int64, now time.Time, ownGrabID string) error {
 	rows, err := catalog.Item.Query().Where(item.ContainerIDEQ(seasonID), item.KindEQ(item.KindEpisode)).
 		WithEpisodeInfo().Order(item.ByID()).All(ctx)
 	if err != nil {
@@ -213,10 +213,10 @@ func (snapshot *tvSeasonEvaluation) loadEpisodes(ctx context.Context, catalog *e
 	if knownRuntimes > 0 {
 		snapshot.target.RuntimeMinutes = totalRuntime / knownRuntimes
 	}
-	return snapshot.loadIncumbents(ctx, catalog, placement, slotEpisodes)
+	return snapshot.loadIncumbents(ctx, catalog, placement, slotEpisodes, ownGrabID)
 }
 
-func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot, slotEpisodes map[int64]int) error {
+func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot, slotEpisodes map[int64]int, ownGrabID string) error {
 	slotIDs := make([]int64, 0, len(slotEpisodes))
 	for id := range slotEpisodes {
 		slotIDs = append(slotIDs, id)
@@ -246,8 +246,11 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 	}
 	snapshot.target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }
 
-	claims, err := catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDIn(slotIDs...)).
-		WithGrab().Order(tvpackgrabtarget.ByID()).All(ctx)
+	query := catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDIn(slotIDs...))
+	if ownGrabID != "" {
+		query.Where(tvpackgrabtarget.GrabIDNEQ(ownGrabID))
+	}
+	claims, err := query.WithGrab().Order(tvpackgrabtarget.ByID()).All(ctx)
 	if err != nil {
 		return err
 	}

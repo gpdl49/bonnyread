@@ -63258,6 +63258,14 @@ type TVPackGrabMutation struct {
 	addrelease_size_bytes *int64
 	nzb_url               *string
 	full_season           *bool
+	offer_snapshot        **model.TVPackOffer
+	phase                 *tvpackgrab.Phase
+	add_intent            *bool
+	version               *int64
+	addversion            *int64
+	client_id             *string
+	held_client_id        *string
+	detail                *string
 	clearedFields         map[string]struct{}
 	title_slot            *int64
 	clearedtitle_slot     bool
@@ -63921,6 +63929,291 @@ func (m *TVPackGrabMutation) ResetFullSeason() {
 	m.full_season = nil
 }
 
+// SetOfferSnapshot sets the "offer_snapshot" field.
+func (m *TVPackGrabMutation) SetOfferSnapshot(mpo *model.TVPackOffer) {
+	m.offer_snapshot = &mpo
+}
+
+// OfferSnapshot returns the value of the "offer_snapshot" field in the mutation.
+func (m *TVPackGrabMutation) OfferSnapshot() (r *model.TVPackOffer, exists bool) {
+	v := m.offer_snapshot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOfferSnapshot returns the old "offer_snapshot" field's value of the TVPackGrab entity.
+// If the TVPackGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackGrabMutation) OldOfferSnapshot(ctx context.Context) (v *model.TVPackOffer, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOfferSnapshot is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOfferSnapshot requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOfferSnapshot: %w", err)
+	}
+	return oldValue.OfferSnapshot, nil
+}
+
+// ClearOfferSnapshot clears the value of the "offer_snapshot" field.
+func (m *TVPackGrabMutation) ClearOfferSnapshot() {
+	m.offer_snapshot = nil
+	m.clearedFields[tvpackgrab.FieldOfferSnapshot] = struct{}{}
+}
+
+// OfferSnapshotCleared returns if the "offer_snapshot" field was cleared in this mutation.
+func (m *TVPackGrabMutation) OfferSnapshotCleared() bool {
+	_, ok := m.clearedFields[tvpackgrab.FieldOfferSnapshot]
+	return ok
+}
+
+// ResetOfferSnapshot resets all changes to the "offer_snapshot" field.
+func (m *TVPackGrabMutation) ResetOfferSnapshot() {
+	m.offer_snapshot = nil
+	delete(m.clearedFields, tvpackgrab.FieldOfferSnapshot)
+}
+
+// SetPhase sets the "phase" field.
+func (m *TVPackGrabMutation) SetPhase(t tvpackgrab.Phase) {
+	m.phase = &t
+}
+
+// Phase returns the value of the "phase" field in the mutation.
+func (m *TVPackGrabMutation) Phase() (r tvpackgrab.Phase, exists bool) {
+	v := m.phase
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPhase returns the old "phase" field's value of the TVPackGrab entity.
+// If the TVPackGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackGrabMutation) OldPhase(ctx context.Context) (v tvpackgrab.Phase, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPhase is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPhase requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPhase: %w", err)
+	}
+	return oldValue.Phase, nil
+}
+
+// ResetPhase resets all changes to the "phase" field.
+func (m *TVPackGrabMutation) ResetPhase() {
+	m.phase = nil
+}
+
+// SetAddIntent sets the "add_intent" field.
+func (m *TVPackGrabMutation) SetAddIntent(b bool) {
+	m.add_intent = &b
+}
+
+// AddIntent returns the value of the "add_intent" field in the mutation.
+func (m *TVPackGrabMutation) AddIntent() (r bool, exists bool) {
+	v := m.add_intent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAddIntent returns the old "add_intent" field's value of the TVPackGrab entity.
+// If the TVPackGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackGrabMutation) OldAddIntent(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAddIntent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAddIntent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAddIntent: %w", err)
+	}
+	return oldValue.AddIntent, nil
+}
+
+// ResetAddIntent resets all changes to the "add_intent" field.
+func (m *TVPackGrabMutation) ResetAddIntent() {
+	m.add_intent = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *TVPackGrabMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *TVPackGrabMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the TVPackGrab entity.
+// If the TVPackGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackGrabMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *TVPackGrabMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *TVPackGrabMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *TVPackGrabMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetClientID sets the "client_id" field.
+func (m *TVPackGrabMutation) SetClientID(s string) {
+	m.client_id = &s
+}
+
+// ClientID returns the value of the "client_id" field in the mutation.
+func (m *TVPackGrabMutation) ClientID() (r string, exists bool) {
+	v := m.client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientID returns the old "client_id" field's value of the TVPackGrab entity.
+// If the TVPackGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackGrabMutation) OldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientID: %w", err)
+	}
+	return oldValue.ClientID, nil
+}
+
+// ResetClientID resets all changes to the "client_id" field.
+func (m *TVPackGrabMutation) ResetClientID() {
+	m.client_id = nil
+}
+
+// SetHeldClientID sets the "held_client_id" field.
+func (m *TVPackGrabMutation) SetHeldClientID(s string) {
+	m.held_client_id = &s
+}
+
+// HeldClientID returns the value of the "held_client_id" field in the mutation.
+func (m *TVPackGrabMutation) HeldClientID() (r string, exists bool) {
+	v := m.held_client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHeldClientID returns the old "held_client_id" field's value of the TVPackGrab entity.
+// If the TVPackGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackGrabMutation) OldHeldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHeldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHeldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHeldClientID: %w", err)
+	}
+	return oldValue.HeldClientID, nil
+}
+
+// ResetHeldClientID resets all changes to the "held_client_id" field.
+func (m *TVPackGrabMutation) ResetHeldClientID() {
+	m.held_client_id = nil
+}
+
+// SetDetail sets the "detail" field.
+func (m *TVPackGrabMutation) SetDetail(s string) {
+	m.detail = &s
+}
+
+// Detail returns the value of the "detail" field in the mutation.
+func (m *TVPackGrabMutation) Detail() (r string, exists bool) {
+	v := m.detail
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDetail returns the old "detail" field's value of the TVPackGrab entity.
+// If the TVPackGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackGrabMutation) OldDetail(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDetail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDetail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDetail: %w", err)
+	}
+	return oldValue.Detail, nil
+}
+
+// ResetDetail resets all changes to the "detail" field.
+func (m *TVPackGrabMutation) ResetDetail() {
+	m.detail = nil
+}
+
 // ClearTitleSlot clears the "title_slot" edge to the TitleSlot entity.
 func (m *TVPackGrabMutation) ClearTitleSlot() {
 	m.clearedtitle_slot = true
@@ -64090,7 +64383,7 @@ func (m *TVPackGrabMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TVPackGrabMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 21)
 	if m.created_at != nil {
 		fields = append(fields, tvpackgrab.FieldCreatedAt)
 	}
@@ -64133,6 +64426,27 @@ func (m *TVPackGrabMutation) Fields() []string {
 	if m.full_season != nil {
 		fields = append(fields, tvpackgrab.FieldFullSeason)
 	}
+	if m.offer_snapshot != nil {
+		fields = append(fields, tvpackgrab.FieldOfferSnapshot)
+	}
+	if m.phase != nil {
+		fields = append(fields, tvpackgrab.FieldPhase)
+	}
+	if m.add_intent != nil {
+		fields = append(fields, tvpackgrab.FieldAddIntent)
+	}
+	if m.version != nil {
+		fields = append(fields, tvpackgrab.FieldVersion)
+	}
+	if m.client_id != nil {
+		fields = append(fields, tvpackgrab.FieldClientID)
+	}
+	if m.held_client_id != nil {
+		fields = append(fields, tvpackgrab.FieldHeldClientID)
+	}
+	if m.detail != nil {
+		fields = append(fields, tvpackgrab.FieldDetail)
+	}
 	return fields
 }
 
@@ -64169,6 +64483,20 @@ func (m *TVPackGrabMutation) Field(name string) (ent.Value, bool) {
 		return m.NzbURL()
 	case tvpackgrab.FieldFullSeason:
 		return m.FullSeason()
+	case tvpackgrab.FieldOfferSnapshot:
+		return m.OfferSnapshot()
+	case tvpackgrab.FieldPhase:
+		return m.Phase()
+	case tvpackgrab.FieldAddIntent:
+		return m.AddIntent()
+	case tvpackgrab.FieldVersion:
+		return m.Version()
+	case tvpackgrab.FieldClientID:
+		return m.ClientID()
+	case tvpackgrab.FieldHeldClientID:
+		return m.HeldClientID()
+	case tvpackgrab.FieldDetail:
+		return m.Detail()
 	}
 	return nil, false
 }
@@ -64206,6 +64534,20 @@ func (m *TVPackGrabMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldNzbURL(ctx)
 	case tvpackgrab.FieldFullSeason:
 		return m.OldFullSeason(ctx)
+	case tvpackgrab.FieldOfferSnapshot:
+		return m.OldOfferSnapshot(ctx)
+	case tvpackgrab.FieldPhase:
+		return m.OldPhase(ctx)
+	case tvpackgrab.FieldAddIntent:
+		return m.OldAddIntent(ctx)
+	case tvpackgrab.FieldVersion:
+		return m.OldVersion(ctx)
+	case tvpackgrab.FieldClientID:
+		return m.OldClientID(ctx)
+	case tvpackgrab.FieldHeldClientID:
+		return m.OldHeldClientID(ctx)
+	case tvpackgrab.FieldDetail:
+		return m.OldDetail(ctx)
 	}
 	return nil, fmt.Errorf("unknown TVPackGrab field %s", name)
 }
@@ -64313,6 +64655,55 @@ func (m *TVPackGrabMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFullSeason(v)
 		return nil
+	case tvpackgrab.FieldOfferSnapshot:
+		v, ok := value.(*model.TVPackOffer)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOfferSnapshot(v)
+		return nil
+	case tvpackgrab.FieldPhase:
+		v, ok := value.(tvpackgrab.Phase)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPhase(v)
+		return nil
+	case tvpackgrab.FieldAddIntent:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAddIntent(v)
+		return nil
+	case tvpackgrab.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case tvpackgrab.FieldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientID(v)
+		return nil
+	case tvpackgrab.FieldHeldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHeldClientID(v)
+		return nil
+	case tvpackgrab.FieldDetail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDetail(v)
+		return nil
 	}
 	return fmt.Errorf("unknown TVPackGrab field %s", name)
 }
@@ -64327,6 +64718,9 @@ func (m *TVPackGrabMutation) AddedFields() []string {
 	if m.addrelease_size_bytes != nil {
 		fields = append(fields, tvpackgrab.FieldReleaseSizeBytes)
 	}
+	if m.addversion != nil {
+		fields = append(fields, tvpackgrab.FieldVersion)
+	}
 	return fields
 }
 
@@ -64339,6 +64733,8 @@ func (m *TVPackGrabMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedSearchJobID()
 	case tvpackgrab.FieldReleaseSizeBytes:
 		return m.AddedReleaseSizeBytes()
+	case tvpackgrab.FieldVersion:
+		return m.AddedVersion()
 	}
 	return nil, false
 }
@@ -64362,6 +64758,13 @@ func (m *TVPackGrabMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddReleaseSizeBytes(v)
 		return nil
+	case tvpackgrab.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
 	}
 	return fmt.Errorf("unknown TVPackGrab numeric field %s", name)
 }
@@ -64369,7 +64772,11 @@ func (m *TVPackGrabMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *TVPackGrabMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(tvpackgrab.FieldOfferSnapshot) {
+		fields = append(fields, tvpackgrab.FieldOfferSnapshot)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -64382,6 +64789,11 @@ func (m *TVPackGrabMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *TVPackGrabMutation) ClearField(name string) error {
+	switch name {
+	case tvpackgrab.FieldOfferSnapshot:
+		m.ClearOfferSnapshot()
+		return nil
+	}
 	return fmt.Errorf("unknown TVPackGrab nullable field %s", name)
 }
 
@@ -64430,6 +64842,27 @@ func (m *TVPackGrabMutation) ResetField(name string) error {
 		return nil
 	case tvpackgrab.FieldFullSeason:
 		m.ResetFullSeason()
+		return nil
+	case tvpackgrab.FieldOfferSnapshot:
+		m.ResetOfferSnapshot()
+		return nil
+	case tvpackgrab.FieldPhase:
+		m.ResetPhase()
+		return nil
+	case tvpackgrab.FieldAddIntent:
+		m.ResetAddIntent()
+		return nil
+	case tvpackgrab.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case tvpackgrab.FieldClientID:
+		m.ResetClientID()
+		return nil
+	case tvpackgrab.FieldHeldClientID:
+		m.ResetHeldClientID()
+		return nil
+	case tvpackgrab.FieldDetail:
+		m.ResetDetail()
 		return nil
 	}
 	return fmt.Errorf("unknown TVPackGrab field %s", name)

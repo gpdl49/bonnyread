@@ -3,6 +3,7 @@
 package tvpackgrab
 
 import (
+	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -42,6 +43,20 @@ const (
 	FieldNzbURL = "nzb_url"
 	// FieldFullSeason holds the string denoting the full_season field in the database.
 	FieldFullSeason = "full_season"
+	// FieldOfferSnapshot holds the string denoting the offer_snapshot field in the database.
+	FieldOfferSnapshot = "offer_snapshot"
+	// FieldPhase holds the string denoting the phase field in the database.
+	FieldPhase = "phase"
+	// FieldAddIntent holds the string denoting the add_intent field in the database.
+	FieldAddIntent = "add_intent"
+	// FieldVersion holds the string denoting the version field in the database.
+	FieldVersion = "version"
+	// FieldClientID holds the string denoting the client_id field in the database.
+	FieldClientID = "client_id"
+	// FieldHeldClientID holds the string denoting the held_client_id field in the database.
+	FieldHeldClientID = "held_client_id"
+	// FieldDetail holds the string denoting the detail field in the database.
+	FieldDetail = "detail"
 	// EdgeTitleSlot holds the string denoting the title_slot edge name in mutations.
 	EdgeTitleSlot = "title_slot"
 	// EdgeSeason holds the string denoting the season edge name in mutations.
@@ -99,6 +114,13 @@ var Columns = []string{
 	FieldReleaseSizeBytes,
 	FieldNzbURL,
 	FieldFullSeason,
+	FieldOfferSnapshot,
+	FieldPhase,
+	FieldAddIntent,
+	FieldVersion,
+	FieldClientID,
+	FieldHeldClientID,
+	FieldDetail,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -132,9 +154,53 @@ var (
 	ReleaseSizeBytesValidator func(int64) error
 	// NzbURLValidator is a validator for the "nzb_url" field. It is called by the builders before save.
 	NzbURLValidator func(string) error
+	// DefaultAddIntent holds the default value on creation for the "add_intent" field.
+	DefaultAddIntent bool
+	// DefaultVersion holds the default value on creation for the "version" field.
+	DefaultVersion int64
+	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	VersionValidator func(int64) error
+	// DefaultClientID holds the default value on creation for the "client_id" field.
+	DefaultClientID string
+	// DefaultHeldClientID holds the default value on creation for the "held_client_id" field.
+	DefaultHeldClientID string
+	// DefaultDetail holds the default value on creation for the "detail" field.
+	DefaultDetail string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
+
+// Phase defines the type for the "phase" enum field.
+type Phase string
+
+// PhasePrepared is the default value of the Phase enum.
+const DefaultPhase = PhasePrepared
+
+// Phase values.
+const (
+	PhasePrepared          Phase = "prepared"
+	PhaseSubmitting        Phase = "submitting"
+	PhaseSubmissionUnknown Phase = "submission_unknown"
+	PhaseDownloading       Phase = "downloading"
+	PhaseDuplicateHeld     Phase = "duplicate_held"
+	PhasePayloadBlocked    Phase = "payload_blocked"
+	PhasePayloadReady      Phase = "payload_ready"
+	PhaseFailed            Phase = "failed"
+)
+
+func (ph Phase) String() string {
+	return string(ph)
+}
+
+// PhaseValidator is a validator for the "phase" field enum values. It is called by the builders before save.
+func PhaseValidator(ph Phase) error {
+	switch ph {
+	case PhasePrepared, PhaseSubmitting, PhaseSubmissionUnknown, PhaseDownloading, PhaseDuplicateHeld, PhasePayloadBlocked, PhasePayloadReady, PhaseFailed:
+		return nil
+	default:
+		return fmt.Errorf("tvpackgrab: invalid enum value for phase field: %q", ph)
+	}
+}
 
 // OrderOption defines the ordering options for the TVPackGrab queries.
 type OrderOption func(*sql.Selector)
@@ -212,6 +278,36 @@ func ByNzbURL(opts ...sql.OrderTermOption) OrderOption {
 // ByFullSeason orders the results by the full_season field.
 func ByFullSeason(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFullSeason, opts...).ToFunc()
+}
+
+// ByPhase orders the results by the phase field.
+func ByPhase(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPhase, opts...).ToFunc()
+}
+
+// ByAddIntent orders the results by the add_intent field.
+func ByAddIntent(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAddIntent, opts...).ToFunc()
+}
+
+// ByVersion orders the results by the version field.
+func ByVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// ByClientID orders the results by the client_id field.
+func ByClientID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldClientID, opts...).ToFunc()
+}
+
+// ByHeldClientID orders the results by the held_client_id field.
+func ByHeldClientID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHeldClientID, opts...).ToFunc()
+}
+
+// ByDetail orders the results by the detail field.
+func ByDetail(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDetail, opts...).ToFunc()
 }
 
 // ByTitleSlotField orders the results by title_slot field.
