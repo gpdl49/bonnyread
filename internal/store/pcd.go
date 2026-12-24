@@ -85,6 +85,15 @@ type PcdResolution struct {
 	AuthorID         string
 }
 
+// PcdReset removes patches from one layer of an upstream entity (PRF-037).
+type PcdReset struct {
+	EntityID         int64
+	ExpectedRevision int64
+	Layer            merge.Layer
+	// Nil Paths resets the whole layer. An empty non-nil slice resets nothing.
+	Paths []string
+}
+
 // PcdWriteResult is the committed state after a write.
 type PcdWriteResult struct {
 	// Revision is the entity revision after the write. It is unchanged when
@@ -96,7 +105,7 @@ type PcdWriteResult struct {
 	// events to record.
 	Outcomes []merge.Outcome
 	// Shadowed lists the paths whose effective value still differs from the
-	// candidate (merge.Edit). Empty for resolutions.
+	// candidate (merge.Edit). Set only for edits.
 	Shadowed []string
 	// Patches is the stored patch set after the write, as LoadPcdEntity
 	// returns it.
@@ -219,6 +228,30 @@ func (tx *Tx) ResolvePcdConflicts(ctx context.Context, resolution PcdResolution)
 	}
 	authored := func(p merge.Patch) bool { return selected[[2]string{string(p.Layer), p.Path}] }
 	return tx.storePcdOutcomes(ctx, state, rows, resolved, resolution.AuthorID, authored, false)
+}
+
+// ResetPcdEntity removes the selected layer patches and validates the new
+// effective state under the same database lock and revision guard as edits.
+func (tx *Tx) ResetPcdEntity(ctx context.Context, reset PcdReset) (PcdWriteResult, error) {
+	if reset.ExpectedRevision <= 0 {
+		return PcdWriteResult{}, errNoRevision
+	}
+	state, rows, err := tx.lockPcdEntity(ctx, reset.EntityID, reset.ExpectedRevision)
+	if err != nil {
+		return PcdWriteResult{}, err
+	}
+	if reset.Layer == merge.LayerDraft && !state.Writable {
+		return PcdWriteResult{}, fmt.Errorf("%w: database %d is not writable, so it takes no drafts", ErrPcdUnsupported, state.DatabaseID)
+	}
+	db, err := tx.pcdValidationDatabase(ctx, state.DatabaseID)
+	if err != nil {
+		return PcdWriteResult{}, err
+	}
+	merged, err := validate.CheckReset(db, state.ID, state.Kind, reset.Layer, state.Strategy, state.Upstream, state.Patches, reset.Paths)
+	if err != nil {
+		return PcdWriteResult{}, err
+	}
+	return tx.storePcdOutcomes(ctx, state, rows, merged, "", nil, false)
 }
 
 // UpdatePcdUpstream stores a new upstream doc for one entity and re-merges
