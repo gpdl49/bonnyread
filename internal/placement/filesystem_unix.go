@@ -5,6 +5,7 @@ package placement
 import (
 	"errors"
 	"os"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -45,4 +46,12 @@ func stageHardlink(source, target *os.Root, name, stage string) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// Use change time as well as size and modification time so replay detects a
+// write between verification and publication even if the mtime was restored.
+func packChangeTime(file *os.File) (time.Time, error) {
+	var stat unix.Stat_t
+	err := unix.Fstat(int(file.Fd()), &stat)
+	return time.Unix(stat.Ctim.Unix()), err
 }

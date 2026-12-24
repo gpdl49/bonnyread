@@ -114,21 +114,15 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 		f.must(work.apply(f.workCtx, journal[0].ID, true))
 		last := journal[1]
 		rolledBack := errors.New("synthetic rollback")
+		attempt, err := work.preparePlacement(ctx, last.ID)
+		f.must(err)
 		err = work.transaction(ctx, func(tx *store.Tx, row *ent.TVPackGrab, snapshot *tvPackImportSnapshot) error {
-			op, err := tx.Catalog.TVPackPlacement.Get(ctx, last.ID)
-			if err != nil {
-				return err
-			}
-			root, err := f.app.files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
-			if err != nil {
-				return err
-			}
-			defer root.Close()
-			if err := work.record(ctx, tx, snapshot, root, op); err != nil {
+			if err := work.record(ctx, tx, row, snapshot, attempt); err != nil {
 				return err
 			}
 			return rolledBack
 		})
+		f.must(attempt.close())
 		if !errors.Is(err, rolledBack) || db.CatalogFile.Query().CountX(ctx) != 2 ||
 			db.TVPackPlacement.GetX(ctx, last.ID).FileID != nil ||
 			db.ItemSlot.GetX(ctx, last.ItemSlotIds[0]).Coverage != itemslot.CoverageNone {
