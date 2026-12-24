@@ -40,7 +40,7 @@ func TestSQLiteConformanceWriterLockAndBusy(t *testing.T) {
 		t.Fatalf("writer busy_timeout = %d ms, err=%v", timeout, err)
 	}
 
-	// A separate SQLite connection deliberately bypasses the advisory flock.
+	// A separate SQLite connection deliberately bypasses the state-directory lock.
 	// Its reads can still proceed in WAL mode, while BEGIN IMMEDIATE waits.
 	other, err := sql.Open("sqlite", databaseURL(filepath.Join(dir, DatabaseName)))
 	if err != nil {
@@ -76,7 +76,7 @@ func TestSQLiteConformanceWriterLockAndBusy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := other.ExecContext(ctx, "INSERT INTO fixture VALUES ('contender')"); err != nil {
-		t.Fatalf("write after SQLite transaction released while flock still held: %v", err)
+		t.Fatalf("write after SQLite transaction released while the state-directory lock is still held: %v", err)
 	}
 
 	if err := state.Close(); err != nil {

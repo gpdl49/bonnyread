@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"golang.org/x/sys/unix"
 )
 
 // TorrentFile restricts the WebAPI content path to this download's own
@@ -72,29 +70,6 @@ func (roots *Roots) TorrentFile(content, category, marker string) (string, error
 func videoPath(path string) bool {
 	extension := strings.ToLower(filepath.Ext(path))
 	return extension == ".mp4" || extension == ".mkv"
-}
-
-// stageHardlink pins both directories. A successful link gives the caller
-// exclusive ownership of the stage name, including during verification.
-func stageHardlink(source, target *os.Root, name, stage string) (bool, error) {
-	from, err := source.Open(".")
-	if err != nil {
-		return false, err
-	}
-	defer from.Close()
-	to, err := target.Open(".")
-	if err != nil {
-		return false, err
-	}
-	defer to.Close()
-	err = unix.Linkat(int(from.Fd()), name, int(to.Fd()), stage, 0)
-	if errors.Is(err, unix.EXDEV) || errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EPERM) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 func verifyStagedHardlink(ctx context.Context, target *os.Root, stage string, reader *os.File, want Fingerprint) error {

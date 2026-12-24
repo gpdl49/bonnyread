@@ -42,6 +42,9 @@ func OpenLibrary(path string) (*os.Root, error) {
 // same rooted handle through catalog commit and can remove its own marker on
 // rollback.
 func CreateMarker(root *os.Root, marker uuid.UUID) error {
+	if err := checkPlacementWrites(); err != nil {
+		return err
+	}
 	file, err := root.OpenFile(RootMarker, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 	if err != nil {
 		return err
