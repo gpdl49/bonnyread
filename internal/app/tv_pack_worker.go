@@ -265,7 +265,7 @@ func (work tvPackAttempt) retrySubmit(ctx context.Context, row *ent.TVPackGrab, 
 }
 
 func packSubmissionDone(phase tvpackgrab.Phase) bool {
-	return phase == tvpackgrab.PhasePayloadReady || phase == tvpackgrab.PhaseFailed
+	return phase == tvpackgrab.PhasePayloadReady || phase == tvpackgrab.PhaseImported || phase == tvpackgrab.PhaseFailed
 }
 
 func (work tvPackAttempt) recordClient(ctx context.Context, row *ent.TVPackGrab, found nzbfast.Observation) error {

@@ -66,9 +66,8 @@ Pack import needs verified coverage for the downloaded files, support for
 files shared by several episodes and a journal for all placements.
 Non-gaining episodes must be preserved. Before opening the feature, every
 writer in a rolling upgrade must understand pack claims. Define
-cancellation and terminal release of all slot claims, publish corresponding
-events, and test partial payloads and import recovery. Prepared slots stay
-reserved until a future workflow explicitly releases them.
+cancellation and publish corresponding events. The private import workflow
+below releases a reservation after a verified import.
 
 ### Private missing-file import
 
@@ -100,13 +99,29 @@ publication, replay verifies the staged and final paths identify the same
 file and records them together. Earlier recorded placements survive later
 failures. A full logical restore can re-enqueue with the journal and the
 original marked media roots. A sanitised restore retains the journal and
-claims and cannot resume the import. Successful placements keep their claims
-and the reservation's `payload_ready` phase.
+claims and cannot resume the import.
+
+### Private terminal completion
+
+After all placements are cleaned, the import job rechecks the reservation
+version and its entire claimed footprint under the catalog writer lock. It
+verifies that each journaled file is present in the catalog with the
+expected root marker, placement, path, hash and size. Each file must link
+to exactly its journaled episode slots, with complete coverage. Together
+the files must cover every authorized gain exactly once.
+
+The transition to `imported`, the deletion of every claim (including
+non-gains), the slot version bumps and River completion commit together.
+The reservation, pinned offer and journal remain for replay. An older
+reservation with an already-cleaned journal can finish through the private
+handoff without consulting NZBFast. Partial imports, stale attempts,
+missing ownership evidence, uncertain submissions and unresolved duplicates
+retain their claims. Claims have no time-based expiry.
 
 ### Remaining integration
 
 Public enablement still needs an explicit handoff, operator-visible status
-and events, cancellation and claim release, and compatibility checks for
+and events, cancellation, and compatibility checks for
 every writer during rolling upgrades. General startup recovery and operator
 reconciliation remain open. In particular, a process killed during transfer
 may leave an attempt temporary file, and a permanently stale or conflicted

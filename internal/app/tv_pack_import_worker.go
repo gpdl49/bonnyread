@@ -49,15 +49,11 @@ func (app *App) enqueueTVPackImport(ctx context.Context, id string) error {
 		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, row.TitleSlotID, row.RootFolderID); err != nil {
 			return err
 		}
+		if row.Phase == tvpackgrab.PhaseImported {
+			return nil
+		}
 		if err := checkTVPackPayload(row); err != nil {
 			return err
-		}
-		journal, err := readPackJournal(ctx, tx.Catalog, id)
-		if err != nil {
-			return err
-		}
-		if len(journal) > 0 && slices.IndexFunc(journal, func(op *ent.TVPackPlacement) bool { return !op.Cleaned }) < 0 {
-			return nil
 		}
 		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, tvPackImportArgs{GrabID: id}, nil)
 		return err
@@ -103,10 +99,13 @@ func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPac
 	if err != nil {
 		return err
 	}
+	work := tvPackImportAttempt{app: app, job: job, fence: fence, version: row.Version}
+	if row.Phase == tvpackgrab.PhaseImported {
+		return work.complete(ctx)
+	}
 	if err := checkTVPackPayload(row); err != nil {
 		return river.JobCancel(err)
 	}
-	work := tvPackImportAttempt{app: app, job: job, fence: fence, version: row.Version}
 	journal, err := readPackJournal(ctx, app.store.Catalog, row.ID)
 	if err != nil {
 		return err
@@ -129,10 +128,7 @@ func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPac
 			}
 		}
 	}
-	return store.Complete(ctx, app.store, fence, job, func(tx *store.Tx) error {
-		_, err := work.reservation(ctx, tx)
-		return err
-	})
+	return work.complete(ctx)
 }
 
 func readPackJournal(ctx context.Context, catalog *ent.Client, id string) ([]*ent.TVPackPlacement, error) {
