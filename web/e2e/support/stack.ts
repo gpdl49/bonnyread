@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
+import { closeSync, openSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -43,13 +43,59 @@ async function freePort() {
   return port;
 }
 
-async function eventually(check: () => Promise<boolean>, what: string, timeout = 30_000) {
-  const until = Date.now() + timeout;
-  while (Date.now() < until) {
-    if (await check().catch(() => false)) return;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+type Launch = {
+  child: ChildProcess;
+  logPath: string;
+  spawnError?: string;
+};
+
+function exited(child: ChildProcess) {
+  return child.exitCode !== null || child.signalCode !== null;
+}
+
+function loopbackAddress(address: unknown): address is string {
+  return typeof address === 'string' && /^127\.0\.0\.1:[1-9]\d{0,4}$/.test(address) &&
+    Number(address.split(':')[1]) <= 65535;
+}
+
+async function waitForStartup(launch: Launch, what: string, check: (signal: AbortSignal) => Promise<true | string>) {
+  const signal = AbortSignal.timeout(30_000);
+  let progress = 'awaiting first startup check';
+  while (!signal.aborted && !launch.spawnError && !exited(launch.child)) {
+    const result = await check(signal);
+    if (result === true) {
+      if (!signal.aborted && !launch.spawnError && !exited(launch.child)) return;
+      break;
+    }
+    progress = result;
+    if (!launch.spawnError && !exited(launch.child) && !signal.aborted) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
-  throw new Error(`timed out waiting for ${what}`);
+
+  // Logs can contain URLs, credentials and paths. Classify known startup
+  // failures without copying any child output into the exception.
+  const { child, spawnError, logPath } = launch;
+  const reason = spawnError ? `spawn failed (${spawnError})` :
+    child.signalCode ? `terminated by ${child.signalCode}` :
+    child.exitCode !== null ? `exited with code ${child.exitCode}` : 'timed out';
+  const log = exited(child) ? await readFile(logPath, 'utf8').catch(() => '') : '';
+  const bind = /listen tcp [^\n]+: bind: address already in use/.test(log);
+  const listener = log.includes('bind fixture NNTP listener:') ? 'NNTP listener' :
+    log.includes('bind fixture HTTP listener:') ? 'HTTP listener' : 'listener';
+  if (bind) {
+    const message = `${what}: ${reason}; ${listener} address already in use`;
+    if (listener === 'listener') throw new PortTakenError(message);
+    throw new Error(message);
+  }
+  throw new Error(`${what}: ${reason}; ${progress}`);
+}
+
+async function startupStatus(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal, redirect: 'manual' }).catch(() => undefined);
+  // Readiness checks only use the HTTP status.
+  await response?.body?.cancel().catch(() => {});
+  return response?.status;
 }
 
 /**
@@ -92,8 +138,8 @@ export class Stack {
   }
 
   static async create(options: { tvMonitoring?: boolean } = {}) {
-    // freePort releases each port before the process binds it, so a parallel
-    // worker can take it first. A bind failure retries with fresh ports.
+    // Bonnyread takes a fixed port so restarts retain their browser origin.
+    // Retry if another process claims that port before Bonnyread binds.
     for (let attempt = 1; ; attempt++) {
       const stack = new Stack();
       try {
@@ -139,20 +185,38 @@ export class Stack {
       this.nzbfast.listen(), this.radarr.listen(), this.sonarr.listen(), this.tvdb.listen(), this.tmdb.listen()
     ]);
 
-    const [appPort, fixturePort, nntpPort] = [await freePort(), await freePort(), await freePort()];
-    this.origin = `http://127.0.0.1:${appPort}`;
-    const fixtureOrigin = `http://127.0.0.1:${fixturePort}`;
     const clean = { PATH: process.env.PATH ?? '/usr/bin:/bin', TMPDIR: this.dirs.tmp, HOME: this.dirs.tmp };
-    this.fixture = this.launch(binaries().fixture,
-      ['-http', `127.0.0.1:${fixturePort}`, '-nntp', `127.0.0.1:${nntpPort}`, '-origin', fixtureOrigin],
+    const announcement = join(root, 'fixture-listeners.json');
+    const fixture = this.launch(binaries().fixture,
+      ['-http', '127.0.0.1:0', '-nntp', '127.0.0.1:0', '-announce-listeners'],
       {
         ...clean,
         BONNYREAD_FIXTURE_INDEXER_KEY: this.secrets.indexer,
         BONNYREAD_FIXTURE_NNTP_USER: 'fixture',
         BONNYREAD_FIXTURE_NNTP_PASSWORD: this.secrets.nntp
-      }, 'fixture.log');
-    await eventually(async () => (await fetch(`${fixtureOrigin}/livez`)).status === 204, 'fixture providers');
+      }, 'fixture.log', announcement);
+    this.fixture = fixture.child;
+    let fixtureOrigin = '';
+    await waitForStartup(fixture, 'fixture providers', async (signal) => {
+      if (!fixtureOrigin) {
+        const line = await readFile(announcement, 'utf8');
+        if (!line.endsWith('\n')) return 'awaiting listener announcement';
+        let listeners: { http?: unknown; nntp?: unknown } | null;
+        try {
+          listeners = JSON.parse(line);
+        } catch {
+          throw new Error('invalid fixture listener announcement');
+        }
+        if (!loopbackAddress(listeners?.http) || !loopbackAddress(listeners?.nntp) ||
+            listeners.http === listeners.nntp) throw new Error('invalid fixture listener announcement');
+        fixtureOrigin = `http://${listeners.http}`;
+      }
+      const status = await startupStatus(`${fixtureOrigin}/livez`, signal);
+      return status === 204 || `/livez ${status ?? 'did not respond'}`;
+    });
 
+    const appPort = await freePort();
+    this.origin = `http://127.0.0.1:${appPort}`;
     this.env = {
       ...clean,
       BONNYREAD_STATE_DIR: this.dirs.state,
@@ -184,16 +248,10 @@ export class Stack {
     this.launches++;
     const { bonnyread } = binaries();
     const app = this.launch(bonnyread, [], this.env, `bonnyread-${this.launches}.log`);
-    this.app = app;
-    await eventually(async () => {
-      if (app.exitCode !== null) throw new Error('exited');
-      return (await fetch(`${this.origin}/readyz`)).ok;
-    }, 'Bonnyread readiness').catch(async (error) => {
-      const log = await readFile(join(this.dirs.root, `bonnyread-${this.launches}.log`), 'utf8').catch(() => '');
-      const tail = log.split('\n').slice(-40).join('\n');
-      const message = `${error.message}; Bonnyread exit code ${app.exitCode}\n== bonnyread-${this.launches}.log (tail)\n${tail}`;
-      if (app.exitCode !== null && /address already in use/.test(log)) throw new PortTakenError(message);
-      throw new Error(message);
+    this.app = app.child;
+    await waitForStartup(app, 'Bonnyread readiness', async (signal) => {
+      const status = await startupStatus(`${this.origin}/readyz`, signal);
+      return (status !== undefined && status >= 200 && status < 300) || `/readyz ${status ?? 'did not respond'}`;
     });
   }
 
@@ -218,20 +276,31 @@ export class Stack {
     if (this.dirs && !keep) await rm(this.dirs.root, { recursive: true, force: true });
   }
 
-  private launch(command: string, args: string[], env: NodeJS.ProcessEnv, log: string) {
-    const output = createWriteStream(join(this.dirs.root, log));
-    const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout!.pipe(output);
-    child.stderr!.pipe(output);
-    return child;
+  private launch(command: string, args: string[], env: NodeJS.ProcessEnv, log: string, stdout?: string): Launch {
+    const logPath = join(this.dirs.root, log);
+    const output = openSync(logPath, 'w', 0o600);
+    let announcement: number | undefined;
+    try {
+      if (stdout) announcement = openSync(stdout, 'w', 0o600);
+      const child = spawn(command, args, { env, stdio: ['ignore', announcement ?? output, output] });
+      const launch: Launch = { child, logPath };
+      child.on('error', (error: NodeJS.ErrnoException) => {
+        const code = error.code;
+        launch.spawnError = code === 'ENOENT' || code === 'EACCES' || code === 'ENOEXEC' ? code : 'unknown error';
+      });
+      return launch;
+    } finally {
+      if (announcement !== undefined) closeSync(announcement);
+      closeSync(output);
+    }
   }
 }
 
 async function stop(child: ChildProcess | undefined, signal: NodeJS.Signals) {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return;
-  const exited = new Promise((resolve) => child.once('exit', resolve));
+  if (!child?.pid || exited(child)) return;
+  const exit = new Promise((resolve) => child.once('exit', resolve));
   child.kill(signal);
   const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
-  await exited;
+  await exit;
   clearTimeout(timer);
 }
