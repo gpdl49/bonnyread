@@ -253,8 +253,12 @@ func notificationTemplates(types []contract.EventType) gen.NotificationTemplateC
 
 // PreviewNotificationTemplate renders against a synthetic event only.
 func (app *App) PreviewNotificationTemplate(_ context.Context, input gen.NotificationTemplate) (gen.NotificationTemplatePreview, error) {
-	template := contract.Template{EventType: input.EventType, Subject: input.Subject, Text: input.Text, HTML: valueOr(input.Html, "")}
-	if errs := notify.ValidateTemplate(template); len(errs) != 0 {
+	return app.previewNotificationTemplate(input, notify.ValidateTemplate)
+}
+
+func (app *App) previewNotificationTemplate(input gen.NotificationTemplate, validate func(contract.Template) []notify.TemplateError) (gen.NotificationTemplatePreview, error) {
+	template := notificationTemplate(input)
+	if errs := validate(template); len(errs) != 0 {
 		return gen.NotificationTemplatePreview{}, templateProblem("", errs)
 	}
 	rendered, err := notify.Render(template, notify.SyntheticEvent(template.EventType, app.notifications.Instance, time.Now()))

@@ -165,3 +165,37 @@ func TestTemplateContextHoldsOnlyDeclaredFields(t *testing.T) {
 		t.Fatalf("default not used: %+v", got)
 	}
 }
+
+func TestStagedRequestTemplateRendering(t *testing.T) {
+	tmpl := contract.Template{
+		EventType: contract.RequestFulfilmentFailed,
+		Subject:   "Request {{data.requestId}}\r\n{{data.state}}",
+		Text:      "{{data.reason}} {{subject.slot}} {{data}}",
+		HTML:      "<b>{{subject.slot}} {{{subject.slot}}} {{&subject.slot}}</b>",
+	}
+	if errs := ValidateStagedTemplate(tmpl); !slices.Equal(templateCodes(errs), []string{"text:not_scalar"}) {
+		t.Fatalf("invalid request template: %v", errs)
+	}
+	tmpl.Text = "{{data.reason}} {{subject.slot}}"
+	if errs := ValidateStagedTemplate(tmpl); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	event := SyntheticEvent(tmpl.EventType, contract.Instance{}, time.Now())
+	event.Subject.Slot = "<tv&hd>"
+	event.Data = json.RawMessage(`{"requestId":"5","state":"blocked","reason":"monitoring_conflict","path":"/fixture/private"}`)
+	rendered, err := Render(tmpl, event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rendered.Subject != "Request 5 blocked" || rendered.Text != "monitoring_conflict <tv&hd>" ||
+		rendered.HTML != "<b>&lt;tv&amp;hd&gt; &lt;tv&amp;hd&gt; &lt;tv&amp;hd&gt;</b>" {
+		t.Fatalf("rendered = %+v", rendered)
+	}
+	ctx, err := templateContext(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := ctx["data"].(map[string]any)["path"]; exists {
+		t.Fatal("an undeclared request field entered the template context")
+	}
+}

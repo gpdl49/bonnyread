@@ -244,7 +244,7 @@ func TestStagedNotificationIsNotListed(t *testing.T) {
 	}
 	template := notify.DefaultTemplate(kind.ID)
 	if errs := notify.ValidateTemplate(template); len(errs) == 0 {
-		t.Fatal("a staged type accepts an override")
+		t.Fatal("published validation accepts a staged type")
 	}
 	out, err := notify.Render(template, notify.SyntheticEvent(kind.ID, contract.Instance{Name: "Synthetic"}, time.Now()))
 	if err != nil || !strings.Contains(out.Text, "Reason: monitoring_conflict") || !strings.Contains(out.HTML, "blocked") {

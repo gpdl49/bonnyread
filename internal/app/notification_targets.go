@@ -29,7 +29,7 @@ var _ httpapi.NotificationBackend = (*App)(nil)
 
 func notificationTag(version int) string { return strconv.Quote(strconv.Itoa(version)) }
 
-func notificationResource(row *ent.NotificationTarget, showScriptPath bool) gen.NotificationTarget {
+func notificationResource(row *ent.NotificationTarget, showScriptPath, stagedTemplates bool) gen.NotificationTarget {
 	out := gen.NotificationTarget{
 		Id: uuid.MustParse(row.ID), Driver: gen.NotificationDriver(row.Impl), Name: row.Name,
 		Enabled: row.Enabled, Version: row.Version, DisabledUntil: row.DisabledUntil,
@@ -69,7 +69,9 @@ func notificationResource(row *ent.NotificationTarget, showScriptPath bool) gen.
 		out.Email = &email
 		templates := make([]gen.NotificationTemplate, 0, len(row.Templates))
 		for _, t := range row.Templates {
-			templates = append(templates, templateResource(t))
+			if notify.TemplateTypeAvailable(t.EventType, stagedTemplates) {
+				templates = append(templates, templateResource(t))
+			}
 		}
 		out.Templates = &templates
 	}
@@ -116,19 +118,27 @@ func readNotificationTarget(ctx context.Context, catalog *ent.Client, id string)
 	return row, notFound(err, "Notification connection not found.")
 }
 
-func (app *App) GetNotificationTarget(ctx context.Context, id string) (out gen.NotificationTarget, err error) {
+func (app *App) GetNotificationTarget(ctx context.Context, id string) (gen.NotificationTarget, error) {
+	return app.getNotificationTarget(ctx, id, false)
+}
+
+func (app *App) getNotificationTarget(ctx context.Context, id string, stagedTemplates bool) (out gen.NotificationTarget, err error) {
 	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		row, err := readNotificationTarget(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
 		}
-		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment())
+		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment(), stagedTemplates)
 		return auditNotificationRead(audit, id)
 	})
 	return out, err
 }
 
 func (app *App) ListNotificationTargets(ctx context.Context, params gen.ListNotificationTargetsParams) (gen.NotificationTargetList, error) {
+	return app.listNotificationTargets(ctx, params, false)
+}
+
+func (app *App) listNotificationTargets(ctx context.Context, params gen.ListNotificationTargetsParams, stagedTemplates bool) (gen.NotificationTargetList, error) {
 	out := gen.NotificationTargetList{Items: []gen.NotificationTarget{}, NextCursor: nullable.NewNullNullable[string]()}
 	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		query := notificationQuery(tx.Catalog)
@@ -156,22 +166,32 @@ func (app *App) ListNotificationTargets(ctx context.Context, params gen.ListNoti
 			rows = rows[:limit]
 		}
 		for _, row := range rows {
-			out.Items = append(out.Items, notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment()))
+			out.Items = append(out.Items, notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment(), stagedTemplates))
 		}
 		return auditNotificationRead(audit, "")
 	})
 	return out, err
 }
 
-func (app *App) CreateNotificationTarget(ctx context.Context, input gen.NotificationTargetCreate, post httpapi.NotificationPost) (out gen.NotificationTarget, replayed bool, err error) {
+func (app *App) CreateNotificationTarget(ctx context.Context, input gen.NotificationTargetCreate, post httpapi.NotificationPost) (gen.NotificationTarget, bool, error) {
+	return app.createNotificationTarget(ctx, input, post, false)
+}
+
+func (app *App) createNotificationTarget(ctx context.Context, input gen.NotificationTargetCreate, post httpapi.NotificationPost, stagedTemplates bool) (out gen.NotificationTarget, replayed bool, err error) {
 	if err := authorizeScriptTarget(ctx, notificationtarget.Impl(input.Driver), "notification:create"); err != nil {
 		return out, false, app.recordScopeDenied(ctx, err)
 	}
 	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		idempotencyID, prior, err := notificationReplay(ctx, tx, post, &out)
-		if err != nil || prior {
-			replayed = prior
+		if err != nil {
 			return err
+		}
+		if prior {
+			if err := validateTemplates(valueOr(input.Templates, nil), stagedTemplates); err != nil {
+				return err
+			}
+			replayed = true
+			return nil
 		}
 		id, err := uuid.NewV7()
 		if err != nil {
@@ -199,7 +219,7 @@ func (app *App) CreateNotificationTarget(ctx context.Context, input gen.Notifica
 			ScriptTimeoutSeconds: input.ScriptTimeoutSeconds, MinimumSeverity: input.MinimumSeverity,
 			Subscriptions: input.Subscriptions, Email: input.Email, Templates: input.Templates,
 		}
-		if err := app.applyNotificationSettings(row, fields); err != nil {
+		if err := app.applyNotificationSettings(row, fields, stagedTemplates); err != nil {
 			return err
 		}
 		if err := tx.Catalog.NotificationTarget.Create().SetID(row.ID).SetImpl(row.Impl).
@@ -220,13 +240,17 @@ func (app *App) CreateNotificationTarget(ctx context.Context, input gen.Notifica
 			return err
 		}
 		registerNotificationSecrets(row)
-		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment())
+		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment(), stagedTemplates)
 		return saveNotificationReplay(ctx, tx, idempotencyID, post.Hash, 201, out)
 	})
 	return out, replayed, err
 }
 
-func (app *App) UpdateNotificationTarget(ctx context.Context, id, tag string, fields gen.NotificationTargetUpdate) (out gen.NotificationTarget, err error) {
+func (app *App) UpdateNotificationTarget(ctx context.Context, id, tag string, fields gen.NotificationTargetUpdate) (gen.NotificationTarget, error) {
+	return app.updateNotificationTarget(ctx, id, tag, fields, false)
+}
+
+func (app *App) updateNotificationTarget(ctx context.Context, id, tag string, fields gen.NotificationTargetUpdate, stagedTemplates bool) (out gen.NotificationTarget, err error) {
 	unlock, err := app.notifications.LockTarget(ctx, id)
 	if err != nil {
 		return out, err
@@ -243,7 +267,7 @@ func (app *App) UpdateNotificationTarget(ctx context.Context, id, tag string, fi
 		if err := checkNotificationTag(row, tag); err != nil {
 			return err
 		}
-		if err := app.applyNotificationSettings(row, fields); err != nil {
+		if err := app.applyNotificationSettings(row, fields, stagedTemplates); err != nil {
 			return err
 		}
 		if err := tx.Catalog.NotificationTarget.UpdateOneID(row.ID).
@@ -267,7 +291,7 @@ func (app *App) UpdateNotificationTarget(ctx context.Context, id, tag string, fi
 			return err
 		}
 		registerNotificationSecrets(row)
-		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment())
+		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment(), stagedTemplates)
 		return nil
 	})
 	return out, app.recordScopeDenied(ctx, err)
@@ -319,7 +343,7 @@ func checkNotificationTag(row *ent.NotificationTarget, tag string) error {
 	return nil
 }
 
-func (app *App) applyNotificationSettings(row *ent.NotificationTarget, fields gen.NotificationTargetUpdate) error {
+func (app *App) applyNotificationSettings(row *ent.NotificationTarget, fields gen.NotificationTargetUpdate, stagedTemplates bool) error {
 	row.Name = strings.TrimSpace(valueOr(fields.Name, row.Name))
 	row.Enabled = valueOr(fields.Enabled, row.Enabled)
 	row.Urls = valueOr(fields.Urls, row.Urls)
@@ -339,18 +363,30 @@ func (app *App) applyNotificationSettings(row *ent.NotificationTarget, fields ge
 	if fields.Email != nil {
 		applyEmailSettings(row, *fields.Email)
 	}
-	if fields.Templates != nil {
-		row.Templates = make([]contract.Template, 0, len(*fields.Templates))
-		for _, t := range *fields.Templates {
-			row.Templates = append(row.Templates, contract.Template{EventType: t.EventType, Subject: t.Subject, Text: t.Text, HTML: valueOr(t.Html, "")})
-		}
+	if err := app.validateNotificationSettings(row, fields, stagedTemplates); err != nil {
+		return err
 	}
-	return app.validateNotificationSettings(row, fields)
+	if fields.Templates != nil {
+		templates := make([]contract.Template, 0, len(*fields.Templates))
+		// Preserve staged overrides when a shipped server edits the published settings.
+		if !stagedTemplates {
+			for _, t := range row.Templates {
+				if notify.TemplateTypeAvailable(t.EventType, true) && !notify.TemplateTypeAvailable(t.EventType, false) {
+					templates = append(templates, t)
+				}
+			}
+		}
+		for _, t := range *fields.Templates {
+			templates = append(templates, notificationTemplate(t))
+		}
+		row.Templates = templates
+	}
+	return nil
 }
 
 var patternSyntax = regexp.MustCompile(`^(\*|[a-z][a-z_0-9]*(\.[a-z][a-z_0-9]*)*(\.[a-z][a-z_0-9]*|\.\*))$`)
 
-func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields gen.NotificationTargetUpdate) error {
+func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields gen.NotificationTargetUpdate, stagedTemplates bool) error {
 	invalid := func(detail string) error { return problem(422, "validation_failed", detail) }
 	if row.Name == "" {
 		return invalid("Enter a notification connection name.")
@@ -376,7 +412,7 @@ func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields
 		if err := notify.ValidateEmail(row.Email); err != nil {
 			return invalid(err.Error())
 		}
-		if err := validateTemplates(row.Templates); err != nil {
+		if err := validateTemplates(valueOr(fields.Templates, nil), stagedTemplates); err != nil {
 			return err
 		}
 	case notificationtarget.ImplScript:
@@ -467,6 +503,10 @@ func applyEmailSettings(row *ent.NotificationTarget, input gen.NotificationEmail
 	}
 }
 
+func notificationTemplate(t gen.NotificationTemplate) contract.Template {
+	return contract.Template{EventType: t.EventType, Subject: t.Subject, Text: t.Text, HTML: valueOr(t.Html, "")}
+}
+
 func templateResource(t contract.Template) gen.NotificationTemplate {
 	out := gen.NotificationTemplate{EventType: t.EventType, Subject: t.Subject, Text: t.Text}
 	if t.HTML != "" {
@@ -485,13 +525,20 @@ func templateProblem(prefix string, errs []notify.TemplateError) error {
 	return &httpapi.Problem{Status: 422, Code: "template_invalid", Detail: errs[0].Message, Errors: fields}
 }
 
-func validateTemplates(templates []contract.Template) error {
+func validateTemplates(templates []gen.NotificationTemplate, staged bool) error {
+	if len(templates) == 0 {
+		return nil
+	}
+	validate := notify.ValidateTemplate
+	if staged {
+		validate = notify.ValidateStagedTemplate
+	}
 	var all []notify.TemplateError
 	var fields []httpapi.FieldError
 	seen := map[string]bool{}
 	for i, t := range templates {
 		prefix := "/templates/" + strconv.Itoa(i)
-		errs := notify.ValidateTemplate(t)
+		errs := validate(notificationTemplate(t))
 		if seen[t.EventType] {
 			errs = append(errs, notify.TemplateError{EventType: t.EventType, Part: "eventType", Code: notify.TemplateDuplicate,
 				Message: "Use one template per event type."})
