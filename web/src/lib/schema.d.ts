@@ -1838,6 +1838,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile-entities/{entityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityId: components["parameters"]["ProfileEntityId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a PCD profile entity
+         * @description Returns one upstream entity of a linked profile database with its effective document, per-path provenance and stored patches (PRF-107). The ETag is the entity revision. Local and detached entities, and entities upstream removed, return 409 `profile_entity_unsupported`. Effective rows are not materialised yet, so evaluation does not read this state.
+         */
+        get: operations["getProfileEntity"];
+        /**
+         * Edit a PCD profile entity in the local layer
+         * @description Stores the candidate document as local-layer patches (PRF-035, PRF-036) in one transaction that locks the entity's database (PRF-104). `If-Match` must carry the revision the candidate was prepared against; a mismatch returns 412 `precondition_failed`. An invalid candidate returns 422 `invalid_profile_entity` with one error per problem. Draft-layer writes are not served.
+         */
+        put: operations["replaceProfileEntity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-entities/{entityId}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityId: components["parameters"]["ProfileEntityId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset local overrides of a PCD profile entity
+         * @description Deletes the local-layer patches on `paths`, or on every path when `paths` is omitted, restoring the upstream (or draft) value (PRF-037). Same lock, revision guard and validation as an edit.
+         */
+        post: operations["resetProfileEntity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-entities/{entityId}/conflicts/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityId: components["parameters"]["ProfileEntityId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve pending conflicts of a PCD profile entity
+         * @description Resolves one or more pending local-layer conflicts in one transaction (PRF-041, PRF-042): `keep` applies the override action, `take` the align action, against the current upstream value. A path with no pending conflict fails the whole batch with 409 `conflict_not_pending`. A `take` that would make the entity invalid returns 422 `invalid_profile_entity`.
+         */
+        post: operations["resolveProfileEntityConflicts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/slot-profiles": {
         parameters: {
             query?: never;
@@ -3082,7 +3152,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -3665,6 +3735,91 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @enum {string} */
+        ProfileAggregate: "regex" | "custom_format" | "quality_profile" | "delay_profile" | "naming" | "media_settings" | "quality_size" | "test_entity" | "autograb_rule";
+        /** @enum {string} */
+        ProfilePatchLayer: "draft" | "local";
+        /** @description One stored patch (PRF-032). `base`, `value` and `pendingUpstream` are omitted when absent; a JSON `null` is a present value. */
+        ProfilePatch: {
+            layer: components["schemas"]["ProfilePatchLayer"];
+            /** @enum {string} */
+            op: "set" | "add" | "remove" | "create" | "delete";
+            path: string;
+            /** @description Upstream value the intent was written against. */
+            base?: unknown;
+            /** @description Intended value. */
+            value?: unknown;
+            /** @enum {string} */
+            state: "active" | "pending" | "published";
+            /**
+             * @description Conflict class while `state` is `pending`.
+             * @enum {string}
+             */
+            conflict?: "satisfied" | "clean" | "missing_target" | "guard_mismatch";
+            /** @description Upstream value awaiting a resolution while `state` is `pending`. */
+            pendingUpstream?: unknown;
+        };
+        /** @description Provenance of one path (PRF-107): `pending` when a patch on the path awaits a resolution, `overridden` when an active patch changes it, `clean` otherwise. Values are omitted when absent. */
+        ProfileEntityPath: {
+            path: string;
+            /** @enum {string} */
+            state: "clean" | "overridden" | "pending";
+            /** @description Upstream value. */
+            upstream?: unknown;
+            /** @description Effective value. */
+            effective?: unknown;
+            draft?: components["schemas"]["ProfilePatch"];
+            local?: components["schemas"]["ProfilePatch"];
+        };
+        ProfileEntity: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            databaseId: number;
+            kind: components["schemas"]["ProfileAggregate"];
+            /** @description Upstream name; a rename patch shows in `effective.name`. */
+            name: string;
+            /** @enum {string} */
+            origin: "upstream";
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            strategy: "override" | "align" | "ask";
+            /** @description Whether the database accepts draft-layer patches. */
+            writable: boolean;
+            /** @description Effective value of every present path (upstream, then draft, then local). */
+            effective: {
+                [key: string]: unknown;
+            };
+            /** @description Every path that upstream, a patch or the effective document has, sorted. */
+            paths: components["schemas"]["ProfileEntityPath"][];
+            /** @description Stored patches sorted by path, draft before local. */
+            patches: components["schemas"]["ProfilePatch"][];
+        };
+        ProfileEntityInput: {
+            /** @description The edited entity: every present path mapped to its value, as `effective` returns it. A path left out is removed; a tag is present as `tags[<tag>]` with value `true`. */
+            doc: {
+                [key: string]: unknown;
+            };
+        };
+        ProfileEntityResetInput: {
+            /** @description Paths to reset. Omit to reset the whole local layer; an empty list resets nothing. */
+            paths?: string[];
+        };
+        ProfileConflictResolutionInput: {
+            resolutions: {
+                path: string;
+                /** @enum {string} */
+                resolution: "keep" | "take";
+            }[];
+        };
+        ProfileEntityWrite: {
+            entity: components["schemas"]["ProfileEntity"];
+            /** @description Whether any stored patch changed. The revision moves only when it did. */
+            changed: boolean;
+            /** @description Edited paths whose effective value still differs from the candidate (empty for reset and resolution). */
+            shadowed: string[];
         };
         CustomFormats: {
             items: components["schemas"]["CustomFormat"][];
@@ -4322,6 +4477,7 @@ export interface components {
     parameters: {
         TVSeriesID: components["schemas"]["TVCatalogID"];
         TVEpisodeID: components["schemas"]["TVCatalogID"];
+        ProfileEntityId: number;
         IfMatch: string;
         IdempotencyKey: string;
         RequiredIdempotencyKey: string;
@@ -7516,6 +7672,120 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProfileEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityId: components["parameters"]["ProfileEntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entity. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEntity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceProfileEntity: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                entityId: components["parameters"]["ProfileEntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileEntityInput"];
+            };
+        };
+        responses: {
+            /** @description The committed state. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEntityWrite"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resetProfileEntity: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                entityId: components["parameters"]["ProfileEntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileEntityResetInput"];
+            };
+        };
+        responses: {
+            /** @description The committed state. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEntityWrite"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resolveProfileEntityConflicts: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                entityId: components["parameters"]["ProfileEntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileConflictResolutionInput"];
+            };
+        };
+        responses: {
+            /** @description The committed state. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEntityWrite"];
+                };
             };
             default: components["responses"]["Problem"];
         };

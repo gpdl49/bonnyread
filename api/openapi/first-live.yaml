@@ -2741,6 +2741,128 @@ paths:
           description: Deleted custom format.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/profile-entities/{entityId}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileEntityId'
+    get:
+      operationId: getProfileEntity
+      summary: Read a PCD profile entity
+      description: >-
+        Returns one upstream entity of a linked profile database with its
+        effective document, per-path provenance and stored patches (PRF-107).
+        The ETag is the entity revision. Local and detached entities, and
+        entities upstream removed, return 409 `profile_entity_unsupported`.
+        Effective rows are not materialised yet, so evaluation does not read
+        this state.
+      x-permission: profile:read
+      responses:
+        '200':
+          description: The entity.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEntity'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceProfileEntity
+      summary: Edit a PCD profile entity in the local layer
+      description: >-
+        Stores the candidate document as local-layer patches (PRF-035,
+        PRF-036) in one transaction that locks the entity's database
+        (PRF-104). `If-Match` must carry the revision the candidate was
+        prepared against; a mismatch returns 412 `precondition_failed`. An
+        invalid candidate returns 422 `invalid_profile_entity` with one
+        error per problem. Draft-layer writes are not served.
+      x-permission: profile:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileEntityInput'
+      responses:
+        '200':
+          description: The committed state.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEntityWrite'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-entities/{entityId}/reset:
+    parameters:
+      - $ref: '#/components/parameters/ProfileEntityId'
+    post:
+      operationId: resetProfileEntity
+      summary: Reset local overrides of a PCD profile entity
+      description: >-
+        Deletes the local-layer patches on `paths`, or on every path when
+        `paths` is omitted, restoring the upstream (or draft) value
+        (PRF-037). Same lock, revision guard and validation as an edit.
+      x-permission: profile:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileEntityResetInput'
+      responses:
+        '200':
+          description: The committed state.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEntityWrite'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-entities/{entityId}/conflicts/resolve:
+    parameters:
+      - $ref: '#/components/parameters/ProfileEntityId'
+    post:
+      operationId: resolveProfileEntityConflicts
+      summary: Resolve pending conflicts of a PCD profile entity
+      description: >-
+        Resolves one or more pending local-layer conflicts in one
+        transaction (PRF-041, PRF-042): `keep` applies the override action,
+        `take` the align action, against the current upstream value. A path
+        with no pending conflict fails the whole batch with 409
+        `conflict_not_pending`. A `take` that would make the entity invalid
+        returns 422 `invalid_profile_entity`.
+      x-permission: profile:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileConflictResolutionInput'
+      responses:
+        '200':
+          description: The committed state.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEntityWrite'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/slot-profiles:
     get:
       operationId: listSlotProfiles
@@ -3397,6 +3519,11 @@ components:
       in: path
       required: true
       schema: {$ref: '#/components/schemas/TVCatalogID'}
+    ProfileEntityId:
+      name: entityId
+      in: path
+      required: true
+      schema: {type: integer, format: int64, minimum: 1}
     IfMatch:
       name: If-Match
       in: header
@@ -4484,7 +4611,7 @@ components:
         instance: {type: string}
         code:
           type: string
-          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, password_breached, schema_too_new, schema_unknown, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, protocol_unsupported, search_expired, upstream_auth_failed, metadata_selection_required, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, invalid_profile, invalid_custom_format, profile_in_use, release_blocklisted, invalid_quality_size, invalid_free_space, minimum_free_space, template_invalid, request_overlap, quota_exceeded, slot_not_requestable, internal_error]
+          enum: [unauthenticated, invalid_credentials, csrf_rejected, forbidden, not_found, conflict, title_exists, root_folder_in_use, root_marker_exists, root_kind_mismatch, idempotency_in_progress, validation_failed, idempotency_key_reused, rate_limited, login_throttled, password_breached, schema_too_new, schema_unknown, provider_unavailable, cursor_mismatch, query_credential_rejected, release_rejected, protocol_unsupported, search_expired, upstream_auth_failed, metadata_selection_required, unsupported_version, source_unavailable, stale_candidate, invalid_naming_scheme, naming_fields_manual, naming_scheme_assigned, precondition_required, precondition_failed, method_not_allowed, not_implemented, credential_revoked, credential_expired, ambiguous_credentials, totp_enrolment_required, totp_required, last_owner, invalid_profile, invalid_custom_format, profile_in_use, release_blocklisted, invalid_quality_size, invalid_free_space, minimum_free_space, template_invalid, request_overlap, quota_exceeded, slot_not_requestable, invalid_profile_entity, profile_entity_unsupported, conflict_not_pending, internal_error]
         errors:
           type: array
           items:
@@ -5311,6 +5438,127 @@ components:
             origin: {type: string, enum: [local]}
             createdAt: {type: string, format: date-time}
             updatedAt: {type: string, format: date-time}
+    ProfileAggregate:
+      type: string
+      enum: [regex, custom_format, quality_profile, delay_profile, naming, media_settings, quality_size, test_entity, autograb_rule]
+    ProfilePatchLayer:
+      type: string
+      enum: [draft, local]
+    ProfilePatch:
+      type: object
+      required: [layer, op, path, state]
+      description: >-
+        One stored patch (PRF-032). `base`, `value` and `pendingUpstream` are
+        omitted when absent; a JSON `null` is a present value.
+      properties:
+        layer:
+          $ref: '#/components/schemas/ProfilePatchLayer'
+        op: {type: string, enum: [set, add, remove, create, delete]}
+        path: {type: string}
+        base: {description: 'Upstream value the intent was written against.'}
+        value: {description: 'Intended value.'}
+        state: {type: string, enum: [active, pending, published]}
+        conflict:
+          type: string
+          enum: [satisfied, clean, missing_target, guard_mismatch]
+          description: Conflict class while `state` is `pending`.
+        pendingUpstream: {description: 'Upstream value awaiting a resolution while `state` is `pending`.'}
+    ProfileEntityPath:
+      type: object
+      required: [path, state]
+      description: >-
+        Provenance of one path (PRF-107): `pending` when a patch on the path
+        awaits a resolution, `overridden` when an active patch changes it,
+        `clean` otherwise. Values are omitted when absent.
+      properties:
+        path: {type: string}
+        state: {type: string, enum: [clean, overridden, pending]}
+        upstream: {description: 'Upstream value.'}
+        effective: {description: 'Effective value.'}
+        draft:
+          $ref: '#/components/schemas/ProfilePatch'
+        local:
+          $ref: '#/components/schemas/ProfilePatch'
+    ProfileEntity:
+      type: object
+      required: [id, databaseId, kind, name, origin, revision, strategy, writable, effective, paths, patches]
+      properties:
+        id: {type: integer, format: int64}
+        databaseId: {type: integer, format: int64}
+        kind:
+          $ref: '#/components/schemas/ProfileAggregate'
+        name: {type: string, description: 'Upstream name; a rename patch shows in `effective.name`.'}
+        origin: {type: string, enum: [upstream]}
+        revision: {type: integer, format: int64, minimum: 1}
+        strategy: {type: string, enum: [override, align, ask]}
+        writable: {type: boolean, description: 'Whether the database accepts draft-layer patches.'}
+        effective:
+          type: object
+          description: Effective value of every present path (upstream, then draft, then local).
+          additionalProperties: true
+        paths:
+          type: array
+          description: Every path that upstream, a patch or the effective document has, sorted.
+          items:
+            $ref: '#/components/schemas/ProfileEntityPath'
+        patches:
+          type: array
+          description: Stored patches sorted by path, draft before local.
+          items:
+            $ref: '#/components/schemas/ProfilePatch'
+    ProfileEntityInput:
+      type: object
+      additionalProperties: false
+      required: [doc]
+      properties:
+        doc:
+          type: object
+          description: >-
+            The edited entity: every present path mapped to its value, as
+            `effective` returns it. A path left out is removed; a tag is
+            present as `tags[<tag>]` with value `true`.
+          maxProperties: 4096
+          additionalProperties: true
+          x-go-type: map[string]json.RawMessage
+          x-go-type-import: {path: encoding/json}
+    ProfileEntityResetInput:
+      type: object
+      additionalProperties: false
+      properties:
+        paths:
+          type: array
+          description: Paths to reset. Omit to reset the whole local layer; an empty list resets nothing.
+          maxItems: 4096
+          items: {type: string, minLength: 1, maxLength: 512}
+    ProfileConflictResolutionInput:
+      type: object
+      additionalProperties: false
+      required: [resolutions]
+      properties:
+        resolutions:
+          type: array
+          minItems: 1
+          maxItems: 4096
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, resolution]
+            properties:
+              path: {type: string, minLength: 1, maxLength: 512}
+              resolution: {type: string, enum: [keep, take]}
+    ProfileEntityWrite:
+      type: object
+      required: [entity, changed, shadowed]
+      properties:
+        entity:
+          $ref: '#/components/schemas/ProfileEntity'
+        changed:
+          type: boolean
+          description: Whether any stored patch changed. The revision moves only when it did.
+        shadowed:
+          type: array
+          description: Edited paths whose effective value still differs from the candidate (empty for reset and resolution).
+          items: {type: string}
     CustomFormats:
       type: object
       required: [items]
