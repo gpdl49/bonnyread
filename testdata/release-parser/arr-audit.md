@@ -50,17 +50,30 @@ are in each source description in `arr-provenance.json`.
   - one `foreach (var c in new char[] { ... })` loop around the whole body, which
     expands the row into one case per character;
   - Sonarr's `result.Quality.Should().Be(quality)`, which projects the whole quality
-    the way the fingerprinted helper does.
+    the way the fingerprinted helper does;
+  - `result.Quality.Quality.Should().Be(quality)` on a context or path parse
+    (2026-12-24), which projects the whole quality in the same way. Radarr's members are
+    resolved through the pinned Radarr `Quality.cs` into source, resolution (0 becomes
+    `null`) and modifier (`none` when omitted); `Unknown` asserts no source or
+    resolution and no modifier.
 
   A row is emitted only if every case it expands to is emitted. Upstream's row passes
   only if every iteration passes. Case IDs are `<source>-l<row line>`, with `-i<n>` for
-  loop iterations. `"...".AsOsAgnostic()` paths are kept opaque. Rows calling
-  `ParsePath`/`ParseMoviePath` are skipped as `path-entry-not-modelled`. Generator rows
+  loop iterations. Generator rows
   are counted apart from inline rows: generator rows = emitted rows + skipped rows,
   per file.
+- **Path entries (2026-12-24).** `Parser.Parser.ParsePath(p)` (Sonarr) and
+  `Parser.Parser.ParseMoviePath(p)` (Radarr) are context entries whose cases carry the
+  hints `search_kind` and `entry: path`. The path must be OS-agnostic: a generator
+  literal `"...".AsOsAgnostic()` or an inline `ParsePath(path.AsOsAgnostic())`.
+  `AsOsAgnostic` is the identity on Windows, so the literal is kept as written, and the
+  runtime reads both `/` and `\` as separators, as .NET does there. Any other path
+  argument is skipped as `path-not-os-agnostic`. One input read both as a path and as a
+  title is skipped as `mixed-path-and-title-entries`. Indexing a list with `[0]` is
+  read as `First()`; any other index is `unsupported-accessor`.
 - **Statements (fail closed).** Every statement in the method must match a fixed shape:
   - `var x = <entry>(<param>)` with no property tail, where the entry is `ParseTitle`, `ParseMovieTitle` with
-    one argument, `QualityParser.ParseQuality`, `ReleaseGroupParser.ParseReleaseGroup` or
+    one argument, a path entry (above), `QualityParser.ParseQuality`, `ReleaseGroupParser.ParseReleaseGroup` or
     `LanguageParser.ParseLanguages`;
   - `<subject>.Should().<Verb>(<arg>)`, `NotBeNull` or `ExceptionVerification`;
   - one trailing `using (new AssertionScope())` block;
@@ -118,22 +131,27 @@ are in each source description in `arr-provenance.json`.
   (`conflicting-assertions:rejected`). `result.Should().NotBeNull()` on a bound local
   stays neutral, so earlier cases keep their axes. A null check on an attribute parser
   (`QualityParser`, `LanguageParser`) is not a rejection. Folder mode stays skipped.
-- **Hints.** Cases with a `ParseTitle`/`ParseMovieTitle` assertion get the corpus
-  `search_kind`. Cases from context-free attribute parsers get empty hints.
+- **Hints.** Cases with a `ParseTitle`/`ParseMovieTitle` or path-entry assertion get the
+  corpus `search_kind`; path entries add `entry: path`. Cases from context-free
+  attribute parsers get empty hints.
 - **Validation.** The emitted values mirror `corpus.go` validation. Both corpora load
-  with `LoadProvenance` and `LoadCorpus` from the current `corpus.go` (1292 and 699 cases).
+  with `LoadProvenance` and `LoadCorpus` from the current `corpus.go` (1343 and 710 cases).
 
 ## Not projected (explicitly unmeasured)
 
 - **Generators.** Sonarr has 3 `TestCaseSource` declarations and Radarr has 2. Since
   2026-12-24 they are expanded. Sonarr's own-quality-name table (16 rows) and both
   "other source" tables (14 rows each, four separators per row) are projected: 72 Sonarr
-  and 56 Radarr cases. The hashed-release lists (20 Sonarr and 11 Radarr rows) are
-  discovered but not projected (`path-entry-not-modelled`). They assert
-  `ParsePath`/`ParseMoviePath`, which resolve a file path with folder-name fallbacks,
-  and the corpus models release titles only. Scoring them needs a path entry in the
-  corpus format and the runtime parsers. Radarr's commented-out own-quality-name table
-  is not discovered.
+  and 56 Radarr cases. Since the path entry (2026-12-24) the hashed-release lists are
+  projected too: 20 Sonarr and 11 Radarr cases asserting title, whole quality and
+  group. Every generator row is now emitted. Radarr's commented-out own-quality-name
+  table is not discovered.
+- **Paths.** Sonarr's `PathParserFixture` contributes 31 inline path cases (season,
+  episode, empty absolute numbers, not a full season). Its two multi-episode rows use
+  `episodes.Length` and stay skipped (`unsupported-argument`), and Sonarr's
+  `ReleaseGroupParserFixture` path test binds a `const` local and stays skipped.
+  Radarr's 114 `ParseMovieTitle(x, true)` folder-mode rows stay skipped
+  (`folder-mode-entry`): the runtime has a folder mode only inside `ParsePath`.
 - **Language.** Most language rows assert containment only. Since 2026-12-24 they are
   projected as `language_contains` (148 Sonarr and 40 Radarr axes, every former
   `contains-only` assertion). Exact language sets still rest on 9 Sonarr and 4 Radarr
@@ -162,22 +180,22 @@ rejects output directories inside the Bonnyread checkout.
 
 Two runs produced byte-identical outputs. The counts below were generated by the
 extractor (`arr-summary.md`, extractor SHA-256
-`4497dd6e875356683a1a1ddc15b56b7368ba5f483bc7dbcb84cc05545a02815d`). The manifest
+`241119f6d0eedb6a33e14a53f2a1096d08a969008d484c605f13c242cad17746`). The manifest
 also lists full per-file raw SHA-256 values and reasons.
 
 ## Generated counts
 
 ### sonarr `a8a82905e7cebad06a8414d84124cd13899abb89`
 
-Corpus `sonarr-parsertests` (tv), 1292 cases, sha256 `a908c1e4e138926c97e69cae6d8b5940d5315bb3770a27081ed0ebffdb4b96d7`.
+Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5ef7a3fdfdb70b0fe5f88b92cae62cfb1bc6f0f8`.
 
 | Inline rows discovered | Emitted | Skipped | Commented-out rows (not discovered) |
 | ---: | ---: | ---: | ---: |
-| 1608 | 1220 | 388 | 23 |
+| 1608 | 1251 | 357 | 23 |
 
 | TestCaseSource declarations | Generator rows | Emitted rows | Emitted cases | Skipped rows |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 50 | 30 | 72 | 20 |
+| 3 | 50 | 50 | 92 | 0 |
 
 | File | Git blob | Discovered | Emitted | Skipped | Generator rows | Generator cases |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -187,7 +205,7 @@ Corpus `sonarr-parsertests` (tv), 1292 cases, sha256 `a908c1e4e138926c97e69cae6d
 | `CrapParserFixture.cs` | `7d55563e1fd3d9964949fc48495adce2fcdd0710` | 30 | 28 | 2 | 0 | 0 |
 | `DailyEpisodeParserFixture.cs` | `ca7084fcb44055a1cfc051a4e224a088ad5b8998` | 53 | 39 | 14 | 0 | 0 |
 | `ExtendedQualityParserRegex.cs` | `824303f24ea2fb0d433939e8959ff36b4a663d75` | 30 | 30 | 0 | 0 | 0 |
-| `HashedReleaseFixture.cs` | `5c62ba81de3924d599e9cfdd96fdbf8bd2b8b933` | 0 | 0 | 0 | 20 | 0 |
+| `HashedReleaseFixture.cs` | `5c62ba81de3924d599e9cfdd96fdbf8bd2b8b933` | 0 | 0 | 0 | 20 | 20 |
 | `IsPossibleSpecialEpisodeFixture.cs` | `d810051882b64ec9a445f09552fbd7c8ce540c89` | 5 | 5 | 0 | 0 | 0 |
 | `IsoLanguagesFixture.cs` | `4c235369a51eb97c5b7df1c03e74fb3f589fe7fa` | 23 | 0 | 23 | 0 | 0 |
 | `LanguageParserFixture.cs` | `960af009e196506155f4907e5bf4cb450f666027` | 218 | 156 | 62 | 0 | 0 |
@@ -199,7 +217,7 @@ Corpus `sonarr-parsertests` (tv), 1292 cases, sha256 `a908c1e4e138926c97e69cae6d
 | `GetEpisodesFixture.cs` | `637f59b565bdd1859e7b5ecb68f66789e65076b7` | 18 | 0 | 18 | 0 | 0 |
 | `GetSeriesFixture.cs` | `d2aa4daab90c2746d9d1eddc3f3dc8b4464cc2af` | 0 | 0 | 0 | 0 | 0 |
 | `MapFixture.cs` | `b3aa48f09c1c95ed30cdbb89123ecbf4ea0efd30` | 0 | 0 | 0 | 0 | 0 |
-| `PathParserFixture.cs` | `55cb735b169913c14804be881d423b0f47253c31` | 33 | 0 | 33 | 0 | 0 |
+| `PathParserFixture.cs` | `55cb735b169913c14804be881d423b0f47253c31` | 33 | 31 | 2 | 0 | 0 |
 | `QualityParserFixture.cs` | `a0b3e0a0d79489f24c4e3cf57300c4a9746a93ea` | 290 | 267 | 23 | 30 | 72 |
 | `ReleaseComparerFixture.cs` | `594313a15a53e5808de917cc7d58eef004e0f6e0` | 0 | 0 | 0 | 0 | 0 |
 | `ReleaseGroupParserFixture.cs` | `6d7c59df9ca17a3668a6f40239eb8826253aabc8` | 151 | 151 | 0 | 0 | 0 |
@@ -215,16 +233,16 @@ Corpus `sonarr-parsertests` (tv), 1292 cases, sha256 `a908c1e4e138926c97e69cae6d
 
 | Axis | Count |
 | --- | ---: |
-| `title` | 517 |
-| `absolute_numbers` | 516 |
-| `full_season` | 516 |
-| `seasons` | 474 |
-| `episodes` | 385 |
+| `absolute_numbers` | 547 |
+| `full_season` | 547 |
+| `title` | 537 |
+| `seasons` | 505 |
+| `episodes` | 416 |
 | `revision` | 359 |
-| `resolution` | 332 |
-| `source` | 332 |
-| `modifier` | 328 |
-| `group` | 204 |
+| `resolution` | 352 |
+| `source` | 352 |
+| `modifier` | 348 |
+| `group` | 224 |
 | `language_contains` | 148 |
 | `air_date` | 37 |
 | `hash` | 36 |
@@ -238,10 +256,10 @@ Corpus `sonarr-parsertests` (tv), 1292 cases, sha256 `a908c1e4e138926c97e69cae6d
 
 | Row skip reason | Count |
 | --- | ---: |
-| `unsupported-subject` | 192 |
+| `unsupported-subject` | 159 |
 | `block-statement` | 58 |
 | `unsupported-statement` | 49 |
-| `unsupported-argument` | 25 |
+| `unsupported-argument` | 27 |
 | `no-projectable-assertion` | 24 |
 | `unsupported-local` | 24 |
 | `helper-call-not-expanded` | 11 |
@@ -249,7 +267,6 @@ Corpus `sonarr-parsertests` (tv), 1292 cases, sha256 `a908c1e4e138926c97e69cae6d
 
 | Generator row skip reason | Count |
 | --- | ---: |
-| `path-entry-not-modelled` | 20 |
 
 | Unprojected recognised assertion (all rows) | Count |
 | --- | ---: |
@@ -275,7 +292,7 @@ Corpus `sonarr-parsertests` (tv), 1292 cases, sha256 `a908c1e4e138926c97e69cae6d
 
 ### radarr `c90668a520664ad0c91812cfee57c41928ad2148`
 
-Corpus `radarr-parsertests` (movie), 699 cases, sha256 `36723473ba727c76b8a312ba85ed44d466aecf3a2165ae0c1b55adb828bfc45f`.
+Corpus `radarr-parsertests` (movie), 710 cases, sha256 `a8b6fa7dab95dcc9cae5a9ef1b56a14d8651f698916fa928686f0aa4de0215d5`.
 
 | Inline rows discovered | Emitted | Skipped | Commented-out rows (not discovered) |
 | ---: | ---: | ---: | ---: |
@@ -283,7 +300,7 @@ Corpus `radarr-parsertests` (movie), 699 cases, sha256 `36723473ba727c76b8a312ba
 
 | TestCaseSource declarations | Generator rows | Emitted rows | Emitted cases | Skipped rows |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 25 | 14 | 56 | 11 |
+| 2 | 25 | 25 | 67 | 0 |
 
 | File | Git blob | Discovered | Emitted | Skipped | Generator rows | Generator cases |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -291,7 +308,7 @@ Corpus `radarr-parsertests` (movie), 699 cases, sha256 `36723473ba727c76b8a312ba
 | `CrapParserFixture.cs` | `a9b328b0d275bcccaf7a6a740da8dc0ff145bd65` | 25 | 23 | 2 | 0 | 0 |
 | `EditionParserFixture.cs` | `ecea2d5c38529017638e147d47c03308def7aaab` | 49 | 49 | 0 | 0 | 0 |
 | `ExtendedQualityParserRegex.cs` | `88e3f6fc9b02f11dc43dd4b252e61e3b1e0fd518` | 30 | 30 | 0 | 0 | 0 |
-| `HashedReleaseFixture.cs` | `35cb2927bb07aebca5c7366b7fa5ad49dae4cb17` | 0 | 0 | 0 | 11 | 0 |
+| `HashedReleaseFixture.cs` | `35cb2927bb07aebca5c7366b7fa5ad49dae4cb17` | 0 | 0 | 0 | 11 | 11 |
 | `IsoLanguagesFixture.cs` | `0d398a771a580b3d6cfefa15333e27f644432369` | 43 | 0 | 43 | 0 | 0 |
 | `LanguageParserFixture.cs` | `2a534987d59f2467794bc90bd3db985c1c6d7d68` | 195 | 44 | 151 | 0 | 0 |
 | `NormalizeTitleFixture.cs` | `565bb1e76840fcae691185d6435b2449a26ba639` | 39 | 0 | 39 | 0 | 0 |
@@ -309,12 +326,12 @@ Corpus `radarr-parsertests` (movie), 699 cases, sha256 `36723473ba727c76b8a312ba
 | Axis | Count |
 | --- | ---: |
 | `revision` | 336 |
-| `source` | 301 |
-| `resolution` | 289 |
-| `group` | 170 |
+| `source` | 312 |
+| `resolution` | 300 |
+| `group` | 181 |
+| `title` | 77 |
 | `editions` | 76 |
-| `title` | 66 |
-| `modifier` | 63 |
+| `modifier` | 74 |
 | `language_contains` | 40 |
 | `year` | 35 |
 | `rejected` | 23 |
@@ -335,7 +352,6 @@ Corpus `radarr-parsertests` (movie), 699 cases, sha256 `36723473ba727c76b8a312ba
 
 | Generator row skip reason | Count |
 | --- | ---: |
-| `path-entry-not-modelled` | 11 |
 
 | Unprojected recognised assertion (all rows) | Count |
 | --- | ---: |

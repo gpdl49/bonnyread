@@ -11,7 +11,8 @@ rejections, the `QualityParser` decision tree with the `Quality`,
 projects the results into its release vocabulary in Go. Sonarr's quality
 bracket check before matching is approximated by a fixed token list, and
 languages without an ISO 639-1 code fold into the nearest code or are
-dropped (see `ParseLanguages`).
+dropped (see `ParseLanguages`). `path.go` adapts `Parser.ParsePath` with its
+path pre-substitution, season-folder and bare-episode rules (2026-12-24).
 
 `single_episode.go`, `daily_episode.go` and `coverage.go` are Bonnyread's
 own matchers and are not derived from Sonarr.

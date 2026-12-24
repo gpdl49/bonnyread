@@ -38,7 +38,15 @@ type Hints struct {
 	SearchKind string   `json:"search_kind,omitempty"`
 	KindHints  []string `json:"kind_hints,omitempty"`
 	Adult      bool     `json:"adult,omitempty"`
+	// Entry selects the parser entry point. Empty parses a release title;
+	// EntryPath parses the title as a file path with folder fallbacks
+	// (Sonarr ParsePath, Radarr ParseMoviePath).
+	Entry string `json:"entry,omitempty"`
 }
+
+// EntryPath marks a case whose title is a file path. Both '/' and '\'
+// separate its components.
+const EntryPath = "path"
 
 // An omitted axis is unasserted in a fixture and unsupported in a candidate
 // result. A JSON null is an explicit assertion or observation of absence.
@@ -205,6 +213,9 @@ func validateCase(kind string, fixture Case, sources map[string]Source) error {
 	}
 	if fixture.Hints.SearchKind != "" && fixture.Hints.SearchKind != kind {
 		return fmt.Errorf("search kind must match corpus kind")
+	}
+	if fixture.Hints.Entry != "" && fixture.Hints.Entry != EntryPath {
+		return fmt.Errorf("unknown entry %q", fixture.Hints.Entry)
 	}
 	for _, hint := range fixture.Hints.KindHints {
 		if !validKind(hint) {

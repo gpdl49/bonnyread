@@ -167,3 +167,15 @@ func TestHybridUsesStockAttributesAndCascadeNumbering(t *testing.T) {
 		}
 	}
 }
+
+func TestTitleCandidatesDoNotParsePaths(t *testing.T) {
+	path := releaseparser.Hints{SearchKind: "tv", Entry: releaseparser.EntryPath}
+	facts, err := titlesOnly(stockRLS)(`/tv/Invented.Show.S01E02.1080p.WEB-DL-GROUP/abc.mkv`, path)
+	if err != nil || len(facts.Structure)+len(facts.Attributes) != 0 {
+		t.Fatalf("path entry observed: %+v, %v", facts, err)
+	}
+	facts, err = titlesOnly(stockRLS)("Invented.Show.S01E02.1080p.WEB-DL-GROUP", releaseparser.Hints{SearchKind: "tv"})
+	if err != nil || len(facts.Structure) == 0 {
+		t.Fatalf("title entry not observed: %+v, %v", facts, err)
+	}
+}

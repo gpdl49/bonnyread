@@ -75,11 +75,28 @@ var (
 // Parse runs the ordered movie cascade and reads attributes from the metadata
 // suffix. A yearless result may still carry title and attribute observations.
 func Parse(title string) (Release, error) {
+	return parse(title, mode{})
+}
+
+// mode adjusts the cascade for names read from a file path.
+type mode struct {
+	// folder accepts a name that starts with its year (2018 Movie Title)
+	// as a match, as Radarr's ParseMovieTitle with isDir set adds its
+	// year-first rule.
+	folder bool
+	// followed reads the name as the start of a longer name, so a trailing
+	// repost tag (-NZBGeek) is not at the end and stays the group, as
+	// Radarr strips repost tags only at the end of the whole name.
+	followed bool
+}
+
+// parse runs the cascade in the given mode.
+func parse(title string, mode mode) (Release, error) {
 	if len(title) > MaxTitleBytes || !utf8.ValidString(title) {
 		return Release{}, ErrInvalidTitle
 	}
 
-	m := matcher{}
+	m := matcher{mode: mode}
 	input := []rune(releaseSeparators.Replace(strings.TrimSpace(title)))
 	if match := m.find(extension, input); match != nil {
 		input = input[:match.Index]
@@ -169,7 +186,8 @@ func Parse(title string) (Release, error) {
 
 // structure reports whether one of the Radarr title rules matched. The
 // year-first and attribute-only fallbacks are Bonnyread's own: Radarr's
-// ParseMovieTitle rejects such names outside folder mode.
+// ParseMovieTitle rejects such names outside folder mode. In folder mode the
+// year-first fallback stands in for Radarr's folder rule.
 func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune, bool) {
 	attrs := &out.Attributes
 	rules := movieStructure
@@ -225,7 +243,7 @@ func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune, b
 	}
 	if match := m.find(yearFirst, name); match != nil {
 		out.Year = number(capture(match, "year"))
-		return match.GroupByName("title").Runes(), input[len(name):], false
+		return match.GroupByName("title").Runes(), input[len(name):], m.folder
 	}
 	if len(name) < len(input) {
 		// Only before a trailing dash group, so a year inside the release

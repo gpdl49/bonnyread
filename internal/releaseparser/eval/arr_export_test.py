@@ -39,6 +39,13 @@ RADARR_SUPPORT = {
     "src/NzbDrone.Core/Qualities/QualitySource.cs":
         "enum QualitySource { UNKNOWN = 0, CAM, TELESYNC, TELECINE, WORKPRINT, DVD, TV, WEBDL, WEBRIP, BLURAY }\n",
     "src/NzbDrone.Core/Qualities/Modifier.cs": "enum Modifier { NONE = 0, REGIONAL, SCREENER, RAWHD, BRDISK, REMUX }\n",
+    "src/NzbDrone.Core/Qualities/Quality.cs": (
+        "class Quality {\n"
+        ' public static Quality Unknown => new Quality(0, "Unknown", QualitySource.UNKNOWN, 0);\n'
+        ' public static Quality DVD => new Quality(2, "DVD", QualitySource.DVD, 0);\n'
+        ' public static Quality WEBDL720p => new Quality(5, "WEBDL-720p", QualitySource.WEBDL, 720);\n'
+        ' public static Quality Remux1080p => new Quality(30, "Remux-1080p", QualitySource.BLURAY, 1080, Modifier.REMUX);\n'
+        "}\n"),
 }
 RADARR_HELPER = """
         private void ParseAndVerifyQuality(string title, QualitySource source, bool proper, Resolution resolution, Modifier modifier = Modifier.NONE)
@@ -611,7 +618,11 @@ class ExtractorTest(unittest.TestCase):
         cases, report, _ = self.run_app("sonarr", tests)
         webdl = {"modifier": "none", "resolution": 720, "source": "webdl"}
         remux = {"modifier": "remux", "resolution": 1080, "source": "bluray"}
-        got = {c["id"].removeprefix("sonarr-g-"): (c["title"], c["attributes"], c["hints"]) for c in cases.values()}
+        got = {c["id"].removeprefix("sonarr-g-"): (c["title"], c.get("attributes"), c["hints"]) for c in cases.values()}
+        path_case = got.pop("l20")
+        self.assertEqual(path_case, ("C:\\Dir\\Moss.Creek.S01E01.720p.WEB-DL-GRP\\0a1b2c.mkv", None,
+                                     {"search_kind": "tv", "entry": "path"}))
+        self.assertEqual(cases["sonarr-g-l20"]["structure"], {"title": "Moss Creek"})
         self.assertEqual(got, {
             "l8": ("Moss Creek S01E01 [WEBDL-720p]", webdl, {}),
             "l9": ("Moss Creek S01E01 [Bluray-1080p Remux]", remux, {}),
@@ -624,9 +635,103 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual((report["discovered_rows"], report["emitted_rows"], report["skipped"]), (0, 0, {}))
         self.assertEqual(report["generator_declarations"], 4)
         self.assertEqual((report["generator_rows"], report["generator_emitted_rows"], report["generator_cases"]),
-                         (6, 4, 6))
-        self.assertEqual(report["generator_skipped"], {"path-entry-not-modelled": 1, "unparsed-generator-row": 1,
-                                                       "unresolved-generator-source": 1})
+                         (6, 5, 7))
+        self.assertEqual(report["generator_skipped"], {"unparsed-generator-row": 1, "unresolved-generator-source": 1})
+
+    def test_path_entries_project_with_the_path_hint(self):
+        cases, report, _ = self.run_app("sonarr", {"P.cs": fixture("""
+        [TestCase(@"D:\\Shows\\Moss Creek\\Season 2\\04 Low Water.mkv", 2, 4)]
+        [TestCase("/shows/Moss Creek/Season 3/05.mkv", 3, 5)]
+        public void from_path(string path, int season, int episode)
+        {
+            var result = Parser.Parser.ParsePath(path.AsOsAgnostic());
+            result.EpisodeNumbers.Should().HaveCount(1);
+            result.SeasonNumber.Should().Be(season);
+            result.EpisodeNumbers[0].Should().Be(episode);
+            ExceptionVerification.IgnoreWarns();
+        }
+
+        [TestCase(@"D:\\Shows\\Moss.Creek.S01E01.mkv")]
+        public void raw_path(string path)
+        {
+            Parser.Parser.ParsePath(path).SeasonNumber.Should().Be(1);
+        }
+
+        [TestCase("Moss.Creek.S01E02.mkv")]
+        public void second_index(string title)
+        {
+            Parser.Parser.ParseTitle(title).EpisodeNumbers[1].Should().Be(2);
+        }
+
+        [TestCase("Moss.Creek.S01E02.mkv")]
+        public void path_and_title(string title)
+        {
+            Parser.Parser.ParsePath(title.AsOsAgnostic()).SeasonNumber.Should().Be(1);
+            Parser.Parser.ParseTitle(title).SeasonNumber.Should().Be(1);
+        }
+
+        [TestCase("Moss.Creek.S01E02.720p.WEB-DL.mkv", Quality.WEBDL720p)]
+        public void inline_whole_quality(string title, Quality quality)
+        {
+            var result = Parser.Parser.ParseTitle(title);
+            result.SeasonNumber.Should().Be(1);
+            result.Quality.Quality.Should().Be(quality);
+        }
+
+        [TestCase(@"D:\\Films\\Pine.Hollow.2001.mkv")]
+        public void other_app_entry(string path)
+        {
+            Parser.Parser.ParseMoviePath(path.AsOsAgnostic()).Year.Should().Be(2001);
+        }
+        """)})
+        structure = {c["id"].removeprefix("sonarr-p-"): (c["title"], c["hints"], c["structure"]) for c in cases.values()}
+        path = {"search_kind": "tv", "entry": "path"}
+        self.assertEqual(structure, {
+            "l6": ("D:\\Shows\\Moss Creek\\Season 2\\04 Low Water.mkv", path, {"episodes": [4], "seasons": [2]}),
+            "l7": ("/shows/Moss Creek/Season 3/05.mkv", path, {"episodes": [5], "seasons": [3]}),
+            "l36": ("Moss.Creek.S01E02.720p.WEB-DL.mkv", {"search_kind": "tv"}, {"seasons": [1]}),
+        })
+        self.assertNotIn("attributes", cases["sonarr-p-l36"])  # whole quality stays generator-only inline
+        self.assertEqual(report["skipped"], {"path-not-os-agnostic": 1, "unsupported-accessor": 1,
+                                             "mixed-path-and-title-entries": 1, "unsupported-subject": 1})
+        self.assertEqual(report["unprojected"], {"no-corpus-axis:episode.Quality.Quality": 1})
+
+    def test_radarr_path_generator_projects_whole_quality(self):
+        cases, report, consulted = self.run_app("radarr", {"H.cs": fixture("""
+        public static object[] Hashed =
+        {
+            new object[] { @"C:\\Films\\Pine.Hollow.2001.720p.WEB-DL-GRP\\0a1b2c.mkv".AsOsAgnostic(), "Pine Hollow", Quality.WEBDL720p, "GRP" },
+            new object[] { @"C:\\Films\\Pine.Hollow.2001.DVDRip\\0a1b2c.mkv".AsOsAgnostic(), "Pine Hollow", Quality.DVD, null },
+            new object[] { @"C:\\Films\\Pine.Hollow.2001.Remux\\0a1b2c.mkv".AsOsAgnostic(), "Pine Hollow", Quality.Remux1080p, null },
+            new object[] { @"C:\\Films\\Pine.Hollow\\0a1b2c.mkv".AsOsAgnostic(), "Pine Hollow", Quality.Unknown, null },
+            new object[] { @"C:\\Films\\Pine.Hollow\\0a1b2c.mkv".AsOsAgnostic(), "Pine Hollow", Quality.NoSuch, null },
+        };
+
+        [Test]
+        [TestCaseSource(nameof(Hashed))]
+        public void hashed(string path, string title, Quality quality, string releaseGroup)
+        {
+            var result = Parser.Parser.ParseMoviePath(path);
+            result.PrimaryMovieTitle.Should().Be(title);
+            result.Quality.Quality.Should().Be(quality);
+            result.ReleaseGroup.Should().Be(releaseGroup);
+        }
+        """)})
+        got = {c["id"].removeprefix("radarr-h-"): (c["hints"], c["structure"], c["attributes"]) for c in cases.values()}
+        hints = {"search_kind": "movie", "entry": "path"}
+        title = {"title": "Pine Hollow"}
+        self.assertEqual(got, {
+            "l8": (hints, title, {"group": "GRP", "modifier": "none", "resolution": 720, "source": "webdl"}),
+            "l9": (hints, title, {"group": None, "modifier": "none", "resolution": None, "source": "dvd"}),
+            "l10": (hints, title, {"group": None, "modifier": "remux", "resolution": 1080, "source": "bluray"}),
+            # Unknown asserts no source or resolution and makes no modifier assertion.
+            "l11": (hints, title, {"group": None, "resolution": None, "source": None}),
+            # An unknown member poisons every axis the whole quality expands into.
+            "l12": (hints, title, {"group": None}),
+        })
+        self.assertEqual(report["generator_skipped"], {})
+        self.assertEqual(+report["unprojected"], {"unknown-enum:quality": 1})
+        self.assertIn("src/NzbDrone.Core/Qualities/Quality.cs", [c["path"] for c in consulted])
 
     def test_generator_rows_are_all_or_nothing_and_shapes_stay_generator_only(self):
         cases, report, _ = self.run_app("radarr", {"G.cs": fixture("""

@@ -369,19 +369,66 @@ pinned export. `radarr-movie.json` SHA-256
 | structure, implied.accepted, other axes | at totals | at totals |
 | combined | 697/699 | 699/699 |
 
+### Path entries (2026-12-24)
+
+The corpus format gains the hint `entry: path`: the case title is a file
+path, parsed with folder fallbacks. `movie.ParsePath` follows Radarr's
+`ParseMoviePath`. It parses the file name in folder mode first, where a
+year-first name is a match. While the result is rejected it parses the
+directory and file names joined by a space, and then the directory name with
+the file's extension. Both `/` and `\` separate components, as .NET reads an
+OS-agnostic test path on Windows. A path without a parent directory has no
+fallback, where .NET would resolve it against the working directory.
+`MovieFacts` dispatches on the hint. The exporter projects Radarr's 11
+hashed-release generator rows. Each asserts title, whole quality (source,
+resolution, modifier, through the pinned Radarr `Quality.cs`) and group, and
+none needs an exception. All 643 inline and 56 earlier generator cases are
+byte-identical and in the same order. `arr-provenance.json` gains the
+`radarr-hashedreleasefixture` source.
+
+One runtime difference had to be bridged. Radarr reads the group as the last
+`-group` followed by a word boundary anywhere in the name, and strips repost
+tags only at the very end. The runtime's group rule is anchored at the end of
+the name, so in the joined fallback the hashed file stem hid the directory's
+group. For that fallback the group is read from the directory name alone,
+with a trailing repost tag kept (`-NZBGeek` is the group there, as in
+Radarr). A dash group inside the file stem is therefore not read.
+`TestParsePath` and `TestMovieFactsPathEntry` cover the fallbacks with
+synthetic paths.
+
+Measured on linux/amd64, Go 1.27.1, with the CI command on a fresh pinned
+export. `radarr-movie.json` SHA-256
+`a8b6fa7dab95dcc9cae5a9ef1b56a14d8651f698916fa928686f0aa4de0215d5`. "Main
+runtime" is `origin/main` (`2d945ed`) with only the corpus loader taught the
+hint, so it parses each path as a release title:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| structure | 147/158 | 158/158 |
+| attributes.group | 173/181 | 181/181 |
+| attributes.source | 312/312 | 312/312 |
+| attributes.resolution | 300/300 | 300/300 |
+| attributes.modifier | 74/74 | 74/74 |
+| implied.accepted | 159/159 | 159/159 |
+| other axes | at totals | at totals |
+| combined | 699/710 | 710/710 |
+
+The floor minimums equal the totals and there are no known failures.
+
 **E1.1 is not closed by this measurement.** What remains open:
 
 - **Radarr rows that are not projected.** The exporter emits 643 of the 1,034
-  inline rows it finds, plus 56 cases from 14 of 25 generator rows. Skip reasons: unsupported subject 184, folder-mode
-  entry 114, block statement 36, unsupported argument 22, unsupported local
-  15, no projectable assertion 9, unsupported accessor 6, unparsed argument
-  5. Recognized assertions it leaves unprojected: poisoned language axis 8,
-  `Original` language 5, raw hardcoded-subtitle token 4. The emitted rows
-  assert no codec or HDR. The 11 hashed-release generator rows assert
-  `ParseMoviePath` and stay unprojected until the corpus and runtime gain a
-  path entry. Until then, a 699/699 score does not cover "every case" of the
-  Radarr suite.
-- **Sonarr.** The Sonarr TV corpus (1292 projected cases) is scored by the
+  inline rows it finds, plus 67 cases from all 25 generator rows. Skip
+  reasons: unsupported subject 184, folder-mode entry 114, block statement 36,
+  unsupported argument 22, unsupported local 15, no projectable assertion 9,
+  unsupported accessor 6, unparsed argument 5. Recognized assertions it leaves
+  unprojected: poisoned language axis 8, `Original` language 5, raw
+  hardcoded-subtitle token 4. The emitted rows assert no codec or HDR. The
+  114 folder-mode rows call `ParseMovieTitle(x, true)` directly; the runtime
+  has a folder mode only inside `ParsePath`, and the corpus has no folder
+  entry. Until these are projected, a 710/710 score does not cover "every
+  case" of the Radarr suite.
+- **Sonarr.** The Sonarr TV corpus (1343 projected cases) is scored by the
   runtime TV parser in its own floor; see
   [sonarr-evaluation.md](sonarr-evaluation.md).
 - **Dictionarry agreement** and the RDM-020 fixture review are unchanged.

@@ -54,6 +54,10 @@ type Release struct {
 	Hash          string
 	// Tokens is the part of the name after the numbering.
 	Tokens string
+	// Name is the release name the structure was read from: the input, or
+	// the input with a reversed name turned around. Sonarr reads quality,
+	// group and languages from this name.
+	Name string
 }
 
 // MultiSeason reports a release covering several seasons.
@@ -149,6 +153,7 @@ func Parse(title string) (Release, error) {
 			result.Special = true
 		}
 		result.SubGroup = value(matches[0], "subgroup")
+		result.Name = title
 		if hash := strings.Trim(value(matches[0], "hash"), "[]()"); hash != "1280x720" {
 			result.Hash = hash
 		}

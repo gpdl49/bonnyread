@@ -1,14 +1,14 @@
 {
   "corpus_id": "sonarr-parsertests",
-  "corpus_sha256": "a908c1e4e138926c97e69cae6d8b5940d5315bb3770a27081ed0ebffdb4b96d7",
+  "corpus_sha256": "31a93eb8df6aeda051fdbd6e5ef7a3fdfdb70b0fe5f88b92cae62cfb1bc6f0f8",
   "counts": {
     "structure": {
-      "minimum": 557,
-      "total": 557
+      "minimum": 608,
+      "total": 608
     },
     "attributes.group": {
-      "minimum": 204,
-      "total": 204
+      "minimum": 224,
+      "total": 224
     },
     "attributes.hash": {
       "minimum": 36,
@@ -23,28 +23,28 @@
       "total": 148
     },
     "attributes.modifier": {
-      "minimum": 328,
-      "total": 328
+      "minimum": 348,
+      "total": 348
     },
     "attributes.resolution": {
-      "minimum": 332,
-      "total": 332
+      "minimum": 352,
+      "total": 352
     },
     "attributes.revision": {
       "minimum": 359,
       "total": 359
     },
     "attributes.source": {
-      "minimum": 332,
-      "total": 332
+      "minimum": 352,
+      "total": 352
     },
     "implied.accepted": {
-      "minimum": 570,
-      "total": 570
+      "minimum": 621,
+      "total": 621
     },
     "combined": {
-      "minimum": 1292,
-      "total": 1292
+      "minimum": 1343,
+      "total": 1343
     }
   },
   "known_failures": {}

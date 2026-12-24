@@ -12,12 +12,15 @@ dropped, and those drops are counted. Rows are emitted only when at least one
 axis survives. Generator rows (TestCaseSource) are expanded from a static
 `object[]` field of literal rows and run through the same allowlist, plus a few
 generator-only shapes: a `string.Format` local, a `foreach` over a literal char
-array, and Sonarr's whole-quality assertion. Each generator row is emitted
-all-or-nothing and counted separately from the inline rows.
+array, and whole-quality assertions (Sonarr Quality.cs, Radarr Quality.cs). Each
+generator row is emitted all-or-nothing and counted separately from the inline rows.
+Path entries (ParsePath, ParseMoviePath) on an OS-agnostic path literal emit cases
+with the `entry: path` hint; the literal is kept in its Windows form, where both
+separators split components.
 
 The extractor never reads or ports upstream parser code or expressions. It reads
 test inputs and expected values, plus the enum and constant declarations needed to
-name them (Sonarr Quality.cs and Episode.AIR_DATE_FORMAT, Radarr Resolution).
+name them (Sonarr Quality.cs and Episode.AIR_DATE_FORMAT, Radarr Resolution and Quality.cs).
 
 Outputs: <out>/sonarr-tv.json and <out>/radarr-movie.json are private corpora;
 never commit them. <out>/arr-manifest.json holds counts, reasons and hashes, and
@@ -154,9 +157,20 @@ CONTAINS_APPS = {"radarr", "sonarr"}
 # direct Should().NotBeNull() asserts false. A `result.Should().NotBeNull()` on a bound
 # local stays neutral, so earlier cases keep their axes. Folder mode is still skipped.
 REJECTION_APPS = {"radarr", "sonarr"}
-# Path entries resolve a file path with folder fallbacks. The corpus models release titles
-# only, so generator rows calling them are discovered and skipped with an explicit reason.
-PATH_ENTRIES = {"Parser.Parser.ParsePath", "Parser.Parser.ParseMoviePath"}
+# Path entries resolve a file path with folder fallbacks. Their cases carry the hint
+# `entry: path`. The path must be OS-agnostic (`"...".AsOsAgnostic()` in a generator row or
+# `path.AsOsAgnostic()` at the call), which is the identity on Windows: the literal is kept as
+# written and both '/' and '\\' separate its components, as .NET reads it there.
+PATH_ENTRIES = {"Parser.Parser.ParsePath": "episode", "Parser.Parser.ParseMoviePath": "movie"}
+
+
+# Whole-quality assertions: an app's Quality.cs member expands into source, resolution and
+# modifier. Sonarr's comes from the helper or a generator row; Radarr's from a path entry.
+WHOLE_QUALITY = {"@sonarr-quality", "@radarr-quality"}
+
+
+class PathInput(str):
+    """An input string that a path entry parses as a file path."""
 
 
 class Unsupported(Exception):
@@ -476,9 +490,16 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
     def entry(text):
         if re.match(r"Parser\.Parser\.ParseMovieTitle\(\w+,true\)", text):
             raise Unsupported("folder-mode-entry")
+        if (p := re.fullmatch(r"([\w.]+)\((\w+)(\.AsOsAgnostic\(\))?\)(.*)", text)) and p[1] in PATH_ENTRIES:
+            arg = env.get(p[2])
+            if PATH_ENTRIES[p[1]] not in entries.values():
+                raise Unsupported("unsupported-subject")
+            if isinstance(arg, tuple) and arg[0] == "os-agnostic-path" and not p[3]:
+                return (PATH_ENTRIES[p[1]], PathInput(arg[1])), p[4]
+            if isinstance(arg, str) and p[3]:
+                return (PATH_ENTRIES[p[1]], PathInput(arg)), p[4]
+            raise Unsupported("path-not-os-agnostic")
         m = re.fullmatch(r"([\w.]+)\((\w+)\)(.*)", text)
-        if generated and m and m[1] in PATH_ENTRIES:
-            raise Unsupported("path-entry-not-modelled")
         if not m or m[1] not in entries or not isinstance(env.get(m[2]), str):
             raise Unsupported("unsupported-subject")
         return (entries[m[1]], env[m[2]]), m[3]
@@ -517,11 +538,17 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
             (kind, text), tail = entry(subject)
         a = ACCESSOR.fullmatch(tail)
         prop = a["path"].lstrip(".")
-        if "(" in prop:
-            raise Unsupported("unsupported-accessor")
         acc = a["acc"] or a["count"]
+        if (i := re.fullmatch(r"(\w+)\[#(\d+)\]", prop)) and not acc and type(lits[int(i[2])]) is int:
+            if lits[int(i[2])] != 0:
+                raise Unsupported("unsupported-accessor")
+            prop, acc = i[1], "First"  # list[0] is First()
+        if "(" in prop or "[" in prop:
+            raise Unsupported("unsupported-accessor")
         if generated and app == "sonarr" and kind == "quality" and prop == "Quality" and not acc:
             prop = "@sonarr-quality"  # QualityModel.Quality equals a Quality.cs member, as in the helper
+        if generated and kind in CONTEXT_ENTRIES and prop == "Quality.Quality" and not acc:
+            prop = f"@{app}-quality"  # the parse result's QualityModel.Quality, likewise
         arg = m["arg"]
         facts.append((text, kind, prop, acc, m["verb"], value(arg) if arg else None))
     return facts
@@ -549,7 +576,7 @@ def project(app, kind, facts, ref):
         if prop == "" and entry_kind in CONTEXT_ENTRIES:
             unprojected["rejection-or-whole-result"] += 1
             continue
-        target = (("attributes", "quality", "sonarr-quality") if prop == "@sonarr-quality"
+        target = (("attributes", "quality", prop[1:]) if prop in WHOLE_QUALITY
                   else PROPERTIES.get((entry_kind, prop)))
         if target is None:
             unprojected[f"no-corpus-axis:{entry_kind}.{prop}"] += 1
@@ -560,7 +587,7 @@ def project(app, kind, facts, ref):
             shape, v, note = convert(app, target[2], val, ref)
             if note:
                 normalized[note] += 1
-            if shape == "sonarr-quality":  # expand into three scalar axes; Unknown asserts no modifier
+            if shape in ("sonarr-quality", "radarr-quality"):  # three scalar axes; Unknown asserts no modifier
                 for axis, part in zip(("source", "resolution", "modifier"), v):
                     if axis != "modifier" or v[0] is not None:
                         groups.setdefault(("attributes", axis), []).append(("scalar", verb, part))
@@ -568,7 +595,7 @@ def project(app, kind, facts, ref):
             groups.setdefault(target[:2], []).append((shape, f"{acc}.{verb}" if acc else verb, v))
         except Unsupported as e:
             unprojected[str(e)] += 1
-            if target[2] == "sonarr-quality":  # poison every axis the quality would have expanded into
+            if target[2] in ("sonarr-quality", "radarr-quality"):  # poison every axis it expands into
                 poisoned.update(("attributes", axis) for axis in ("source", "resolution", "modifier"))
             else:
                 poisoned.add(target[:2])
@@ -603,6 +630,12 @@ def convert(app, shape, val, ref):
         if not ok:
             raise Unsupported(f"type-mismatch:revision.{field}")
         return "revision", {field: val}, None
+    if shape == "radarr-quality":  # Radarr Quality.cs declaration -> (source, resolution, modifier)
+        if not (isinstance(val, tuple) and val[0] == "Quality" and val[1] in ref.get("qualities", {})):
+            raise Unsupported("unknown-enum:quality")
+        source, resolution, modifier = ref["qualities"][val[1]]
+        return shape, (RADARR_SOURCES[source], resolution or None, MODIFIERS[modifier]), \
+            None if RADARR_SOURCES[source] else "radarr-quality-unknown-to-null"
     if shape == "sonarr-quality":  # Quality.cs declaration -> (source, resolution, modifier)
         if not (isinstance(val, tuple) and val[0] == "Quality" and val[1] in ref["qualities"]):
             raise Unsupported("unknown-enum:quality")
@@ -802,11 +835,17 @@ def build_case(app, kind, facts, ref, source_id, case_id, source_ref):
     inputs = list(dict.fromkeys(f[0] for f in facts))
     if len(inputs) != 1 or not inputs[0]:
         return None, "no-assertions" if not inputs else "multiple-or-empty-inputs", Counter(), Counter()
+    paths = {isinstance(f[0], PathInput) for f in facts}
+    if len(paths) != 1:  # one string read both as a path and as a title
+        return None, "mixed-path-and-title-entries", Counter(), Counter()
     structure, attributes, unprojected, normalized = project(app, kind, facts, ref)
     if not structure and not attributes:
         return None, "no-projectable-assertion", unprojected, Counter()
-    case = {"id": case_id, "title": inputs[0], "source": source_id, "source_ref": source_ref,
-            "hints": {"search_kind": kind} if any(f[1] in CONTEXT_ENTRIES for f in facts) else {}}
+    hints = {"search_kind": kind} if any(f[1] in CONTEXT_ENTRIES for f in facts) else {}
+    if paths == {True}:
+        hints["entry"] = "path"
+    case = {"id": case_id, "title": str(inputs[0]), "source": source_id, "source_ref": source_ref,
+            "hints": hints}
     if structure:
         case["structure"] = structure
     if attributes:
@@ -900,24 +939,14 @@ def extract_file(app, path, raw, blob, ref):
             except Unsupported as e:
                 report["skipped"][str(e)] += 1
                 continue
-            inputs = list(dict.fromkeys(f[0] for f in facts))
-            if len(inputs) != 1 or not inputs[0]:
-                report["skipped"]["no-assertions" if not inputs else "multiple-or-empty-inputs"] += 1
-                continue
-            structure, attributes, unprojected, normalized = project(app, kind, facts, ref)
+            case, reason, unprojected, normalized = build_case(app, kind, facts, ref, source_id, f"{source_id}-l{line}",
+                                                               f"{path}:{line} {name}")
             report["unprojected"].update(unprojected)
-            if not structure and not attributes:
-                report["skipped"]["no-projectable-assertion"] += 1
+            if reason:
+                report["skipped"][reason] += 1
                 continue
             report["normalized"].update(normalized)
-            case = {"id": f"{source_id}-l{line}", "title": inputs[0], "source": source_id,
-                    "source_ref": f"{path}:{line} {name}",
-                    "hints": {"search_kind": kind} if any(f[1] in CONTEXT_ENTRIES for f in facts) else {}}
-            if structure:
-                case["structure"] = structure
-            if attributes:
-                case["attributes"] = attributes
-            report["axes"].update(list(structure) + list(attributes))
+            report["axes"].update(list(case.get("structure", {})) + list(case.get("attributes", {})))
             report["emitted_rows"] += 1
             cases.append(case)
     if report["discovered_rows"] != report["emitted_rows"] + sum(report["skipped"].values()) or \
@@ -985,6 +1014,13 @@ def read_reference(app, pinned):
                 ref["resolutions"][e[1]] = lits[int(e[2])]
         if len(ref["resolutions"]) < 2:
             raise SystemExit("radarr: Resolution enum has an unexpected shape")
+        rendered, lits = render(lex(pinned.record("src/NzbDrone.Core/Qualities/Quality.cs")))
+        found = list(re.finditer(r"static Quality (\w+)=>new Quality\(#\d+,#\d+,QualitySource\.(\w+),#(\d+)"
+                                 r"(?:,Modifier\.(\w+))?\)", rendered))
+        ref["qualities"] = {m[1]: (m[2], lits[int(m[3])], m[4] or "NONE") for m in found}
+        if not ref["qualities"] or any(src not in RADARR_SOURCES or mod not in MODIFIERS or type(res) is not int
+                                       for src, res, mod in ref["qualities"].values()):
+            raise SystemExit("radarr: Quality.cs has an unexpected shape")
         for path in ("src/NzbDrone.Core/Qualities/QualitySource.cs", "src/NzbDrone.Core/Qualities/Modifier.cs"):
             rendered, _ = render(lex(pinned.record(path)))
             members = set(re.findall(r"(\w+)(?:=#\d+)?(?=[,}])", rendered.split("{", 2)[-1]))
