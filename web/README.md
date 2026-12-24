@@ -35,9 +35,11 @@ repository README's "Browser tests" section.
 
 ## Browser smoke
 
-After building, run `npx playwright-core install chromium` once on a host with Chromium's
-system libraries and then run `npm run smoke`. Set `CHROMIUM_EXECUTABLE` to use an installed
-Chromium binary. The smoke serves the built SPA and a synthetic API over loopback at both
+After building, run `npx playwright install --with-deps --only-shell chromium` once (or
+`npx playwright-core install chromium` on a host that already has Chromium's system libraries)
+and then run `npm run smoke`. Set `CHROMIUM_EXECUTABLE` to use an installed Chromium binary.
+The `web` CI job runs the smoke after `npm run build`, using the headless shell pinned by
+`playwright-core` in `package-lock.json`. The smoke serves the built SPA and a synthetic API over loopback at both
 root and a nested prefix.
 
 It signs in as an Owner on a desktop viewport under the nested prefix, then as a Member and

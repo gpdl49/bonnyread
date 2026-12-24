@@ -55,6 +55,12 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      # The browser smoke serves the build and a synthetic API on loopback. It uses the headless shell
+      # pinned by playwright-core in web/package-lock.json.
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: web
+      - run: npm run smoke
+        working-directory: web
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
