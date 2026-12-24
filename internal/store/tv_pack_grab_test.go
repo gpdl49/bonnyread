@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
@@ -214,6 +215,32 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		if _, err := fixture.claimPack(ctx, fixture.packRelease(t, "after-upgrade")); !errors.Is(err, ErrTVSlotBusy) {
 			t.Fatalf("pack ignored a pre-upgrade single: %v", err)
 		}
+		// Insert a reservation in the pre-worker schema using precisely its old
+		// columns. The submission migration must keep the existing claim.
+		pack := fixture.packRelease(t, "legacy-pack")
+		o := pack.TVPack
+		_, err = db.ExecContext(ctx, Bind(config.IsPostgres(), `
+			INSERT INTO tv_pack_grabs
+			(id, created_at, search_job_id, search_created_at, requester_id, placement_path, release_id, indexer_id,
+			 release_title, release_size_bytes, nzb_url, full_season, title_slot_id, season_id, root_folder_id)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			"legacy-pack", time.Now().UTC(), 43, time.Now().UTC(), "synthetic", o.Path, pack.ID, "indexer",
+			pack.Title, pack.SizeBytes, pack.NZBURL, true, o.TitleSlotID, o.SeasonID, o.RootID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fixture.Catalog.TVPackGrabTarget.Create().SetGrabID("legacy-pack").SetItemSlotID(fixture.first.ID).
+			SetEpisode(1).SetGain(true).ExecX(ctx)
+		claims := dumpTestTable(t, db, "tv_pack_grab_targets")
+		if err := migrateCatalogDialect(ctx, db, engine, files[packIndex+1].Version()); err != nil {
+			t.Fatal(err)
+		}
+		legacy := fixture.Catalog.TVPackGrab.GetX(ctx, "legacy-pack")
+		if legacy.Phase != tvpackgrab.PhasePrepared || legacy.AddIntent || legacy.Version != 1 || legacy.OfferSnapshot != nil ||
+			legacy.NzbURL != pack.NZBURL || !slices.Equal(claims, dumpTestTable(t, db, "tv_pack_grab_targets")) {
+			t.Fatal("submission migration lost or enabled an existing claim")
+		}
+
 	})
 }
 
@@ -222,10 +249,14 @@ func TestTVPackGrabLogicalBackup(t *testing.T) {
 		ctx, db := t.Context(), openTVAcquisition(t, config)
 		release := db.packRelease(t, "backup")
 		release.NZBURL = "https://example.invalid/nzb?id=synthetic-private-value"
+		release.TVPack.Seeders = "synthetic-private-offer"
 		row, err := db.claimPack(ctx, release)
 		if err != nil {
 			t.Fatal(err)
 		}
+		row = db.Catalog.TVPackGrab.UpdateOneID(row.ID).SetAddIntent(true).AddVersion(1).
+			SetPhase(tvpackgrab.PhaseDuplicateHeld).SetDetail("synthetic-private-detail").
+			SetClientID("synthetic-client-id").SetHeldClientID("synthetic-held-id").SaveX(ctx)
 		engine := backup.DialectSQLite
 		if config.IsPostgres() {
 			engine = backup.DialectPostgres
@@ -262,12 +293,17 @@ func TestTVPackGrabLogicalBackup(t *testing.T) {
 			got := target.Catalog.TVPackGrab.Query().WithTargets(func(q *ent.TVPackGrabTargetQuery) {
 				q.Order(tvpackgrabtarget.ByEpisode())
 			}).OnlyX(ctx)
-			wantURL := row.NzbURL
 			if sanitised {
-				wantURL = ""
+				if got.NzbURL != "" || got.OfferSnapshot != nil || got.Detail != "credentials_removed" ||
+					got.ClientID != "" || got.HeldClientID != "" {
+					t.Fatal("sanitised backup retained pack submission data")
+				}
+			} else if got.NzbURL != row.NzbURL || got.OfferSnapshot == nil || got.OfferSnapshot.Seeders != release.TVPack.Seeders ||
+				got.Detail != row.Detail || got.ClientID != row.ClientID || got.HeldClientID != row.HeldClientID {
+				t.Fatal("full backup lost reconciliation data")
 			}
-			if got.ID != row.ID || got.NzbURL != wantURL || got.ReleaseID != row.ReleaseID || got.RootFolderID != row.RootFolderID ||
-				len(got.Edges.Targets) != 2 || !got.Edges.Targets[0].Gain || got.Edges.Targets[1].Gain ||
+			if got.ID != row.ID || got.ReleaseID != row.ReleaseID || got.RootFolderID != row.RootFolderID ||
+				!got.AddIntent || got.Phase != row.Phase || got.Version != row.Version || len(got.Edges.Targets) != 2 || !got.Edges.Targets[0].Gain || got.Edges.Targets[1].Gain ||
 				got.Edges.Targets[1].ItemSlotID != db.second.ID {
 				t.Fatal("logical round trip changed the pack reservation")
 			}

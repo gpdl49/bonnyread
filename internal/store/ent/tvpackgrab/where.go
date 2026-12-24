@@ -135,6 +135,31 @@ func FullSeason(v bool) predicate.TVPackGrab {
 	return predicate.TVPackGrab(sql.FieldEQ(FieldFullSeason, v))
 }
 
+// AddIntent applies equality check predicate on the "add_intent" field. It's identical to AddIntentEQ.
+func AddIntent(v bool) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldAddIntent, v))
+}
+
+// Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
+func Version(v int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldVersion, v))
+}
+
+// ClientID applies equality check predicate on the "client_id" field. It's identical to ClientIDEQ.
+func ClientID(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldClientID, v))
+}
+
+// HeldClientID applies equality check predicate on the "held_client_id" field. It's identical to HeldClientIDEQ.
+func HeldClientID(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldHeldClientID, v))
+}
+
+// Detail applies equality check predicate on the "detail" field. It's identical to DetailEQ.
+func Detail(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldDetail, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.TVPackGrab {
 	return predicate.TVPackGrab(sql.FieldEQ(FieldCreatedAt, v))
@@ -798,6 +823,281 @@ func FullSeasonEQ(v bool) predicate.TVPackGrab {
 // FullSeasonNEQ applies the NEQ predicate on the "full_season" field.
 func FullSeasonNEQ(v bool) predicate.TVPackGrab {
 	return predicate.TVPackGrab(sql.FieldNEQ(FieldFullSeason, v))
+}
+
+// OfferSnapshotIsNil applies the IsNil predicate on the "offer_snapshot" field.
+func OfferSnapshotIsNil() predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldIsNull(FieldOfferSnapshot))
+}
+
+// OfferSnapshotNotNil applies the NotNil predicate on the "offer_snapshot" field.
+func OfferSnapshotNotNil() predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNotNull(FieldOfferSnapshot))
+}
+
+// PhaseEQ applies the EQ predicate on the "phase" field.
+func PhaseEQ(v Phase) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldPhase, v))
+}
+
+// PhaseNEQ applies the NEQ predicate on the "phase" field.
+func PhaseNEQ(v Phase) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNEQ(FieldPhase, v))
+}
+
+// PhaseIn applies the In predicate on the "phase" field.
+func PhaseIn(vs ...Phase) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldIn(FieldPhase, vs...))
+}
+
+// PhaseNotIn applies the NotIn predicate on the "phase" field.
+func PhaseNotIn(vs ...Phase) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNotIn(FieldPhase, vs...))
+}
+
+// AddIntentEQ applies the EQ predicate on the "add_intent" field.
+func AddIntentEQ(v bool) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldAddIntent, v))
+}
+
+// AddIntentNEQ applies the NEQ predicate on the "add_intent" field.
+func AddIntentNEQ(v bool) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNEQ(FieldAddIntent, v))
+}
+
+// VersionEQ applies the EQ predicate on the "version" field.
+func VersionEQ(v int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldVersion, v))
+}
+
+// VersionNEQ applies the NEQ predicate on the "version" field.
+func VersionNEQ(v int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNEQ(FieldVersion, v))
+}
+
+// VersionIn applies the In predicate on the "version" field.
+func VersionIn(vs ...int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldIn(FieldVersion, vs...))
+}
+
+// VersionNotIn applies the NotIn predicate on the "version" field.
+func VersionNotIn(vs ...int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNotIn(FieldVersion, vs...))
+}
+
+// VersionGT applies the GT predicate on the "version" field.
+func VersionGT(v int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldGT(FieldVersion, v))
+}
+
+// VersionGTE applies the GTE predicate on the "version" field.
+func VersionGTE(v int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldGTE(FieldVersion, v))
+}
+
+// VersionLT applies the LT predicate on the "version" field.
+func VersionLT(v int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldLT(FieldVersion, v))
+}
+
+// VersionLTE applies the LTE predicate on the "version" field.
+func VersionLTE(v int64) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldLTE(FieldVersion, v))
+}
+
+// ClientIDEQ applies the EQ predicate on the "client_id" field.
+func ClientIDEQ(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldClientID, v))
+}
+
+// ClientIDNEQ applies the NEQ predicate on the "client_id" field.
+func ClientIDNEQ(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNEQ(FieldClientID, v))
+}
+
+// ClientIDIn applies the In predicate on the "client_id" field.
+func ClientIDIn(vs ...string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldIn(FieldClientID, vs...))
+}
+
+// ClientIDNotIn applies the NotIn predicate on the "client_id" field.
+func ClientIDNotIn(vs ...string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNotIn(FieldClientID, vs...))
+}
+
+// ClientIDGT applies the GT predicate on the "client_id" field.
+func ClientIDGT(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldGT(FieldClientID, v))
+}
+
+// ClientIDGTE applies the GTE predicate on the "client_id" field.
+func ClientIDGTE(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldGTE(FieldClientID, v))
+}
+
+// ClientIDLT applies the LT predicate on the "client_id" field.
+func ClientIDLT(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldLT(FieldClientID, v))
+}
+
+// ClientIDLTE applies the LTE predicate on the "client_id" field.
+func ClientIDLTE(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldLTE(FieldClientID, v))
+}
+
+// ClientIDContains applies the Contains predicate on the "client_id" field.
+func ClientIDContains(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldContains(FieldClientID, v))
+}
+
+// ClientIDHasPrefix applies the HasPrefix predicate on the "client_id" field.
+func ClientIDHasPrefix(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldHasPrefix(FieldClientID, v))
+}
+
+// ClientIDHasSuffix applies the HasSuffix predicate on the "client_id" field.
+func ClientIDHasSuffix(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldHasSuffix(FieldClientID, v))
+}
+
+// ClientIDEqualFold applies the EqualFold predicate on the "client_id" field.
+func ClientIDEqualFold(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEqualFold(FieldClientID, v))
+}
+
+// ClientIDContainsFold applies the ContainsFold predicate on the "client_id" field.
+func ClientIDContainsFold(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldContainsFold(FieldClientID, v))
+}
+
+// HeldClientIDEQ applies the EQ predicate on the "held_client_id" field.
+func HeldClientIDEQ(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldHeldClientID, v))
+}
+
+// HeldClientIDNEQ applies the NEQ predicate on the "held_client_id" field.
+func HeldClientIDNEQ(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNEQ(FieldHeldClientID, v))
+}
+
+// HeldClientIDIn applies the In predicate on the "held_client_id" field.
+func HeldClientIDIn(vs ...string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldIn(FieldHeldClientID, vs...))
+}
+
+// HeldClientIDNotIn applies the NotIn predicate on the "held_client_id" field.
+func HeldClientIDNotIn(vs ...string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNotIn(FieldHeldClientID, vs...))
+}
+
+// HeldClientIDGT applies the GT predicate on the "held_client_id" field.
+func HeldClientIDGT(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldGT(FieldHeldClientID, v))
+}
+
+// HeldClientIDGTE applies the GTE predicate on the "held_client_id" field.
+func HeldClientIDGTE(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldGTE(FieldHeldClientID, v))
+}
+
+// HeldClientIDLT applies the LT predicate on the "held_client_id" field.
+func HeldClientIDLT(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldLT(FieldHeldClientID, v))
+}
+
+// HeldClientIDLTE applies the LTE predicate on the "held_client_id" field.
+func HeldClientIDLTE(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldLTE(FieldHeldClientID, v))
+}
+
+// HeldClientIDContains applies the Contains predicate on the "held_client_id" field.
+func HeldClientIDContains(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldContains(FieldHeldClientID, v))
+}
+
+// HeldClientIDHasPrefix applies the HasPrefix predicate on the "held_client_id" field.
+func HeldClientIDHasPrefix(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldHasPrefix(FieldHeldClientID, v))
+}
+
+// HeldClientIDHasSuffix applies the HasSuffix predicate on the "held_client_id" field.
+func HeldClientIDHasSuffix(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldHasSuffix(FieldHeldClientID, v))
+}
+
+// HeldClientIDEqualFold applies the EqualFold predicate on the "held_client_id" field.
+func HeldClientIDEqualFold(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEqualFold(FieldHeldClientID, v))
+}
+
+// HeldClientIDContainsFold applies the ContainsFold predicate on the "held_client_id" field.
+func HeldClientIDContainsFold(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldContainsFold(FieldHeldClientID, v))
+}
+
+// DetailEQ applies the EQ predicate on the "detail" field.
+func DetailEQ(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEQ(FieldDetail, v))
+}
+
+// DetailNEQ applies the NEQ predicate on the "detail" field.
+func DetailNEQ(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNEQ(FieldDetail, v))
+}
+
+// DetailIn applies the In predicate on the "detail" field.
+func DetailIn(vs ...string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldIn(FieldDetail, vs...))
+}
+
+// DetailNotIn applies the NotIn predicate on the "detail" field.
+func DetailNotIn(vs ...string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldNotIn(FieldDetail, vs...))
+}
+
+// DetailGT applies the GT predicate on the "detail" field.
+func DetailGT(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldGT(FieldDetail, v))
+}
+
+// DetailGTE applies the GTE predicate on the "detail" field.
+func DetailGTE(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldGTE(FieldDetail, v))
+}
+
+// DetailLT applies the LT predicate on the "detail" field.
+func DetailLT(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldLT(FieldDetail, v))
+}
+
+// DetailLTE applies the LTE predicate on the "detail" field.
+func DetailLTE(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldLTE(FieldDetail, v))
+}
+
+// DetailContains applies the Contains predicate on the "detail" field.
+func DetailContains(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldContains(FieldDetail, v))
+}
+
+// DetailHasPrefix applies the HasPrefix predicate on the "detail" field.
+func DetailHasPrefix(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldHasPrefix(FieldDetail, v))
+}
+
+// DetailHasSuffix applies the HasSuffix predicate on the "detail" field.
+func DetailHasSuffix(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldHasSuffix(FieldDetail, v))
+}
+
+// DetailEqualFold applies the EqualFold predicate on the "detail" field.
+func DetailEqualFold(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldEqualFold(FieldDetail, v))
+}
+
+// DetailContainsFold applies the ContainsFold predicate on the "detail" field.
+func DetailContainsFold(v string) predicate.TVPackGrab {
+	return predicate.TVPackGrab(sql.FieldContainsFold(FieldDetail, v))
 }
 
 // HasTitleSlot applies the HasEdge predicate on the "title_slot" edge.

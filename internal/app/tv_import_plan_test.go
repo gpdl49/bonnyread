@@ -123,7 +123,7 @@ type tvImportFixture struct {
 
 const tvImportContent = "synthetic episode payload"
 
-func newTVImportFixture(t *testing.T, database store.DatabaseConfig) tvImportFixture {
+func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisodes ...store.TVCatalogEpisode) tvImportFixture {
 	t.Helper()
 	var library string
 	h := openIdentityApp(t, func(config *Config) {
@@ -138,9 +138,9 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig) tvImportFix
 	aired := "2021-01-10"
 	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
 		TVDBID: 101, Title: "Harbor Signal", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
-		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{
+		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: append([]store.TVCatalogEpisode{
 			{TVDBID: 302, Title: "Low: Tide?", Number: 2, AirDate: &aired},
-		}}},
+		}, extraEpisodes...)}},
 	})
 	if err != nil {
 		t.Fatal(err)

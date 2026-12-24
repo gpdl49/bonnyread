@@ -393,6 +393,10 @@ func (app *App) fetchManagedPayload(ctx context.Context, download *ent.Download,
 	if err != nil {
 		return nil, err
 	}
+	return app.fetchIndexerPayload(ctx, row, download.NzbURL, torrent)
+}
+
+func (app *App) fetchIndexerPayload(ctx context.Context, row *ent.Indexer, rawURL string, torrent bool) ([]byte, error) {
 	if (torrent && row.Driver != indexer.DriverTorznab) || (!torrent && row.Driver != indexer.DriverNewznab) {
 		return nil, errTorrentClientUnavailable
 	}
@@ -409,9 +413,9 @@ func (app *App) fetchManagedPayload(ctx context.Context, download *ent.Download,
 	fetchErr := app.indexerRequest(ctx, row, "grab", func() error {
 		var err error
 		if torrent {
-			data, err = client.FetchTorrent(ctx, download.NzbURL)
+			data, err = client.FetchTorrent(ctx, rawURL)
 		} else {
-			data, err = client.FetchNZB(ctx, download.NzbURL)
+			data, err = client.FetchNZB(ctx, rawURL)
 		}
 		return err
 	})

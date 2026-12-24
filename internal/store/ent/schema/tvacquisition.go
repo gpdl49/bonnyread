@@ -7,6 +7,8 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // TV acquisition is keyed by ItemSlot, never by season and episode numbers.
@@ -114,8 +116,8 @@ func (TVDownload) Annotations() []entschema.Annotation {
 	})}
 }
 
-// TVPackGrab is a prepared release. Only the future pack worker may consume
-// it. Keeping it separate prevents single-episode workers from resuming it.
+// TVPackGrab holds a reservation and its submission state. The pack worker
+// preserves its footprint through every state transition.
 type TVPackGrab struct{ ent.Schema }
 
 func (TVPackGrab) Fields() []ent.Field {
@@ -135,6 +137,13 @@ func (TVPackGrab) Fields() []ent.Field {
 		field.Int64("release_size_bytes").NonNegative().Immutable(),
 		field.String("nzb_url").NotEmpty().Immutable().Sensitive(),
 		field.Bool("full_season").Immutable(),
+		field.JSON("offer_snapshot", &model.TVPackOffer{}).Optional().Immutable().Sensitive(),
+		field.Enum("phase").Values("prepared", "submitting", "submission_unknown", "downloading", "duplicate_held", "payload_blocked", "payload_ready", "failed").Default("prepared"),
+		field.Bool("add_intent").Default(false),
+		field.Int64("version").Positive().Default(1),
+		field.String("client_id").Default(""),
+		field.String("held_client_id").Default(""),
+		field.String("detail").Default(""),
 	}
 }
 

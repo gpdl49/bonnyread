@@ -156,7 +156,7 @@ func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationR
 			return errTVPackUnavailable
 		}
 		release := source.Releases[idx]
-		if err := app.revalidateTVPackOffer(ctx, tx, placement, season, source.Edges.Indexer, release); err != nil {
+		if err := app.revalidateTVPackOffer(ctx, tx, placement, season, source.Edges.Indexer, release, ""); err != nil {
 			return err
 		}
 		reservation, err = tx.ClaimTVPackGrab(ctx, jobID, job.CreatedAt, requester, release)
@@ -190,7 +190,11 @@ func authorizeTVPackGrab(ctx context.Context, catalog *ent.Client, placementID i
 	if err := authorizeTarget(ctx, tvGrabPermission, target); err != nil {
 		return ctx, err
 	}
-	user, err := catalog.User.Get(ctx, requestPrincipal(ctx).UserID)
+	return currentTVPackPrincipal(ctx, catalog, requestPrincipal(ctx).UserID, target)
+}
+
+func currentTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester string, target httpapi.Target) (context.Context, error) {
+	user, err := catalog.User.Get(ctx, requester)
 	if ent.IsNotFound(err) || err == nil && user.Disabled {
 		return ctx, errTVPackUnavailable
 	}
@@ -206,15 +210,16 @@ func authorizeTVPackGrab(ctx context.Context, catalog *ent.Client, placementID i
 	return ctx, authorizeTarget(ctx, tvGrabPermission, target)
 }
 
-func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placement, season int64, row *ent.Indexer, release model.Release) error {
-	if row == nil || row.Driver != indexer.DriverNewznab || !row.EnableInteractiveSearch || release.Protocol != model.ProtocolUsenet {
+func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placement, season int64, row *ent.Indexer, release model.Release, ownGrabID string) error {
+	if row == nil || row.Driver != indexer.DriverNewznab || !row.EnableInteractiveSearch || release.Protocol != model.ProtocolUsenet || release.TVPack == nil ||
+		managedResultIndexer(release.ID) != row.ID {
 		return errTVPackStale
 	}
 	link, err := safeTVNZBURL(row, release.NZBURL)
 	if err != nil || link != release.NZBURL {
 		return errTVPackStale
 	}
-	snapshot, err := readTVSeasonEvaluation(ctx, tx.Catalog, placement, season, app.clock())
+	snapshot, err := readTVSeasonEvaluation(ctx, tx.Catalog, placement, season, app.clock(), ownGrabID)
 	if err != nil {
 		var refusal *httpapi.Problem
 		if errors.As(err, &refusal) && refusal.Status != 403 {
@@ -236,6 +241,12 @@ func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placeme
 		return errTVPackStale
 	}
 	snapshot.target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
+	if ownGrabID != "" {
+		snapshot.target.MinimumFreeBytes, err = minimumFreeBytes(ctx, tx.Catalog)
+		if err != nil {
+			return err
+		}
+	}
 	decision := snapshot.evaluate(ctx, row, acquisition.Release{
 		Key: strings.TrimPrefix(release.ID, "managed:"+row.ID+":"), Title: release.Title, Size: release.SizeBytes,
 		Protocol: release.Protocol, Download: link, Priority: row.Priority, PublishedAt: release.TVPack.PublishedAt,

@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // TVPackGrab is the model entity for the TVPackGrab schema.
@@ -48,6 +50,20 @@ type TVPackGrab struct {
 	NzbURL string `json:"-"`
 	// FullSeason holds the value of the "full_season" field.
 	FullSeason bool `json:"full_season,omitempty"`
+	// OfferSnapshot holds the value of the "offer_snapshot" field.
+	OfferSnapshot *model.TVPackOffer `json:"-"`
+	// Phase holds the value of the "phase" field.
+	Phase tvpackgrab.Phase `json:"phase,omitempty"`
+	// AddIntent holds the value of the "add_intent" field.
+	AddIntent bool `json:"add_intent,omitempty"`
+	// Version holds the value of the "version" field.
+	Version int64 `json:"version,omitempty"`
+	// ClientID holds the value of the "client_id" field.
+	ClientID string `json:"client_id,omitempty"`
+	// HeldClientID holds the value of the "held_client_id" field.
+	HeldClientID string `json:"held_client_id,omitempty"`
+	// Detail holds the value of the "detail" field.
+	Detail string `json:"detail,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the TVPackGrabQuery when eager-loading is set.
 	Edges        TVPackGrabEdges `json:"edges"`
@@ -116,11 +132,13 @@ func (*TVPackGrab) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case tvpackgrab.FieldFullSeason:
+		case tvpackgrab.FieldOfferSnapshot:
+			values[i] = new([]byte)
+		case tvpackgrab.FieldFullSeason, tvpackgrab.FieldAddIntent:
 			values[i] = new(sql.NullBool)
-		case tvpackgrab.FieldSearchJobID, tvpackgrab.FieldTitleSlotID, tvpackgrab.FieldSeasonID, tvpackgrab.FieldReleaseSizeBytes:
+		case tvpackgrab.FieldSearchJobID, tvpackgrab.FieldTitleSlotID, tvpackgrab.FieldSeasonID, tvpackgrab.FieldReleaseSizeBytes, tvpackgrab.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case tvpackgrab.FieldID, tvpackgrab.FieldRequesterID, tvpackgrab.FieldRootFolderID, tvpackgrab.FieldPlacementPath, tvpackgrab.FieldReleaseID, tvpackgrab.FieldIndexerID, tvpackgrab.FieldReleaseTitle, tvpackgrab.FieldNzbURL:
+		case tvpackgrab.FieldID, tvpackgrab.FieldRequesterID, tvpackgrab.FieldRootFolderID, tvpackgrab.FieldPlacementPath, tvpackgrab.FieldReleaseID, tvpackgrab.FieldIndexerID, tvpackgrab.FieldReleaseTitle, tvpackgrab.FieldNzbURL, tvpackgrab.FieldPhase, tvpackgrab.FieldClientID, tvpackgrab.FieldHeldClientID, tvpackgrab.FieldDetail:
 			values[i] = new(sql.NullString)
 		case tvpackgrab.FieldCreatedAt, tvpackgrab.FieldSearchCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -229,6 +247,50 @@ func (_m *TVPackGrab) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.FullSeason = value.Bool
 			}
+		case tvpackgrab.FieldOfferSnapshot:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field offer_snapshot", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.OfferSnapshot); err != nil {
+					return fmt.Errorf("unmarshal field offer_snapshot: %w", err)
+				}
+			}
+		case tvpackgrab.FieldPhase:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field phase", values[i])
+			} else if value.Valid {
+				_m.Phase = tvpackgrab.Phase(value.String)
+			}
+		case tvpackgrab.FieldAddIntent:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field add_intent", values[i])
+			} else if value.Valid {
+				_m.AddIntent = value.Bool
+			}
+		case tvpackgrab.FieldVersion:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field version", values[i])
+			} else if value.Valid {
+				_m.Version = value.Int64
+			}
+		case tvpackgrab.FieldClientID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field client_id", values[i])
+			} else if value.Valid {
+				_m.ClientID = value.String
+			}
+		case tvpackgrab.FieldHeldClientID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field held_client_id", values[i])
+			} else if value.Valid {
+				_m.HeldClientID = value.String
+			}
+		case tvpackgrab.FieldDetail:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field detail", values[i])
+			} else if value.Valid {
+				_m.Detail = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -325,6 +387,26 @@ func (_m *TVPackGrab) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("full_season=")
 	builder.WriteString(fmt.Sprintf("%v", _m.FullSeason))
+	builder.WriteString(", ")
+	builder.WriteString("offer_snapshot=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("phase=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Phase))
+	builder.WriteString(", ")
+	builder.WriteString("add_intent=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AddIntent))
+	builder.WriteString(", ")
+	builder.WriteString("version=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Version))
+	builder.WriteString(", ")
+	builder.WriteString("client_id=")
+	builder.WriteString(_m.ClientID)
+	builder.WriteString(", ")
+	builder.WriteString("held_client_id=")
+	builder.WriteString(_m.HeldClientID)
+	builder.WriteString(", ")
+	builder.WriteString("detail=")
+	builder.WriteString(_m.Detail)
 	builder.WriteByte(')')
 	return builder.String()
 }

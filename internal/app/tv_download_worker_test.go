@@ -29,14 +29,16 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
-const tvAbsent, tvQueued, tvFinished, tvHeld = "absent", "queued", "finished", "held"
+const tvAbsent, tvQueued, tvFinished, tvHeld, tvAmbiguous = "absent", "queued", "finished", "held", "ambiguous"
 
 // tvWorkerFixture has a synthetic NZBFast and a synthetic Newznab indexer.
 type tvWorkerFixture struct {
 	tvImportFixture
-	indexerID string
-	row       *ent.TVDownload
-	workCtx   context.Context // River's context for a running worker
+	indexerID  string
+	row        *ent.TVDownload
+	pack       *ent.TVPackGrab
+	indexerURL string
+	workCtx    context.Context // River's context for a running worker
 
 	mu        sync.Mutex
 	requests  []string // every request that reached either service
@@ -49,13 +51,26 @@ type tvWorkerFixture struct {
 
 func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFixture {
 	t.Helper()
-	f := &tvWorkerFixture{tvImportFixture: newTVImportFixture(t, database), category: nzbfast.TVCategory,
+	f := newTVWorkerServices(newTVImportFixture(t, database))
+	var err error
+	f.must(f.app.store.Transact(f.Context(), func(tx *store.Tx) error {
+		f.row, _, err = tx.ClaimTVGrab(f.Context(), f.slot.ID, model.Release{Protocol: model.ProtocolUsenet,
+			ID: managedResultID(f.indexerID, strings.Repeat("a", 64)), Title: tvImportRelease, NZBURL: f.indexerURL + "/api?t=get&id=fixture"})
+		return err
+	}))
+	return f
+}
+
+func newTVWorkerServices(fixture tvImportFixture, extraQueues ...string) *tvWorkerFixture {
+	t := fixture.T
+	t.Helper()
+	f := &tvWorkerFixture{tvImportFixture: fixture, category: nzbfast.TVCategory,
 		state: tvAbsent, nzbStatus: http.StatusOK}
 	client := httptest.NewServer(http.HandlerFunc(f.serveNZBFast))
 	t.Cleanup(client.Close)
 	indexer := httptest.NewServer(http.HandlerFunc(f.serveIndexer))
 	t.Cleanup(indexer.Close)
-	f.holdQueue()
+	f.holdQueue(extraQueues...)
 	downloader, err := nzbfast.New(client.URL, "fixture-key")
 	f.must(err)
 	f.app.downloader = downloader
@@ -64,11 +79,7 @@ func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFi
 		Limits: &gen.IndexerLimits{QueryWindow: "day", GrabWindow: "day", GrabLimit: 1}})
 	f.must(err)
 	f.indexerID = configured.Id.String()
-	f.must(f.app.store.Transact(t.Context(), func(tx *store.Tx) error {
-		f.row, _, err = tx.ClaimTVGrab(t.Context(), f.slot.ID, model.Release{Protocol: model.ProtocolUsenet,
-			ID: managedResultID(f.indexerID, strings.Repeat("a", 64)), Title: tvImportRelease, NZBURL: indexer.URL + "/api?t=get&id=fixture"})
-		return err
-	}))
+	f.indexerURL = indexer.URL
 	return f
 }
 
@@ -92,17 +103,18 @@ func (gate *tvGateWorker) Work(ctx context.Context, _ *river.Job[tvGateArgs]) er
 	return nil
 }
 
-func (f *tvWorkerFixture) holdQueue() {
+func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	f.Helper()
 	gate := &tvGateWorker{running: make(chan context.Context, 1), release: make(chan struct{})}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, gate)
 	river.AddWorker(workers, &worker{app: f.app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: f.app})
+	river.AddWorker(workers, &tvPackWorker{app: f.app})
 	f.app.addIndexerWorkers(workers)
 	f.app.notifications.RegisterWorkers(workers)
 	// Route jobs stay queued, so tests can inspect them without invoking a sink.
-	f.must(f.app.store.ConfigureQueue(workers))
+	f.must(f.app.store.ConfigureQueue(workers, extraQueues...))
 	_, err := f.app.store.Queue.Insert(f.Context(), tvGateArgs{}, nil)
 	f.must(err)
 	f.must(f.app.store.Queue.Start(context.Background()))
@@ -147,11 +159,15 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "get_config":
 		fmt.Fprint(w, tvNZBFastConfig(f.app.downloadDir, f.category))
 	case "addfile":
-		if query.Get("cat") != nzbfast.TVCategory || query.Get("nzbname") != f.row.ID {
+		if query.Get("cat") != nzbfast.TVCategory || query.Get("nzbname") != f.marker() {
 			f.Errorf("add used category %q and marker %q", query.Get("cat"), query.Get("nzbname"))
 		}
 		// The intent must be committed before the client sees the add.
-		if row, err := f.app.store.Catalog.TVDownload.Get(context.Background(), f.row.ID); err != nil || !row.AddIntent {
+		if f.pack != nil {
+			if row, err := f.app.store.Catalog.TVPackGrab.Get(context.Background(), f.pack.ID); err != nil || !row.AddIntent {
+				f.Errorf("pack add arrived without a committed intent: %v", err)
+			}
+		} else if row, err := f.app.store.Catalog.TVDownload.Get(context.Background(), f.row.ID); err != nil || !row.AddIntent {
 			f.Errorf("add arrived without a committed intent: %v", err)
 		}
 		if f.state == tvAbsent {
@@ -168,18 +184,22 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "queue":
 		switch f.state {
 		case tvQueued:
-			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"}],"noofslots":1,"noofslots_total":1}}`, f.row.ID)
+			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"}],"noofslots":1,"noofslots_total":1}}`, f.marker())
+		case tvAmbiguous:
+			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"},{"nzo_id":"NZB-other","filename":%q,"status":"Downloading"}],"noofslots":2,"noofslots_total":2}}`, f.marker(), f.marker())
 		case tvHeld:
-			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-held","filename":%q,"status":"Paused","held_for":"NZB-other"}],"noofslots":1,"noofslots_total":1}}`, f.row.ID)
+			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-held","filename":%q,"status":"Paused","held_for":"NZB-other"}],"noofslots":1,"noofslots_total":1}}`, f.marker())
 		default:
 			fmt.Fprint(w, `{"queue":{"slots":[],"noofslots":0,"noofslots_total":0}}`)
 		}
+	case "status":
+		fmt.Fprint(w, `{"status":{"diskspace1":100}}`)
 	case "history":
 		if f.state != tvFinished {
 			fmt.Fprint(w, `{"history":{"slots":[],"noofslots":0}}`)
 			return
 		}
-		fmt.Fprint(w, tvNZBFastHistory(f.row.ID, f.storage()))
+		fmt.Fprint(w, tvNZBFastHistory(f.marker(), f.storage()))
 	default:
 		f.Errorf("unexpected NZBFast request %q", mode)
 		w.WriteHeader(http.StatusBadRequest)
@@ -207,8 +227,15 @@ func tvNZBFastHistory(marker, storage string) string {
 			"move_failed":"","move_split":"","password_required":false,"unpack_blocked_by":"","auto_retry_at":null}],"noofslots":1}}`, marker, storage)
 }
 
+func (f *tvWorkerFixture) marker() string {
+	if f.pack != nil {
+		return f.pack.ID
+	}
+	return f.row.ID
+}
+
 func (f *tvWorkerFixture) storage() string {
-	return filepath.Join(f.app.downloadDir, nzbfast.TVCategory, f.row.ID)
+	return filepath.Join(f.app.downloadDir, nzbfast.TVCategory, f.marker())
 }
 
 func (f *tvWorkerFixture) finish(name string) {

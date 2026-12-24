@@ -1,0 +1,2 @@
+-- Modify "tv_pack_grabs" table
+ALTER TABLE "tv_pack_grabs" ADD COLUMN "offer_snapshot" jsonb NULL, ADD COLUMN "phase" character varying NOT NULL DEFAULT 'prepared', ADD COLUMN "add_intent" boolean NOT NULL DEFAULT false, ADD COLUMN "version" bigint NOT NULL DEFAULT 1, ADD COLUMN "client_id" character varying NOT NULL DEFAULT '', ADD COLUMN "held_client_id" character varying NOT NULL DEFAULT '', ADD COLUMN "detail" character varying NOT NULL DEFAULT '';

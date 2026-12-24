@@ -29,18 +29,43 @@ Sanitised logical backups remove the private offer and release URL and retain
 the reservation and its footprint, consistent with frozen single-episode
 download records.
 
-## Worker and import handoff
+## Private NZBFast worker
 
-Preparation creates no download, submit job, grab event, or import work.
-Keep it internal until the pack worker can claim one durable submission
-intent, fence and recover ambiguous client responses, and revalidate the
-indexer URL, budget and placement on use. Every writer must understand
-pack claims before enabling the feature across a rolling upgrade.
+Preparation still creates only the reservation. The internal
+`enqueueTVPackSubmission` handoff schedules one active River job per
+reservation on a private queue. It checks the requester's current grab
+authority. The worker rechecks assignments, managed Newznab URL, placement,
+current pack eligibility and exact footprint before fetching and again
+before committing the add intent. The reservation's own claims are excluded
+from its evaluation. The fetch uses the indexer's current proxy, health,
+spacing and grab budget. The worker verifies the NZBFast TV category and
+checks the configured free-space reserve against available capacity.
+
+The River attempt, subject fence and reservation version guard the durable
+intent and the recorded result. The worker uses the reservation UUID as
+the NZBFast marker. An existing marker is reconciled before a fresh add.
+Once the intent is committed, retries consult queue and history only,
+including after a lost response, missing marker or process exit before
+sending the add. A permanently missing marker then leaves the submission
+unknown. A held duplicate keeps its separate client ID. Settled history
+records `payload_ready` for a later workflow. The worker retains every
+target claim throughout submission and reconciliation.
+
+Full logical restores preserve the intent, marker, client IDs and offer
+snapshot. Their River jobs can be recreated through the internal handoff.
+An older backup taken before an add intent can recover an existing client
+marker while NZBFast retains it. A sanitised restore redacts the release URL,
+private offer snapshot, client IDs and submission detail, so the
+reservation remains frozen with its footprint. A reservation prepared
+before the worker migration lacks the pinned offer snapshot and stays
+reserved without a new submission.
+
+## Import and enablement handoff
 
 Pack import needs verified coverage for the downloaded files, support for
 files shared by several episodes and a journal for all placements.
-Non-gaining episodes must be preserved. Before opening the feature, define
-cancellation and terminal release of all slot claims, publish the corresponding
-events, and test recovery, partial payloads, and full and sanitised restores.
-Prepared slots stay reserved until a future workflow explicitly releases
-them.
+Non-gaining episodes must be preserved. Before opening the feature, every
+writer in a rolling upgrade must understand pack claims. Define
+cancellation and terminal release of all slot claims, publish corresponding
+events, and test partial payloads and import recovery. Prepared slots stay
+reserved until a future workflow explicitly releases them.

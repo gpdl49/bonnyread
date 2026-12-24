@@ -1,0 +1,289 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+func newTVPackWorkerFixture(t *testing.T, database store.DatabaseConfig, extraQueues ...string) (*tvWorkerFixture, context.Context) {
+	t.Helper()
+	aired := "2021-01-01"
+	f := newTVWorkerServices(newTVImportFixture(t, database, store.TVCatalogEpisode{
+		TVDBID: 301, Title: "First episode", Number: 1, AirDate: &aired,
+	}), extraQueues...)
+	app, db := f.app, f.app.store.Catalog
+	owner := db.User.Query().OnlyX(t.Context())
+	principal, err := app.principalFor(t.Context(), owner, "", "")
+	f.must(err)
+	ctx := httpapi.WithPrincipal(t.Context(), principal)
+	episode, err := app.store.TVEpisodeByTVDBID(ctx, 301)
+	f.must(err)
+	_, err = app.setTVEpisodeMonitoring(ctx, strconv.FormatInt(f.series, 10), strconv.FormatInt(episode.ID, 10), true)
+	f.must(err)
+	db.Indexer.UpdateOneID(f.indexerID).SetEnableInteractiveSearch(true).ExecX(ctx)
+	db.QualityProfile.UpdateOneID(f.place.QualityProfileID).SetItems([]model.QualityProfileItem{
+		{Name: "WEBDL-1080p", Qualities: []string{"WEBDL-1080p"}, Allowed: true},
+		{Name: "Bluray-1080p", Qualities: []string{"Bluray-1080p"}, Allowed: true},
+	}).SetCutoff("Bluray-1080p").ExecX(ctx)
+	first := db.ItemSlot.Query().Where(itemslot.ItemIDEQ(episode.ID), itemslot.TitleSlotIDEQ(f.place.ID)).OnlyX(ctx)
+	db.Item.UpdateOneID(first.ItemID).SetRuntimeMin(42).ExecX(ctx)
+	db.Item.UpdateOneID(f.slot.ItemID).SetRuntimeMin(42).ExecX(ctx)
+	// The incumbent leaves one non-gaining slot that must stay reserved.
+	db.TitleSlot.UpdateOneID(f.place.ID).SetPackPolicyOverride(map[string]any{"policy": "any"}).ExecX(ctx)
+	file := db.CatalogFile.Create().SetTitleSlotID(f.place.ID).SetRootFolderID(f.place.RootFolderID).
+		SetPath("Harbor.Signal.S01E01.1080p.BluRay.H264-Test.mkv").SetSizeBytes(1000000).SaveX(ctx)
+	db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(first.ID).ExecX(ctx)
+	snapshot, err := readTVSeasonEvaluation(ctx, db, f.place.ID, f.info.SeasonID, app.clock(), "")
+	f.must(err)
+	offer := snapshot.offer
+	offer.FullSeason = true
+	offer.Targets = []model.TVPackTarget{{ItemSlotID: first.ID, Episode: 1}, {ItemSlotID: f.slot.ID, Episode: 2, Gain: true}}
+	f.must(app.store.Transact(ctx, func(tx *store.Tx) error {
+		f.pack, err = tx.ClaimTVPackGrab(ctx, 42, time.Now(), owner.ID, model.Release{
+			ID: managedResultID(f.indexerID, strings.Repeat("a", 64)), Title: "Harbor.Signal.S01.1080p.WEB-DL.H264-Test",
+			SizeBytes: 1000000, Protocol: model.ProtocolUsenet, NZBURL: f.indexerURL + "/api?t=get&id=fixture", TVPack: &offer,
+		})
+		return err
+	}))
+	return f, ctx
+}
+
+func (f *tvWorkerFixture) startPack(jobID int64) *river.Job[tvPackArgs] {
+	f.Helper()
+	ctx, s := f.Context(), f.app.store
+	_, err := s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(),
+		"UPDATE river_job SET state = 'running', attempt = attempt + 1, attempted_at = CURRENT_TIMESTAMP WHERE id = ?"), jobID)
+	f.must(err)
+	row, err := s.Queue.JobGet(ctx, jobID)
+	f.must(err)
+	return &river.Job[tvPackArgs]{JobRow: row, Args: tvPackArgs{GrabID: f.pack.ID}}
+}
+
+func (f *tvWorkerFixture) queuePack(ctx context.Context) int64 {
+	f.Helper()
+	f.must(f.app.enqueueTVPackSubmission(ctx, f.pack.ID))
+	f.must(f.app.enqueueTVPackSubmission(ctx, f.pack.ID))
+	jobs, err := f.app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackArgs{}).Kind()))
+	f.must(err)
+	if len(jobs.Jobs) != 1 || jobs.Jobs[0].Queue != tvPackQueue {
+		f.Fatalf("expected one private pack job, got %d", len(jobs.Jobs))
+	}
+	return jobs.Jobs[0].ID
+}
+
+func (f *tvWorkerFixture) wantPack(phase tvpackgrab.Phase, detail string, intent bool) *ent.TVPackGrab {
+	f.Helper()
+	ctx, db := f.Context(), f.app.store.Catalog
+	row, err := readTVPackReservation(ctx, db, f.pack.ID)
+	f.must(err)
+	if row.Phase != phase || row.Detail != detail || row.AddIntent != intent {
+		f.Fatalf("pack is %s/%s/intent=%t, want %s/%s/intent=%t", row.Phase, row.Detail, row.AddIntent, phase, detail, intent)
+	}
+	if len(row.Edges.Targets) != 2 || row.Edges.Targets[0].Gain || !row.Edges.Targets[1].Gain {
+		f.Fatal("worker changed the pack footprint")
+	}
+	f.wantLibraryUntouched()
+	if db.CatalogFile.Query().CountX(ctx) != 1 || db.TVDownload.Query().ExistX(ctx) {
+		f.Fatal("worker created files or episode downloads")
+	}
+	return row
+}
+
+func TestTVPackWorkerRecovery(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, ctx := newTVPackWorkerFixture(t, database)
+		jobID := f.queuePack(ctx)
+		_, err := f.app.getJob(ctx, httpapi.Call{JobID: strconv.FormatInt(jobID, 10)})
+		var problem *httpapi.Problem
+		if !errors.As(err, &problem) || problem.Status != 404 {
+			t.Fatalf("private job was visible: %v", err)
+		}
+		worker := &tvPackWorker{app: f.app}
+		f.loseReply = true
+		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
+		f.wantPack(tvpackgrab.PhaseSubmissionUnknown, "add_response_unknown", true)
+
+		// Missing or ambiguous observations must keep the spent intent.
+		f.state = tvAbsent
+		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
+		f.wantPack(tvpackgrab.PhaseSubmissionUnknown, "marker_absent", true)
+		f.state = tvAmbiguous
+		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
+		f.wantPack(tvpackgrab.PhaseSubmissionUnknown, "ambiguous_marker", true)
+		f.state = tvQueued
+		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
+		if row := f.wantPack(tvpackgrab.PhaseDownloading, "queue_observed", true); row.ClientID != "NZB-tv" {
+			t.Fatalf("reconciled client ID = %q", row.ClientID)
+		}
+		f.finish("")
+		f.must(worker.Work(f.workCtx, f.startPack(jobID)))
+		f.wantPack(tvpackgrab.PhasePayloadReady, "history_settled", true)
+		job, err := f.app.store.Queue.JobGet(ctx, jobID)
+		f.must(err)
+		if job.State != rivertype.JobStateCompleted || f.count("addfile") != 1 || f.count("nzb") != 1 {
+			t.Fatalf("job state %s, requests %v", job.State, f.requests)
+		}
+		f.queuePack(ctx) // terminal handoff is idempotent
+		err = f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			_, _, err := tx.ClaimTVGrab(ctx, f.pack.Edges.Targets[0].ItemSlotID, model.Release{
+				ID: managedResultID(f.indexerID, strings.Repeat("b", 64)), Protocol: model.ProtocolUsenet, NZBURL: f.pack.NzbURL,
+				Title: "Harbor.Signal.S01E01.1080p.WEB-DL.H264-Test",
+			})
+			return err
+		})
+		if !errors.Is(err, store.ErrTVSlotBusy) {
+			t.Fatalf("non-gaining episode lost its claim: %v", err)
+		}
+	})
+}
+
+func requirePackSnooze(t *testing.T, err error) *river.JobSnoozeError {
+	t.Helper()
+	var snooze *river.JobSnoozeError
+	if !errors.As(err, &snooze) {
+		t.Fatalf("expected pack retry, got %v", err)
+	}
+	return snooze
+}
+
+func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
+	for _, name := range []string{"indexer_origin", "budget", "placement_during_fetch", "footprint_during_fetch", "fence_during_fetch"} {
+		t.Run(name, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				f, ctx := newTVPackWorkerFixture(t, database)
+				s := f.app.store
+				id := f.queuePack(ctx)
+				phase, detail := tvpackgrab.PhaseFailed, "submission_revalidation_refused"
+				var wantErr error
+				fetches := 0
+				switch name {
+				case "indexer_origin":
+					s.Catalog.Indexer.UpdateOneID(f.indexerID).SetBaseURL("http://127.0.0.1:1").ExecX(ctx)
+				case "budget":
+					source, err := readIndexer(ctx, s.Catalog, f.indexerID)
+					f.must(err)
+					_, err = f.app.reserveIndexerRequest(ctx, source, "grab", time.Now())
+					f.must(err)
+					phase, detail = tvpackgrab.PhaseSubmitting, "indexer_budget_denied"
+				case "placement_during_fetch":
+					fetches = 1
+					f.onFetch = func() {
+						if err := s.Catalog.TitleSlot.UpdateOneID(f.place.ID).SetPath("moved").Exec(ctx); err != nil {
+							t.Error(err)
+						}
+					}
+				case "footprint_during_fetch":
+					fetches = 1
+					f.onFetch = func() {
+						if err := s.Catalog.ItemSlot.UpdateOneID(f.slot.ID).SetMonitored(false).Exec(ctx); err != nil {
+							t.Error(err)
+						}
+					}
+				case "fence_during_fetch":
+					fetches = 1
+					wantErr = store.ErrStaleClaim
+					phase, detail = tvpackgrab.PhasePrepared, ""
+					f.onFetch = func() {
+						_, err := s.Claim(ctx, "tv_pack:"+f.pack.ID, f.startPack(id).JobRow)
+						if err != nil {
+							t.Error(err)
+						}
+					}
+				}
+				err := (&tvPackWorker{app: f.app}).Work(f.workCtx, f.startPack(id))
+				switch {
+				case wantErr != nil:
+					if !errors.Is(err, wantErr) {
+						t.Fatalf("stale worker got %v, want %v", err, wantErr)
+					}
+				case name == "budget":
+					if requirePackSnooze(t, err).Duration <= observationDelay {
+						t.Fatal("budget delay ignored the retry time")
+					}
+				default:
+					f.must(err)
+				}
+				f.wantPack(phase, detail, false)
+				if f.count("nzb") != fetches || f.count("addfile") != 0 {
+					t.Fatalf("unexpected requests: %v", f.requests)
+				}
+			})
+		})
+	}
+}
+
+func TestTVPackWorkerPriorMarkerAndSpentIntent(t *testing.T) {
+	for _, name := range []string{"held_marker", "crash_before_send"} {
+		t.Run(name, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				f, ctx := newTVPackWorkerFixture(t, database)
+				id := f.queuePack(ctx)
+				phase, detail := tvpackgrab.PhaseDuplicateHeld, "external_or_unresolved_original"
+				if name == "held_marker" {
+					f.state = tvHeld
+				} else {
+					// Simulate a process dying after the durable transition and
+					// before sending its one allowed add.
+					f.app.store.Catalog.TVPackGrab.UpdateOneID(f.pack.ID).SetAddIntent(true).
+						SetPhase(tvpackgrab.PhaseSubmissionUnknown).AddVersion(1).ExecX(ctx)
+					phase, detail = tvpackgrab.PhaseSubmissionUnknown, "marker_absent"
+				}
+				requirePackSnooze(t, (&tvPackWorker{app: f.app}).Work(f.workCtx, f.startPack(id)))
+				row := f.wantPack(phase, detail, true)
+				if name == "held_marker" && (row.HeldClientID != "NZB-held" || row.ClientID != "") {
+					t.Fatal("reconciliation treated the unresolved duplicate as the original")
+				}
+				if f.count("nzb") != 0 || f.count("addfile") != 0 {
+					t.Fatalf("existing or spent submission attempted a new fetch or add: %v", f.requests)
+				}
+			})
+		})
+	}
+}
+
+func TestTVPackWorkerRiverScheduling(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, ctx := newTVPackWorkerFixture(t, database, tvPackQueue)
+		id := f.queuePack(ctx)
+		wait := func(state rivertype.JobState) {
+			t.Helper()
+			deadline, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			ticker := time.NewTicker(50 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				job, err := f.app.store.Queue.JobGet(deadline, id)
+				if err == nil && job.State == state {
+					return
+				}
+				select {
+				case <-deadline.Done():
+					t.Fatalf("River did not reach %s: %v", state, deadline.Err())
+				case <-ticker.C:
+				}
+			}
+		}
+		wait(rivertype.JobStateScheduled)
+		f.wantPack(tvpackgrab.PhaseDownloading, "add_acknowledged", true)
+		f.finish("")
+		wait(rivertype.JobStateCompleted)
+		f.wantPack(tvpackgrab.PhasePayloadReady, "history_settled", true)
+		if f.count("addfile") != 1 || f.count("nzb") != 1 {
+			t.Fatalf("River retried the add: %v", f.requests)
+		}
+	})
+}

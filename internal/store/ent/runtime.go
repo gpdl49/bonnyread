@@ -1955,6 +1955,28 @@ func init() {
 	tvpackgrabDescNzbURL := tvpackgrabFields[13].Descriptor()
 	// tvpackgrab.NzbURLValidator is a validator for the "nzb_url" field. It is called by the builders before save.
 	tvpackgrab.NzbURLValidator = tvpackgrabDescNzbURL.Validators[0].(func(string) error)
+	// tvpackgrabDescAddIntent is the schema descriptor for add_intent field.
+	tvpackgrabDescAddIntent := tvpackgrabFields[17].Descriptor()
+	// tvpackgrab.DefaultAddIntent holds the default value on creation for the add_intent field.
+	tvpackgrab.DefaultAddIntent = tvpackgrabDescAddIntent.Default.(bool)
+	// tvpackgrabDescVersion is the schema descriptor for version field.
+	tvpackgrabDescVersion := tvpackgrabFields[18].Descriptor()
+	// tvpackgrab.DefaultVersion holds the default value on creation for the version field.
+	tvpackgrab.DefaultVersion = tvpackgrabDescVersion.Default.(int64)
+	// tvpackgrab.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	tvpackgrab.VersionValidator = tvpackgrabDescVersion.Validators[0].(func(int64) error)
+	// tvpackgrabDescClientID is the schema descriptor for client_id field.
+	tvpackgrabDescClientID := tvpackgrabFields[19].Descriptor()
+	// tvpackgrab.DefaultClientID holds the default value on creation for the client_id field.
+	tvpackgrab.DefaultClientID = tvpackgrabDescClientID.Default.(string)
+	// tvpackgrabDescHeldClientID is the schema descriptor for held_client_id field.
+	tvpackgrabDescHeldClientID := tvpackgrabFields[20].Descriptor()
+	// tvpackgrab.DefaultHeldClientID holds the default value on creation for the held_client_id field.
+	tvpackgrab.DefaultHeldClientID = tvpackgrabDescHeldClientID.Default.(string)
+	// tvpackgrabDescDetail is the schema descriptor for detail field.
+	tvpackgrabDescDetail := tvpackgrabFields[21].Descriptor()
+	// tvpackgrab.DefaultDetail holds the default value on creation for the detail field.
+	tvpackgrab.DefaultDetail = tvpackgrabDescDetail.Default.(string)
 	// tvpackgrabDescID is the schema descriptor for id field.
 	tvpackgrabDescID := tvpackgrabFields[0].Descriptor()
 	// tvpackgrab.IDValidator is a validator for the "id" field. It is called by the builders before save.

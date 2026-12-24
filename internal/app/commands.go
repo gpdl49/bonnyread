@@ -620,7 +620,7 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		return httpapi.Reply{}, problem(404, "not_found", "Job not found")
 	}
 	job, err := app.store.Queue.JobGet(ctx, id)
-	if errors.Is(err, rivertype.ErrNotFound) {
+	if errors.Is(err, rivertype.ErrNotFound) || err == nil && job.Kind == (tvPackArgs{}).Kind() {
 		return httpapi.Reply{}, problem(404, "not_found", "Job not found")
 	}
 	if err != nil {

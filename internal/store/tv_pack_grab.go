@@ -60,7 +60,7 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	row, err := tx.Catalog.TVPackGrab.Create().SetID(id.String()).SetSearchJobID(searchJobID).SetSearchCreatedAt(searchCreatedAt).SetRequesterID(requester).
 		SetTitleSlotID(offer.TitleSlotID).SetSeasonID(offer.SeasonID).SetRootFolderID(offer.RootID).SetPlacementPath(offer.Path).
 		SetReleaseID(release.ID).SetIndexerID(indexerID).SetReleaseTitle(release.Title).SetReleaseSizeBytes(max(release.SizeBytes, 0)).
-		SetNzbURL(release.NZBURL).SetFullSeason(offer.FullSeason).Save(ctx)
+		SetNzbURL(release.NZBURL).SetFullSeason(offer.FullSeason).SetOfferSnapshot(offer).Save(ctx)
 	if err != nil {
 		return nil, err
 	}

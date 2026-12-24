@@ -2312,6 +2312,13 @@ var (
 		{Name: "release_size_bytes", Type: field.TypeInt64},
 		{Name: "nzb_url", Type: field.TypeString},
 		{Name: "full_season", Type: field.TypeBool},
+		{Name: "offer_snapshot", Type: field.TypeJSON, Nullable: true},
+		{Name: "phase", Type: field.TypeEnum, Enums: []string{"prepared", "submitting", "submission_unknown", "downloading", "duplicate_held", "payload_blocked", "payload_ready", "failed"}, Default: "prepared"},
+		{Name: "add_intent", Type: field.TypeBool, Default: false},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "client_id", Type: field.TypeString, Default: ""},
+		{Name: "held_client_id", Type: field.TypeString, Default: ""},
+		{Name: "detail", Type: field.TypeString, Default: ""},
 		{Name: "title_slot_id", Type: field.TypeInt64},
 		{Name: "season_id", Type: field.TypeInt64},
 		{Name: "root_folder_id", Type: field.TypeString},
@@ -2324,19 +2331,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "tv_pack_grabs_title_slots_title_slot",
-				Columns:    []*schema.Column{TvPackGrabsColumns[12]},
+				Columns:    []*schema.Column{TvPackGrabsColumns[19]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "tv_pack_grabs_entities_season",
-				Columns:    []*schema.Column{TvPackGrabsColumns[13]},
+				Columns:    []*schema.Column{TvPackGrabsColumns[20]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "tv_pack_grabs_root_folders_root_folder",
-				Columns:    []*schema.Column{TvPackGrabsColumns[14]},
+				Columns:    []*schema.Column{TvPackGrabsColumns[21]},
 				RefColumns: []*schema.Column{RootFoldersColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2350,7 +2357,7 @@ var (
 			{
 				Name:    "tvpackgrab_title_slot_id_release_id",
 				Unique:  true,
-				Columns: []*schema.Column{TvPackGrabsColumns[12], TvPackGrabsColumns[6]},
+				Columns: []*schema.Column{TvPackGrabsColumns[19], TvPackGrabsColumns[6]},
 			},
 		},
 	}

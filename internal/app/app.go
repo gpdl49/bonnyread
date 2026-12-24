@@ -219,6 +219,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: app})
+	river.AddWorker(workers, &tvPackWorker{app: app})
 	app.setupNotifications(config)
 	app.notifications.RegisterWorkers(workers)
 	if err := app.setupHealth(config, workers); err != nil {
@@ -234,7 +235,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	river.AddWorker(workers, &backupWorker{app: app})
 	app.addScanWorkers(workers, config.NodeID)
 	river.AddWorker(workers, &requestFulfilWorker{app: app})
-	if err := app.store.ConfigureQueue(workers, tvQueue, tvSeasonSearchQueue, notify.Queue, notify.ScriptQueue, scanQueue); err != nil {
+	if err := app.store.ConfigureQueue(workers, tvQueue, tvSeasonSearchQueue, tvPackQueue, notify.Queue, notify.ScriptQueue, scanQueue); err != nil {
 		return err
 	}
 	app.store.OnPublish = app.notifications.OnPublish

@@ -80,7 +80,7 @@ func (app *App) createTVSeasonSearch(ctx context.Context, tx *store.Tx, args wor
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if _, err := readTVSeasonEvaluation(ctx, tx.Catalog, placement, season, app.clock()); err != nil {
+	if _, err := readTVSeasonEvaluation(ctx, tx.Catalog, placement, season, app.clock(), ""); err != nil {
 		return httpapi.Reply{}, err
 	}
 	args.Owner = app.server.OwnerName
