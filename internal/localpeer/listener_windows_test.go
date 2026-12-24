@@ -61,7 +61,7 @@ func TestWindowsPipeRejectsUnsupportedConfiguration(t *testing.T) {
 		}
 	}
 
-	for _, grant := range []string{"S-1-1-0", "S-1-5-32-544", "S-invalid"} {
+	for _, grant := range []string{"S-1-1-0", "S-1-5-19", "S-1-5-32-544", "S-invalid"} {
 		path := pipePrefix + "bonnyread-test-" + uuid.NewString()
 		listener, _, err := listenWindows(path, testPipeNamespace, []string{grant})
 		if err == nil {
@@ -81,7 +81,7 @@ func TestWindowsPipeRejectsUnsupportedConfiguration(t *testing.T) {
 }
 
 func TestWindowsPipeDACLAndExclusiveName(t *testing.T) {
-	grant := testSID(t, windows.WinLocalServiceSid)
+	grant := testGuestSID(t)
 	listener, _ := testPipe(t, grant.String(), grant.String())
 	checkSecurity := func(handle windows.Handle) {
 		t.Helper()
@@ -292,7 +292,7 @@ func TestWindowsPipeAcceptCloseAndReadDeadline(t *testing.T) {
 // A restricting SID adds a second access check to the runner's own token.
 // This exercises the kernel DACL without creating users or storing passwords.
 func TestWindowsPipeRestrictedClientAccess(t *testing.T) {
-	grant := testSID(t, windows.WinLocalServiceSid)
+	grant := testGuestSID(t)
 	token := testRestrictedToken(t, nil, grant)
 	ungranted, _ := testPipe(t)
 	granted, identify := testPipe(t, grant.String())
@@ -413,6 +413,30 @@ func TestWindowsPipeAdministratorTokenPolicy(t *testing.T) {
 			}
 		})
 	}
+}
+
+func testGuestSID(t *testing.T) *windows.SID {
+	t.Helper()
+	// USER_MODALS_INFO_2 supplies the local SAM domain SID so the built-in
+	// Guest SID can be found even if the account was renamed or localized.
+	// The tests only use its SID; the account can remain disabled.
+	type userModalsInfo2 struct {
+		domainName *uint16
+		domainSID  *windows.SID
+	}
+	var info *userModalsInfo2
+	const domainInfoLevel = 2
+	get := windows.NewLazySystemDLL("netapi32.dll").NewProc("NetUserModalsGet")
+	status, _, _ := get.Call(0, domainInfoLevel, uintptr(unsafe.Pointer(&info)))
+	if status != 0 {
+		t.Fatalf("get local SAM domain: %v", windows.Errno(status))
+	}
+	defer windows.NetApiBufferFree((*byte)(unsafe.Pointer(info)))
+	sid, err := windows.CreateWellKnownDomainSid(windows.WinAccountGuestSid, info.domainSID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sid
 }
 
 func testSID(t *testing.T, kind windows.WELL_KNOWN_SID_TYPE) *windows.SID {
