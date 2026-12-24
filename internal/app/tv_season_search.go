@@ -36,11 +36,14 @@ type tvSeasonSearchResult struct {
 // searchTVSeason previews recommendations for one catalog season in one
 // TitleSlot. It uses normal indexer quota and capability accounting. Candidates
 // and selection findings are returned in memory, without download URLs.
-func (app *App) searchTVSeason(ctx context.Context, titleSlotID, seasonID int64) (tvSeasonSearchResult, error) {
+func (app *App) searchTVSeason(ctx context.Context, titleSlotID, seasonID int64, rootID string) (tvSeasonSearchResult, error) {
 	catalog := app.store.Catalog
 	snapshot, err := loadTVSeasonEvaluation(ctx, catalog, titleSlotID, seasonID, app.clock())
 	if err != nil {
 		return tvSeasonSearchResult{}, err
+	}
+	if snapshot.rootID != rootID {
+		return tvSeasonSearchResult{}, tvSeasonSearchNotFound()
 	}
 	indexers, err := catalog.Indexer.Query().Where(indexer.DriverEQ(indexer.DriverNewznab),
 		indexer.EnableInteractiveSearchEQ(true)).WithState().Order(indexer.ByID()).All(ctx)

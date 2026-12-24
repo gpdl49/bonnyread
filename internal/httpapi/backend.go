@@ -34,6 +34,7 @@ type Call struct {
 	MetadataQuery  string
 	SeriesID       string
 	EpisodeID      string
+	SeasonID       string
 	Monitored      bool
 	SeriesType     string
 	ItemID         string

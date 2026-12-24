@@ -809,6 +809,89 @@ paths:
                 $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/series/{seriesId}/seasons/{seasonId}/searches:
+    parameters:
+      - $ref: '#/components/parameters/TVSeriesID'
+      - name: seasonId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/TVCatalogID'
+    post:
+      operationId: createTVSeasonSearch
+      tags:
+        - TV acquisition
+      summary: Queue TV season recommendations
+      description: |
+        Searches interactive Newznab indexers for a standard season in the series' configured TV acquisition placement. The season must have verified numbering and at least one monitored, aired episode. The result previews coverage and never starts a download.
+      x-permission: library:execute:search
+      x-scope:
+        kind: tv
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      responses:
+        '202':
+          description: Season recommendation job queued or already active for the requester.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+              description: Poll this URL for job status and recommendations.
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVSeasonSearchJob'
+        '409':
+          description: The placement or season is ineligible.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The idempotency key was reused for a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv/season-searches/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/TVCatalogID'
+    get:
+      operationId: getTVSeasonSearch
+      tags:
+        - TV acquisition
+      summary: Read a TV season recommendation job
+      description: |
+        Only the requesting principal with search permission on the original TV library placement can poll. Results are available for 60 minutes from enqueue and contain no download links.
+      x-permission: library:execute:search
+      x-scope:
+        kind: tv
+      responses:
+        '200':
+          description: Job status and, once complete, per-indexer outcomes and recommendations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVSeasonSearchJob'
+        '422':
+          description: The season search has expired.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/tv/searches/{searchId}/results:
     parameters:
       - name: searchId
@@ -4784,6 +4867,123 @@ components:
           type:
             - string
             - 'null'
+    TVSeasonSearchJob:
+      type: object
+      required:
+        - id
+        - state
+      properties:
+        id:
+          $ref: '#/components/schemas/TVCatalogID'
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - succeeded
+            - failed
+            - cancelled
+        result:
+          $ref: '#/components/schemas/TVSeasonRecommendations'
+    TVSeasonRecommendations:
+      type: object
+      required:
+        - indexers
+      properties:
+        indexers:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVSeasonIndexerResult'
+    TVSeasonIndexerResult:
+      type: object
+      required:
+        - indexerId
+        - outcome
+        - count
+        - candidates
+      properties:
+        indexerId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+            - ok
+            - skipped
+            - error
+            - budget_denied
+          x-enum-varnames:
+            - TVSeasonIndexerResultOutcomeOk
+            - TVSeasonIndexerResultOutcomeSkipped
+            - TVSeasonIndexerResultOutcomeError
+            - TVSeasonIndexerResultOutcomeBudgetDenied
+        count:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+        errorClass:
+          type: string
+        retryAt:
+          type: string
+          format: date-time
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVSeasonCandidate'
+    TVSeasonCandidate:
+      type: object
+      required:
+        - id
+        - title
+        - verdict
+        - episodes
+        - gain
+        - fullSeason
+        - selected
+        - fallback
+        - findings
+      properties:
+        id:
+          type: string
+          description: Opaque candidate ID for correlating findings in this preview.
+        title:
+          type: string
+        verdict:
+          type: string
+          enum:
+            - accept
+            - reject
+            - defer
+        episodes:
+          type: array
+          description: Episode numbers covered by the release.
+          items:
+            type: integer
+        gain:
+          type: array
+          description: Episode numbers the release would fill or upgrade.
+          items:
+            type: integer
+        fullSeason:
+          type: boolean
+        selected:
+          type: boolean
+          description: The coverage selector recommends this candidate.
+        fallback:
+          type: boolean
+          description: The selector retained this candidate as an alternative.
+        selectionFallback:
+          type: boolean
+          description: The selector used its bounded greedy fallback.
+        rank:
+          type: integer
+          minimum: 1
+          description: Position in the season selection ranking.
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationFinding'
     TVSearchResults:
       type: object
       required:

@@ -19,6 +19,8 @@ import (
 )
 
 var liveTVOpenAPIRoutes = map[string][]string{
+	"/api/v1/tv/series/{seriesId}/seasons/{seasonId}/searches":     {"POST"},
+	"/api/v1/tv/season-searches/{jobId}":                           {"GET"},
 	"/api/v1/metadata/tv/search":                                   {"GET"},
 	"/api/v1/tv/series":                                            {"GET", "POST"},
 	"/api/v1/tv/series/{seriesId}":                                 {"GET"},
@@ -34,9 +36,10 @@ var liveTVOpenAPIRoutes = map[string][]string{
 }
 
 var tvCatalogOpenAPIFields = map[string]string{
-	"#/components/schemas/TVSeriesDetails": "series",
-	"#/components/schemas/TVSeason":        "episodes",
-	"#/components/schemas/TVWantedEpisode": "episode",
+	"#/components/schemas/TVSeasonCandidate": "episodes",
+	"#/components/schemas/TVSeriesDetails":   "series",
+	"#/components/schemas/TVSeason":          "episodes",
+	"#/components/schemas/TVWantedEpisode":   "episode",
 }
 
 func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {

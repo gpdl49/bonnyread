@@ -31,15 +31,17 @@ import (
 )
 
 type workArgs struct {
-	Action         string                `json:"action"`
-	MovieID        int                   `json:"movieId"`
-	Target         string                `json:"target"`
-	Owner          string                `json:"owner"`
-	Requester      string                `json:"requester,omitempty"`
-	Automatic      bool                  `json:"automatic,omitempty"`
-	AfterJobID     int64                 `json:"afterJobId,omitempty"`
-	TorrentTarget  string                `json:"torrentTarget,omitempty"`
-	TVRequestScope *tvRequestSearchScope `json:"tvRequestScope,omitempty"`
+	Action            string                `json:"action"`
+	MovieID           int                   `json:"movieId"`
+	Target            string                `json:"target"`
+	Owner             string                `json:"owner"`
+	Requester         string                `json:"requester,omitempty"`
+	Automatic         bool                  `json:"automatic,omitempty"`
+	AfterJobID        int64                 `json:"afterJobId,omitempty"`
+	TorrentTarget     string                `json:"torrentTarget,omitempty"`
+	TVRequestScope    *tvRequestSearchScope `json:"tvRequestScope,omitempty"`
+	TVSeasonPlacement string                `json:"tvSeasonPlacement,omitempty"`
+	TVSeasonRoot      string                `json:"tvSeasonRoot,omitempty"`
 }
 
 func (workArgs) Kind() string { return "first_live" }
@@ -99,9 +101,11 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.listTVDownloads(ctx, call)
 	case "listSearchResults":
 		return app.searchResults(ctx, call)
+	case "getTVSeasonSearch":
+		return app.getTVSeasonSearch(ctx, call.JobID)
 	case "listTVSearchResults":
 		return app.tvSearchResults(ctx, call)
-	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "grabRelease", "grabTVRelease", "retryTVImport", "reindexLibrary":
+	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "retryTVImport", "reindexLibrary":
 		return app.mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
@@ -128,12 +132,21 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		var tvSlot *ent.ItemSlot
 		var tvSearch *ent.TVSearch
+		var seasonArgs workArgs
 		if call.Operation == "createTVEpisodeSearch" {
 			var err error
 			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
 			if err != nil {
 				return err
 			}
+		}
+		if call.Operation == "createTVSeasonSearch" {
+			var err error
+			seasonArgs, err = tvSeasonSearchArgs(ctx, tx.Catalog, call)
+			if err != nil {
+				return err
+			}
+			call = scopeTVSeasonReplay(call, seasonArgs)
 		}
 		if call.Operation == "grabTVRelease" {
 			var err error
@@ -172,6 +185,8 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			reply, err = app.createSearch(ctx, tx, call.ItemID)
 		case "createTVEpisodeSearch":
 			reply, err = app.createTVEpisodeSearch(ctx, tx, tvSlot)
+		case "createTVSeasonSearch":
+			reply, err = app.createTVSeasonSearch(ctx, tx, seasonArgs)
 		case "grabRelease":
 			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
 		case "grabTVRelease":
@@ -447,19 +462,20 @@ const (
 
 // The first-live River kind dispatches several logical job kinds by action.
 var workDedupePolicies = map[string]dedupePolicy{
-	"search":        whilePendingOrRunning,
-	tvSearchAction:  whilePendingOrRunning,
-	tvSubmitAction:  whilePending,
-	tvObserveAction: whilePending,
-	tvImportAction:  whilePendingOrRunning,
-	"submit":        whilePending,
-	"observe":       whilePending,
-	"import":        whilePendingOrRunning,
-	"reindex":       whilePendingOrRunning,
-	"seed":          whilePending,
+	"search":             whilePendingOrRunning,
+	tvSearchAction:       whilePendingOrRunning,
+	tvSeasonSearchAction: whilePendingOrRunning,
+	tvSubmitAction:       whilePending,
+	tvObserveAction:      whilePending,
+	tvImportAction:       whilePendingOrRunning,
+	"submit":             whilePending,
+	"observe":            whilePending,
+	"import":             whilePendingOrRunning,
+	"reindex":            whilePendingOrRunning,
+	"seed":               whilePending,
 }
 
-// tvQueue runs every TV action. The River kind stays first_live, so an older
+// tvQueue runs TV episode acquisition actions. The River kind stays first_live, so an older
 // node still recognizes the jobs when it rescues or lists them, but it does
 // not work this queue and so never claims an action it cannot run.
 const tvQueue = "tv"
@@ -468,6 +484,8 @@ func workQueue(action string) string {
 	switch action {
 	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction:
 		return tvQueue
+	case tvSeasonSearchAction:
+		return tvSeasonSearchQueue
 	default:
 		return river.QueueDefault
 	}
@@ -497,6 +515,10 @@ func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay 
 		`args ->> 'action' = @action AND args ->> 'movieId' = @movie AND args ->> 'target' = @target AND args ->> 'owner' = @owner`,
 		river.NamedArgs{"action": args.Action, "movie": movie, "target": args.Target, "owner": args.Owner},
 	)
+	if args.Action == tvSeasonSearchAction {
+		match = match.Where(`args ->> 'requester' = @requester AND args ->> 'tvSeasonPlacement' = @placement AND args ->> 'tvSeasonRoot' = @root`,
+			river.NamedArgs{"requester": args.Requester, "placement": args.TVSeasonPlacement, "root": args.TVSeasonRoot})
+	}
 	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match.States(states...))
 	if err != nil {
 		return nil, err
@@ -578,6 +600,8 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 		kind = "search"
 	case tvSearchAction:
 		kind = "tv_search"
+	case tvSeasonSearchAction:
+		kind = "tv_season"
 	case tvSubmitAction, tvObserveAction, tvImportAction:
 		kind = "tv_download"
 	case "reindex":
@@ -610,6 +634,10 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		switch args.Action {
 		case tvSearchAction:
 			if _, err := authorizedTVSearch(ctx, app.store.Catalog, tvSearchPermission, args.Target); err != nil {
+				return httpapi.Reply{}, err
+			}
+		case tvSeasonSearchAction:
+			if err := authorizeTVSeasonSearchJob(ctx, app.store.Catalog, args); err != nil {
 				return httpapi.Reply{}, err
 			}
 		case tvSubmitAction, tvObserveAction, tvImportAction:

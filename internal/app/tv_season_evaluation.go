@@ -25,6 +25,7 @@ import (
 )
 
 type tvSeasonEvaluation struct {
+	rootID   string
 	tvdbID   int64
 	compiled *evaluate.Compiled
 	target   evaluate.Target
@@ -54,11 +55,7 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 	if err != nil {
 		return nil, notFound(err, "TV season placement not found.")
 	}
-	groups, err := rootLibraryGroups(ctx, catalog, []string{placement.RootFolderID})
-	if err != nil {
-		return nil, err
-	}
-	if err := authorizeTarget(ctx, tvSearchPermission, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups}); err != nil {
+	if err := authorizeTVSeasonPlacement(ctx, catalog, placement); err != nil {
 		return nil, err
 	}
 	libraryTitle := placement.Edges.Title
@@ -94,7 +91,7 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 		return nil, err
 	}
 	snapshot := &tvSeasonEvaluation{
-		tvdbID: tvdbID, compiled: compiled,
+		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled,
 		target:  evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, Season: number, Pack: pack}},
 		options: evaluate.Options{Mode: evaluate.Interactive, Explain: true, Propers: evaluate.PreferAndUpgrade, Now: now},
 	}
@@ -108,6 +105,14 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 	}
 	snapshot.target.Blocklisted = blocklist.lookup
 	return snapshot, snapshot.loadEpisodes(ctx, catalog, placement, seasonID, now)
+}
+
+func authorizeTVSeasonPlacement(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot) error {
+	groups, err := rootLibraryGroups(ctx, catalog, []string{placement.RootFolderID})
+	if err != nil {
+		return err
+	}
+	return authorizeTarget(ctx, tvSearchPermission, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
 }
 
 func tvSeasonSearchConflict() error {

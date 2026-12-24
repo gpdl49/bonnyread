@@ -75,6 +75,14 @@ func (s *server) CreateTVEpisodeSearch(ctx context.Context, req gen.CreateTVEpis
 	return s.execute(ctx, Call{SeriesID: req.SeriesId, EpisodeID: req.EpisodeId, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, false)
 }
 
+func (s *server) CreateTVSeasonSearch(ctx context.Context, req gen.CreateTVSeasonSearchRequestObject) (gen.CreateTVSeasonSearchResponseObject, error) {
+	return s.execute(ctx, Call{SeriesID: req.SeriesId, SeasonID: req.SeasonId, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, true)
+}
+
+func (s *server) GetTVSeasonSearch(ctx context.Context, req gen.GetTVSeasonSearchRequestObject) (gen.GetTVSeasonSearchResponseObject, error) {
+	return s.execute(ctx, Call{JobID: req.JobId}, http.StatusOK, false, false)
+}
+
 func (s *server) ListTVSearchResults(ctx context.Context, req gen.ListTVSearchResultsRequestObject) (gen.ListTVSearchResultsResponseObject, error) {
 	return s.execute(ctx, Call{
 		SearchID: req.SearchId.String(), IndexerID: deref(req.Params.IndexerId),
@@ -188,6 +196,14 @@ func (r replyResponse) VisitListTVWantedResponse(w http.ResponseWriter) error { 
 func (r replyResponse) VisitCreateTVEpisodeSearchResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }
+func (r replyResponse) VisitCreateTVSeasonSearchResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+
+func (r replyResponse) VisitGetTVSeasonSearchResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+
 func (r replyResponse) VisitListTVSearchResultsResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }

@@ -143,7 +143,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 
 	search := func() tvSeasonSearchResult {
 		t.Helper()
-		result, err := app.searchTVSeason(ctx, placement.ID, season.ID)
+		result, err := app.searchTVSeason(ctx, placement.ID, season.ID, placement.RootFolderID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -285,11 +285,11 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 			t.Fatalf("expected a hidden or unrelated season to return 404, got %v", err)
 		}
 	}
-	requireNotFound(app.searchTVSeason(wrongScope, placement.ID, season.ID))
-	requireNotFound(app.searchTVSeason(ctx, placement.ID, series.ID))
+	requireNotFound(app.searchTVSeason(wrongScope, placement.ID, season.ID, placement.RootFolderID))
+	requireNotFound(app.searchTVSeason(ctx, placement.ID, series.ID, placement.RootFolderID))
 	db.Title.UpdateOneID(placement.TitleID).SetSeriesType(title.SeriesTypeDaily).SaveX(ctx)
 	var conflict *httpapi.Problem
-	_, err = app.searchTVSeason(ctx, placement.ID, season.ID)
+	_, err = app.searchTVSeason(ctx, placement.ID, season.ID, placement.RootFolderID)
 	if !errors.As(err, &conflict) || conflict.Status != http.StatusConflict || requests.Load() != before {
 		t.Fatalf("invalid scope or numbering must stop before indexer access: %v", err)
 	}
