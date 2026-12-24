@@ -751,6 +751,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/pack-reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List private TV pack reservation status
+         * @description Requires TV activity read access and TV library read access to the original reservation root.
+         *     Lists reservations and currently held episode claims, including non-gaining episodes.
+         *     Recovery reasons describe persisted state without consulting download clients or the filesystem.
+         */
+        get: operations["listTVPackReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tv/downloads": {
         parameters: {
             query?: never;
@@ -2985,6 +3007,40 @@ export interface components {
             heldClientId?: string;
             torrent?: components["schemas"]["DownloadTorrent"];
         };
+        TVPackReservationPage: {
+            items: components["schemas"]["TVPackReservation"][];
+            nextCursor: string | null;
+        };
+        TVPackReservation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            titleSlotId: components["schemas"]["TVCatalogID"];
+            seasonId: components["schemas"]["TVCatalogID"];
+            rootFolderId: string;
+            fullSeason: boolean;
+            /** @enum {string} */
+            phase: "prepared" | "submitting" | "submission_unknown" | "downloading" | "duplicate_held" | "payload_blocked" | "payload_ready" | "imported" | "failed";
+            /** Format: int64 */
+            version: number;
+            /** @description The current claim rows, ordered by episode. An empty array means no claims are held. */
+            heldClaims: components["schemas"]["TVPackHeldClaim"][];
+            recoveryReason?: components["schemas"]["TVPackRecoveryReason"];
+        };
+        TVPackHeldClaim: {
+            itemSlotId: components["schemas"]["TVCatalogID"];
+            episode: number;
+            gain: boolean;
+        };
+        /**
+         * @description A safe reason code inferred from persisted reservation and placement state.
+         *     Omitted when ordinary progress needs no recovery context. Pending import codes
+         *     describe journal progress and can also occur while the private worker is active.
+         *     A generic phase-specific code is used when a stored detail is unrecognized.
+         * @enum {string}
+         */
+        TVPackRecoveryReason: "awaiting_submission" | "release_url_unavailable" | "offer_snapshot_unavailable" | "placement_changed" | "add_intent_persisted" | "add_response_unknown" | "marker_absent" | "client_identity_changed" | "conflicting_history" | "ambiguous_marker" | "unexpected_client_observation" | "client_observation_unavailable" | "submission_unconfirmed" | "duplicate_acknowledged" | "external_or_unresolved_original" | "duplicate_unresolved" | "password_required" | "unpack_blocked" | "move_failed" | "incomplete_history" | "payload_requires_review" | "payload_identity_unavailable" | "awaiting_import" | "import_placement_pending" | "import_cleanup_pending" | "import_completion_pending" | "add_rejected" | "native_failed" | "submission_revalidation_refused" | "submission_failed" | "downloader_settings_unverified" | "indexer_settings_changed" | "indexer_budget_denied" | "nzb_fetch_unavailable" | "download_space_insufficient";
         TVDownloads: {
             items: components["schemas"]["TVDownload"][];
             nextCursor: string | null;
@@ -5690,6 +5746,30 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVPackReservations: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of scoped TV pack reservations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVPackReservationPage"];
                 };
             };
             default: components["responses"]["Problem"];

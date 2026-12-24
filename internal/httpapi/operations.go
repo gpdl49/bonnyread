@@ -94,6 +94,10 @@ func (s *server) GrabTVRelease(ctx context.Context, req gen.GrabTVReleaseRequest
 	return s.execute(ctx, Call{SearchID: req.SearchId.String(), ResultID: req.ResultId, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, true)
 }
 
+func (s *server) ListTVPackReservations(ctx context.Context, req gen.ListTVPackReservationsRequestObject) (gen.ListTVPackReservationsResponseObject, error) {
+	return s.execute(ctx, Call{Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit)}, http.StatusOK, false, false)
+}
+
 func (s *server) ListTVDownloads(ctx context.Context, req gen.ListTVDownloadsRequestObject) (gen.ListTVDownloadsResponseObject, error) {
 	return s.execute(ctx, Call{Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit)}, http.StatusOK, false, false)
 }
@@ -207,7 +211,11 @@ func (r replyResponse) VisitGetTVSeasonSearchResponse(w http.ResponseWriter) err
 func (r replyResponse) VisitListTVSearchResultsResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }
-func (r replyResponse) VisitGrabTVReleaseResponse(w http.ResponseWriter) error   { return r.write(w) }
+func (r replyResponse) VisitGrabTVReleaseResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r replyResponse) VisitListTVPackReservationsResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+
 func (r replyResponse) VisitListTVDownloadsResponse(w http.ResponseWriter) error { return r.write(w) }
 func (r replyResponse) VisitRetryTVImportResponse(w http.ResponseWriter) error   { return r.write(w) }
 

@@ -18,6 +18,7 @@ func TestTVAcquisitionContract(t *testing.T) {
 	const resultsPath = "/api/v1/tv/searches/" + searchID + "/results"
 	const grabPath = resultsPath + "/managed:indexer:row/grab"
 	const downloadsPath = "/api/v1/tv/downloads"
+	const packStatusPath = "/api/v1/tv/pack-reservations"
 	const retryPath = downloadsPath + "/" + downloadID + "/retry-import"
 
 	spec, err := GetSwagger()
@@ -42,6 +43,8 @@ func TestTVAcquisitionContract(t *testing.T) {
 			`{"id":"42","type":"tv_grab","state":"queued","createdAt":"2026-01-01T00:00:00Z","createdBy":"owner","target":{"type":"tv_download","id":"` + downloadID + `"},"progress":{},"startedAt":null,"finishedAt":null}`},
 		{http.MethodGet, downloadsPath + "?limit=2&cursor=next", "listTVDownloads", "activity:read", 200,
 			`{"items":[{"id":"` + downloadID + `","seriesId":"12","episodeId":"34","releaseTitle":"Signal.S01E01","phase":"downloading","detail":"client_tracking","version":2}],"nextCursor":null}`},
+		{http.MethodGet, packStatusPath + "?limit=2&cursor=next", "listTVPackReservations", "activity:read", 200,
+			`{"items":[{"id":"` + downloadID + `","createdAt":"2026-01-01T00:00:00Z","titleSlotId":"12","seasonId":"34","rootFolderId":"tv","fullSeason":true,"phase":"duplicate_held","version":2,"heldClaims":[{"itemSlotId":"56","episode":1,"gain":false}],"recoveryReason":"external_or_unresolved_original"}],"nextCursor":null}`},
 		{http.MethodPost, retryPath, "retryTVImport", "library:execute:import", 202,
 			`{"id":"43","type":"tv_import","state":"queued","createdAt":"2026-01-01T00:00:00Z","createdBy":"owner","target":{"type":"tv_download","id":"` + downloadID + `"},"progress":{},"startedAt":null,"finishedAt":null}`},
 	} {

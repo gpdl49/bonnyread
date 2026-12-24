@@ -97,6 +97,8 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.confirmLibraryAdoption(ctx, call.Adoption)
 	case "listDownloads":
 		return app.listDownloads(ctx, call)
+	case "listTVPackReservations":
+		return app.listTVPackReservations(ctx, call)
 	case "listTVDownloads":
 		return app.listTVDownloads(ctx, call)
 	case "listSearchResults":
