@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -312,9 +313,8 @@ func checkLeaseProtocol(t *testing.T, dbA, dbB *sql.DB, postgres bool) {
 	}
 }
 
-// Two supervisors on one database: only one watches a root; when it stops
-// (or its node dies), the other takes over, re-arms the watch and asks for
-// a light scan.
+// Two supervisors on one database: only one watches a root, and when it
+// releases the lease the other takes over and re-arms the watch.
 func TestSupervisorLeaseHandover(t *testing.T) {
 	dbA, dbB := leaseDB(t)
 	dir := tree(t, map[string]string{"A (2020)/A (2020).mkv": "a"})
@@ -322,67 +322,124 @@ func TestSupervisorLeaseHandover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+
+	const ttl = 3 * time.Second
+	var clock atomic.Int64
+	clock.Store(time.Unix(1000, 0).UnixMilli())
+	now := func() time.Time { return time.UnixMilli(clock.Load()) }
 	type acquired struct {
 		node  string
 		token int64
 	}
 	acquisitions := make(chan acquired, 8)
-	scheduled := make(chan string, 64)
+	scheduled := make(chan acquired, 8)
 	supervisor := func(db *sql.DB, node string) *Supervisor {
 		return &Supervisor{
-			Leases: &Leases{DB: db, Node: node, TTL: 600 * time.Millisecond}, Follow: 50 * time.Millisecond,
+			Leases: &Leases{DB: db, Node: node, TTL: ttl, Now: now}, Follow: 50 * time.Millisecond,
 			Debounce: 100 * time.Millisecond,
-			Acquired: func(_ context.Context, root WatchRoot, lease Lease) {
-				acquisitions <- acquired{node, lease.Token}
+			Acquired: func(ctx context.Context, _ WatchRoot, lease Lease) {
+				select {
+				case acquisitions <- acquired{node, lease.Token}:
+				case <-ctx.Done():
+				}
 			},
-			Schedule: func(_ context.Context, root WatchRoot, lease Lease, folders []string) {
-				scheduled <- node
+			Schedule: func(ctx context.Context, _ WatchRoot, lease Lease, _ []string) {
+				select {
+				case scheduled <- acquired{node, lease.Token}:
+				case <-ctx.Done():
+				}
 			},
 		}
 	}
+	expectAcquisition := func(want acquired) {
+		t.Helper()
+		select {
+		case got := <-acquisitions:
+			if got != want {
+				t.Fatalf("acquired %+v, want %+v", got, want)
+			}
+		case <-ctx.Done():
+			t.Fatalf("waiting for acquisition %+v: %v", want, ctx.Err())
+		}
+	}
+	expectSchedule := func(want acquired) {
+		t.Helper()
+		// Acquired runs before fsnotify registers its watches. Retry the
+		// change until the watcher reports it, within the test deadline.
+		retry := time.NewTicker(250 * time.Millisecond)
+		defer retry.Stop()
+		path := filepath.Join(rootPath, "A (2020)/A (2020).en.srt")
+		for {
+			if err := os.WriteFile(path, []byte("s"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case got := <-scheduled:
+				if got != want {
+					t.Fatalf("event handled by %+v, want %+v", got, want)
+				}
+				return
+			case other := <-acquisitions:
+				t.Fatalf("unexpected acquisition while waiting for an event: %+v", other)
+			case <-retry.C:
+			case <-ctx.Done():
+				t.Fatalf("waiting for event from %+v: %v", want, ctx.Err())
+			}
+		}
+	}
+
 	roots := []WatchRoot{{ID: "r1", Path: rootPath}}
 	a, b := supervisor(dbA, "a"), supervisor(dbB, "b")
-	a.Sync(context.Background(), roots)
-	first := <-acquisitions
-	b.Sync(context.Background(), roots)
+	first, next := acquired{"a", 1}, acquired{"b", 2}
+	a.Sync(ctx, roots)
+	defer a.Stop()
+	expectAcquisition(first)
+	b.Sync(ctx, roots)
 	defer b.Stop()
-	if first.node != "a" || first.token != 1 {
-		t.Fatalf("first holder = %+v", first)
-	}
-	// While a holds the lease past several TTLs, b never acquires it.
-	select {
-	case other := <-acquisitions:
-		t.Fatalf("second holder while held: %+v", other)
-	case <-time.After(1500 * time.Millisecond):
-	}
-	time.Sleep(100 * time.Millisecond)
-	if err := os.WriteFile(filepath.Join(rootPath, "A (2020)/A (2020).en.srt"), []byte("s"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if node := <-scheduled; node != "a" {
-		t.Fatalf("event handled by %s", node)
-	}
-	// a stops and releases; b takes over and its watcher handles events.
-	a.Stop()
-	next := <-acquisitions
-	if next.node != "b" || next.token != 2 {
-		t.Fatalf("handover = %+v", next)
-	}
-	time.Sleep(200 * time.Millisecond)
-	for len(scheduled) > 0 {
-		<-scheduled
-	}
-	if err := os.Remove(filepath.Join(rootPath, "A (2020)/A (2020).en.srt")); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case node := <-scheduled:
-		if node != "b" {
-			t.Fatalf("event after handover handled by %s", node)
+
+	// Move past the original expiry and keep the same owner and token for
+	// several logical TTLs. Wait for each renewal to commit before advancing
+	// the SQLite clock, so a delayed test goroutine cannot expire the lease.
+	poll := time.NewTicker(25 * time.Millisecond)
+	defer poll.Stop()
+	for range 4 {
+		step := clock.Add((2 * ttl / 3).Milliseconds())
+		for {
+			var holder acquired
+			var renewed int64
+			err := dbA.QueryRowContext(ctx, "SELECT holder_node, token, renewed_at_ms FROM leases WHERE id = ?", LeaseName("r1")).
+				Scan(&holder.node, &holder.token, &renewed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if holder != first {
+				t.Fatalf("holder changed during renewal: %+v, want %+v", holder, first)
+			}
+			if renewed == step {
+				break
+			}
+			select {
+			case other := <-acquisitions:
+				t.Fatalf("second holder while held: %+v", other)
+			case <-poll.C:
+			case <-ctx.Done():
+				t.Fatalf("waiting for renewal: %v", ctx.Err())
+			}
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("new holder did not watch the root")
 	}
+	expectSchedule(first)
+
+	a.Stop()
+	expectAcquisition(next)
+	// A retry may have queued an extra callback before the old watcher stopped.
+	for len(scheduled) > 0 {
+		if got := <-scheduled; got != first {
+			t.Fatalf("unexpected event before the handover change: %+v", got)
+		}
+	}
+	expectSchedule(next)
 }
 
 // A holder that cannot renew stops its work within 2/3 of the TTL even if
