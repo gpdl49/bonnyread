@@ -142,9 +142,37 @@ A TV parser that never rejects failed structure at 526/557. One that
 always rejects failed structure at 555/557 and `implied.accepted` at
 0/570. Both runs logged the case IDs.
 
+### Generator rows (2026-12-24)
+
+The exporter now expands `TestCaseSource` generators (see the
+[audit](arr-audit.md)). It projects two tables as context-free quality
+cases:
+
+- the own-quality-name table: 16 rows, each a title formatted with the
+  pinned `Quality.cs` name and asserting the whole quality;
+- the "other source" table: 14 rows, each formatted with four separators,
+  giving 56 cases with quality and revision version 1.
+
+The 20 hashed-release rows assert `ParsePath`, which falls back to folder
+names. They are counted and skipped as `path-entry-not-modelled`. The 1220
+earlier cases are byte-identical and in the same order. The TV runtime
+matched all 72 new cases without a parser change. Measured on linux/amd64,
+Go 1.27.1, with the CI command on a fresh pinned export. `sonarr-tv.json`
+SHA-256 `a908c1e4e138926c97e69cae6d8b5940d5315bb3770a27081ed0ebffdb4b96d7`:
+
+| Field | Before (1220-case export) | After |
+| --- | ---: | ---: |
+| attributes.source | 260/260 | 332/332 |
+| attributes.resolution | 260/260 | 332/332 |
+| attributes.modifier | 256/256 | 328/328 |
+| attributes.revision | 303/303 | 359/359 |
+| structure, implied.accepted, other axes | at totals | at totals |
+| combined | 1220/1220 | 1292/1292 |
+
 ## Limits
 
-- The exporter projects 1220 of 1608 inline Sonarr rows. Rows it skips
+- The exporter projects 1220 of 1608 inline Sonarr rows and 30 of 50
+  generator rows (72 cases). The 20 hashed-release rows need a path entry. Rows it skips
   (unsupported subjects and statements, block statements, unprojected
   helpers) stay unmeasured. That includes rejection tests built from loops,
   formatted inputs or the wall clock, and `ParseSeasonTitle` rejections. Language rows that name a language without an ISO 639-1

@@ -115,9 +115,15 @@ func (m *matcher) groupEnd(input []rune) int {
 // QualityParser does, and the remaining observations from the metadata suffix.
 //
 // Unlike Radarr, the release group is masked first so that a group name such
-// as WEBDL cannot supply the quality.
+// as WEBDL cannot supply the quality. A group that names no quality by itself
+// stays in place: in "SD-TV" the group parser reads TV, and only the whole
+// token names the source, as Radarr's pinned other-source fixtures expect.
 func (m *matcher) attributes(title string, input []rune, attrs *Attributes) {
-	parsed := m.parseQuality(maskGroup(title, attrs.Group))
+	masked := title
+	if m.parseQuality(attrs.Group) != qUnknown {
+		masked = maskGroup(title, attrs.Group)
+	}
+	parsed := m.parseQuality(masked)
 	attrs.Source, attrs.Resolution, attrs.Modifier = parsed.source, parsed.resolution, parsed.modifier
 	// The resolution is inferred when the title names none, for example an
 	// SDTV fallback or Radarr's 720p default for an unqualified Blu-ray.

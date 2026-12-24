@@ -9,7 +9,11 @@ property maps to a corpus axis. A method with any statement outside the
 allowlist has all its rows skipped, so input rewrites or unknown helpers can never
 leak through. Assertions that are recognised but cannot be expressed exactly are
 dropped, and those drops are counted. Rows are emitted only when at least one
-axis survives. Generator rows (TestCaseSource) are counted but not expanded.
+axis survives. Generator rows (TestCaseSource) are expanded from a static
+`object[]` field of literal rows and run through the same allowlist, plus a few
+generator-only shapes: a `string.Format` local, a `foreach` over a literal char
+array, and Sonarr's whole-quality assertion. Each generator row is emitted
+all-or-nothing and counted separately from the inline rows.
 
 The extractor never reads or ports upstream parser code or expressions. It reads
 test inputs and expected values, plus the enum and constant declarations needed to
@@ -150,6 +154,9 @@ CONTAINS_APPS = {"radarr", "sonarr"}
 # direct Should().NotBeNull() asserts false. A `result.Should().NotBeNull()` on a bound
 # local stays neutral, so earlier cases keep their axes. Folder mode is still skipped.
 REJECTION_APPS = {"radarr", "sonarr"}
+# Path entries resolve a file path with folder fallbacks. The corpus models release titles
+# only, so generator rows calling them are discovered and skipped with an explicit reason.
+PATH_ENTRIES = {"Parser.Parser.ParsePath", "Parser.Parser.ParseMoviePath"}
 
 
 class Unsupported(Exception):
@@ -241,9 +248,15 @@ def render(tokens):
 
 # ------------------------------------------------------------- values
 
-def literal(tokens):
-    """A TestCase argument: literal, null/bool, Enum.Member, or a literal array."""
+def literal(tokens, generated=False):
+    """A TestCase argument: literal, null/bool, Enum.Member, or a literal array.
+
+    In generator rows a `"...".AsOsAgnostic()` path is kept as an opaque marker, so the row
+    is discovered and then skipped at its path entry rather than as an unparsed argument.
+    """
     text, lits = render(tokens)
+    if generated and (m := re.fullmatch(r"#(\d+)\.AsOsAgnostic\(\)", text)) and isinstance(lits[int(m[1])], str):
+        return ("os-agnostic-path", lits[int(m[1])])
     if m := re.fullmatch(r"(-?)#(\d+)", text):
         v = lits[int(m[2])]
         if m[1] and not isinstance(v, (int, float)):
@@ -310,6 +323,40 @@ def bind(params, args):
     return env
 
 
+def generator_fields(tokens):
+    """Map NAME to its rows for each `public static object[] NAME = { new object[] { ... }, ... };`.
+
+    A row is (line, args), or (line, Unsupported) when it is not a literal `new object[]` row.
+    """
+    fields = {}
+    for k in range(len(tokens) - 7):
+        if [t[1] for t in tokens[k:k + 5]] == ["public", "static", "object", "[", "]"] \
+                and tokens[k + 5][0] == "ident" and tokens[k + 6][1] == "=" and tokens[k + 7][1] == "{":
+            rows = []
+            for element in split(tokens[k + 8:close_of(tokens, k + 7)]):
+                if not element:  # a stray separator, not a row
+                    continue
+                try:
+                    if [t[1] for t in element[:5]] != ["new", "object", "[", "]", "{"] \
+                            or close_of(element, 4) != len(element) - 1:
+                        raise Unsupported("unparsed-generator-row")
+                    rows.append((element[0][2], [literal(p, generated=True) for p in split(element[5:-1])]))
+                except Unsupported as e:
+                    rows.append((element[0][2], e))
+            fields[tokens[k + 5][1]] = rows
+    return fields
+
+
+def generator_source(attr):
+    """The field named by [TestCaseSource(nameof(X))] or [TestCaseSource("X")], else None."""
+    text, lits = render(attr)
+    if m := re.fullmatch(r"TestCaseSource\(nameof\((\w+)\)\)", text):
+        return m[1]
+    if (m := re.fullmatch(r"TestCaseSource\(#(\d+)\)", text)) and isinstance(lits[int(m[1])], str):
+        return lits[int(m[1])]
+    return None
+
+
 def helper_fingerprint(tokens):
     """sha256 of the single private ParseAndVerifyQuality declaration, or None if absent/ambiguous."""
     found = []
@@ -361,9 +408,51 @@ def statements(body):
 
 def run_method(app, body, env, helper_ok=False):
     """Return a list of (input, kind, property, accessor, verb, value) facts, or raise."""
-    entries = {**APPS[app]["entries"], **SHARED_ENTRIES}
     stmts, lits = statements(body)
+    return run_statements(app, stmts, lits, env, helper_ok)
+
+
+LOOP = re.compile(r"foreach\(var (\w+) in new char\[\]\{(#\d+(?:,#\d+)*)\}\)\{([^{}]*)\}")
+
+
+def run_generated(app, body, env, helper_ok, ref):
+    """Facts per expanded title of one generator row: [(iteration or None, facts)], or raise.
+
+    The body is either a plain statement list or exactly one `foreach` over a literal char
+    array wrapping a plain statement list. Each iteration yields its own title.
+    """
+    text, lits = render(body)
+    if loop := LOOP.fullmatch(text):
+        chars = [lits[int(i[1:])] for i in loop[2].split(",")]
+        if not all(isinstance(c, str) and len(c) == 1 for c in chars):
+            raise Unsupported("unsupported-loop")
+        stmts = [s for s in loop[3].split(";") if s]
+        return [(n + 1, run_statements(app, stmts, lits, {**env, loop[1]: c}, helper_ok, ref))
+                for n, c in enumerate(chars)]
+    if text.startswith("foreach("):
+        raise Unsupported("unsupported-loop")
+    stmts, lits = statements(body)
+    return [(None, run_statements(app, stmts, lits, dict(env), helper_ok, ref))]
+
+
+def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
+    """Facts for one statement list. A ref marks a generator row and enables its shapes."""
+    entries = {**APPS[app]["entries"], **SHARED_ENTRIES}
+    generated = ref is not None
     bound, facts = {}, []
+
+    def formatted(fmt, arg):  # generator rows only: string.Format(literal, one argument)
+        if not isinstance(fmt, str) or fmt.count("{0}") != 1 or fmt.replace("{0}", "").count("{") \
+                or fmt.replace("{0}", "").count("}"):
+            raise Unsupported("unsupported-local")
+        if (m := re.fullmatch(r"(\w+)\.Name", arg)) and isinstance(env.get(m[1]), tuple) \
+                and env[m[1]][0] == "Quality" and env[m[1]][1] in ref.get("quality_names", {}):
+            return fmt.replace("{0}", ref["quality_names"][env[m[1]][1]])
+        if (m := re.fullmatch(r"(\w+)\.Replace\(#(\d+),(\w+)\)", arg)) and isinstance(env.get(m[1]), str) \
+                and isinstance(lits[int(m[2])], str) and len(lits[int(m[2])]) == 1 \
+                and isinstance(env.get(m[3]), str) and len(env[m[3]]) == 1:
+            return fmt.replace("{0}", env[m[1]].replace(lits[int(m[2])], env[m[3]]))
+        raise Unsupported("unsupported-local")
 
     def value(arg):
         if arg in env:
@@ -388,6 +477,8 @@ def run_method(app, body, env, helper_ok=False):
         if re.match(r"Parser\.Parser\.ParseMovieTitle\(\w+,true\)", text):
             raise Unsupported("folder-mode-entry")
         m = re.fullmatch(r"([\w.]+)\((\w+)\)(.*)", text)
+        if generated and m and m[1] in PATH_ENTRIES:
+            raise Unsupported("path-entry-not-modelled")
         if not m or m[1] not in entries or not isinstance(env.get(m[2]), str):
             raise Unsupported("unsupported-subject")
         return (entries[m[1]], env[m[2]]), m[3]
@@ -396,6 +487,9 @@ def run_method(app, body, env, helper_ok=False):
         if NEUTRAL.fullmatch(s):
             continue
         if m := re.fullmatch(r"var (\w+)=(.+)", s):
+            if generated and (f := re.fullmatch(r"string\.Format\(#(\d+),(.+)\)", m[2])):
+                env[m[1]] = formatted(lits[int(f[1])], f[2])
+                continue
             if d := re.fullmatch(r"new DateTime\((\w+),(\w+),(\w+)\)", m[2]):
                 y, mo, da = (env.get(g) for g in d.groups())
                 if not all(isinstance(v, int) for v in (y, mo, da)):
@@ -426,6 +520,8 @@ def run_method(app, body, env, helper_ok=False):
         if "(" in prop:
             raise Unsupported("unsupported-accessor")
         acc = a["acc"] or a["count"]
+        if generated and app == "sonarr" and kind == "quality" and prop == "Quality" and not acc:
+            prop = "@sonarr-quality"  # QualityModel.Quality equals a Quality.cs member, as in the helper
         arg = m["arg"]
         facts.append((text, kind, prop, acc, m["verb"], value(arg) if arg else None))
     return facts
@@ -701,13 +797,37 @@ def decode(raw):
     return raw.decode("utf-8").removeprefix("\ufeff").replace("\r\n", "\n")
 
 
+def build_case(app, kind, facts, ref, source_id, case_id, source_ref):
+    """(case or None, skip reason or None, unprojected, normalized) for one input's facts."""
+    inputs = list(dict.fromkeys(f[0] for f in facts))
+    if len(inputs) != 1 or not inputs[0]:
+        return None, "no-assertions" if not inputs else "multiple-or-empty-inputs", Counter(), Counter()
+    structure, attributes, unprojected, normalized = project(app, kind, facts, ref)
+    if not structure and not attributes:
+        return None, "no-projectable-assertion", unprojected, Counter()
+    case = {"id": case_id, "title": inputs[0], "source": source_id, "source_ref": source_ref,
+            "hints": {"search_kind": kind} if any(f[1] in CONTEXT_ENTRIES for f in facts) else {}}
+    if structure:
+        case["structure"] = structure
+    if attributes:
+        case["attributes"] = attributes
+    return case, None, unprojected, normalized
+
+
 def extract_file(app, path, raw, blob, ref):
-    """Project one test file. Invariant: discovered_rows == emitted_rows + skipped rows."""
+    """Project one test file.
+
+    Invariants: discovered_rows == emitted_rows + skipped rows, and generator_rows ==
+    generator_emitted_rows + generator skipped rows. A generator row is emitted only when
+    every title it expands to is emitted; it then contributes one case per title.
+    """
     kind, text = APPS[app]["kind"], decode(raw)
     report = dict(path=path, blob=blob, raw_sha256=hashlib.sha256(raw).hexdigest(),
                   discovered_rows=0, emitted_rows=0, generator_declarations=0,
+                  generator_rows=0, generator_emitted_rows=0, generator_cases=0,
                   commented_rows=len(re.findall(r"^\s*//\s*\[TestCase\(", text, re.M)),
-                  skipped=Counter(), unprojected=Counter(), normalized=Counter(), axes=Counter())
+                  skipped=Counter(), generator_skipped=Counter(), unprojected=Counter(), normalized=Counter(),
+                  axes=Counter())
     source_id, cases = f"{app}-{slug(Path(path).stem)}", []
     try:
         tokens = lex(text)
@@ -718,12 +838,51 @@ def extract_file(app, path, raw, blob, ref):
         report["discovered_rows"] = n
         report["skipped"][f"unparsed-file:{e}"] += n
         return report, cases
+    try:  # a malformed generator field never affects the inline rows
+        fields = generator_fields(tokens)
+    except Unsupported:  # its TestCaseSource declarations count as unresolved
+        fields = {}
     for name, params, body, attrs in found:
         method_skip = next((f"{a[0][1].lower()}-method" for a in attrs if a[0][1] in ("Ignore", "Explicit", "Platform")), None)
         for attr in attrs:
             attr_name, line = attr[0][1], attr[0][2]
-            if attr_name == "TestCaseSource":  # counted separately; never expanded into rows
+            if attr_name == "TestCaseSource":  # expanded from its field; counted separately
                 report["generator_declarations"] += 1
+                rows = fields.get(generator_source(attr))
+                if rows is None:
+                    report["generator_skipped"]["unresolved-generator-source"] += 1
+                    continue
+                for row_line, args in rows:
+                    report["generator_rows"] += 1
+                    if method_skip:
+                        report["generator_skipped"][method_skip] += 1
+                        continue
+                    try:
+                        if isinstance(args, Unsupported):
+                            raise args
+                        iterations = run_generated(app, body, bind(params, args), helper_ok, ref)
+                    except Unsupported as e:
+                        report["generator_skipped"][str(e)] += 1
+                        continue
+                    built, reason, unprojected, normalized = [], None, Counter(), Counter()
+                    for n, facts in iterations:
+                        case_id = f"{source_id}-l{row_line}" + (f"-i{n}" if n else "")
+                        case, why, unp, norm = build_case(app, kind, facts, ref, source_id, case_id,
+                                                          f"{path}:{row_line} {name}" + (f" #{n}" if n else ""))
+                        unprojected.update(unp)
+                        normalized.update(norm)
+                        reason = reason or why
+                        built.append(case)
+                    report["unprojected"].update(unprojected)
+                    if reason:  # all-or-nothing: upstream's row passes only if every title passes
+                        report["generator_skipped"][reason] += 1
+                        continue
+                    report["normalized"].update(normalized)
+                    for case in built:
+                        report["axes"].update(list(case.get("structure", {})) + list(case.get("attributes", {})))
+                    report["generator_emitted_rows"] += 1
+                    report["generator_cases"] += len(built)
+                    cases.extend(built)
                 continue
             if attr_name != "TestCase":
                 continue
@@ -761,7 +920,9 @@ def extract_file(app, path, raw, blob, ref):
             report["axes"].update(list(structure) + list(attributes))
             report["emitted_rows"] += 1
             cases.append(case)
-    if report["discovered_rows"] != report["emitted_rows"] + sum(report["skipped"].values()):
+    if report["discovered_rows"] != report["emitted_rows"] + sum(report["skipped"].values()) or \
+            report["generator_rows"] + report["generator_skipped"]["unresolved-generator-source"] != \
+            report["generator_emitted_rows"] + sum(report["generator_skipped"].values()):
         raise SystemExit(f"{path}: row accounting mismatch")
     if len({c["id"] for c in cases}) != len(cases):
         raise SystemExit(f"{path}: ambiguous case ids")
@@ -805,8 +966,10 @@ def read_reference(app, pinned):
     ref = {}
     if app == "sonarr":
         rendered, lits = render(lex(pinned.record("src/NzbDrone.Core/Qualities/Quality.cs")))
-        ref["qualities"] = {m[1]: (m[3], lits[int(m[4])]) for m in re.finditer(
-            r"static Quality (\w+)(?:=>|\{get\{return )new Quality\(#\d+,#(\d+),QualitySource\.(\w+),#(\d+)\)", rendered)}
+        found = list(re.finditer(
+            r"static Quality (\w+)(?:=>|\{get\{return )new Quality\(#\d+,#(\d+),QualitySource\.(\w+),#(\d+)\)", rendered))
+        ref["qualities"] = {m[1]: (m[3], lits[int(m[4])]) for m in found}
+        ref["quality_names"] = {m[1]: lits[int(m[2])] for m in found}  # Quality.Name, for generated titles
         if not ref["qualities"] or any(src not in SONARR_SOURCES for src, _ in ref["qualities"].values()):
             raise SystemExit("sonarr: Quality.cs has an unexpected shape")
         episode, lits = render(lex(pinned.record("src/NzbDrone.Core/Tv/Episode.cs")))
@@ -862,7 +1025,7 @@ def provenance(results):
         c = APPS[app]
         cited = "; ".join(f"{e['path']} blob {e['blob']} raw sha256 {e['raw_sha256']}" for e in evidence)
         for r in reports:
-            if r["emitted_rows"]:
+            if r["emitted_rows"] or r["generator_emitted_rows"]:
                 sources.append(dict(
                     id=f"{app}-{slug(Path(r['path']).stem)}", origin="upstream", license=c["license"],
                     description=f"NUnit TestCase rows in {r['path']} (git blob {r['blob']}, raw sha256 "
@@ -874,8 +1037,9 @@ def provenance(results):
     return dict(schema_version=SCHEMA_VERSION, sources=sorted(sources, key=lambda s: s["id"]))
 
 
-COUNTERS = ("skipped", "unprojected", "normalized", "axes")
-TOTALS = ("discovered_rows", "emitted_rows", "generator_declarations", "commented_rows")
+COUNTERS = ("skipped", "generator_skipped", "unprojected", "normalized", "axes")
+TOTALS = ("discovered_rows", "emitted_rows", "generator_declarations", "generator_rows", "generator_emitted_rows",
+          "generator_cases", "commented_rows")
 
 
 def manifest(results, corpora, extractor_sha):
@@ -884,9 +1048,11 @@ def manifest(results, corpora, extractor_sha):
         c = APPS[app]
         totals = Counter({k: sum(r[k] for r in reports) for k in TOTALS})
         totals["skipped_rows"] = sum(sum(r["skipped"].values()) for r in reports)
+        totals["generator_skipped_rows"] = sum(sum(r["generator_skipped"].values()) for r in reports)
         merged = {k: sum((r[k] for r in reports), Counter()) for k in COUNTERS}
         files = [{**{k: r[k] for k in ("path", "blob", "raw_sha256") + TOTALS},
                   "skipped_rows": sum(r["skipped"].values()),
+                  "generator_skipped_rows": sum(r["generator_skipped"].values()),
                   **{k: dict(sorted(r[k].items())) for k in COUNTERS if k != "axes"}} for r in reports]
         apps[app] = dict(repository=c["repository"], revision=c["revision"], license=c["license"],
                          license_basis=c["basis"], license_evidence=evidence, declarations_consulted=consulted,
@@ -906,14 +1072,19 @@ def summary(data):
         lines += [f"### {app} `{info['revision']}`", "",
                   f"Corpus `{info['corpus']['id']}` ({info['corpus']['kind']}), {info['corpus']['cases']} cases, "
                   f"sha256 `{info['corpus']['sha256']}`.", "",
-                  "| Inline rows discovered | Emitted | Skipped | TestCaseSource declarations (not expanded) "
-                  "| Commented-out rows (not discovered) |", "| ---: | ---: | ---: | ---: | ---: |",
-                  f"| {t['discovered_rows']} | {t['emitted_rows']} | {t['skipped_rows']} | "
-                  f"{t['generator_declarations']} | {t['commented_rows']} |", "",
-                  "| File | Git blob | Discovered | Emitted | Skipped |", "| --- | --- | ---: | ---: | ---: |"]
+                  "| Inline rows discovered | Emitted | Skipped | Commented-out rows (not discovered) |",
+                  "| ---: | ---: | ---: | ---: |",
+                  f"| {t['discovered_rows']} | {t['emitted_rows']} | {t['skipped_rows']} | {t['commented_rows']} |", "",
+                  "| TestCaseSource declarations | Generator rows | Emitted rows | Emitted cases | Skipped rows |",
+                  "| ---: | ---: | ---: | ---: | ---: |",
+                  f"| {t['generator_declarations']} | {t['generator_rows']} | {t['generator_emitted_rows']} | "
+                  f"{t['generator_cases']} | {t['generator_skipped_rows']} |", "",
+                  "| File | Git blob | Discovered | Emitted | Skipped | Generator rows | Generator cases |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
         lines += [f"| `{Path(f['path']).name}` | `{f['blob']}` | {f['discovered_rows']} | {f['emitted_rows']} | "
-                  f"{f['skipped_rows']} |" for f in info["files"]]
+                  f"{f['skipped_rows']} | {f['generator_rows']} | {f['generator_cases']} |" for f in info["files"]]
         for title, key in (("Axis", "axes"), ("Row skip reason", "skipped"),
+                           ("Generator row skip reason", "generator_skipped"),
                            ("Unprojected recognised assertion (all rows)", "unprojected"),
                            ("Absence normalization in emitted rows", "normalized")):
             lines += ["", f"| {title} | Count |", "| --- | ---: |"]
@@ -947,7 +1118,8 @@ def main(argv=None):
         args.provenance.write_text(generated, encoding="utf-8")
     for app, info in data["apps"].items():
         t = info["totals"]
-        print(f"{app}: emitted {t['emitted_rows']} of {t['discovered_rows']} rows ({t['skipped_rows']} skipped); "
+        print(f"{app}: emitted {t['emitted_rows']} of {t['discovered_rows']} rows ({t['skipped_rows']} skipped), "
+              f"{t['generator_emitted_rows']} of {t['generator_rows']} generator rows ({t['generator_cases']} cases); "
               f"corpus sha256 {info['corpus']['sha256']}", file=sys.stderr)
     if args.check_provenance and args.check_provenance.read_text(encoding="utf-8") != generated:
         print(f"{args.check_provenance} is stale", file=sys.stderr)

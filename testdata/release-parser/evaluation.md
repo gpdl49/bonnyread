@@ -338,19 +338,50 @@ Deliberate mutations failed the floors with case IDs logged:
 Dropping only the password yEnc check did not fail. The one such pinned
 title is yearless, so it is rejected anyway.
 
+### Generator rows (2026-12-24)
+
+The exporter now expands `TestCaseSource` generators (see the
+[audit](arr-audit.md) for the exact shapes). It projects Radarr's "other
+source" table: 14 rows, each formatted with four separators, giving 56
+context-free quality cases with source, resolution, modifier where asserted,
+and revision version 1. Radarr's 11 hashed-release rows assert
+`ParseMoviePath`, which falls back to folder names. They are counted and
+skipped as `path-entry-not-modelled`, because the corpus has no path entry.
+The 643 earlier cases are byte-identical and in the same order, and
+`arr-provenance.json` is unchanged.
+
+The two failing cases were `SD-TV` and `HD-TV` with a dash, which upstream
+reads as TV 480p and 720p. The movie runtime masked the release group before
+reading the quality. Here the group parser reads `TV`, so the mask left `SD-`
+and the source was lost. The runtime now masks a group only when that group
+names a quality by itself, so `x264-WEBDL` still cannot supply WEB-DL.
+`TestParseMovieQualityFollowsRadarr` covers both cases and fails without the
+change. Measured on linux/amd64, Go 1.27.1, with the CI command on a fresh
+pinned export. `radarr-movie.json` SHA-256
+`36723473ba727c76b8a312ba85ed44d466aecf3a2165ae0c1b55adb828bfc45f`:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| attributes.source | 299/301 | 301/301 |
+| attributes.resolution | 287/289 | 289/289 |
+| attributes.modifier | 63/63 | 63/63 |
+| attributes.revision | 336/336 | 336/336 |
+| structure, implied.accepted, other axes | at totals | at totals |
+| combined | 697/699 | 699/699 |
+
 **E1.1 is not closed by this measurement.** What remains open:
 
 - **Radarr rows that are not projected.** The exporter emits 643 of the 1,034
-  inline rows it finds. Skip reasons: unsupported subject 184, folder-mode
+  inline rows it finds, plus 56 cases from 14 of 25 generator rows. Skip reasons: unsupported subject 184, folder-mode
   entry 114, block statement 36, unsupported argument 22, unsupported local
   15, no projectable assertion 9, unsupported accessor 6, unparsed argument
   5. Recognized assertions it leaves unprojected: poisoned language axis 8,
   `Original` language 5, raw hardcoded-subtitle token 4. The emitted rows
-  assert no codec or HDR. Two `TestCaseSource` declarations are not
-  expanded, including the hashed-release rejection lists. Until the exporter
-  projects these rows, a 643/643 score does not cover "every case" of the
+  assert no codec or HDR. The 11 hashed-release generator rows assert
+  `ParseMoviePath` and stay unprojected until the corpus and runtime gain a
+  path entry. Until then, a 699/699 score does not cover "every case" of the
   Radarr suite.
-- **Sonarr.** The Sonarr TV corpus (1220 projected cases) is scored by the
+- **Sonarr.** The Sonarr TV corpus (1292 projected cases) is scored by the
   runtime TV parser in its own floor; see
   [sonarr-evaluation.md](sonarr-evaluation.md).
 - **Dictionarry agreement** and the RDM-020 fixture review are unchanged.
