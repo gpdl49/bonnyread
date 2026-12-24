@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 
 const build = new URL('../build/', import.meta.url);
@@ -82,7 +83,12 @@ function dashboardReads(principal) {
       items: [{ ...user, assignments: principal.assignments, disabled: false, createdAt: '2026-12-01T00:00:00Z',
         lastLoginAt: '2026-12-12T00:00:00Z' }]
     }],
-    '/api/v1/audit-events': [grant('audit:read'), { items: [], nextCursor: null }],
+    '/api/v1/audit-events': [grant('audit:read'), { items: [{
+      id: '00000000-0000-4000-8000-0000000000c1', at: '2026-12-12T00:00:00Z',
+      actor: { userId: user.id, username: user.username, credentialKind: 'session' }, action: 'auth.login',
+      operationId: 'login', target: { type: 'user', id: user.id, name: user.username }, ip: '127.0.0.1',
+      requestId: 'req-fixture-1', outcome: 'ok'
+    }], nextCursor: null }],
     '/api/v1/library-groups': [grant('media_management:read'), { items: [] }],
     '/api/v1/root-folders': [grant('media_management:read'), { roots: [] }],
     '/api/v1/backups': [grant('system:manage'), { archives: [] }],
@@ -440,6 +446,12 @@ async function expectDashboard(page, api) {
   for (const path of expected) assert(api.readCounts.get(path) > 0, `Expected the dashboard to read ${path}`);
 }
 
+// Nothing may widen the page past a phone viewport, including visually-hidden text in scrolling tables.
+async function expectReflow(page) {
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth }));
+  assert(overflow.scrollWidth <= overflow.innerWidth, `The page scrolls horizontally: ${JSON.stringify(overflow)}`);
+}
+
 async function signIn(page, username) {
   await page.getByRole('heading', { name: 'Owner sign-in' }).waitFor();
   await page.getByLabel('Username').fill(username);
@@ -530,8 +542,7 @@ try {
     api.stop();
   }
 
-  // A Member on a phone. An Owner's Users table currently widens the page at this width (its
-  // visually-hidden labels escape the scrolling region), so the reflow check runs without it.
+  // A Member on a phone: polling fallback, import completion and session expiry.
   const fallback = fixture('', false, 'member');
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
@@ -548,7 +559,7 @@ try {
     await page.getByText('No download or import activity yet.').waitFor();
     fallback.completeImport();
     await page.getByText('journal_committed', { exact: true }).waitFor({ timeout: 10_000 });
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await expectReflow(page);
     fallback.expire();
     await page.getByText('Your session ended. Sign in again.').waitFor({ timeout: 10_000 });
     assert.deepEqual(errors, []);
@@ -557,7 +568,35 @@ try {
     await mobile.close();
     fallback.stop();
   }
+
+  // An Owner on a phone: every admin panel, including the scrolling Users and Audit tables, fits the
+  // viewport and passes the e2e suite's WCAG rules.
+  const ownerPhone = fixture('', false, 'owner');
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const entry = await ownerPhone.start();
+    await confine(phone, ownerPhone, ownerPhone.failures);
+    const page = await phone.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await page.goto(entry);
+    await signIn(page, 'owner');
+    await expectDashboard(page, ownerPhone);
+    const audit = page.getByRole('region', { name: 'Audit events' });
+    await audit.getByText('auth.login', { exact: true }).waitFor();
+    await expectReflow(page);
+    for (const region of [page.getByRole('region', { name: 'User accounts' }), audit]) {
+      assert(await region.evaluate((node) => node.scrollWidth > node.clientWidth), 'Expected the table to scroll inside its region');
+    }
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    assert.deepEqual(axe.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target.join(' ')) })), []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(ownerPhone.failures, []);
+  } finally {
+    await phone.close();
+    ownerPhone.stop();
+  }
 } finally {
   await browser.close();
 }
-console.log('Chromium smoke passed at the root and under /media/bonnyread.');
+console.log('Chromium smoke passed at the root and under /media/bonnyread, on desktop and phone viewports.');
