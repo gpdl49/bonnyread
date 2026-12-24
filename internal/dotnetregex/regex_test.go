@@ -157,6 +157,12 @@ func TestMandatoryLiteral(t *testing.T) {
 		{`[abc]defg`, "defg"},
 		{`[a-z-[aeiou]]xyz`, "xyz"},
 		{`[]x]yz`, "yz"},
+		// .NET scans [:name:] inside a class and may absorb a ']'.
+		{`[A[::]0]`, ""},
+		{`[A[:x:]0]yz`, ""},
+		{`[[:alpha:]]bc`, ""},
+		{`[a-z-[:]]yz`, ""},
+		{`[A[x]0]`, "0]"},
 		{`(?#note)abc`, "abc"},
 		{`(?<grp>abc)de`, "abc"},
 		{`(?'grp'abc)de`, "abc"},
@@ -173,6 +179,37 @@ func TestMandatoryLiteral(t *testing.T) {
 	for _, tt := range tests {
 		if got := mandatoryLiteral(tt.pattern); got != tt.want {
 			t.Errorf("mandatoryLiteral(%q) = %q, want %q", tt.pattern, got, tt.want)
+		}
+	}
+}
+
+// CI fuzzing found [A[::]0]: .NET reads [::] inside the class, so the
+// class ends at the last ']' and "0" matches. The prefilter used to require
+// "0]" and rejected it.
+func TestPrefilterPosixBracketInClass(t *testing.T) {
+	for _, tt := range []struct {
+		pattern, input string
+		want           bool
+	}{
+		{`[A[::]0]`, "0", true},
+		{`[A[:x:]0]`, "0", true},
+		{`[A[x]0]`, "x0]", true},
+		{`[A[x]0]`, "0", false},
+	} {
+		re, err := NewCache(1).Compile(tt.pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, filtered, err := re.Match(NewText(tt.input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, unfiltered, err := re.MatchUnfiltered(NewText(tt.input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if filtered != tt.want || unfiltered != tt.want {
+			t.Errorf("%q on %q: filtered %v, unfiltered %v, want %v", tt.pattern, tt.input, filtered, unfiltered, tt.want)
 		}
 	}
 }
@@ -194,6 +231,8 @@ func FuzzPrefilter(f *testing.F) {
 		{`(?<n>ab)\<n>c`, "ababc"},
 		{`\'a`, "'a"},
 		{`\<a`, "<a"},
+		{`[A[::]0]`, "0"},
+		{`[A[:x:]0]`, "0"},
 	}
 	for _, seed := range seeds {
 		f.Add(seed.pattern, seed.input)
