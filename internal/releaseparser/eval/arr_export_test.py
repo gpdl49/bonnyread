@@ -220,6 +220,99 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(report["unprojected"]["contains-only:language"], 1 + 3 + 1)
         self.assertEqual(report["skipped"], {"no-projectable-assertion": 3})
 
+    REJECTION_FIXTURE = fixture("""
+        [TestCase("Lantern Marsh Notes")]
+        [TestCase("qz7Kd0aVvB3nX")]
+        public void rejected(string title)
+        {
+            Parser.Parser.ParseTitle(title).Should().BeNull();
+            ExceptionVerification.IgnoreWarns();
+        }
+
+        [TestCase("Lantern.Marsh.S01E01")]
+        public void accepted(string title)
+        {
+            Parser.Parser.ParseTitle(title).Should().NotBeNull();
+        }
+
+        [TestCase("Lantern.Marsh.S01E02", "Lantern Marsh")]
+        public void bound_not_null_stays_neutral(string postTitle, string title)
+        {
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.Should().NotBeNull();
+            result.SeriesTitle.Should().Be(title);
+        }
+
+        [TestCase("Lantern.Marsh.S01E03", "Lantern Marsh")]
+        public void null_beside_property(string postTitle, string title)
+        {
+            Parser.Parser.ParseTitle(postTitle).Should().BeNull();
+            Parser.Parser.ParseTitle(postTitle).SeriesTitle.Should().Be(title);
+        }
+
+        [TestCase("Lantern.Marsh.S01E04")]
+        public void null_and_not_null(string title)
+        {
+            Parser.Parser.ParseTitle(title).Should().BeNull();
+            Parser.Parser.ParseTitle(title).Should().NotBeNull();
+        }
+
+        [TestCase("Lantern.Marsh.S01E05.720p")]
+        public void attribute_parser_null_is_not_a_rejection(string title)
+        {
+            QualityParser.ParseQuality(title).Should().BeNull();
+        }
+        """)
+
+    def test_whole_result_null_checks_project_rejected(self):
+        cases, report, _ = self.run_app("sonarr", {"R.cs": self.REJECTION_FIXTURE})
+        got = {c["title"]: (c.get("structure"), c.get("attributes"), c["hints"]) for c in cases.values()}
+        tv = {"search_kind": "tv"}
+        self.assertEqual(got, {
+            "Lantern Marsh Notes": ({"rejected": True}, None, tv),
+            "qz7Kd0aVvB3nX": ({"rejected": True}, None, tv),
+            "Lantern.Marsh.S01E01": ({"rejected": False}, None, tv),
+            "Lantern.Marsh.S01E02": ({"title": "Lantern Marsh"}, None, tv),  # earlier shape unchanged
+        })
+        # A rejection beside any other assertion on the input (a property, or a not-null
+        # check) drops all of them, two facts per row; an attribute parser's null is no rejection.
+        self.assertEqual(report["unprojected"]["conflicting-assertions:rejected"], 2 + 2)
+        self.assertEqual(report["unprojected"]["no-corpus-axis:quality."], 1)
+        self.assertNotIn("rejection-or-whole-result", report["unprojected"])
+        self.assertEqual(report["skipped"], {"no-projectable-assertion": 3})
+        self.assertEqual(report["axes"]["rejected"], 3)
+
+    def test_radarr_rejection_projects_rejected_and_folder_mode_stays_skipped(self):
+        cases, report, _ = self.run_app("radarr", {"R.cs": fixture("""
+        [TestCase("Heron Gate Draft")]
+        public void rejected(string title)
+        {
+            Parser.Parser.ParseMovieTitle(title).Should().BeNull();
+        }
+
+        [TestCase("Heron Gate Draft")]
+        public void folder(string title)
+        {
+            Parser.Parser.ParseMovieTitle(title, true).Should().BeNull();
+        }
+        """)})
+        (case,) = cases.values()
+        self.assertEqual((case["structure"], case["hints"]), ({"rejected": True}, {"search_kind": "movie"}))
+        self.assertNotIn("attributes", case)
+        self.assertEqual(report["skipped"], {"folder-mode-entry": 1})
+
+    def test_rejection_apps_gate_projection(self):
+        ax.REJECTION_APPS.discard("sonarr")
+        self.addCleanup(ax.REJECTION_APPS.add, "sonarr")
+        cases, report, _ = self.run_app("sonarr", {"R.cs": self.REJECTION_FIXTURE})
+        # Without the gate a null check is only counted, so the property beside it projects.
+        self.assertEqual({c["title"]: c["structure"] for c in cases.values()},
+                         {"Lantern.Marsh.S01E02": {"title": "Lantern Marsh"},
+                          "Lantern.Marsh.S01E03": {"title": "Lantern Marsh"}})
+        self.assertEqual(report["unprojected"]["rejection-or-whole-result"], 2 + 1 + 1)
+        self.assertEqual(report["unprojected"]["implied-not-null-check"], 2)
+        self.assertNotIn("rejected", report["axes"])
+
     def test_unsupported_statement_invalidates_whole_row(self):
         cases, report, _ = self.run_app("sonarr", {"U.cs": fixture("""
         [TestCase("Quiet Fen 07", "Quiet Fen")]

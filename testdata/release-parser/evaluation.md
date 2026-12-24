@@ -276,20 +276,83 @@ Malayalam from the name it carries. `TestParseMovieRadarrLanguages` covers
 the tokens on original titles. A deliberate mutation (dropping the Georgian
 tokens) failed the floor at 36/40 with the four case IDs logged.
 
+### Rejection coverage (2026-12-24)
+
+Upstream rejection tests assert that the whole parse returns nothing
+(`ParseMovieTitle(title).Should().BeNull()`). The exporter used to count
+them as `rejection-or-whole-result` and drop the rows. It now projects
+them as the boolean structure axis `rejected`, shared by both corpus
+kinds: `true` for a null result and `false` for a direct
+`ParseTitle(title).Should().NotBeNull()` (two Sonarr rows). A rejection
+beside any other assertion on the same input is dropped as contradictory.
+A `result.Should().NotBeNull()` on a bound local stays neutral, so no
+earlier case changes. See the [audit](arr-audit.md) for the exact rules.
+
+This adds 23 Radarr rows (all in `CrapParserFixture.cs`) and 33 Sonarr rows
+(28 in `CrapParserFixture.cs`, 3 in `SeasonTitleParserFixture.cs` and 2 in
+`DailyEpisodeParserFixture.cs`). The 620 Radarr and 1187 Sonarr cases
+already exported are byte-identical. `arr-provenance.json` gains the three
+newly emitting test files as sources (SHA-256 `88c89830…`), still without
+fixture rows. Measured on linux/amd64, Go 1.27.1, `GOMAXPROCS=1`, with the
+CI command on a fresh pinned export. `radarr-movie.json` SHA-256
+`5652755891193a9918bacd014225843427905ce445c7b3195fcb9262c830758b`:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| structure | 124/147 (23 `rejected` unobserved) | 147/147 |
+| implied.accepted | — | 148/148 |
+| other axes | at totals | at totals |
+| combined | 620/643 | 643/643 |
+
+`releaseparser.MovieFacts` now observes `rejected` from the new
+`movie.Release.Rejected`. It is true when Radarr's `ParseMovieTitle` would
+return null at the pin: the title fails its pre-parse validation (a
+password yEnc post, no letter or digit, or a hashed name) or none of the
+adapted Radarr title rules match. The year-first and attribute-only
+fallbacks are Bonnyread's own, so they count as unmatched; a late year
+after the technical tags matches, as Radarr's year rules do. The movie
+parser still fills the other fields of a rejected title, so the yearless
+synthetic movie cases and production callers are unchanged.
+`releaseparser.TVFacts` observes `rejected` as `tv.ErrNotParsed`, the
+existing port of Sonarr's null `ParseTitle`; no TV parser change was
+needed.
+
+`rejected: true` alone cannot catch a parser that rejects too much, and the
+pinned Radarr rows have no `rejected: false` assertion. Both floors
+therefore score `implied.accepted`: every case that reads a property of a
+context parse (it carries the `search_kind` hint and no `rejected` axis)
+implies upstream did not reject the title, so the parser must observe
+`rejected: false`. The floor test derives this; the export does not carry
+it, so earlier cases keep their shape. It covers 148 Radarr and 570 Sonarr
+cases.
+
+Deliberate mutations failed the floors with case IDs logged:
+
+- Treating a late year as unmatched failed `implied.accepted` at 147/148.
+  This was a real false rejection in the first draft.
+- An always-rejecting movie parser failed it at 0/148.
+- A TV parser that never rejects failed structure at 526/557.
+- A TV parser that always rejects failed structure at 555/557 and
+  `implied.accepted` at 0/570.
+
+Dropping only the password yEnc check did not fail. The one such pinned
+title is yearless, so it is rejected anyway.
+
 **E1.1 is not closed by this measurement.** What remains open:
 
-- **Radarr rows that are not projected.** The exporter emits 620 of the 1,034
+- **Radarr rows that are not projected.** The exporter emits 643 of the 1,034
   inline rows it finds. Skip reasons: unsupported subject 184, folder-mode
-  entry 114, block statement 36, no projectable assertion 32, unsupported
-  argument 22, unsupported local 15, unsupported accessor 6, unparsed argument
-  5. Recognized assertions it leaves unprojected: rejection or whole result
-  23, poisoned language axis 8, `Original` language 5, raw hardcoded-subtitle
-  token 4. The emitted rows assert no codec or HDR. Two `TestCaseSource`
-  declarations are not expanded. Until the exporter projects these rows, a
-  620/620 score does not cover "every case" of the Radarr suite.
-- **Sonarr.** The Sonarr TV corpus (1039 projected cases) is scored by the TV
-  parser and evaluator work, not by the movie runtime, and this measurement
-  does not cover it.
+  entry 114, block statement 36, unsupported argument 22, unsupported local
+  15, no projectable assertion 9, unsupported accessor 6, unparsed argument
+  5. Recognized assertions it leaves unprojected: poisoned language axis 8,
+  `Original` language 5, raw hardcoded-subtitle token 4. The emitted rows
+  assert no codec or HDR. Two `TestCaseSource` declarations are not
+  expanded, including the hashed-release rejection lists. Until the exporter
+  projects these rows, a 643/643 score does not cover "every case" of the
+  Radarr suite.
+- **Sonarr.** The Sonarr TV corpus (1220 projected cases) is scored by the
+  runtime TV parser in its own floor; see
+  [sonarr-evaluation.md](sonarr-evaluation.md).
 - **Dictionarry agreement** and the RDM-020 fixture review are unchanged.
 
 ## Regex coverage

@@ -60,6 +60,7 @@ func TestSonarrRuntimeFloor(t *testing.T) {
 	for axis, count := range report.Attributes {
 		counts["attributes."+axis] = count
 	}
+	counts[impliedAccepted] = scoreImpliedAcceptance(corpus, releaseparser.TVFacts, &report)
 	for _, field := range slices.Sorted(maps.Keys(counts)) {
 		got := counts[field]
 		want, ok := floor.Counts[field]

@@ -55,6 +55,7 @@ func TestRadarrRuntimeFloor(t *testing.T) {
 	for axis, count := range report.Attributes {
 		counts["attributes."+axis] = count
 	}
+	counts[impliedAccepted] = scoreImpliedAcceptance(corpus, releaseparser.MovieFacts, &report)
 	for _, field := range slices.Sorted(maps.Keys(counts)) {
 		got := counts[field]
 		want, ok := floor.Counts[field]
@@ -79,6 +80,33 @@ func TestRadarrRuntimeFloor(t *testing.T) {
 			t.Errorf("%s %s: new %s", finding.CaseID, finding.Axis, finding.Result)
 		}
 	}
+}
+
+// impliedAccepted counts cases that read a property of a context parse
+// (ParseTitle or ParseMovieTitle, marked by the search_kind hint) without a
+// rejected assertion. Upstream dereferences that result, which implies it was
+// not rejected, so the parser must observe rejected as false. The corpus does
+// not carry this implication, so earlier cases keep their exported shape.
+const impliedAccepted = "implied.accepted"
+
+func scoreImpliedAcceptance(corpus releaseparser.Corpus, parse releaseparser.ParseFunc, report *releaseparser.Report) releaseparser.Counts {
+	var counts releaseparser.Counts
+	for _, fixture := range corpus.Cases {
+		if fixture.Hints.SearchKind == "" || fixture.Structure["rejected"] != nil {
+			continue
+		}
+		counts.Total++
+		facts, err := parse(fixture.Title, fixture.Hints)
+		got := string(facts.Structure["rejected"])
+		if err == nil && got == "false" {
+			counts.Matching++
+			continue
+		}
+		report.Findings = append(report.Findings, releaseparser.Finding{
+			CaseID: fixture.ID, Axis: impliedAccepted, Result: releaseparser.Mismatch, Want: "false", Got: got,
+		})
+	}
+	return counts
 }
 
 func readPinnedInput(t *testing.T, path, wantHash string) *bytes.Reader {

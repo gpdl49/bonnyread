@@ -13,7 +13,9 @@ sequence of linear scans. The release-group exception lists follow the pinned
 `ReleaseGroupParser`. The remaining attribute rules build on the evaluator’s
 limited port of the pinned `LanguageParser` and `ReleaseGroupParser`. The
 language rule adds the pinned Radarr `LanguageParser` names and tags for
-Persian through Georgian (2026-12-24).
+Persian through Georgian (2026-12-24). `Release.Rejected` follows the
+pinned `ParseMovieTitle` null result: the `ValidateBeforeParsing` checks
+and whether a title rule matched (2026-12-24).
 
 - Sonarr at `a8a82905e7cebad06a8414d84124cd13899abb89`.
   Copyright (C) 2014–2017 Mark McDowall, Keivan Beigi, Taloth Saldono and contributors.

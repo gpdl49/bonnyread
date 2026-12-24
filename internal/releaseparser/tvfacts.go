@@ -13,8 +13,10 @@ import (
 func TVFacts(title string, _ Hints) (Facts, error) {
 	facts := Facts{Structure: Axes{}, Attributes: Axes{}}
 	parsed, err := tv.Parse(title)
-	if errors.Is(err, tv.ErrNotParsed) {
-		// No TV numbering is an observation of absence on every axis.
+	rejected := errors.Is(err, tv.ErrNotParsed)
+	if rejected {
+		// No TV numbering is a rejection, as Sonarr's ParseTitle returns null,
+		// and an observation of absence on every other axis.
 		parsed, err = tv.Release{}, nil
 	}
 	if err != nil {
@@ -34,6 +36,7 @@ func TVFacts(title string, _ Hints) (Facts, error) {
 			"partial_season":   observe(parsed.PartialSeason),
 			"possible_special": observe(parsed.PossibleSpecial()),
 			"special":          observe(parsed.Special),
+			"rejected":         observe(rejected),
 		}
 	}
 

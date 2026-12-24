@@ -112,11 +112,42 @@ a fresh pinned export. `sonarr-tv.json` SHA-256
 | other axes | at totals | at totals |
 | combined | 1187/1187 | 1187/1187 |
 
+## Rejection coverage (2026-12-24)
+
+The exporter now projects Sonarr's whole-result null checks as the
+`rejected` structure axis; see
+[evaluation.md](evaluation.md#rejection-coverage-2026-12-24). The 31
+`ParseTitle(title).Should().BeNull()` rows assert `true`, and the two
+direct `Should().NotBeNull()` rows assert `false`. That adds 33 rows: 28
+in `CrapParserFixture.cs`, 3 in `SeasonTitleParserFixture.cs` and 2 in
+`DailyEpisodeParserFixture.cs` (the ambiguous-date rows, not the
+wall-clock tests). The 1187 earlier cases are unchanged. `TVFacts`
+observes `rejected` as `tv.ErrNotParsed`, and the TV parser already
+rejected and accepted every one, so no parser change was needed. The
+floor also scores `implied.accepted`: the 570 cases that read a property
+of `ParseTitle` must not be observed as rejected.
+
+Measured on linux/amd64, Go 1.27.1, `GOMAXPROCS=1`, with the CI command on
+a fresh pinned export. `sonarr-tv.json` SHA-256
+`5927cb9f388291bdc9934b34b48fe1402295951cdb64bd15bbcdf52974697122`:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| structure | 524/557 (33 `rejected` unobserved) | 557/557 |
+| implied.accepted | — | 570/570 |
+| other axes | at totals | at totals |
+| combined | 1187/1220 | 1220/1220 |
+
+A TV parser that never rejects failed structure at 526/557. One that
+always rejects failed structure at 555/557 and `implied.accepted` at
+0/570. Both runs logged the case IDs.
+
 ## Limits
 
-- The exporter projects 1187 of 1608 inline Sonarr rows. Rows it skips
-  (rejections, unsupported subjects and statements, unprojected helpers)
-  stay unmeasured. Language rows that name a language without an ISO 639-1
+- The exporter projects 1220 of 1608 inline Sonarr rows. Rows it skips
+  (unsupported subjects and statements, block statements, unprojected
+  helpers) stay unmeasured. That includes rejection tests built from loops,
+  formatted inputs or the wall clock, and `ParseSeasonTitle` rejections. Language rows that name a language without an ISO 639-1
   code still poison the language axis (16 assertions).
 - Sonarr's check that drops a trailing quality bracket before matching
   uses a fixed token list instead of the full quality parser.
