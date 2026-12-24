@@ -114,18 +114,20 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 			t.Fatalf("private job was visible: %v", err)
 		}
 		worker := &tvPackWorker{app: f.app}
+		f.mu.Lock()
 		f.loseReply = true
+		f.mu.Unlock()
 		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
 		f.wantPack(tvpackgrab.PhaseSubmissionUnknown, "add_response_unknown", true)
 
 		// Missing or ambiguous observations must keep the spent intent.
-		f.state = tvAbsent
+		f.setPackClientState(tvAbsent)
 		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
 		f.wantPack(tvpackgrab.PhaseSubmissionUnknown, "marker_absent", true)
-		f.state = tvAmbiguous
+		f.setPackClientState(tvAmbiguous)
 		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
 		f.wantPack(tvpackgrab.PhaseSubmissionUnknown, "ambiguous_marker", true)
-		f.state = tvQueued
+		f.setPackClientState(tvQueued)
 		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
 		if row := f.wantPack(tvpackgrab.PhaseDownloading, "queue_observed", true); row.ClientID != "NZB-tv" {
 			t.Fatalf("reconciled client ID = %q", row.ClientID)
@@ -152,6 +154,12 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 	})
 }
 
+func (f *tvWorkerFixture) setPackClientState(state string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.state = state
+}
+
 func requirePackSnooze(t *testing.T, err error) *river.JobSnoozeError {
 	t.Helper()
 	var snooze *river.JobSnoozeError
@@ -171,6 +179,7 @@ func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
 				phase, detail := tvpackgrab.PhaseFailed, "submission_revalidation_refused"
 				var wantErr error
 				fetches := 0
+				var onFetch func()
 				switch name {
 				case "indexer_origin":
 					s.Catalog.Indexer.UpdateOneID(f.indexerID).SetBaseURL("http://127.0.0.1:1").ExecX(ctx)
@@ -182,14 +191,14 @@ func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
 					phase, detail = tvpackgrab.PhaseSubmitting, "indexer_budget_denied"
 				case "placement_during_fetch":
 					fetches = 1
-					f.onFetch = func() {
+					onFetch = func() {
 						if err := s.Catalog.TitleSlot.UpdateOneID(f.place.ID).SetPath("moved").Exec(ctx); err != nil {
 							t.Error(err)
 						}
 					}
 				case "footprint_during_fetch":
 					fetches = 1
-					f.onFetch = func() {
+					onFetch = func() {
 						if err := s.Catalog.ItemSlot.UpdateOneID(f.slot.ID).SetMonitored(false).Exec(ctx); err != nil {
 							t.Error(err)
 						}
@@ -198,13 +207,16 @@ func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
 					fetches = 1
 					wantErr = store.ErrStaleClaim
 					phase, detail = tvpackgrab.PhasePrepared, ""
-					f.onFetch = func() {
+					onFetch = func() {
 						_, err := s.Claim(ctx, "tv_pack:"+f.pack.ID, f.startPack(id).JobRow)
 						if err != nil {
 							t.Error(err)
 						}
 					}
 				}
+				f.mu.Lock()
+				f.onFetch = onFetch
+				f.mu.Unlock()
 				err := (&tvPackWorker{app: f.app}).Work(f.workCtx, f.startPack(id))
 				switch {
 				case wantErr != nil:
@@ -235,7 +247,7 @@ func TestTVPackWorkerPriorMarkerAndSpentIntent(t *testing.T) {
 				id := f.queuePack(ctx)
 				phase, detail := tvpackgrab.PhaseDuplicateHeld, "external_or_unresolved_original"
 				if name == "held_marker" {
-					f.state = tvHeld
+					f.setPackClientState(tvHeld)
 				} else {
 					// Simulate a process dying after the durable transition and
 					// before sending its one allowed add.
