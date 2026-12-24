@@ -32,5 +32,24 @@ advertised URLs are profile metadata. The pairing code never connects
 to them and never follows redirects.
 
 Run `cargo test --locked --manifest-path desktop/local-pairing/Cargo.toml`
-from the repository root. The tests use temporary Unix sockets and synthetic
-HTTP peers, with no installed Bonnyread service or keychain writes.
+from the repository root for the tests with synthetic Unix peers.
+
+The Desktop Unix pairing workflow also runs the Rust client against a
+temporary Go server on Linux and macOS. The fixture uses Bonnyread's
+Unix listener, pairing handlers, SQLite backend and authenticated HTTP API.
+It uses the current account and group, an ephemeral loopback port and fresh
+state. The test covers wrong service UID, wrong saved server ID, a replacement
+server while the Owner form is open, first-Owner creation and an authenticated
+`GET /api/v1/auth/me` with the issued device bearer. The test keeps the bearer
+in memory and needs no installed service or keychain.
+
+To run that test locally, build `./desktop/local-pairing/testdata/pairing-server`
+with `go build -mod=readonly -o` targeting a binary in a temporary directory.
+Set `BONNYREAD_PAIRING_FIXTURE` to the absolute path of that binary. Use a short
+`TMPDIR` with secure ancestors for the Unix socket, such as a root-owned,
+sticky `/tmp` with mode 1777, then run:
+
+```sh
+cargo test --locked --manifest-path desktop/local-pairing/Cargo.toml \
+  --lib go_interop::first_run_against_go_server -- --ignored --exact
+```
