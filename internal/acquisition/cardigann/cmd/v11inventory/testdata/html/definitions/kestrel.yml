@@ -1,0 +1,24 @@
+id: kestrel-fixture
+name: Kestrel Fixture
+search:
+  paths:
+    - path: '/list/{{if .Keywords}}search{{else}}latest{{end}}'
+      inputs:
+        term: '{{.Keywords}}'
+  rows:
+    selector: 'div#listing > article.entry, div#listing > article.pinned'
+  fields:
+    _label:
+      selector: 'dt:contains("Title") + dd'
+    title:
+      text: '{{.Result._label}}'
+      filters:
+        - name: re_replace
+          args: ['\s+', '.']
+    download:
+      attribute: data-dl
+    details:
+      selector: 'h2 ~ a.more'
+      attribute: href
+    seeders:
+      selector: 'dt:contains("Peers") + dd b'

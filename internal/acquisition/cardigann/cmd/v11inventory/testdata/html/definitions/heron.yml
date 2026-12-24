@@ -1,0 +1,39 @@
+id: heron-fixture
+name: Heron Fixture
+search:
+  inputs:
+    q: '{{.Keywords}}'
+    sort: added
+  paths:
+    - path: browse.php
+  rows:
+    selector: 'table.results > tbody > tr:not(.header)'
+  fields:
+    category:
+      selector: 'td.cat a[href^="/browse?cat="]'
+      attribute: href
+      filters:
+        - name: regexp
+          args: 'cat=(\d+)'
+    title:
+      selector: td.name a.title
+      remove: span.badge
+    details:
+      selector: td.name a.title
+      attribute: HREF
+    download:
+      selector: 'a[href$=".torrent"]'
+      attribute: href
+    size:
+      selector: td.size
+      attribute: data-bytes
+    date:
+      selector: td.added time
+      attribute: datetime
+    seeders:
+      selector: 'td:nth-child(5)'
+    leechers:
+      selector: 'td:last-child'
+      filters:
+        - name: re_replace
+          args: [',', '']

@@ -27,7 +27,7 @@ func TestReleaseFilterErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			search := fixtureSearch(t, "\n        - "+tc.filter)
 			// Definition failures are visible even when the response has no rows.
-			_, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: json.RawMessage("[]")})
+			_, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: json.RawMessage("[]")}, "json")
 			if kind != tc.kind {
 				t.Fatalf("failure = %q, want %q", kind, tc.kind)
 			}
@@ -38,7 +38,7 @@ func TestReleaseFilterErrors(t *testing.T) {
 func TestReleaseFilterLimits(t *testing.T) {
 	list := "\n        - {name: regexp, args: '(.+)'}"
 	search := fixtureSearch(t, strings.Repeat(list, maxReleaseFilters+1))
-	_, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: json.RawMessage("[]")})
+	_, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: json.RawMessage("[]")}, "json")
 	if kind != "filter-regex-limit" {
 		t.Fatalf("filter count failure = %q", kind)
 	}
@@ -113,7 +113,7 @@ func TestReleaseFilterTimeoutDropsRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	releases, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: body})
+	releases, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: body}, "json")
 	if kind != "" || len(releases) != 1 || releases[0].Download != "https://fixture.invalid/kept" {
 		t.Fatalf("released %d rows, failure %q", len(releases), kind)
 	}

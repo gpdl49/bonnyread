@@ -1,0 +1,109 @@
+{
+  "Tree": "5464bfd8b05496b39d66772f40bda3ba5d44e873",
+  "Definitions": {
+    "heron.yml": [
+      {
+        "Values": {
+          "Keywords": "heron"
+        },
+        "ResponseURL": "https://heron.invalid/tracker/browse.php?q=heron",
+        "Body": "<!doctype html>\n<html><head><title>Heron</title></head><body>\n<table class=\"results\"><tbody>\n<tr class=\"header\"><td>Cat</td><td>Name</td><td>Size</td><td>Added</td><td>S</td><td>L</td></tr>\n<tr>\n <td class=\"cat\"><a href=\"/browse?cat=2040\">Movies</a></td>\n <td class=\"name\"><a class=\"title\" href=\"details.php?id=11\">Heron Alpha 2026 <span class=\"badge\">NEW</span></a> <a href=\"/dl/11/Heron.Alpha.torrent\">DL</a></td>\n <td class=\"size\" data-bytes=\"734003200\">700 MB</td>\n <td class=\"added\"><time datetime=\"2026-11-30T08:15:00+05:30\">yesterday</time></td>\n <td>12</td>\n <td>1,204</td>\n</tr>\n<tr>\n <td class=\"cat\"><a href=\"/browse?cat=5000\">TV</a></td>\n <td class=\"name\"><a class=\"title\" href=\"details.php?id=12\">Heron Missing Link</a></td>\n <td class=\"size\" data-bytes=\"1\">1 B</td>\n <td class=\"added\"><time datetime=\"2026-11-29T00:00:00Z\">earlier</time></td>\n <td>0</td>\n <td>0</td>\n</tr>\n<tr>\n <td class=\"cat\"><a href=\"/browse?cat=5030\">TV</a></td>\n <td class=\"name\"><a class=\"title\" href=\"https://mirror.heron.invalid/details.php?id=13\">  Heron&nbsp;Beta S01E02  </a> <a href=\"https://heron.invalid/dl/13/Heron.Beta.torrent\">DL</a></td>\n <td class=\"size\" data-bytes=\"0\">0 B</td>\n <td class=\"added\"><time datetime=\"2026-12-01T23:59:59Z\">today</time></td>\n <td>3</td>\n <td>0</td>\n</tr>\n</tbody></table>\n<table class=\"other\"><tbody><tr><td>noise</td></tr></tbody></table>\n</body></html>\n",
+        "WantPath": "browse.php",
+        "WantInputs": {
+          "q": "heron",
+          "sort": "added"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://heron.invalid/tracker/details.php?id=11",
+            "key": "5b1eee8a81b96c736ef0002dd6ad99e0493da8d34e67fa84e75b236db043d25f",
+            "title": "Heron Alpha 2026",
+            "size": 734003200,
+            "publishedAt": "2026-11-30T02:45:00Z",
+            "categories": [
+              2040
+            ],
+            "attributes": {
+              "leechers": "1204",
+              "seeders": "12"
+            },
+            "priority": 0,
+            "download": "https://heron.invalid/dl/11/Heron.Alpha.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://mirror.heron.invalid/details.php?id=13",
+            "key": "be5d528d5d2692f47598480ba44fdb3a9e48fe1ede9a8db6e1d7053a506b7e40",
+            "title": "Heron Beta S01E02",
+            "publishedAt": "2026-12-01T23:59:59Z",
+            "categories": [
+              5030
+            ],
+            "attributes": {
+              "leechers": "0",
+              "seeders": "3"
+            },
+            "priority": 0,
+            "download": "https://heron.invalid/dl/13/Heron.Beta.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://heron.invalid/tracker/browse.php",
+        "Body": "<html><body><table class=\"results\"><tbody><tr class=\"header\"><td>Cat</td></tr></tbody></table></body></html>",
+        "WantPath": "browse.php",
+        "WantInputs": {
+          "q": "",
+          "sort": "added"
+        },
+        "WantReleases": []
+      }
+    ],
+    "kestrel.yml": [
+      {
+        "Values": {
+          "Keywords": "gamma"
+        },
+        "ResponseURL": "https://kestrel.invalid/list/search?term=gamma",
+        "Body": "<html><body>\n<div id=\"listing\">\n <article class=\"entry\" data-dl=\"/get/1\">\n  <h2>One</h2><p>summary</p><a class=\"more\" href=\"/item/1\">more</a>\n  <dl><dt>Title</dt><dd> Kestrel  Gamma 1080p </dd><dt>Peers</dt><dd><b>5</b> / <i>2</i></dd></dl>\n </article>\n <article class=\"pinned\" data-dl=\"https://cdn.kestrel.invalid/get/2.torrent\">\n  <a class=\"more\" href=\"/item/2\">before heading</a><h2>Two</h2>\n  <dl><dt>Title</dt><dd>Kestrel Delta</dd></dl>\n </article>\n <article class=\"entry\">\n  <dl><dt>Title</dt><dd>No Download</dd></dl>\n </article>\n <article class=\"entry\" data-dl=\"/get/4\">\n  <dl><dt>Name</dt><dd>No Title Label</dd></dl>\n </article>\n <section><article class=\"entry\" data-dl=\"/get/5\"><dl><dt>Title</dt><dd>Nested Not Row</dd></dl></article></section>\n</div>\n<article class=\"entry\" data-dl=\"/get/6\"><dl><dt>Title</dt><dd>Outside</dd></dl></article>\n</body></html>\n",
+        "WantPath": "/list/search",
+        "WantInputs": {
+          "term": "gamma"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://kestrel.invalid/item/1",
+            "key": "de29e477b3c2d0f4a637f2c73bb596172d935799732f30ce93f631c2304ac0cb",
+            "title": "Kestrel.Gamma.1080p",
+            "attributes": {
+              "seeders": "5"
+            },
+            "priority": 0,
+            "download": "https://kestrel.invalid/get/1"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://cdn.kestrel.invalid/get/2.torrent",
+            "key": "0518c0f998414d9d3cdce073e13b1658f2dadca42199cbfd1901861b19f66da4",
+            "title": "Kestrel.Delta",
+            "priority": 0,
+            "download": "https://cdn.kestrel.invalid/get/2.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://kestrel.invalid/list/latest",
+        "Body": "<html><body><div id=\"listing\"></div></body></html>",
+        "WantPath": "/list/latest",
+        "WantInputs": {
+          "term": ""
+        },
+        "WantReleases": []
+      }
+    ]
+  }
+}
