@@ -1,6 +1,8 @@
 // Package model contains values stored in the first-live catalog.
 package model
 
+import "time"
+
 type ReleaseProtocol string
 
 const (
@@ -9,6 +11,7 @@ const (
 )
 
 type Release struct {
+	TVPack            *TVPackOffer    `json:"tvPack,omitempty"` // Private to expiring season search rows.
 	Protocol          ReleaseProtocol `json:"protocol,omitempty"`
 	ID                string          `json:"id"`
 	Title             string          `json:"title"`
@@ -161,4 +164,30 @@ type NamingPresetSource struct {
 	OriginHost string `json:"originHost,omitempty"`
 	AppVersion string `json:"appVersion,omitempty"`
 	CapturedAt string `json:"capturedAt,omitempty"`
+}
+
+// TVPackOffer pins the placement and episode identities evaluated by the search.
+type TVPackOffer struct {
+	TitleSlotID      int64
+	SeasonID         int64
+	SeasonNumber     int
+	TVDBID           int64
+	RootID           string
+	RootPath         string
+	Path             string
+	SlotDefinitionID string
+	QualityProfileID int64
+	FullSeason       bool
+	Targets          []TVPackTarget
+
+	// Advertised facts used by the evaluator. Keep the rest of the provider payload out of the offer.
+	PublishedAt time.Time
+	Seeders     string
+	Peers       string
+}
+
+type TVPackTarget struct {
+	ItemSlotID int64
+	Episode    int
+	Gain       bool
 }

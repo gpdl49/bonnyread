@@ -24,13 +24,22 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 func TestTVSeasonSearchHTTP(t *testing.T) {
-	checkPlatformEngines(t, checkTVSeasonSearchHTTP)
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		t.Run("pack", func(t *testing.T) { checkTVSeasonSearchHTTP(t, database, true) })
+		t.Run("multi_episode", func(t *testing.T) {
+			if database.IsPostgres() {
+				database = store.PostgreSQL(storetest.PostgresDSN(t))
+			}
+			checkTVSeasonSearchHTTP(t, database, false)
+		})
+	})
 }
 
-func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig) {
+func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSeason bool) {
 	h := openIdentityApp(t, func(config *Config) {
 		config.Database = database
 		config.TVLibraryDir = filepath.Join(filepath.Dir(config.LibraryDir), "television")
@@ -58,7 +67,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 	scoped := func(name, role, kind, groupID string) (string, *http.Cookie) {
 		return f.scopedUser(name, fmt.Sprintf(`{"role":%q,"kinds":[%q],"libraryGroupIds":[%q]}`, role, kind, groupID))
 	}
-	_, member := scoped("season-operator", "member", "tv", tvGroup)
+	memberID, member := scoped("season-operator", "member", "tv", tvGroup)
 	_, wrongGroup := scoped("season-other-library", "member", "tv", movieGroup)
 	_, wrongKind := scoped("season-other-kind", "member", "movie", tvGroup)
 	_, viewer := scoped("season-viewer", "viewer", "tv", tvGroup)
@@ -138,6 +147,10 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 	db.Title.UpdateOneID(placement.TitleID).SetUseSceneNumbering(false).SaveX(ctx)
 
 	var queries atomic.Int32
+	payload := "S01"
+	if !fullSeason {
+		payload = "S01E01E02"
+	}
 	const downloadSecret = "fixture-download-token-must-not-leak"
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -151,11 +164,11 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 				t.Error("indexer received an unexpected or over-budget season query")
 			}
 			fmt.Fprintf(w, `<rss><channel>
-			  <item><guid>pack</guid><title>Quiet.Harbor.S01.1080p.WEB-DL.H264-Test</title><enclosure url="/api?t=get&amp;id=%s" length="1000000"/><attr name="category" value="5000"/></item>
+			  <item><guid>pack</guid><title>Quiet.Harbor.%s.1080p.WEB-DL.H264-Test</title><enclosure url="/api?t=get&amp;id=%s" length="1000000"/><attr name="category" value="5000"/></item>
 			  <item><guid>single</guid><title>Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test</title><enclosure url="/api?t=get&amp;id=%s" length="1000000"/><attr name="category" value="5000"/></item>
 			  <item><guid>wrong</guid><title>Quiet.Harbor.S02.1080p.WEB-DL.H264-Test</title><enclosure url="/api?t=get&amp;id=%s" length="1000000"/><attr name="category" value="5000"/></item>
 			<item><guid>unsafe</guid><title>Quiet.Harbor.S01E02.1080p.WEB-DL.H264-Test</title><enclosure url="/api?t=get&amp;token=%s" length="1000000"/><attr name="category" value="5000"/></item>
-			</channel></rss>`, downloadSecret, downloadSecret, downloadSecret, downloadSecret)
+			</channel></rss>`, payload, downloadSecret, downloadSecret, downloadSecret, downloadSecret)
 		default:
 			t.Errorf("unexpected indexer action %q", q.Get("t"))
 			w.WriteHeader(http.StatusBadRequest)
@@ -252,7 +265,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 				t.Fatalf("unexpected indexer result %+v", report)
 			}
 			pack, single, wrong, unsafe := report.Candidates[0], report.Candidates[1], report.Candidates[2], report.Candidates[3]
-			if !pack.Selected || !pack.FullSeason || !slices.Equal(pack.Gain, []int{1, 2}) || pack.Rank == nil ||
+			if !pack.Selected || pack.FullSeason != fullSeason || !slices.Equal(pack.Gain, []int{1, 2}) || pack.Rank == nil ||
 				single.Selected || !single.Fallback || len(single.Findings) == 0 || wrong.Verdict != "reject" ||
 				unsafe.Verdict != "reject" || !slices.ContainsFunc(unsafe.Findings, func(finding gen.EvaluationFinding) bool {
 				return finding.Code == "untrusted_nzb_origin"
@@ -290,10 +303,12 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 	if revokedState != "cancelled" || queries.Load() != 1 {
 		t.Fatalf("revoked job state=%s, total season queries=%d", revokedState, queries.Load())
 	}
-	if db.TVSearch.Query().CountX(ctx) != 0 || db.IndexerSearch.Query().CountX(ctx) != 0 || db.TVDownload.Query().CountX(ctx) != 0 ||
+	if db.TVSearch.Query().CountX(ctx) != 0 || db.IndexerSearch.Query().CountX(ctx) != 1 || db.TVDownload.Query().CountX(ctx) != 0 ||
 		db.PendingGrab.Query().CountX(ctx) != 0 || db.ItemSlot.Query().Where(itemslot.MonitoredEQ(true)).CountX(ctx) != 2 {
-		t.Fatal("season search changed monitoring or created acquisition records")
+		t.Fatal("season search did not keep exactly one private source, or changed acquisition state")
 	}
+
+	checkTVPackPreparation(t, f, stored, memberID, tvGroup, mainIndexer, member)
 
 	if _, err := app.store.State.DB.ExecContext(ctx, store.Bind(app.store.IsPostgres(),
 		"UPDATE river_job SET created_at = ? WHERE id = ?"), time.Now().UTC().Add(-2*time.Hour), id); err != nil {

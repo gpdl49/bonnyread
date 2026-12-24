@@ -1,0 +1,106 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+)
+
+// Exercise the private handoff from a real season worker completion using
+// the synthetic Newznab fixture in TestTVSeasonSearchHTTP.
+func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow, memberID, tvGroup, indexerID string, member *http.Cookie) {
+	t.Helper()
+	ctx, app := t.Context(), f.core
+	db := app.store.Catalog
+	source := db.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(tvPackSearchKey(job.ID, job.CreatedAt)),
+		indexersearch.IndexerIDEQ(indexerID)).OnlyX(ctx)
+	if len(source.Releases) != 1 || source.Releases[0].TVPack == nil {
+		t.Fatal("only the selected pack should be retained for preparation")
+	}
+	ref := tvPackRecommendationRef{JobID: job.ID, SearchCreatedAt: job.CreatedAt, ReleaseID: source.Releases[0].ID}
+	principalContext := func(cookie *http.Cookie) context.Context {
+		p, err := app.Authenticate(ctx, httpapi.CredentialSession, cookie.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return httpapi.WithPrincipal(ctx, p)
+	}
+	refuse := func(ctx context.Context, ref tvPackRecommendationRef, want error) {
+		t.Helper()
+		row, created, err := app.prepareTVPackGrab(ctx, ref)
+		if row != nil || created || err == nil || want != nil && !errors.Is(err, want) {
+			t.Fatalf("unexpected refused preparation: created=%t err=%v want=%v", created, err, want)
+		}
+	}
+	refuse(principalContext(f.owner), ref, errTVPackUnavailable)
+	refuse(principalContext(member), ref, nil) // Search permission alone cannot reserve.
+	manager := f.assign(memberID, `{"role":"manager","kinds":["tv"],"libraryGroupIds":["`+tvGroup+`"]}`, f.owner)
+	managerCtx := principalContext(member)
+	staleRef := ref
+	staleRef.SearchCreatedAt = staleRef.SearchCreatedAt.Add(-time.Second)
+	refuse(managerCtx, staleRef, errTVPackUnavailable)
+
+	slot := db.ItemSlot.Query().Order(itemslot.ByID()).FirstX(ctx)
+	db.ItemSlot.UpdateOneID(slot.ID).SetMonitored(false).ExecX(ctx)
+	refuse(managerCtx, ref, errTVPackStale)
+	db.ItemSlot.UpdateOneID(slot.ID).SetMonitored(true).ExecX(ctx)
+	placement := db.TitleSlot.GetX(ctx, slot.TitleSlotID)
+	db.TitleSlot.UpdateOneID(placement.ID).SetPath("moved").ExecX(ctx)
+	refuse(managerCtx, ref, errTVPackStale)
+	db.TitleSlot.UpdateOneID(placement.ID).SetPath(placement.Path).ExecX(ctx)
+	// The pack still passes Any after this file arrives, but its exact gain
+	// changed. A range must still pass every payload episode.
+	db.TitleSlot.UpdateOneID(placement.ID).SetPackPolicyOverride(map[string]any{"policy": "any"}).ExecX(ctx)
+	file := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
+		SetPath("Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test.mkv").SetSizeBytes(1000000).SaveX(ctx)
+	db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(slot.ID).ExecX(ctx)
+	refuse(managerCtx, ref, errTVPackStale)
+	db.CatalogFile.DeleteOneID(file.ID).ExecX(ctx)
+	db.TitleSlot.UpdateOneID(placement.ID).ClearPackPolicyOverride().ExecX(ctx)
+
+	db.User.UpdateOneID(memberID).SetDisabled(true).ExecX(ctx)
+	refuse(managerCtx, ref, errTVPackUnavailable)
+	db.User.UpdateOneID(memberID).SetDisabled(false).ExecX(ctx)
+	if db.TVPackGrab.Query().CountX(ctx) != 0 || db.TVPackGrabTarget.Query().CountX(ctx) != 0 {
+		t.Fatal("a refusal reserved slots")
+	}
+
+	original := source.Releases[0]
+	row, created, err := app.prepareTVPackGrab(managerCtx, ref)
+	if err != nil || !created {
+		t.Fatalf("prepare selected pack: created=%t err=%v", created, err)
+	}
+	if row.ReleaseID != original.ID || row.ReleaseTitle != original.Title || row.ReleaseSizeBytes != original.SizeBytes ||
+		row.IndexerID != indexerID || row.NzbURL != original.NZBURL || row.FullSeason != original.TVPack.FullSeason ||
+		row.TitleSlotID != placement.ID || row.RootFolderID != placement.RootFolderID || row.PlacementPath != placement.Path || len(row.Edges.Targets) != 2 {
+		t.Fatal("reservation differs from selected release or placement")
+	}
+	for i, target := range row.Edges.Targets {
+		want := original.TVPack.Targets[i]
+		if target.Episode != want.Episode || target.ItemSlotID != want.ItemSlotID || target.Gain != want.Gain {
+			t.Fatalf("reservation target differs at episode %d", want.Episode)
+		}
+	}
+	db.IndexerSearch.DeleteOneID(source.ID).ExecX(ctx)
+	replay, created, err := app.prepareTVPackGrab(managerCtx, ref)
+	if err != nil || created || replay.ID != row.ID || len(replay.Edges.Targets) != len(row.Edges.Targets) {
+		t.Fatalf("replay after source removal: created=%t err=%v", created, err)
+	}
+	f.expect(f.call("DELETE", "/api/v1/users/"+memberID+"/role-assignments/"+manager.ID, "", f.owner), http.StatusNoContent, "")
+	refuse(managerCtx, ref, nil) // A stale caller principal cannot override revocation.
+	if db.TVDownload.Query().ExistX(ctx) || db.CatalogFile.Query().ExistX(ctx) {
+		t.Fatal("reservation created a download or file")
+	}
+	var submits int
+	if err := app.store.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE args ->> 'action' = '"+tvSubmitAction+"'").Scan(&submits); err != nil || submits != 0 {
+		t.Fatalf("unexpected submit jobs: %d (%v)", submits, err)
+	}
+}

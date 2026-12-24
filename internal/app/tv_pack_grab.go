@@ -1,0 +1,257 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+var (
+	errTVPackUnavailable = errors.New("TV pack recommendation unavailable")
+	errTVPackStale       = errors.New("TV pack recommendation is stale")
+	errTVPackRestored    = errors.New("TV pack reservation was restored without its release URL")
+)
+
+// saveTVPackOffers runs behind the season search's completion fence. Private
+// offers use the existing indexer search expiry and backup filtering.
+func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt time.Time, result tvSeasonSearchResult) error {
+	selected := make(map[string]bool, len(result.Selection))
+	for _, pick := range result.Selection {
+		selected[pick.Decision.ReleaseID] = pick.Selected && pick.Decision.Verdict == evaluate.Accept
+	}
+	for _, source := range result.Indexers {
+		row, err := tx.Catalog.Indexer.Get(ctx, source.IndexerID)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if row.Driver != indexer.DriverNewznab || !row.EnableInteractiveSearch {
+			continue
+		}
+		var offers []model.Release
+		for _, candidate := range source.Candidates {
+			if candidate.packRelease == nil || !selected[candidate.Decision.ReleaseID] {
+				continue
+			}
+			release := *candidate.packRelease
+			link, err := safeTVNZBURL(row, release.NZBURL)
+			if err != nil || release.Protocol != model.ProtocolUsenet {
+				continue
+			}
+			release.NZBURL = link
+			offers = append(offers, release)
+		}
+		if len(offers) > 0 {
+			if err := tx.Catalog.IndexerSearch.Create().SetSearchID(tvPackSearchKey(jobID, createdAt)).SetIndexerID(row.ID).
+				SetExpiresAt(createdAt.Add(indexerSearchTTL)).SetReleases(offers).SetOutcome(source.Outcome).Exec(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func tvPackSearchKey(jobID int64, createdAt time.Time) string {
+	return "tv-season:" + strconv.FormatInt(jobID, 10) + ":" + createdAt.UTC().Format(time.RFC3339Nano)
+}
+
+// The creation time distinguishes a reused River ID after a logical restore.
+type tvPackRecommendationRef struct {
+	JobID           int64
+	SearchCreatedAt time.Time
+	ReleaseID       string
+}
+
+// prepareTVPackGrab is the internal entry point for a selected season result.
+// It records one immutable reservation and its full footprint. The work
+// transaction does not publish a grab event, create a download or enqueue work.
+func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationRef) (*ent.TVPackGrab, bool, error) {
+	jobID, releaseID := ref.JobID, ref.ReleaseID
+	indexerID := managedResultIndexer(releaseID)
+	principal := requestPrincipal(ctx)
+	requester := principal.UserID
+	if jobID <= 0 || ref.SearchCreatedAt.IsZero() || indexerID == "" || requester == "" || principal.TOTPEnrolmentRequired {
+		return nil, false, errTVPackUnavailable
+	}
+	var reservation *ent.TVPackGrab
+	var created bool
+	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		prior, err := tx.Catalog.TVPackGrab.Query().Where(tvpackgrab.SearchJobIDEQ(jobID),
+			tvpackgrab.SearchCreatedAtEQ(ref.SearchCreatedAt), tvpackgrab.ReleaseIDEQ(releaseID)).
+			WithTargets(func(q *ent.TVPackGrabTargetQuery) { q.Order(tvpackgrabtarget.ByEpisode()) }).Only(ctx)
+		if err == nil {
+			if prior.RequesterID != requester {
+				return errTVPackUnavailable
+			}
+			if _, err := authorizeTVPackGrab(ctx, tx.Catalog, prior.TitleSlotID, prior.RootFolderID); err != nil {
+				return err
+			}
+			if prior.NzbURL == "" {
+				return errTVPackRestored
+			}
+			reservation = prior
+			return nil
+		}
+		if !ent.IsNotFound(err) {
+			return err
+		}
+
+		job, err := app.store.Queue.JobGetTx(ctx, tx.SQL, jobID)
+		if errors.Is(err, rivertype.ErrNotFound) {
+			return errTVPackUnavailable
+		}
+		if err != nil {
+			return err
+		}
+		var args workArgs
+		if !job.CreatedAt.Equal(ref.SearchCreatedAt) || job.Kind != args.Kind() || job.State != rivertype.JobStateCompleted ||
+			json.Unmarshal(job.EncodedArgs, &args) != nil || args.Action != tvSeasonSearchAction || args.Requester != requester {
+			return errTVPackUnavailable
+		}
+		placement, season, err := tvSeasonSearchIDs(args)
+		if err != nil {
+			return errTVPackUnavailable
+		}
+		ctx, err := authorizeTVPackGrab(ctx, tx.Catalog, placement, args.TVSeasonRoot)
+		if err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		if !job.CreatedAt.Add(indexerSearchTTL).After(now) {
+			return errTVPackStale
+		}
+		source, err := tx.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(tvPackSearchKey(jobID, job.CreatedAt)),
+			indexersearch.IndexerIDEQ(indexerID)).WithIndexer().Only(ctx)
+		if ent.IsNotFound(err) {
+			return errTVPackUnavailable
+		}
+		if err != nil {
+			return err
+		}
+		if !source.ExpiresAt.After(now) {
+			return errTVPackStale
+		}
+		idx := slices.IndexFunc(source.Releases, func(r model.Release) bool { return r.ID == releaseID })
+		if idx < 0 || source.Releases[idx].TVPack == nil {
+			return errTVPackUnavailable
+		}
+		release := source.Releases[idx]
+		if err := app.revalidateTVPackOffer(ctx, tx, placement, season, source.Edges.Indexer, release); err != nil {
+			return err
+		}
+		reservation, err = tx.ClaimTVPackGrab(ctx, jobID, job.CreatedAt, requester, release)
+		created = err == nil
+		return err
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return reservation, created, nil
+}
+
+func authorizeTVPackGrab(ctx context.Context, catalog *ent.Client, placementID int64, rootID string) (context.Context, error) {
+	placement, err := catalog.TitleSlot.Get(ctx, placementID)
+	if ent.IsNotFound(err) {
+		return ctx, errTVPackStale
+	}
+	if err != nil {
+		return ctx, err
+	}
+	if placement.RootFolderID != rootID {
+		return ctx, errTVPackStale
+	}
+	groups, err := rootLibraryGroups(ctx, catalog, []string{rootID})
+	if err != nil {
+		return ctx, err
+	}
+	target := httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups}
+	// The supplied principal may have narrower credential scopes. Also load
+	// the actual user and assignments inside the writer transaction.
+	if err := authorizeTarget(ctx, tvGrabPermission, target); err != nil {
+		return ctx, err
+	}
+	user, err := catalog.User.Get(ctx, requestPrincipal(ctx).UserID)
+	if ent.IsNotFound(err) || err == nil && user.Disabled {
+		return ctx, errTVPackUnavailable
+	}
+	if err != nil {
+		return ctx, err
+	}
+	rows, err := loadAssignments(ctx, catalog, user.ID)
+	if err != nil {
+		return ctx, err
+	}
+	assignments, grants := scopedAssignments(user, rows)
+	ctx = httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: user.ID, Grants: grants, Assignments: assignments})
+	return ctx, authorizeTarget(ctx, tvGrabPermission, target)
+}
+
+func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placement, season int64, row *ent.Indexer, release model.Release) error {
+	if row == nil || row.Driver != indexer.DriverNewznab || !row.EnableInteractiveSearch || release.Protocol != model.ProtocolUsenet {
+		return errTVPackStale
+	}
+	link, err := safeTVNZBURL(row, release.NZBURL)
+	if err != nil || link != release.NZBURL {
+		return errTVPackStale
+	}
+	snapshot, err := readTVSeasonEvaluation(ctx, tx.Catalog, placement, season, app.clock())
+	if err != nil {
+		var refusal *httpapi.Problem
+		if errors.As(err, &refusal) && refusal.Status != 403 {
+			return fmt.Errorf("%w: %w", errTVPackStale, err)
+		}
+		return err
+	}
+	offer := snapshot.offer
+	if err := tx.ValidateTVMonitoringBindings(ctx, store.TVMonitoringInput{RootFolderID: offer.RootID,
+		SlotDefinitionID: offer.SlotDefinitionID, QualityProfileID: offer.QualityProfileID, Path: offer.Path}); err != nil {
+		return err
+	}
+	root, err := tx.Catalog.RootFolder.Get(ctx, offer.RootID)
+	if err != nil {
+		return err
+	}
+	issue, free := inspectRoot(root)
+	if issue != "" {
+		return errTVPackStale
+	}
+	snapshot.target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
+	decision := snapshot.evaluate(ctx, row, acquisition.Release{
+		Key: strings.TrimPrefix(release.ID, "managed:"+row.ID+":"), Title: release.Title, Size: release.SizeBytes,
+		Protocol: release.Protocol, Download: link, Priority: row.Priority, PublishedAt: release.TVPack.PublishedAt,
+		Attributes: map[string]string{"seeders": release.TVPack.Seeders, "peers": release.TVPack.Peers},
+	})
+	current := snapshot.packOffer(decision)
+	if decision.ReleaseID != release.ID || current == nil || !sameTVPackOffer(*release.TVPack, *current) {
+		return errTVPackStale
+	}
+	return nil
+}
+
+func sameTVPackOffer(old, current model.TVPackOffer) bool {
+	return old.TitleSlotID == current.TitleSlotID && old.SeasonID == current.SeasonID &&
+		old.SeasonNumber == current.SeasonNumber && old.TVDBID == current.TVDBID &&
+		old.RootID == current.RootID && old.RootPath == current.RootPath && old.Path == current.Path && old.SlotDefinitionID == current.SlotDefinitionID &&
+		old.QualityProfileID == current.QualityProfileID && old.FullSeason == current.FullSeason &&
+		slices.Equal(old.Targets, current.Targets)
+}

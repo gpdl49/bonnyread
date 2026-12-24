@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -113,6 +114,13 @@ func (tx *Tx) ClaimTVGrab(ctx context.Context, itemSlotID int64, release model.R
 		return nil, false, err
 	}
 	if busy {
+		return nil, false, ErrTVSlotBusy
+	}
+	packBusy, err := tx.Catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDEQ(itemSlotID)).Exist(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if packBusy {
 		return nil, false, ErrTVSlotBusy
 	}
 	id, err := uuid.NewV7()
