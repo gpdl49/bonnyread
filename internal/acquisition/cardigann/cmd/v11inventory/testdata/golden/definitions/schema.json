@@ -47,7 +47,27 @@
             "type": "object",
             "oneOf": [{"required": ["selector"]}, {"required": ["text"]}],
             "additionalProperties": false,
-            "properties": {"selector": {"type": "string"}, "text": {"type": "string"}}
+            "properties": {
+              "selector": {"type": "string"},
+              "text": {"type": "string"},
+              "filters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "args"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {"enum": ["regexp", "re_replace"]},
+                    "args": {
+                      "oneOf": [
+                        {"type": "string"},
+                        {"type": "array", "items": {"type": "string"}}
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -9,7 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 )
 
-const goldenTree = "734564a50e2d93dbe5deaf8055c2788cf280dc81"
+const goldenTree = "317b6419626247b0e3849cc9c0226247b5c62fee"
 
 func TestGoldenFixture(t *testing.T) {
 	manifest, err := loadCases("testdata/golden/cases.json")
@@ -40,7 +40,8 @@ func TestGoldenFixture(t *testing.T) {
 	}
 	f = r.Files[1]
 	if f.Validation == nil || f.Validation.Warnings != 0 || f.File != "orchard.yml" || f.Candidates != 5 || f.Compiled != 5 || f.Render.Rendered != 5 ||
-		f.Fixtures.Cases != 2 || f.Fixtures.Passed != 2 {
+		f.Fixtures.Cases != 3 || f.Fixtures.Passed != 3 ||
+		f.FilterRegex == nil || *f.FilterRegex != (filterRegexCounts{Regexp: 1, ReReplace: 2, Compiled: 3, Probed: 3}) {
 		t.Fatalf("report %s", data)
 	}
 	if _, again := run(); !bytes.Equal(data, again) {
@@ -87,7 +88,7 @@ func TestGoldenReleaseOrder(t *testing.T) {
 		t.Fatalf("report %+v, error %v", r, err)
 	}
 	orchard := r.Files[1].Fixtures
-	if orchard.Passed != 1 || len(orchard.Failures) != 1 || orchard.Failures[0] != (fixtureFailure{1, "releases-mismatch"}) {
+	if orchard.Passed != 2 || len(orchard.Failures) != 1 || orchard.Failures[0] != (fixtureFailure{1, "releases-mismatch"}) {
 		t.Fatalf("fixture report %+v", orchard)
 	}
 }

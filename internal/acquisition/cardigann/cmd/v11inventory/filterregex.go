@@ -76,10 +76,26 @@ func checkFilterRegexes(root *yaml.Node, issues *validationResult) filterRegexCo
 }
 
 func checkFilterRegex(filter *yaml.Node, replace bool, counts *filterRegexCounts, issues *validationResult) {
+	values, node, kind := filterRegexArgs(filter, replace)
+	if kind != "" {
+		issues.add(node, kind, false)
+		return
+	}
+	compiled, err := probeFilterRegex(values, replace)
+	if compiled {
+		counts.Compiled++
+	}
+	if kind := filterRegexError(err); kind != "" {
+		issues.add(values[0], kind, false)
+	} else {
+		counts.Probed++
+	}
+}
+
+func filterRegexArgs(filter *yaml.Node, replace bool) ([]*yaml.Node, *yaml.Node, string) {
 	args := field(filter, "args")
 	if args == nil {
-		issues.add(filter, "filter-regex-args", false)
-		return
+		return nil, filter, "filter-regex-args"
 	}
 	values := []*yaml.Node{args}
 	if args.Kind == yaml.SequenceNode {
@@ -90,35 +106,31 @@ func checkFilterRegex(filter *yaml.Node, replace bool, counts *filterRegexCounts
 		want = 2
 	}
 	if len(values) != want {
-		issues.add(args, "filter-regex-args", false)
-		return
+		return nil, args, "filter-regex-args"
 	}
 	for _, value := range values {
 		if !isString(value) {
-			issues.add(value, "filter-regex-args", false)
-			return
+			return nil, value, "filter-regex-args"
 		}
 		if len(value.Value) > maxFilterRegexArgBytes {
-			issues.add(value, "filter-regex-limit", false)
-			return
+			return nil, value, "filter-regex-limit"
 		}
 	}
+	return values, nil, ""
+}
 
-	compiled, err := probeFilterRegex(values, replace)
-	if compiled {
-		counts.Compiled++
-	}
+func filterRegexError(err error) string {
 	switch {
 	case err == nil:
-		counts.Probed++
+		return ""
 	case errors.Is(err, dotnetregex.ErrUnknownBlock):
-		issues.add(values[0], "regex_unknown_block", false)
+		return "regex_unknown_block"
 	case errors.Is(err, dotnetregex.ErrTimeout):
-		issues.add(values[0], "filter-regex-timeout", false)
+		return "filter-regex-timeout"
 	case errors.Is(err, dotnetregex.ErrReplaceLimit):
-		issues.add(values[0], "filter-regex-limit", false)
+		return "filter-regex-limit"
 	default:
-		issues.add(values[0], "filter-regex-invalid", false)
+		return "filter-regex-invalid"
 	}
 }
 

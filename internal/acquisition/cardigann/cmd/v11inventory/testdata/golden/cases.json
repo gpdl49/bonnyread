@@ -1,5 +1,5 @@
 {
-  "Tree": "734564a50e2d93dbe5deaf8055c2788cf280dc81",
+  "Tree": "317b6419626247b0e3849cc9c0226247b5c62fee",
   "Definitions": {
     "lantern.yml": [
       {
@@ -93,14 +93,21 @@
         "ResponseURL": "https://orchard.invalid/api/catalog",
         "Body": [
           {
-            "filename": "Élf Grove.edition",
+            "filename": "catalog:Élf Grove.edition",
             "url": "/archives/elf.torrent",
             "stats": {
               "leechers": 9
             }
           },
           {
-            "filename": "Cedar Grove",
+            "filename": "Catalog:Case Mismatch.edition",
+            "url": "/archives/rejected.torrent",
+            "stats": {
+              "leechers": 3
+            }
+          },
+          {
+            "filename": "catalog:Cedar__Grove",
             "url": "cedar.torrent",
             "stats": {
               "leechers": 0
@@ -154,6 +161,27 @@
           "query": "new-growth",
           "limit": "25",
           "year": "2026"
+        },
+        "WantReleases": []
+      },
+      {
+        "Values": {
+          "Keywords": "discard"
+        },
+        "ResponseURL": "https://orchard.invalid/api/recent",
+        "Body": [
+          {
+            "filename": "catalog:",
+            "url": "/archives/empty-title.torrent",
+            "stats": {
+              "leechers": 2
+            }
+          }
+        ],
+        "WantPath": "/api/recent",
+        "WantInputs": {
+          "query": "discard",
+          "limit": "25"
         },
         "WantReleases": []
       }
