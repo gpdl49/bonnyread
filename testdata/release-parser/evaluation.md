@@ -415,19 +415,70 @@ hint, so it parses each path as a release title:
 
 The floor minimums equal the totals and there are no known failures.
 
+### Folder entries (2026-12-24)
+
+The corpus format gains the hint `entry: folder` for movie corpora: the case
+title is a folder name, parsed in folder mode as Radarr's
+`ParseMovieTitle(title, true)` does. `movie.ParseFolder` exposes the folder
+mode that `ParsePath` already used for the file name, where a year-first name
+is a match; otherwise it parses like `Parse`. `MovieFacts` dispatches on the
+hint, and the frozen D8 candidates leave folder cases unsupported. The
+exporter reads `ParseMovieTitle(x, true)` with a literal `true` flag as a
+folder entry. Of Radarr's 114 folder-mode rows, 109 are emitted: 99
+`language_contains`, 7 exact `language`, 1 title and 2 IMDb id axes. The
+other 5 name only PortugueseBR or Flemish, which have no ISO 639-1 code, and
+are counted as `no-projectable-assertion`. All 710 earlier cases are
+byte-identical and in the same order, the Sonarr corpus is unchanged, and
+`arr-provenance.json` is unchanged.
+
+No emitted folder row has a year-first name. Scoring the folder cases with
+`Parse` in place of `ParseFolder` gives the same result, so the corpus does
+not exercise the folder-only rule; `TestParseFolder` and
+`TestMovieFactsFolderEntry` cover it with synthetic names. The failures were
+gaps the folder rows exposed in rules shared with title parsing:
+
+- **Languages.** The runtime gains the pinned `LanguageParser` tags it
+  lacked: RoDubbed, HebDubbed, PLDUB, DUBPL, PLLEK and LEKPL, the Catalan
+  spellings catala, catalán and català, VIE, KOR, a counted Ukrainian track
+  (`2xUkr`), and the case-sensitive EN and ES (not after `DTS`). The tags stay
+  word-bounded, so `3xUkrainian` is not a counted track, where Radarr's
+  unbounded `UKR` would match it.
+- **Group.** As in Radarr's `ReleaseGroupParser`, a language tag with a second
+  part (`-Eng-2`) is not a group, so its language is still read.
+- **Structure.** A year that opens a bracket of metadata (`[1987, BDRip]`) ends
+  the title when no other rule matched, as Radarr's normal year rule allows. A
+  digit after the year's separator still blocks it.
+
+`TestParseMovieRadarrLanguages` and `TestParseMovieOpenBracketYear` cover these
+rules with synthetic titles. Measured on linux/amd64, Go 1.27.1, with the CI
+command on a fresh pinned export. `radarr-movie.json` SHA-256
+`8bd6bfb2f07dabf8560e7f3f80d408d730e67e02d73bef584f819d699cc8c950`. "Main
+runtime" is `origin/main` (`4c0fed7`) with only the corpus loader taught the
+hint:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| structure | 161/161 | 161/161 |
+| attributes.language | 11/11 | 11/11 |
+| attributes.language_contains | 119/139 | 139/139 |
+| implied.accepted | 264/268 | 268/268 |
+| other axes | at totals | at totals |
+| combined | 799/819 | 819/819 |
+
+The floor minimums equal the totals and there are no known failures. The
+Sonarr floor stays at 1343/1343.
+
 **E1.1 is not closed by this measurement.** What remains open:
 
-- **Radarr rows that are not projected.** The exporter emits 643 of the 1,034
+- **Radarr rows that are not projected.** The exporter emits 752 of the 1,034
   inline rows it finds, plus 67 cases from all 25 generator rows. Skip
-  reasons: unsupported subject 184, folder-mode entry 114, block statement 36,
-  unsupported argument 22, unsupported local 15, no projectable assertion 9,
-  unsupported accessor 6, unparsed argument 5. Recognized assertions it leaves
-  unprojected: poisoned language axis 8, `Original` language 5, raw
-  hardcoded-subtitle token 4. The emitted rows assert no codec or HDR. The
-  114 folder-mode rows call `ParseMovieTitle(x, true)` directly; the runtime
-  has a folder mode only inside `ParsePath`, and the corpus has no folder
-  entry. Until these are projected, a 710/710 score does not cover "every
-  case" of the Radarr suite.
+  reasons: unsupported subject 184, block statement 36, unsupported argument
+  22, unsupported local 15, no projectable assertion 14, unsupported accessor
+  6, unparsed argument 5. Recognized assertions it leaves unprojected:
+  poisoned language axis 8, `Original` language 5, PortugueseBR language 4,
+  raw hardcoded-subtitle token 4, Flemish language 1. The emitted rows assert
+  no codec or HDR. Until these are projected, an 819/819 score does not cover
+  "every case" of the Radarr suite.
 - **Sonarr.** The Sonarr TV corpus (1343 projected cases) is scored by the
   runtime TV parser in its own floor; see
   [sonarr-evaluation.md](sonarr-evaluation.md).

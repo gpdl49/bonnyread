@@ -101,12 +101,12 @@ type implementationReport struct {
 	Findings    []releaseparser.Finding         `json:"findings,omitempty"`
 }
 
-// titlesOnly marks path-entry cases unsupported for a D8 candidate, which
-// parses release titles only: every axis is omitted, so the cases stay in
-// its denominators.
+// titlesOnly marks path- and folder-entry cases unsupported for a D8
+// candidate, which parses release titles only: every axis is omitted, so the
+// cases stay in its denominators.
 func titlesOnly(parse releaseparser.ParseFunc) releaseparser.ParseFunc {
 	return func(title string, hints releaseparser.Hints) (releaseparser.Facts, error) {
-		if hints.Entry == releaseparser.EntryPath {
+		if hints.Entry != "" {
 			return releaseparser.Facts{}, nil
 		}
 		return parse(title, hints)

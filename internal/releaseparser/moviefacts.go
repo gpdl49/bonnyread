@@ -8,15 +8,19 @@ import (
 
 // MovieFacts projects the runtime movie parser's typed observations onto the
 // conformance axes. The evaluator only calls it for movie corpora. With the
-// path entry hint the title is a file path, parsed by movie.ParsePath.
+// path entry hint the title is a file path, parsed by movie.ParsePath; with
+// the folder entry hint it is a folder name, parsed by movie.ParseFolder.
 func MovieFacts(title string, hints Hints) (Facts, error) {
 	var parsed movie.Release
 	var err error
-	if hints.Entry == EntryPath {
+	switch hints.Entry {
+	case EntryPath:
 		var found movie.PathRelease
 		found, err = movie.ParsePath(title)
 		parsed = found.Release
-	} else {
+	case EntryFolder:
+		parsed, err = movie.ParseFolder(title)
+	default:
 		parsed, err = movie.Parse(title)
 	}
 	if err != nil {

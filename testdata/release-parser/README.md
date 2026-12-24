@@ -62,8 +62,10 @@ a `source` from the manifest. `hints` carries optional `search_kind`
 boolean, and `entry`. `entry` is absent for a release title, or `path` when
 the title is a file path that the parser resolves with folder fallbacks
 (Sonarr `ParsePath`, Radarr `ParseMoviePath`); both `/` and `\` separate its
-components. The frozen D8 candidates parse titles only and leave path cases
-unsupported. Omit hints for an unhinted case.
+components. In a movie corpus `entry` may also be `folder`: the title is a
+folder name parsed in folder mode (Radarr `ParseMovieTitle` with `isDir` set),
+where a year-first name is a match. The frozen D8 candidates parse titles only
+and leave path and folder cases unsupported. Omit hints for an unhinted case.
 
 A case asserts at least one axis across `structure` and `attributes`. An
 omitted expected axis makes no assertion. Explicit JSON `null` asserts

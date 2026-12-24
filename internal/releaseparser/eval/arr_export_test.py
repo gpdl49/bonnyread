@@ -289,7 +289,7 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(report["skipped"], {"no-projectable-assertion": 3})
         self.assertEqual(report["axes"]["rejected"], 3)
 
-    def test_radarr_rejection_projects_rejected_and_folder_mode_stays_skipped(self):
+    def test_radarr_rejection_projects_rejected_in_title_and_folder_mode(self):
         cases, report, _ = self.run_app("radarr", {"R.cs": fixture("""
         [TestCase("Heron Gate Draft")]
         public void rejected(string title)
@@ -302,11 +302,29 @@ class ExtractorTest(unittest.TestCase):
         {
             Parser.Parser.ParseMovieTitle(title, true).Should().BeNull();
         }
+
+        [TestCase("Heron Gate Draft")]
+        public void folder_flag_variable(string title)
+        {
+            Parser.Parser.ParseMovieTitle(title, isDir).Should().BeNull();
+        }
+
+        [TestCase("Heron Gate Draft 2001")]
+        public void title_and_folder(string title)
+        {
+            Parser.Parser.ParseMovieTitle(title).Year.Should().Be(2001);
+            Parser.Parser.ParseMovieTitle(title, true).Year.Should().Be(2001);
+        }
         """)})
-        (case,) = cases.values()
-        self.assertEqual((case["structure"], case["hints"]), ({"rejected": True}, {"search_kind": "movie"}))
-        self.assertNotIn("attributes", case)
-        self.assertEqual(report["skipped"], {"folder-mode-entry": 1})
+        got = {c["id"].removeprefix("radarr-r-"): (c["structure"], c["hints"]) for c in cases.values()}
+        self.assertEqual(got, {
+            "l6": ({"rejected": True}, {"search_kind": "movie"}),
+            "l12": ({"rejected": True}, {"search_kind": "movie", "entry": "folder"}),
+        })
+        self.assertFalse(any("attributes" in c for c in cases.values()))
+        # Only a literal true flag is a folder-mode entry; one string read through two
+        # entries is skipped, as for paths.
+        self.assertEqual(report["skipped"], {"unsupported-subject": 1, "mixed-entries": 1})
 
     def test_rejection_apps_gate_projection(self):
         ax.REJECTION_APPS.discard("sonarr")
@@ -693,7 +711,7 @@ class ExtractorTest(unittest.TestCase):
         })
         self.assertNotIn("attributes", cases["sonarr-p-l36"])  # whole quality stays generator-only inline
         self.assertEqual(report["skipped"], {"path-not-os-agnostic": 1, "unsupported-accessor": 1,
-                                             "mixed-path-and-title-entries": 1, "unsupported-subject": 1})
+                                             "mixed-entries": 1, "unsupported-subject": 1})
         self.assertEqual(report["unprojected"], {"no-corpus-axis:episode.Quality.Quality": 1})
 
     def test_radarr_path_generator_projects_whole_quality(self):
@@ -809,7 +827,9 @@ class ExtractorTest(unittest.TestCase):
                          {"editions": ["EXTENDED"], "title": "Copper Bay", "year": 1998})
         self.assertEqual(by_title["Copper.Bay.720p"]["structure"], {"editions": [], "title": "Copper Bay", "year": None})
         self.assertEqual(by_title["Copper.Bay.1998.2160p"]["attributes"], {"resolution": 1080, "source": "webrip"})
-        self.assertEqual(report["skipped"], {"folder-mode-entry": 1})
+        self.assertEqual((by_title["Copper.Bay.1998.720p"]["structure"], by_title["Copper.Bay.1998.720p"]["hints"]),
+                         ({"year": 1998}, {"search_kind": "movie", "entry": "folder"}))
+        self.assertEqual(report["skipped"], {})
         self.assertEqual(report["normalized"], {"absent-edition-to-empty-list": 1, "year-0-to-null": 1})
 
     def test_fingerprinted_helper_only(self):

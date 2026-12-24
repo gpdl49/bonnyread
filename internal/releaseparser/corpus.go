@@ -40,13 +40,18 @@ type Hints struct {
 	Adult      bool     `json:"adult,omitempty"`
 	// Entry selects the parser entry point. Empty parses a release title;
 	// EntryPath parses the title as a file path with folder fallbacks
-	// (Sonarr ParsePath, Radarr ParseMoviePath).
+	// (Sonarr ParsePath, Radarr ParseMoviePath); EntryFolder parses a movie
+	// title in folder mode (Radarr ParseMovieTitle with isDir set).
 	Entry string `json:"entry,omitempty"`
 }
 
 // EntryPath marks a case whose title is a file path. Both '/' and '\'
 // separate its components.
 const EntryPath = "path"
+
+// EntryFolder marks a movie case whose title is a folder name, where a
+// year-first name (2018 Movie Title) is a match.
+const EntryFolder = "folder"
 
 // An omitted axis is unasserted in a fixture and unsupported in a candidate
 // result. A JSON null is an explicit assertion or observation of absence.
@@ -214,7 +219,13 @@ func validateCase(kind string, fixture Case, sources map[string]Source) error {
 	if fixture.Hints.SearchKind != "" && fixture.Hints.SearchKind != kind {
 		return fmt.Errorf("search kind must match corpus kind")
 	}
-	if fixture.Hints.Entry != "" && fixture.Hints.Entry != EntryPath {
+	switch fixture.Hints.Entry {
+	case "", EntryPath:
+	case EntryFolder:
+		if kind != "movie" {
+			return fmt.Errorf("folder entry requires a movie corpus")
+		}
+	default:
 		return fmt.Errorf("unknown entry %q", fixture.Hints.Entry)
 	}
 	for _, hint := range fixture.Hints.KindHints {

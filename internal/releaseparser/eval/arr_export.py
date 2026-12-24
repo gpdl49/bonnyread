@@ -16,7 +16,8 @@ array, and whole-quality assertions (Sonarr Quality.cs, Radarr Quality.cs). Each
 generator row is emitted all-or-nothing and counted separately from the inline rows.
 Path entries (ParsePath, ParseMoviePath) on an OS-agnostic path literal emit cases
 with the `entry: path` hint; the literal is kept in its Windows form, where both
-separators split components.
+separators split components. Radarr's folder-mode entry, ParseMovieTitle(title, true),
+emits cases with the `entry: folder` hint.
 
 The extractor never reads or ports upstream parser code or expressions. It reads
 test inputs and expected values, plus the enum and constant declarations needed to
@@ -155,13 +156,18 @@ CONTAINS_APPS = {"radarr", "sonarr"}
 # Apps whose whole-result null checks on a context parse (ParseTitle, ParseMovieTitle) are
 # projected as the boolean structure axis `rejected`: Should().BeNull() asserts true and a
 # direct Should().NotBeNull() asserts false. A `result.Should().NotBeNull()` on a bound
-# local stays neutral, so earlier cases keep their axes. Folder mode is still skipped.
+# local stays neutral, so earlier cases keep their axes. Folder-mode parses are projected
+# the same way.
 REJECTION_APPS = {"radarr", "sonarr"}
 # Path entries resolve a file path with folder fallbacks. Their cases carry the hint
 # `entry: path`. The path must be OS-agnostic (`"...".AsOsAgnostic()` in a generator row or
 # `path.AsOsAgnostic()` at the call), which is the identity on Windows: the literal is kept as
 # written and both '/' and '\\' separate its components, as .NET reads it there.
 PATH_ENTRIES = {"Parser.Parser.ParsePath": "episode", "Parser.Parser.ParseMoviePath": "movie"}
+# Folder-mode entries parse a title with the folder flag set, which accepts year-first names.
+# Their cases carry the hint `entry: folder`. Only a literal `true` flag on a bound string is
+# recognised; any other flag argument stays an unsupported subject.
+FOLDER_ENTRIES = {"Parser.Parser.ParseMovieTitle": "movie"}
 
 
 # Whole-quality assertions: an app's Quality.cs member expands into source, resolution and
@@ -171,6 +177,15 @@ WHOLE_QUALITY = {"@sonarr-quality", "@radarr-quality"}
 
 class PathInput(str):
     """An input string that a path entry parses as a file path."""
+
+
+class FolderInput(str):
+    """An input string that a folder-mode entry parses as a folder name."""
+
+
+def entry_mode(text):
+    """The corpus entry hint for an input string: "path", "folder" or "" for a title."""
+    return "path" if isinstance(text, PathInput) else "folder" if isinstance(text, FolderInput) else ""
 
 
 class Unsupported(Exception):
@@ -488,8 +503,10 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
         raise Unsupported("unsupported-argument")
 
     def entry(text):
-        if re.match(r"Parser\.Parser\.ParseMovieTitle\(\w+,true\)", text):
-            raise Unsupported("folder-mode-entry")
+        if (f := re.fullmatch(r"([\w.]+)\((\w+),true\)(.*)", text)) and f[1] in FOLDER_ENTRIES:
+            if FOLDER_ENTRIES[f[1]] not in entries.values() or not isinstance(env.get(f[2]), str):
+                raise Unsupported("unsupported-subject")
+            return (FOLDER_ENTRIES[f[1]], FolderInput(env[f[2]])), f[3]
         if (p := re.fullmatch(r"([\w.]+)\((\w+)(\.AsOsAgnostic\(\))?\)(.*)", text)) and p[1] in PATH_ENTRIES:
             arg = env.get(p[2])
             if PATH_ENTRIES[p[1]] not in entries.values():
@@ -835,15 +852,15 @@ def build_case(app, kind, facts, ref, source_id, case_id, source_ref):
     inputs = list(dict.fromkeys(f[0] for f in facts))
     if len(inputs) != 1 or not inputs[0]:
         return None, "no-assertions" if not inputs else "multiple-or-empty-inputs", Counter(), Counter()
-    paths = {isinstance(f[0], PathInput) for f in facts}
-    if len(paths) != 1:  # one string read both as a path and as a title
-        return None, "mixed-path-and-title-entries", Counter(), Counter()
+    modes = {entry_mode(f[0]) for f in facts}
+    if len(modes) != 1:  # one string read through two entries (path, folder, title)
+        return None, "mixed-entries", Counter(), Counter()
     structure, attributes, unprojected, normalized = project(app, kind, facts, ref)
     if not structure and not attributes:
         return None, "no-projectable-assertion", unprojected, Counter()
     hints = {"search_kind": kind} if any(f[1] in CONTEXT_ENTRIES for f in facts) else {}
-    if paths == {True}:
-        hints["entry"] = "path"
+    if mode := modes.pop():
+        hints["entry"] = mode
     case = {"id": case_id, "title": str(inputs[0]), "source": source_id, "source_ref": source_ref,
             "hints": hints}
     if structure:
