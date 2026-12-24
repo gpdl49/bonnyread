@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 
 const build = new URL('../build/', import.meta.url);
@@ -15,6 +16,100 @@ const releaseId = 'accepted:1';
 const title = 'Lantern Harbor';
 const releaseTitle = 'Lantern Harbor 2024 1080p';
 const contentTypes = { css: 'text/css', js: 'text/javascript', json: 'application/json' };
+// GET /api/v1/auth/me on a loopback-only server, where TOTP is optional (IAM-024). Permissions are the
+// built-in role grants of internal/app/auth_roles.go: the desktop run signs in as an Owner (`*`, which
+// the settings preview needs) and the mobile run as a Member.
+function principalFor(role, id, permissions) {
+  const user = { id, username: role, kind: 'human', role };
+  return {
+    user,
+    assignments: [{ id: id.replace(/.$/, 'f'), role, source: 'manual', kinds: [], adult: false, libraryGroupIds: [],
+      ownership: null, createdAt: '2026-12-01T00:00:00Z' }],
+    credentialKind: 'session',
+    permissions,
+    loopbackOnly: true,
+    totp: { enrolled: false, required: false, enrolmentRequired: false, recoveryCodesRemaining: 0 }
+  };
+}
+const principals = {
+  owner: principalFor('owner', '00000000-0000-4000-8000-0000000000a1', ['*']),
+  member: principalFor('member', '00000000-0000-4000-8000-0000000000b1', [
+    'library:read', 'library:execute:search', 'discover:read', 'request:create', 'request:read', 'request:update',
+    'issue:create', 'issue:read', 'activity:read', 'system:read:health'
+  ])
+};
+const healthIssue = {
+  id: 'downloads.client_unreachable:nzbfast', checkId: 'downloads.client', code: 'downloads.client_unreachable',
+  severity: 'warning', subject: 'nzbfast', args: { client: 'nzbfast' },
+  firstSeen: '2026-12-12T00:00:00Z', lastSeen: '2026-12-12T00:05:00Z'
+};
+
+// Mirrors the UI's permission check (src/lib/security/permissions.ts, internal/httpapi/auth_principal.go).
+function allows(grants, permission) {
+  const split = (value) => {
+    const [resource = '', action = '', ...facet] = value.split(':');
+    return { resource, action, facet: facet.join(':') };
+  };
+  const wanted = split(permission);
+  return grants.some((grant) => {
+    if (grant === '*') return true;
+    const held = split(grant);
+    return held.resource === wanted.resource && (held.action === '*' || held.action === wanted.action) &&
+      (held.facet === '' || held.facet === wanted.facet);
+  });
+}
+
+// Every GET the dashboard issues at load, keyed by path, with the condition under which the UI may send
+// it and the minimal state of a fresh movie-only install (shapes follow api/openapi/first-live.yaml).
+// A request outside this table and the workflow handlers fails the smoke, and so does one the principal's
+// permissions should have hidden. A new panel that reads at load must add its fixture here, or read only
+// when opened.
+function dashboardReads(principal) {
+  const user = principal.user;
+  const owner = (p) => p.user.role === 'owner' || p.permissions.includes('*');
+  const grant = (permission) => (p) => allows(p.permissions, permission);
+  const anyone = () => true;
+  return {
+    '/api/v1/auth/me': [anyone, principal],
+    '/api/v1/health': [anyone, { issues: [healthIssue] }],
+    '/api/v1/api-keys': [anyone, { items: [{
+      id: `key-${user.username}`, name: 'Fixture automation', hint: 'k3y1', permissions: ['library:read'], owner: user,
+      createdAt: '2026-12-01T00:00:00Z', lastUsedAt: null, expiresAt: '2027-12-01T00:00:00Z', revokedAt: null
+    }] }],
+    // Read by the requests probe for principals who may request. It advertises no request or TV command
+    // operations, so those controls stay hidden.
+    '/api/v1/openapi.json': [anyone, { openapi: '3.1.0', info: { title: 'Bonnyread', version: '0.1.0' }, paths: {} }],
+    '/api/v1/users': [grant('user:read'), {
+      items: [{ ...user, assignments: principal.assignments, disabled: false, createdAt: '2026-12-01T00:00:00Z',
+        lastLoginAt: '2026-12-12T00:00:00Z' }]
+    }],
+    '/api/v1/audit-events': [grant('audit:read'), { items: [{
+      id: '00000000-0000-4000-8000-0000000000c1', at: '2026-12-12T00:00:00Z',
+      actor: { userId: user.id, username: user.username, credentialKind: 'session' }, action: 'auth.login',
+      operationId: 'login', target: { type: 'user', id: user.id, name: user.username }, ip: '127.0.0.1',
+      requestId: 'req-fixture-1', outcome: 'ok'
+    }], nextCursor: null }],
+    '/api/v1/library-groups': [grant('media_management:read'), { items: [] }],
+    '/api/v1/root-folders': [grant('media_management:read'), { roots: [] }],
+    '/api/v1/backups': [grant('system:manage'), { archives: [] }],
+    '/api/v1/indexers': [grant('indexer:read'), { items: [], nextCursor: null }],
+    '/api/v1/notification-event-types': [grant('notification:read'), {
+      items: [{ id: 'download.grabbed', version: 'bonnyread.event/1', description: 'A release was sent to the download client.',
+        dataSchema: 'https://bonnyread.invalid/schemas/download.grabbed.json', audience: 'media' }]
+    }],
+    '/api/v1/notification-targets': [grant('notification:read'), { items: [], nextCursor: null }],
+    '/api/v1/notification-templates': [grant('notification:read'), { items: [] }],
+    '/api/v1/settings/proxies': [grant('settings:read'), []],
+    '/api/v1/settings/solvers': [grant('settings:read'), []],
+    '/api/v1/settings/download-client': [grant('settings:read'), { configured: false }],
+    '/api/v1/settings/identity': [owner, { breachedPasswordOnlineCheck: false, bundledBreachedPasswords: 100_000, version: 1 }],
+    '/api/v1/metadata/credentials': [grant('credential:read'), { sources: [] }],
+    '/api/v1/library/scans': [grant('library:read'), { roots: [] }],
+    '/api/v1/library/missing-files': [grant('library:read'), { files: [] }],
+    '/api/v1/library/unmapped-files': [grant('library:read'), { files: [] }],
+    [`/api/v1/items/${itemId}/grab-decisions`]: [grant('library:read'), { holds: [], decisions: [] }]
+  };
+}
 
 function needsIdempotency(path, method) {
   return method === 'POST' &&
@@ -23,7 +118,9 @@ function needsIdempotency(path, method) {
     path !== '/api/v1/library/adoption/confirm';
 }
 
-function fixture(base, live) {
+function fixture(base, live, role) {
+  const principal = principals[role];
+  const reads = dashboardReads(principal);
   let sequence = 0;
   let stream;
   let monitored = false;
@@ -34,6 +131,7 @@ function fixture(base, live) {
   let searchKey;
   let submissions = 0;
   const replayHeaders = [];
+  const readCounts = new Map();
   const jobs = new Map();
   const adoptedItems = [];
   const adoptedCandidateIds = new Set();
@@ -167,7 +265,7 @@ function fixture(base, live) {
     if (request.method === 'POST') assert.equal(request.headers.origin, origin);
     if (path === '/api/v1/auth/login') {
       const login = await body();
-      if (login.username !== 'owner' || login.password !== 'fixture-password') {
+      if (login.username !== principal.user.username || login.password !== 'fixture-password') {
         return problem(response, 401, 'invalid_credentials', 'Invalid credentials.');
       }
       response.writeHead(204, { 'Set-Cookie': `bonnyread_session=smoke; HttpOnly; SameSite=Lax; Path=${base}/` });
@@ -187,6 +285,12 @@ function fixture(base, live) {
       response.write('retry: 200\n\n');
       if (request.headers['last-event-id']) send({ type: 'reset' });
       return;
+    }
+    if (request.method === 'GET' && Object.hasOwn(reads, path)) {
+      const [visible, data] = reads[path];
+      assert(visible(principal), `The UI read ${path} although the ${role} principal cannot see it`);
+      readCounts.set(path, (readCounts.get(path) ?? 0) + 1);
+      return json(data);
     }
     if (path === '/api/v1/items') {
       const item = { id: itemId, title, year: 2024, slot: '1080p', monitored, files };
@@ -282,7 +386,8 @@ function fixture(base, live) {
   });
 
   return {
-    failures, replayHeaders,
+    failures, replayHeaders, readCounts, principal,
+    get origin() { return origin; },
     async start() {
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
@@ -310,9 +415,46 @@ function fixture(base, live) {
   };
 }
 
-async function signIn(page) {
+// Fails the run on any browser request that leaves the fixture origin (fonts, analytics, CDNs).
+async function confine(context, api, failures) {
+  await context.route('**/*', (route) => {
+    const url = route.request().url();
+    if (new URL(url).origin === api.origin) return route.continue();
+    failures.push(new Error(`Request left the fixture origin: ${route.request().method()} ${url}`));
+    return route.abort('blockedbyclient');
+  });
+}
+
+// The dashboard has loaded the panels that read at boot for the principal, and only those.
+async function expectDashboard(page, api) {
+  const health = page.locator('#health');
+  await health.getByText('NZBFast is unreachable', { exact: true }).waitFor();
+  await health.getByText('1 active issue', { exact: true }).waitFor();
+  const keys = page.getByRole('list', { name: 'API keys' });
+  await keys.locator('strong').getByText('Fixture automation', { exact: true }).waitFor();
+  await keys.getByText('k3y1', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Revoke Fixture automation' }).waitFor();
+  const owner = api.principal.user.role === 'owner';
+  const expected = ['/api/v1/auth/me', '/api/v1/health', '/api/v1/api-keys', '/api/v1/openapi.json', '/api/v1/library/scans'];
+  if (owner) {
+    await page.getByRole('link', { name: 'Users', exact: true }).waitFor();
+    await page.getByRole('region', { name: 'User accounts' }).getByText('owner (you)').waitFor();
+    expected.push('/api/v1/users', '/api/v1/settings/identity', '/api/v1/backups', '/api/v1/indexers');
+  } else {
+    assert.equal(await page.getByRole('link', { name: 'Users', exact: true }).count(), 0);
+  }
+  for (const path of expected) assert(api.readCounts.get(path) > 0, `Expected the dashboard to read ${path}`);
+}
+
+// Nothing may widen the page past a phone viewport, including visually-hidden text in scrolling tables.
+async function expectReflow(page) {
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth }));
+  assert(overflow.scrollWidth <= overflow.innerWidth, `The page scrolls horizontally: ${JSON.stringify(overflow)}`);
+}
+
+async function signIn(page, username) {
   await page.getByRole('heading', { name: 'Owner sign-in' }).waitFor();
-  await page.getByLabel('Username').fill('owner');
+  await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password').fill('wrong-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByText('Invalid credentials.').waitFor();
@@ -325,14 +467,17 @@ async function signIn(page) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
 try {
-  const api = fixture('/media/bonnyread', true);
+  const api = fixture('/media/bonnyread', true, 'owner');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
+    const entry = await api.start();
+    await confine(context, api, api.failures);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error));
-    await page.goto(await api.start());
-    await signIn(page);
+    await page.goto(entry);
+    await signIn(page, 'owner');
+    await expectDashboard(page, api);
     await page.getByText('Live updates').waitFor();
     await page.getByRole('button', { name: 'Scan read-only roots', exact: true }).click();
     await page.getByText('unreadable', { exact: true }).waitFor();
@@ -397,26 +542,61 @@ try {
     api.stop();
   }
 
-  const fallback = fixture('', false);
+  // A Member on a phone: polling fallback, import completion and session expiry.
+  const fallback = fixture('', false, 'member');
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     fallback.seed();
+    const entry = await fallback.start();
+    await confine(mobile, fallback, fallback.failures);
     const page = await mobile.newPage();
-    await page.goto(await fallback.start());
-    await signIn(page);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await page.goto(entry);
+    await signIn(page, 'member');
+    await expectDashboard(page, fallback);
     await page.getByText('Polling', { exact: true }).waitFor();
     await page.getByText('No download or import activity yet.').waitFor();
     fallback.completeImport();
     await page.getByText('journal_committed', { exact: true }).waitFor({ timeout: 10_000 });
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await expectReflow(page);
     fallback.expire();
     await page.getByText('Your session ended. Sign in again.').waitFor({ timeout: 10_000 });
+    assert.deepEqual(errors, []);
     assert.deepEqual(fallback.failures, []);
   } finally {
     await mobile.close();
     fallback.stop();
   }
+
+  // An Owner on a phone: every admin panel, including the scrolling Users and Audit tables, fits the
+  // viewport and passes the e2e suite's WCAG rules.
+  const ownerPhone = fixture('', false, 'owner');
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const entry = await ownerPhone.start();
+    await confine(phone, ownerPhone, ownerPhone.failures);
+    const page = await phone.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await page.goto(entry);
+    await signIn(page, 'owner');
+    await expectDashboard(page, ownerPhone);
+    const audit = page.getByRole('region', { name: 'Audit events' });
+    await audit.getByText('auth.login', { exact: true }).waitFor();
+    await expectReflow(page);
+    for (const region of [page.getByRole('region', { name: 'User accounts' }), audit]) {
+      assert(await region.evaluate((node) => node.scrollWidth > node.clientWidth), 'Expected the table to scroll inside its region');
+    }
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    assert.deepEqual(axe.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target.join(' ')) })), []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(ownerPhone.failures, []);
+  } finally {
+    await phone.close();
+    ownerPhone.stop();
+  }
 } finally {
   await browser.close();
 }
-console.log('Chromium smoke passed at the root and under /media/bonnyread.');
+console.log('Chromium smoke passed at the root and under /media/bonnyread, on desktop and phone viewports.');

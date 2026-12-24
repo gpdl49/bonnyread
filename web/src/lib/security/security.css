@@ -37,7 +37,8 @@
 /* Users and audit log: full-width panels below the dashboard grid. */
 .admin-panel { margin-top: 20px; }
 .security-part .security-message { margin: 0; }
-.data-table { overflow-x: auto; border-top: 1px solid var(--line); }
+/* Positioned so visually-hidden (absolute) labels in the table are clipped by the scroller instead of widening the page. */
+.data-table { position: relative; overflow-x: auto; border-top: 1px solid var(--line); }
 .data-table table { width: 100%; border-collapse: collapse; font-size: .8rem; }
 .data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 .data-table thead th { color: var(--muted); font-weight: 700; background: #f8fbfa; white-space: nowrap; }
