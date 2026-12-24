@@ -153,6 +153,15 @@ type NotificationTarget func(*sql.Selector)
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)
 
+// PcdDatabase is the predicate function for pcddatabase builders.
+type PcdDatabase func(*sql.Selector)
+
+// PcdEntity is the predicate function for pcdentity builders.
+type PcdEntity func(*sql.Selector)
+
+// PcdPatch is the predicate function for pcdpatch builders.
+type PcdPatch func(*sql.Selector)
+
 // PendingGrab is the predicate function for pendinggrab builders.
 type PendingGrab func(*sql.Selector)
 

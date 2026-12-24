@@ -597,6 +597,42 @@ func (f OperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OperationMutation", m)
 }
 
+// The PcdDatabaseFunc type is an adapter to allow the use of ordinary
+// function as PcdDatabase mutator.
+type PcdDatabaseFunc func(context.Context, *ent.PcdDatabaseMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PcdDatabaseFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PcdDatabaseMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdDatabaseMutation", m)
+}
+
+// The PcdEntityFunc type is an adapter to allow the use of ordinary
+// function as PcdEntity mutator.
+type PcdEntityFunc func(context.Context, *ent.PcdEntityMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PcdEntityFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PcdEntityMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdEntityMutation", m)
+}
+
+// The PcdPatchFunc type is an adapter to allow the use of ordinary
+// function as PcdPatch mutator.
+type PcdPatchFunc func(context.Context, *ent.PcdPatchMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PcdPatchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PcdPatchMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdPatchMutation", m)
+}
+
 // The PendingGrabFunc type is an adapter to allow the use of ordinary
 // function as PendingGrab mutator.
 type PendingGrabFunc func(context.Context, *ent.PendingGrabMutation) (ent.Value, error)

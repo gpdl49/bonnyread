@@ -141,6 +141,25 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	source, meta := catalogFixture(t)
 	tvDownloads := seedTVDownloads(t, source)
+	// PCD patches are profile content, not credentials: both exports keep
+	// them byte for byte, with NULL (absent) distinct from JSON null.
+	source.Catalog.PcdDatabase.Create().SetID(5).SetName("Synthetic").SetShortName("syn").SetKind("git").ExecX(ctx)
+	source.Catalog.PcdEntity.Create().SetID(6).SetDatabaseID(5).SetKind("delay_profile").SetName("Default").SetNameFold("default").
+		SetUpstreamDoc(`{"name":"Default","torrent_delay":60}`).SetRevision(4).ExecX(ctx)
+	source.Catalog.PcdPatch.Create().SetID(7).SetEntityID(6).SetLayer("local").SetOp("set").SetPath("torrent_delay").
+		SetBase(`60`).SetValue(`9007199254740993`).SetState("pending").SetConflictReason("guard_mismatch").
+		SetPendingUpstream(`{"«k»":null}`).SetAuthorID("user-1").ExecX(ctx)
+	pcdRows := func(db *sql.DB) string {
+		t.Helper()
+		var out string
+		if err := db.QueryRowContext(ctx, `SELECT e.upstream_doc || '|' || e.revision || '|' || p.path || '|' || p.base || '|' || p.value
+			|| '|' || p.state || '|' || p.conflict_reason || '|' || p.pending_upstream || '|' || p.author_id || '|' || COALESCE(p.local_only, false)
+			FROM pcd_patches p JOIN pcd_entities e ON e.id = p.entity_id`).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	wantPcd := pcdRows(source.State.DB)
 	if _, err := source.State.DB.ExecContext(ctx, `INSERT INTO operations(id,request_hash,status,response,created_at)
 		VALUES('synthetic-op','request-hash',202,?,CURRENT_TIMESTAMP)`, `{"marker":"`+syntheticSecret+`-operation"}`); err != nil {
 		t.Fatal(err)
@@ -215,6 +234,9 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 				if err := target.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table.Name).Scan(&actual); err != nil || actual != counts[table.Name] {
 					t.Fatalf("target %s count = %d, want %d (%v)", table.Name, actual, counts[table.Name], err)
 				}
+			}
+			if got := pcdRows(target.State.DB); got != wantPcd {
+				t.Fatalf("PCD rows after import = %s, want %s", got, wantPcd)
 			}
 			var jobs int
 			if err := target.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job").Scan(&jobs); err != nil || jobs != 0 {

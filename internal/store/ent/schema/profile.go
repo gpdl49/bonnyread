@@ -13,8 +13,8 @@ import (
 // The profile tables hold local profiles and custom formats in the
 // effective-state shape of 07-profiles §4, so PCD linking can later
 // materialise upstream entities into the same rows (origin upstream or
-// detached). PcdEntity, patches and the Regex aggregate are not introduced
-// yet.
+// detached). PcdEntity and PcdPatch exist (pcd.go) but are not yet linked
+// to these rows; the Regex aggregate is not introduced yet.
 
 // QualityProfile is a quality profile (07-profiles §4 QualityProfile).
 type QualityProfile struct{ ent.Schema }

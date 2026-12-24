@@ -41,7 +41,7 @@ var populatedDomainTables = []string{
 
 // populatedHeadTables are written after the upgrade, because their tables or
 // columns are newer than populatedBaseVersion.
-var populatedHeadTables = []string{"request_quota", "follows", "catalog_extra_files"}
+var populatedHeadTables = []string{"request_quota", "follows", "catalog_extra_files", "pcd_databases", "pcd_entities", "pcd_patches"}
 
 var populatedAt = time.Date(2026, 12, 21, 18, 4, 5, 123456000, time.FixedZone("IST", 5*3600+1800))
 
@@ -167,6 +167,21 @@ func seedPopulatedHead(t *testing.T, ctx context.Context, catalog *ent.Client) {
 		SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SetCreatedAt(at).SetUpdatedAt(at).ExecX(ctx)
 	catalog.UserRequest.DeleteOneID(750).ExecX(ctx)
 	catalog.UserRequest.UpdateOneID(601).SetFulfilledAt(at).SetFulfilmentRootID("tv-root").SetUpdatedAt(at).ExecX(ctx)
+	// PCD patches keep canonical JSON as text: key order, integers beyond
+	// float precision, non-ASCII, and JSON null distinct from absent (NULL).
+	catalog.PcdDatabase.Create().SetID(30).SetName("Synthetic «PCD»").SetShortName("syn").SetKind("git").
+		SetConflictStrategy("ask").SetWritable(true).SetCreatedAt(at).SetUpdatedAt(at).ExecX(ctx)
+	catalog.PcdEntity.Create().SetID(31).SetDatabaseID(30).SetKind("quality_profile").SetName("Ünïcode 1080p").
+		SetNameFold("ünïcode 1080p").SetRevision(9007199254740993).
+		SetUpstreamDoc(`{"min_cf_score":0,"name":"Ünïcode 1080p","scores[32][*]":9007199254740993}`).
+		SetCreatedAt(at).SetUpdatedAt(at).ExecX(ctx)
+	catalog.PcdEntity.Create().SetID(32).SetDatabaseID(30).SetKind("custom_format").SetName("HDR").SetNameFold("hdr").
+		SetOrigin("detached").SetUpstreamPresent(false).SetCreatedAt(at).SetUpdatedAt(at).ExecX(ctx)
+	catalog.PcdPatch.Create().SetID(33).SetEntityID(31).SetLayer("local").SetOp("set").SetPath("scores[32][*]").
+		SetBase(`9007199254740993`).SetValue(`-9007199254740993`).SetState("pending").SetConflictReason("guard_mismatch").
+		SetPendingUpstream(`{"a":[1,2],"b":"«x»"}`).SetAuthorID("u-req").SetUpdatedAt(at).ExecX(ctx)
+	catalog.PcdPatch.Create().SetID(34).SetEntityID(31).SetLayer("draft").SetOp("set").SetPath("language").
+		SetValue(`null`).SetLocalOnly(true).SetUpdatedAt(at).ExecX(ctx)
 }
 
 func rebindPostgres(query string) string {
