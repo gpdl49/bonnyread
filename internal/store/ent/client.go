@@ -93,6 +93,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -253,6 +255,10 @@ type Client struct {
 	Subtitle *SubtitleClient
 	// TVDownload is the client for interacting with the TVDownload builders.
 	TVDownload *TVDownloadClient
+	// TVPackGrab is the client for interacting with the TVPackGrab builders.
+	TVPackGrab *TVPackGrabClient
+	// TVPackGrabTarget is the client for interacting with the TVPackGrabTarget builders.
+	TVPackGrabTarget *TVPackGrabTargetClient
 	// TVSearch is the client for interacting with the TVSearch builders.
 	TVSearch *TVSearchClient
 	// Title is the client for interacting with the Title builders.
@@ -357,6 +363,8 @@ func (c *Client) init() {
 	c.Subject = NewSubjectClient(c.config)
 	c.Subtitle = NewSubtitleClient(c.config)
 	c.TVDownload = NewTVDownloadClient(c.config)
+	c.TVPackGrab = NewTVPackGrabClient(c.config)
+	c.TVPackGrabTarget = NewTVPackGrabTargetClient(c.config)
 	c.TVSearch = NewTVSearchClient(c.config)
 	c.Title = NewTitleClient(c.config)
 	c.TitleSlot = NewTitleSlotClient(c.config)
@@ -532,6 +540,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Subject:                  NewSubjectClient(cfg),
 		Subtitle:                 NewSubtitleClient(cfg),
 		TVDownload:               NewTVDownloadClient(cfg),
+		TVPackGrab:               NewTVPackGrabClient(cfg),
+		TVPackGrabTarget:         NewTVPackGrabTargetClient(cfg),
 		TVSearch:                 NewTVSearchClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
@@ -634,6 +644,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Subject:                  NewSubjectClient(cfg),
 		Subtitle:                 NewSubtitleClient(cfg),
 		TVDownload:               NewTVDownloadClient(cfg),
+		TVPackGrab:               NewTVPackGrabClient(cfg),
+		TVPackGrabTarget:         NewTVPackGrabTargetClient(cfg),
 		TVSearch:                 NewTVSearchClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
@@ -688,9 +700,10 @@ func (c *Client) Use(hooks ...Hook) {
 		c.QualitySize, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
 		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
 		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.UserRequest,
+		c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -715,9 +728,10 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.QualitySize, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
 		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
 		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.UserRequest,
+		c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -872,6 +886,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Subtitle.mutate(ctx, m)
 	case *TVDownloadMutation:
 		return c.TVDownload.mutate(ctx, m)
+	case *TVPackGrabMutation:
+		return c.TVPackGrab.mutate(ctx, m)
+	case *TVPackGrabTargetMutation:
+		return c.TVPackGrabTarget.mutate(ctx, m)
 	case *TVSearchMutation:
 		return c.TVSearch.mutate(ctx, m)
 	case *TitleMutation:
@@ -11534,6 +11552,368 @@ func (c *TVDownloadClient) mutate(ctx context.Context, m *TVDownloadMutation) (V
 	}
 }
 
+// TVPackGrabClient is a client for the TVPackGrab schema.
+type TVPackGrabClient struct {
+	config
+}
+
+// NewTVPackGrabClient returns a client for the TVPackGrab from the given config.
+func NewTVPackGrabClient(c config) *TVPackGrabClient {
+	return &TVPackGrabClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `tvpackgrab.Hooks(f(g(h())))`.
+func (c *TVPackGrabClient) Use(hooks ...Hook) {
+	c.hooks.TVPackGrab = append(c.hooks.TVPackGrab, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `tvpackgrab.Intercept(f(g(h())))`.
+func (c *TVPackGrabClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TVPackGrab = append(c.inters.TVPackGrab, interceptors...)
+}
+
+// Create returns a builder for creating a TVPackGrab entity.
+func (c *TVPackGrabClient) Create() *TVPackGrabCreate {
+	mutation := newTVPackGrabMutation(c.config, OpCreate)
+	return &TVPackGrabCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TVPackGrab entities.
+func (c *TVPackGrabClient) CreateBulk(builders ...*TVPackGrabCreate) *TVPackGrabCreateBulk {
+	return &TVPackGrabCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TVPackGrabClient) MapCreateBulk(slice any, setFunc func(*TVPackGrabCreate, int)) *TVPackGrabCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TVPackGrabCreateBulk{err: fmt.Errorf("calling to TVPackGrabClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TVPackGrabCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TVPackGrabCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TVPackGrab.
+func (c *TVPackGrabClient) Update() *TVPackGrabUpdate {
+	mutation := newTVPackGrabMutation(c.config, OpUpdate)
+	return &TVPackGrabUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TVPackGrabClient) UpdateOne(_m *TVPackGrab) *TVPackGrabUpdateOne {
+	mutation := newTVPackGrabMutation(c.config, OpUpdateOne, withTVPackGrab(_m))
+	return &TVPackGrabUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TVPackGrabClient) UpdateOneID(id string) *TVPackGrabUpdateOne {
+	mutation := newTVPackGrabMutation(c.config, OpUpdateOne, withTVPackGrabID(id))
+	return &TVPackGrabUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TVPackGrab.
+func (c *TVPackGrabClient) Delete() *TVPackGrabDelete {
+	mutation := newTVPackGrabMutation(c.config, OpDelete)
+	return &TVPackGrabDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TVPackGrabClient) DeleteOne(_m *TVPackGrab) *TVPackGrabDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TVPackGrabClient) DeleteOneID(id string) *TVPackGrabDeleteOne {
+	builder := c.Delete().Where(tvpackgrab.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TVPackGrabDeleteOne{builder}
+}
+
+// Query returns a query builder for TVPackGrab.
+func (c *TVPackGrabClient) Query() *TVPackGrabQuery {
+	return &TVPackGrabQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTVPackGrab},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TVPackGrab entity by its id.
+func (c *TVPackGrabClient) Get(ctx context.Context, id string) (*TVPackGrab, error) {
+	return c.Query().Where(tvpackgrab.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TVPackGrabClient) GetX(ctx context.Context, id string) *TVPackGrab {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTitleSlot queries the title_slot edge of a TVPackGrab.
+func (c *TVPackGrabClient) QueryTitleSlot(_m *TVPackGrab) *TitleSlotQuery {
+	query := (&TitleSlotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvpackgrab.Table, tvpackgrab.FieldID, id),
+			sqlgraph.To(titleslot.Table, titleslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackgrab.TitleSlotTable, tvpackgrab.TitleSlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySeason queries the season edge of a TVPackGrab.
+func (c *TVPackGrabClient) QuerySeason(_m *TVPackGrab) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvpackgrab.Table, tvpackgrab.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackgrab.SeasonTable, tvpackgrab.SeasonColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRootFolder queries the root_folder edge of a TVPackGrab.
+func (c *TVPackGrabClient) QueryRootFolder(_m *TVPackGrab) *RootFolderQuery {
+	query := (&RootFolderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvpackgrab.Table, tvpackgrab.FieldID, id),
+			sqlgraph.To(rootfolder.Table, rootfolder.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackgrab.RootFolderTable, tvpackgrab.RootFolderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTargets queries the targets edge of a TVPackGrab.
+func (c *TVPackGrabClient) QueryTargets(_m *TVPackGrab) *TVPackGrabTargetQuery {
+	query := (&TVPackGrabTargetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvpackgrab.Table, tvpackgrab.FieldID, id),
+			sqlgraph.To(tvpackgrabtarget.Table, tvpackgrabtarget.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, tvpackgrab.TargetsTable, tvpackgrab.TargetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TVPackGrabClient) Hooks() []Hook {
+	return c.hooks.TVPackGrab
+}
+
+// Interceptors returns the client interceptors.
+func (c *TVPackGrabClient) Interceptors() []Interceptor {
+	return c.inters.TVPackGrab
+}
+
+func (c *TVPackGrabClient) mutate(ctx context.Context, m *TVPackGrabMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TVPackGrabCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TVPackGrabUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TVPackGrabUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TVPackGrabDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TVPackGrab mutation op: %q", m.Op())
+	}
+}
+
+// TVPackGrabTargetClient is a client for the TVPackGrabTarget schema.
+type TVPackGrabTargetClient struct {
+	config
+}
+
+// NewTVPackGrabTargetClient returns a client for the TVPackGrabTarget from the given config.
+func NewTVPackGrabTargetClient(c config) *TVPackGrabTargetClient {
+	return &TVPackGrabTargetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `tvpackgrabtarget.Hooks(f(g(h())))`.
+func (c *TVPackGrabTargetClient) Use(hooks ...Hook) {
+	c.hooks.TVPackGrabTarget = append(c.hooks.TVPackGrabTarget, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `tvpackgrabtarget.Intercept(f(g(h())))`.
+func (c *TVPackGrabTargetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TVPackGrabTarget = append(c.inters.TVPackGrabTarget, interceptors...)
+}
+
+// Create returns a builder for creating a TVPackGrabTarget entity.
+func (c *TVPackGrabTargetClient) Create() *TVPackGrabTargetCreate {
+	mutation := newTVPackGrabTargetMutation(c.config, OpCreate)
+	return &TVPackGrabTargetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TVPackGrabTarget entities.
+func (c *TVPackGrabTargetClient) CreateBulk(builders ...*TVPackGrabTargetCreate) *TVPackGrabTargetCreateBulk {
+	return &TVPackGrabTargetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TVPackGrabTargetClient) MapCreateBulk(slice any, setFunc func(*TVPackGrabTargetCreate, int)) *TVPackGrabTargetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TVPackGrabTargetCreateBulk{err: fmt.Errorf("calling to TVPackGrabTargetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TVPackGrabTargetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TVPackGrabTargetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TVPackGrabTarget.
+func (c *TVPackGrabTargetClient) Update() *TVPackGrabTargetUpdate {
+	mutation := newTVPackGrabTargetMutation(c.config, OpUpdate)
+	return &TVPackGrabTargetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TVPackGrabTargetClient) UpdateOne(_m *TVPackGrabTarget) *TVPackGrabTargetUpdateOne {
+	mutation := newTVPackGrabTargetMutation(c.config, OpUpdateOne, withTVPackGrabTarget(_m))
+	return &TVPackGrabTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TVPackGrabTargetClient) UpdateOneID(id int) *TVPackGrabTargetUpdateOne {
+	mutation := newTVPackGrabTargetMutation(c.config, OpUpdateOne, withTVPackGrabTargetID(id))
+	return &TVPackGrabTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TVPackGrabTarget.
+func (c *TVPackGrabTargetClient) Delete() *TVPackGrabTargetDelete {
+	mutation := newTVPackGrabTargetMutation(c.config, OpDelete)
+	return &TVPackGrabTargetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TVPackGrabTargetClient) DeleteOne(_m *TVPackGrabTarget) *TVPackGrabTargetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TVPackGrabTargetClient) DeleteOneID(id int) *TVPackGrabTargetDeleteOne {
+	builder := c.Delete().Where(tvpackgrabtarget.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TVPackGrabTargetDeleteOne{builder}
+}
+
+// Query returns a query builder for TVPackGrabTarget.
+func (c *TVPackGrabTargetClient) Query() *TVPackGrabTargetQuery {
+	return &TVPackGrabTargetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTVPackGrabTarget},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TVPackGrabTarget entity by its id.
+func (c *TVPackGrabTargetClient) Get(ctx context.Context, id int) (*TVPackGrabTarget, error) {
+	return c.Query().Where(tvpackgrabtarget.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TVPackGrabTargetClient) GetX(ctx context.Context, id int) *TVPackGrabTarget {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryGrab queries the grab edge of a TVPackGrabTarget.
+func (c *TVPackGrabTargetClient) QueryGrab(_m *TVPackGrabTarget) *TVPackGrabQuery {
+	query := (&TVPackGrabClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvpackgrabtarget.Table, tvpackgrabtarget.FieldID, id),
+			sqlgraph.To(tvpackgrab.Table, tvpackgrab.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, tvpackgrabtarget.GrabTable, tvpackgrabtarget.GrabColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItemSlot queries the item_slot edge of a TVPackGrabTarget.
+func (c *TVPackGrabTargetClient) QueryItemSlot(_m *TVPackGrabTarget) *ItemSlotQuery {
+	query := (&ItemSlotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvpackgrabtarget.Table, tvpackgrabtarget.FieldID, id),
+			sqlgraph.To(itemslot.Table, itemslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackgrabtarget.ItemSlotTable, tvpackgrabtarget.ItemSlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TVPackGrabTargetClient) Hooks() []Hook {
+	return c.hooks.TVPackGrabTarget
+}
+
+// Interceptors returns the client interceptors.
+func (c *TVPackGrabTargetClient) Interceptors() []Interceptor {
+	return c.inters.TVPackGrabTarget
+}
+
+func (c *TVPackGrabTargetClient) mutate(ctx context.Context, m *TVPackGrabTargetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TVPackGrabTargetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TVPackGrabTargetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TVPackGrabTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TVPackGrabTargetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TVPackGrabTarget mutation op: %q", m.Op())
+	}
+}
+
 // TVSearchClient is a client for the TVSearch schema.
 type TVSearchClient struct {
 	config
@@ -13104,9 +13484,9 @@ type (
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
 		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
 		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Hook
+		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
+		TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret,
+		UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CatalogExtraFile, CatalogFile,
@@ -13122,9 +13502,9 @@ type (
 		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
 		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
 		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Interceptor
+		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
+		TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret,
+		UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

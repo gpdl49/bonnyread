@@ -2298,6 +2298,102 @@ var (
 			},
 		},
 	}
+	// TvPackGrabsColumns holds the columns for the "tv_pack_grabs" table.
+	TvPackGrabsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "search_job_id", Type: field.TypeInt64},
+		{Name: "search_created_at", Type: field.TypeTime},
+		{Name: "requester_id", Type: field.TypeString},
+		{Name: "placement_path", Type: field.TypeString},
+		{Name: "release_id", Type: field.TypeString},
+		{Name: "indexer_id", Type: field.TypeString},
+		{Name: "release_title", Type: field.TypeString},
+		{Name: "release_size_bytes", Type: field.TypeInt64},
+		{Name: "nzb_url", Type: field.TypeString},
+		{Name: "full_season", Type: field.TypeBool},
+		{Name: "title_slot_id", Type: field.TypeInt64},
+		{Name: "season_id", Type: field.TypeInt64},
+		{Name: "root_folder_id", Type: field.TypeString},
+	}
+	// TvPackGrabsTable holds the schema information for the "tv_pack_grabs" table.
+	TvPackGrabsTable = &schema.Table{
+		Name:       "tv_pack_grabs",
+		Columns:    TvPackGrabsColumns,
+		PrimaryKey: []*schema.Column{TvPackGrabsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "tv_pack_grabs_title_slots_title_slot",
+				Columns:    []*schema.Column{TvPackGrabsColumns[12]},
+				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "tv_pack_grabs_entities_season",
+				Columns:    []*schema.Column{TvPackGrabsColumns[13]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "tv_pack_grabs_root_folders_root_folder",
+				Columns:    []*schema.Column{TvPackGrabsColumns[14]},
+				RefColumns: []*schema.Column{RootFoldersColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "tvpackgrab_search_job_id_search_created_at_release_id",
+				Unique:  true,
+				Columns: []*schema.Column{TvPackGrabsColumns[2], TvPackGrabsColumns[3], TvPackGrabsColumns[6]},
+			},
+			{
+				Name:    "tvpackgrab_title_slot_id_release_id",
+				Unique:  true,
+				Columns: []*schema.Column{TvPackGrabsColumns[12], TvPackGrabsColumns[6]},
+			},
+		},
+	}
+	// TvPackGrabTargetsColumns holds the columns for the "tv_pack_grab_targets" table.
+	TvPackGrabTargetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "episode", Type: field.TypeInt},
+		{Name: "gain", Type: field.TypeBool},
+		{Name: "grab_id", Type: field.TypeString},
+		{Name: "item_slot_id", Type: field.TypeInt64},
+	}
+	// TvPackGrabTargetsTable holds the schema information for the "tv_pack_grab_targets" table.
+	TvPackGrabTargetsTable = &schema.Table{
+		Name:       "tv_pack_grab_targets",
+		Columns:    TvPackGrabTargetsColumns,
+		PrimaryKey: []*schema.Column{TvPackGrabTargetsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "tv_pack_grab_targets_tv_pack_grabs_targets",
+				Columns:    []*schema.Column{TvPackGrabTargetsColumns[3]},
+				RefColumns: []*schema.Column{TvPackGrabsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "tv_pack_grab_targets_item_slots_item_slot",
+				Columns:    []*schema.Column{TvPackGrabTargetsColumns[4]},
+				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "tvpackgrabtarget_item_slot_id",
+				Unique:  true,
+				Columns: []*schema.Column{TvPackGrabTargetsColumns[4]},
+			},
+			{
+				Name:    "tvpackgrabtarget_grab_id_episode",
+				Unique:  true,
+				Columns: []*schema.Column{TvPackGrabTargetsColumns[3], TvPackGrabTargetsColumns[1]},
+			},
+		},
+	}
 	// TvSearchesColumns holds the columns for the "tv_searches" table.
 	TvSearchesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -2709,6 +2805,8 @@ var (
 		SubjectsTable,
 		SubtitlesTable,
 		TvDownloadsTable,
+		TvPackGrabsTable,
+		TvPackGrabTargetsTable,
 		TvSearchesTable,
 		TitlesTable,
 		TitleSlotsTable,
@@ -2831,6 +2929,11 @@ func init() {
 		"tv_download_provenance":       "substr(release_id, 1, length(indexer_id) + 9) = 'managed:' || indexer_id || ':' AND length(release_id) > length(indexer_id) + 9",
 		"tv_download_version_positive": "version >= 1",
 	}
+	TvPackGrabsTable.ForeignKeys[0].RefTable = TitleSlotsTable
+	TvPackGrabsTable.ForeignKeys[1].RefTable = EntitiesTable
+	TvPackGrabsTable.ForeignKeys[2].RefTable = RootFoldersTable
+	TvPackGrabTargetsTable.ForeignKeys[0].RefTable = TvPackGrabsTable
+	TvPackGrabTargetsTable.ForeignKeys[1].RefTable = ItemSlotsTable
 	TvSearchesTable.ForeignKeys[0].RefTable = ItemSlotsTable
 	TitlesTable.ForeignKeys[0].RefTable = EntitiesTable
 	TitlesTable.ForeignKeys[1].RefTable = ItemsTable

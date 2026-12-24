@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
@@ -171,43 +170,6 @@ func authorizeTVSeasonSearchJob(ctx context.Context, catalog *ent.Client, args w
 		return err
 	}
 	return tvSeasonBelongsToSeries(ctx, catalog, valueOf(placement.Edges.Title.EntityID), season)
-}
-
-func (work attempt) searchTVSeason(ctx context.Context) error {
-	args := work.job.Args
-	if time.Since(work.job.CreatedAt) > indexerSearchTTL {
-		return river.JobCancel(errors.New("TV season search expired"))
-	}
-	catalog := work.app.store.Catalog
-	requester, err := catalog.User.Get(ctx, args.Requester)
-	if ent.IsNotFound(err) || (err == nil && requester.Disabled) {
-		return river.JobCancel(errors.New("TV season search requester unavailable"))
-	}
-	if err != nil {
-		return err
-	}
-	principal, err := work.app.principalFor(ctx, requester, "", "")
-	if err != nil {
-		return err
-	}
-	ctx = httpapi.WithPrincipal(ctx, principal)
-	placement, season, err := tvSeasonSearchIDs(args)
-	if err != nil {
-		return river.JobCancel(err)
-	}
-	result, err := work.app.searchTVSeason(ctx, placement, season, args.TVSeasonRoot)
-	if err != nil {
-		var refusal *httpapi.Problem
-		var denied *scopeDenied
-		if errors.As(err, &refusal) || errors.As(err, &denied) {
-			return river.JobCancel(errors.New("TV season search no longer eligible"))
-		}
-		return err
-	}
-	if err := river.RecordOutput(ctx, tvSeasonRecommendations(result)); err != nil {
-		return river.JobCancel(errors.New("TV season search results could not be stored"))
-	}
-	return work.complete(ctx, func(*store.Tx) error { return nil })
 }
 
 // Project the evaluator's results onto the preview contract before storing

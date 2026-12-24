@@ -90,6 +90,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -228,6 +230,8 @@ func checkColumn(t, c string) error {
 			subject.Table:                  subject.ValidColumn,
 			subtitle.Table:                 subtitle.ValidColumn,
 			tvdownload.Table:               tvdownload.ValidColumn,
+			tvpackgrab.Table:               tvpackgrab.ValidColumn,
+			tvpackgrabtarget.Table:         tvpackgrabtarget.ValidColumn,
 			tvsearch.Table:                 tvsearch.ValidColumn,
 			title.Table:                    title.ValidColumn,
 			titleslot.Table:                titleslot.ValidColumn,

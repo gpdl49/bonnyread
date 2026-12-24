@@ -1,7 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -12,14 +14,19 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/riverqueue/river"
 )
 
 type tvSeasonCandidate struct {
-	Title    string
-	Decision evaluate.Decision
+	Title       string
+	Decision    evaluate.Decision
+	packRelease *model.Release
 }
 
 type tvSeasonIndexerResult struct {
@@ -120,7 +127,15 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 			seen[release.Key] = true
 			decision := snapshot.evaluate(ctx, row, release)
 			matched = matched || decision.Matched
-			result.Candidates = append(result.Candidates, tvSeasonCandidate{Title: release.Title, Decision: decision})
+			candidate := tvSeasonCandidate{Title: release.Title, Decision: decision}
+			if offer := snapshot.packOffer(decision); offer != nil {
+				offer.PublishedAt = release.PublishedAt
+				offer.Seeders = release.Attributes["seeders"]
+				offer.Peers = release.Attributes["peers"]
+				candidate.packRelease = &model.Release{ID: decision.ReleaseID, Title: release.Title, SizeBytes: release.Size,
+					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, TVPack: offer}
+			}
+			result.Candidates = append(result.Candidates, candidate)
 		}
 		result.Outcome = indexerOutcome(err, len(result.Candidates))
 		if err != nil || matched || len(result.Candidates) == maxIndexerResults {
@@ -213,5 +228,65 @@ func rejectTVSeasonCandidate(decision *evaluate.Decision, code evaluate.Code, pa
 	decision.Verdict, decision.Gain = evaluate.Reject, nil
 	decision.Findings = append(decision.Findings, evaluate.Finding{
 		Stage: evaluate.StageItem, Code: code, Outcome: evaluate.Fail, Params: params,
+	})
+}
+
+// packOffer translates numbers into the exact slots used by the evaluation.
+func (snapshot *tvSeasonEvaluation) packOffer(decision evaluate.Decision) *model.TVPackOffer {
+	if decision.Verdict != evaluate.Accept || len(decision.Gain) == 0 ||
+		(!decision.FullSeason && len(decision.Episodes) < 2) {
+		return nil
+	}
+	offer := snapshot.offer
+	offer.FullSeason = decision.FullSeason
+	for _, episode := range decision.Episodes {
+		slot := snapshot.slotByNumber[episode]
+		if slot == 0 {
+			return nil
+		}
+		offer.Targets = append(offer.Targets, model.TVPackTarget{
+			ItemSlotID: slot, Episode: episode, Gain: slices.Contains(decision.Gain, episode),
+		})
+	}
+	slices.SortFunc(offer.Targets, func(a, b model.TVPackTarget) int { return cmp.Compare(a.Episode, b.Episode) })
+	return &offer
+}
+
+func (work attempt) searchTVSeason(ctx context.Context) error {
+	args := work.job.Args
+	if time.Since(work.job.CreatedAt) > indexerSearchTTL {
+		return river.JobCancel(errors.New("TV season search expired"))
+	}
+	catalog := work.app.store.Catalog
+	requester, err := catalog.User.Get(ctx, args.Requester)
+	if ent.IsNotFound(err) || (err == nil && requester.Disabled) {
+		return river.JobCancel(errors.New("TV season search requester unavailable"))
+	}
+	if err != nil {
+		return err
+	}
+	principal, err := work.app.principalFor(ctx, requester, "", "")
+	if err != nil {
+		return err
+	}
+	ctx = httpapi.WithPrincipal(ctx, principal)
+	placement, season, err := tvSeasonSearchIDs(args)
+	if err != nil {
+		return river.JobCancel(err)
+	}
+	result, err := work.app.searchTVSeason(ctx, placement, season, args.TVSeasonRoot)
+	if err != nil {
+		var refusal *httpapi.Problem
+		var denied *scopeDenied
+		if errors.As(err, &refusal) || errors.As(err, &denied) {
+			return river.JobCancel(errors.New("TV season search no longer eligible"))
+		}
+		return err
+	}
+	if err := river.RecordOutput(ctx, tvSeasonRecommendations(result)); err != nil {
+		return river.JobCancel(errors.New("TV season search results could not be stored"))
+	}
+	return work.complete(ctx, func(tx *store.Tx) error {
+		return saveTVPackOffers(ctx, tx, work.job.ID, work.job.CreatedAt, result)
 	})
 }

@@ -22,16 +22,20 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 type tvSeasonEvaluation struct {
-	rootID   string
-	tvdbID   int64
-	compiled *evaluate.Compiled
-	target   evaluate.Target
-	options  evaluate.Options
-	byNumber map[int]int // Episode number to index in SeasonTarget.Episodes.
-	runtime  map[int]int
+	rootID       string
+	tvdbID       int64
+	compiled     *evaluate.Compiled
+	target       evaluate.Target
+	options      evaluate.Options
+	byNumber     map[int]int // Episode number to index in SeasonTarget.Episodes.
+	runtime      map[int]int
+	offer        model.TVPackOffer
+	slotByNumber map[int]int64
 }
 
 func loadTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time) (*tvSeasonEvaluation, error) {
@@ -78,6 +82,11 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 		return nil, tvSeasonSearchConflict()
 	}
 
+	root, err := catalog.RootFolder.Get(ctx, placement.RootFolderID)
+	if err != nil {
+		return nil, err
+	}
+
 	profile, err := catalog.QualityProfile.Get(ctx, placement.QualityProfileID)
 	if err != nil {
 		return nil, err
@@ -92,6 +101,8 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 	}
 	snapshot := &tvSeasonEvaluation{
 		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled,
+		offer: model.TVPackOffer{TitleSlotID: placement.ID, SeasonID: season.ID, SeasonNumber: number, TVDBID: tvdbID,
+			RootID: placement.RootFolderID, RootPath: root.Path, Path: placement.Path, SlotDefinitionID: placement.SlotDefinitionID, QualityProfileID: placement.QualityProfileID},
 		target:  evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, Season: number, Pack: pack}},
 		options: evaluate.Options{Mode: evaluate.Interactive, Explain: true, Propers: evaluate.PreferAndUpgrade, Now: now},
 	}
@@ -166,6 +177,7 @@ func (snapshot *tvSeasonEvaluation) loadEpisodes(ctx context.Context, catalog *e
 	snapshot.byNumber = make(map[int]int, len(rows))
 	snapshot.runtime = make(map[int]int, len(rows))
 	slotEpisodes := make(map[int64]int, len(slots))
+	snapshot.slotByNumber = make(map[int]int64, len(slots))
 	var eligible bool
 	var totalRuntime, knownRuntimes int
 	for _, row := range rows {
@@ -187,6 +199,7 @@ func (snapshot *tvSeasonEvaluation) loadEpisodes(ctx context.Context, catalog *e
 			Aired: row.ReleaseAt != nil && !row.ReleaseAt.Add(time.Duration(runtime)*time.Minute).After(now)}
 		if slot := byItem[row.ID]; slot != nil {
 			episode.Monitored = slot.Monitored
+			snapshot.slotByNumber[number] = slot.ID
 			slotEpisodes[slot.ID] = len(season.Episodes)
 		}
 		eligible = eligible || episode.Monitored && episode.Aired
@@ -232,6 +245,18 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 		}
 	}
 	snapshot.target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }
+
+	claims, err := catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDIn(slotIDs...)).
+		WithGrab().Order(tvpackgrabtarget.ByID()).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, claim := range claims {
+		grab := claim.Edges.Grab
+		episode := &episodes[slotEpisodes[claim.ItemSlotID]]
+		episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(evaluate.InFlight, grab.ID,
+			grab.ReleaseTitle, grab.CreatedAt, facts.Item{}))
+	}
 
 	links, err := catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(slotIDs...),
 		catalogfilelink.HasFileWith(catalogfile.TitleSlotIDEQ(placement.ID), catalogfile.RootFolderIDEQ(placement.RootFolderID),

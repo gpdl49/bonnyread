@@ -113,3 +113,69 @@ func (TVDownload) Annotations() []entschema.Annotation {
 		"tv_download_version_positive": "version >= 1",
 	})}
 }
+
+// TVPackGrab is a prepared release. Only the future pack worker may consume
+// it. Keeping it separate prevents single-episode workers from resuming it.
+type TVPackGrab struct{ ent.Schema }
+
+func (TVPackGrab) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("id").NotEmpty().Immutable(),
+		field.Time("created_at").Default(domainNow).Immutable(),
+		field.Int64("search_job_id").Positive().Immutable(),
+		field.Time("search_created_at").Immutable(),
+		field.String("requester_id").NotEmpty().Immutable(),
+		field.Int64("title_slot_id").Immutable(),
+		field.Int64("season_id").Immutable(),
+		field.String("root_folder_id").NotEmpty().Immutable(),
+		field.String("placement_path").NotEmpty().Immutable(),
+		field.String("release_id").NotEmpty().Immutable(),
+		field.String("indexer_id").NotEmpty().Immutable(),
+		field.String("release_title").NotEmpty().Immutable(),
+		field.Int64("release_size_bytes").NonNegative().Immutable(),
+		field.String("nzb_url").NotEmpty().Immutable().Sensitive(),
+		field.Bool("full_season").Immutable(),
+	}
+}
+
+func (TVPackGrab) Edges() []ent.Edge {
+	restrict := entsql.OnDelete(entsql.Restrict)
+	return []ent.Edge{
+		edge.To("title_slot", TitleSlot.Type).Field("title_slot_id").Unique().Required().Immutable().Annotations(restrict),
+		edge.To("season", Entity.Type).Field("season_id").Unique().Required().Immutable().Annotations(restrict),
+		edge.To("root_folder", RootFolder.Type).Field("root_folder_id").Unique().Required().Immutable().Annotations(restrict),
+		edge.To("targets", TVPackGrabTarget.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}
+
+func (TVPackGrab) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("search_job_id", "search_created_at", "release_id").Unique(),
+		index.Fields("title_slot_id", "release_id").Unique(),
+	}
+}
+
+// TVPackGrabTarget reserves every covered slot, including payload episodes
+// that yield no gain. The unique slot index excludes overlapping packs.
+type TVPackGrabTarget struct{ ent.Schema }
+
+func (TVPackGrabTarget) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("grab_id").NotEmpty().Immutable(),
+		field.Int64("item_slot_id").Immutable(),
+		field.Int("episode").Positive().Immutable(),
+		field.Bool("gain").Immutable(),
+	}
+}
+
+func (TVPackGrabTarget) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("grab", TVPackGrab.Type).Ref("targets").Field("grab_id").Unique().Required().Immutable(),
+		edge.To("item_slot", ItemSlot.Type).Field("item_slot_id").Unique().Required().Immutable().
+			Annotations(entsql.OnDelete(entsql.Restrict)),
+	}
+}
+
+func (TVPackGrabTarget) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("item_slot_id").Unique(), index.Fields("grab_id", "episode").Unique()}
+}

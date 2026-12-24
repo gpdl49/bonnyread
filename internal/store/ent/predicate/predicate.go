@@ -225,6 +225,12 @@ type Subtitle func(*sql.Selector)
 // TVDownload is the predicate function for tvdownload builders.
 type TVDownload func(*sql.Selector)
 
+// TVPackGrab is the predicate function for tvpackgrab builders.
+type TVPackGrab func(*sql.Selector)
+
+// TVPackGrabTarget is the predicate function for tvpackgrabtarget builders.
+type TVPackGrabTarget func(*sql.Selector)
+
 // TVSearch is the predicate function for tvsearch builders.
 type TVSearch func(*sql.Selector)
 
