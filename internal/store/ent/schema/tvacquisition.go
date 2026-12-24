@@ -117,8 +117,8 @@ func (TVDownload) Annotations() []entschema.Annotation {
 	})}
 }
 
-// TVPackGrab holds a reservation and its submission state. The pack worker
-// preserves its footprint through every state transition.
+// TVPackGrab holds a reservation and its lifecycle state. The offer snapshot
+// retains the footprint after a verified import releases its active claims.
 type TVPackGrab struct{ ent.Schema }
 
 func (TVPackGrab) Fields() []ent.Field {
@@ -139,7 +139,7 @@ func (TVPackGrab) Fields() []ent.Field {
 		field.String("nzb_url").NotEmpty().Immutable().Sensitive(),
 		field.Bool("full_season").Immutable(),
 		field.JSON("offer_snapshot", &model.TVPackOffer{}).Optional().Immutable().Sensitive(),
-		field.Enum("phase").Values("prepared", "submitting", "submission_unknown", "downloading", "duplicate_held", "payload_blocked", "payload_ready", "failed").Default("prepared"),
+		field.Enum("phase").Values("prepared", "submitting", "submission_unknown", "downloading", "duplicate_held", "payload_blocked", "payload_ready", "imported", "failed").Default("prepared"),
 		field.Bool("add_intent").Default(false),
 		field.Int64("version").Positive().Default(1),
 		field.String("client_id").Default(""),

@@ -174,6 +174,11 @@ func TestTitleCandidatesDoNotParsePaths(t *testing.T) {
 	if err != nil || len(facts.Structure)+len(facts.Attributes) != 0 {
 		t.Fatalf("path entry observed: %+v, %v", facts, err)
 	}
+	folder := releaseparser.Hints{SearchKind: "movie", Entry: releaseparser.EntryFolder}
+	facts, err = titlesOnly(stockRLS)("2001 Invented Film 1080p WEB-DL-GROUP", folder)
+	if err != nil || len(facts.Structure)+len(facts.Attributes) != 0 {
+		t.Fatalf("folder entry observed: %+v, %v", facts, err)
+	}
 	facts, err = titlesOnly(stockRLS)("Invented.Show.S01E02.1080p.WEB-DL-GROUP", releaseparser.Hints{SearchKind: "tv"})
 	if err != nil || len(facts.Structure) == 0 {
 		t.Fatalf("title entry not observed: %+v, %v", facts, err)

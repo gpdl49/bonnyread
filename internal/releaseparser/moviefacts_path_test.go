@@ -21,3 +21,25 @@ func TestMovieFactsPathEntry(t *testing.T) {
 		}
 	}
 }
+
+// A folder entry is parsed by movie.ParseFolder, which accepts a year-first
+// name that a title entry rejects.
+func TestMovieFactsFolderEntry(t *testing.T) {
+	const name = "2016 Copper Meadow 720p WEB-DL"
+	facts, err := MovieFacts(name, Hints{SearchKind: "movie", Entry: EntryFolder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for axis, want := range map[string]string{"title": `"Copper Meadow"`, "year": "2016", "rejected": "false"} {
+		if got := string(facts.Structure[axis]); got != want {
+			t.Errorf("folder %s = %s, want %s", axis, got, want)
+		}
+	}
+	facts, err = MovieFacts(name, Hints{SearchKind: "movie"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(facts.Structure["rejected"]); got != "true" {
+		t.Errorf("title entry rejected = %s, want true", got)
+	}
+}

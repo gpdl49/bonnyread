@@ -1838,6 +1838,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile-databases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List linked PCD profile databases
+         * @description Lists linked profile databases ordered by id (PRF-107), cursor-paged (API-024). Each item carries its entity count and pending conflict count. Remote URLs and credentials are never returned.
+         */
+        get: operations["listProfileDatabases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the entities of a PCD profile database
+         * @description Lists the entities of one database ordered by id, which survives upstream renames (PRF-022), cursor-paged (API-024). Repeat `kind` to match any of several aggregates (API-026). A cursor is bound to the database and the `kind` set; reusing it with others returns 400 `cursor_mismatch` (API-025). Items are summaries: read the entity for its document and provenance. An unknown database returns 404 `not_found`.
+         */
+        get: operations["listProfileDatabaseEntities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List pending conflicts of a PCD profile database
+         * @description Lists every pending patch of one database with its `base`, `pendingUpstream` and `value` (PRF-044), ordered by patch id, cursor-paged (API-024). Repeat `kind` to match any of several aggregates. A cursor is bound to the database and the `kind` set (API-025). Each item carries the entity revision to send as `If-Match` when resolving it through `POST /api/v1/profile-entities/{entityId}/conflicts/resolve`. Patch authors are not returned. An unknown database returns 404 `not_found`.
+         */
+        get: operations["listProfileDatabaseConflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile-entities/{entityId}": {
         parameters: {
             query?: never;
@@ -3797,6 +3861,92 @@ export interface components {
             /** @description Stored patches sorted by path, draft before local. */
             patches: components["schemas"]["ProfilePatch"][];
         };
+        ProfileDatabase: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            shortName: string;
+            /** @enum {string} */
+            kind: "git" | "local" | "bundled";
+            /** @enum {string} */
+            strategy: "override" | "align" | "ask";
+            /** @description Whether the database accepts draft-layer patches. */
+            writable: boolean;
+            /** Format: int64 */
+            entityCount: number;
+            /**
+             * Format: int64
+             * @description Stored patches awaiting a resolution.
+             */
+            pendingConflicts: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProfileDatabasePage: {
+            items: components["schemas"]["ProfileDatabase"][];
+            nextCursor: string | null;
+        };
+        /** @description One entity without its document. Only entities with origin `upstream` and `upstreamPresent` can be read or edited through `/api/v1/profile-entities/{entityId}`. */
+        ProfileEntitySummary: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            databaseId: number;
+            kind: components["schemas"]["ProfileAggregate"];
+            /** @description Upstream name; a rename patch does not change it. */
+            name: string;
+            /** @enum {string} */
+            origin: "upstream" | "local" | "detached";
+            /** @description False once upstream removed the entity. */
+            upstreamPresent: boolean;
+            /** Format: int64 */
+            revision: number;
+            /** @description Paths with an active local patch. */
+            overriddenPaths: number;
+            /** @description Patches awaiting a resolution, in either layer. */
+            pendingConflicts: number;
+            /** @description Stored draft-layer patches. */
+            draftPatches: number;
+        };
+        ProfileEntitySummaryPage: {
+            items: components["schemas"]["ProfileEntitySummary"][];
+            nextCursor: string | null;
+        };
+        /** @description One pending patch (PRF-044). `base`, `value` and `pendingUpstream` are omitted when absent; a JSON `null` is a present value. */
+        ProfileConflict: {
+            /** Format: int64 */
+            patchId: number;
+            /** Format: int64 */
+            entityId: number;
+            entityKind: components["schemas"]["ProfileAggregate"];
+            entityName: string;
+            /**
+             * Format: int64
+             * @description Send as the `If-Match` revision when resolving.
+             */
+            entityRevision: number;
+            layer: components["schemas"]["ProfilePatchLayer"];
+            /** @enum {string} */
+            op: "set" | "add" | "remove" | "create" | "delete";
+            path: string;
+            /**
+             * @description Stored conflict reason, omitted when none was recorded.
+             * @enum {string}
+             */
+            conflict?: "guard_mismatch" | "duplicate_key" | "missing_target";
+            /** @description Upstream value the intent was written against. */
+            base?: unknown;
+            /** @description Intended value. */
+            value?: unknown;
+            /** @description Upstream value awaiting a resolution. */
+            pendingUpstream?: unknown;
+        };
+        ProfileConflictPage: {
+            items: components["schemas"]["ProfileConflict"][];
+            nextCursor: string | null;
+        };
         ProfileEntityInput: {
             /** @description The edited entity: every present path mapped to its value, as `effective` returns it. A path left out is removed; a tag is present as `tags[<tag>]` with value `true`. */
             doc: {
@@ -4477,6 +4627,9 @@ export interface components {
     parameters: {
         TVSeriesID: components["schemas"]["TVCatalogID"];
         TVEpisodeID: components["schemas"]["TVCatalogID"];
+        ProfileDatabaseId: number;
+        /** @description Aggregate kinds to include; repeat to match any of them. */
+        ProfileAggregateFilter: components["schemas"]["ProfileAggregate"][];
         ProfileEntityId: number;
         IfMatch: string;
         IdempotencyKey: string;
@@ -7672,6 +7825,86 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProfileDatabases: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of databases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabasePage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProfileDatabaseEntities: {
+        parameters: {
+            query?: {
+                /** @description Aggregate kinds to include; repeat to match any of them. */
+                kind?: components["parameters"]["ProfileAggregateFilter"];
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entity summaries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEntitySummaryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProfileDatabaseConflicts: {
+        parameters: {
+            query?: {
+                /** @description Aggregate kinds to include; repeat to match any of them. */
+                kind?: components["parameters"]["ProfileAggregateFilter"];
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of pending conflicts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConflictPage"];
+                };
             };
             default: components["responses"]["Problem"];
         };

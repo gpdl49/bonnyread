@@ -149,7 +149,7 @@ func mergeAfter(rows []*html.Node, after int) ([]*html.Node, bool) {
 // countBelowOne evaluates rows.count against the whole JSON document.
 // Cardigann ignores every failure of this selector, and only a value that
 // parses as a 32-bit integer below one yields no Releases.
-func countBelowOne(doc any, count releaseField, values cardigann.SearchValues, deadline time.Time) bool {
+func countBelowOne(doc any, count releaseField, values cardigann.SearchValues, deadline time.Time, now clock) bool {
 	var (
 		result  string
 		present bool
@@ -164,8 +164,8 @@ func countBelowOne(doc any, count releaseField, values cardigann.SearchValues, d
 	if kind != "" {
 		return false
 	}
-	result, present, drop, kind := finishField(count, result, present, values, deadline)
-	if kind != "" || drop || !present {
+	result, present, fate, kind := finishField(count, result, present, values, deadline, now)
+	if kind != "" || fate != fieldKept || !present {
 		return false
 	}
 	n, err := strconv.ParseInt(strings.Trim(result, "\t\n\v\f\r "), 10, 32)

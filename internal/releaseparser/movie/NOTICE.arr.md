@@ -17,7 +17,12 @@ Persian through Georgian (2026-12-24). `Release.Rejected` follows the
 pinned `ParseMovieTitle` null result: the `ValidateBeforeParsing` checks
 and whether a title rule matched (2026-12-24). `path.go` adapts
 `ParseMoviePath` (2026-12-24); folder mode accepts the runtime's year-first
-fallback in place of Radarr's folder rule.
+fallback in place of Radarr's folder rule. `ParseFolder` exposes that folder
+mode for `ParseMovieTitle` with `isDir` set (2026-12-24). The same change adds
+the pinned `LanguageParser` dubbed tags, Catalan spellings, VIE, KOR, counted
+Ukrainian tracks and the case-sensitive EN and ES tags, the
+`ReleaseGroupParser` exclusion of a language tag with a second part, and
+`ParseMovieTitle`'s normal year rule for a year that opens a bracket.
 
 - Sonarr at `a8a82905e7cebad06a8414d84124cd13899abb89`.
   Copyright (C) 2014–2017 Mark McDowall, Keivan Beigi, Taloth Saldono and contributors.

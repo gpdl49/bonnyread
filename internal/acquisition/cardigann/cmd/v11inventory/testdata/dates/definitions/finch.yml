@@ -1,0 +1,32 @@
+id: finch-fixture
+name: Finch Fixture
+search:
+  inputs:
+    q: '{{.Keywords}}'
+  paths:
+    - path: api/search
+      response:
+        type: json
+  rows:
+    selector: data
+  fields:
+    _name:
+      selector: name
+    download:
+      selector: link
+    size:
+      selector: size
+    _added:
+      selector: added
+      optional: true
+      filters:
+        - name: fuzzytime
+    _age:
+      selector: age
+      optional: true
+      filters:
+        - name: timeago
+    date:
+      text: '{{ if .Result._added }}{{ .Result._added }}{{ else }}{{ .Result._age }}{{ end }}'
+    title:
+      text: '{{ .Result._name }} | {{ .Result.size }} | {{ .Result.date }}'

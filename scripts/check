@@ -10,5 +10,57 @@ if [ -n "$unformatted" ]; then
 fi
 
 go vet ./...
-go test -race -timeout "${BONNYREAD_CHECK_GO_TIMEOUT:-30m}" ./...
+timeout=${BONNYREAD_CHECK_GO_TIMEOUT:-30m}
+if [ "${1:-}" = --split-app-race ]; then
+    app=./internal/app
+    app_package=$(go list -race "$app")
+    packages=$(go list -race ./...)
+    other_packages=$(printf '%s\n' "$packages" | awk -v app="$app_package" '$0 != app')
+    if [ -z "$other_packages" ]; then
+        printf 'No packages outside %s\n' "$app_package" >&2
+        exit 1
+    fi
+
+    # Discover the race build's top-level tests, examples and fuzz seed tests.
+    # Sort and distribute names round-robin so additions need no filter updates.
+    listed=$(go test -race -timeout "$timeout" -list '^(Test|Example|Fuzz)' "$app")
+    batches=$(printf '%s\n' "$listed" | LC_ALL=C sort | awk '
+        /^(Test|Example|Fuzz)[^[:space:]]*$/ {
+            if ($0 == previous) {
+                duplicate = 1
+            }
+            previous = $0
+            batch = count++ % 3
+            names[batch] = names[batch] (names[batch] == "" ? "" : "|") $0
+        }
+        END {
+            if (count < 3 || duplicate) {
+                exit 1
+            }
+            for (batch = 0; batch < 3; batch++) {
+                print "^(" names[batch] ")$"
+            }
+        }
+    ') || {
+        printf 'Could not partition the tests listed for %s:\n%s\n' "$app" "$listed" >&2
+        exit 1
+    }
+
+    # Keep running the remaining batches after a failure, as go test ./... does.
+    status=0
+    # Package import paths contain no whitespace.
+    # shellcheck disable=SC2086
+    go test -race -timeout "$timeout" $other_packages || status=1
+    batch=0
+    while IFS= read -r pattern; do
+        batch=$((batch + 1))
+        printf 'Running %s race batch %s/3\n' "$app" "$batch"
+        go test -race -timeout "$timeout" -run "$pattern" "$app" || status=1
+    done <<EOF
+$batches
+EOF
+    [ "$status" -eq 0 ]
+else
+    go test -race -timeout "$timeout" ./...
+fi
 go build ./...

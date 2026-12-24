@@ -67,7 +67,7 @@ func TestReleaseFilterLimits(t *testing.T) {
 		{"deadline", releaseFilter{capture: capture}, "text", time.Time{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := applyReleaseFilters([]releaseFilter{tc.filter}, tc.value, tc.deadline)
+			_, err := applyReleaseFilters([]releaseFilter{tc.filter}, tc.value, tc.deadline, clock{})
 			if !errors.Is(err, dotnetregex.ErrReplaceLimit) {
 				t.Fatalf("limit error = %v", err)
 			}
@@ -88,7 +88,7 @@ func TestReleaseRegexpCapture(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := applyReleaseFilters([]releaseFilter{{capture: capture}}, tc.value, time.Now().Add(time.Minute))
+		got, err := applyReleaseFilters([]releaseFilter{{capture: capture}}, tc.value, time.Now().Add(time.Minute), clock{})
 		if err != nil || got != tc.want {
 			t.Fatalf("pattern %q: got %q, %v, want %q", tc.pattern, got, err, tc.want)
 		}
@@ -103,7 +103,7 @@ func TestReleaseFilterTimeoutDropsRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := applyReleaseFilters([]releaseFilter{{capture: capture}}, input, time.Now().Add(time.Minute)); !errors.Is(err, dotnetregex.ErrTimeout) {
+	if _, err := applyReleaseFilters([]releaseFilter{{capture: capture}}, input, time.Now().Add(time.Minute), clock{}); !errors.Is(err, dotnetregex.ErrTimeout) {
 		t.Fatalf("capture error = %v, want timeout", err)
 	}
 	body, err := json.Marshal([]map[string]string{

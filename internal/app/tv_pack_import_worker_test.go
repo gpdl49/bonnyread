@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 	"github.com/gpdl49/bonnyread/internal/tvimportplan"
 )
@@ -132,6 +134,10 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 			db.ItemSlot.GetX(ctx, last.ItemSlotIds[0]).Coverage != itemslot.CoverageNone {
 			t.Fatalf("second placement did not roll back: %v", err)
 		}
+		if err := work.complete(f.workCtx); !errors.Is(err, errTVPackOwnership) ||
+			db.TVPackGrabTarget.Query().CountX(ctx) != 4 {
+			t.Fatalf("partially recorded pack released its claims: %v", err)
+		}
 		published := filepath.Join(f.library, filepath.FromSlash(last.LibraryPath))
 		stage := filepath.Join(filepath.Dir(published), ".bonnyread-import-"+last.ID.String()+".pack.part")
 		publishedInfo, err := os.Stat(published)
@@ -188,7 +194,7 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 				id := queueImportPack(t, replay, ctx, f.pack.ID)
 				worker := &tvPackImportWorker{app: replay}
 				f.must(worker.Work(workerCtx, startPackImport(t, target, id, f.pack.ID)))
-				// The handoff stops enqueuing after all placements are cleaned.
+				// The handoff stops enqueuing after terminal completion.
 				f.must(replay.enqueueTVPackImport(ctx, f.pack.ID))
 				jobs, err := target.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind()))
 				f.must(err)
@@ -198,8 +204,9 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 				imports, err := readPackJournal(ctx, target.Catalog, f.pack.ID)
 				f.must(err)
 				if len(imports) != 2 || target.Catalog.CatalogFile.Query().CountX(ctx) != 3 ||
-					target.Catalog.TVPackGrabTarget.Query().CountX(ctx) != 4 {
-					t.Fatal("replay duplicated files or changed claims")
+					target.Catalog.TVPackGrabTarget.Query().ExistX(ctx) ||
+					target.Catalog.TVPackGrab.GetX(ctx, f.pack.ID).Phase != tvpackgrab.PhaseImported {
+					t.Fatal("replay duplicated files or left the pack open")
 				}
 				for _, op := range imports {
 					if op.FileID == nil || !op.Cleaned ||
@@ -349,8 +356,8 @@ func TestTVPackImportRefusals(t *testing.T) {
 				journal, err := readPackJournal(ctx, s.Catalog, f.pack.ID)
 				f.must(err)
 				if len(journal) != 0 && (!planned || len(journal) != 1 || journal[0].FileID != nil) ||
-					s.Catalog.CatalogFile.Query().CountX(ctx) != 1 {
-					t.Fatalf("refusal wrote catalog files: %v", journal)
+					s.Catalog.CatalogFile.Query().CountX(ctx) != 1 || s.Catalog.TVPackGrabTarget.Query().CountX(ctx) != 2 {
+					t.Fatalf("refusal wrote catalog files or released claims: %v", journal)
 				}
 				f.must(filepath.WalkDir(f.library, func(path string, entry fs.DirEntry, err error) error {
 					if err == nil && !entry.IsDir() && entry.Name() != placement.RootMarker && path != existing {
@@ -367,4 +374,113 @@ func TestTVPackImportRefusals(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestTVPackCompletionFencesAndRollback(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, ctx := readyPackFixture(t, database, 2)
+		f.finish("Harbor.Signal.S01E02.mkv")
+		s, db := f.app.store, f.app.store.Catalog
+		jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
+		work, journal := f.planPackImport(jobID)
+		op := journal[0]
+		checkHeld := func(want error) {
+			t.Helper()
+			if err := work.complete(f.workCtx); !errors.Is(err, want) {
+				t.Fatalf("completion returned %v, want %v", err, want)
+			}
+			job, err := s.Queue.JobGet(ctx, jobID)
+			f.must(err)
+			if job.State != rivertype.JobStateRunning || db.TVPackGrabTarget.Query().CountX(ctx) != 2 ||
+				db.TVPackGrab.GetX(ctx, f.pack.ID).Phase != tvpackgrab.PhasePayloadReady {
+				t.Fatal("refused completion changed the job or released claims")
+			}
+		}
+		checkHeld(errTVPackOwnership) // An unrecorded placement proves nothing.
+		f.must(work.apply(f.workCtx, op.ID, false))
+		checkHeld(errTVPackOwnership) // The journal still requires cleanup.
+		f.must(work.apply(f.workCtx, op.ID, true))
+		fileID := *db.TVPackPlacement.GetX(ctx, op.ID).FileID
+		db.CatalogFile.UpdateOneID(fileID).SetSizeBytes(op.SizeBytes + 1).ExecX(ctx)
+		checkHeld(errTVPackOwnership)
+		db.CatalogFile.UpdateOneID(fileID).SetSizeBytes(op.SizeBytes).ExecX(ctx)
+		gain := op.ItemSlotIds[0]
+		_, err := db.CatalogFileLink.Delete().Where(catalogfilelink.FileIDEQ(fileID)).Exec(ctx)
+		f.must(err)
+		checkHeld(errTVPackOwnership) // Coverage alone cannot prove ownership.
+		db.CatalogFileLink.Create().SetFileID(fileID).SetItemSlotID(gain).ExecX(ctx)
+		db.ItemSlot.UpdateOneID(gain).SetCoverage(itemslot.CoverageNone).ExecX(ctx)
+		checkHeld(errTVPackOwnership)
+		db.ItemSlot.UpdateOneID(gain).SetCoverage(itemslot.CoverageComplete).ExecX(ctx)
+
+		newFence, err := s.Claim(ctx, work.fence.Subject, work.job.JobRow)
+		f.must(err)
+		checkHeld(store.ErrStaleClaim)
+		work.fence = newFence
+		db.TVPackGrab.UpdateOneID(f.pack.ID).AddVersion(1).ExecX(ctx)
+		checkHeld(store.ErrStaleClaim)
+		work.version++
+
+		versions := make(map[int64]int)
+		for _, target := range f.pack.Edges.Targets {
+			versions[target.ItemSlotID] = db.ItemSlot.GetX(ctx, target.ItemSlotID).Version
+		}
+		crash := errors.New("synthetic interruption before completion commit")
+		err = store.Complete(f.workCtx, s, work.fence, work.job, func(tx *store.Tx) error {
+			if err := work.finish(ctx, tx); err != nil {
+				return err
+			}
+			return crash
+		})
+		if !errors.Is(err, crash) || db.TVPackGrab.GetX(ctx, f.pack.ID).Version != work.version ||
+			db.TVPackGrabTarget.Query().CountX(ctx) != 2 {
+			t.Fatalf("completion rollback lost claims or pack version: %v", err)
+		}
+		for id, version := range versions {
+			if db.ItemSlot.GetX(ctx, id).Version != version {
+				t.Fatal("completion rollback changed a slot version")
+			}
+		}
+		// All placements are cleaned. The existing handoff can now complete a
+		// rescued attempt or a legacy job that ended before finalization.
+		f.must(f.app.enqueueTVPackImport(ctx, f.pack.ID))
+		f.setPackClientState(tvAbsent)
+		queueReads, historyReads := f.count("queue"), f.count("history")
+		worker := &tvPackImportWorker{app: f.app}
+		f.must(worker.Work(f.workCtx, startPackImport(t, s, jobID, f.pack.ID)))
+		done, err := readTVPackReservation(ctx, db, f.pack.ID)
+		f.must(err)
+		job, err := s.Queue.JobGet(ctx, jobID)
+		f.must(err)
+		if done.Phase != tvpackgrab.PhaseImported || done.Detail != "library_files_recorded" ||
+			done.Version != work.version+1 || len(done.Edges.Targets) != 0 || len(done.OfferSnapshot.Targets) != 2 ||
+			job.State != rivertype.JobStateCompleted {
+			t.Fatal("import completion did not commit with the job and release")
+		}
+		for id, version := range versions {
+			if db.ItemSlot.GetX(ctx, id).Version != version+1 {
+				t.Fatal("completion did not invalidate the released slot version")
+			}
+		}
+		// Both the gaining and non-gaining slots can be reserved again.
+		f.must(s.Transact(ctx, func(tx *store.Tx) error {
+			_, err := tx.ClaimTVPackGrab(ctx, 43, time.Now(), done.RequesterID, model.Release{
+				ID: managedResultID(f.indexerID, strings.Repeat("b", 64)), Title: done.ReleaseTitle,
+				Protocol: model.ProtocolUsenet, NZBURL: done.NzbURL, TVPack: done.OfferSnapshot,
+			})
+			return err
+		}))
+		replay, err := s.Queue.Insert(ctx, tvPackImportArgs{GrabID: f.pack.ID}, nil)
+		f.must(err)
+		f.must(worker.Work(f.workCtx, startPackImport(t, s, replay.Job.ID, f.pack.ID)))
+		f.must(f.app.enqueueTVPackImport(ctx, f.pack.ID))
+		f.must(f.app.enqueueTVPackSubmission(ctx, f.pack.ID))
+		jobs, err := s.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind(), (tvPackArgs{}).Kind()))
+		f.must(err)
+		if len(jobs.Jobs) != 2 || db.TVPackGrabTarget.Query().CountX(ctx) != 2 ||
+			db.TVPackGrab.GetX(ctx, f.pack.ID).Version != done.Version ||
+			f.count("queue") != queueReads || f.count("history") != historyReads || f.count("addfile") != 0 {
+			t.Fatal("terminal replay changed state, enqueued work, or contacted NZBFast")
+		}
+	})
 }

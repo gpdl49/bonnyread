@@ -19,6 +19,15 @@ func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
 	if _, err := LoadCorpus(strings.NewReader(pathEntry), provenance); err != nil {
 		t.Fatalf("path entry: %v", err)
 	}
+	folderEntry := strings.Replace(valid, `"structure":`, `"hints":{"search_kind":"movie","entry":"folder"},"structure":`, 1)
+	if _, err := LoadCorpus(strings.NewReader(folderEntry), provenance); err != nil {
+		t.Fatalf("folder entry: %v", err)
+	}
+	tvFolder := `{"schema_version":1,"id":"synthetic-tv","kind":"tv","cases":[
+	{"id":"sample","title":"Synthetic.S01E01","source":"synthetic","hints":{"entry":"folder"},"structure":{"seasons":[1]}}]}`
+	if _, err := LoadCorpus(strings.NewReader(tvFolder), provenance); err == nil {
+		t.Fatal("accepted a folder entry in a TV corpus")
+	}
 	withDifference := strings.Replace(valid, `"structure":`, `"source":"upstream-example","source_ref":"Example.cs:1","expected_differences":{"attributes.language_contains":{"actual":[],"reason":"pending","upstream_issue":"https://github.com/Radarr/Radarr/issues/1"}},"structure":`, 1)
 	upstream := Provenance{SchemaVersion: 1, Sources: []Source{{
 		ID: "upstream-example", Origin: "upstream", License: "GPL-3.0-only", Description: "Example",
@@ -56,7 +65,7 @@ func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
 		{"negative ID", `"year":2000`, `"tmdb_id":-1`},
 		{"repack needs later version", `"is_repack":false`, `"is_repack":true`},
 		{"wrong type", `"year":2000`, `"year":"2000"`},
-		{"unknown entry", `"structure":`, `"hints":{"entry":"folder"},"structure":`},
+		{"unknown entry", `"structure":`, `"hints":{"entry":"directory"},"structure":`},
 		{"non-string entry", `"structure":`, `"hints":{"entry":true},"structure":`},
 		{"non-boolean rejected", `"year":2000`, `"rejected":"yes"`},
 		{"numeric rejected", `"year":2000`, `"rejected":1`},

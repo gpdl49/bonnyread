@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -25,7 +24,7 @@ type Entry struct {
 	Path    string
 	Size    int64
 	MtimeNs int64
-	// Key is "device:inode" in hex, the same form as library adoption.
+	// Key is "device:inode" in hex where supported, or empty otherwise.
 	Key   string
 	Class Class
 }
@@ -148,11 +147,10 @@ func Stat(root *os.Root, name string) (Entry, bool, error) {
 }
 
 func entryOf(name string, info fs.FileInfo) Entry {
-	entry := Entry{Path: name, Size: info.Size(), MtimeNs: info.ModTime().UnixNano(), Class: Classify(path.Base(name))}
-	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
-		entry.Key = fmt.Sprintf("%x:%x", stat.Dev, stat.Ino)
+	return Entry{
+		Path: name, Size: info.Size(), MtimeNs: info.ModTime().UnixNano(),
+		Key: fileKey(info), Class: Classify(path.Base(name)),
 	}
-	return entry
 }
 
 func cleanScope(scope string) string {

@@ -1,6 +1,7 @@
 package movie
 
 import (
+	"reflect"
 	"testing"
 )
 
@@ -69,5 +70,32 @@ func TestParsePathInvalid(t *testing.T) {
 	}
 	if got, err := ParsePath(`/films/drop/`); err != nil || !got.Rejected {
 		t.Fatalf("directory path = %+v, %v", got, err)
+	}
+}
+
+// ParseFolder accepts a year-first name that Parse rejects, and otherwise
+// parses like Parse.
+func TestParseFolder(t *testing.T) {
+	got, err := ParseFolder("2016 Copper Meadow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Rejected || got.Title != "Copper Meadow" || got.Year != 2016 {
+		t.Fatalf("year-first ParseFolder() = %+v", got)
+	}
+	const title = "Copper.Meadow.2016.720p.WEB-DL-REED"
+	folder, err := ParseFolder(title)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := Parse(title)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(folder, plain) {
+		t.Fatalf("ParseFolder() = %+v, Parse() = %+v", folder, plain)
+	}
+	if _, err := ParseFolder(string([]byte{0xff})); err != ErrInvalidTitle {
+		t.Fatalf("invalid UTF-8: %v", err)
 	}
 }

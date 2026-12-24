@@ -1,0 +1,31 @@
+id: linnet-fixture
+name: Linnet Fixture
+search:
+  inputs:
+    search: '{{.Keywords}}'
+  paths:
+    - path: browse.php
+  rows:
+    selector: 'table.torrents > tbody > tr'
+  fields:
+    _name:
+      selector: a.title
+    download:
+      selector: 'a[href$=".torrent"]'
+      attribute: href
+    size:
+      selector: td.size
+    _stamp:
+      selector: td.added
+      attribute: title
+      optional: true
+      filters:
+        - name: dateparse
+          args: 'yyyy-MM-dd HH:mm:ss zzz'
+    date:
+      selector: td.added
+      filters:
+        - name: dateparse
+          args: '02/01/2006 15:04'
+    title:
+      text: '{{ .Result._name }}{{ if .Result._stamp }} @ {{ .Result._stamp }}{{ end }}'

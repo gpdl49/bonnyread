@@ -34,6 +34,10 @@ var (
 	editionBeforeYear = compile(`^(?<title>.*?[^. -])[. -]+\(?(?<edition>` + editionToken + `)\)?[. -]+\(?(?<year>` + yearToken + `)\)?(?![\p{L}\p{N}])`)
 	plainYear         = compile(`^(?<title>.*?[^. -])[. -]+(?<year>` + yearToken + `)(?![\p{L}\p{N}\]]|[. -]+` + yearToken + `\b)`)
 	bracketYear       = compile(`^(?<title>.*?[^. -])[. -]*\[(?<year>` + yearToken + `)\]`)
+	// Radarr's normal year rule also takes a year that opens a bracket
+	// holding more metadata ([1987, BDRip], [2004.Remux.1080p]) when no
+	// other rule matched: a separator follows the year, but no digit after it.
+	openBracketYear = compile(`^(?<title>.*?[^. -])[. -]*\[(?<year>` + yearToken + `)(?=[,. -])(?![,. -][0-9])`)
 	// After a German or TrueFrench tracker tag Radarr takes the first
 	// year followed by a non-word character or the end, at least one
 	// character after the tag.
@@ -66,7 +70,9 @@ var (
 	// A source-looking token attached to a complete codec token can be a
 	// group name. Keep the codec while excluding that adjacent group.
 	codecDashGroup = compile(`\b(?:[xh][. -]?26[45]|AVC|HEVC|AV1|XviD)-(?<group>WEB[. -]?(?:DL|Rip|Mux)|Blu[. -]?Ray|DVD(?:Rip)?|HDTV)$`)
-	invalidGroup   = compile(`^(?:[se][0-9]+|[0-9a-f]{8}|[0-9]+|480p|576p|720p|1080p|2160p|hdtv|sdtv|repack|proper|sample|trailer|dl|rip|mux|ray|bit|(?:[xh][. -]?)?26[45]|hevc|avc|web|dvd|bd|uhd|4k|dv|hdr(?:10\+?)?|(?:web|hd|dts|truehd)-[\p{L}\p{N}]+|es|en|cat|eng|jap|ger|fra|fre|ita)$`)
+	// As in Radarr, a language tag (-ENG) with an optional second part
+	// (-ENG-2) is not a group.
+	invalidGroup = compile(`^(?:[se][0-9]+|[0-9a-f]{8}|[0-9]+|480p|576p|720p|1080p|2160p|hdtv|sdtv|repack|proper|sample|trailer|dl|rip|mux|ray|bit|(?:[xh][. -]?)?26[45]|hevc|avc|web|dvd|bd|uhd|4k|dv|hdr(?:10\+?)?|(?:web|hd|dts|truehd)-[\p{L}\p{N}]+|(?:es|en|cat|eng|jap|ger|fra|fre|ita)(?:-[\p{L}\p{N}]+)?)$`)
 
 	multi         = compile(`\bMULTI\b`)
 	hardcodedSubs = compile(`\b(?:(?<language>\p{L}+(?<!SOFT|MULTI|HORRIBLE))SUBS?|HC|SUBBED)\b`)
@@ -83,9 +89,13 @@ var (
 	// The names and tags after "vietnamese" follow the pinned Radarr
 	// LanguageParser (its substring names and LanguageRegex tags for Telugu,
 	// Latvian, Urdu, Romansh, Mongolian and Georgian), word-bounded here.
-	languageName = compile(`\b(?:english|eng|ing|french|truefrench|fr|vf[2qfi]?|fre|fra|german|swissgerman|videomann|ger|spanish|español|castellano|esp|spa(?!\(latino\))|italian|ita|japanese|jpn|jap|russian|rus|ru|chinese|mandarin|cantonese|korean|danish|dutch|icelandic|swedish|norwegian|finnish|portuguese|por|polish|hungarian|hun|ukrainian|ukr|thai|turkish|tur|greek|hebrew|hebdub|romanian|slovak|catalan|latvian|bulgarian|bgaudio|arabic|hindi|tamil|telugu|vietnamese|persian|bengali|malayalam|kannada|albanian|afrikaans|marathi|tagalog|tel|lat|lav|lv|urdu|romansh|rumantsch|romansch|mongolian|khalkha|georgian|geo|ka|kat)\b(?![-_. ]+subs?\b)`)
-	languageTag  = compile(`(?-i:(?<!(?i:sub)[-_. ])\b(?:LT|CZ|PL|BG|SK|DE)\b(?![-_. ]+(?i:subs?)\b))`)
-	germanMulti  = compile(`\bML\b`)
+	// So do its dubbed tags (RoDubbed, HebDubbed, PLDUB and LEKPL in either
+	// order), Catalan spellings, VIE, KOR and a counted Ukrainian track
+	// (2xUkr), read by languageCode with separators dropped.
+	languageName = compile(`\b(?:english|eng|ing|french|truefrench|fr|vf[2qfi]?|fre|fra|german|swissgerman|videomann|ger|spanish|español|castellano|esp|spa(?!\(latino\))|italian|ita|japanese|jpn|jap|russian|rus|ru|chinese|mandarin|cantonese|korean|danish|dutch|icelandic|swedish|norwegian|finnish|portuguese|por|polish|hungarian|hun|ukrainian|(?:[0-9]x)?ukr|thai|turkish|tur|greek|hebrew|hebdub(?:bed)?|romanian|rodubbed|slovak|catalan|catala|catalán|català|latvian|bulgarian|bgaudio|arabic|hindi|tamil|telugu|vietnamese|vie|kor|pl[-_. ]?dub|dub[-_. ]?pl|lek[-_. ]?pl|pl[-_. ]?lek|persian|bengali|malayalam|kannada|albanian|afrikaans|marathi|tagalog|tel|lat|lav|lv|urdu|romansh|rumantsch|romansch|mongolian|khalkha|georgian|geo|ka|kat)\b(?![-_. ]+subs?\b)`)
+	// Radarr's case-sensitive tags, including EN and ES (not after DTS).
+	languageTag = compile(`(?-i:(?<!(?i:sub)[-_. ])\b(?:LT|CZ|PL|BG|SK|DE|EN|(?<!DTS[-_. ])ES)\b(?![-_. ]+(?i:subs?)\b))`)
+	germanMulti = compile(`\bML\b`)
 )
 
 // Revision rules follow Radarr's QualityParser.ParseQualityModifiers at the

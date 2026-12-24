@@ -29,7 +29,7 @@
               },
               "bytes": 123456,
               "category": 2000,
-              "published": "2026-06-01T12:00:00Z",
+              "published": "2026-06-01 12:00:00",
               "peers": {
                 "seeders": 7
               }

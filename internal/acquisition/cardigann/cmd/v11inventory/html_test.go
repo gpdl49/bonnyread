@@ -85,7 +85,7 @@ func TestHTMLFixtures(t *testing.T) {
 func TestHTMLFixtureFailures(t *testing.T) {
 	const heronRow = `<table class="results"><tbody><tr><td class="cat"><a href="/browse?cat=2040">M</a></td>` +
 		`<td class="name"><a class="title" href="details.php?id=1">Heron Alpha</a><a href="/dl/1.torrent">DL</a></td>` +
-		`<td class="size" data-bytes="%s"></td><td class="added"><time datetime="2026-01-01T00:00:00Z"></time></td><td>1</td><td>2</td></tr></tbody></table>`
+		`<td class="size" data-bytes="%s"></td><td class="added"><time datetime="2026-01-01 00:00:00"></time></td><td>1</td><td>2</td></tr></tbody></table>`
 	for _, tc := range []struct {
 		name   string
 		change func(*goldenCase)
@@ -101,7 +101,7 @@ func TestHTMLFixtureFailures(t *testing.T) {
 		{"too many rows", func(c *goldenCase) {
 			c.Body = jsonString(`<table class="results"><tbody>` + strings.Repeat("<tr></tr>", maxResponseRows+1) + `</tbody></table>`)
 		}, "response-limit"},
-		{"unparseable size", func(c *goldenCase) { c.Body = jsonString(fmt.Sprintf(heronRow, "private-fixture-value")) }, "invalid-release"},
+		{"unsupported size", func(c *goldenCase) { c.Body = jsonString(fmt.Sprintf(heronRow, "private-fixture-value \u0661")) }, "unsupported-size"},
 		{"response url", func(c *goldenCase) { c.ResponseURL = "ftp://private-fixture-value/" }, "response-url"},
 		{"missing expectation", func(c *goldenCase) { c.WantReleases = nil }, "missing-expectation"},
 	} {
@@ -134,7 +134,7 @@ func TestHTMLMalformedMarkup(t *testing.T) {
 	c.Body = jsonString(`<table class=results><tbody><tr class=header><td>Cat` +
 		`<tr><td class=cat><a href="/browse?cat=2040">Movies</a></span>` +
 		`<td class=name><a class=title href="details.php?id=11">Heron Alpha 2026 <span class=badge>NEW</a> <a href=/dl/11/Heron.Alpha.torrent>DL</a>` +
-		`<td class=size data-bytes=734003200>700 MB<td class=added><time datetime="2026-11-30T08:15:00+05:30">yesterday</time>` +
+		`<td class=size data-bytes=734003200>700 MB<td class=added><time datetime="2026-11-30 02:45:00">yesterday</time>` +
 		`<td>12<td>1,204</div>`)
 	c.WantReleases = c.WantReleases[:1]
 	if r, data := runHTMLInventory(t, manifest); r.failedFiles() != 0 {
@@ -182,7 +182,7 @@ func TestHTMLUnsupportedDefinitions(t *testing.T) {
 		{"empty field selector", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: ''}", "unsupported-selector"},
 		{"remove selector syntax", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, remove: 'b:hover'}", "unsupported-selector"},
 		{"templated attribute", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, attribute: '{{.Config.a}}'}", "unsupported-field"},
-		{"date filter", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, filters: [{name: dateparse, args: x}]}", "unsupported-filter"},
+		{"date filter", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, filters: [{name: urldecode}]}", "unsupported-filter"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, kind := extractReleases(htmlSearch(t, tc.search), goldenCase{ResponseURL: "https://fixture.invalid", Body: jsonString("")}, "html")

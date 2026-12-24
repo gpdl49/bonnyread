@@ -234,12 +234,17 @@ func languageCode(name string) string {
 	if code := shortLanguages[name]; code != "" {
 		return code
 	}
-	key := strings.ToLower(name)
+	key := strings.ToLower(languageSeparators.Replace(name))
+	if len(key) == 5 && key[0] >= '0' && key[0] <= '9' && key[1:] == "xukr" {
+		key = "ukr" // a counted Ukrainian track, such as 2xUkr
+	}
 	if code := shortLanguages[key]; code != "" {
 		return code
 	}
 	return isoCodes[key]
 }
+
+var languageSeparators = strings.NewReplacer("-", "", "_", "", ".", "", " ", "")
 
 var shortLanguages = map[string]string{
 	"eng": "en", "ing": "en", "truefrench": "fr", "fr": "fr", "vf": "fr", "vf2": "fr", "vfq": "fr", "vff": "fr", "vfi": "fr", "fre": "fr", "fra": "fr",
@@ -248,7 +253,9 @@ var shortLanguages = map[string]string{
 	"por": "pt", "hun": "hu", "ukr": "uk", "tur": "tr", "hebdub": "he", "bgaudio": "bg",
 	"tel": "te", "lat": "lv", "lav": "lv", "lv": "lv", "rumantsch": "rm", "romansch": "rm", "khalkha": "mn",
 	"geo": "ka", "ka": "ka", "kat": "ka",
-	"LT": "lt", "CZ": "cs", "PL": "pl", "BG": "bg", "SK": "sk", "DE": "de",
+	"hebdubbed": "he", "rodubbed": "ro", "catala": "ca", "catalán": "ca", "català": "ca",
+	"vie": "vi", "kor": "ko", "pldub": "pl", "dubpl": "pl", "lekpl": "pl", "pllek": "pl",
+	"LT": "lt", "CZ": "cs", "PL": "pl", "BG": "bg", "SK": "sk", "DE": "de", "EN": "en", "ES": "es",
 }
 
 var isoCodes = map[string]string{

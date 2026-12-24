@@ -26,9 +26,10 @@ import (
 // (PRF-104), checks the If-Match revision and records one audit event.
 //
 // Not served yet: the draft layer (its profile:execute:publish permission
-// facet is not defined, OPN-205), local and detached entities, database and
-// conflict listings, and effective-row writes with profiles.changed, which
-// wait for the materialiser; evaluation does not read PCD state yet.
+// facet is not defined, OPN-205), local and detached entities, and
+// effective-row writes with profiles.changed, which wait for the
+// materialiser; evaluation does not read PCD state yet. Database, entity and
+// conflict listings are in profile_listings.go.
 
 const profileEntityTarget = "profile_entity"
 

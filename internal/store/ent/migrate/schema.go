@@ -2346,7 +2346,7 @@ var (
 		{Name: "nzb_url", Type: field.TypeString},
 		{Name: "full_season", Type: field.TypeBool},
 		{Name: "offer_snapshot", Type: field.TypeJSON, Nullable: true},
-		{Name: "phase", Type: field.TypeEnum, Enums: []string{"prepared", "submitting", "submission_unknown", "downloading", "duplicate_held", "payload_blocked", "payload_ready", "failed"}, Default: "prepared"},
+		{Name: "phase", Type: field.TypeEnum, Enums: []string{"prepared", "submitting", "submission_unknown", "downloading", "duplicate_held", "payload_blocked", "payload_ready", "imported", "failed"}, Default: "prepared"},
 		{Name: "add_intent", Type: field.TypeBool, Default: false},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 		{Name: "client_id", Type: field.TypeString, Default: ""},

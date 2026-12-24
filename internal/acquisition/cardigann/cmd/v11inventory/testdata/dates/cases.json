@@ -1,0 +1,216 @@
+{
+  "Tree": "8c03e5e0dd42c32a34ce86a5c80e09a67a20e2c7",
+  "Definitions": {
+    "finch.yml": [
+      {
+        "Values": {
+          "Keywords": "finch"
+        },
+        "ResponseURL": "https://finch.invalid/api/search?q=finch",
+        "Now": "2026-12-24T12:00:00Z",
+        "Body": {
+          "data": [
+            {
+              "name": "Finch One",
+              "link": "/dl/1.torrent",
+              "size": "1.5 GB",
+              "added": "1766577600"
+            },
+            {
+              "name": "Finch Two",
+              "link": "/dl/2.torrent",
+              "size": "700 MiB",
+              "age": "2 hours, 30 mins ago"
+            },
+            {
+              "name": "Finch Three",
+              "link": "/dl/3.torrent",
+              "size": "1,234,567",
+              "added": "Today 08:15"
+            },
+            {
+              "name": "Finch Four",
+              "link": "/dl/4.torrent",
+              "size": "512 KB",
+              "added": "yesterday"
+            },
+            {
+              "name": "Finch Five",
+              "link": "/dl/5.torrent",
+              "size": "2 TB",
+              "added": "2026-7-4 18:05"
+            },
+            {
+              "name": "Finch Six",
+              "link": "/dl/6.torrent",
+              "size": 2048,
+              "added": "Saturday at 10:00"
+            },
+            {
+              "name": "Finch Seven",
+              "link": "/dl/7.torrent",
+              "size": "N/A",
+              "added": "12-25 23:00"
+            }
+          ]
+        },
+        "WantPath": "api/search",
+        "WantInputs": {
+          "q": "finch"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://finch.invalid/dl/1.torrent",
+            "key": "7a53f410595de04080dc563833cc064af933e12e5098d48e4527559e51b6ec2f",
+            "title": "Finch One | 1610612736 | Wed, 24 Dec 2025 12:00:00 +0",
+            "size": 1610612736,
+            "publishedAt": "2025-12-24T12:00:00Z",
+            "priority": 0,
+            "download": "https://finch.invalid/dl/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://finch.invalid/dl/2.torrent",
+            "key": "190d9962c31eb8fb55516ad444c4fcf209116e7b8f6e9f7a855431e911677945",
+            "title": "Finch Two | 734003200 | Thu, 24 Dec 2026 09:30:00 +0",
+            "size": 734003200,
+            "publishedAt": "2026-12-24T09:30:00Z",
+            "priority": 0,
+            "download": "https://finch.invalid/dl/2.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://finch.invalid/dl/3.torrent",
+            "key": "156c83a78039dd6e1bc1d1e10768bf91db4bd3f189cb48230c1a2264f92f8cc8",
+            "title": "Finch Three | 1234 | Thu, 24 Dec 2026 08:15:00 +0",
+            "size": 1234,
+            "publishedAt": "2026-12-24T08:15:00Z",
+            "priority": 0,
+            "download": "https://finch.invalid/dl/3.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://finch.invalid/dl/4.torrent",
+            "key": "420622c13894b54c311210eb7b94443ec3d9bc09287faffb140cd369f4de5b97",
+            "title": "Finch Four | 524288 | Wed, 23 Dec 2026 00:00:00 +0",
+            "size": 524288,
+            "publishedAt": "2026-12-23T00:00:00Z",
+            "priority": 0,
+            "download": "https://finch.invalid/dl/4.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://finch.invalid/dl/5.torrent",
+            "key": "99dc16c35f5e6edeeedc7129cf6055ffb4a106884dde8c8a502cb0c354696ddf",
+            "title": "Finch Five | 2199023255552 | Sat, 04 Jul 2026 18:05:00 +0",
+            "size": 2199023255552,
+            "publishedAt": "2026-07-04T18:05:00Z",
+            "priority": 0,
+            "download": "https://finch.invalid/dl/5.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://finch.invalid/dl/6.torrent",
+            "key": "3d6c2ba5a8553353d3022c7580bdf585b70497266650c4b69780e1b8a5e0373b",
+            "title": "Finch Six | 2048 | Sat, 19 Dec 2026 10:00:00 +0",
+            "size": 2048,
+            "publishedAt": "2026-12-19T10:00:00Z",
+            "priority": 0,
+            "download": "https://finch.invalid/dl/6.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://finch.invalid/dl/7.torrent",
+            "key": "5623723592a7ecbb2b8acc91ad06a5e705672026658057dd9ef5c98c31006814",
+            "title": "Finch Seven | 0 | Fri, 25 Dec 2026 23:00:00 +0",
+            "publishedAt": "2026-12-25T23:00:00Z",
+            "priority": 0,
+            "download": "https://finch.invalid/dl/7.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": "finch"
+        },
+        "ResponseURL": "https://finch.invalid/api/search?q=finch",
+        "Body": {
+          "data": []
+        },
+        "WantPath": "api/search",
+        "WantInputs": {
+          "q": "finch"
+        },
+        "WantReleases": []
+      }
+    ],
+    "linnet.yml": [
+      {
+        "Values": {
+          "Keywords": "linnet"
+        },
+        "ResponseURL": "https://linnet.invalid/browse.php?search=linnet",
+        "Now": "2026-12-24T12:00:00Z",
+        "Body": "<html><body><table class=\"torrents\"><tbody>\n<tr><td><a class=\"title\" href=\"details.php?id=1\">Linnet Alpha</a></td><td class=\"size\">1.37 GB</td><td class=\"added\" title=\"2026-12-24 10:00:00 +05:30\">24/12/2026 07:05</td><td><a href=\"/dl/1.torrent\">DL</a></td></tr>\n<tr><td><a class=\"title\" href=\"details.php?id=2\">Linnet Beta</a></td><td class=\"size\">850.5 MB</td><td class=\"added\">Today, 09:30</td><td><a href=\"/dl/2.torrent\">DL</a></td></tr>\n<tr><td><a class=\"title\" href=\"details.php?id=3\">Linnet Gamma</a></td><td class=\"size\"></td><td class=\"added\">unknown</td><td><a href=\"/dl/3.torrent\">DL</a></td></tr>\n<tr><td><a class=\"title\" href=\"details.php?id=4\">Linnet Delta</a></td><td class=\"size\">4 GiB</td><td class=\"added\">n/a</td><td><a href=\"/dl/4.torrent\">DL</a></td></tr>\n<tr><td><a class=\"title\" href=\"details.php?id=5\">Linnet Epsilon</a></td><td class=\"size\">3.5 kb</td><td class=\"added\" title=\"garbage\">5 days ago</td><td><a href=\"/dl/5.torrent\">DL</a></td></tr>\n</tbody></table></body></html>\n",
+        "WantPath": "browse.php",
+        "WantInputs": {
+          "search": "linnet"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://linnet.invalid/dl/1.torrent",
+            "key": "79cff62c259d357c5ac9d1c5197b9c2ca49f42a216b8c508b6cd6c5a65af2981",
+            "title": "Linnet Alpha @ Thu, 24 Dec 2026 04:30:00 +0",
+            "size": 1471026298,
+            "publishedAt": "2026-12-24T07:05:00Z",
+            "priority": 0,
+            "download": "https://linnet.invalid/dl/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://linnet.invalid/dl/2.torrent",
+            "key": "a020c9e3db8463ec8b10e40d8266b70d956b2919fd6f93e9ea1857fbc7ff7e92",
+            "title": "Linnet Beta",
+            "size": 891813888,
+            "publishedAt": "2026-12-24T09:30:00Z",
+            "priority": 0,
+            "download": "https://linnet.invalid/dl/2.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://linnet.invalid/dl/3.torrent",
+            "key": "4076b3a6da8e680db2b077f6a9a9aaa138cba0cb1b493d8cdb204d818f51cbba",
+            "title": "Linnet Gamma",
+            "publishedAt": "2026-12-24T12:00:00Z",
+            "priority": 0,
+            "download": "https://linnet.invalid/dl/3.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://linnet.invalid/dl/5.torrent",
+            "key": "5b814194e74723de465f34caa57d9691b470c49439ace8f292b83850552154ba",
+            "title": "Linnet Epsilon @ garbage",
+            "size": 3584,
+            "publishedAt": "2026-12-19T12:00:00Z",
+            "priority": 0,
+            "download": "https://linnet.invalid/dl/5.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": "linnet"
+        },
+        "ResponseURL": "https://linnet.invalid/browse.php?search=linnet",
+        "Body": "<table class=\"torrents\"><tbody></tbody></table>",
+        "WantPath": "browse.php",
+        "WantInputs": {
+          "search": "linnet"
+        },
+        "WantReleases": []
+      }
+    ]
+  }
+}

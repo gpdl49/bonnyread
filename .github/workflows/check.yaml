@@ -11,16 +11,21 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Allow four sequential 40-minute test runs plus setup, vet and build.
+    timeout-minutes: 180
     env:
       BONNYREAD_CHECK_GO_TIMEOUT: 40m
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Test offline Kubernetes rehearsal preflight
+        run: python3 scripts/test_preflight_kubernetes_rehearsal.py
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - run: ./scripts/check
+      - name: Test app race batch coverage
+        run: sh scripts/test-check-app-batches
+      - run: ./scripts/check --split-app-race
   api:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -157,7 +162,8 @@ jobs:
           exit "$status"
   postgres:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Allow four sequential 40-minute test runs plus setup, vet and build.
+    timeout-minutes: 180
     env:
       BONNYREAD_CHECK_GO_TIMEOUT: 40m
     services:
@@ -182,7 +188,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - run: ./scripts/check
+      - run: ./scripts/check --split-app-race
         env:
           BONNYREAD_TEST_POSTGRES_DSN: postgres://postgres:bonnyread_test@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/bonnyread_test?sslmode=disable
   expand-only:
