@@ -185,6 +185,7 @@ const (
 	PhaseDuplicateHeld     Phase = "duplicate_held"
 	PhasePayloadBlocked    Phase = "payload_blocked"
 	PhasePayloadReady      Phase = "payload_ready"
+	PhaseImported          Phase = "imported"
 	PhaseFailed            Phase = "failed"
 )
 
@@ -195,7 +196,7 @@ func (ph Phase) String() string {
 // PhaseValidator is a validator for the "phase" field enum values. It is called by the builders before save.
 func PhaseValidator(ph Phase) error {
 	switch ph {
-	case PhasePrepared, PhaseSubmitting, PhaseSubmissionUnknown, PhaseDownloading, PhaseDuplicateHeld, PhasePayloadBlocked, PhasePayloadReady, PhaseFailed:
+	case PhasePrepared, PhaseSubmitting, PhaseSubmissionUnknown, PhaseDownloading, PhaseDuplicateHeld, PhasePayloadBlocked, PhasePayloadReady, PhaseImported, PhaseFailed:
 		return nil
 	default:
 		return fmt.Errorf("tvpackgrab: invalid enum value for phase field: %q", ph)

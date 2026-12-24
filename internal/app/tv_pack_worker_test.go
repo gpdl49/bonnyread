@@ -273,7 +273,31 @@ func TestTVPackWorkerPriorMarkerAndSpentIntent(t *testing.T) {
 						SetPhase(tvpackgrab.PhaseSubmissionUnknown).AddVersion(1).ExecX(ctx)
 					phase, detail = tvpackgrab.PhaseSubmissionUnknown, "marker_absent"
 				}
-				requirePackSnooze(t, (&tvPackWorker{app: f.app}).Work(f.workCtx, f.startPack(id)))
+				// Repeated observation after years have passed still keeps every
+				// claim. Even a discarded River job can be handed off again.
+				s := f.app.store
+				_, err := s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(),
+					"UPDATE tv_pack_grabs SET created_at = ? WHERE id = ?"), time.Now().AddDate(-10, 0, 0), f.pack.ID)
+				f.must(err)
+				worker := &tvPackWorker{app: f.app}
+				for range 3 {
+					requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(id)))
+					f.wantPack(phase, detail, true)
+					if err := f.app.enqueueTVPackImport(ctx, f.pack.ID); !errors.Is(err, errTVPackPayload) {
+						t.Fatalf("uncertain pack became importable: %v", err)
+					}
+				}
+				_, err = s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(),
+					"UPDATE river_job SET state = 'discarded', finalized_at = CURRENT_TIMESTAMP WHERE id = ?"), id)
+				f.must(err)
+				f.wantPack(phase, detail, true)
+				f.must(f.app.enqueueTVPackSubmission(ctx, f.pack.ID))
+				jobs, err := s.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackArgs{}).Kind()).States(rivertype.JobStateAvailable))
+				f.must(err)
+				if len(jobs.Jobs) != 1 {
+					t.Fatalf("expected a new observation job, got %d", len(jobs.Jobs))
+				}
+				requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobs.Jobs[0].ID)))
 				row := f.wantPack(phase, detail, true)
 				if name == "held_marker" && (row.HeldClientID != "NZB-held" || row.ClientID != "") {
 					t.Fatal("reconciliation treated the unresolved duplicate as the original")
