@@ -112,6 +112,12 @@ type Tx struct {
 	NotificationTarget *NotificationTargetClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// PcdDatabase is the client for interacting with the PcdDatabase builders.
+	PcdDatabase *PcdDatabaseClient
+	// PcdEntity is the client for interacting with the PcdEntity builders.
+	PcdEntity *PcdEntityClient
+	// PcdPatch is the client for interacting with the PcdPatch builders.
+	PcdPatch *PcdPatchClient
 	// PendingGrab is the client for interacting with the PendingGrab builders.
 	PendingGrab *PendingGrabClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
@@ -354,6 +360,9 @@ func (tx *Tx) init() {
 	tx.NotificationSubscription = NewNotificationSubscriptionClient(tx.config)
 	tx.NotificationTarget = NewNotificationTargetClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
+	tx.PcdDatabase = NewPcdDatabaseClient(tx.config)
+	tx.PcdEntity = NewPcdEntityClient(tx.config)
+	tx.PcdPatch = NewPcdPatchClient(tx.config)
 	tx.PendingGrab = NewPendingGrabClient(tx.config)
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)

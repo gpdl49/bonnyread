@@ -1552,6 +1552,116 @@ var (
 		Columns:    OperationsColumns,
 		PrimaryKey: []*schema.Column{OperationsColumns[0]},
 	}
+	// PcdDatabasesColumns holds the columns for the "pcd_databases" table.
+	PcdDatabasesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "short_name", Type: field.TypeString, Unique: true},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"git", "local", "bundled"}},
+		{Name: "conflict_strategy", Type: field.TypeEnum, Enums: []string{"override", "align", "ask"}, Default: "override"},
+		{Name: "writable", Type: field.TypeBool, Default: false},
+	}
+	// PcdDatabasesTable holds the schema information for the "pcd_databases" table.
+	PcdDatabasesTable = &schema.Table{
+		Name:       "pcd_databases",
+		Columns:    PcdDatabasesColumns,
+		PrimaryKey: []*schema.Column{PcdDatabasesColumns[0]},
+	}
+	// PcdEntitiesColumns holds the columns for the "pcd_entities" table.
+	PcdEntitiesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"regex", "custom_format", "quality_profile", "delay_profile", "naming", "media_settings", "quality_size", "test_entity", "autograb_rule"}},
+		{Name: "name", Type: field.TypeString},
+		{Name: "name_fold", Type: field.TypeString},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"upstream", "local", "detached"}, Default: "upstream"},
+		{Name: "upstream_present", Type: field.TypeBool, Default: true},
+		{Name: "revision", Type: field.TypeInt64, Default: 1},
+		{Name: "upstream_doc", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "database_id", Type: field.TypeInt64},
+	}
+	// PcdEntitiesTable holds the schema information for the "pcd_entities" table.
+	PcdEntitiesTable = &schema.Table{
+		Name:       "pcd_entities",
+		Columns:    PcdEntitiesColumns,
+		PrimaryKey: []*schema.Column{PcdEntitiesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "pcd_entities_pcd_databases_database",
+				Columns:    []*schema.Column{PcdEntitiesColumns[10]},
+				RefColumns: []*schema.Column{PcdDatabasesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pcdentity_database_id_kind_name",
+				Unique:  true,
+				Columns: []*schema.Column{PcdEntitiesColumns[10], PcdEntitiesColumns[3], PcdEntitiesColumns[4]},
+			},
+			{
+				Name:    "pcdentity_database_id_kind_name_fold",
+				Unique:  false,
+				Columns: []*schema.Column{PcdEntitiesColumns[10], PcdEntitiesColumns[3], PcdEntitiesColumns[5]},
+			},
+		},
+	}
+	// PcdPatchesColumns holds the columns for the "pcd_patches" table.
+	PcdPatchesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "layer", Type: field.TypeEnum, Enums: []string{"local", "draft"}},
+		{Name: "op", Type: field.TypeEnum, Enums: []string{"create", "set", "add", "remove", "delete"}},
+		{Name: "path", Type: field.TypeString},
+		{Name: "base", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "value", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"active", "pending", "published"}, Default: "active"},
+		{Name: "conflict_reason", Type: field.TypeEnum, Nullable: true, Enums: []string{"guard_mismatch", "duplicate_key", "missing_target"}},
+		{Name: "pending_upstream", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "local_only", Type: field.TypeBool, Default: false},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "entity_id", Type: field.TypeInt64},
+		{Name: "author_id", Type: field.TypeString, Nullable: true},
+	}
+	// PcdPatchesTable holds the schema information for the "pcd_patches" table.
+	PcdPatchesTable = &schema.Table{
+		Name:       "pcd_patches",
+		Columns:    PcdPatchesColumns,
+		PrimaryKey: []*schema.Column{PcdPatchesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "pcd_patches_pcd_entities_entity",
+				Columns:    []*schema.Column{PcdPatchesColumns[11]},
+				RefColumns: []*schema.Column{PcdEntitiesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "pcd_patches_users_author",
+				Columns:    []*schema.Column{PcdPatchesColumns[12]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pcdpatch_entity_id_layer_path",
+				Unique:  true,
+				Columns: []*schema.Column{PcdPatchesColumns[11], PcdPatchesColumns[1], PcdPatchesColumns[3]},
+			},
+			{
+				Name:    "pcdpatch_state",
+				Unique:  false,
+				Columns: []*schema.Column{PcdPatchesColumns[6]},
+			},
+			{
+				Name:    "pcdpatch_author_id",
+				Unique:  false,
+				Columns: []*schema.Column{PcdPatchesColumns[12]},
+			},
+		},
+	}
 	// PendingGrabsColumns holds the columns for the "pending_grabs" table.
 	PendingGrabsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2575,6 +2685,9 @@ var (
 		NotificationSubscriptionsTable,
 		NotificationTargetsTable,
 		OperationsTable,
+		PcdDatabasesTable,
+		PcdEntitiesTable,
+		PcdPatchesTable,
 		PendingGrabsTable,
 		ProfileScoresTable,
 		QualityProfilesTable,
@@ -2680,6 +2793,9 @@ func init() {
 	LibraryGroupMembersTable.ForeignKeys[1].RefTable = RootFoldersTable
 	NotificationDeliveriesTable.ForeignKeys[0].RefTable = NotificationTargetsTable
 	NotificationSubscriptionsTable.ForeignKeys[0].RefTable = NotificationTargetsTable
+	PcdEntitiesTable.ForeignKeys[0].RefTable = PcdDatabasesTable
+	PcdPatchesTable.ForeignKeys[0].RefTable = PcdEntitiesTable
+	PcdPatchesTable.ForeignKeys[1].RefTable = UsersTable
 	PendingGrabsTable.ForeignKeys[0].RefTable = MoviesTable
 	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	ProfileScoresTable.ForeignKeys[1].RefTable = CustomFormatsTable

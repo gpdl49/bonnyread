@@ -52,6 +52,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
@@ -1324,6 +1327,76 @@ func init() {
 			return nil
 		}
 	}()
+	pcddatabaseFields := schema.PcdDatabase{}.Fields()
+	_ = pcddatabaseFields
+	// pcddatabaseDescCreatedAt is the schema descriptor for created_at field.
+	pcddatabaseDescCreatedAt := pcddatabaseFields[0].Descriptor()
+	// pcddatabase.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pcddatabase.DefaultCreatedAt = pcddatabaseDescCreatedAt.Default.(func() time.Time)
+	// pcddatabaseDescUpdatedAt is the schema descriptor for updated_at field.
+	pcddatabaseDescUpdatedAt := pcddatabaseFields[1].Descriptor()
+	// pcddatabase.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	pcddatabase.DefaultUpdatedAt = pcddatabaseDescUpdatedAt.Default.(func() time.Time)
+	// pcddatabase.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	pcddatabase.UpdateDefaultUpdatedAt = pcddatabaseDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// pcddatabaseDescName is the schema descriptor for name field.
+	pcddatabaseDescName := pcddatabaseFields[3].Descriptor()
+	// pcddatabase.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	pcddatabase.NameValidator = pcddatabaseDescName.Validators[0].(func(string) error)
+	// pcddatabaseDescShortName is the schema descriptor for short_name field.
+	pcddatabaseDescShortName := pcddatabaseFields[4].Descriptor()
+	// pcddatabase.ShortNameValidator is a validator for the "short_name" field. It is called by the builders before save.
+	pcddatabase.ShortNameValidator = pcddatabaseDescShortName.Validators[0].(func(string) error)
+	// pcddatabaseDescWritable is the schema descriptor for writable field.
+	pcddatabaseDescWritable := pcddatabaseFields[7].Descriptor()
+	// pcddatabase.DefaultWritable holds the default value on creation for the writable field.
+	pcddatabase.DefaultWritable = pcddatabaseDescWritable.Default.(bool)
+	pcdentityFields := schema.PcdEntity{}.Fields()
+	_ = pcdentityFields
+	// pcdentityDescCreatedAt is the schema descriptor for created_at field.
+	pcdentityDescCreatedAt := pcdentityFields[0].Descriptor()
+	// pcdentity.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pcdentity.DefaultCreatedAt = pcdentityDescCreatedAt.Default.(func() time.Time)
+	// pcdentityDescUpdatedAt is the schema descriptor for updated_at field.
+	pcdentityDescUpdatedAt := pcdentityFields[1].Descriptor()
+	// pcdentity.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	pcdentity.DefaultUpdatedAt = pcdentityDescUpdatedAt.Default.(func() time.Time)
+	// pcdentity.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	pcdentity.UpdateDefaultUpdatedAt = pcdentityDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// pcdentityDescName is the schema descriptor for name field.
+	pcdentityDescName := pcdentityFields[5].Descriptor()
+	// pcdentity.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	pcdentity.NameValidator = pcdentityDescName.Validators[0].(func(string) error)
+	// pcdentityDescNameFold is the schema descriptor for name_fold field.
+	pcdentityDescNameFold := pcdentityFields[6].Descriptor()
+	// pcdentity.NameFoldValidator is a validator for the "name_fold" field. It is called by the builders before save.
+	pcdentity.NameFoldValidator = pcdentityDescNameFold.Validators[0].(func(string) error)
+	// pcdentityDescUpstreamPresent is the schema descriptor for upstream_present field.
+	pcdentityDescUpstreamPresent := pcdentityFields[8].Descriptor()
+	// pcdentity.DefaultUpstreamPresent holds the default value on creation for the upstream_present field.
+	pcdentity.DefaultUpstreamPresent = pcdentityDescUpstreamPresent.Default.(bool)
+	// pcdentityDescRevision is the schema descriptor for revision field.
+	pcdentityDescRevision := pcdentityFields[9].Descriptor()
+	// pcdentity.DefaultRevision holds the default value on creation for the revision field.
+	pcdentity.DefaultRevision = pcdentityDescRevision.Default.(int64)
+	// pcdentity.RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
+	pcdentity.RevisionValidator = pcdentityDescRevision.Validators[0].(func(int64) error)
+	pcdpatchFields := schema.PcdPatch{}.Fields()
+	_ = pcdpatchFields
+	// pcdpatchDescPath is the schema descriptor for path field.
+	pcdpatchDescPath := pcdpatchFields[4].Descriptor()
+	// pcdpatch.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	pcdpatch.PathValidator = pcdpatchDescPath.Validators[0].(func(string) error)
+	// pcdpatchDescLocalOnly is the schema descriptor for local_only field.
+	pcdpatchDescLocalOnly := pcdpatchFields[10].Descriptor()
+	// pcdpatch.DefaultLocalOnly holds the default value on creation for the local_only field.
+	pcdpatch.DefaultLocalOnly = pcdpatchDescLocalOnly.Default.(bool)
+	// pcdpatchDescUpdatedAt is the schema descriptor for updated_at field.
+	pcdpatchDescUpdatedAt := pcdpatchFields[12].Descriptor()
+	// pcdpatch.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	pcdpatch.DefaultUpdatedAt = pcdpatchDescUpdatedAt.Default.(func() time.Time)
+	// pcdpatch.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	pcdpatch.UpdateDefaultUpdatedAt = pcdpatchDescUpdatedAt.UpdateDefault.(func() time.Time)
 	pendinggrabFields := schema.PendingGrab{}.Fields()
 	_ = pendinggrabFields
 	// pendinggrabDescMovieID is the schema descriptor for movie_id field.
