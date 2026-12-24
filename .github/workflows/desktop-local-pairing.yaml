@@ -1,0 +1,37 @@
+name: Desktop Unix pairing
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/desktop-local-pairing.yaml
+      - desktop/local-pairing/**
+  pull_request:
+    paths:
+      - .github/workflows/desktop-local-pairing.yaml
+      - desktop/local-pairing/**
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  unix-pairing:
+    name: Unix pairing (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15-intel]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Test pairing over isolated Unix sockets
+        working-directory: desktop/local-pairing
+        env:
+          RUSTUP_TOOLCHAIN: '1.100.1'
+        run: cargo test --locked
