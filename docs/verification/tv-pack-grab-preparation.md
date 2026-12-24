@@ -69,3 +69,49 @@ writer in a rolling upgrade must understand pack claims. Define
 cancellation and terminal release of all slot claims, publish corresponding
 events, and test partial payloads and import recovery. Prepared slots stay
 reserved until a future workflow explicitly releases them.
+
+### Private missing-file import
+
+`enqueueTVPackImport` accepts a `payload_ready` reservation from its
+authorized requester. The private River job has no public job projection.
+Submission leaves this handoff explicit. Before journaling, the worker
+re-observes the exact reservation UUID and client ID in settled NZBFast
+history and checks that storage is exactly the UUID directory in the TV
+category. It uses the standard-TV planner from #108 to verify the complete
+payload footprint. An episode outside the gain still needs matching payload
+coverage. A video spanning both gaining and non-gaining episodes is refused.
+
+Only slots with empty coverage and no existing catalog file link qualify for
+this increment. The worker checks current grab and search authority, the
+placement and its monitored episode identities, the release decision and
+the destination root marker. It persists the whole plan as
+`tv_pack_placements` before writing the library. Each row binds the source
+fingerprint, root marker, destination and all episode slots for one file.
+Publication uses an exclusive hardlink from a verified staging copy, with a
+second link held as proof of ownership until catalog commit. A file with the
+same bytes but without that link is a conflict. The source stays in the
+client directory.
+
+The River attempt, subject fence and reservation version guard each write.
+The file, all its episode links, coverage updates and journal progress commit
+in one transaction. An interrupted placement can resume from the journal
+without fresh client history. If the catalog transaction rolls back after
+publication, replay verifies the staged and final paths identify the same
+file and records them together. Earlier recorded placements survive later
+failures. A full logical restore can re-enqueue with the journal and the
+original marked media roots. A sanitised restore retains the journal and
+claims and cannot resume the import. Successful placements keep their claims
+and the reservation's `payload_ready` phase.
+
+### Remaining integration
+
+Public enablement still needs an explicit handoff, operator-visible status
+and events, cancellation and claim release, and compatibility checks for
+every writer during rolling upgrades. General startup recovery and operator
+reconciliation remain open. In particular, a process killed during transfer
+may leave an attempt temporary file, and a permanently stale or conflicted
+journal needs operator reconciliation. The private executor holds the
+catalog writer lock while hashing and placing files. Measure contention and
+move long transfers out of that lock before opening the feature. Retire
+operations and upgrades, sidecars, probe and title-required policy, metadata
+writers and media-server refresh are outside this increment.

@@ -9,6 +9,7 @@ import (
 	"log"
 	"reflect"
 
+	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/migrate"
 
 	"entgo.io/ent"
@@ -95,6 +96,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -259,6 +261,8 @@ type Client struct {
 	TVPackGrab *TVPackGrabClient
 	// TVPackGrabTarget is the client for interacting with the TVPackGrabTarget builders.
 	TVPackGrabTarget *TVPackGrabTargetClient
+	// TVPackPlacement is the client for interacting with the TVPackPlacement builders.
+	TVPackPlacement *TVPackPlacementClient
 	// TVSearch is the client for interacting with the TVSearch builders.
 	TVSearch *TVSearchClient
 	// Title is the client for interacting with the Title builders.
@@ -365,6 +369,7 @@ func (c *Client) init() {
 	c.TVDownload = NewTVDownloadClient(c.config)
 	c.TVPackGrab = NewTVPackGrabClient(c.config)
 	c.TVPackGrabTarget = NewTVPackGrabTargetClient(c.config)
+	c.TVPackPlacement = NewTVPackPlacementClient(c.config)
 	c.TVSearch = NewTVSearchClient(c.config)
 	c.Title = NewTitleClient(c.config)
 	c.TitleSlot = NewTitleSlotClient(c.config)
@@ -542,6 +547,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		TVDownload:               NewTVDownloadClient(cfg),
 		TVPackGrab:               NewTVPackGrabClient(cfg),
 		TVPackGrabTarget:         NewTVPackGrabTargetClient(cfg),
+		TVPackPlacement:          NewTVPackPlacementClient(cfg),
 		TVSearch:                 NewTVSearchClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
@@ -646,6 +652,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		TVDownload:               NewTVDownloadClient(cfg),
 		TVPackGrab:               NewTVPackGrabClient(cfg),
 		TVPackGrabTarget:         NewTVPackGrabTargetClient(cfg),
+		TVPackPlacement:          NewTVPackPlacementClient(cfg),
 		TVSearch:                 NewTVSearchClient(cfg),
 		Title:                    NewTitleClient(cfg),
 		TitleSlot:                NewTitleSlotClient(cfg),
@@ -701,9 +708,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
 		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
 		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.UserRequest,
-		c.WatcherNode,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -729,9 +736,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
 		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
 		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User, c.UserRequest,
-		c.WatcherNode,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -890,6 +897,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TVPackGrab.mutate(ctx, m)
 	case *TVPackGrabTargetMutation:
 		return c.TVPackGrabTarget.mutate(ctx, m)
+	case *TVPackPlacementMutation:
+		return c.TVPackPlacement.mutate(ctx, m)
 	case *TVSearchMutation:
 		return c.TVSearch.mutate(ctx, m)
 	case *TitleMutation:
@@ -11914,6 +11923,155 @@ func (c *TVPackGrabTargetClient) mutate(ctx context.Context, m *TVPackGrabTarget
 	}
 }
 
+// TVPackPlacementClient is a client for the TVPackPlacement schema.
+type TVPackPlacementClient struct {
+	config
+}
+
+// NewTVPackPlacementClient returns a client for the TVPackPlacement from the given config.
+func NewTVPackPlacementClient(c config) *TVPackPlacementClient {
+	return &TVPackPlacementClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `tvpackplacement.Hooks(f(g(h())))`.
+func (c *TVPackPlacementClient) Use(hooks ...Hook) {
+	c.hooks.TVPackPlacement = append(c.hooks.TVPackPlacement, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `tvpackplacement.Intercept(f(g(h())))`.
+func (c *TVPackPlacementClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TVPackPlacement = append(c.inters.TVPackPlacement, interceptors...)
+}
+
+// Create returns a builder for creating a TVPackPlacement entity.
+func (c *TVPackPlacementClient) Create() *TVPackPlacementCreate {
+	mutation := newTVPackPlacementMutation(c.config, OpCreate)
+	return &TVPackPlacementCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TVPackPlacement entities.
+func (c *TVPackPlacementClient) CreateBulk(builders ...*TVPackPlacementCreate) *TVPackPlacementCreateBulk {
+	return &TVPackPlacementCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TVPackPlacementClient) MapCreateBulk(slice any, setFunc func(*TVPackPlacementCreate, int)) *TVPackPlacementCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TVPackPlacementCreateBulk{err: fmt.Errorf("calling to TVPackPlacementClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TVPackPlacementCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TVPackPlacementCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TVPackPlacement.
+func (c *TVPackPlacementClient) Update() *TVPackPlacementUpdate {
+	mutation := newTVPackPlacementMutation(c.config, OpUpdate)
+	return &TVPackPlacementUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TVPackPlacementClient) UpdateOne(_m *TVPackPlacement) *TVPackPlacementUpdateOne {
+	mutation := newTVPackPlacementMutation(c.config, OpUpdateOne, withTVPackPlacement(_m))
+	return &TVPackPlacementUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TVPackPlacementClient) UpdateOneID(id uuid.UUID) *TVPackPlacementUpdateOne {
+	mutation := newTVPackPlacementMutation(c.config, OpUpdateOne, withTVPackPlacementID(id))
+	return &TVPackPlacementUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TVPackPlacement.
+func (c *TVPackPlacementClient) Delete() *TVPackPlacementDelete {
+	mutation := newTVPackPlacementMutation(c.config, OpDelete)
+	return &TVPackPlacementDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TVPackPlacementClient) DeleteOne(_m *TVPackPlacement) *TVPackPlacementDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TVPackPlacementClient) DeleteOneID(id uuid.UUID) *TVPackPlacementDeleteOne {
+	builder := c.Delete().Where(tvpackplacement.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TVPackPlacementDeleteOne{builder}
+}
+
+// Query returns a query builder for TVPackPlacement.
+func (c *TVPackPlacementClient) Query() *TVPackPlacementQuery {
+	return &TVPackPlacementQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTVPackPlacement},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TVPackPlacement entity by its id.
+func (c *TVPackPlacementClient) Get(ctx context.Context, id uuid.UUID) (*TVPackPlacement, error) {
+	return c.Query().Where(tvpackplacement.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TVPackPlacementClient) GetX(ctx context.Context, id uuid.UUID) *TVPackPlacement {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryGrab queries the grab edge of a TVPackPlacement.
+func (c *TVPackPlacementClient) QueryGrab(_m *TVPackPlacement) *TVPackGrabQuery {
+	query := (&TVPackGrabClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvpackplacement.Table, tvpackplacement.FieldID, id),
+			sqlgraph.To(tvpackgrab.Table, tvpackgrab.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackplacement.GrabTable, tvpackplacement.GrabColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TVPackPlacementClient) Hooks() []Hook {
+	return c.hooks.TVPackPlacement
+}
+
+// Interceptors returns the client interceptors.
+func (c *TVPackPlacementClient) Interceptors() []Interceptor {
+	return c.inters.TVPackPlacement
+}
+
+func (c *TVPackPlacementClient) mutate(ctx context.Context, m *TVPackPlacementMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TVPackPlacementCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TVPackPlacementUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TVPackPlacementUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TVPackPlacementDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TVPackPlacement mutation op: %q", m.Op())
+	}
+}
+
 // TVSearchClient is a client for the TVSearch schema.
 type TVSearchClient struct {
 	config
@@ -13485,8 +13643,8 @@ type (
 		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
 		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
 		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
-		TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret,
-		UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, Blocklist, CatalogExtraFile, CatalogFile,
@@ -13503,8 +13661,8 @@ type (
 		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
 		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
 		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
-		TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret,
-		UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

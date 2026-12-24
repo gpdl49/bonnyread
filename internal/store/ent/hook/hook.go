@@ -909,6 +909,18 @@ func (f TVPackGrabTargetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.V
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TVPackGrabTargetMutation", m)
 }
 
+// The TVPackPlacementFunc type is an adapter to allow the use of ordinary
+// function as TVPackPlacement mutator.
+type TVPackPlacementFunc func(context.Context, *ent.TVPackPlacementMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TVPackPlacementFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TVPackPlacementMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TVPackPlacementMutation", m)
+}
+
 // The TVSearchFunc type is an adapter to allow the use of ordinary
 // function as TVSearch mutator.
 type TVSearchFunc func(context.Context, *ent.TVSearchMutation) (ent.Value, error)

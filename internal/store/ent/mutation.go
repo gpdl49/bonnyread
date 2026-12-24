@@ -95,6 +95,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -187,6 +188,7 @@ const (
 	TypeTVDownload               = "TVDownload"
 	TypeTVPackGrab               = "TVPackGrab"
 	TypeTVPackGrabTarget         = "TVPackGrabTarget"
+	TypeTVPackPlacement          = "TVPackPlacement"
 	TypeTVSearch                 = "TVSearch"
 	TypeTitle                    = "Title"
 	TypeTitleSlot                = "TitleSlot"
@@ -65628,6 +65630,1019 @@ func (m *TVPackGrabTargetMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown TVPackGrabTarget edge %s", name)
+}
+
+// TVPackPlacementMutation represents an operation that mutates the TVPackPlacement nodes in the graph.
+type TVPackPlacementMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *uuid.UUID
+	ordinal             *int
+	addordinal          *int
+	root_marker         *uuid.UUID
+	source_path         *string
+	library_path        *string
+	sha256              *string
+	size_bytes          *int64
+	addsize_bytes       *int64
+	item_slot_ids       *[]int64
+	appenditem_slot_ids []int64
+	file_id             *int64
+	addfile_id          *int64
+	cleaned             *bool
+	clearedFields       map[string]struct{}
+	grab                *string
+	clearedgrab         bool
+	done                bool
+	oldValue            func(context.Context) (*TVPackPlacement, error)
+	predicates          []predicate.TVPackPlacement
+}
+
+var _ ent.Mutation = (*TVPackPlacementMutation)(nil)
+
+// tvpackplacementOption allows management of the mutation configuration using functional options.
+type tvpackplacementOption func(*TVPackPlacementMutation)
+
+// newTVPackPlacementMutation creates new mutation for the TVPackPlacement entity.
+func newTVPackPlacementMutation(c config, op Op, opts ...tvpackplacementOption) *TVPackPlacementMutation {
+	m := &TVPackPlacementMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTVPackPlacement,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTVPackPlacementID sets the ID field of the mutation.
+func withTVPackPlacementID(id uuid.UUID) tvpackplacementOption {
+	return func(m *TVPackPlacementMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TVPackPlacement
+		)
+		m.oldValue = func(ctx context.Context) (*TVPackPlacement, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TVPackPlacement.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTVPackPlacement sets the old TVPackPlacement of the mutation.
+func withTVPackPlacement(node *TVPackPlacement) tvpackplacementOption {
+	return func(m *TVPackPlacementMutation) {
+		m.oldValue = func(context.Context) (*TVPackPlacement, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TVPackPlacementMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TVPackPlacementMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TVPackPlacement entities.
+func (m *TVPackPlacementMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TVPackPlacementMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TVPackPlacementMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TVPackPlacement.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetGrabID sets the "grab_id" field.
+func (m *TVPackPlacementMutation) SetGrabID(s string) {
+	m.grab = &s
+}
+
+// GrabID returns the value of the "grab_id" field in the mutation.
+func (m *TVPackPlacementMutation) GrabID() (r string, exists bool) {
+	v := m.grab
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGrabID returns the old "grab_id" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldGrabID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGrabID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGrabID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGrabID: %w", err)
+	}
+	return oldValue.GrabID, nil
+}
+
+// ResetGrabID resets all changes to the "grab_id" field.
+func (m *TVPackPlacementMutation) ResetGrabID() {
+	m.grab = nil
+}
+
+// SetOrdinal sets the "ordinal" field.
+func (m *TVPackPlacementMutation) SetOrdinal(i int) {
+	m.ordinal = &i
+	m.addordinal = nil
+}
+
+// Ordinal returns the value of the "ordinal" field in the mutation.
+func (m *TVPackPlacementMutation) Ordinal() (r int, exists bool) {
+	v := m.ordinal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrdinal returns the old "ordinal" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldOrdinal(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrdinal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrdinal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrdinal: %w", err)
+	}
+	return oldValue.Ordinal, nil
+}
+
+// AddOrdinal adds i to the "ordinal" field.
+func (m *TVPackPlacementMutation) AddOrdinal(i int) {
+	if m.addordinal != nil {
+		*m.addordinal += i
+	} else {
+		m.addordinal = &i
+	}
+}
+
+// AddedOrdinal returns the value that was added to the "ordinal" field in this mutation.
+func (m *TVPackPlacementMutation) AddedOrdinal() (r int, exists bool) {
+	v := m.addordinal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetOrdinal resets all changes to the "ordinal" field.
+func (m *TVPackPlacementMutation) ResetOrdinal() {
+	m.ordinal = nil
+	m.addordinal = nil
+}
+
+// SetRootMarker sets the "root_marker" field.
+func (m *TVPackPlacementMutation) SetRootMarker(u uuid.UUID) {
+	m.root_marker = &u
+}
+
+// RootMarker returns the value of the "root_marker" field in the mutation.
+func (m *TVPackPlacementMutation) RootMarker() (r uuid.UUID, exists bool) {
+	v := m.root_marker
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootMarker returns the old "root_marker" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldRootMarker(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootMarker is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootMarker requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootMarker: %w", err)
+	}
+	return oldValue.RootMarker, nil
+}
+
+// ResetRootMarker resets all changes to the "root_marker" field.
+func (m *TVPackPlacementMutation) ResetRootMarker() {
+	m.root_marker = nil
+}
+
+// SetSourcePath sets the "source_path" field.
+func (m *TVPackPlacementMutation) SetSourcePath(s string) {
+	m.source_path = &s
+}
+
+// SourcePath returns the value of the "source_path" field in the mutation.
+func (m *TVPackPlacementMutation) SourcePath() (r string, exists bool) {
+	v := m.source_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourcePath returns the old "source_path" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldSourcePath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourcePath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourcePath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourcePath: %w", err)
+	}
+	return oldValue.SourcePath, nil
+}
+
+// ResetSourcePath resets all changes to the "source_path" field.
+func (m *TVPackPlacementMutation) ResetSourcePath() {
+	m.source_path = nil
+}
+
+// SetLibraryPath sets the "library_path" field.
+func (m *TVPackPlacementMutation) SetLibraryPath(s string) {
+	m.library_path = &s
+}
+
+// LibraryPath returns the value of the "library_path" field in the mutation.
+func (m *TVPackPlacementMutation) LibraryPath() (r string, exists bool) {
+	v := m.library_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLibraryPath returns the old "library_path" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldLibraryPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLibraryPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLibraryPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLibraryPath: %w", err)
+	}
+	return oldValue.LibraryPath, nil
+}
+
+// ResetLibraryPath resets all changes to the "library_path" field.
+func (m *TVPackPlacementMutation) ResetLibraryPath() {
+	m.library_path = nil
+}
+
+// SetSha256 sets the "sha256" field.
+func (m *TVPackPlacementMutation) SetSha256(s string) {
+	m.sha256 = &s
+}
+
+// Sha256 returns the value of the "sha256" field in the mutation.
+func (m *TVPackPlacementMutation) Sha256() (r string, exists bool) {
+	v := m.sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSha256 returns the old "sha256" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSha256: %w", err)
+	}
+	return oldValue.Sha256, nil
+}
+
+// ResetSha256 resets all changes to the "sha256" field.
+func (m *TVPackPlacementMutation) ResetSha256() {
+	m.sha256 = nil
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (m *TVPackPlacementMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *TVPackPlacementMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldSizeBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *TVPackPlacementMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *TVPackPlacementMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *TVPackPlacementMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+}
+
+// SetItemSlotIds sets the "item_slot_ids" field.
+func (m *TVPackPlacementMutation) SetItemSlotIds(i []int64) {
+	m.item_slot_ids = &i
+	m.appenditem_slot_ids = nil
+}
+
+// ItemSlotIds returns the value of the "item_slot_ids" field in the mutation.
+func (m *TVPackPlacementMutation) ItemSlotIds() (r []int64, exists bool) {
+	v := m.item_slot_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemSlotIds returns the old "item_slot_ids" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldItemSlotIds(ctx context.Context) (v []int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemSlotIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemSlotIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemSlotIds: %w", err)
+	}
+	return oldValue.ItemSlotIds, nil
+}
+
+// AppendItemSlotIds adds i to the "item_slot_ids" field.
+func (m *TVPackPlacementMutation) AppendItemSlotIds(i []int64) {
+	m.appenditem_slot_ids = append(m.appenditem_slot_ids, i...)
+}
+
+// AppendedItemSlotIds returns the list of values that were appended to the "item_slot_ids" field in this mutation.
+func (m *TVPackPlacementMutation) AppendedItemSlotIds() ([]int64, bool) {
+	if len(m.appenditem_slot_ids) == 0 {
+		return nil, false
+	}
+	return m.appenditem_slot_ids, true
+}
+
+// ResetItemSlotIds resets all changes to the "item_slot_ids" field.
+func (m *TVPackPlacementMutation) ResetItemSlotIds() {
+	m.item_slot_ids = nil
+	m.appenditem_slot_ids = nil
+}
+
+// SetFileID sets the "file_id" field.
+func (m *TVPackPlacementMutation) SetFileID(i int64) {
+	m.file_id = &i
+	m.addfile_id = nil
+}
+
+// FileID returns the value of the "file_id" field in the mutation.
+func (m *TVPackPlacementMutation) FileID() (r int64, exists bool) {
+	v := m.file_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFileID returns the old "file_id" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldFileID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFileID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFileID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFileID: %w", err)
+	}
+	return oldValue.FileID, nil
+}
+
+// AddFileID adds i to the "file_id" field.
+func (m *TVPackPlacementMutation) AddFileID(i int64) {
+	if m.addfile_id != nil {
+		*m.addfile_id += i
+	} else {
+		m.addfile_id = &i
+	}
+}
+
+// AddedFileID returns the value that was added to the "file_id" field in this mutation.
+func (m *TVPackPlacementMutation) AddedFileID() (r int64, exists bool) {
+	v := m.addfile_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearFileID clears the value of the "file_id" field.
+func (m *TVPackPlacementMutation) ClearFileID() {
+	m.file_id = nil
+	m.addfile_id = nil
+	m.clearedFields[tvpackplacement.FieldFileID] = struct{}{}
+}
+
+// FileIDCleared returns if the "file_id" field was cleared in this mutation.
+func (m *TVPackPlacementMutation) FileIDCleared() bool {
+	_, ok := m.clearedFields[tvpackplacement.FieldFileID]
+	return ok
+}
+
+// ResetFileID resets all changes to the "file_id" field.
+func (m *TVPackPlacementMutation) ResetFileID() {
+	m.file_id = nil
+	m.addfile_id = nil
+	delete(m.clearedFields, tvpackplacement.FieldFileID)
+}
+
+// SetCleaned sets the "cleaned" field.
+func (m *TVPackPlacementMutation) SetCleaned(b bool) {
+	m.cleaned = &b
+}
+
+// Cleaned returns the value of the "cleaned" field in the mutation.
+func (m *TVPackPlacementMutation) Cleaned() (r bool, exists bool) {
+	v := m.cleaned
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCleaned returns the old "cleaned" field's value of the TVPackPlacement entity.
+// If the TVPackPlacement object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TVPackPlacementMutation) OldCleaned(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCleaned is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCleaned requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCleaned: %w", err)
+	}
+	return oldValue.Cleaned, nil
+}
+
+// ResetCleaned resets all changes to the "cleaned" field.
+func (m *TVPackPlacementMutation) ResetCleaned() {
+	m.cleaned = nil
+}
+
+// ClearGrab clears the "grab" edge to the TVPackGrab entity.
+func (m *TVPackPlacementMutation) ClearGrab() {
+	m.clearedgrab = true
+	m.clearedFields[tvpackplacement.FieldGrabID] = struct{}{}
+}
+
+// GrabCleared reports if the "grab" edge to the TVPackGrab entity was cleared.
+func (m *TVPackPlacementMutation) GrabCleared() bool {
+	return m.clearedgrab
+}
+
+// GrabIDs returns the "grab" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// GrabID instead. It exists only for internal usage by the builders.
+func (m *TVPackPlacementMutation) GrabIDs() (ids []string) {
+	if id := m.grab; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetGrab resets all changes to the "grab" edge.
+func (m *TVPackPlacementMutation) ResetGrab() {
+	m.grab = nil
+	m.clearedgrab = false
+}
+
+// Where appends a list predicates to the TVPackPlacementMutation builder.
+func (m *TVPackPlacementMutation) Where(ps ...predicate.TVPackPlacement) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TVPackPlacementMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TVPackPlacementMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TVPackPlacement, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TVPackPlacementMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TVPackPlacementMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TVPackPlacement).
+func (m *TVPackPlacementMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TVPackPlacementMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.grab != nil {
+		fields = append(fields, tvpackplacement.FieldGrabID)
+	}
+	if m.ordinal != nil {
+		fields = append(fields, tvpackplacement.FieldOrdinal)
+	}
+	if m.root_marker != nil {
+		fields = append(fields, tvpackplacement.FieldRootMarker)
+	}
+	if m.source_path != nil {
+		fields = append(fields, tvpackplacement.FieldSourcePath)
+	}
+	if m.library_path != nil {
+		fields = append(fields, tvpackplacement.FieldLibraryPath)
+	}
+	if m.sha256 != nil {
+		fields = append(fields, tvpackplacement.FieldSha256)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, tvpackplacement.FieldSizeBytes)
+	}
+	if m.item_slot_ids != nil {
+		fields = append(fields, tvpackplacement.FieldItemSlotIds)
+	}
+	if m.file_id != nil {
+		fields = append(fields, tvpackplacement.FieldFileID)
+	}
+	if m.cleaned != nil {
+		fields = append(fields, tvpackplacement.FieldCleaned)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TVPackPlacementMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case tvpackplacement.FieldGrabID:
+		return m.GrabID()
+	case tvpackplacement.FieldOrdinal:
+		return m.Ordinal()
+	case tvpackplacement.FieldRootMarker:
+		return m.RootMarker()
+	case tvpackplacement.FieldSourcePath:
+		return m.SourcePath()
+	case tvpackplacement.FieldLibraryPath:
+		return m.LibraryPath()
+	case tvpackplacement.FieldSha256:
+		return m.Sha256()
+	case tvpackplacement.FieldSizeBytes:
+		return m.SizeBytes()
+	case tvpackplacement.FieldItemSlotIds:
+		return m.ItemSlotIds()
+	case tvpackplacement.FieldFileID:
+		return m.FileID()
+	case tvpackplacement.FieldCleaned:
+		return m.Cleaned()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TVPackPlacementMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case tvpackplacement.FieldGrabID:
+		return m.OldGrabID(ctx)
+	case tvpackplacement.FieldOrdinal:
+		return m.OldOrdinal(ctx)
+	case tvpackplacement.FieldRootMarker:
+		return m.OldRootMarker(ctx)
+	case tvpackplacement.FieldSourcePath:
+		return m.OldSourcePath(ctx)
+	case tvpackplacement.FieldLibraryPath:
+		return m.OldLibraryPath(ctx)
+	case tvpackplacement.FieldSha256:
+		return m.OldSha256(ctx)
+	case tvpackplacement.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
+	case tvpackplacement.FieldItemSlotIds:
+		return m.OldItemSlotIds(ctx)
+	case tvpackplacement.FieldFileID:
+		return m.OldFileID(ctx)
+	case tvpackplacement.FieldCleaned:
+		return m.OldCleaned(ctx)
+	}
+	return nil, fmt.Errorf("unknown TVPackPlacement field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TVPackPlacementMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case tvpackplacement.FieldGrabID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGrabID(v)
+		return nil
+	case tvpackplacement.FieldOrdinal:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrdinal(v)
+		return nil
+	case tvpackplacement.FieldRootMarker:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootMarker(v)
+		return nil
+	case tvpackplacement.FieldSourcePath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourcePath(v)
+		return nil
+	case tvpackplacement.FieldLibraryPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLibraryPath(v)
+		return nil
+	case tvpackplacement.FieldSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSha256(v)
+		return nil
+	case tvpackplacement.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
+	case tvpackplacement.FieldItemSlotIds:
+		v, ok := value.([]int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemSlotIds(v)
+		return nil
+	case tvpackplacement.FieldFileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFileID(v)
+		return nil
+	case tvpackplacement.FieldCleaned:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCleaned(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TVPackPlacement field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TVPackPlacementMutation) AddedFields() []string {
+	var fields []string
+	if m.addordinal != nil {
+		fields = append(fields, tvpackplacement.FieldOrdinal)
+	}
+	if m.addsize_bytes != nil {
+		fields = append(fields, tvpackplacement.FieldSizeBytes)
+	}
+	if m.addfile_id != nil {
+		fields = append(fields, tvpackplacement.FieldFileID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TVPackPlacementMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case tvpackplacement.FieldOrdinal:
+		return m.AddedOrdinal()
+	case tvpackplacement.FieldSizeBytes:
+		return m.AddedSizeBytes()
+	case tvpackplacement.FieldFileID:
+		return m.AddedFileID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TVPackPlacementMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case tvpackplacement.FieldOrdinal:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddOrdinal(v)
+		return nil
+	case tvpackplacement.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
+	case tvpackplacement.FieldFileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFileID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TVPackPlacement numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TVPackPlacementMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(tvpackplacement.FieldFileID) {
+		fields = append(fields, tvpackplacement.FieldFileID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TVPackPlacementMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TVPackPlacementMutation) ClearField(name string) error {
+	switch name {
+	case tvpackplacement.FieldFileID:
+		m.ClearFileID()
+		return nil
+	}
+	return fmt.Errorf("unknown TVPackPlacement nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TVPackPlacementMutation) ResetField(name string) error {
+	switch name {
+	case tvpackplacement.FieldGrabID:
+		m.ResetGrabID()
+		return nil
+	case tvpackplacement.FieldOrdinal:
+		m.ResetOrdinal()
+		return nil
+	case tvpackplacement.FieldRootMarker:
+		m.ResetRootMarker()
+		return nil
+	case tvpackplacement.FieldSourcePath:
+		m.ResetSourcePath()
+		return nil
+	case tvpackplacement.FieldLibraryPath:
+		m.ResetLibraryPath()
+		return nil
+	case tvpackplacement.FieldSha256:
+		m.ResetSha256()
+		return nil
+	case tvpackplacement.FieldSizeBytes:
+		m.ResetSizeBytes()
+		return nil
+	case tvpackplacement.FieldItemSlotIds:
+		m.ResetItemSlotIds()
+		return nil
+	case tvpackplacement.FieldFileID:
+		m.ResetFileID()
+		return nil
+	case tvpackplacement.FieldCleaned:
+		m.ResetCleaned()
+		return nil
+	}
+	return fmt.Errorf("unknown TVPackPlacement field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TVPackPlacementMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.grab != nil {
+		edges = append(edges, tvpackplacement.EdgeGrab)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TVPackPlacementMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case tvpackplacement.EdgeGrab:
+		if id := m.grab; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TVPackPlacementMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TVPackPlacementMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TVPackPlacementMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedgrab {
+		edges = append(edges, tvpackplacement.EdgeGrab)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TVPackPlacementMutation) EdgeCleared(name string) bool {
+	switch name {
+	case tvpackplacement.EdgeGrab:
+		return m.clearedgrab
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TVPackPlacementMutation) ClearEdge(name string) error {
+	switch name {
+	case tvpackplacement.EdgeGrab:
+		m.ClearGrab()
+		return nil
+	}
+	return fmt.Errorf("unknown TVPackPlacement unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TVPackPlacementMutation) ResetEdge(name string) error {
+	switch name {
+	case tvpackplacement.EdgeGrab:
+		m.ResetGrab()
+		return nil
+	}
+	return fmt.Errorf("unknown TVPackPlacement edge %s", name)
 }
 
 // TVSearchMutation represents an operation that mutates the TVSearch nodes in the graph.

@@ -53,6 +53,9 @@ func (*worker) Timeout(job *river.Job[workArgs]) time.Duration {
 // workflowTimeout lets the jobs health check judge a workflow job by the
 // deadline its worker gives it. Other kinds keep the default.
 func workflowTimeout(kind string, encoded []byte) time.Duration {
+	if kind == (tvPackImportArgs{}).Kind() {
+		return tvFileTimeout
+	}
 	var job river.Job[workArgs]
 	if kind != job.Args.Kind() || json.Unmarshal(encoded, &job.Args) != nil {
 		return 0

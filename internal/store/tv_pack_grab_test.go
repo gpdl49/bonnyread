@@ -241,6 +241,28 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 			t.Fatal("submission migration lost or enabled an existing claim")
 		}
 
+		journalIndex := slices.IndexFunc(files, func(file migrate.File) bool {
+			return strings.HasSuffix(file.Name(), "_tv_pack_placements.sql")
+		})
+		if journalIndex <= packIndex+1 {
+			t.Fatal("missing pack journal migration")
+		}
+		// Upgrade a populated #127 reservation and its active claims.
+		legacy.Update().SetPhase(tvpackgrab.PhasePayloadReady).SetAddIntent(true).SetClientID("fixture-client").ExecX(ctx)
+		grabs := dumpTestTable(t, db, "tv_pack_grabs")
+		journal := files[journalIndex]
+		if err := LintCatalogMigration(journal.Name(), journal.Bytes(), false); err != nil {
+			t.Fatal(err)
+		}
+		if err := migrateCatalogDialect(ctx, db, engine, journal.Version()); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(grabs, dumpTestTable(t, db, "tv_pack_grabs")) ||
+			!slices.Equal(claims, dumpTestTable(t, db, "tv_pack_grab_targets")) ||
+			fixture.Catalog.TVPackPlacement.Query().ExistX(ctx) {
+			t.Fatal("journal migration changed existing reservations or claims")
+		}
+
 	})
 }
 

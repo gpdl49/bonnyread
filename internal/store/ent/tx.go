@@ -164,6 +164,8 @@ type Tx struct {
 	TVPackGrab *TVPackGrabClient
 	// TVPackGrabTarget is the client for interacting with the TVPackGrabTarget builders.
 	TVPackGrabTarget *TVPackGrabTargetClient
+	// TVPackPlacement is the client for interacting with the TVPackPlacement builders.
+	TVPackPlacement *TVPackPlacementClient
 	// TVSearch is the client for interacting with the TVSearch builders.
 	TVSearch *TVSearchClient
 	// Title is the client for interacting with the Title builders.
@@ -390,6 +392,7 @@ func (tx *Tx) init() {
 	tx.TVDownload = NewTVDownloadClient(tx.config)
 	tx.TVPackGrab = NewTVPackGrabClient(tx.config)
 	tx.TVPackGrabTarget = NewTVPackGrabTargetClient(tx.config)
+	tx.TVPackPlacement = NewTVPackPlacementClient(tx.config)
 	tx.TVSearch = NewTVSearchClient(tx.config)
 	tx.Title = NewTitleClient(tx.config)
 	tx.TitleSlot = NewTitleSlotClient(tx.config)

@@ -1,0 +1,370 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/tvimportplan"
+)
+
+const (
+	packFirst  = "Harbor.Signal.S01E01.mkv"
+	packShared = "Harbor.Signal.S01E02E03.mkv"
+	packLast   = "Harbor.Signal.S01E04.mkv"
+)
+
+func readyPackFixture(t *testing.T, database store.DatabaseConfig, count int) (*tvWorkerFixture, context.Context) {
+	t.Helper()
+	f, ctx := newTVPackFixtureEpisodes(t, database, count)
+	// Seed the reached #127 state. Its submission tests drive real Observe
+	// transitions against the same loopback NZBFast fixture.
+	f.app.store.Catalog.TVPackGrab.UpdateOneID(f.pack.ID).SetPhase(tvpackgrab.PhasePayloadReady).
+		SetAddIntent(true).SetClientID("NZB-tv").SetDetail("history_settled").AddVersion(1).ExecX(ctx)
+	f.finish(packFirst)
+	return f, ctx
+}
+
+func queueImportPack(t *testing.T, app *App, ctx context.Context, id string) int64 {
+	t.Helper()
+	for range 2 {
+		if err := app.enqueueTVPackImport(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind()))
+	if err != nil || len(jobs.Jobs) != 1 || jobs.Jobs[0].Queue != tvPackQueue {
+		t.Fatalf("expected one private import job: %v, %v", jobs, err)
+	}
+	return jobs.Jobs[0].ID
+}
+
+func startPackImport(t *testing.T, s *store.Store, jobID int64, grabID string) *river.Job[tvPackImportArgs] {
+	t.Helper()
+	ctx := t.Context()
+	_, err := s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(),
+		"UPDATE river_job SET state = 'running', attempt = attempt + 1, attempted_at = CURRENT_TIMESTAMP WHERE id = ?"), jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := s.Queue.JobGet(ctx, jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &river.Job[tvPackImportArgs]{JobRow: row, Args: tvPackImportArgs{GrabID: grabID}}
+}
+
+func (f *tvWorkerFixture) planPackImport(jobID int64) (tvPackImportAttempt, []*ent.TVPackPlacement) {
+	f.Helper()
+	s := f.app.store
+	job := startPackImport(f.T, s, jobID, f.pack.ID)
+	fence, err := s.Claim(f.Context(), "tv_pack_import:"+f.pack.ID, job.JobRow)
+	f.must(err)
+	row := s.Catalog.TVPackGrab.GetX(f.Context(), f.pack.ID)
+	work := tvPackImportAttempt{app: f.app, job: job, fence: fence, version: row.Version}
+	journal, err := work.plan(f.workCtx, row)
+	f.must(err)
+	return work, journal
+}
+
+func TestTVPackImportPartialRestoreReplay(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, ctx := readyPackFixture(t, database, 4)
+		s := f.app.store
+		db := s.Catalog
+		incumbent := db.CatalogFile.Query().OnlyX(ctx)
+		incumbentPath := filepath.Join(f.library, incumbent.Path)
+		f.must(os.WriteFile(incumbentPath, []byte("original episode"), 0600))
+		f.finish(packShared)
+		f.finish(packLast)
+		jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
+		_, err := f.app.getJob(ctx, httpapi.Call{JobID: strconv.FormatInt(jobID, 10)})
+		var problem *httpapi.Problem
+		if !errors.As(err, &problem) || problem.Status != 404 {
+			t.Fatalf("private job visible: %v", err)
+		}
+		work, journal := f.planPackImport(jobID)
+		queueReads, historyReads := f.count("queue"), f.count("history")
+		if len(journal) != 2 || len(journal[0].ItemSlotIds) != 2 || len(journal[1].ItemSlotIds) != 1 {
+			t.Fatalf("unexpected journal: %v", journal)
+		}
+		// Commit one shared placement. Fail the second after publication and
+		// after all its catalog writes, before the surrounding Tx commits.
+		f.must(work.apply(f.workCtx, journal[0].ID, false))
+		f.must(work.apply(f.workCtx, journal[0].ID, true))
+		last := journal[1]
+		rolledBack := errors.New("synthetic rollback")
+		err = work.transaction(ctx, func(tx *store.Tx, row *ent.TVPackGrab, snapshot *tvPackImportSnapshot) error {
+			op, err := tx.Catalog.TVPackPlacement.Get(ctx, last.ID)
+			if err != nil {
+				return err
+			}
+			root, err := f.app.files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
+			if err != nil {
+				return err
+			}
+			defer root.Close()
+			if err := work.record(ctx, tx, snapshot, root, op); err != nil {
+				return err
+			}
+			return rolledBack
+		})
+		if !errors.Is(err, rolledBack) || db.CatalogFile.Query().CountX(ctx) != 2 ||
+			db.TVPackPlacement.GetX(ctx, last.ID).FileID != nil ||
+			db.ItemSlot.GetX(ctx, last.ItemSlotIds[0]).Coverage != itemslot.CoverageNone {
+			t.Fatalf("second placement did not roll back: %v", err)
+		}
+		published := filepath.Join(f.library, filepath.FromSlash(last.LibraryPath))
+		stage := filepath.Join(filepath.Dir(published), ".bonnyread-import-"+last.ID.String()+".pack.part")
+		publishedInfo, err := os.Stat(published)
+		f.must(err)
+		stageInfo, err := os.Stat(stage)
+		f.must(err)
+		if !os.SameFile(publishedInfo, stageInfo) {
+			t.Fatal("unrecorded placement lost its replay proof")
+		}
+		f.must(os.Remove(filepath.Join(f.storage(), packLast)))
+		f.setPackClientState(tvAbsent)
+		staleJob := startPackImport(t, s, jobID, f.pack.ID)
+		_, err = s.Claim(ctx, work.fence.Subject, staleJob.JobRow)
+		f.must(err)
+		if err := work.apply(f.workCtx, last.ID, false); !errors.Is(err, store.ErrStaleClaim) {
+			t.Fatalf("old attempt could replay: %v", err)
+		}
+
+		for _, sanitised := range []bool{true, false} {
+			name := "full"
+			if sanitised {
+				name = "sanitised"
+			}
+			t.Run(name, func(t *testing.T) {
+				target := restorePackCatalog(t, s, sanitised)
+				replay := &App{store: target, files: f.app.files, downloader: f.app.downloader,
+					stateDir: t.TempDir(), downloadDir: f.app.downloadDir}
+				if sanitised {
+					if err := replay.enqueueTVPackImport(ctx, f.pack.ID); !errors.Is(err, errTVPackRestored) {
+						t.Fatalf("sanitised restore resumed: %v", err)
+					}
+					return
+				}
+				workers := river.NewWorkers()
+				gate := &tvGateWorker{running: make(chan context.Context, 1), release: make(chan struct{})}
+				river.AddWorker(workers, gate)
+				river.AddWorker(workers, &tvPackImportWorker{app: replay})
+				f.must(target.ConfigureQueue(workers))
+				_, err := target.Queue.Insert(ctx, tvGateArgs{}, nil)
+				f.must(err)
+				f.must(target.Queue.Start(ctx))
+				defer func() {
+					close(gate.release)
+					f.must(target.Queue.Stop(ctx))
+				}()
+				var workerCtx context.Context
+				gateCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				defer cancel()
+				select {
+				case workerCtx = <-gate.running:
+				case <-gateCtx.Done():
+					t.Fatal(gateCtx.Err())
+				}
+				id := queueImportPack(t, replay, ctx, f.pack.ID)
+				worker := &tvPackImportWorker{app: replay}
+				f.must(worker.Work(workerCtx, startPackImport(t, target, id, f.pack.ID)))
+				// The handoff stops enqueuing after all placements are cleaned.
+				f.must(replay.enqueueTVPackImport(ctx, f.pack.ID))
+				jobs, err := target.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind()))
+				f.must(err)
+				if len(jobs.Jobs) != 1 {
+					t.Fatal("completed import was enqueued again")
+				}
+				imports, err := readPackJournal(ctx, target.Catalog, f.pack.ID)
+				f.must(err)
+				if len(imports) != 2 || target.Catalog.CatalogFile.Query().CountX(ctx) != 3 ||
+					target.Catalog.TVPackGrabTarget.Query().CountX(ctx) != 4 {
+					t.Fatal("replay duplicated files or changed claims")
+				}
+				for _, op := range imports {
+					if op.FileID == nil || !op.Cleaned ||
+						target.Catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(valueOf(op.FileID))).CountX(ctx) != len(op.ItemSlotIds) {
+						t.Fatalf("invalid recorded placement: %v", op)
+					}
+					for _, slotID := range op.ItemSlotIds {
+						if !target.Catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(*op.FileID),
+							catalogfilelink.ItemSlotIDEQ(slotID)).ExistX(ctx) ||
+							target.Catalog.ItemSlot.GetX(ctx, slotID).Coverage != itemslot.CoverageComplete {
+							t.Fatalf("slot %d was not covered by file %d", slotID, *op.FileID)
+						}
+					}
+					data, err := os.ReadFile(filepath.Join(f.library, filepath.FromSlash(op.LibraryPath)))
+					if err != nil || string(data) != tvImportContent {
+						t.Fatalf("imported contents: %q, %v", data, err)
+					}
+				}
+				if _, err := os.Stat(stage); !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("replay left the staging link: %v", err)
+				}
+				nonGainSlot := f.pack.Edges.Targets[0].ItemSlotID
+				if !target.Catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(incumbent.ID),
+					catalogfilelink.ItemSlotIDEQ(nonGainSlot)).ExistX(ctx) {
+					t.Fatal("replay changed the non-gaining episode link")
+				}
+				job, err := target.Queue.JobGet(ctx, id)
+				f.must(err)
+				if job.State != rivertype.JobStateCompleted || f.count("queue") != queueReads ||
+					f.count("history") != historyReads || f.count("addfile") != 0 {
+					t.Fatalf("replay contacted NZBFast or did not complete: %v, %v", job.State, f.requests)
+				}
+			})
+		}
+		data, err := os.ReadFile(incumbentPath)
+		if err != nil || string(data) != "original episode" {
+			t.Fatalf("non-gaining file changed: %q, %v", data, err)
+		}
+		for _, name := range []string{packFirst, packShared} {
+			if _, err := os.Stat(filepath.Join(f.storage(), name)); err != nil {
+				t.Fatalf("source was removed: %v", err)
+			}
+		}
+	})
+}
+
+func restorePackCatalog(t *testing.T, source *store.Store, sanitised bool) *store.Store {
+	t.Helper()
+	ctx := t.Context()
+	var database store.DatabaseConfig
+	dialect := backup.DialectSQLite
+	if source.IsPostgres() {
+		database = store.PostgreSQL(storetest.PostgresDSN(t))
+		dialect = backup.DialectPostgres
+	}
+	version, err := backup.CurrentSchemaVersion(ctx, source.State.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := backup.LogicalOptions{Dialect: dialect, Meta: backup.Meta{SchemaVersion: version, AppVersion: "fixture", Node: "fixture"},
+		Sanitised: sanitised, ConfirmSanitised: sanitised}
+	path := filepath.Join(t.TempDir(), "pack.tar.zst")
+	counts, err := backup.ExportLogical(ctx, source.State.DB, path, options)
+	if err != nil || counts["tv_pack_placements"] != 2 {
+		t.Fatalf("journal export: %v, %v", counts, err)
+	}
+	input, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	target, err := store.OpenConfigured(ctx, t.TempDir(), database, store.BackupOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { target.Close() })
+	if _, _, err := backup.ImportLogical(ctx, target.State.DB, input, options); err != nil {
+		t.Fatal(err)
+	}
+	return target
+}
+
+func TestTVPackImportRefusals(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		want error
+	}{
+		{"wrong client marker", errTVPackPayload},
+		{"wrong history storage", nil},
+		{"symlink source", tvimportplan.ErrUnsafePayload},
+		{"partial payload", tvimportplan.ErrMissingEpisode},
+		{"mixed gain", tvimportplan.ErrMixedGain},
+		{"invalid library marker", placement.ErrRootMarkerMismatch},
+		{"disabled requester after planning", errTVPackUnavailable},
+		{"relocated placement after planning", errTVPackStale},
+		{"foreign file with matching bytes after planning", placement.ErrConflict},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				f, ctx := readyPackFixture(t, database, 2)
+				s := f.app.store
+				id := queueImportPack(t, f.app, ctx, f.pack.ID)
+				video := "Harbor.Signal.S01E02.mkv"
+				switch test.name {
+				case "symlink source":
+					path := filepath.Join(t.TempDir(), video)
+					f.must(os.WriteFile(path, []byte(tvImportContent), 0600))
+					f.must(os.Symlink(path, filepath.Join(f.storage(), video)))
+				case "partial payload":
+				case "mixed gain":
+					f.must(os.Remove(filepath.Join(f.storage(), packFirst)))
+					f.finish("Harbor.Signal.S01E01E02.mkv")
+				default:
+					f.finish(video)
+				}
+				var planned bool
+				var existing string
+				switch test.name {
+				case "wrong client marker":
+					f.mu.Lock()
+					f.historyMarker = uuid.NewString()
+					f.mu.Unlock()
+				case "wrong history storage":
+					f.mu.Lock()
+					f.historyStorage = t.TempDir()
+					f.mu.Unlock()
+				case "invalid library marker":
+					f.must(os.WriteFile(filepath.Join(f.library, placement.RootMarker), []byte(uuid.NewString()+"\n"), 0600))
+				case "disabled requester after planning", "relocated placement after planning", "foreign file with matching bytes after planning":
+					_, ops := f.planPackImport(id)
+					planned = true
+					switch test.name {
+					case "disabled requester after planning":
+						s.Catalog.User.UpdateOneID(f.pack.RequesterID).SetDisabled(true).ExecX(ctx)
+					case "relocated placement after planning":
+						s.Catalog.TitleSlot.UpdateOneID(f.place.ID).SetPath("relocated").ExecX(ctx)
+					case "foreign file with matching bytes after planning":
+						existing = filepath.Join(f.library, filepath.FromSlash(ops[0].LibraryPath))
+						f.must(os.MkdirAll(filepath.Dir(existing), 0700))
+						f.must(os.WriteFile(existing, []byte(tvImportContent), 0600))
+					}
+				}
+				err := (&tvPackImportWorker{app: f.app}).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID))
+				if err == nil || test.want != nil && !errors.Is(err, test.want) {
+					t.Fatalf("expected refusal %v, got %v", test.want, err)
+				}
+				journal, err := readPackJournal(ctx, s.Catalog, f.pack.ID)
+				f.must(err)
+				if len(journal) != 0 && (!planned || len(journal) != 1 || journal[0].FileID != nil) ||
+					s.Catalog.CatalogFile.Query().CountX(ctx) != 1 {
+					t.Fatalf("refusal wrote catalog files: %v", journal)
+				}
+				f.must(filepath.WalkDir(f.library, func(path string, entry fs.DirEntry, err error) error {
+					if err == nil && !entry.IsDir() && entry.Name() != placement.RootMarker && path != existing {
+						t.Errorf("refusal wrote %s", path)
+					}
+					return err
+				}))
+				if existing != "" {
+					data, err := os.ReadFile(existing)
+					if err != nil || string(data) != tvImportContent {
+						t.Fatalf("existing file changed: %q, %v", data, err)
+					}
+				}
+			})
+		})
+	}
+}

@@ -22,26 +22,40 @@ import (
 
 func newTVPackWorkerFixture(t *testing.T, database store.DatabaseConfig, extraQueues ...string) (*tvWorkerFixture, context.Context) {
 	t.Helper()
+	return newTVPackFixtureEpisodes(t, database, 2, extraQueues...)
+}
+
+func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count int, extraQueues ...string) (*tvWorkerFixture, context.Context) {
+	t.Helper()
 	aired := "2021-01-01"
-	f := newTVWorkerServices(newTVImportFixture(t, database, store.TVCatalogEpisode{
-		TVDBID: 301, Title: "First episode", Number: 1, AirDate: &aired,
-	}), extraQueues...)
+	episodes := []store.TVCatalogEpisode{{TVDBID: 301, Title: "First episode", Number: 1, AirDate: &aired}}
+	for number := 3; number <= count; number++ {
+		episodes = append(episodes, store.TVCatalogEpisode{
+			TVDBID: int64(300 + number), Title: "Episode " + strconv.Itoa(number), Number: number, AirDate: &aired,
+		})
+	}
+	f := newTVWorkerServices(newTVImportFixture(t, database, episodes...), extraQueues...)
 	app, db := f.app, f.app.store.Catalog
 	owner := db.User.Query().OnlyX(t.Context())
 	principal, err := app.principalFor(t.Context(), owner, "", "")
 	f.must(err)
 	ctx := httpapi.WithPrincipal(t.Context(), principal)
-	episode, err := app.store.TVEpisodeByTVDBID(ctx, 301)
-	f.must(err)
-	_, err = app.setTVEpisodeMonitoring(ctx, strconv.FormatInt(f.series, 10), strconv.FormatInt(episode.ID, 10), true)
-	f.must(err)
+	var first *ent.ItemSlot
+	for _, extra := range episodes {
+		episode, err := app.store.TVEpisodeByTVDBID(ctx, extra.TVDBID)
+		f.must(err)
+		_, err = app.setTVEpisodeMonitoring(ctx, strconv.FormatInt(f.series, 10), strconv.FormatInt(episode.ID, 10), true)
+		f.must(err)
+		db.Item.UpdateOneID(episode.ID).SetRuntimeMin(42).ExecX(ctx)
+		if extra.Number == 1 {
+			first = db.ItemSlot.Query().Where(itemslot.ItemIDEQ(episode.ID), itemslot.TitleSlotIDEQ(f.place.ID)).OnlyX(ctx)
+		}
+	}
 	db.Indexer.UpdateOneID(f.indexerID).SetEnableInteractiveSearch(true).ExecX(ctx)
 	db.QualityProfile.UpdateOneID(f.place.QualityProfileID).SetItems([]model.QualityProfileItem{
 		{Name: "WEBDL-1080p", Qualities: []string{"WEBDL-1080p"}, Allowed: true},
 		{Name: "Bluray-1080p", Qualities: []string{"Bluray-1080p"}, Allowed: true},
 	}).SetCutoff("Bluray-1080p").ExecX(ctx)
-	first := db.ItemSlot.Query().Where(itemslot.ItemIDEQ(episode.ID), itemslot.TitleSlotIDEQ(f.place.ID)).OnlyX(ctx)
-	db.Item.UpdateOneID(first.ItemID).SetRuntimeMin(42).ExecX(ctx)
 	db.Item.UpdateOneID(f.slot.ItemID).SetRuntimeMin(42).ExecX(ctx)
 	// The incumbent leaves one non-gaining slot that must stay reserved.
 	db.TitleSlot.UpdateOneID(f.place.ID).SetPackPolicyOverride(map[string]any{"policy": "any"}).ExecX(ctx)
@@ -52,7 +66,11 @@ func newTVPackWorkerFixture(t *testing.T, database store.DatabaseConfig, extraQu
 	f.must(err)
 	offer := snapshot.offer
 	offer.FullSeason = true
-	offer.Targets = []model.TVPackTarget{{ItemSlotID: first.ID, Episode: 1}, {ItemSlotID: f.slot.ID, Episode: 2, Gain: true}}
+	for number := 1; number <= count; number++ {
+		offer.Targets = append(offer.Targets, model.TVPackTarget{
+			ItemSlotID: snapshot.slotByNumber[number], Episode: number, Gain: number != 1,
+		})
+	}
 	f.must(app.store.Transact(ctx, func(tx *store.Tx) error {
 		f.pack, err = tx.ClaimTVPackGrab(ctx, 42, time.Now(), owner.ID, model.Release{
 			ID: managedResultID(f.indexerID, strings.Repeat("a", 64)), Title: "Harbor.Signal.S01.1080p.WEB-DL.H264-Test",
