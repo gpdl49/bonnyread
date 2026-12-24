@@ -45,14 +45,15 @@ contract exposes job lookup by ID, so the Jobs panel tracks grab and reindex res
 and accepts an ID for other jobs. The recent search and tracked jobs are retained in the
 current browser tab.
 
-## Staged requests
+## Requests
 
-`src/lib/requests/` holds the requester side of the staged TV request workflow. Its types come
-from the draft contracts `../api/openapi/p1-requests.yaml`, `p1-request-quotas.yaml`,
-`p1-request-discovery.yaml` and `p1-request-policy.yaml` (`npm run generate` writes them; the check rejects stale ones). The
-UI reads the live `/api/v1/openapi.json` and shows a control only when the server advertises its
-operation and the principal holds the permission, so shipped builds, which publish no draft,
-show no request controls and send no request calls.
+`src/lib/requests/` holds the TV season and series request workflow. Its types come from the
+request contracts `../api/openapi/p1-requests.yaml`, `p1-request-quotas.yaml`,
+`p1-request-discovery.yaml` and `p1-request-policy.yaml`, which `../api/openapi.yaml` publishes
+(`npm run generate` writes them; the check rejects stale ones). The UI reads the live
+`/api/v1/openapi.json` and shows a control only when the server advertises its operation and the
+principal holds the permission, so a server without the operations shows no request controls and
+receives no request calls.
 
 The requests page also offers TV discovery to principals with `discover:read` and
 `request:create` for TV, including Requesters without `library:read`: a TMDb search, then the
@@ -87,8 +88,9 @@ principal's scope, 409 when two role defaults would have no single most generous
 shows the server's reason and re-reads the setting. The quota sections cover TV and movies only,
 the P1 kinds with requests.
 
-`e2e/requests.spec.ts` checks the shipped absence against the real binary and drives the staged
-UI with a contract-shaped fake (`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts`,
-`e2e/request-approval.spec.ts`, `e2e/request-policy.spec.ts` and `e2e/request-search.spec.ts` run the same command built with `-tags stagedrequests`, which serves the drafts through the
-real adapter (`internal/requestapi`); only the browser suite builds that variant. Requests use
-the built-in `tv-hd` slot, because the drafts list no slots.
+`e2e/requests.spec.ts` checks against the real binary that every request operation is advertised,
+that controls follow the principal's permissions and that the server refuses the rest, and drives
+the request UI through states the server cannot reach quickly with a contract-shaped fake
+(`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts`, `e2e/request-approval.spec.ts`,
+`e2e/request-policy.spec.ts` and `e2e/request-search.spec.ts` drive the real adapter
+(`internal/requestapi`) in the same binary. Requests use the built-in `tv-hd` slot.

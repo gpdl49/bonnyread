@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Bonnyread draft request policy administration
+  title: Bonnyread request policy administration
   version: 0.1.0
 security:
   - session: []

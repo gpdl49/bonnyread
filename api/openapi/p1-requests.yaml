@@ -3,8 +3,8 @@ info:
   title: Bonnyread P1 user requests
   version: 0.1.0
   description: >-
-    Planned operations for user_request Intents. Publication requires scoped authorization,
-    slot rights, quota resolution, audit, version preconditions and durable idempotency.
+    Operations for user_request Intents, with scoped authorization, slot rights, quota
+    resolution, audit, version preconditions and durable idempotency.
     Cookie-authenticated writes require the same-origin check (IAM-009). A single assignment
     must grant the operation and cover the media kind (including adult opt-in), root-folder
     library groups and requester ownership (IAM-063–067). Missing credentials return 401,
@@ -224,9 +224,9 @@ webhooks:
       operationId: receiveRequestFulfilmentFailed
       summary: Receive a request.fulfilment_failed event
       description: >-
-        The planned event type of the live notificationEvent webhook, whose headers and other envelope fields apply.
-        The subject is the request. Publication adds the type to NotificationEventType and the data to
-        NotificationEnvelope. An owned connection receives it only while its owner can read the request.
+        An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The
+        catalogs list it as request.fulfilment_failed with this data schema. The subject is the request. An
+        owned connection receives it only while its owner can read the request.
       x-permission: request:read
       requestBody:
         required: true

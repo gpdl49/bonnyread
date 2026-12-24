@@ -4,11 +4,10 @@ import { addHarborSignal, createUser, ownerAPI, saveMetadataKeys, scopeToEmptyGr
 import { eveningAtlas, harborSignal } from './support/tv-catalog-fixtures';
 import { region } from './support/workflow';
 
-// Requester TV discovery and the catalog handoff against the real staged
-// adapter (internal/requestapi), served by the stagedrequests build of the
-// binary. The published build is covered in requests.spec.ts. The built-in
+// Requester TV discovery and the catalog handoff against the real adapter
+// (internal/requestapi) in the shipped binary. The built-in
 // tv-hd request slot exists once a TV library is configured.
-test.use({ stagedRequests: true, tvMonitoring: true });
+test.use({ tvMonitoring: true });
 
 const discoveryPanel = (page: Page) => region(page, 'Find TV series to request');
 
@@ -40,7 +39,7 @@ async function check(page: Page, title: string, year: string) {
   return response.json();
 }
 
-test('a Requester without library access finds, requests and withdraws a TV series through the staged routes', async ({ page, stack, playwright, browser }) => {
+test('a Requester without library access finds, requests and withdraws a TV series through the request routes', async ({ page, stack, playwright, browser }) => {
   const owner = await ownerAPI(playwright, stack);
   const requester = await createUser(owner, 'rhea', 'requester');
   await signIn(page, stack);

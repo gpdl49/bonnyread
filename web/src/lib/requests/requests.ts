@@ -5,10 +5,11 @@ import type { components as discoveryComponents, paths as discoveryPaths } from 
 import type { components as quotaComponents, paths as quotaPaths } from './quota-schema';
 import type { components as requestComponents, paths as requestPaths } from './requests-schema';
 
-// Types come from the staged contracts (api/openapi/p1-requests.yaml,
+// Types come from the request contracts (api/openapi/p1-requests.yaml,
 // p1-request-quotas.yaml, p1-request-discovery.yaml and
-// p1-request-policy.yaml). Nothing here is reachable unless the server
-// advertises the operation in its live OpenAPI document; shipped builds do not.
+// p1-request-policy.yaml), which api/openapi.yaml publishes. Nothing here is
+// reachable unless the server advertises the operation in its live OpenAPI
+// document, so a server without them shows no request controls.
 export type RequestSchema = requestComponents['schemas'];
 export type UserRequest = RequestSchema['UserRequest'];
 export type KindQuota = quotaComponents['schemas']['KindQuota'];
@@ -17,7 +18,7 @@ export type DiscoverySchema = discoveryComponents['schemas'];
 export type TVDiscoveryResult = DiscoverySchema['TVDiscoveryResult'];
 export type TVRequestTarget = DiscoverySchema['TVRequestTarget'];
 
-/** The requester-facing operations this slice uses, as the drafts define them. */
+/** The request operations this client uses, as the contracts define them. */
 const operations = {
   createUserRequest: { path: '/api/v1/requests', method: 'post', status: '201' },
   listUserRequests: { path: '/api/v1/requests', method: 'get', status: '200' },
@@ -250,10 +251,10 @@ export function needsReview(request: UserRequest) {
   return request.status === 'pending' || (request.status === 'approved' && request.fulfilment?.state === 'stopped');
 }
 
-/** Turns a staged contract problem into the requester's feedback. */
+/** Turns a request contract problem into the requester's feedback. */
 export function requestProblem(cause: unknown, fallback: string): { message: string; overlap?: readonly string[] } {
   if (!(cause instanceof APIError)) return { message: cause instanceof Error ? cause.message : fallback };
-  // Staged problem codes and fields are not in the live Problem schema.
+  // Request problem codes and fields are not in the first-live Problem schema.
   type Extra = Partial<Pick<RequestSchema['QuotaExceeded'], 'limit' | 'used' | 'remaining' | 'resetsAt'>> &
     Partial<Pick<RequestSchema['RequestOverlap'], 'requestIds'>>;
   const problem = cause.problem as (Omit<Schema['Problem'], 'code'> & { code?: string } & Extra) | undefined;

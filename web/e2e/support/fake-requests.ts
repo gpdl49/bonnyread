@@ -4,9 +4,16 @@ import type { Page, Route } from '@playwright/test';
 import type { KindQuota, RequestQuotas, RequestSchema, UserRequest } from '../../src/lib/requests/requests';
 import { repo } from './stack';
 
-// A contract-shaped stand-in for the staged request API (api/openapi/p1-requests.yaml
-// and p1-request-quotas.yaml). The shipped binary serves neither, so the browser
-// tests route these paths. Responses are typed with the generated draft types.
+// A contract-shaped stand-in for the request API (api/openapi/p1-requests.yaml
+// and p1-request-quotas.yaml), for browser tests that need states the real
+// server cannot reach quickly. It replaces every request operation the server
+// advertises with its own subset and routes those paths. Responses are typed
+// with the generated request types.
+
+/** Whether a path belongs to the request contract (requests, quotas, policy, discovery). */
+export const isRequestPath = (pathname: string) =>
+  /\/api\/v1\/(requests(\/|$)|users\/(me|[^/]+)\/quota$|discover\/|request-quota-defaults\/|users\/[^/]+\/quota-overrides\/|slot-definitions\/[^/]+\/request-rights$)/
+    .test(pathname);
 
 const advertised = {
   '/api/v1/requests': {
@@ -18,18 +25,18 @@ const advertised = {
   '/api/v1/users/me/quota': { get: { operationId: 'getMyRequestQuota', responses: { 200: {} } } }
 } as const;
 
-/** Fails if an operation this fake advertises is not in the staged drafts at that path. */
+/** Fails if an operation this fake advertises is not in the request contract at that path. */
 export async function assertAdvertisedMatchesDrafts() {
   const drafts = (await Promise.all(['p1-requests.yaml', 'p1-request-quotas.yaml'].map((name) =>
     readFile(join(repo, 'api/openapi', name), 'utf8')))).join('\n');
   for (const [path, methods] of Object.entries(advertised)) {
     const start = drafts.indexOf(`\n  ${path}:\n`);
-    if (start < 0) throw new Error(`${path} is not in the staged drafts`);
+    if (start < 0) throw new Error(`${path} is not in the request contract`);
     const next = drafts.slice(start + 1).search(/\n {2}\/api\/|\n[a-z]/);
     const block = drafts.slice(start, next < 0 ? undefined : start + 1 + next);
     for (const [method, { operationId }] of Object.entries(methods)) {
       if (!new RegExp(`\\n {4}${method}:[\\s\\S]*?operationId: ${operationId}\\b`).test(block)) {
-        throw new Error(`${method.toUpperCase()} ${path} is not ${operationId} in the staged drafts`);
+        throw new Error(`${method.toUpperCase()} ${path} is not ${operationId} in the request contract`);
       }
     }
   }
@@ -39,7 +46,7 @@ type Problem = { status: number; code: string; detail: string; extra?: Record<st
 
 export class FakeRequests {
   readonly requests: UserRequest[] = [];
-  /** Every request that reached a staged path, as `METHOD path`. */
+  /** Every request that reached a faked path, as `METHOD path`. */
   readonly calls: string[] = [];
   readonly createKeys: string[] = [];
   readonly withdrawals: { key: string; ifMatch: string }[] = [];
@@ -58,7 +65,8 @@ export class FakeRequests {
     await page.route('**/api/v1/openapi.json', async (route) => {
       const response = await route.fetch();
       const spec = await response.json();
-      await route.fulfill({ response, json: { ...spec, paths: { ...spec.paths, ...advertised } } });
+      const published = Object.entries(spec.paths as Record<string, unknown>).filter(([path]) => !isRequestPath(path));
+      await route.fulfill({ response, json: { ...spec, paths: { ...Object.fromEntries(published), ...advertised } } });
     });
     await page.route((url) => url.pathname.endsWith('/api/v1/users/me/quota') || /\/api\/v1\/requests(\/|$)/.test(url.pathname),
       (route) => this.handle(route));

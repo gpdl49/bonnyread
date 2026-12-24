@@ -9,9 +9,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// StagedSources are the draft documents that make up the staged request
-// surface, in the order Join reads them. The browser client generates its
-// types from each one; the server serves and binds only their join.
+// StagedSources are the documents that make up the request surface, in the
+// order Join reads them. The browser client generates its types from each one;
+// the server serves and binds their join, and Publish merges the join into the
+// published contract (api/openapi.yaml).
 var StagedSources = []string{
 	"p1-requests.yaml",
 	"p1-request-quotas.yaml",
@@ -102,10 +103,10 @@ func Join(names []string, sources [][]byte) ([]byte, error) {
 	}
 	add("openapi", shared["openapi"])
 	add("info", mapping(
-		"title", scalar("Bonnyread P1 staged requests"),
+		"title", scalar("Bonnyread P1 requests"),
 		"version", scalar("0.1.0"),
-		"description", &yaml.Node{Kind: yaml.ScalarNode, Style: yaml.LiteralStyle, Value: "Draft operations served only by " +
-			"the stagedrequests build of cmd/bonnyread, never by a release image. Joined from:" + description.String() + "\n"},
+		"description", &yaml.Node{Kind: yaml.ScalarNode, Style: yaml.LiteralStyle, Value: "Request operations that " +
+			"cmd/bonnyread serves with the first-live ones and api/openapi.yaml publishes. Joined from:" + description.String() + "\n"},
 	))
 	add("servers", shared["servers"])
 	add("security", shared["security"])

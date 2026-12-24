@@ -45,16 +45,15 @@ var Types = []EventType{
 	{JobFailed, "A workflow job exhausted its attempts.", "NotificationJobData", "system:read:jobs", true},
 }
 
-// staged types are routed and rendered, but the published catalog does not list
-// them, because nothing in the published API can cause one yet. Only the
-// stagedrequests server lists them (api/openapi/p1-request-notifications.yaml).
-// Move a type to Types together with its schema in api/openapi.yaml.
+// staged types belong to the request contract. The server lists them with
+// Types through internal/requestapi (api/openapi/p1-request-notifications.yaml);
+// a catalog without the request contract omits them.
 var staged = []EventType{
 	{RequestFulfilmentFailed, "An approved request cannot be fulfilled until someone acts.", "NotificationRequestFulfilmentData", "request:read", false},
 }
 
-// StagedTypes lists the staged types, which the staged request server adds to
-// the catalog.
+// StagedTypes lists the request contract's types, which the server adds to the
+// catalog.
 func StagedTypes() []EventType { return slices.Clone(staged) }
 
 func Lookup(kind string) (EventType, bool) {

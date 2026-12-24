@@ -48,7 +48,7 @@
   let hash = $state('');
   const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' :
     hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : hash === '#requests' ? 'requests' : 'dashboard');
-  // The staged request operations are linked only when the server advertises them.
+  // The request operations are linked only when the server advertises them.
   let requestSupport = $state<RequestSupport>();
   let requestProbe = '';
   const requestsLinked = $derived(requestAccess(requestSupport, security.principal).list);

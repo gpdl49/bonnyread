@@ -1,5 +1,5 @@
-// Package requestapi serves the staged request operations alongside first-live.
-// Only the stagedrequests build of cmd/bonnyread uses this package.
+// Package requestapi serves the request operations alongside first-live. It is
+// the API handler of cmd/bonnyread, and api/openapi.yaml publishes its document.
 package requestapi
 
 import (
@@ -12,14 +12,14 @@ import (
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 )
 
-// New is httpapi.New with the joined staged contract (api/openapi/p1-staged.yaml):
+// New is httpapi.New with the joined request contract (api/openapi/p1-staged.yaml):
 // request lifecycle, quota reads, quota and slot-right policy, TV discovery,
-// and staged request notification templates.
+// and the request event in the notification catalogs.
 func New(core *app.App, publicOrigin string) (http.Handler, error) {
 	return httpapi.NewWithContracts(app.StagedNotificationBackend{App: core}, publicOrigin, Contract(core))
 }
 
-// Contract binds every staged operation to core.
+// Contract binds every request operation to core.
 func Contract(core *app.App) httpapi.Contract {
 	return httpapi.Contract{Document: openapi.Staged, Register: func(b httpapi.Bindings) {
 		strict := wire.NewStrictHandlerWithOptions(server{requests{core}, quotas{core}, policies{core}, discovery{core}}, nil,
@@ -28,7 +28,7 @@ func Contract(core *app.App) httpapi.Contract {
 	}}
 }
 
-// server is every staged operation.
+// server is every request operation.
 type server struct {
 	requests
 	quotas
@@ -38,7 +38,7 @@ type server struct {
 
 var _ wire.StrictServerInterface = server{}
 
-// requests adapts the application operations to the draft request bindings.
+// requests adapts the application operations to the request bindings.
 type requests struct{ core *app.App }
 
 // versioned reports an error with the current version, which 412 carries.

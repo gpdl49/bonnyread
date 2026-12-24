@@ -151,7 +151,7 @@ export interface webhooks {
         put?: never;
         /**
          * Receive a request.fulfilment_failed event
-         * @description The planned event type of the live notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request. Publication adds the type to NotificationEventType and the data to NotificationEnvelope. An owned connection receives it only while its owner can read the request.
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The catalogs list it as request.fulfilment_failed with this data schema. The subject is the request. An owned connection receives it only while its owner can read the request.
          */
         post: operations["receiveRequestFulfilmentFailed"];
         delete?: never;

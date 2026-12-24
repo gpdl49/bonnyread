@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Bonnyread draft TV discovery for requests
+  title: Bonnyread TV discovery for requests
   version: 0.1.0
   description: >-
-    Planned discovery reads that let a principal with discover:read for TV find a series in TMDb
+    Discovery reads that let a principal with discover:read for TV find a series in TMDb
     (MET-100) and, with request:create, learn whether and how it can request it, without
     library:read. Discovery is scoped by media kind only (IAM-062). Library presence is reported
     only for catalog series that the principal could request in the chosen slot: a series that is

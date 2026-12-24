@@ -3,9 +3,12 @@ package requestapi_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -17,14 +20,13 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/gpdl49/bonnyread/api/openapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
-// stagedCall is one valid call of each staged operation, so that only the
+// requestCalls is one valid call of each request operation, so that only the
 // credential decides the answer.
-var stagedCalls = map[string]struct{ method, path, body string }{
+var requestCalls = map[string]struct{ method, path, body string }{
 	"createUserRequest":         {"POST", "/api/v1/requests", `{"target":{"entityId":"1"},"slotId":"tv-hd","preset":"all","searchOnFulfil":false}`},
 	"listUserRequests":          {"GET", "/api/v1/requests", ""},
 	"getUserRequest":            {"GET", "/api/v1/requests/1", ""},
@@ -46,20 +48,31 @@ var stagedCalls = map[string]struct{ method, path, body string }{
 	"getTVRequestTarget":        {"GET", "/api/v1/discover/tv/7000/request-target?slotId=tv-hd", ""},
 }
 
-// The staged server serves exactly the joined contract, under the same
-// credential and permission rules as the published one, and adds the request
-// event to the notification catalogs. The shipped handler over the same
-// instance has none of it.
-func TestStagedSurfaceOverHTTP(t *testing.T) {
+// The server that cmd/bonnyread composes serves exactly the published contract
+// (api/openapi.yaml): every request operation as joined, under the same
+// credential and permission rules as the first-live ones, and the request
+// event in the notification catalogs.
+func TestPublishedRequestSurfaceOverHTTP(t *testing.T) {
 	s := newRequestServer(t, store.DatabaseConfig{})
 	owner := s.login("owner")
-	spec, err := openapi3.NewLoader().LoadFromData(s.send(owner, "GET", "/api/v1/openapi.json", "").body)
+	served := s.send(owner, "GET", "/api/v1/openapi.json", "")
+	spec, err := openapi3.NewLoader().LoadFromData(served.body)
 	s.must(err)
 	s.spec = spec
 
+	// The served document is the published file.
+	file, err := os.ReadFile(filepath.Join("..", "..", "api", "openapi.yaml"))
+	s.must(err)
+	published, err := openapi3.NewLoader().LoadFromData(file)
+	s.must(err)
+	if got, want := canonical(t, spec), canonical(t, published); !reflect.DeepEqual(got, want) {
+		t.Fatal("GET /api/v1/openapi.json differs from api/openapi.yaml: run ./scripts/check-api --write")
+	}
+
 	// Every joined operation is served as written, with its permission and scope.
 	var joined struct {
-		Paths map[string]map[string]any `yaml:"paths"`
+		Paths    map[string]map[string]any `yaml:"paths"`
+		Webhooks map[string]any            `yaml:"webhooks"`
 	}
 	s.must(yaml.Unmarshal(openapi.Staged, &joined))
 	var operations []string
@@ -76,19 +89,32 @@ func TestStagedSurfaceOverHTTP(t *testing.T) {
 				!reflect.DeepEqual(normalize(served.Extensions["x-scope"]), normalize(op["x-scope"])) {
 				t.Fatalf("%s %s is not served as joined", method, path)
 			}
-			if _, ok := stagedCalls[id]; !ok {
+			if _, ok := requestCalls[id]; !ok {
 				t.Fatalf("no authorization case for %s", id)
 			}
 		}
 	}
-	if len(operations) != len(stagedCalls) {
-		t.Fatalf("joined operations %v, want %d", operations, len(stagedCalls))
+	if len(operations) != len(requestCalls) {
+		t.Fatalf("joined operations %v, want %d", operations, len(requestCalls))
+	}
+	for name := range joined.Webhooks {
+		if spec.Webhooks[name] == nil {
+			t.Fatalf("webhook %s is not published", name)
+		}
 	}
 
-	// Credentials and permissions come before any staged handler.
+	// The Owner reaches the handlers: reads answer and conform.
+	for _, id := range []string{"listUserRequests", "getMyRequestQuota", "getRequestQuotaDefault", "getSlotRequestRights"} {
+		call := requestCalls[id]
+		if res := s.send(owner, call.method, call.path, call.body); res.StatusCode != 200 {
+			t.Fatalf("Owner %s: %d %s", id, res.StatusCode, res.body)
+		}
+	}
+
+	// Credentials and permissions come before any request handler.
 	alice := s.user(owner, "alice", "requester", "")
 	metrics := s.apiKey(owner, `"metrics:read"`)
-	for id, call := range stagedCalls {
+	for id, call := range requestCalls {
 		s.fails(s.send(caller{}, call.method, call.path, call.body), 401, "unauthenticated")
 		if call.method != http.MethodGet {
 			s.fails(s.send(alice, call.method, call.path, call.body, "Origin", "http://attacker.example"), 403, "csrf_rejected")
@@ -102,63 +128,64 @@ func TestStagedSurfaceOverHTTP(t *testing.T) {
 		}
 		s.fails(res, 403, "forbidden")
 	}
-	if s.count("SELECT COUNT(*) FROM user_requests") != 0 {
-		t.Fatal("a refused call stored a request")
+
+	// Movie fulfilment is not part of the request workflow: a movie target fails
+	// closed, and nothing is stored.
+	s.exec(`INSERT INTO slot_definitions (id, created_at, updated_at, name, media_kind, quality_family, score_domain, discriminator, default_for_requests)
+		VALUES ('films', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'Films', 'movie', 'video', 'movie', 'films', ?)`, false)
+	var movie int64
+	s.must(s.db.QueryRowContext(t.Context(), `INSERT INTO items (created_at, updated_at, kind, clean_title, title, sort_key)
+		VALUES (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'movie', 'synthetic', 'Synthetic', 1) RETURNING id`).Scan(&movie))
+	movieRequest := fmt.Sprintf(`{"target":{"itemId":"%d"},"slotId":"films","preset":"all","searchOnFulfil":false}`, movie)
+	// The Requester is refused at the slot, and the Owner, who passes every
+	// right, at the target.
+	audited := s.audits("ok") + s.audits("denied")
+	s.fails(s.send(alice, "POST", "/api/v1/requests", movieRequest), 403, "slot_not_requestable")
+	denied := s.audits("ok") + s.audits("denied")
+	s.fails(s.send(owner, "POST", "/api/v1/requests", movieRequest), 422, "validation_failed")
+	s.fails(s.send(owner, "POST", "/api/v1/requests", strings.Replace(movieRequest, `"slotId":"films"`, `"slotId":"tv-hd"`, 1)), 404, "not_found")
+	if s.count("SELECT COUNT(*) FROM user_requests") != 0 || denied != audited+1 || s.audits("ok")+s.audits("denied") != denied {
+		t.Fatal("a refused movie request stored a request, or was audited other than as one slot denial")
 	}
 
-	// The staged catalogs list the request event, and the reply matches the
-	// served document, which also defines its data schema.
-	const staged = "request.fulfilment_failed"
+	// The catalogs list the request event, and the reply matches the served
+	// document, which also defines its data schema.
+	const event = "request.fulfilment_failed"
 	var events gen.NotificationEventTypeList
 	s.servedJSON(owner, "/api/v1/notification-event-types", &events)
-	event := slices.IndexFunc(events.Items, func(e gen.NotificationEventType) bool { return string(e.Id) == staged })
-	if event < 0 || events.Items[event].Audience != "media" || events.Items[event].DataSchema != "#/components/schemas/NotificationRequestFulfilmentData" ||
+	listed := slices.IndexFunc(events.Items, func(e gen.NotificationEventType) bool { return string(e.Id) == event })
+	if listed < 0 || events.Items[listed].Audience != "media" || events.Items[listed].DataSchema != "#/components/schemas/NotificationRequestFulfilmentData" ||
 		spec.Components.Schemas["NotificationRequestFulfilmentData"] == nil {
-		t.Fatalf("staged event catalog: %+v", events.Items)
+		t.Fatalf("event catalog: %+v", events.Items)
 	}
 	var templates gen.NotificationTemplateCatalog
 	s.servedJSON(owner, "/api/v1/notification-templates", &templates)
-	template := slices.IndexFunc(templates.Items, func(e gen.NotificationTemplateDefault) bool { return e.EventType == staged })
+	template := slices.IndexFunc(templates.Items, func(e gen.NotificationTemplateDefault) bool { return e.EventType == event })
 	if template < 0 || len(templates.Items[template].Variables) == 0 || !slices.ContainsFunc(templates.Items[template].Variables,
 		func(v gen.NotificationTemplateVariable) bool { return strings.HasPrefix(v.Name, "data.") }) {
-		t.Fatalf("staged template catalog: %+v", templates.Items)
+		t.Fatalf("template catalog: %+v", templates.Items)
 	}
-	// The catalogs keep their published permission.
+	// The catalogs keep their first-live permission.
 	s.fails(s.send(alice, "GET", "/api/v1/notification-event-types", ""), 403, "forbidden")
 	s.fails(s.send(alice, "GET", "/api/v1/notification-templates", ""), 403, "forbidden")
-
-	// The shipped handler lists neither, publishes no staged schema and serves
-	// no staged operation.
-	shipped, err := httpapi.New(s.core, s.http.URL)
-	s.must(err)
-	callShipped := func(method, path string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(method, path, nil)
-		r.Header.Set("Origin", s.http.URL)
-		r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: owner.cookie})
-		w := httptest.NewRecorder()
-		shipped.ServeHTTP(w, r)
-		return w
-	}
-	for _, path := range []string{"/api/v1/notification-event-types", "/api/v1/notification-templates"} {
-		if w := callShipped("GET", path); w.Code != 200 || strings.Contains(w.Body.String(), staged) {
-			t.Fatalf("shipped %s: %d %s", path, w.Code, w.Body)
-		}
-	}
-	document := callShipped("GET", "/api/v1/openapi.json").Body.String()
-	for _, name := range []string{staged, "NotificationRequestFulfilmentData", "x-enum-extensions", "/api/v1/requests", "/api/v1/discover/"} {
-		if strings.Contains(document, name) {
-			t.Fatalf("the shipped document mentions %s", name)
-		}
-	}
-	for id, call := range stagedCalls {
-		if w := callShipped(call.method, strings.Split(call.path, "?")[0]); w.Code != 404 {
-			t.Fatalf("the shipped server answers %s with %d", id, w.Code)
-		}
-	}
 }
 
-// servedJSON reads a published operation on the staged server and checks the
-// reply against the served document.
+// canonical is a document as plain JSON values, so that two loadings compare.
+func canonical(t *testing.T, doc *openapi3.T) any {
+	t.Helper()
+	raw, err := doc.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// servedJSON reads an operation and checks the reply against the served
+// document.
 func (s *requestServer) servedJSON(who caller, path string, out any) {
 	s.Helper()
 	res := s.send(who, "GET", path, "")

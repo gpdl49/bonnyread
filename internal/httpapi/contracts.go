@@ -38,7 +38,8 @@ type Bindings struct {
 }
 
 // NewWithContracts is New with further contracts. The served OpenAPI document
-// includes them. cmd/bonnyread uses New.
+// includes their paths, webhooks and components. cmd/bonnyread serves the
+// request contract this way (internal/requestapi).
 func NewWithContracts(backend Backend, publicOrigin string, contracts ...Contract) (http.Handler, error) {
 	spec, err := extendSpec(contracts)
 	if err != nil {
@@ -80,8 +81,10 @@ func extendSpec(contracts []Contract) (*openapi3.T, error) {
 		if draft["openapi"] != live["openapi"] || !reflect.DeepEqual(draft["security"], live["security"]) {
 			return nil, fmt.Errorf("a contract has another OpenAPI version or default security")
 		}
-		if err := mergeNamed(live, draft, "paths", ""); err != nil {
-			return nil, err
+		for _, key := range []string{"paths", "webhooks"} {
+			if err := mergeNamed(live, draft, key, ""); err != nil {
+				return nil, err
+			}
 		}
 		components, _ := draft["components"].(map[string]any)
 		for kind := range components {

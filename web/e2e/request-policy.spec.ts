@@ -4,12 +4,11 @@ import { addHarborSignal, createUser, ownerAPI, saveMetadataKeys, scopeToEmptyGr
 import type { Stack } from './support/stack';
 import { region } from './support/workflow';
 
-// Request quota and slot rights administration against the real staged
-// adapter (internal/requestapi, p1-request-policy.yaml) in the stagedrequests
+// Request quota and slot rights administration against the real
+// adapter (internal/requestapi, p1-request-policy.yaml) in the shipped
 // build, with real roles, ambiguous-default conflicts (409), restored
-// inheritance and server refusals (403). The published build serves none of
-// these routes (requests.spec.ts).
-test.use({ stagedRequests: true, tvMonitoring: true });
+// inheritance and server refusals (403).
+test.use({ tvMonitoring: true });
 
 const policyPath = /\/api\/v1\/(request-quota-defaults\/|users\/[^/]+\/quota-overrides\/|slot-definitions\/[^/]+\/request-rights$)/;
 

@@ -1,16 +1,15 @@
-//go:build !stagedrequests
-
 package main
 
 import (
 	"net/http"
 
 	"github.com/gpdl49/bonnyread/internal/app"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/requestapi"
 )
 
-// newAPI serves the published contract only. The draft request operations
-// stay out of every default build (see api_staged.go).
+// newAPI serves the published contract (api/openapi.yaml): the first-live
+// operations and the TV season and series request operations, with request
+// events in the notification catalogs.
 func newAPI(core *app.App, publicOrigin string) (http.Handler, error) {
-	return httpapi.New(core, publicOrigin)
+	return requestapi.New(core, publicOrigin)
 }

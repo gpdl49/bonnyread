@@ -8,12 +8,11 @@ import type { Stack } from './support/stack';
 import { harborSignal } from './support/tv-catalog-fixtures';
 import { region } from './support/workflow';
 
-// The approver side of staged TV requests against the real staged adapter
-// (internal/requestapi) in the stagedrequests build: approve, decline with a
+// The approver side of TV requests against the real adapter
+// (internal/requestapi) in the shipped binary: approve, decline with a
 // reason and retry a stopped fulfilment, with real roles, library-group scope,
-// stale versions and idempotent replays. The published build serves none of
-// these routes (requests.spec.ts).
-test.use({ stagedRequests: true, tvMonitoring: true });
+// stale versions and idempotent replays.
+test.use({ tvMonitoring: true });
 
 type Request = { id: string; status: string; requestedBy: string; fulfilment?: { state: string; reason?: string; jobId?: string } };
 

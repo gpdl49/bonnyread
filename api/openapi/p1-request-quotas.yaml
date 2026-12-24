@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Bonnyread draft request quota reads
+  title: Bonnyread request quota reads
   version: 0.1.0
 security:
   - session: []
@@ -10,6 +10,7 @@ paths:
   /api/v1/users/me/quota:
     get:
       operationId: getMyRequestQuota
+      summary: Read the caller's request quotas
       x-permission: authenticated
       responses:
         '200': {$ref: '#/components/responses/Quotas'}
@@ -17,6 +18,7 @@ paths:
   /api/v1/users/{id}/quota:
     get:
       operationId: getUserRequestQuota
+      summary: Read a user's request quotas
       x-permission: user:read
       parameters:
         - name: id
