@@ -6,12 +6,14 @@ require (
 	ariga.io/atlas v0.36.2-0.20250730182955-2c6300d0a3e1
 	entgo.io/ent v0.14.6
 	filippo.io/age v1.4.0
+	github.com/autobrr/go-torrent v1.1.1
 	github.com/cbroglie/mustache v1.4.2
 	github.com/dlclark/regexp2 v1.11.5
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
+	github.com/jackpal/bencode-go v1.2.5
 	github.com/klauspost/compress v1.20.1
 	github.com/lib/pq v1.12.3
 	github.com/oapi-codegen/nullable v1.2.0
