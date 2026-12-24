@@ -54,8 +54,10 @@ type PcdEntityState struct {
 	Kind       merge.Aggregate
 	Name       string
 	Origin     pcdentity.Origin
-	Revision   int64
-	Strategy   merge.Strategy
+	// UpstreamPresent is false once upstream removed the entity.
+	UpstreamPresent bool
+	Revision        int64
+	Strategy        merge.Strategy
 	// Writable reports whether the database accepts draft-layer writes.
 	Writable bool
 	Upstream map[string]merge.Value
@@ -152,6 +154,23 @@ func (tx *Tx) LoadPcdEntity(ctx context.Context, id int64) (PcdEntityState, erro
 		return PcdEntityState{}, err
 	}
 	rows, err := tx.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(id)).All(ctx)
+	if err != nil {
+		return PcdEntityState{}, err
+	}
+	return entityState(row, rows)
+}
+
+// ReadPcdEntity reads one entity with its stored patches outside a write
+// transaction. It reads the entity row before the patches, so a write that
+// commits in between leaves the returned revision older than the patches,
+// never newer: a write prepared against it fails its revision check instead
+// of overwriting a state the reader did not see.
+func (store *Store) ReadPcdEntity(ctx context.Context, id int64) (PcdEntityState, error) {
+	row, err := store.Catalog.PcdEntity.Query().Where(pcdentity.ID(id)).WithDatabase().Only(ctx)
+	if err != nil {
+		return PcdEntityState{}, err
+	}
+	rows, err := store.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(id)).All(ctx)
 	if err != nil {
 		return PcdEntityState{}, err
 	}
@@ -485,7 +504,7 @@ func entityState(row *ent.PcdEntity, rows []*ent.PcdPatch) (PcdEntityState, erro
 	}
 	state := PcdEntityState{
 		ID: row.ID, DatabaseID: row.DatabaseID, Kind: merge.Aggregate(row.Kind), Name: row.Name,
-		Origin: row.Origin, Revision: row.Revision, Upstream: upstream, Patches: patches,
+		Origin: row.Origin, UpstreamPresent: row.UpstreamPresent, Revision: row.Revision, Upstream: upstream, Patches: patches,
 	}
 	if row.Edges.Database != nil {
 		state.Strategy = merge.Strategy(row.Edges.Database.ConflictStrategy)
