@@ -1,3 +1,5 @@
+//go:build !windows
+
 package libraryadoption
 
 import (
@@ -18,41 +20,6 @@ import (
 )
 
 const maxSidecar = 1 << 20
-
-type Extra struct {
-	Path            string
-	Kind            string
-	Managed         bool
-	Language        string
-	Forced          bool
-	HearingImpaired bool
-}
-
-type Candidate struct {
-	ID          string
-	RootID      string
-	Path        string
-	Folder      string
-	FileKey     string
-	Size        int64
-	Title       string
-	Year        int
-	Slot        string
-	Match       string
-	ExternalIDs []string
-	Extras      []Extra
-}
-
-type Issue struct {
-	RootID string
-	Path   string
-	Code   string
-}
-
-type Result struct {
-	Candidates []Candidate
-	Issues     []Issue
-}
 
 func (lib *Library) Scan(ctx context.Context) (Result, error) {
 	var result Result

@@ -6,11 +6,9 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
-	"golang.org/x/sys/unix"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -321,6 +319,9 @@ func (app *App) validateRootLocation(ctx context.Context, path string, roots []*
 	// Check directory identities as well as path spelling, including aliases
 	// that expose a subtree under a different mount.
 	if _, err := libraryadoption.Open(ctx, []string{path}, protected...); err != nil {
+		if errors.Is(err, libraryadoption.ErrUnsupported) {
+			return problem(http.StatusServiceUnavailable, "source_unavailable", "Root separation could not be verified on this platform.")
+		}
 		return invalidRootPath()
 	}
 	return nil
@@ -358,7 +359,7 @@ func inspectRoot(row *ent.RootFolder) (gen.RootFolderIssueReason, *int64) {
 		return "marker_mismatch", nil
 	case err != nil:
 		return "root_unavailable", nil
-	case !row.ReadOnly && unix.Access(filepath.Clean(row.Path), unix.W_OK) != nil:
+	case !row.ReadOnly && checkRootWritable(row.Path) != nil:
 		return "root_not_writable", nil
 	}
 	free, _ := availableDirectoryBytes(dir)
