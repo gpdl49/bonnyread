@@ -1,0 +1,18 @@
+# Managed daemon identity in Deluge 2.1.1
+
+**Decision:** Keep managed dispatch gated. The stock Web API exposes no stable daemon identity bound to an authenticated Web session or checked as a condition of Add or Resume. This is a source review of tag `deluge-2.1.1`, commit `0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a`. [Upstream revision](https://github.com/deluge-torrent/deluge/commit/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a)
+
+## What the methods establish
+
+- `auth.login` establishes a Web session. For a remote RPC, Web checks the session's authorization and dispatches through the shared module-level daemon client. `web.connected()` reports one boolean. Disconnect and reconnect change that shared client's destination independently of the browser cookie. [Web authentication](https://github.com/deluge-torrent/deluge/blob/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a/deluge/ui/web/auth.py#L134-L177) · [Remote dispatch](https://github.com/deluge-torrent/deluge/blob/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a/deluge/ui/web/json_api.py#L124-L130) · [Connection operations](https://github.com/deluge-torrent/deluge/blob/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a/deluge/ui/web/json_api.py#L438-L482)
+- `web.get_host_status(host_id)` returns the supplied host-list ID, a status, and a version string. The `Connected` branch compares a resolved IP, port, and username with the shared client's connection tuple. A nonmatch can open a separate probe connection and report `Online`. The version comes from `daemon.info`. Web generates the host ID locally and preserves it when the configured host is edited. [Status implementation](https://github.com/deluge-torrent/deluge/blob/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a/deluge/ui/hostlist.py#L184-L249) · [ID allocation](https://github.com/deluge-torrent/deluge/blob/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a/deluge/ui/hostlist.py#L147-L157) · [In-place edit](https://github.com/deluge-torrent/deluge/blob/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a/deluge/ui/hostlist.py#L251-L275) · [Version reply](https://github.com/deluge-torrent/deluge/blob/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a/deluge/core/rpcserver.py#L265-L268)
+
+A replacement daemon at the same address, port, username, and version can produce the same status tuple after reconnect. Even a correct status observation describes an earlier request. The subsequent mutation resolves the shared client again. Re-login, repeated status checks, and a Bonnyread database fence cannot close that interval.
+
+## Dedicated deployment contract proposed for review
+
+1. Assign one operator-managed target UUID to one daemon state directory and its private download root. Dedicate one Web instance to that target. Enforce a single permitted daemon destination and exclusive control of connection configuration throughout each command. A single default host entry alone cannot enforce this.
+2. Require independent deployment evidence for the daemon/state-volume binding, authenticated routing, and root mapping before issuing a usable Bonnyread binding. On disconnection, restart, reconfiguration, or loss of that evidence, suspend mutations until continuity is independently re-established. A replacement daemon or state namespace requires a new target UUID. Existing receipts stay with the original target.
+3. If exclusivity or continuity cannot be established, leave affected attempts held for operator review. Preserve spent Add and Resume intents across recovery. An exact torrent hash, path observation, or duplicate cannot create a missing confirmed Add receipt.
+
+This proposal requires deployment controls outside stock Web JSON-RPC. The transport exposes no identity-validation method, and the store binding remains gated.
