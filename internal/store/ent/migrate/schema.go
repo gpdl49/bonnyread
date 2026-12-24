@@ -130,6 +130,39 @@ var (
 			},
 		},
 	}
+	// BlackholeStatesColumns holds the columns for the "blackhole_states" table.
+	BlackholeStatesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "namespace_id", Type: field.TypeUUID},
+		{Name: "roots", Type: field.TypeJSON},
+		{Name: "torrent_digest", Type: field.TypeBytes},
+		{Name: "settle_ns", Type: field.TypeInt64},
+		{Name: "phase", Type: field.TypeEnum, Enums: []string{"intent", "published", "indeterminate"}},
+		{Name: "baseline", Type: field.TypeJSON},
+		{Name: "revision", Type: field.TypeInt64, Default: 1},
+		{Name: "download_id", Type: field.TypeString},
+	}
+	// BlackholeStatesTable holds the schema information for the "blackhole_states" table.
+	BlackholeStatesTable = &schema.Table{
+		Name:       "blackhole_states",
+		Columns:    BlackholeStatesColumns,
+		PrimaryKey: []*schema.Column{BlackholeStatesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "blackhole_states_downloads_download",
+				Columns:    []*schema.Column{BlackholeStatesColumns[8]},
+				RefColumns: []*schema.Column{DownloadsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "blackholestate_download_id",
+				Unique:  true,
+				Columns: []*schema.Column{BlackholeStatesColumns[8]},
+			},
+		},
+	}
 	// BlocklistsColumns holds the columns for the "blocklists" table.
 	BlocklistsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2782,6 +2815,7 @@ var (
 		APIKeysTable,
 		AltTitlesTable,
 		AuditEventsTable,
+		BlackholeStatesTable,
 		BlocklistsTable,
 		CatalogExtraFilesTable,
 		CatalogFilesTable,
@@ -2876,6 +2910,7 @@ func init() {
 		"alt_title_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
 	}
+	BlackholeStatesTable.ForeignKeys[0].RefTable = DownloadsTable
 	CatalogExtraFilesTable.ForeignKeys[0].RefTable = SubtitlesTable
 	CatalogFilesTable.ForeignKeys[0].RefTable = RootFoldersTable
 	CatalogFilesTable.ForeignKeys[1].RefTable = TitleSlotsTable

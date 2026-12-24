@@ -15,6 +15,9 @@ type AltTitle func(*sql.Selector)
 // AuditEvent is the predicate function for auditevent builders.
 type AuditEvent func(*sql.Selector)
 
+// BlackholeState is the predicate function for blackholestate builders.
+type BlackholeState func(*sql.Selector)
+
 // Blocklist is the predicate function for blocklist builders.
 type Blocklist func(*sql.Selector)
 

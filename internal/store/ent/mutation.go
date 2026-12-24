@@ -14,10 +14,12 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
@@ -116,6 +118,7 @@ const (
 	TypeAPIKey                   = "APIKey"
 	TypeAltTitle                 = "AltTitle"
 	TypeAuditEvent               = "AuditEvent"
+	TypeBlackholeState           = "BlackholeState"
 	TypeBlocklist                = "Blocklist"
 	TypeCatalogExtraFile         = "CatalogExtraFile"
 	TypeCatalogFile              = "CatalogFile"
@@ -3555,6 +3558,833 @@ func (m *AuditEventMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *AuditEventMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown AuditEvent edge %s", name)
+}
+
+// BlackholeStateMutation represents an operation that mutates the BlackholeState nodes in the graph.
+type BlackholeStateMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int
+	namespace_id    *uuid.UUID
+	roots           *blackhole.RootIDs
+	torrent_digest  *[]byte
+	settle_ns       *int64
+	addsettle_ns    *int64
+	phase           *blackholestate.Phase
+	baseline        *blackhole.Baseline
+	revision        *int64
+	addrevision     *int64
+	clearedFields   map[string]struct{}
+	download        *string
+	cleareddownload bool
+	done            bool
+	oldValue        func(context.Context) (*BlackholeState, error)
+	predicates      []predicate.BlackholeState
+}
+
+var _ ent.Mutation = (*BlackholeStateMutation)(nil)
+
+// blackholestateOption allows management of the mutation configuration using functional options.
+type blackholestateOption func(*BlackholeStateMutation)
+
+// newBlackholeStateMutation creates new mutation for the BlackholeState entity.
+func newBlackholeStateMutation(c config, op Op, opts ...blackholestateOption) *BlackholeStateMutation {
+	m := &BlackholeStateMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBlackholeState,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBlackholeStateID sets the ID field of the mutation.
+func withBlackholeStateID(id int) blackholestateOption {
+	return func(m *BlackholeStateMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BlackholeState
+		)
+		m.oldValue = func(ctx context.Context) (*BlackholeState, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BlackholeState.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBlackholeState sets the old BlackholeState of the mutation.
+func withBlackholeState(node *BlackholeState) blackholestateOption {
+	return func(m *BlackholeStateMutation) {
+		m.oldValue = func(context.Context) (*BlackholeState, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BlackholeStateMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BlackholeStateMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BlackholeStateMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BlackholeStateMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BlackholeState.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDownloadID sets the "download_id" field.
+func (m *BlackholeStateMutation) SetDownloadID(s string) {
+	m.download = &s
+}
+
+// DownloadID returns the value of the "download_id" field in the mutation.
+func (m *BlackholeStateMutation) DownloadID() (r string, exists bool) {
+	v := m.download
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDownloadID returns the old "download_id" field's value of the BlackholeState entity.
+// If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlackholeStateMutation) OldDownloadID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDownloadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDownloadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDownloadID: %w", err)
+	}
+	return oldValue.DownloadID, nil
+}
+
+// ResetDownloadID resets all changes to the "download_id" field.
+func (m *BlackholeStateMutation) ResetDownloadID() {
+	m.download = nil
+}
+
+// SetNamespaceID sets the "namespace_id" field.
+func (m *BlackholeStateMutation) SetNamespaceID(u uuid.UUID) {
+	m.namespace_id = &u
+}
+
+// NamespaceID returns the value of the "namespace_id" field in the mutation.
+func (m *BlackholeStateMutation) NamespaceID() (r uuid.UUID, exists bool) {
+	v := m.namespace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNamespaceID returns the old "namespace_id" field's value of the BlackholeState entity.
+// If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlackholeStateMutation) OldNamespaceID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNamespaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNamespaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNamespaceID: %w", err)
+	}
+	return oldValue.NamespaceID, nil
+}
+
+// ResetNamespaceID resets all changes to the "namespace_id" field.
+func (m *BlackholeStateMutation) ResetNamespaceID() {
+	m.namespace_id = nil
+}
+
+// SetRoots sets the "roots" field.
+func (m *BlackholeStateMutation) SetRoots(bi blackhole.RootIDs) {
+	m.roots = &bi
+}
+
+// Roots returns the value of the "roots" field in the mutation.
+func (m *BlackholeStateMutation) Roots() (r blackhole.RootIDs, exists bool) {
+	v := m.roots
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRoots returns the old "roots" field's value of the BlackholeState entity.
+// If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlackholeStateMutation) OldRoots(ctx context.Context) (v blackhole.RootIDs, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRoots is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRoots requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRoots: %w", err)
+	}
+	return oldValue.Roots, nil
+}
+
+// ResetRoots resets all changes to the "roots" field.
+func (m *BlackholeStateMutation) ResetRoots() {
+	m.roots = nil
+}
+
+// SetTorrentDigest sets the "torrent_digest" field.
+func (m *BlackholeStateMutation) SetTorrentDigest(b []byte) {
+	m.torrent_digest = &b
+}
+
+// TorrentDigest returns the value of the "torrent_digest" field in the mutation.
+func (m *BlackholeStateMutation) TorrentDigest() (r []byte, exists bool) {
+	v := m.torrent_digest
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTorrentDigest returns the old "torrent_digest" field's value of the BlackholeState entity.
+// If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlackholeStateMutation) OldTorrentDigest(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTorrentDigest is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTorrentDigest requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTorrentDigest: %w", err)
+	}
+	return oldValue.TorrentDigest, nil
+}
+
+// ResetTorrentDigest resets all changes to the "torrent_digest" field.
+func (m *BlackholeStateMutation) ResetTorrentDigest() {
+	m.torrent_digest = nil
+}
+
+// SetSettleNs sets the "settle_ns" field.
+func (m *BlackholeStateMutation) SetSettleNs(i int64) {
+	m.settle_ns = &i
+	m.addsettle_ns = nil
+}
+
+// SettleNs returns the value of the "settle_ns" field in the mutation.
+func (m *BlackholeStateMutation) SettleNs() (r int64, exists bool) {
+	v := m.settle_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSettleNs returns the old "settle_ns" field's value of the BlackholeState entity.
+// If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlackholeStateMutation) OldSettleNs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSettleNs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSettleNs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSettleNs: %w", err)
+	}
+	return oldValue.SettleNs, nil
+}
+
+// AddSettleNs adds i to the "settle_ns" field.
+func (m *BlackholeStateMutation) AddSettleNs(i int64) {
+	if m.addsettle_ns != nil {
+		*m.addsettle_ns += i
+	} else {
+		m.addsettle_ns = &i
+	}
+}
+
+// AddedSettleNs returns the value that was added to the "settle_ns" field in this mutation.
+func (m *BlackholeStateMutation) AddedSettleNs() (r int64, exists bool) {
+	v := m.addsettle_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSettleNs resets all changes to the "settle_ns" field.
+func (m *BlackholeStateMutation) ResetSettleNs() {
+	m.settle_ns = nil
+	m.addsettle_ns = nil
+}
+
+// SetPhase sets the "phase" field.
+func (m *BlackholeStateMutation) SetPhase(b blackholestate.Phase) {
+	m.phase = &b
+}
+
+// Phase returns the value of the "phase" field in the mutation.
+func (m *BlackholeStateMutation) Phase() (r blackholestate.Phase, exists bool) {
+	v := m.phase
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPhase returns the old "phase" field's value of the BlackholeState entity.
+// If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlackholeStateMutation) OldPhase(ctx context.Context) (v blackholestate.Phase, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPhase is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPhase requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPhase: %w", err)
+	}
+	return oldValue.Phase, nil
+}
+
+// ResetPhase resets all changes to the "phase" field.
+func (m *BlackholeStateMutation) ResetPhase() {
+	m.phase = nil
+}
+
+// SetBaseline sets the "baseline" field.
+func (m *BlackholeStateMutation) SetBaseline(b blackhole.Baseline) {
+	m.baseline = &b
+}
+
+// Baseline returns the value of the "baseline" field in the mutation.
+func (m *BlackholeStateMutation) Baseline() (r blackhole.Baseline, exists bool) {
+	v := m.baseline
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseline returns the old "baseline" field's value of the BlackholeState entity.
+// If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlackholeStateMutation) OldBaseline(ctx context.Context) (v blackhole.Baseline, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseline is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseline requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseline: %w", err)
+	}
+	return oldValue.Baseline, nil
+}
+
+// ResetBaseline resets all changes to the "baseline" field.
+func (m *BlackholeStateMutation) ResetBaseline() {
+	m.baseline = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *BlackholeStateMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *BlackholeStateMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the BlackholeState entity.
+// If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlackholeStateMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *BlackholeStateMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *BlackholeStateMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *BlackholeStateMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// ClearDownload clears the "download" edge to the Download entity.
+func (m *BlackholeStateMutation) ClearDownload() {
+	m.cleareddownload = true
+	m.clearedFields[blackholestate.FieldDownloadID] = struct{}{}
+}
+
+// DownloadCleared reports if the "download" edge to the Download entity was cleared.
+func (m *BlackholeStateMutation) DownloadCleared() bool {
+	return m.cleareddownload
+}
+
+// DownloadIDs returns the "download" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DownloadID instead. It exists only for internal usage by the builders.
+func (m *BlackholeStateMutation) DownloadIDs() (ids []string) {
+	if id := m.download; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDownload resets all changes to the "download" edge.
+func (m *BlackholeStateMutation) ResetDownload() {
+	m.download = nil
+	m.cleareddownload = false
+}
+
+// Where appends a list predicates to the BlackholeStateMutation builder.
+func (m *BlackholeStateMutation) Where(ps ...predicate.BlackholeState) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BlackholeStateMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BlackholeStateMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BlackholeState, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BlackholeStateMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BlackholeStateMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BlackholeState).
+func (m *BlackholeStateMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BlackholeStateMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.download != nil {
+		fields = append(fields, blackholestate.FieldDownloadID)
+	}
+	if m.namespace_id != nil {
+		fields = append(fields, blackholestate.FieldNamespaceID)
+	}
+	if m.roots != nil {
+		fields = append(fields, blackholestate.FieldRoots)
+	}
+	if m.torrent_digest != nil {
+		fields = append(fields, blackholestate.FieldTorrentDigest)
+	}
+	if m.settle_ns != nil {
+		fields = append(fields, blackholestate.FieldSettleNs)
+	}
+	if m.phase != nil {
+		fields = append(fields, blackholestate.FieldPhase)
+	}
+	if m.baseline != nil {
+		fields = append(fields, blackholestate.FieldBaseline)
+	}
+	if m.revision != nil {
+		fields = append(fields, blackholestate.FieldRevision)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BlackholeStateMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case blackholestate.FieldDownloadID:
+		return m.DownloadID()
+	case blackholestate.FieldNamespaceID:
+		return m.NamespaceID()
+	case blackholestate.FieldRoots:
+		return m.Roots()
+	case blackholestate.FieldTorrentDigest:
+		return m.TorrentDigest()
+	case blackholestate.FieldSettleNs:
+		return m.SettleNs()
+	case blackholestate.FieldPhase:
+		return m.Phase()
+	case blackholestate.FieldBaseline:
+		return m.Baseline()
+	case blackholestate.FieldRevision:
+		return m.Revision()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BlackholeStateMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case blackholestate.FieldDownloadID:
+		return m.OldDownloadID(ctx)
+	case blackholestate.FieldNamespaceID:
+		return m.OldNamespaceID(ctx)
+	case blackholestate.FieldRoots:
+		return m.OldRoots(ctx)
+	case blackholestate.FieldTorrentDigest:
+		return m.OldTorrentDigest(ctx)
+	case blackholestate.FieldSettleNs:
+		return m.OldSettleNs(ctx)
+	case blackholestate.FieldPhase:
+		return m.OldPhase(ctx)
+	case blackholestate.FieldBaseline:
+		return m.OldBaseline(ctx)
+	case blackholestate.FieldRevision:
+		return m.OldRevision(ctx)
+	}
+	return nil, fmt.Errorf("unknown BlackholeState field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BlackholeStateMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case blackholestate.FieldDownloadID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDownloadID(v)
+		return nil
+	case blackholestate.FieldNamespaceID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNamespaceID(v)
+		return nil
+	case blackholestate.FieldRoots:
+		v, ok := value.(blackhole.RootIDs)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRoots(v)
+		return nil
+	case blackholestate.FieldTorrentDigest:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTorrentDigest(v)
+		return nil
+	case blackholestate.FieldSettleNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSettleNs(v)
+		return nil
+	case blackholestate.FieldPhase:
+		v, ok := value.(blackholestate.Phase)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPhase(v)
+		return nil
+	case blackholestate.FieldBaseline:
+		v, ok := value.(blackhole.Baseline)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseline(v)
+		return nil
+	case blackholestate.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BlackholeState field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BlackholeStateMutation) AddedFields() []string {
+	var fields []string
+	if m.addsettle_ns != nil {
+		fields = append(fields, blackholestate.FieldSettleNs)
+	}
+	if m.addrevision != nil {
+		fields = append(fields, blackholestate.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BlackholeStateMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case blackholestate.FieldSettleNs:
+		return m.AddedSettleNs()
+	case blackholestate.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BlackholeStateMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case blackholestate.FieldSettleNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSettleNs(v)
+		return nil
+	case blackholestate.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BlackholeState numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BlackholeStateMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BlackholeStateMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BlackholeStateMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown BlackholeState nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BlackholeStateMutation) ResetField(name string) error {
+	switch name {
+	case blackholestate.FieldDownloadID:
+		m.ResetDownloadID()
+		return nil
+	case blackholestate.FieldNamespaceID:
+		m.ResetNamespaceID()
+		return nil
+	case blackholestate.FieldRoots:
+		m.ResetRoots()
+		return nil
+	case blackholestate.FieldTorrentDigest:
+		m.ResetTorrentDigest()
+		return nil
+	case blackholestate.FieldSettleNs:
+		m.ResetSettleNs()
+		return nil
+	case blackholestate.FieldPhase:
+		m.ResetPhase()
+		return nil
+	case blackholestate.FieldBaseline:
+		m.ResetBaseline()
+		return nil
+	case blackholestate.FieldRevision:
+		m.ResetRevision()
+		return nil
+	}
+	return fmt.Errorf("unknown BlackholeState field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BlackholeStateMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.download != nil {
+		edges = append(edges, blackholestate.EdgeDownload)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BlackholeStateMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case blackholestate.EdgeDownload:
+		if id := m.download; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BlackholeStateMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BlackholeStateMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BlackholeStateMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareddownload {
+		edges = append(edges, blackholestate.EdgeDownload)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BlackholeStateMutation) EdgeCleared(name string) bool {
+	switch name {
+	case blackholestate.EdgeDownload:
+		return m.cleareddownload
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BlackholeStateMutation) ClearEdge(name string) error {
+	switch name {
+	case blackholestate.EdgeDownload:
+		m.ClearDownload()
+		return nil
+	}
+	return fmt.Errorf("unknown BlackholeState unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BlackholeStateMutation) ResetEdge(name string) error {
+	switch name {
+	case blackholestate.EdgeDownload:
+		m.ResetDownload()
+		return nil
+	}
+	return fmt.Errorf("unknown BlackholeState edge %s", name)
 }
 
 // BlocklistMutation represents an operation that mutates the Blocklist nodes in the graph.

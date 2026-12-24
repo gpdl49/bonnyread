@@ -45,6 +45,18 @@ func (f AuditEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AuditEventMutation", m)
 }
 
+// The BlackholeStateFunc type is an adapter to allow the use of ordinary
+// function as BlackholeState mutator.
+type BlackholeStateFunc func(context.Context, *ent.BlackholeStateMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BlackholeStateFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BlackholeStateMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BlackholeStateMutation", m)
+}
+
 // The BlocklistFunc type is an adapter to allow the use of ordinary
 // function as Blocklist mutator.
 type BlocklistFunc func(context.Context, *ent.BlocklistMutation) (ent.Value, error)

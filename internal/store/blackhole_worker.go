@@ -1,0 +1,195 @@
+//go:build darwin || linux
+
+package store
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
+)
+
+// Both IDs and both pins must be independently provisioned in one trusted
+// local filesystem namespace. No production configuration supplies them yet.
+type blackholeOwner struct{ node, namespace uuid.UUID }
+type blackholeRoot struct {
+	path string // canonical, absolute path
+	pin  blackhole.FileID
+}
+type blackholeConfig struct {
+	owner            blackholeOwner
+	watch, completed blackholeRoot
+}
+type blackholeWorker struct {
+	store  localBlackholeStore
+	config blackholeConfig
+	now    func() time.Time
+}
+
+func (r blackholeRoot) open() (*os.Root, error) {
+	path, err := filepath.EvalSymlinks(r.path)
+	if err != nil {
+		return nil, err
+	}
+	if !filepath.IsAbs(path) || path != r.path || r.pin.Inode == 0 {
+		return nil, errors.New("unverified blackhole root")
+	}
+	handle, err := os.OpenRoot(path)
+	if err != nil {
+		return nil, err
+	}
+	info, err := handle.Stat(".")
+	if err == nil {
+		if st, ok := info.Sys().(*syscall.Stat_t); ok && (blackhole.FileID{Device: uint64(st.Dev), Inode: uint64(st.Ino)}) == r.pin {
+			return handle, nil
+		}
+		err = errors.New("blackhole root identity changed")
+	}
+	handle.Close()
+	return nil, err
+}
+
+func (c blackholeConfig) open() (blackhole.Roots, error) {
+	w, err := c.watch.open()
+	if err != nil {
+		return blackhole.Roots{}, err
+	}
+	d, err := c.completed.open()
+	if err != nil {
+		w.Close()
+		return blackhole.Roots{}, err
+	}
+	return blackhole.Roots{Watch: w, Completed: d}, nil
+}
+
+func closeBlackholeRoots(r blackhole.Roots) {
+	r.Watch.Close()
+	r.Completed.Close()
+}
+
+// This constructor has no production caller. A different node in the same
+// deployment cannot take over by reporting the same local dev/inode numbers.
+func newBlackholeWorker(ctx context.Context, b localBlackholeStore, local blackholeOwner, c blackholeConfig) (*blackholeWorker, error) {
+	if b.db == nil || local != c.owner || local.node == uuid.Nil || local.namespace == uuid.Nil {
+		return nil, errors.New("unverified blackhole owner")
+	}
+	b.namespace = uuid.NewSHA1(local.node, local.namespace[:])
+	if err := b.db.Transact(ctx, func(tx *Tx) error { return b.check(ctx, tx) }); err != nil {
+		return nil, err
+	}
+	w := &blackholeWorker{store: b, config: c, now: time.Now}
+	row, err := b.db.Catalog.BlackholeState.Query().Where(blackholestate.DownloadID(b.id.String())).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if row != nil && row.NamespaceID != b.namespace {
+		return nil, errors.New("blackhole intent belongs to another owner")
+	}
+	sep := string(filepath.Separator)
+	watchDir := strings.TrimSuffix(c.watch.path, sep) + sep
+	completedDir := strings.TrimSuffix(c.completed.path, sep) + sep
+	if c.watch.pin == c.completed.pin || strings.HasPrefix(watchDir, completedDir) || strings.HasPrefix(completedDir, watchDir) {
+		return nil, w.invalidate(ctx, w.now(), errors.New("blackhole roots must be disjoint"))
+	}
+	if row != nil && row.Roots != (blackhole.RootIDs{Watch: c.watch.pin, Completed: c.completed.pin}) {
+		return nil, w.invalidate(ctx, w.now(), errors.New("configured pins differ from committed intent"))
+	}
+	roots, err := c.open()
+	if err != nil {
+		return nil, w.invalidate(ctx, w.now(), err)
+	}
+	closeBlackholeRoots(roots)
+	return w, nil
+}
+
+// Reopening each path catches a rename or mount replacement between ticks.
+// Persist a failed observation even if the worker cannot be reconstructed.
+func (w *blackholeWorker) invalidate(ctx context.Context, now time.Time, cause error) error {
+	r, rev, err := w.store.load(ctx)
+	if ent.IsNotFound(err) {
+		return cause
+	}
+	if err != nil {
+		return errors.Join(cause, err)
+	}
+	last := r.Baseline.Last
+	if r.Phase == blackhole.Published && now.After(last) {
+		last = now.UTC()
+	}
+	r.Baseline = blackhole.Baseline{Last: last}
+	if r.Phase == blackhole.Intent {
+		r.Phase = blackhole.Indeterminate
+	}
+	return errors.Join(cause, w.store.save(ctx, r, rev))
+}
+
+func (w *blackholeWorker) submit(ctx context.Context, data []byte, settle time.Duration) error {
+	roots, err := w.config.open()
+	if err != nil {
+		return w.invalidate(ctx, w.now(), err)
+	}
+	defer closeBlackholeRoots(roots)
+	r, err := blackhole.Submit(ctx, w.store, roots, w.store.id, data, settle)
+	if r.ID == uuid.Nil {
+		// Only the winner of the committed intent can write the submit result.
+		return err
+	}
+	return errors.Join(err, w.store.save(ctx, r, 1))
+}
+
+type blackholeHandoff struct {
+	Download  uuid.UUID
+	Namespace uuid.UUID
+	Completed blackhole.FileID
+	Entry     string
+	Revision  int64
+}
+
+// The sink writes an idempotent import request keyed by Download in tx. A
+// handoff is a request to revalidate before import, never permission to move
+// or remove the payload. No import queue or consumer is registered here.
+type blackholeHandoffSink func(context.Context, *Tx, blackholeHandoff) error
+
+func (w *blackholeWorker) poll(ctx context.Context, sink blackholeHandoffSink) error {
+	now := w.now().UTC()
+	roots, err := w.config.open()
+	if err != nil {
+		return w.invalidate(ctx, now, err)
+	}
+	defer closeBlackholeRoots(roots)
+	entry, revision, err := w.store.observeAt(ctx, roots, now)
+	if err != nil || entry == "" {
+		return err
+	}
+	if sink == nil {
+		return errors.New("missing blackhole handoff sink")
+	}
+	// observeAt already committed. If another poll/reset committed during
+	// this tick, the expected revision no longer matches. Retry by polling.
+	h := blackholeHandoff{Download: w.store.id, Namespace: w.store.namespace, Completed: w.config.completed.pin, Entry: entry, Revision: revision}
+	return w.store.db.Transact(ctx, func(tx *Tx) error {
+		if err := w.store.check(ctx, tx); err != nil {
+			return err
+		}
+		current, err := tx.Catalog.BlackholeState.Query().Where(
+			blackholestate.DownloadID(h.Download.String()), blackholestate.NamespaceID(h.Namespace),
+			blackholestate.Revision(h.Revision), blackholestate.PhaseEQ(blackholestate.PhasePublished),
+		).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !current {
+			return ErrStaleClaim
+		}
+		return sink(ctx, tx, h)
+	})
+}

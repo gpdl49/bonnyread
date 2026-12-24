@@ -8,6 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
@@ -176,6 +177,18 @@ func init() {
 	auditeventDescID := auditeventFields[0].Descriptor()
 	// auditevent.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	auditevent.IDValidator = auditeventDescID.Validators[0].(func(string) error)
+	blackholestateFields := schema.BlackholeState{}.Fields()
+	_ = blackholestateFields
+	// blackholestateDescSettleNs is the schema descriptor for settle_ns field.
+	blackholestateDescSettleNs := blackholestateFields[4].Descriptor()
+	// blackholestate.SettleNsValidator is a validator for the "settle_ns" field. It is called by the builders before save.
+	blackholestate.SettleNsValidator = blackholestateDescSettleNs.Validators[0].(func(int64) error)
+	// blackholestateDescRevision is the schema descriptor for revision field.
+	blackholestateDescRevision := blackholestateFields[7].Descriptor()
+	// blackholestate.DefaultRevision holds the default value on creation for the revision field.
+	blackholestate.DefaultRevision = blackholestateDescRevision.Default.(int64)
+	// blackholestate.RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
+	blackholestate.RevisionValidator = blackholestateDescRevision.Validators[0].(func(int64) error)
 	blocklistFields := schema.Blocklist{}.Fields()
 	_ = blocklistFields
 	// blocklistDescIndexerID is the schema descriptor for indexer_id field.
