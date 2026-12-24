@@ -1,6 +1,6 @@
 {
   "corpus_id": "radarr-parsertests",
-  "corpus_sha256": "742bf85f328e63a73978acbafe0878c2e7d4ce8acfaa3505a5ad414f52f30cd9",
+  "corpus_sha256": "1c97572a3fd661814c1ce27ad6941d934e22250b19a8bb3a6144fa094fb56c56",
   "provenance_sha256": "ca48afa2829b864b26d1bba190866a93047fc944354a507e96dcf2ef7cf60179",
   "counts": {
     "structure": {
@@ -19,6 +19,10 @@
       "minimum": 4,
       "total": 4
     },
+    "attributes.language_contains": {
+      "minimum": 40,
+      "total": 40
+    },
     "attributes.modifier": {
       "minimum": 55,
       "total": 55
@@ -36,8 +40,8 @@
       "total": 245
     },
     "combined": {
-      "minimum": 580,
-      "total": 580
+      "minimum": 620,
+      "total": 620
     }
   },
   "known_failures": {}

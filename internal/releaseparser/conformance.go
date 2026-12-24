@@ -156,15 +156,15 @@ func (report *Report) compare(fixture Case, section, axis string, expected, actu
 	if parseErr != nil {
 		return ParseError
 	}
-	if raw, present := actual[axis]; present {
-		got, err := axisValue(report.Kind, section, axis, raw)
+	if raw, present := actual[observedAxis(axis)]; present {
+		got, err := axisValue(report.Kind, section, observedAxis(axis), raw)
 		finding.Got = string(raw)
 		difference, hasDifference := fixture.ExpectedDifferences[key]
 		switch {
 		case err != nil:
 			finding.Result = InvalidObservation
 			finding.Detail = err.Error()
-		case bytes.Equal(want, maskRevision(axis, want, got)):
+		case agrees(axis, want, got):
 			if !hasDifference {
 				return Match
 			}
@@ -173,7 +173,7 @@ func (report *Report) compare(fixture Case, section, axis string, expected, actu
 		default:
 			finding.Result = Mismatch
 			if hasDifference {
-				allowed, _ := axisValue(report.Kind, section, axis, difference.Actual)
+				allowed, _ := axisValue(report.Kind, section, observedAxis(axis), difference.Actual)
 				if bytes.Equal(allowed, maskRevision(axis, allowed, got)) {
 					finding.Result = ExpectedMismatch
 					finding.Detail = fmt.Sprintf("%s (%s)", difference.Reason, difference.Issue)
@@ -185,6 +185,26 @@ func (report *Report) compare(fixture Case, section, axis string, expected, actu
 	}
 	report.Findings = append(report.Findings, finding)
 	return finding.Result
+}
+
+// agrees reports whether an observation satisfies an assertion. Both values are
+// canonical axisValue output. A partial revision compares only the fields it
+// names, and language_contains requires every listed language among the
+// observed languages. Every other axis compares exactly.
+func agrees(axis string, want, got []byte) bool {
+	if axis != containsAxis {
+		return bytes.Equal(want, maskRevision(axis, want, got))
+	}
+	var expected, observed []string
+	if json.Unmarshal(want, &expected) != nil || json.Unmarshal(got, &observed) != nil || len(expected) == 0 {
+		return false
+	}
+	for _, language := range expected {
+		if !slices.Contains(observed, language) {
+			return false
+		}
+	}
+	return true
 }
 
 // maskRevision keeps only the revision fields that want asserts, so a partial

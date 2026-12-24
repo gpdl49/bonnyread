@@ -140,6 +140,11 @@ SKIP_ROW_ARGS = {"Ignore", "IgnoreReason", "Explicit", "ExpectedResult"}
 # field (real, version, is_repack) is compared alone; unasserted fields are never filled
 # in. Both pinned apps are projected; the set stays so a new app opts in explicitly.
 REVISION_APPS = {"radarr", "sonarr"}
+# Apps whose contains-only language assertions are projected. A language axis asserted only
+# through Contain(...) becomes the `language_contains` axis: the listed languages must all be
+# among the parsed languages, and any other parsed language is allowed. Any count, exact,
+# First/Single or other list constraint keeps the exact `language` rules instead.
+CONTAINS_APPS = {"radarr", "sonarr"}
 
 
 class Unsupported(Exception):
@@ -465,8 +470,12 @@ def project(app, kind, facts, ref):
     for key in sorted(poisoned):
         unprojected[f"axis-poisoned:{key[1]}"] += len(groups.pop(key, []))
     for (section, axis), items in sorted(groups.items()):
+        if (axis == "language" and app in CONTAINS_APPS and items
+                and all(shape == "languages" and op == "Contain" for shape, op, _ in items)):
+            axis, items = "language_contains", [("members", "Be", list(dict.fromkeys(v for *_, v in items)))]
         try:
-            out[section][axis] = validate(kind, axis, fold(axis, items))
+            out[section][axis] = validate(kind, axis, items[0][2] if axis == "language_contains"
+                                          else fold(axis, items))
         except Unsupported as e:
             unprojected[f"{e}:{axis}"] += len(items)
     return out["structure"], out["attributes"], unprojected, normalized
@@ -603,8 +612,8 @@ def list_candidate(seen):
         candidate = [first]
     elif members and count == len(members):
         candidate = members
-    elif members:
-        raise Unsupported("contains-only")
+    elif members:  # Contain alone becomes language_contains in project(); First() leaves order unknown
+        raise Unsupported("contains-only" if first is None and sod is None else "partial-list-assertion")
     elif sod not in (None, 0):
         candidate = [sod]
     elif sod == 0:
@@ -652,6 +661,10 @@ def validate(kind, axis, v):
             and v.get("real", 0) >= 0 and v.get("version", 1) >= 1 \
             and not (v.get("is_repack") is True and v.get("version", 2) < 2)
         v = dict(sorted(v.items())) if ok else v
+    elif axis == "language_contains":  # a non-empty set; null or [] would assert nothing
+        ok = isinstance(v, list) and v and all(isinstance(i, str) and i.strip() for i in v) \
+            and len(set(v)) == len(v)
+        v = sorted(v) if ok else v
     elif axis in ("language", "hardcoded_subs", "editions"):
         ok = isinstance(v, list) and all(isinstance(i, str) and i.strip() for i in v) and len(set(v)) == len(v)
         v = sorted(v) if ok and axis != "editions" else v

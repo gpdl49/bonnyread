@@ -80,9 +80,12 @@ var (
 	compactResolution = compile(`(?<!\d)(?<resolution>2160|1080|720|480)p(?!\w)`)
 	codecRule         = compile(`\b(?:[hx][-_. ]?26[45]|AVC|HEVC|AV1|X-?viD|DivX|MPEG[-_. ]?2|VC[-_. ]?1|VP9)\b`)
 	hdrRule           = compile(`\b(?:Dolby[-_. ]?Vision\b|DoVi\b|DV\b|HDR10\+|HDR10Plus\b|HDR10\b|HDR\b|HLG\b)`)
-	languageName      = compile(`\b(?:english|eng|ing|french|truefrench|fr|vf[2qfi]?|fre|fra|german|swissgerman|videomann|ger|spanish|español|castellano|esp|spa(?!\(latino\))|italian|ita|japanese|jpn|jap|russian|rus|ru|chinese|mandarin|cantonese|korean|danish|dutch|icelandic|swedish|norwegian|finnish|portuguese|por|polish|hungarian|hun|ukrainian|ukr|thai|turkish|tur|greek|hebrew|hebdub|romanian|slovak|catalan|latvian|bulgarian|bgaudio|arabic|hindi|tamil|telugu|vietnamese)\b(?![-_. ]+subs?\b)`)
-	languageTag       = compile(`(?-i:(?<!(?i:sub)[-_. ])\b(?:LT|CZ|PL|BG|SK|DE)\b(?![-_. ]+(?i:subs?)\b))`)
-	germanMulti       = compile(`\bML\b`)
+	// The names and tags after "vietnamese" follow the pinned Radarr
+	// LanguageParser (its substring names and LanguageRegex tags for Telugu,
+	// Latvian, Urdu, Romansh, Mongolian and Georgian), word-bounded here.
+	languageName = compile(`\b(?:english|eng|ing|french|truefrench|fr|vf[2qfi]?|fre|fra|german|swissgerman|videomann|ger|spanish|español|castellano|esp|spa(?!\(latino\))|italian|ita|japanese|jpn|jap|russian|rus|ru|chinese|mandarin|cantonese|korean|danish|dutch|icelandic|swedish|norwegian|finnish|portuguese|por|polish|hungarian|hun|ukrainian|ukr|thai|turkish|tur|greek|hebrew|hebdub|romanian|slovak|catalan|latvian|bulgarian|bgaudio|arabic|hindi|tamil|telugu|vietnamese|persian|bengali|malayalam|kannada|albanian|afrikaans|marathi|tagalog|tel|lat|lav|lv|urdu|romansh|rumantsch|romansch|mongolian|khalkha|georgian|geo|ka|kat)\b(?![-_. ]+subs?\b)`)
+	languageTag  = compile(`(?-i:(?<!(?i:sub)[-_. ])\b(?:LT|CZ|PL|BG|SK|DE)\b(?![-_. ]+(?i:subs?)\b))`)
+	germanMulti  = compile(`\bML\b`)
 )
 
 // Revision rules follow Radarr's QualityParser.ParseQualityModifiers at the

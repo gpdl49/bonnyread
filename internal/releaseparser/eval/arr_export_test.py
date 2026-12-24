@@ -128,8 +128,7 @@ class ExtractorTest(unittest.TestCase):
         self.assertNotIn("episodes", first_only["structure"])  # First() without Count == 1 is not exact
         self.assertEqual(report["unprojected"]["partial-list-assertion:episodes"], 1)
 
-    def test_contains_only_language_is_skipped_but_counted_exact_set_is_emitted(self):
-        cases, report, _ = self.run_app("sonarr", {"L.cs": fixture("""
+    CONTAINS_FIXTURE = fixture("""
         [TestCase("Orchard.S01E01.FRENCH")]
         public void contains_only(string postTitle)
         {
@@ -144,10 +143,82 @@ class ExtractorTest(unittest.TestCase):
             result.Languages.Count.Should().Be(1);
             result.Languages.Should().Contain(Language.German);
         }
+
+        [TestCase("Orchard.S01E03.FRENCH.ENGLISH")]
+        public void two_members(string postTitle)
+        {
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.Languages.Should().Contain(Language.French);
+            result.Languages.Should().Contain(Language.English);
+            result.Languages.Should().Contain(Language.French);
+        }
+
+        [TestCase("Orchard.S01E04.UNTAGGED")]
+        public void unknown_member(string postTitle)
+        {
+            var result = LanguageParser.ParseLanguages(postTitle);
+            result.Should().Contain(Language.Unknown);
+        }
+
+        [TestCase("Orchard.S01E05.FRENCH.ITALIAN")]
+        public void first_and_member(string postTitle)
+        {
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.Languages.First().Should().Be(Language.French);
+            result.Languages.Should().Contain(Language.Italian);
+            result.FullSeason.Should().BeFalse();
+        }
+
+        [TestCase("Orchard.S01E06.KLINGON")]
+        public void member_without_iso_code(string postTitle)
+        {
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.Languages.Should().Contain(Language.French);
+            result.Languages.Should().Contain(Language.Klingon);
+            result.FullSeason.Should().BeFalse();
+        }
+        """)
+
+    def test_contains_only_language_projects_language_contains(self):
+        cases, report, _ = self.run_app("sonarr", {"L.cs": self.CONTAINS_FIXTURE})
+        got = {c["title"]: c.get("attributes") for c in cases.values()}
+        self.assertEqual(got, {
+            "Orchard.S01E01.FRENCH": {"language_contains": ["fr"]},
+            "Orchard.S01E02.GERMAN": {"language": ["de"]},  # a count makes the set exact
+            "Orchard.S01E03.FRENCH.ENGLISH": {"language_contains": ["en", "fr"]},
+            "Orchard.S01E04.UNTAGGED": {"language_contains": ["Unknown"]},
+            "Orchard.S01E05.FRENCH.ITALIAN": None,  # First() alongside Contain stays on the exact rules
+            "Orchard.S01E06.KLINGON": None,  # one unrepresentable member poisons the axis
+        })
+        self.assertNotIn("contains-only:language", report["unprojected"])
+        self.assertEqual(report["unprojected"]["partial-list-assertion:language"], 2)
+        self.assertEqual(report["unprojected"]["language-without-iso639-1:Klingon"], 1)
+        self.assertEqual(report["unprojected"]["axis-poisoned:language"], 1)
+        self.assertEqual(report["axes"]["language_contains"], 3)
+        self.assertEqual(report["skipped"], {})
+
+    def test_radarr_contains_only_language_projects_language_contains(self):
+        cases, report, _ = self.run_app("radarr", {"L.cs": fixture("""
+        [TestCase("Willow.Bend.2003.FRENCH.ENGLISH")]
+        public void two_members(string postTitle)
+        {
+            var result = Parser.Parser.ParseMovieTitle(postTitle);
+            result.Languages.Should().Contain(Language.French);
+            result.Languages.Should().Contain(Language.English);
+        }
         """)})
-        self.assertEqual([c["attributes"] for c in cases.values()], [{"language": ["de"]}])
-        self.assertEqual(report["skipped"]["no-projectable-assertion"], 1)
-        self.assertEqual(report["unprojected"]["contains-only:language"], 1)
+        (case,) = cases.values()
+        self.assertEqual(case["attributes"], {"language_contains": ["en", "fr"]})
+        self.assertEqual(case["hints"], {"search_kind": "movie"})
+        self.assertEqual(report["axes"]["language_contains"], 1)
+
+    def test_contains_apps_gate_projection(self):
+        ax.CONTAINS_APPS.discard("sonarr")
+        self.addCleanup(ax.CONTAINS_APPS.add, "sonarr")
+        cases, report, _ = self.run_app("sonarr", {"L.cs": self.CONTAINS_FIXTURE})
+        self.assertEqual([c["attributes"] for c in cases.values() if "attributes" in c], [{"language": ["de"]}])
+        self.assertEqual(report["unprojected"]["contains-only:language"], 1 + 3 + 1)
+        self.assertEqual(report["skipped"], {"no-projectable-assertion": 3})
 
     def test_unsupported_statement_invalidates_whole_row(self):
         cases, report, _ = self.run_app("sonarr", {"U.cs": fixture("""

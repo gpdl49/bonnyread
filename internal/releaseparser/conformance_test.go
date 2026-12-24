@@ -179,3 +179,66 @@ func TestEvaluateComparesPartialRevision(t *testing.T) {
 		})
 	}
 }
+
+func TestEvaluateComparesLanguageContains(t *testing.T) {
+	for _, tc := range []struct {
+		name, want string
+		got        json.RawMessage
+		result     Result
+	}{
+		{"listed language among others", `["fr"]`, json.RawMessage(`["en","fr"]`), Match},
+		{"every listed language present", `["en","fr"]`, json.RawMessage(`["fr","de","en"]`), Match},
+		{"listed Unknown sentinel", `["Unknown"]`, json.RawMessage(`["Unknown"]`), Match},
+		{"one listed language missing", `["en","fr"]`, json.RawMessage(`["fr"]`), Mismatch},
+		{"only Unknown observed", `["fr"]`, json.RawMessage(`["Unknown"]`), Mismatch},
+		{"null observation", `["fr"]`, json.RawMessage(`null`), Mismatch},
+		{"empty observation", `["fr"]`, json.RawMessage(`[]`), Mismatch},
+		{"invalid observation", `["fr"]`, json.RawMessage(`["French"]`), InvalidObservation},
+		{"language not observed", `["fr"]`, nil, Unsupported},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			corpus := Corpus{Kind: "movie", Cases: []Case{{
+				ID: "contains", Facts: Facts{Attributes: Axes{"language_contains": json.RawMessage(tc.want)}},
+			}}}
+			report := Evaluate(corpus, func(string, Hints) (Facts, error) {
+				attributes := Axes{"language_contains": json.RawMessage(`["fr"]`)} // never read: scored against language
+				if tc.got != nil {
+					attributes["language"] = tc.got
+				}
+				return Facts{Attributes: attributes}, nil
+			})
+			got := Match
+			if len(report.Findings) > 0 {
+				got = report.Findings[0].Result
+			}
+			if got != tc.result || report.Attributes["language_contains"].Total != 1 {
+				t.Fatalf("got %q, want %q: %+v", got, tc.result, report)
+			}
+		})
+	}
+}
+
+func TestLanguageContainsExpectedDifference(t *testing.T) {
+	corpus := Corpus{Kind: "movie", Cases: []Case{{
+		ID:    "contains",
+		Facts: Facts{Attributes: Axes{"language_contains": json.RawMessage(`["fr"]`)}},
+		ExpectedDifferences: map[string]ExpectedDifference{"attributes.language_contains": {
+			Actual: json.RawMessage(`["de"]`), Reason: "pending", Issue: "https://github.com/Radarr/Radarr/issues/1",
+		}},
+	}}}
+	for _, tc := range []struct {
+		got    string
+		result Result
+	}{
+		{`["de"]`, ExpectedMismatch},
+		{`["en"]`, Mismatch},
+		{`["de","fr"]`, UnexpectedMatch},
+	} {
+		report := Evaluate(corpus, func(string, Hints) (Facts, error) {
+			return Facts{Attributes: Axes{"language": json.RawMessage(tc.got)}}, nil
+		})
+		if len(report.Findings) != 1 || report.Findings[0].Result != tc.result {
+			t.Fatalf("observed %s: got %+v, want %q", tc.got, report.Findings, tc.result)
+		}
+	}
+}

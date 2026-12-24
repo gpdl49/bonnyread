@@ -106,7 +106,20 @@ var tvStructure = map[string]any{
 var attributes = map[string]any{
 	"source": "", "resolution": 0, "modifier": "", "codec": "", "hdr": []string{},
 	"language": []string{}, "group": "", "revision": revision{}, "hash": "",
-	"hardcoded_subs": []string{}, "obfuscated": false,
+	"hardcoded_subs": []string{}, "obfuscated": false, containsAxis: []string{},
+}
+
+// containsAxis asserts that each listed language is among the parsed
+// languages; other parsed languages are allowed. It is scored against the
+// observed language axis (observedAxis), never observed directly.
+const containsAxis = "language_contains"
+
+// observedAxis names the parser observation an asserted axis is scored against.
+func observedAxis(axis string) string {
+	if axis == containsAxis {
+		return "language"
+	}
+	return axis
 }
 
 func LoadProvenance(reader io.Reader) (Provenance, error) {
@@ -219,8 +232,8 @@ func validateCase(kind string, fixture Case, sources map[string]Source) error {
 			return fmt.Errorf("expected difference %q requires an asserted axis, reason and upstream issue URL", key)
 		}
 		canonical, _ := axisValue(kind, section, axis, expected)
-		actual, err := axisValue(kind, section, axis, difference.Actual)
-		if err != nil || bytes.Equal(actual, canonical) {
+		actual, err := axisValue(kind, section, observedAxis(axis), difference.Actual)
+		if err != nil || agrees(axis, canonical, actual) {
 			return fmt.Errorf("expected difference %q requires a distinct valid actual value", key)
 		}
 	}
@@ -241,6 +254,9 @@ func axisValue(kind, section, axis string, raw json.RawMessage) ([]byte, error) 
 		return nil, fmt.Errorf("unknown axis")
 	}
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		if axis == containsAxis {
+			return nil, fmt.Errorf("%s requires at least one language: use language to assert absence", axis)
+		}
 		return []byte("null"), nil
 	}
 	switch sample.(type) {
@@ -282,13 +298,16 @@ func axisValue(kind, section, axis string, raw json.RawMessage) ([]byte, error) 
 				if !slices.Contains([]string{"hdr10", "hdr10plus", "dolby_vision", "hlg"}, value) {
 					return nil, fmt.Errorf("invalid HDR token %q", value)
 				}
-			case "language", "hardcoded_subs":
+			case "language", "hardcoded_subs", containsAxis:
 				if value != "Unknown" && (len(value) != 2 || !strings.Contains(languageCodes, " "+value+" ")) {
 					return nil, fmt.Errorf("invalid language code %q", value)
 				}
 			}
 		}
-		if axis == "hdr" || axis == "language" || axis == "hardcoded_subs" {
+		if axis == containsAxis && len(values) == 0 {
+			return nil, fmt.Errorf("%s requires at least one language", axis)
+		}
+		if axis == "hdr" || axis == "language" || axis == "hardcoded_subs" || axis == containsAxis {
 			return set(values)
 		}
 		return json.Marshal(values)
