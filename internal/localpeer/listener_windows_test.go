@@ -297,49 +297,43 @@ func TestWindowsPipeRestrictedClientAccess(t *testing.T) {
 	ungranted, _ := testPipe(t)
 	granted, identify := testPipe(t, grant.String())
 
-	open := func(listener *pipeListener, access uint32) (windows.Handle, error) {
-		return windows.CreateFile(listener.name, access, 0, nil, windows.OPEN_EXISTING,
+	open := func(listener *pipeListener) (windows.Handle, error) {
+		return windows.CreateFile(listener.name, pipeClientAccess, 0, nil, windows.OPEN_EXISTING,
 			windows.FILE_FLAG_OVERLAPPED|windows.SECURITY_SQOS_PRESENT|windows.SECURITY_IMPERSONATION, 0)
 	}
-	for _, tc := range []struct {
-		name     string
-		listener *pipeListener
-		access   uint32
-	}{
-		{"ungranted", ungranted, pipeClientAccess},
-		{"granted_cannot_append", granted, pipeClientAccess | windows.FILE_APPEND_DATA},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var handle windows.Handle
-			err := testWithThreadToken(t, token, func() error {
-				var err error
-				handle, err = open(tc.listener, tc.access)
-				return err
-			})
-			if err == nil {
-				windows.CloseHandle(handle)
-			}
-			if !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
-				t.Fatalf("open pipe: got %v, want access denied", err)
-			}
-		})
-	}
 	err := testWithThreadToken(t, token, func() error {
-		handle, err := windows.CreateNamedPipe(granted.name, windows.PIPE_ACCESS_DUPLEX|windows.FILE_FLAG_OVERLAPPED,
-			windows.PIPE_REJECT_REMOTE_CLIENTS, windows.PIPE_UNLIMITED_INSTANCES, 4096, 4096, 0, nil)
+		handle, err := open(ungranted)
 		if err == nil {
 			windows.CloseHandle(handle)
 		}
 		return err
 	})
 	if !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		t.Fatalf("open pipe without a matching restricting SID: got %v, want access denied", err)
+	}
+
+	// FILE_APPEND_DATA shares its bit with FILE_CREATE_PIPE_INSTANCE. Check
+	// instance creation by opening the server end with the same parameters
+	// under both tokens.
+	createInstance := func() error {
+		handle, err := windows.CreateNamedPipe(granted.name, windows.PIPE_ACCESS_DUPLEX|windows.FILE_FLAG_OVERLAPPED,
+			windows.PIPE_REJECT_REMOTE_CLIENTS, windows.PIPE_UNLIMITED_INSTANCES, 4096, 4096, 0, nil)
+		if err == nil {
+			return windows.CloseHandle(handle)
+		}
+		return err
+	}
+	if err := createInstance(); err != nil {
+		t.Fatalf("create server instance as service: %v", err)
+	}
+	if err := testWithThreadToken(t, token, createInstance); !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
 		t.Fatalf("create server instance as granted client: got %v, want access denied", err)
 	}
 
 	var handle windows.Handle
 	err = testWithThreadToken(t, token, func() error {
 		var err error
-		handle, err = open(granted, pipeClientAccess)
+		handle, err = open(granted)
 		return err
 	})
 	if err != nil {
