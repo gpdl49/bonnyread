@@ -38,7 +38,8 @@ mounting a different claim, changing probe paths, adding inline credentials,
 or changing one of the two image references. It uses local files and the
 Python standard library. Kubernetes schema and admission, registry access,
 volume provisioning, and network policy enforcement require separate
-verification.
+verification. Run the offline regression suite with
+`python3 scripts/test_preflight_kubernetes_rehearsal.py`.
 
 ## Operator run
 
@@ -118,7 +119,19 @@ kubectl --context "$context" -n "$ns" port-forward --address 127.0.0.1 deploymen
    the replacement has a different UID, and the PVC UID and bound PV are
    unchanged. Wait for rollout and restart the port-forward. Recheck both
    probes, sign in again, and verify the same monitored movie. This tests
-   SQLite reopen on remount. The media mounts are fresh on the new Pod.
+   SQLite reopen on remount.
+
+A replacement Pod gets fresh `emptyDir` media mounts. First startup writes
+`.bonnyread-root` markers for `/library` and `/tv` and registers their
+identities in SQLite. After replacement the persisted catalog still has those
+identities, and startup leaves the fresh directories unmarked. Expect the
+movie root to report `platform.root_unavailable` with reason `missing_marker`
+in Owner-authenticated `GET /api/v1/root-folders` and the `tv_root` check to
+report `missing_marker` in `GET /api/v1/health`. Verify those results after
+the health check runs. Both probes should still return `204` and Lantern
+Harbor should remain monitored. Media writes require verified roots. Keep
+this rehearsal to catalog and UI checks after replacement. A media rehearsal
+needs dedicated volumes that retain the root markers and files.
 
 ## Rollback and teardown
 
@@ -130,6 +143,7 @@ and preflight the candidate with the same namespace and class, apply it,
 record the live digest and rerun the smoke. Recheck and reapply the saved
 render to restore the prior digest. Verify the replacement Pod, actual
 images, probe results, Owner sign-in, monitored movie, and retained claim.
+The same `emptyDir` marker loss applies after image changes and rollback.
 In a GitOps-managed qualification, revert the isolated release's Git change
 and confirm reconciliation.
 
