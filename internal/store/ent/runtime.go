@@ -82,6 +82,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
@@ -1991,6 +1992,36 @@ func init() {
 	tvpackgrabtargetDescEpisode := tvpackgrabtargetFields[2].Descriptor()
 	// tvpackgrabtarget.EpisodeValidator is a validator for the "episode" field. It is called by the builders before save.
 	tvpackgrabtarget.EpisodeValidator = tvpackgrabtargetDescEpisode.Validators[0].(func(int) error)
+	tvpackplacementFields := schema.TVPackPlacement{}.Fields()
+	_ = tvpackplacementFields
+	// tvpackplacementDescGrabID is the schema descriptor for grab_id field.
+	tvpackplacementDescGrabID := tvpackplacementFields[1].Descriptor()
+	// tvpackplacement.GrabIDValidator is a validator for the "grab_id" field. It is called by the builders before save.
+	tvpackplacement.GrabIDValidator = tvpackplacementDescGrabID.Validators[0].(func(string) error)
+	// tvpackplacementDescOrdinal is the schema descriptor for ordinal field.
+	tvpackplacementDescOrdinal := tvpackplacementFields[2].Descriptor()
+	// tvpackplacement.OrdinalValidator is a validator for the "ordinal" field. It is called by the builders before save.
+	tvpackplacement.OrdinalValidator = tvpackplacementDescOrdinal.Validators[0].(func(int) error)
+	// tvpackplacementDescSourcePath is the schema descriptor for source_path field.
+	tvpackplacementDescSourcePath := tvpackplacementFields[4].Descriptor()
+	// tvpackplacement.SourcePathValidator is a validator for the "source_path" field. It is called by the builders before save.
+	tvpackplacement.SourcePathValidator = tvpackplacementDescSourcePath.Validators[0].(func(string) error)
+	// tvpackplacementDescLibraryPath is the schema descriptor for library_path field.
+	tvpackplacementDescLibraryPath := tvpackplacementFields[5].Descriptor()
+	// tvpackplacement.LibraryPathValidator is a validator for the "library_path" field. It is called by the builders before save.
+	tvpackplacement.LibraryPathValidator = tvpackplacementDescLibraryPath.Validators[0].(func(string) error)
+	// tvpackplacementDescSha256 is the schema descriptor for sha256 field.
+	tvpackplacementDescSha256 := tvpackplacementFields[6].Descriptor()
+	// tvpackplacement.Sha256Validator is a validator for the "sha256" field. It is called by the builders before save.
+	tvpackplacement.Sha256Validator = tvpackplacementDescSha256.Validators[0].(func(string) error)
+	// tvpackplacementDescSizeBytes is the schema descriptor for size_bytes field.
+	tvpackplacementDescSizeBytes := tvpackplacementFields[7].Descriptor()
+	// tvpackplacement.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
+	tvpackplacement.SizeBytesValidator = tvpackplacementDescSizeBytes.Validators[0].(func(int64) error)
+	// tvpackplacementDescCleaned is the schema descriptor for cleaned field.
+	tvpackplacementDescCleaned := tvpackplacementFields[10].Descriptor()
+	// tvpackplacement.DefaultCleaned holds the default value on creation for the cleaned field.
+	tvpackplacement.DefaultCleaned = tvpackplacementDescCleaned.Default.(bool)
 	tvsearchFields := schema.TVSearch{}.Fields()
 	_ = tvsearchFields
 	// tvsearchDescCreatedAt is the schema descriptor for created_at field.

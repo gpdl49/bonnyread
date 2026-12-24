@@ -1,0 +1,233 @@
+package app
+
+import (
+	"context"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/naming"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/tvimportplan"
+)
+
+type tvPackImportSnapshot struct {
+	root    *ent.RootFolder
+	auth    tvimportplan.Authorization
+	current tvimportplan.Snapshot
+	gains   map[int64]*ent.ItemSlot // catalog Item ID to claimed ItemSlot
+}
+
+func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *ent.TVPackGrab) (*tvPackImportSnapshot, error) {
+	offer := row.OfferSnapshot
+	if !matchesPackReservation(row) {
+		return nil, errTVPackStale
+	}
+	catalog := tx.Catalog
+	groups, err := rootLibraryGroups(ctx, catalog, []string{row.RootFolderID})
+	if err != nil {
+		return nil, err
+	}
+	ctx, err = currentTVPackPrincipal(ctx, catalog, row.RequesterID, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.ValidateTVMonitoringBindings(ctx, store.TVMonitoringInput{
+		RootFolderID: offer.RootID, SlotDefinitionID: offer.SlotDefinitionID, QualityProfileID: offer.QualityProfileID, Path: offer.Path,
+	}); err != nil {
+		return nil, err
+	}
+	// Use season evaluation's current catalog eligibility and canonical
+	// numbering. The journal holds the authorized gains across partial imports.
+	evaluation, err := readTVSeasonEvaluation(ctx, catalog, row.TitleSlotID, row.SeasonID, work.app.clock(), row.ID)
+	if err != nil {
+		return nil, err
+	}
+	current := evaluation.offer
+	current.FullSeason, current.Targets = offer.FullSeason, offer.Targets
+	if !sameTVPackOffer(*offer, current) || offer.FullSeason && len(evaluation.byNumber) != len(row.Edges.Targets) {
+		return nil, errTVPackStale
+	}
+	if err := validateTVPackImportDecision(ctx, catalog, row, evaluation); err != nil {
+		return nil, err
+	}
+	slot, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(row.TitleSlotID)).WithRootFolder().WithTitle().WithSlotDefinition().Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	root := slot.Edges.RootFolder
+	if root.Marker == uuid.Nil || slot.NamingSchemeID != nil || root.DefaultNamingSchemeID != nil ||
+		placement.OverlappingRoots(root.Path, work.app.stateDir) || placement.OverlappingRoots(root.Path, work.app.downloadDir) {
+		return nil, errTVImportRoot
+	}
+	series, err := catalog.Entity.Get(ctx, valueOf(slot.Edges.Title.EntityID))
+	if err != nil {
+		return nil, err
+	}
+	preference := slot.SeasonFolder
+	if preference == nil {
+		preference = slot.Edges.SlotDefinition.SeasonFolder
+	}
+	snapshot := &tvPackImportSnapshot{root: root, gains: make(map[int64]*ent.ItemSlot)}
+	snapshot.current = tvimportplan.Snapshot{
+		Series:   naming.Series{Type: naming.SeriesStandard, Title: series.Title, Year: valueOf(series.Year)},
+		SeasonID: row.SeasonID, Season: offer.SeasonNumber, TitleSlotID: slot.ID,
+		RootID: root.ID, SeriesPath: slot.Path, SeasonFolder: preference == nil || *preference,
+	}
+	aliases, err := catalog.AltTitle.Query().Where(alttitle.EntityIDEQ(series.ID),
+		alttitle.Or(alttitle.SeasonScopeIsNil(), alttitle.SeasonScopeEQ(offer.SeasonNumber))).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, alias := range aliases {
+		snapshot.current.Aliases = append(snapshot.current.Aliases, alias.Title)
+	}
+	if series.Year != nil {
+		for _, name := range append([]string{series.Title}, snapshot.current.Aliases...) {
+			snapshot.current.Aliases = append(snapshot.current.Aliases, name+" "+strconv.Itoa(*series.Year))
+		}
+	}
+	episodes, err := catalog.Item.Query().Where(item.ContainerIDEQ(row.SeasonID), item.KindEQ(item.KindEpisode)).WithEpisodeInfo().All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, episode := range episodes {
+		snapshot.current.Episodes = append(snapshot.current.Episodes, tvimportplan.Episode{
+			EpisodeRef: tvimportplan.EpisodeRef{ItemID: episode.ID, Number: episode.Edges.EpisodeInfo.EpisodeNumber}, Title: episode.Title,
+		})
+	}
+	snapshot.auth = tvimportplan.Authorization{
+		ReleaseTitle: row.ReleaseTitle, TitleSlotID: slot.ID, SeasonID: row.SeasonID, Season: offer.SeasonNumber,
+	}
+	for _, target := range row.Edges.Targets {
+		i, found := evaluation.byNumber[target.Episode]
+		if !found || evaluation.slotByNumber[target.Episode] != target.ItemSlotID {
+			return nil, errTVPackStale
+		}
+		episode := evaluation.target.Season.Episodes[i]
+		if !episode.Monitored || !episode.Aired {
+			return nil, errTVPackStale
+		}
+		targetSlot, err := catalog.ItemSlot.Get(ctx, target.ItemSlotID)
+		if err != nil {
+			return nil, err
+		}
+		snapshot.auth.Covered = append(snapshot.auth.Covered, tvimportplan.EpisodeRef{ItemID: targetSlot.ItemID, Number: target.Episode})
+		if target.Gain {
+			snapshot.auth.Gain = append(snapshot.auth.Gain, targetSlot.ItemID)
+			snapshot.gains[targetSlot.ItemID] = targetSlot
+		}
+	}
+	return snapshot, nil
+}
+
+// Re-evaluate with the current profile and blocklist. A file recorded by
+// this pack is ignored only as an incumbent of its own authorized slots.
+func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row *ent.TVPackGrab, current *tvSeasonEvaluation) error {
+	source, err := readIndexer(ctx, catalog, row.IndexerID)
+	if err != nil {
+		return err
+	}
+	link, err := safeTVNZBURL(source, row.NzbURL)
+	if err != nil || link != row.NzbURL || source.Driver != indexer.DriverNewznab ||
+		!source.EnableInteractiveSearch || managedResultIndexer(row.ReleaseID) != source.ID {
+		return errTVPackStale
+	}
+	journal, err := readPackJournal(ctx, catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	for _, op := range journal {
+		if op.FileID == nil {
+			continue
+		}
+		file, err := catalog.CatalogFile.Get(ctx, *op.FileID)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if file.RootFolderID != row.RootFolderID || valueOf(file.TitleSlotID) != row.TitleSlotID ||
+			file.Path != op.LibraryPath || valueOf(file.Sha256) != op.Sha256 {
+			continue
+		}
+		fileID := strconv.FormatInt(file.ID, 10)
+		for _, target := range row.Edges.Targets {
+			if i, found := current.byNumber[target.Episode]; found && target.Gain && slices.Contains(op.ItemSlotIds, target.ItemSlotID) {
+				ep := &current.target.Season.Episodes[i]
+				ep.Incumbents = slices.DeleteFunc(ep.Incumbents, func(entry evaluate.Incumbent) bool {
+					return entry.Kind == evaluate.File && entry.ID == fileID
+				})
+			}
+		}
+	}
+	offer := row.OfferSnapshot
+	decision := current.evaluate(ctx, source, acquisition.Release{
+		Key: strings.TrimPrefix(row.ReleaseID, "managed:"+source.ID+":"), Title: row.ReleaseTitle,
+		Size: row.ReleaseSizeBytes, Protocol: model.ProtocolUsenet, Download: link, Priority: source.Priority,
+		PublishedAt: offer.PublishedAt, Attributes: map[string]string{"seeders": offer.Seeders, "peers": offer.Peers},
+	})
+	fresh := current.packOffer(decision)
+	if decision.ReleaseID != row.ReleaseID || fresh == nil || !sameTVPackOffer(*offer, *fresh) {
+		return errTVPackStale
+	}
+	return nil
+}
+
+func matchesPackReservation(row *ent.TVPackGrab) bool {
+	offer := row.OfferSnapshot
+	return offer != nil && offer.RootID == row.RootFolderID && offer.Path == row.PlacementPath &&
+		offer.TitleSlotID == row.TitleSlotID && offer.SeasonID == row.SeasonID && offer.FullSeason == row.FullSeason &&
+		slices.EqualFunc(offer.Targets, row.Edges.Targets, func(a model.TVPackTarget, b *ent.TVPackGrabTarget) bool {
+			return a.ItemSlotID == b.ItemSlotID && a.Episode == b.Episode && a.Gain == b.Gain
+		})
+}
+
+func (snapshot *tvPackImportSnapshot) missing(ctx context.Context, catalog *ent.Client, ids []int64) error {
+	for _, slot := range snapshot.gains {
+		if slices.Contains(ids, slot.ID) && slot.Coverage != itemslot.CoverageNone {
+			return store.ErrTVImportSlotCovered
+		}
+	}
+	// A link can exist while coverage is stale or the incumbent is missing
+	// on disk. Keep both the link and the original file record.
+	linked, err := catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(ids...)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if linked {
+		return store.ErrTVImportSlotCovered
+	}
+	return nil
+}
+
+func listPackPayload(ctx context.Context, roots mediaRoots, directory string) ([]tvimportplan.Entry, error) {
+	var entries []tvimportplan.Entry
+	err := roots.WalkDownload(directory, func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if name != "." {
+			entries = append(entries, tvimportplan.Entry{Path: filepath.ToSlash(name), Mode: entry.Type()})
+		}
+		return ctx.Err()
+	})
+	return entries, err
+}

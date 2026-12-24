@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
@@ -124,6 +126,9 @@ type mediaRoots interface {
 	DownloadFile(string) (string, error)
 	Inspect(context.Context, string) (placement.Fingerprint, error)
 	Commit(context.Context, placement.Effect) error
+	WalkDownload(string, fs.WalkDirFunc) error
+	OpenPackLibrary(string, uuid.UUID) (*os.Root, error)
+	CommitPack(context.Context, *os.Root, uuid.UUID, placement.Effect) error
 }
 
 func Open(ctx context.Context, config Config) (*App, error) {
@@ -220,6 +225,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	river.AddWorker(workers, &worker{app: app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: app})
 	river.AddWorker(workers, &tvPackWorker{app: app})
+	river.AddWorker(workers, &tvPackImportWorker{app: app})
 	app.setupNotifications(config)
 	app.notifications.RegisterWorkers(workers)
 	if err := app.setupHealth(config, workers); err != nil {

@@ -2401,6 +2401,46 @@ var (
 			},
 		},
 	}
+	// TvPackPlacementsColumns holds the columns for the "tv_pack_placements" table.
+	TvPackPlacementsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "ordinal", Type: field.TypeInt},
+		{Name: "root_marker", Type: field.TypeUUID},
+		{Name: "source_path", Type: field.TypeString},
+		{Name: "library_path", Type: field.TypeString},
+		{Name: "sha256", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "item_slot_ids", Type: field.TypeJSON},
+		{Name: "file_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "cleaned", Type: field.TypeBool, Default: false},
+		{Name: "grab_id", Type: field.TypeString},
+	}
+	// TvPackPlacementsTable holds the schema information for the "tv_pack_placements" table.
+	TvPackPlacementsTable = &schema.Table{
+		Name:       "tv_pack_placements",
+		Columns:    TvPackPlacementsColumns,
+		PrimaryKey: []*schema.Column{TvPackPlacementsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "tv_pack_placements_tv_pack_grabs_grab",
+				Columns:    []*schema.Column{TvPackPlacementsColumns[10]},
+				RefColumns: []*schema.Column{TvPackGrabsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "tvpackplacement_grab_id_ordinal",
+				Unique:  true,
+				Columns: []*schema.Column{TvPackPlacementsColumns[10], TvPackPlacementsColumns[1]},
+			},
+			{
+				Name:    "tvpackplacement_grab_id_library_path",
+				Unique:  true,
+				Columns: []*schema.Column{TvPackPlacementsColumns[10], TvPackPlacementsColumns[4]},
+			},
+		},
+	}
 	// TvSearchesColumns holds the columns for the "tv_searches" table.
 	TvSearchesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -2814,6 +2854,7 @@ var (
 		TvDownloadsTable,
 		TvPackGrabsTable,
 		TvPackGrabTargetsTable,
+		TvPackPlacementsTable,
 		TvSearchesTable,
 		TitlesTable,
 		TitleSlotsTable,
@@ -2941,6 +2982,7 @@ func init() {
 	TvPackGrabsTable.ForeignKeys[2].RefTable = RootFoldersTable
 	TvPackGrabTargetsTable.ForeignKeys[0].RefTable = TvPackGrabsTable
 	TvPackGrabTargetsTable.ForeignKeys[1].RefTable = ItemSlotsTable
+	TvPackPlacementsTable.ForeignKeys[0].RefTable = TvPackGrabsTable
 	TvSearchesTable.ForeignKeys[0].RefTable = ItemSlotsTable
 	TitlesTable.ForeignKeys[0].RefTable = EntitiesTable
 	TitlesTable.ForeignKeys[1].RefTable = ItemsTable

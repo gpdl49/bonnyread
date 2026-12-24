@@ -231,6 +231,9 @@ type TVPackGrab func(*sql.Selector)
 // TVPackGrabTarget is the predicate function for tvpackgrabtarget builders.
 type TVPackGrabTarget func(*sql.Selector)
 
+// TVPackPlacement is the predicate function for tvpackplacement builders.
+type TVPackPlacement func(*sql.Selector)
+
 // TVSearch is the predicate function for tvsearch builders.
 type TVSearch func(*sql.Selector)
 

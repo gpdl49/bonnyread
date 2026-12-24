@@ -165,3 +165,17 @@ func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, itemSlo
 	}
 	return file, tx.Catalog.CatalogFileLink.CreateBulk(links...).Exec(ctx)
 }
+
+// RecordTVPackPlacement commits the file and all its episode links with the
+// placement progress. The caller holds the pack fence and has verified the
+// placement, its current authority and its filesystem postconditions.
+func (tx *Tx) RecordTVPackPlacement(ctx context.Context, rootID string, op *ent.TVPackPlacement) error {
+	file, err := tx.recordTVFile(ctx, TVImportJournal{
+		RootFolderID: rootID, SourcePath: op.SourcePath, LibraryPath: op.LibraryPath,
+		SHA256: op.Sha256, SizeBytes: op.SizeBytes,
+	}, op.ItemSlotIds...)
+	if err != nil {
+		return err
+	}
+	return op.Update().SetFileID(file.ID).Exec(ctx)
+}

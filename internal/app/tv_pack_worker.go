@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -226,12 +225,7 @@ func readTVPackReservation(ctx context.Context, catalog *ent.Client, id string) 
 }
 
 func (work tvPackAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.TVPackGrab, source *ent.Indexer) error {
-	offer := row.OfferSnapshot
-	if offer == nil || offer.RootID != row.RootFolderID || offer.Path != row.PlacementPath ||
-		offer.TitleSlotID != row.TitleSlotID || offer.SeasonID != row.SeasonID || offer.FullSeason != row.FullSeason ||
-		!slices.EqualFunc(offer.Targets, row.Edges.Targets, func(a model.TVPackTarget, b *ent.TVPackGrabTarget) bool {
-			return a.ItemSlotID == b.ItemSlotID && a.Episode == b.Episode && a.Gain == b.Gain
-		}) {
+	if !matchesPackReservation(row) {
 		return errTVPackStale
 	}
 	groups, err := rootLibraryGroups(ctx, tx.Catalog, []string{row.RootFolderID})
@@ -244,7 +238,7 @@ func (work tvPackAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.T
 	}
 	return work.app.revalidateTVPackOffer(ctx, tx, row.TitleSlotID, row.SeasonID, source, model.Release{
 		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: row.ReleaseSizeBytes, Protocol: model.ProtocolUsenet,
-		NZBURL: row.NzbURL, TVPack: offer,
+		NZBURL: row.NzbURL, TVPack: row.OfferSnapshot,
 	}, row.ID)
 }
 

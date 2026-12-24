@@ -7,6 +7,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -187,4 +188,38 @@ func (TVPackGrabTarget) Edges() []ent.Edge {
 
 func (TVPackGrabTarget) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("item_slot_id").Unique(), index.Fields("grab_id", "episode").Unique()}
+}
+
+// TVPackPlacement journals one additive file and all its episode links. The
+// journal survives logical restore independently of River and its fences.
+type TVPackPlacement struct{ ent.Schema }
+
+func (TVPackPlacement) Fields() []ent.Field {
+	return []ent.Field{
+		field.UUID("id", uuid.UUID{}).Immutable(),
+		field.String("grab_id").NotEmpty().Immutable(),
+		field.Int("ordinal").NonNegative().Immutable(),
+		field.UUID("root_marker", uuid.UUID{}).Immutable(),
+		field.String("source_path").NotEmpty().Immutable(),
+		field.String("library_path").NotEmpty().Immutable(),
+		field.String("sha256").NotEmpty().Immutable(),
+		field.Int64("size_bytes").Positive().Immutable(),
+		field.JSON("item_slot_ids", []int64{}).Immutable(),
+		field.Int64("file_id").Optional().Nillable(),
+		field.Bool("cleaned").Default(false),
+	}
+}
+
+func (TVPackPlacement) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("grab", TVPackGrab.Type).Field("grab_id").Unique().Required().Immutable().
+			Annotations(entsql.OnDelete(entsql.Restrict)),
+	}
+}
+
+func (TVPackPlacement) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("grab_id", "ordinal").Unique(),
+		index.Fields("grab_id", "library_path").Unique(),
+	}
 }

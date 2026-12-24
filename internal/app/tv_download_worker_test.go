@@ -40,13 +40,15 @@ type tvWorkerFixture struct {
 	indexerURL string
 	workCtx    context.Context // River's context for a running worker
 
-	mu        sync.Mutex
-	requests  []string // every request that reached either service
-	category  string   // the TV category directory in the live settings
-	loseReply bool     // accept the add, then drop the connection
-	state     string
-	nzbStatus int
-	onFetch   func()
+	mu             sync.Mutex
+	requests       []string // every request that reached either service
+	category       string   // the TV category directory in the live settings
+	loseReply      bool     // accept the add, then drop the connection
+	state          string
+	nzbStatus      int
+	onFetch        func()
+	historyMarker  string
+	historyStorage string
 }
 
 func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFixture {
@@ -111,6 +113,7 @@ func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	river.AddWorker(workers, &worker{app: f.app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: f.app})
 	river.AddWorker(workers, &tvPackWorker{app: f.app})
+	river.AddWorker(workers, &tvPackImportWorker{app: f.app})
 	f.app.addIndexerWorkers(workers)
 	f.app.notifications.RegisterWorkers(workers)
 	// Route jobs stay queued, so tests can inspect them without invoking a sink.
@@ -199,7 +202,14 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, `{"history":{"slots":[],"noofslots":0}}`)
 			return
 		}
-		fmt.Fprint(w, tvNZBFastHistory(f.marker(), f.storage()))
+		marker, storage := f.marker(), f.storage()
+		if f.historyMarker != "" {
+			marker = f.historyMarker
+		}
+		if f.historyStorage != "" {
+			storage = f.historyStorage
+		}
+		fmt.Fprint(w, tvNZBFastHistory(marker, storage))
 	default:
 		f.Errorf("unexpected NZBFast request %q", mode)
 		w.WriteHeader(http.StatusBadRequest)
