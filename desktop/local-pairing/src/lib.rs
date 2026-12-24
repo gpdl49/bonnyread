@@ -1,6 +1,8 @@
 //! Native first-run pairing for the Bonnyread Tauri client.
 #![cfg(any(target_os = "linux", target_os = "macos"))]
 
+#[cfg(test)]
+mod go_interop;
 mod transport;
 
 use std::path::PathBuf;

@@ -28,6 +28,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: false
       - name: Install Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal
       - name: Test pairing over isolated Unix sockets
@@ -35,3 +39,15 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: '1.100.1'
         run: cargo test --locked
+      - name: Qualify first run against the Go server
+        env:
+          RUSTUP_TOOLCHAIN: '1.100.1'
+        shell: bash
+        run: |
+          set -eu
+          fixture=$(mktemp -d)
+          trap 'rm -rf -- "$fixture"' EXIT
+          go build -mod=readonly -o "$fixture/pairing-server" ./desktop/local-pairing/testdata/pairing-server
+          TMPDIR=/tmp BONNYREAD_PAIRING_FIXTURE="$fixture/pairing-server" \
+            cargo test --locked --manifest-path desktop/local-pairing/Cargo.toml \
+            --lib go_interop::first_run_against_go_server -- --ignored --exact
