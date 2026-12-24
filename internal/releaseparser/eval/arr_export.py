@@ -145,6 +145,11 @@ REVISION_APPS = {"radarr", "sonarr"}
 # among the parsed languages, and any other parsed language is allowed. Any count, exact,
 # First/Single or other list constraint keeps the exact `language` rules instead.
 CONTAINS_APPS = {"radarr", "sonarr"}
+# Apps whose whole-result null checks on a context parse (ParseTitle, ParseMovieTitle) are
+# projected as the boolean structure axis `rejected`: Should().BeNull() asserts true and a
+# direct Should().NotBeNull() asserts false. A `result.Should().NotBeNull()` on a bound
+# local stays neutral, so earlier cases keep their axes. Folder mode is still skipped.
+REJECTION_APPS = {"radarr", "sonarr"}
 
 
 class Unsupported(Exception):
@@ -437,6 +442,11 @@ def project(app, kind, facts, ref):
     """
     unprojected, normalized, groups, poisoned = Counter(), Counter(), {}, set()
     for _, entry_kind, prop, acc, verb, val in facts:
+        if (prop == "" and entry_kind in CONTEXT_ENTRIES and app in REJECTION_APPS and not acc
+                and verb in ("BeNull", "NotBeNull") and val is None):
+            # The whole parse result is null (rejected) or not null (accepted).
+            groups.setdefault(("structure", "rejected"), []).append(("bool", "Be", verb == "BeNull"))
+            continue
         if verb in ("NotBeNull", "NotBeEmpty") and not acc:
             unprojected["implied-not-null-check"] += 1
             continue
@@ -466,6 +476,11 @@ def project(app, kind, facts, ref):
                 poisoned.update(("attributes", axis) for axis in ("source", "resolution", "modifier"))
             else:
                 poisoned.add(target[:2])
+    if any(v for *_, v in groups.get(("structure", "rejected"), [])) and \
+            any(f[2] != "" or f[1] not in CONTEXT_ENTRIES or f[4] != "BeNull" for f in facts):
+        # A null result has no properties: a rejection beside any other assertion on the
+        # input is contradictory, so nothing is projected for it rather than half of it.
+        return {}, {}, Counter({"conflicting-assertions:rejected": len(facts)}), Counter()
     out = {"structure": {}, "attributes": {}}
     for key in sorted(poisoned):
         unprojected[f"axis-poisoned:{key[1]}"] += len(groups.pop(key, []))
@@ -650,7 +665,7 @@ def validate(kind, axis, v):
         }.get(axis, lambda: True)()
     elif axis in ("year", "tmdb_id", "air_date_part", "resolution"):
         ok = type(v) is int and v >= 1 and (axis != "year" or kind != "movie" or 1800 <= v <= 2099)
-    elif axis in ("full_season", "multi_season", "partial_season", "possible_special", "special"):
+    elif axis in ("full_season", "multi_season", "partial_season", "possible_special", "special", "rejected"):
         ok = isinstance(v, bool)
     elif axis in ("seasons", "episodes", "absolute_numbers"):
         ok = isinstance(v, list) and all(type(i) is int and i >= 0 for i in v) and len(set(v)) == len(v)

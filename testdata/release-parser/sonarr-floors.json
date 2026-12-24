@@ -1,10 +1,10 @@
 {
   "corpus_id": "sonarr-parsertests",
-  "corpus_sha256": "5ce4fda8daad1628f217850e0ef39802f6cf5cd11bbe37b302d3116beaa7c493",
+  "corpus_sha256": "5927cb9f388291bdc9934b34b48fe1402295951cdb64bd15bbcdf52974697122",
   "counts": {
     "structure": {
-      "minimum": 524,
-      "total": 524
+      "minimum": 557,
+      "total": 557
     },
     "attributes.group": {
       "minimum": 204,
@@ -38,9 +38,13 @@
       "minimum": 260,
       "total": 260
     },
+    "implied.accepted": {
+      "minimum": 570,
+      "total": 570
+    },
     "combined": {
-      "minimum": 1187,
-      "total": 1187
+      "minimum": 1220,
+      "total": 1220
     }
   },
   "known_failures": {}

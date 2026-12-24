@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dlclark/regexp2"
@@ -29,6 +30,12 @@ type Release struct {
 	IMDbID          string
 	TMDbID          int
 	Attributes      Attributes
+	// Rejected reports that Radarr's ParseMovieTitle would return no result:
+	// the title fails its pre-parse validation (password yEnc posts, no
+	// letter or digit, hashed names) or none of its title rules match. The
+	// yearless fallbacks below still fill the other fields of a rejected
+	// release, so attribute observations stay available.
+	Rejected bool
 }
 
 type Attributes struct {
@@ -84,9 +91,12 @@ func Parse(title string) (Release, error) {
 	out := Release{Attributes: Attributes{Modifier: "none", Revision: Revision{Version: 1}}}
 	attrs := &out.Attributes
 	if m.find(rejectHashed, input) != nil {
-		attrs.Obfuscated = true
+		attrs.Obfuscated, out.Rejected = true, true
 		return out, m.err
 	}
+	lower := strings.ToLower(title)
+	out.Rejected = strings.Contains(lower, "password") && strings.Contains(lower, "yenc") ||
+		!strings.ContainsFunc(title, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) })
 
 	if leading := m.find(leadingGroup, input); leading != nil {
 		attrs.Group = capture(leading, "group")
@@ -97,7 +107,7 @@ func Parse(title string) (Release, error) {
 		attrs.Hash = strings.ToUpper(capture(hash, "hash"))
 	}
 	if m.find(rejectHashed, input) != nil {
-		attrs.Obfuscated = true
+		attrs.Obfuscated, out.Rejected = true, true
 		return out, m.err
 	}
 
@@ -107,7 +117,7 @@ func Parse(title string) (Release, error) {
 	if boundary := m.find(qualityBoundary, input); boundary != nil && boundary.Index > 0 {
 		name = input[:boundary.Index]
 	}
-	rawTitle, suffix := m.structure(input, name, &out)
+	rawTitle, suffix, matched := m.structure(input, name, &out)
 	// Radarr reads the revision from the whole name. A year anchors the movie
 	// title, so a title word such as Proper is not read as a PROPER tag then:
 	// the revision is read from the year onward (an anime "2018v2" needs the
@@ -131,6 +141,7 @@ func Parse(title string) (Release, error) {
 		}
 	}
 	out.Title, out.AlternateTitles = m.titles(rawTitle)
+	out.Rejected = out.Rejected || !matched || out.Title == ""
 	attrs.Episodic = m.find(episodeTag, input) != nil || m.find(dailyTag, name) != nil
 	attrs.Extra = attrs.Extra || m.find(extraTag, suffix) != nil
 	attrs.Obfuscated = m.find(rejectObfuscated, suffix) != nil
@@ -156,7 +167,10 @@ func Parse(title string) (Release, error) {
 	return out, nil
 }
 
-func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
+// structure reports whether one of the Radarr title rules matched. The
+// year-first and attribute-only fallbacks are Bonnyread's own: Radarr's
+// ParseMovieTitle rejects such names outside folder mode.
+func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune, bool) {
 	attrs := &out.Attributes
 	rules := movieStructure
 	switch {
@@ -180,7 +194,7 @@ func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
 			continue
 		}
 		if rule == trackerMarker && match.Index > 0 {
-			return input[:match.Index], input[match.Index+match.Length:]
+			return input[:match.Index], input[match.Index+match.Length:], true
 		}
 		title := match.GroupByName("title")
 		if title == nil || title.Length == 0 {
@@ -197,7 +211,7 @@ func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
 			if out.Year == 0 && m.find(plainYear, title.Runes()) != nil {
 				continue
 			}
-			return title.Runes(), input[title.Index+title.Length:]
+			return title.Runes(), input[title.Index+title.Length:], true
 		}
 		out.Year = number(capture(match, "year"))
 		out.SecondaryYear = number(capture(m.find(secondaryYear, suffix), "year"))
@@ -207,11 +221,11 @@ func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
 		if rule == animeVersion || rule == animeInfo {
 			suffix = input[title.Index+title.Length:]
 		}
-		return title.Runes(), suffix
+		return title.Runes(), suffix, true
 	}
 	if match := m.find(yearFirst, name); match != nil {
 		out.Year = number(capture(match, "year"))
-		return match.GroupByName("title").Runes(), input[len(name):]
+		return match.GroupByName("title").Runes(), input[len(name):], false
 	}
 	if len(name) < len(input) {
 		// Only before a trailing dash group, so a year inside the release
@@ -223,11 +237,13 @@ func (m *matcher) structure(input, name []rune, out *Release) ([]rune, []rune) {
 				break
 			}
 		}
+		// A late year is what Radarr's year rules match after the technical
+		// tags, so only a yearless name stays unmatched.
 		out.Year = number(capture(m.findFrom(lateYear, input[:end], len(name)), "year"))
-		return name, input[len(name):]
+		return name, input[len(name):], out.Year != 0
 	}
 	// Attribute-only indexer entries still carry useful observations.
-	return name, input
+	return name, input, false
 }
 
 func (m *matcher) titles(title []rune) (string, []string) {

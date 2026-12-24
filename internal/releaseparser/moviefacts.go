@@ -23,6 +23,9 @@ func MovieFacts(title string, _ Hints) (Facts, error) {
 			"editions":         observedList(parsed.Editions),
 			"imdb_id":          nullable(parsed.IMDbID),
 			"tmdb_id":          nullable(parsed.TMDbID),
+			// Radarr would return no result; the yearless observations above
+			// are Bonnyread's own and stay available.
+			"rejected": observe(parsed.Rejected),
 		},
 		Attributes: Axes{
 			"source":         nullable(quality.Source),
