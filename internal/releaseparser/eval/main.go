@@ -101,6 +101,18 @@ type implementationReport struct {
 	Findings    []releaseparser.Finding         `json:"findings,omitempty"`
 }
 
+// titlesOnly marks path-entry cases unsupported for a D8 candidate, which
+// parses release titles only: every axis is omitted, so the cases stay in
+// its denominators.
+func titlesOnly(parse releaseparser.ParseFunc) releaseparser.ParseFunc {
+	return func(title string, hints releaseparser.Hints) (releaseparser.Facts, error) {
+		if hints.Entry == releaseparser.EntryPath {
+			return releaseparser.Facts{}, nil
+		}
+		return parse(title, hints)
+	}
+}
+
 func runFiles(provenancePath string, paths []string, details bool, output io.Writer) error {
 	if len(paths) == 0 {
 		return fmt.Errorf("at least one corpus path is required")
@@ -114,9 +126,9 @@ func runFiles(provenancePath string, paths []string, details bool, output io.Wri
 		return err
 	}
 	candidates := []candidate{
-		{name: "stock-rls", engine: "Go regexp (rls)", kind: "tv", parse: stockRLS},
-		{name: "arr-cascade", engine: "regexp2", kind: "tv", parse: cascade.parse, patterns: cascade.coverage},
-		{name: "rls-hybrid", engine: "Go regexp (rls) + regexp2", kind: "tv", parse: cascade.parseHybrid, patterns: cascade.hybrid},
+		{name: "stock-rls", engine: "Go regexp (rls)", kind: "tv", parse: titlesOnly(stockRLS)},
+		{name: "arr-cascade", engine: "regexp2", kind: "tv", parse: titlesOnly(cascade.parse), patterns: cascade.coverage},
+		{name: "rls-hybrid", engine: "Go regexp (rls) + regexp2", kind: "tv", parse: titlesOnly(cascade.parseHybrid), patterns: cascade.hybrid},
 		{name: "runtime-movie", engine: "regexp2", kind: "movie", parse: releaseparser.MovieFacts},
 	}
 	result := evaluation{

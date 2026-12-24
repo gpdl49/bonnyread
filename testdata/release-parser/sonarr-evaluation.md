@@ -169,10 +169,55 @@ SHA-256 `a908c1e4e138926c97e69cae6d8b5940d5315bb3770a27081ed0ebffdb4b96d7`:
 | structure, implied.accepted, other axes | at totals | at totals |
 | combined | 1220/1220 | 1292/1292 |
 
+### Path entries (2026-12-24)
+
+Cases with the hint `entry: path` are file paths. `tv.ParsePath` follows
+Sonarr's `ParsePath`: the file name (after joining a space-separated `S02 01`)
+is parsed first; a bare episode file in a season folder is read from both
+names; a numbered file selects that episode of the directory's release; then
+the directory and file names joined by a space, and the directory name with
+the file's extension, are tried. Both `/` and `\` separate components. A path
+without a parent directory has no fallback. `TVFacts` reads quality, group
+and languages from the name the release was parsed from, as Sonarr does.
+
+The exporter projects the 20 hashed-release generator rows (title, whole
+quality, group) and 31 of the 33 `PathParserFixture` rows (season, episode,
+empty absolute numbers, not a full season; `EpisodeNumbers[0]` is read as
+`First()`). The 1292 earlier cases are byte-identical and in the same order.
+`arr-provenance.json` gains the `sonarr-hashedreleasefixture` and
+`sonarr-pathparserfixture` sources.
+
+Three hashed-release rows use reversed file names. Sonarr turns a reversed
+name around and then reads quality and group from the turned name, while
+`TVFacts` read them from the input. `tv.Release.Name` now records the name
+the structure was read from, and `TVFacts` reads attributes from it.
+`TestTVFactsReversedNameAttributes` covers this with a synthetic name.
+
+Measured on linux/amd64, Go 1.27.1, with the CI command on a fresh pinned
+export. `sonarr-tv.json` SHA-256
+`31a93eb8df6aeda051fdbd6e5ef7a3fdfdb70b0fe5f88b92cae62cfb1bc6f0f8`. "Main
+runtime" is `origin/main` (`2d945ed`) with only the corpus loader taught the
+hint, so it parses each path as a release title:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| structure | 579/608 | 608/608 |
+| implied.accepted | 620/621 | 621/621 |
+| attributes.group | 221/224 | 224/224 |
+| attributes.source | 350/352 | 352/352 |
+| attributes.resolution | 351/352 | 352/352 |
+| attributes.modifier | 348/348 | 348/348 |
+| other axes | at totals | at totals |
+| combined | 1312/1343 | 1343/1343 |
+
+The floor minimums equal the totals and there are no known failures.
+
 ## Limits
 
-- The exporter projects 1220 of 1608 inline Sonarr rows and 30 of 50
-  generator rows (72 cases). The 20 hashed-release rows need a path entry. Rows it skips
+- The exporter projects 1251 of 1608 inline Sonarr rows and all 50
+  generator rows (92 cases). Two multi-episode `PathParserFixture` rows
+  (`episodes.Length`) and the `ReleaseGroupParserFixture` path test (a `const`
+  local) stay skipped. Rows it skips
   (unsupported subjects and statements, block statements, unprojected
   helpers) stay unmeasured. That includes rejection tests built from loops,
   formatted inputs or the wall clock, and `ParseSeasonTitle` rejections. Language rows that name a language without an ISO 639-1
@@ -183,4 +228,7 @@ SHA-256 `a908c1e4e138926c97e69cae6d8b5940d5315bb3770a27081ed0ebffdb4b96d7`:
   Original is not reported.
 - The future air date check uses the wall clock, as Sonarr does.
 - Production evaluation (`internal/evaluation`) still uses the TV
-  matchers; wiring `tv.Parse` into release evaluation is separate work.
+  matchers; wiring `tv.Parse` and `tv.ParsePath` into release evaluation
+  and import is separate work.
+- `ParsePath` never resolves a path without a parent directory against the
+  working directory, as .NET does; such a path gets no folder fallback.

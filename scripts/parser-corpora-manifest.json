@@ -69,11 +69,12 @@
       "src/NzbDrone.Core.Test/ParserTests/UrlFixture.cs": "730bde3a64b0d3994b4cbe63d8d0d30ca907473f741079c219fc6e0604983b6c",
       "src/NzbDrone.Core/Parser/QualityParser.cs": "3f844d52b474b103fd22414c8a76ef5bae00ec1d7bd6cedb5e81dba71f680895",
       "src/NzbDrone.Core/Qualities/Modifier.cs": "83b3efaf3f14328075e6b2b5e99db75851c01ed3377b3a5e1fcea1806c0453b2",
+      "src/NzbDrone.Core/Qualities/Quality.cs": "4a0bcde6cb421d9413da72478b5e1127dec6462069b1fa3132c58c3530b1ae08",
       "src/NzbDrone.Core/Qualities/QualitySource.cs": "5a9fa5910b80dae296755e73006cdbd50ed5190d3a82390baee0aee6781020f8"
     }
   },
   "corpus_sha256": {
-    "sonarr-tv.json": "a908c1e4e138926c97e69cae6d8b5940d5315bb3770a27081ed0ebffdb4b96d7",
-    "radarr-movie.json": "36723473ba727c76b8a312ba85ed44d466aecf3a2165ae0c1b55adb828bfc45f"
+    "sonarr-tv.json": "31a93eb8df6aeda051fdbd6e5ef7a3fdfdb70b0fe5f88b92cae62cfb1bc6f0f8",
+    "radarr-movie.json": "a8b6fa7dab95dcc9cae5a9ef1b56a14d8651f698916fa928686f0aa4de0215d5"
   }
 }

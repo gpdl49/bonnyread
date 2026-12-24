@@ -36,3 +36,44 @@ func TestTVFactsWithoutNumbering(t *testing.T) {
 		t.Errorf("group = %s", got)
 	}
 }
+
+// A path entry is parsed by tv.ParsePath; attributes come from the name the
+// release was read from, here the directory joined with a hashed file name.
+func TestTVFactsPathEntry(t *testing.T) {
+	const path = `D:\drop\Harbor.Signal.S02E05.720p.HDTV.x264-QUAY\4f1c9a7e2b6d8053a1e7c4b9f02d6e8a1b3c5d7e.mkv`
+	facts, err := TVFacts(path, Hints{SearchKind: "tv", Entry: EntryPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for axis, want := range map[string]string{"title": `"Harbor Signal"`, "seasons": "[2]", "episodes": "[5]", "rejected": "false"} {
+		if got := string(facts.Structure[axis]); got != want {
+			t.Errorf("%s = %s, want %s", axis, got, want)
+		}
+	}
+	for axis, want := range map[string]string{"group": `"QUAY"`, "source": `"hdtv"`, "resolution": "720"} {
+		if got := string(facts.Attributes[axis]); got != want {
+			t.Errorf("%s = %s, want %s", axis, got, want)
+		}
+	}
+	// Without the hint the path is a release title.
+	title, err := TVFacts(path, Hints{SearchKind: "tv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(title.Structure["title"]); got == `"Harbor Signal"` {
+		t.Errorf("title entry read the path as a path: %s", got)
+	}
+}
+
+// Sonarr reads quality and group from a reversed name after turning it around.
+func TestTVFactsReversedNameAttributes(t *testing.T) {
+	facts, err := TVFacts("YAUQ-462x.LD-BEW.p0801.30E20S.langiS.robraH.mkv", Hints{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for axis, want := range map[string]string{"group": `"QUAY"`, "source": `"webdl"`, "resolution": "1080"} {
+		if got := string(facts.Attributes[axis]); got != want {
+			t.Errorf("%s = %s, want %s", axis, got, want)
+		}
+	}
+}

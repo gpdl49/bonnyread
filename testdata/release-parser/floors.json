@@ -1,15 +1,15 @@
 {
   "corpus_id": "radarr-parsertests",
-  "corpus_sha256": "36723473ba727c76b8a312ba85ed44d466aecf3a2165ae0c1b55adb828bfc45f",
-  "provenance_sha256": "88c89830a981fc228bd3adbf272f90d70cfad608bd2939299992eb9ac5197a7a",
+  "corpus_sha256": "a8b6fa7dab95dcc9cae5a9ef1b56a14d8651f698916fa928686f0aa4de0215d5",
+  "provenance_sha256": "1eaa3bfae624fff6d7e98f82605b79427deb0b8f0f8ffc454d05a4b337a78e6d",
   "counts": {
     "structure": {
-      "minimum": 147,
-      "total": 147
+      "minimum": 158,
+      "total": 158
     },
     "attributes.group": {
-      "minimum": 170,
-      "total": 170
+      "minimum": 181,
+      "total": 181
     },
     "attributes.hardcoded_subs": {
       "minimum": 4,
@@ -24,28 +24,28 @@
       "total": 40
     },
     "attributes.modifier": {
-      "minimum": 63,
-      "total": 63
+      "minimum": 74,
+      "total": 74
     },
     "attributes.resolution": {
-      "minimum": 289,
-      "total": 289
+      "minimum": 300,
+      "total": 300
     },
     "attributes.revision": {
       "minimum": 336,
       "total": 336
     },
     "attributes.source": {
-      "minimum": 301,
-      "total": 301
+      "minimum": 312,
+      "total": 312
     },
     "implied.accepted": {
-      "minimum": 148,
-      "total": 148
+      "minimum": 159,
+      "total": 159
     },
     "combined": {
-      "minimum": 699,
-      "total": 699
+      "minimum": 710,
+      "total": 710
     }
   },
   "known_failures": {}

@@ -10,9 +10,22 @@ import (
 // TVFacts projects the runtime TV parser's typed observations onto the
 // conformance axes. A title without TV numbering yields no structure
 // observations. Attributes come from the shared runtime attribute parser.
-func TVFacts(title string, _ Hints) (Facts, error) {
+// With the path entry hint the title is a file path, parsed by tv.ParsePath,
+// and attributes are read from the name the release was parsed from.
+func TVFacts(title string, hints Hints) (Facts, error) {
+	var parsed tv.Release
+	var err error
+	if hints.Entry == EntryPath {
+		var found tv.PathRelease
+		found, err = tv.ParsePath(title)
+		parsed, title = found.Release, found.Name
+	} else {
+		parsed, err = tv.Parse(title)
+	}
+	if parsed.Name != "" {
+		title = parsed.Name // a reversed name, turned around
+	}
 	facts := Facts{Structure: Axes{}, Attributes: Axes{}}
-	parsed, err := tv.Parse(title)
 	rejected := errors.Is(err, tv.ErrNotParsed)
 	if rejected {
 		// No TV numbering is a rejection, as Sonarr's ParseTitle returns null,

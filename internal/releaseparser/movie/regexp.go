@@ -25,6 +25,7 @@ func compile(expression string) *regexp2.Regexp {
 // after its first failed match. Rules are read-only after compilation.
 type matcher struct {
 	err error
+	mode
 }
 
 func (m *matcher) find(rule *regexp2.Regexp, input []rune) *regexp2.Match {

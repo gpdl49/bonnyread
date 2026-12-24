@@ -14,7 +14,7 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 	// Walk the repost chain from the end. Matching a repeated suffix at
 	// every dash would re-scan the same tags when the last tag is unknown.
 	end := m.groupEnd(input)
-	for start := end - 1; start >= 0; start-- {
+	for start := end - 1; start >= 0 && !m.followed; start-- {
 		if input[start] == '-' {
 			if m.find(repost, input[start+1:end]) == nil {
 				break

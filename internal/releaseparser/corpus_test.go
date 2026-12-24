@@ -15,6 +15,10 @@ func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
 	}
 	// A language_contains expected difference names an observed language set
 	// that lacks a listed language, so an empty observation is valid.
+	pathEntry := strings.Replace(valid, `"structure":`, `"hints":{"search_kind":"movie","entry":"path"},"structure":`, 1)
+	if _, err := LoadCorpus(strings.NewReader(pathEntry), provenance); err != nil {
+		t.Fatalf("path entry: %v", err)
+	}
 	withDifference := strings.Replace(valid, `"structure":`, `"source":"upstream-example","source_ref":"Example.cs:1","expected_differences":{"attributes.language_contains":{"actual":[],"reason":"pending","upstream_issue":"https://github.com/Radarr/Radarr/issues/1"}},"structure":`, 1)
 	upstream := Provenance{SchemaVersion: 1, Sources: []Source{{
 		ID: "upstream-example", Origin: "upstream", License: "GPL-3.0-only", Description: "Example",
@@ -52,6 +56,8 @@ func TestLoadCorpusRejectsMalformedFixtures(t *testing.T) {
 		{"negative ID", `"year":2000`, `"tmdb_id":-1`},
 		{"repack needs later version", `"is_repack":false`, `"is_repack":true`},
 		{"wrong type", `"year":2000`, `"year":"2000"`},
+		{"unknown entry", `"structure":`, `"hints":{"entry":"folder"},"structure":`},
+		{"non-string entry", `"structure":`, `"hints":{"entry":true},"structure":`},
 		{"non-boolean rejected", `"year":2000`, `"rejected":"yes"`},
 		{"numeric rejected", `"year":2000`, `"rejected":1`},
 		{"rejected as attribute", `"group":null`, `"rejected":true`},

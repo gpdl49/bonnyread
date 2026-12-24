@@ -42,6 +42,16 @@
       "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
     },
     {
+      "id": "radarr-hashedreleasefixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-only",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/HashedReleaseFixture.cs (git blob 35cb2927bb07aebca5c7366b7fa5ad49dae4cb17, raw sha256 e05afa5cacc1df81426ba1c8a5ada10847d6a7a7fb03d49c373f65d13864b1ac) projected by internal/releaseparser/eval/arr_export.py into the private corpus radarr-parsertests; fixture rows are not committed. License basis: LICENSE is the GPLv3 text and README.md says 'GNU GPL v3'; no 'or any later version' grant was found, so only version 3 is claimed; the test directory has no file-level notice (LICENSE blob 9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc raw sha256 589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2; README.md blob 1131ce4e507cdb3237fff983016c1847d14e51c4 raw sha256 8c47b68e4d844d469c40576dd7ad196a2107c23142b54bc07590229874b2bf3f).",
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "path": "src/NzbDrone.Core.Test/ParserTests/HashedReleaseFixture.cs",
+      "license_url": "https://github.com/Radarr/Radarr/blob/c90668a520664ad0c91812cfee57c41928ad2148/LICENSE"
+    },
+    {
       "id": "radarr-languageparserfixture",
       "origin": "upstream",
       "license": "GPL-3.0-only",
@@ -152,6 +162,16 @@
       "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
     },
     {
+      "id": "sonarr-hashedreleasefixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/HashedReleaseFixture.cs (git blob 5c62ba81de3924d599e9cfdd96fdbf8bd2b8b933, raw sha256 ec847a06742e038ebccbff2c495e2d2e542684d17d15af5b29e58ffb57fc3032) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/HashedReleaseFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
       "id": "sonarr-ispossiblespecialepisodefixture",
       "origin": "upstream",
       "license": "GPL-3.0-or-later",
@@ -199,6 +219,16 @@
       "repository": "https://github.com/Sonarr/Sonarr",
       "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
       "path": "src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs",
+      "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
+    },
+    {
+      "id": "sonarr-pathparserfixture",
+      "origin": "upstream",
+      "license": "GPL-3.0-or-later",
+      "description": "NUnit TestCase rows in src/NzbDrone.Core.Test/ParserTests/PathParserFixture.cs (git blob 55cb735b169913c14804be881d423b0f47253c31, raw sha256 84b0e4a7624c83e65358bea5e36c4cf7f7686edf6a87ee19f60f8341c0385d17) projected by internal/releaseparser/eval/arr_export.py into the private corpus sonarr-parsertests; fixture rows are not committed. License basis: COPYRIGHT.md grants GPL version 3 'or (at your option) any later version'; LICENSE.md is the GPLv3 text; the test directory has no file-level notice (LICENSE.md blob 2a99aeee332d088bae1804e66f78028bdc115013 raw sha256 8951bda6e616df7418ff3f80d9699f96da704df64f3bc9f0d5bb75a103680456; COPYRIGHT.md blob c9c7745bb5aea5069d7205a5b8b2b6992af68e2a raw sha256 3f2ea1674c9b1105dd36e6f457d239e28ccb8eab18fe6b4ab07023271d3c2693; README.md blob 6484092c5f211387ad568339e8b9c472013484e4 raw sha256 564f70398f6741ad94a6073a5709ab6a01bc7c209c4e4b306f2233404f576bbe).",
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "path": "src/NzbDrone.Core.Test/ParserTests/PathParserFixture.cs",
       "license_url": "https://github.com/Sonarr/Sonarr/blob/a8a82905e7cebad06a8414d84124cd13899abb89/LICENSE.md"
     },
     {

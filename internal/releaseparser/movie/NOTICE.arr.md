@@ -15,7 +15,9 @@ limited port of the pinned `LanguageParser` and `ReleaseGroupParser`. The
 language rule adds the pinned Radarr `LanguageParser` names and tags for
 Persian through Georgian (2026-12-24). `Release.Rejected` follows the
 pinned `ParseMovieTitle` null result: the `ValidateBeforeParsing` checks
-and whether a title rule matched (2026-12-24).
+and whether a title rule matched (2026-12-24). `path.go` adapts
+`ParseMoviePath` (2026-12-24); folder mode accepts the runtime's year-first
+fallback in place of Radarr's folder rule.
 
 - Sonarr at `a8a82905e7cebad06a8414d84124cd13899abb89`.
   Copyright (C) 2014–2017 Mark McDowall, Keivan Beigi, Taloth Saldono and contributors.

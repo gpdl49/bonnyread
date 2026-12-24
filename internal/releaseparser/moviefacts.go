@@ -7,9 +7,18 @@ import (
 )
 
 // MovieFacts projects the runtime movie parser's typed observations onto the
-// conformance axes. The evaluator only calls it for movie corpora.
-func MovieFacts(title string, _ Hints) (Facts, error) {
-	parsed, err := movie.Parse(title)
+// conformance axes. The evaluator only calls it for movie corpora. With the
+// path entry hint the title is a file path, parsed by movie.ParsePath.
+func MovieFacts(title string, hints Hints) (Facts, error) {
+	var parsed movie.Release
+	var err error
+	if hints.Entry == EntryPath {
+		var found movie.PathRelease
+		found, err = movie.ParsePath(title)
+		parsed = found.Release
+	} else {
+		parsed, err = movie.Parse(title)
+	}
 	if err != nil {
 		return Facts{}, err
 	}
