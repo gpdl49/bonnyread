@@ -427,6 +427,9 @@ NEUTRAL = re.compile(r"(result|\w+)\.Should\(\)\.NotBeNull\(\)|ExceptionVerifica
 # (BeEquivalentTo or Equal); anywhere else the statement fails closed.
 ARRAY = re.compile(r"new(?: ?(?:int|string|Language))?\[\]\{([^{};]*)\}")
 EXACT_LIST_VERBS = ("BeEquivalentTo", "Equal")
+# Keep both the arithmetic and the materialized list bounded.
+INT32_MIN, INT32_MAX, MAX_RANGE = -2**31, 2**31 - 1, 1000
+TITLE_GAP = re.compile(r" +(?:(?P<open>\( *)?aka|/) +", re.I | re.ASCII)
 # Radarr's ordered title-list check: the count equals the expected array's length, then a
 # `for` loop from 0 in steps of 1 compares every MovieTitles[i] with expected[i]. Together they
 # assert the whole list in order. It is rewritten to the synthetic verb `@InOrder`.
@@ -556,10 +559,21 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
                 parts = [value(r[1])] + ([value(r[2])] if r[2] else [value(r[3]), value(r[4]), lits[int(r[5])]])
                 if not all(type(v) is int for v in parts):
                     raise Unsupported("unsupported-local")
-                count = parts[1] if r[2] else parts[1] - parts[2] + parts[3]
+                if not all(INT32_MIN <= v <= INT32_MAX for v in parts):
+                    raise Unsupported("range-out-of-bounds")
+                start, count = parts[:2]
+                if not r[2]:
+                    # Reject overflow at either step of the C# int expression.
+                    difference = count - parts[2]
+                    count = difference + parts[3]
+                    if not (INT32_MIN <= difference <= INT32_MAX and INT32_MIN <= count <= INT32_MAX):
+                        raise Unsupported("range-out-of-bounds")
                 if count < 0:  # .NET throws ArgumentOutOfRangeException
                     raise Unsupported("unsupported-local")
-                env[m[1]] = list(range(parts[0], parts[0] + count))
+                stop = start + count
+                if count > MAX_RANGE or stop - 1 > INT32_MAX:
+                    raise Unsupported("range-out-of-bounds")
+                env[m[1]] = list(range(start, stop))
                 continue
             if d := re.fullmatch(r"new DateTime\((\w+),(\w+),(\w+)\)", m[2]):
                 y, mo, da = (env.get(g) for g in d.groups())
@@ -643,6 +657,9 @@ def project(app, kind, facts, ref):
             if val[0] in val[1:] or len(set(parts)) != len(parts):  # not a shape Radarr builds
                 unprojected["ambiguous-movie-titles"] += 1
                 continue
+            if len(val) > 1 and not decomposes(val[0], parts):
+                unprojected["undecomposed-movie-titles"] += 1
+                continue
             groups.setdefault(("structure", "title"), []).append(("string", "Be", parts[0]))
             groups.setdefault(("structure", "alternate_titles"), []).append(("ordered", "Be", parts[1:]))
             continue
@@ -687,6 +704,25 @@ def project(app, kind, facts, ref):
         except Unsupported as e:
             unprojected[f"{e}:{axis}"] += len(items)
     return out["structure"], out["attributes"], unprojected, normalized
+
+
+def decomposes(name, parts):
+    """Match the asserted parts in order, consuming the whole name."""
+    at, closing = 0, ""
+    for index, part in enumerate(parts):
+        if index:
+            gap = TITLE_GAP.match(name, at)
+            if not gap:
+                return False
+            if gap["open"]:
+                if index != len(parts) - 1:
+                    return False
+                closing = ")"
+            at = gap.end()
+        if not name.startswith(part, at):
+            return False
+        at += len(part)
+    return name[at:] == closing
 
 
 def convert(app, shape, val, ref):
