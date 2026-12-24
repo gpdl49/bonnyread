@@ -419,6 +419,23 @@ func TestParseMovieRadarrLanguages(t *testing.T) {
 		{"Copper.Lantern.2011.1080p.WEB-DL.Lat.Eng-Grp", []string{"en", "lv"}},
 		{"Copper.Lantern.2011.Georgian.Subs.WEB-DL-Grp", []string{"Unknown"}},
 		{"Copper.Lantern.2011.Latino.WEB-DL-Grp", []string{"Unknown"}},
+		{"Copper.Lantern.2011.720p.RoDubbed.WEB-DL-Grp", []string{"ro"}},
+		{"Copper.Lantern.2011.720p.HebDubbed.WEB-DL-Grp", []string{"he"}},
+		{"Copper.Lantern.2011.PL.DUB.720p.WEB-DL-Grp", []string{"pl"}},
+		{"Copper.Lantern.2011.LEKPL.720p.WEB-DL-Grp", []string{"pl"}},
+		{"Copper.Lantern.2011.Català.720p.WEB-DL-Grp", []string{"ca"}},
+		{"Copper.Lantern.2011.Catala.720p.WEB-DL-Grp", []string{"ca"}},
+		{"Copper.Lantern.2011.VIE.720p.WEB-DL-Grp", []string{"vi"}},
+		{"Copper.Lantern.2011.KOR.720p.WEB-DL-Grp", []string{"ko"}},
+		{"Copper Lantern 2011 BDRip 720p 3xUkr Grp", []string{"uk"}},
+		{"Copper Lantern 2011 EN 720p WEB-DL-Grp", []string{"en"}},
+		{"Copper Lantern 2011 [720p AVC ES DTS-HD MA 5.1]-Grp", []string{"es"}},
+		// Case-sensitive tags: lowercase en and es are words, and ES after
+		// DTS is the DTS-ES format.
+		{"Copper Lantern 2011 en 720p WEB-DL-Grp", []string{"Unknown"}},
+		{"Copper Lantern 2011 720p DTS-ES WEB-DL-Grp", []string{"Unknown"}},
+		// A language tag with a second part is not a group, so it is read.
+		{"Copper.Lantern.2011.DVDRip.x264-Eng-2", []string{"en"}},
 	} {
 		got, err := movie.Parse(tc.title)
 		if err != nil {
@@ -428,5 +445,29 @@ func TestParseMovieRadarrLanguages(t *testing.T) {
 		if !slices.Equal(languages, tc.want) {
 			t.Errorf("%s: languages %v, want %v", tc.title, languages, tc.want)
 		}
+	}
+}
+
+// A year that opens a bracket of metadata ends the title when no other rule
+// matched. The titles are original.
+func TestParseMovieOpenBracketYear(t *testing.T) {
+	for _, tc := range []struct {
+		title string
+		year  int
+	}{
+		{"Copper.Lantern [1987, BDRip 720p] Dub + Sub", 1987},
+		{"Copper.Lantern.[2004.BDRemux.1080p].Dub", 2004},
+	} {
+		got, err := movie.Parse(tc.title)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.title, err)
+		}
+		if got.Rejected || got.Title != "Copper Lantern" || got.Year != tc.year {
+			t.Errorf("%s: %+v", tc.title, got)
+		}
+	}
+	// A digit after the separator is not a year that ends the title.
+	if got, _ := movie.Parse("Copper.Lantern [1987 2] BDRip"); got.Year == 1987 && !got.Rejected {
+		t.Errorf("bracket year before a digit: %+v", got)
 	}
 }

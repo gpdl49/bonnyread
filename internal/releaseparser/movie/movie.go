@@ -67,7 +67,7 @@ var releaseSeparators = strings.NewReplacer("_", " ", "【", "[", "】", "]")
 var titleSeparators = strings.NewReplacer(".", " ", "_", " ")
 
 var (
-	movieStructure       = []*regexp2.Regexp{trackerLanguage, editionBeforeYear, parenthesizedYear, plainYear, trackerMarker, bracketYear}
+	movieStructure       = []*regexp2.Regexp{trackerLanguage, editionBeforeYear, parenthesizedYear, plainYear, trackerMarker, bracketYear, openBracketYear}
 	animeStructure       = append([]*regexp2.Regexp{parenthesizedYear, animeYear}, movieStructure...)
 	hashedAnimeStructure = append([]*regexp2.Regexp{parenthesizedYear, animeYear, animeVersion, animeInfo}, movieStructure...)
 )
@@ -76,6 +76,13 @@ var (
 // suffix. A yearless result may still carry title and attribute observations.
 func Parse(title string) (Release, error) {
 	return parse(title, mode{})
+}
+
+// ParseFolder parses a folder name as Radarr's ParseMovieTitle does with
+// isDir set: a name that starts with its year (2018 Movie Title) is also a
+// match. Otherwise it behaves like Parse.
+func ParseFolder(title string) (Release, error) {
+	return parse(title, mode{folder: true})
 }
 
 // mode adjusts the cascade for names read from a file path.

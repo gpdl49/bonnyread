@@ -68,20 +68,25 @@ are in each source description in `arr-provenance.json`.
   literal `"...".AsOsAgnostic()` or an inline `ParsePath(path.AsOsAgnostic())`.
   `AsOsAgnostic` is the identity on Windows, so the literal is kept as written, and the
   runtime reads both `/` and `\` as separators, as .NET does there. Any other path
-  argument is skipped as `path-not-os-agnostic`. One input read both as a path and as a
-  title is skipped as `mixed-path-and-title-entries`. Indexing a list with `[0]` is
+  argument is skipped as `path-not-os-agnostic`. One input read through two entries
+  (path, folder or title) is skipped as `mixed-entries`. Indexing a list with `[0]` is
   read as `First()`; any other index is `unsupported-accessor`.
+- **Folder entries (2026-12-24).** Radarr's `Parser.Parser.ParseMovieTitle(x, true)`
+  (`isDir` set) is a context entry whose cases carry the hints `search_kind` and
+  `entry: folder`. Only a literal `true` flag on a bound string is recognised; any other
+  flag argument is `unsupported-subject`. The runtime parses these cases with
+  `movie.ParseFolder`, which also accepts a year-first name.
 - **Statements (fail closed).** Every statement in the method must match a fixed shape:
   - `var x = <entry>(<param>)` with no property tail, where the entry is `ParseTitle`, `ParseMovieTitle` with
-    one argument, a path entry (above), `QualityParser.ParseQuality`, `ReleaseGroupParser.ParseReleaseGroup` or
-    `LanguageParser.ParseLanguages`;
+    one argument, a path or folder entry (above), `QualityParser.ParseQuality`,
+    `ReleaseGroupParser.ParseReleaseGroup` or `LanguageParser.ParseLanguages`;
   - `<subject>.Should().<Verb>(<arg>)`, `NotBeNull` or `ExceptionVerification`;
   - one trailing `using (new AssertionScope())` block;
   - the `new DateTime(y, m, d)` / `ToString(Episode.AIR_DATE_FORMAT)` pair. The format
     constant is checked to be `yyyy-MM-dd` at the pin.
 
   Any other statement skips the whole row: input rewrites, loops, other helpers,
-  `ParseMovieTitle(x, true)` folder mode, or transformed subjects. Later `Should` lines
+  or transformed subjects. Later `Should` lines
   therefore cannot be harvested past an unsupported statement.
 - **Pinned quality helper.** `ParseAndVerifyQuality` is the only helper accepted, and only
   when its declaration's sha256 fingerprint matches the audited pinned body. The Sonarr
@@ -130,12 +135,14 @@ are in each source description in `arr-provenance.json`.
   assertion on the same input is contradictory, so nothing is projected for that input
   (`conflicting-assertions:rejected`). `result.Should().NotBeNull()` on a bound local
   stays neutral, so earlier cases keep their axes. A null check on an attribute parser
-  (`QualityParser`, `LanguageParser`) is not a rejection. Folder mode stays skipped.
-- **Hints.** Cases with a `ParseTitle`/`ParseMovieTitle` or path-entry assertion get the
-  corpus `search_kind`; path entries add `entry: path`. Cases from context-free
+  (`QualityParser`, `LanguageParser`) is not a rejection. Folder entries are projected
+  the same way.
+- **Hints.** Cases with a `ParseTitle`/`ParseMovieTitle`, path-entry or folder-entry
+  assertion get the corpus `search_kind`; path entries add `entry: path` and folder
+  entries `entry: folder`. Cases from context-free
   attribute parsers get empty hints.
 - **Validation.** The emitted values mirror `corpus.go` validation. Both corpora load
-  with `LoadProvenance` and `LoadCorpus` from the current `corpus.go` (1343 and 710 cases).
+  with `LoadProvenance` and `LoadCorpus` from the current `corpus.go` (1343 and 819 cases).
 
 ## Not projected (explicitly unmeasured)
 
@@ -150,12 +157,17 @@ are in each source description in `arr-provenance.json`.
   episode, empty absolute numbers, not a full season). Its two multi-episode rows use
   `episodes.Length` and stay skipped (`unsupported-argument`), and Sonarr's
   `ReleaseGroupParserFixture` path test binds a `const` local and stays skipped.
-  Radarr's 114 `ParseMovieTitle(x, true)` folder-mode rows stay skipped
-  (`folder-mode-entry`): the runtime has a folder mode only inside `ParsePath`.
+- **Folder mode.** Since 2026-12-24 Radarr's 114 `ParseMovieTitle(x, true)` rows are
+  read as folder entries: 109 are emitted (99 `LanguageParserFixture`, 10
+  `ParserFixture`), asserting 99 `language_contains`, 7 exact `language`, 1 title and
+  2 IMDb id axes. The other 5 name only PortugueseBR or Flemish, which have no ISO
+  639-1 code, and are skipped as `no-projectable-assertion`. No emitted folder row has
+  a year-first name, so the corpus does not exercise the folder-only rule; synthetic
+  tests cover it.
 - **Language.** Most language rows assert containment only. Since 2026-12-24 they are
   projected as `language_contains` (148 Sonarr and 40 Radarr axes, every former
-  `contains-only` assertion). Exact language sets still rest on 9 Sonarr and 4 Radarr
-  cases. Rows naming a language without an ISO 639-1 code (Original, SpanishLatino,
+  `contains-only` assertion; folder entries add 99 Radarr axes). Exact language sets
+  still rest on 9 Sonarr and 11 Radarr cases. Rows naming a language without an ISO 639-1 code (Original, SpanishLatino,
   PortugueseBrazil, Flemish and others) still poison the language axis.
 - **Revision.** No pinned row asserts a complete revision. Radarr's 286 inline partial
   revision assertions are projected as 280 partial revision axes, and Sonarr's 309 as
@@ -167,8 +179,8 @@ are in each source description in `arr-provenance.json`.
   parse is projected as `rejected` (31 Sonarr and 23 Radarr rows), plus the two direct
   Sonarr `NotBeNull()` rows as `rejected: false`. Rejection tests built from loops,
   `string.Format`/`Expand` inputs or the wall clock (`[Test]` methods and block
-  statements), `ParseSeasonTitle(...).Should().BeNull()` and Radarr folder-mode
-  (`isDir = true`) assertions stay unprojected.
+  statements) and `ParseSeasonTitle(...).Should().BeNull()` stay unprojected. No
+  folder-mode row asserts a rejection.
 - **No corpus axis.** Normalisation, path, URL-slug, ISO-language and scene-checker
   fixtures have no corpus axis.
 
@@ -292,11 +304,11 @@ Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5e
 
 ### radarr `c90668a520664ad0c91812cfee57c41928ad2148`
 
-Corpus `radarr-parsertests` (movie), 710 cases, sha256 `a8b6fa7dab95dcc9cae5a9ef1b56a14d8651f698916fa928686f0aa4de0215d5`.
+Corpus `radarr-parsertests` (movie), 819 cases, sha256 `8bd6bfb2f07dabf8560e7f3f80d408d730e67e02d73bef584f819d699cc8c950`.
 
 | Inline rows discovered | Emitted | Skipped | Commented-out rows (not discovered) |
 | ---: | ---: | ---: | ---: |
-| 1034 | 643 | 391 | 1 |
+| 1034 | 752 | 282 | 1 |
 
 | TestCaseSource declarations | Generator rows | Emitted rows | Emitted cases | Skipped rows |
 | ---: | ---: | ---: | ---: | ---: |
@@ -310,9 +322,9 @@ Corpus `radarr-parsertests` (movie), 710 cases, sha256 `a8b6fa7dab95dcc9cae5a9ef
 | `ExtendedQualityParserRegex.cs` | `88e3f6fc9b02f11dc43dd4b252e61e3b1e0fd518` | 30 | 30 | 0 | 0 | 0 |
 | `HashedReleaseFixture.cs` | `35cb2927bb07aebca5c7366b7fa5ad49dae4cb17` | 0 | 0 | 0 | 11 | 11 |
 | `IsoLanguagesFixture.cs` | `0d398a771a580b3d6cfefa15333e27f644432369` | 43 | 0 | 43 | 0 | 0 |
-| `LanguageParserFixture.cs` | `2a534987d59f2467794bc90bd3db985c1c6d7d68` | 195 | 44 | 151 | 0 | 0 |
+| `LanguageParserFixture.cs` | `2a534987d59f2467794bc90bd3db985c1c6d7d68` | 195 | 143 | 52 | 0 | 0 |
 | `NormalizeTitleFixture.cs` | `565bb1e76840fcae691185d6435b2449a26ba639` | 39 | 0 | 39 | 0 | 0 |
-| `ParserFixture.cs` | `c17186db2a2dcdabade3119a111cf51f104b017d` | 111 | 79 | 32 | 0 | 0 |
+| `ParserFixture.cs` | `c17186db2a2dcdabade3119a111cf51f104b017d` | 111 | 89 | 22 | 0 | 0 |
 | `GetMovieFixture.cs` | `00dfeda3abe2b7e231d5f11ae56cfcb144ed4ff3` | 0 | 0 | 0 | 0 | 0 |
 | `MapFixture.cs` | `c0ab1eb7c254a2dc35569761f6dd4d5114813a08` | 0 | 0 | 0 | 0 | 0 |
 | `ParseQualityDefinitionFixture.cs` | `4041fc3209857d95ae3a9d925a96d2d9a6db1adc` | 0 | 0 | 0 | 0 | 0 |
@@ -329,24 +341,24 @@ Corpus `radarr-parsertests` (movie), 710 cases, sha256 `a8b6fa7dab95dcc9cae5a9ef
 | `source` | 312 |
 | `resolution` | 300 |
 | `group` | 181 |
-| `title` | 77 |
+| `language_contains` | 139 |
+| `title` | 78 |
 | `editions` | 76 |
 | `modifier` | 74 |
-| `language_contains` | 40 |
 | `year` | 35 |
 | `rejected` | 23 |
+| `language` | 11 |
 | `hardcoded_subs` | 4 |
-| `language` | 4 |
 | `tmdb_id` | 4 |
+| `imdb_id` | 2 |
 
 | Row skip reason | Count |
 | --- | ---: |
 | `unsupported-subject` | 184 |
-| `folder-mode-entry` | 114 |
 | `block-statement` | 36 |
 | `unsupported-argument` | 22 |
 | `unsupported-local` | 15 |
-| `no-projectable-assertion` | 9 |
+| `no-projectable-assertion` | 14 |
 | `unsupported-accessor` | 6 |
 | `unparsed-argument` | 5 |
 
@@ -358,6 +370,8 @@ Corpus `radarr-parsertests` (movie), 710 cases, sha256 `a8b6fa7dab95dcc9cae5a9ef
 | `axis-poisoned:language` | 8 |
 | `language-without-iso639-1:Original` | 5 |
 | `hardcoded-subs-raw-token` | 4 |
+| `language-without-iso639-1:PortugueseBR` | 4 |
+| `language-without-iso639-1:Flemish` | 1 |
 
 | Absence normalization in emitted rows | Count |
 | --- | ---: |
