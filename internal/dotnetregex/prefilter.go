@@ -238,7 +238,9 @@ func isHex(c byte) bool {
 }
 
 // class consumes a character class, including .NET subtraction
-// ([a-z-[aeiou]]).
+// ([a-z-[aeiou]]). An unescaped "[:" inside a class makes .NET scan a
+// POSIX-style [:name:] that can absorb a ']' ([A[::]0] is one class), so the
+// scanner cannot place the class end and gives up.
 func (s *scanner) class() bool {
 	s.pos++ // [
 	if s.pos < len(s.pattern) && s.pattern[s.pos] == '^' {
@@ -252,6 +254,9 @@ func (s *scanner) class() bool {
 		case '\\':
 			s.pos += 2
 		case '[':
+			if s.pos+1 < len(s.pattern) && s.pattern[s.pos+1] == ':' {
+				return false
+			}
 			if s.pos > 0 && s.pattern[s.pos-1] == '-' {
 				if !s.class() {
 					return false

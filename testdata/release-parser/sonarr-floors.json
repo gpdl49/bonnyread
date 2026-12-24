@@ -1,6 +1,6 @@
 {
   "corpus_id": "sonarr-parsertests",
-  "corpus_sha256": "5927cb9f388291bdc9934b34b48fe1402295951cdb64bd15bbcdf52974697122",
+  "corpus_sha256": "a908c1e4e138926c97e69cae6d8b5940d5315bb3770a27081ed0ebffdb4b96d7",
   "counts": {
     "structure": {
       "minimum": 557,
@@ -23,28 +23,28 @@
       "total": 148
     },
     "attributes.modifier": {
-      "minimum": 256,
-      "total": 256
+      "minimum": 328,
+      "total": 328
     },
     "attributes.resolution": {
-      "minimum": 260,
-      "total": 260
+      "minimum": 332,
+      "total": 332
     },
     "attributes.revision": {
-      "minimum": 303,
-      "total": 303
+      "minimum": 359,
+      "total": 359
     },
     "attributes.source": {
-      "minimum": 260,
-      "total": 260
+      "minimum": 332,
+      "total": 332
     },
     "implied.accepted": {
       "minimum": 570,
       "total": 570
     },
     "combined": {
-      "minimum": 1220,
-      "total": 1220
+      "minimum": 1292,
+      "total": 1292
     }
   },
   "known_failures": {}

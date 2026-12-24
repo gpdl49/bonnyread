@@ -538,6 +538,139 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual((report["discovered_rows"], report["emitted_rows"]), (2, 1))
         self.assertEqual(report["skipped"], {"ignored-row": 1})
         self.assertEqual((report["generator_declarations"], report["commented_rows"]), (1, 1))
+        # The generator row is expanded and counted apart from the inline rows.
+        self.assertEqual((report["generator_rows"], report["generator_emitted_rows"], report["generator_cases"]),
+                         (1, 1, 1))
+
+    SONARR_HELPER = """
+        private void ParseAndVerifyQuality(string title, Quality expected, bool proper)
+        {
+            var parsed = QualityParser.ParseQuality(title);
+            parsed.Quality.Should().Be(expected);
+            parsed.Revision.Version.Should().Be(proper ? 2 : 1);
+        }
+"""
+
+    def test_generators_expand_names_loops_and_paths(self):
+        tests = {"G.cs": fixture("""
+        public static object[] Own =
+        {
+            new object[] { Quality.WEBDL720p },
+            new object[] { Quality.Bluray1080pRemux },
+        };
+
+        public static object[] Other =
+        {
+            new object[] { "720p WEB DL", Quality.WEBDL720p },
+            new object[] { "Remux 1080p", Quality.Bluray1080pRemux },
+        };
+
+        public static object[] Paths =
+        {
+            new object[] { @"C:\\Dir\\Moss.Creek.S01E01.720p.WEB-DL-GRP\\0a1b2c.mkv".AsOsAgnostic(), "Moss Creek" },
+            { @"C:\\Dir\\other.mkv".AsOsAgnostic(), "Other" },
+        };
+
+        [Test]
+        [TestCaseSource(nameof(Own))]
+        public void own_name(Quality quality)
+        {
+            var fileName = string.Format("Moss Creek S01E01 [{0}]", quality.Name);
+            var result = QualityParser.ParseQuality(fileName);
+            result.Quality.Should().Be(quality);
+        }
+
+        [Test]
+        [TestCaseSource("Other")]
+        public void other(string qualityString, Quality quality)
+        {
+            foreach (var c in new char[] { '-', '_' })
+            {
+                var title = string.Format("Moss Creek S01E01 {0}", qualityString.Replace(' ', c));
+
+                ParseAndVerifyQuality(title, quality, false);
+            }
+        }
+
+        [Test]
+        [TestCaseSource(nameof(Paths))]
+        public void hashed(string path, string title)
+        {
+            var result = Parser.Parser.ParsePath(path);
+            result.SeriesTitle.Should().Be(title);
+        }
+
+        [Test]
+        [TestCaseSource(nameof(Missing))]
+        public void missing(string title)
+        {
+            Parser.Parser.ParseTitle(title).SeriesTitle.Should().Be("x");
+        }
+        """ + self.SONARR_HELPER)}
+        ax.HELPER_FINGERPRINTS["sonarr"] = ax.helper_fingerprint(ax.lex(tests["G.cs"]))
+        cases, report, _ = self.run_app("sonarr", tests)
+        webdl = {"modifier": "none", "resolution": 720, "source": "webdl"}
+        remux = {"modifier": "remux", "resolution": 1080, "source": "bluray"}
+        got = {c["id"].removeprefix("sonarr-g-"): (c["title"], c["attributes"], c["hints"]) for c in cases.values()}
+        self.assertEqual(got, {
+            "l8": ("Moss Creek S01E01 [WEBDL-720p]", webdl, {}),
+            "l9": ("Moss Creek S01E01 [Bluray-1080p Remux]", remux, {}),
+            "l14-i1": ("Moss Creek S01E01 720p-WEB-DL", {**webdl, "revision": {"version": 1}}, {}),
+            "l14-i2": ("Moss Creek S01E01 720p_WEB_DL", {**webdl, "revision": {"version": 1}}, {}),
+            "l15-i1": ("Moss Creek S01E01 Remux-1080p", {**remux, "revision": {"version": 1}}, {}),
+            "l15-i2": ("Moss Creek S01E01 Remux_1080p", {**remux, "revision": {"version": 1}}, {}),
+        })
+        self.assertTrue(cases["sonarr-g-l14-i2"]["source_ref"].endswith("G.cs:14 other #2"))
+        self.assertEqual((report["discovered_rows"], report["emitted_rows"], report["skipped"]), (0, 0, {}))
+        self.assertEqual(report["generator_declarations"], 4)
+        self.assertEqual((report["generator_rows"], report["generator_emitted_rows"], report["generator_cases"]),
+                         (6, 4, 6))
+        self.assertEqual(report["generator_skipped"], {"path-entry-not-modelled": 1, "unparsed-generator-row": 1,
+                                                       "unresolved-generator-source": 1})
+
+    def test_generator_rows_are_all_or_nothing_and_shapes_stay_generator_only(self):
+        cases, report, _ = self.run_app("radarr", {"G.cs": fixture("""
+        public static object[] Rows =
+        {
+            new object[] { "Pine Hollow 2001", 2001 },
+            new object[] { "Pine Hollow", "none" },
+        };
+
+        [Test]
+        [TestCaseSource(nameof(Rows))]
+        public void each(string text, int year)
+        {
+            foreach (var c in new char[] { '.', ' ' })
+            {
+                var title = string.Format("{0} 720p", text.Replace(' ', c));
+                Parser.Parser.ParseMovieTitle(title).Year.Should().Be(year);
+            }
+        }
+
+        [TestCase("Pine Hollow 2001", 2001)]
+        public void inline_format(string text, int year)
+        {
+            var title = string.Format("{0} 720p", text);
+            Parser.Parser.ParseMovieTitle(title).Year.Should().Be(year);
+        }
+
+        [Test, Ignore("flaky")]
+        [TestCaseSource(nameof(Rows))]
+        public void ignored(string text, int year)
+        {
+            Parser.Parser.ParseMovieTitle(text).Year.Should().Be(year);
+        }
+        """)})
+        self.assertEqual(sorted(c["title"] for c in cases.values()),
+                         ["Pine Hollow 2001 720p", "Pine.Hollow.2001 720p"])
+        self.assertEqual(cases["radarr-g-l8-i1"]["hints"], {"search_kind": "movie"})
+        # The second row fails on both titles and is skipped once, as one row; the
+        # inline string.Format local stays outside the inline allowlist.
+        self.assertEqual((report["generator_rows"], report["generator_emitted_rows"], report["generator_cases"]),
+                         (4, 1, 2))
+        self.assertEqual(report["unprojected"], {"invalid-for-schema:year": 2})
+        self.assertEqual(report["skipped"], {"unsupported-subject": 1})
+        self.assertEqual(report["generator_skipped"], {"ignore-method": 2, "no-projectable-assertion": 1})
 
     def test_radarr_values_folder_mode_and_absence_normalization(self):
         cases, report, _ = self.run_app("radarr", {"M.cs": fixture("""

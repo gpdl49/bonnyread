@@ -290,7 +290,9 @@ func TestParseHashedAnimeTitleKeepsParentheses(t *testing.T) {
 }
 
 // The quality follows Radarr's QualityParser on the whole title, except that
-// the release group is masked and a bare codec stays Unknown.
+// a release group that names a quality by itself is masked and a bare codec
+// stays Unknown. A group such as TV that names none stays in place, so the
+// whole SD-TV or HD-TV token still names the source.
 func TestParseMovieQualityFollowsRadarr(t *testing.T) {
 	tests := []struct {
 		release, source string
@@ -311,6 +313,8 @@ func TestParseMovieQualityFollowsRadarr(t *testing.T) {
 		{"[Grp] Quill Harbor (540p) [AB12CD34].mkv", "webdl", 480, "none"},
 		{"Quill.Harbor.US.S12E17.HR.WS.PDTV.X264-GRP", "hdtv", 720, "none"},
 		{"Quill.Harbor.2024.1080p.x264-WEBDL", "hdtv", 1080, "none"},
+		{"Quill Harbor 2019 SD-TV", "hdtv", 480, "none"},
+		{"Quill Harbor 2019 HD-TV", "hdtv", 720, "none"},
 		{"Quill.Harbor.2021.x264-GRP", "", 0, "none"},
 	}
 	for _, tt := range tests {
