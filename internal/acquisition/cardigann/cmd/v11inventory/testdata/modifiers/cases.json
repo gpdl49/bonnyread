@@ -11,7 +11,7 @@
           "data": {
             "total": 3,
             "results": [
-              {"name": "Plover Beta 2026", "kind": "movie", "links": {"torrent": "/dl/1.torrent", "page": "/t/1"}, "freeleech": true, "bytes": 1048576, "stats": {"seeders": 5, "leechers": 2}, "added": "2026-12-01T10:00:00+02:00"},
+              {"name": "Plover Beta 2026", "kind": "movie", "links": {"torrent": "/dl/1.torrent", "page": "/t/1"}, "freeleech": true, "bytes": 1048576, "stats": {"seeders": 5, "leechers": 2}, "added": "2026-12-01 08:00:00"},
               {"name": "Plover Gamma", "kind": "episode", "links": {"torrent": "/dl/2.torrent"}, "freeleech": false, "bytes": 10, "stats": {"seeders": 1, "leechers": 1}},
               {"name": "BETA plover pack", "kind": "special", "links": {"torrent": "https://cdn.plover.invalid/3.torrent", "page": null}, "freeleech": false, "stats": {"seeders": "  7 "}}
             ]
@@ -101,7 +101,7 @@
           "Keywords": "the wren alpha"
         },
         "ResponseURL": "https://wren.invalid/site/torrents.php?search=the+wren+alpha",
-        "Body": "<html><body><table class=\"list\"><tbody>\n<tr class=\"head\"><td>Type</td><td>Name</td></tr>\n<tr><td class=\"cat\"><img alt=\"Film\"></td><td><a class=\"name\" href=\"details.php?id=1\">Wren Alpha 2026 <span class=\"tag\">HOT</span></a></td></tr>\n<tr><td class=\"size\" data-bytes=\"2048\"></td><td class=\"seed\">9</td><td class=\"leech\">1,500</td><td><a href=\"/dl/1.torrent\">DL</a></td><td><time datetime=\"2026-12-02T12:00:00Z\">today</time></td></tr>\n<tr><td class=\"cat\"><img alt=\"Series\"></td><td><a class=\"name\" href=\"details.php?id=2\">Wren Gamma</a></td></tr>\n<tr><td class=\"size\" data-bytes=\"4096\"></td><td class=\"seed\">0</td><td class=\"leech\">7</td><td><a href=\"/dl/2.torrent\">DL</a></td></tr>\n<tr><td class=\"cat\"><img alt=\"Other\"></td><td><a class=\"name\">ALPHA by WREN</a></td></tr>\n<tr><td class=\"size\"></td><td class=\"leech\"></td><td><a href=\"https://cdn.wren.invalid/3.torrent\">DL</a></td></tr>\n</tbody></table></body></html>\n",
+        "Body": "<html><body><table class=\"list\"><tbody>\n<tr class=\"head\"><td>Type</td><td>Name</td></tr>\n<tr><td class=\"cat\"><img alt=\"Film\"></td><td><a class=\"name\" href=\"details.php?id=1\">Wren Alpha 2026 <span class=\"tag\">HOT</span></a></td></tr>\n<tr><td class=\"size\" data-bytes=\"2048\"></td><td class=\"seed\">9</td><td class=\"leech\">1,500</td><td><a href=\"/dl/1.torrent\">DL</a></td><td><time datetime=\"2026-12-02 12:00:00\">today</time></td></tr>\n<tr><td class=\"cat\"><img alt=\"Series\"></td><td><a class=\"name\" href=\"details.php?id=2\">Wren Gamma</a></td></tr>\n<tr><td class=\"size\" data-bytes=\"4096\"></td><td class=\"seed\">0</td><td class=\"leech\">7</td><td><a href=\"/dl/2.torrent\">DL</a></td></tr>\n<tr><td class=\"cat\"><img alt=\"Other\"></td><td><a class=\"name\">ALPHA by WREN</a></td></tr>\n<tr><td class=\"size\"></td><td class=\"leech\"></td><td><a href=\"https://cdn.wren.invalid/3.torrent\">DL</a></td></tr>\n</tbody></table></body></html>\n",
         "WantPath": "torrents.php",
         "WantInputs": {
           "search": "the wren alpha"

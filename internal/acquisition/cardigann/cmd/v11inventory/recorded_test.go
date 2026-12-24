@@ -13,7 +13,7 @@ import (
 )
 
 // Generated independently with git hash-object and git mktree on testdata/recorded.
-const recordedTree = "9dec79fd2d5dc30b77fe50ca103c0b188e941a50"
+const recordedTree = "388bf179e18226a6180545ec1e2a3a1c4149c656"
 
 const goldenDefinitions = "testdata/golden/definitions"
 
@@ -46,7 +46,7 @@ func TestRecordedFixtures(t *testing.T) {
 	if _, again := runRecordedInventory(t, goldenDefinitions, goldenTree, "testdata/recorded", recordedTree); again != data {
 		t.Fatal("nondeterministic report")
 	}
-	for _, pin := range []string{goldenTree, strings.Repeat("0", 40), "9dec79fd"} {
+	for _, pin := range []string{goldenTree, strings.Repeat("0", 40), "388bf179"} {
 		if _, err := loadRecorded("testdata/recorded", pin); err == nil {
 			t.Errorf("accepted recorded directory under pin %q", pin)
 		}
