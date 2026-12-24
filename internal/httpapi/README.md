@@ -19,15 +19,29 @@ Run `go generate ./internal/httpapi/gen` with the first-live contract at `api/op
 
 ## Local first-Owner pairing
 
-On Linux, set `LOCAL_ENDPOINT=default` to listen at
+On Linux or macOS, set `LOCAL_ENDPOINT=default` to listen at
 `<state>/run/bonnyread.sock`, or supply a Unix socket pathname in a dedicated
 directory. The service account must be able to assign the `bonnyread` group.
 That group and any comma-separated OS usernames in
 `LOCAL_PAIRING_PRINCIPALS` need traverse access to the directories above
 the socket's parent. The listener sets the parent and socket permissions
-for the group and adds Linux ACL entries for the explicit grants.
+for the group and, on Linux, adds POSIX ACL entries for the explicit grants.
+The server identifies each connection only from the kernel's peer
+credentials: `SO_PEERCRED` and `SO_PEERGROUPS` on Linux, `LOCAL_PEERCRED`
+(the credentials behind `getpeereid`) on macOS.
 A configured endpoint fails to start if the platform cannot verify OS peers
 or if the socket pathname is occupied.
+
+macOS differs in three ways. `LOCAL_PAIRING_PRINCIPALS` naming any account
+other than root or the service account stops startup, because the socket
+cannot grant such an account access without extended ACLs; add the user to
+the `bonnyread` group instead. Group membership counts only if the group is
+among the 16 groups the kernel reports for the connecting process. The OS
+account namespace is a random public value kept in
+`<socket dir>/pairing-namespace`, because macOS has no machine identifier
+readable without IOKit. Builds with the `osusergo` tag resolve the
+`bonnyread` group only from `/etc/group`, so a directory-services group
+stops startup.
 
 This socket serves `GET /api/v1/meta`, `POST /api/v1/local/pair`, and
 `POST /api/v1/local/pair/complete`. A native client first verifies the
@@ -44,6 +58,6 @@ the device credential as an HTTP bearer. On later pairing a linked OS
 user receives a fresh credential, and an unlinked user receives
 `{"step":"sign-in"}`.
 
-Unattended password-file bootstrap remains available. This Linux backend
-requires explicit local-endpoint configuration and ships without a desktop
+Unattended password-file bootstrap remains available. The Linux and macOS
+backends require explicit local-endpoint configuration and ships without a desktop
 installer or a desktop client.

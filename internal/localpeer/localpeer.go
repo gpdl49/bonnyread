@@ -35,6 +35,10 @@ func Listen(path, group string, principals []string, handler http.Handler) (*End
 	if err != nil {
 		return nil, err
 	}
+	return newEndpoint(listener, identify, handler), nil
+}
+
+func newEndpoint(listener net.Listener, identify func(net.Conn) Peer, handler http.Handler) *Endpoint {
 	return &Endpoint{listener: listener, server: &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -45,7 +49,7 @@ func Listen(path, group string, principals []string, handler http.Handler) (*End
 		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
 			return context.WithValue(ctx, peerKey{}, identify(conn))
 		},
-	}}, nil
+	}}
 }
 
 func (e *Endpoint) Serve() error {

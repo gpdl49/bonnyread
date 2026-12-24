@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/app"
@@ -21,7 +20,7 @@ func localPairingConfig() (string, []string, error) {
 		}
 		return "", nil, nil
 	}
-	if runtime.GOOS != "linux" {
+	if !localpeer.Supported {
 		return "", nil, localpeer.ErrUnsupported
 	}
 	var principals []string
