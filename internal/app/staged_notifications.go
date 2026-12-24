@@ -8,8 +8,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/notify"
 )
 
-// StagedNotificationBackend exposes staged notification types through the same
-// notification routes and permissions as the published backend.
+// StagedNotificationBackend adds the request notification types to the
+// first-live catalogs, with the same routes and permissions. cmd/bonnyread
+// serves it through internal/requestapi.
 type StagedNotificationBackend struct{ *App }
 
 var _ httpapi.NotificationBackend = StagedNotificationBackend{}

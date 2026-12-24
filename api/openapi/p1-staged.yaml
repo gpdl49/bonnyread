@@ -2,20 +2,20 @@
 # Edit the sources and run go generate ./api/openapi/... .
 openapi: 3.1.0
 info:
-  title: Bonnyread P1 staged requests
+  title: Bonnyread P1 requests
   version: 0.1.0
   description: |
-    Draft operations served only by the stagedrequests build of cmd/bonnyread, never by a release image. Joined from:
+    Request operations that cmd/bonnyread serves with the first-live ones and api/openapi.yaml publishes. Joined from:
 
-    Bonnyread P1 user requests (p1-requests.yaml): Planned operations for user_request Intents. Publication requires scoped authorization, slot rights, quota resolution, audit, version preconditions and durable idempotency. Cookie-authenticated writes require the same-origin check (IAM-009). A single assignment must grant the operation and cover the media kind (including adult opt-in), root-folder library groups and requester ownership (IAM-063–067). Missing credentials return 401, missing permission returns 403, and an absent or out-of-scope resource returns 404.
+    Bonnyread P1 user requests (p1-requests.yaml): Operations for user_request Intents, with scoped authorization, slot rights, quota resolution, audit, version preconditions and durable idempotency. Cookie-authenticated writes require the same-origin check (IAM-009). A single assignment must grant the operation and cover the media kind (including adult opt-in), root-folder library groups and requester ownership (IAM-063–067). Missing credentials return 401, missing permission returns 403, and an absent or out-of-scope resource returns 404.
 
-    Bonnyread draft request quota reads (p1-request-quotas.yaml)
+    Bonnyread request quota reads (p1-request-quotas.yaml)
 
-    Bonnyread draft request policy administration (p1-request-policy.yaml)
+    Bonnyread request policy administration (p1-request-policy.yaml)
 
-    Bonnyread draft TV discovery for requests (p1-request-discovery.yaml): Planned discovery reads that let a principal with discover:read for TV find a series in TMDb (MET-100) and, with request:create, learn whether and how it can request it, without library:read. Discovery is scoped by media kind only (IAM-062). Library presence is reported only for catalog series that the principal could request in the chosen slot: a series that is absent, unplaced outside the principal's library groups, or placed in a hidden library group returns the same not_in_catalog answer (IAM-064, API-021). Provider calls share the server's TMDb and TVDB clients, credentials and rate limits; provider failures never include credential values.
+    Bonnyread TV discovery for requests (p1-request-discovery.yaml): Discovery reads that let a principal with discover:read for TV find a series in TMDb (MET-100) and, with request:create, learn whether and how it can request it, without library:read. Discovery is scoped by media kind only (IAM-062). Library presence is reported only for catalog series that the principal could request in the chosen slot: a series that is absent, unplaced outside the principal's library groups, or placed in a hidden library group returns the same not_in_catalog answer (IAM-064, API-021). Provider calls share the server's TMDb and TVDB clients, credentials and rate limits; provider failures never include credential values.
 
-    Bonnyread draft request notification catalog (p1-request-notifications.yaml): Request events that the staged server lists in the notification event and template catalogs (listNotificationEventTypes, listNotificationTemplates). The published catalogs omit them, because nothing in the published API can cause one. The payload schema is NotificationRequestFulfilmentData, and the webhook is receiveRequestFulfilmentFailed.
+    Bonnyread request notification catalog (p1-request-notifications.yaml): Request events that the server lists in the notification event and template catalogs (listNotificationEventTypes, listNotificationTemplates) next to the first-live ones. The payload schema is NotificationRequestFulfilmentData, and the webhook is receiveRequestFulfilmentFailed.
 servers:
   - url: /
 security:
@@ -198,6 +198,7 @@ paths:
   /api/v1/users/me/quota:
     get:
       operationId: getMyRequestQuota
+      summary: Read the caller's request quotas
       x-permission: authenticated
       responses:
         '200': {$ref: '#/components/responses/Quotas'}
@@ -205,6 +206,7 @@ paths:
   /api/v1/users/{id}/quota:
     get:
       operationId: getUserRequestQuota
+      summary: Read a user's request quotas
       x-permission: user:read
       parameters:
         - name: id
@@ -357,7 +359,7 @@ webhooks:
       operationId: receiveRequestFulfilmentFailed
       summary: Receive a request.fulfilment_failed event
       description: >-
-        The planned event type of the live notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request. Publication adds the type to NotificationEventType and the data to NotificationEnvelope. An owned connection receives it only while its owner can read the request.
+        An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The catalogs list it as request.fulfilment_failed with this data schema. The subject is the request. An owned connection receives it only while its owner can read the request.
       x-permission: request:read
       requestBody:
         required: true

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Bonnyread
   version: 0.2.0
-  description: Browser API for movie acquisition, library adoption, and settings preview.
+  description: Browser API for movie acquisition, TV season and series requests, library adoption, and settings preview.
 servers:
   - url: /
 security:

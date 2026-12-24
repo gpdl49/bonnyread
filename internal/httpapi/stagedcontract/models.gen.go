@@ -1099,10 +1099,10 @@ type ServerInterface interface {
 	// PutSlotRequestRights Replace both request-rights settings for a slot.
 	// (PUT /api/v1/slot-definitions/{id}/request-rights)
 	PutSlotRequestRights(w http.ResponseWriter, r *http.Request, id string)
-
+	// GetMyRequestQuota Read the caller's request quotas
 	// (GET /api/v1/users/me/quota)
 	GetMyRequestQuota(w http.ResponseWriter, r *http.Request)
-
+	// GetUserRequestQuota Read a user's request quotas
 	// (GET /api/v1/users/{id}/quota)
 	GetUserRequestQuota(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DeleteUserQuotaOverride Remove the configured quota for a user and restore inheritance.
@@ -3579,10 +3579,10 @@ type StrictServerInterface interface {
 	// PutSlotRequestRights Replace both request-rights settings for a slot.
 	// (PUT /api/v1/slot-definitions/{id}/request-rights)
 	PutSlotRequestRights(ctx context.Context, request PutSlotRequestRightsRequestObject) (PutSlotRequestRightsResponseObject, error)
-
+	// GetMyRequestQuota Read the caller's request quotas
 	// (GET /api/v1/users/me/quota)
 	GetMyRequestQuota(ctx context.Context, request GetMyRequestQuotaRequestObject) (GetMyRequestQuotaResponseObject, error)
-
+	// GetUserRequestQuota Read a user's request quotas
 	// (GET /api/v1/users/{id}/quota)
 	GetUserRequestQuota(ctx context.Context, request GetUserRequestQuotaRequestObject) (GetUserRequestQuotaResponseObject, error)
 	// DeleteUserQuotaOverride Remove the configured quota for a user and restore inheritance.

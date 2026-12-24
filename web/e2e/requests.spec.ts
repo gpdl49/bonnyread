@@ -1,24 +1,28 @@
 import type { Page, Request } from '@playwright/test';
 import type { Schema } from '../src/lib/api';
-import { FakeRequests, assertAdvertisedMatchesDrafts } from './support/fake-requests';
+import { FakeRequests, assertAdvertisedMatchesDrafts, isRequestPath } from './support/fake-requests';
 import { expect, expectAccessible, signIn, test } from './support/fixtures';
 import { addHarborSignal, createUser, ownerAPI, saveMetadataKeys, signInAs } from './support/request-catalog';
 import type { Stack } from './support/stack';
 import { harborSignal } from './support/tv-catalog-fixtures';
 import { region } from './support/workflow';
 
-const staged = (url: URL) =>
-  /\/api\/v1\/(requests(\/|$)|users\/me\/quota$|discover\/|request-quota-defaults\/|users\/[^/]+\/quota-overrides\/|slot-definitions\/[^/]+\/request-rights$)/
-    .test(url.pathname);
-
-function recordStaged(page: Page) {
+function recordRequestCalls(page: Page) {
   const seen: string[] = [];
   page.on('request', (request: Request) => {
     const url = new URL(request.url());
-    if (staged(url)) seen.push(`${request.method()} ${url.pathname}`);
+    if (isRequestPath(url.pathname)) seen.push(`${request.method()} ${url.pathname}`);
   });
   return seen;
 }
+
+/** Every request operation of the published contract (api/openapi.yaml). */
+const requestOperations = [
+  'approveUserRequest', 'createUserRequest', 'declineUserRequest', 'deleteRequestQuotaDefault', 'deleteUserQuotaOverride',
+  'getMyRequestQuota', 'getRequestQuotaDefault', 'getSlotRequestRights', 'getTVRequestTarget', 'getUserQuotaOverride', 'getUserRequest',
+  'getUserRequestQuota', 'listUserRequests', 'putRequestQuotaDefault', 'putSlotRequestRights', 'putUserQuotaOverride', 'retryUserRequest',
+  'searchRequestableTV', 'withdrawUserRequest'
+];
 
 async function openHarborSignal(page: Page, stack: Stack) {
   await signIn(page, stack);
@@ -26,41 +30,59 @@ async function openHarborSignal(page: Page, stack: Stack) {
   await addHarborSignal(page);
 }
 
-test('the published app advertises no request operations and shows no request controls', async ({ page, stack, playwright, browser }) => {
-  const seen = recordStaged(page);
+test('the published app serves the request operations and shows request controls by permission', async ({ page, stack, playwright, browser }) => {
+  // The real binary advertises every request operation in its live document.
   await openHarborSignal(page, stack);
-  const contract = await (await page.request.get('/api/v1/openapi.json')).json() as { paths: Record<string, unknown> };
-  expect(Object.keys(contract.paths).filter((path) => staged(new URL(path, 'http://x')))).toEqual([]);
+  const contract = await (await page.request.get('/api/v1/openapi.json')).json() as
+    { paths: Record<string, Record<string, { operationId?: string }>>; webhooks?: Record<string, unknown> };
+  const advertised = Object.entries(contract.paths).filter(([path]) => isRequestPath(path))
+    .flatMap(([, item]) => Object.values(item).map((operation) => operation.operationId)).sort();
+  expect(advertised).toEqual(requestOperations);
+  expect(Object.keys(contract.webhooks ?? {})).toContain('requestFulfilmentFailed');
 
-  await expect(region(page, `Request ${harborSignal.name}`)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Submit request' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Requests', exact: true })).toHaveCount(0);
-
-  await page.goto('/#requests');
+  // The Owner gets requests, the review queue and the policy panel.
+  await page.getByRole('link', { name: 'Requests', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'My requests', level: 1 })).toBeVisible();
-  await expect(page.getByText('Requests are not available on this server.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Requests', exact: true })).toBeVisible();
-  await expect(region(page, 'Find TV series to request')).toHaveCount(0);
-  // The Owner holds request:approve, but no review queue appears without the routes.
-  await expect(region(page, 'Requests to review')).toHaveCount(0);
-  // The Owner holds user:* and library:update, but no policy controls appear either.
-  await expect(region(page, 'Request policy')).toHaveCount(0);
-  expect(seen, 'staged request calls').toEqual([]);
+  await expect(page.getByText('Requests are not available on this server.')).toHaveCount(0);
+  await expect(region(page, 'Requests to review')).toBeVisible();
+  await expect(region(page, 'Request policy')).toBeVisible();
+  const quota = await page.request.get('/api/v1/users/me/quota');
+  expect(quota.status(), await quota.text()).toBe(200);
 
-  // A Requester, who has no library access, gets no discovery or request controls either.
-  const requester = await createUser(await ownerAPI(playwright, stack), 'rowan', 'requester');
+  // A Requester, who has no library access, gets requests and discovery, but
+  // no review queue or policy panel, and the server refuses those reads.
+  const owner = await ownerAPI(playwright, stack);
+  const requester = await createUser(owner, 'rowan', 'requester');
   let theirs: string[] = [];
-  const { context, page: other } = await signInAs(browser, stack, requester, (watched) => { theirs = recordStaged(watched); });
-  await expect(other.getByRole('link', { name: 'Requests', exact: true })).toHaveCount(0);
-  await other.goto('/#requests');
-  await expect(other.getByText('Requests are not available on this server.')).toBeVisible();
-  await expect(region(other, 'Find TV series to request')).toHaveCount(0);
-  expect(theirs, 'staged request calls by the Requester').toEqual([]);
+  const { context, page: other } = await signInAs(browser, stack, requester, (watched) => { theirs = recordRequestCalls(watched); });
+  await other.getByRole('link', { name: 'Requests', exact: true }).click();
+  await expect(other.getByRole('heading', { name: 'My requests', level: 1 })).toBeVisible();
+  await expect(region(other, 'Find TV series to request')).toBeVisible();
+  await expect(other.getByText('You have no requests.')).toBeVisible();
+  await expect(region(other, 'Requests to review')).toHaveCount(0);
+  await expect(region(other, 'Request policy')).toHaveCount(0);
+  expect(theirs).toContain('GET /api/v1/requests');
+  for (const path of ['/api/v1/request-quota-defaults/global/tv', `/api/v1/users/${requester.id}/quota-overrides/tv`]) {
+    const denied = await other.request.get(path);
+    expect(denied.status(), path).toBe(403);
+    expect((await denied.json()).code).toBe('forbidden');
+  }
+  const approval = await other.request.post('/api/v1/requests/1/approve',
+    { headers: { Origin: stack.origin, 'If-Match': '"x"', 'Idempotency-Key': 'denied-approval' } });
+  expect(approval.status()).toBe(403);
   await context.close();
+
+  // Without credentials every request operation answers 401.
+  const anonymous = await playwright.request.newContext({ baseURL: stack.origin });
+  for (const path of ['/api/v1/requests', '/api/v1/users/me/quota', '/api/v1/discover/tv/search?q=harbor']) {
+    expect((await anonymous.get(path)).status(), path).toBe(401);
+  }
+  await anonymous.dispose();
+  await owner.dispose();
 });
 
 test('advertised operations stay hidden without request permissions', async ({ page, stack }) => {
-  const seen = recordStaged(page);
+  const seen = recordRequestCalls(page);
   await page.route('**/api/v1/auth/me', async (route) => {
     const response = await route.fetch();
     const principal: Schema['Principal'] = await response.json();
@@ -74,7 +96,7 @@ test('advertised operations stay hidden without request permissions', async ({ p
   expect(seen).toEqual([]);
 });
 
-test.describe('staged TV requests', () => {
+test.describe('TV requests against the contract fake', () => {
   test.beforeAll(assertAdvertisedMatchesDrafts);
 
   test('request seasons, see quota and overlap feedback, follow fulfilment and withdraw', async ({ page, stack }) => {
@@ -162,7 +184,7 @@ test.describe('staged TV requests', () => {
     await form.getByRole('button', { name: `Refresh status of request ${request!.id}` }).click();
     expect((await revalidated).headers()['if-none-match']).toBe(`"r${request!.id}v2"`);
     await expect(form.getByRole('status').filter({ hasText: 'Request status is unchanged.' })).toBeVisible();
-    await expectAccessible(page, 'TV series with the staged request form');
+    await expectAccessible(page, 'TV series with the request form');
 
     // Withdraw: a stale ETag is refused, the current one is used next time.
     fake.staleBeforeWithdraw.add(request!.id);

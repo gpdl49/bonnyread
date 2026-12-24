@@ -4,9 +4,9 @@ import { can, roleLabels, type Role } from '$lib/security/permissions';
 import type { components, paths } from './policy-schema';
 import { tvRequestSlotId, type RequestSupport } from './requests';
 
-// Request quota and slot rights administration against the staged contract
-// (api/openapi/p1-request-policy.yaml). Nothing here runs unless the server
-// advertises the operations; shipped builds do not.
+// Request quota and slot rights administration (api/openapi/p1-request-policy.yaml,
+// published in api/openapi.yaml). Nothing here runs unless the server
+// advertises the operations, so an older server shows no policy controls.
 type PolicySchema = components['schemas'];
 export type QuotaSetting = PolicySchema['RequestQuotaSetting'];
 export type ConfiguredQuota = PolicySchema['ConfiguredRequestQuota']['configured'];

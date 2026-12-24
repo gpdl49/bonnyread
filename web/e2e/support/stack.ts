@@ -24,10 +24,9 @@ export const hostileRadarrSecrets = [
 
 export function binaries() {
   const bonnyread = process.env.BONNYREAD_E2E_BONNYREAD;
-  const staged = process.env.BONNYREAD_E2E_BONNYREAD_STAGED;
   const fixture = process.env.BONNYREAD_E2E_FIXTURE;
-  if (!bonnyread || !staged || !fixture) throw new Error('global setup did not provide the Go binaries');
-  return { bonnyread, staged, fixture };
+  if (!bonnyread || !fixture) throw new Error('global setup did not provide the Go binaries');
+  return { bonnyread, fixture };
 }
 
 function token(prefix: string) {
@@ -81,8 +80,6 @@ export class Stack {
   private fixture?: ChildProcess;
   private env: NodeJS.ProcessEnv = {};
   private launches = 0;
-  /** Run the stagedrequests build, which serves the draft request routes. */
-  private staged = false;
 
   /** The SQLite state database, for tests that set policy no API exposes yet. */
   get database() {
@@ -94,12 +91,11 @@ export class Stack {
     return [...Object.values(this.secrets), ...hostileRadarrSecrets, ...(this.tvdb?.issued ?? [])];
   }
 
-  static async create(options: { tvMonitoring?: boolean; stagedRequests?: boolean } = {}) {
+  static async create(options: { tvMonitoring?: boolean } = {}) {
     // freePort releases each port before the process binds it, so a parallel
     // worker can take it first. A bind failure retries with fresh ports.
     for (let attempt = 1; ; attempt++) {
       const stack = new Stack();
-      stack.staged = Boolean(options.stagedRequests);
       try {
         await stack.prepare(options);
         await stack.start();
@@ -186,8 +182,8 @@ export class Stack {
   async start() {
     if (this.app && this.app.exitCode === null && this.app.signalCode === null) throw new Error('Bonnyread is already running');
     this.launches++;
-    const { bonnyread, staged } = binaries();
-    const app = this.launch(this.staged ? staged : bonnyread, [], this.env, `bonnyread-${this.launches}.log`);
+    const { bonnyread } = binaries();
+    const app = this.launch(bonnyread, [], this.env, `bonnyread-${this.launches}.log`);
     this.app = app;
     await eventually(async () => {
       if (app.exitCode !== null) throw new Error('exited');

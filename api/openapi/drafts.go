@@ -1,5 +1,5 @@
-// Package openapi embeds the joined staged request contract, which is not
-// published. A server that does not import it contains none of its operations.
+// Package openapi embeds the joined request contract (p1-staged.yaml), which
+// cmd/bonnyread serves next to first-live and api/openapi.yaml publishes.
 package openapi
 
 import _ "embed"

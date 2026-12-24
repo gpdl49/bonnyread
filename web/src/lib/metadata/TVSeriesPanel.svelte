@@ -48,7 +48,7 @@
   let seriesTypeChoice = $state<SeriesTypeChoice>('standard');
   const daily = $derived(details?.seriesType.selected === 'daily');
   let queuedDownload = $state('');
-  // Staged requests stay hidden unless the server advertises them (see $lib/requests).
+  // Requests stay hidden unless the server advertises them (see $lib/requests).
   const requestBook = new RequestBook(base, () => principal?.user.id, () => unauthenticated());
   const showRequests = $derived(requestBook.access.create || requestBook.access.list);
 

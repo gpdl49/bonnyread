@@ -8,12 +8,12 @@ import { harborSignal } from './support/tv-catalog-fixtures';
 import { region } from './support/workflow';
 
 // Search on fulfilment (#96) from the requester's form, against the real
-// staged adapter in the stagedrequests build. The choice is off by default.
+// adapter in the shipped binary. The choice is off by default.
 // When it is on, fulfilment queues one exact search per wanted, aired, regular
 // episode in scope; results are stored for review and nothing is grabbed.
 // Harbor Signal has two aired episodes in season 1 and a separate absolute
 // order; only the official season is requested.
-test.use({ stagedRequests: true, tvMonitoring: true });
+test.use({ tvMonitoring: true });
 
 type Indexer = Awaited<ReturnType<typeof fakeTVIndexer>>;
 type CreateBody = { searchOnFulfil?: boolean; preset?: string };

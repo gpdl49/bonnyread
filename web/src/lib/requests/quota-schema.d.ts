@@ -11,6 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Read the caller's request quotas */
         get: operations["getMyRequestQuota"];
         put?: never;
         post?: never;
@@ -27,6 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Read a user's request quotas */
         get: operations["getUserRequestQuota"];
         put?: never;
         post?: never;

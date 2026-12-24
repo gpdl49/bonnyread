@@ -44,7 +44,7 @@ const (
 
 // requestServer is a whole instance over TCP: a real database and queue, the
 // composition of cmd/bonnyread, and users, credentials and library groups made
-// through the live API. Only the handler is the one with the draft routes.
+// through the live API.
 type requestServer struct {
 	*testing.T
 	core    *app.App
@@ -441,20 +441,17 @@ func (s *requestServer) exec(query string, args ...any) {
 	s.must(err)
 }
 
-// The operations stay unpublished as long as the server does not contain them.
-func TestServerDoesNotContainTheDraftAPI(t *testing.T) {
+// The server composes the request contract with first-live.
+func TestServerContainsTheRequestAPI(t *testing.T) {
 	const module = "github.com/gpdl49/bonnyread/"
 	out, err := exec.CommandContext(t.Context(), "go", "list", "-deps", module+"cmd/bonnyread").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
 	deps := strings.Fields(string(out))
-	if !slices.Contains(deps, module+"internal/httpapi") {
-		t.Fatal("the server's packages were not listed")
-	}
-	for _, draft := range []string{"internal/requestapi", "api/openapi"} {
-		if slices.Contains(deps, module+draft) {
-			t.Errorf("cmd/bonnyread imports %s", draft)
+	for _, pkg := range []string{"internal/httpapi", "internal/requestapi", "api/openapi"} {
+		if !slices.Contains(deps, module+pkg) {
+			t.Errorf("cmd/bonnyread does not import %s", pkg)
 		}
 	}
 }
@@ -469,7 +466,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	const requests = "/api/v1/requests"
 	owner := s.login("owner")
 
-	// The served document is complete on its own and describes the draft
+	// The served document is complete on its own and describes the request
 	// operations. The harness checks every reply against it.
 	spec, err := openapi3.NewLoader().LoadFromData(s.send(owner, "GET", "/api/v1/openapi.json", "").body)
 	s.must(err)
@@ -482,36 +479,23 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	mod := s.user(owner, "mod", "manager", "")
 	tvMod, otherMod := s.user(owner, "tv-mod", "manager", tv), s.user(owner, "other-mod", "manager", other)
 
-	// The shipped handler over the same instance has none of these routes.
-	shipped, err := httpapi.New(s.core, s.http.URL)
-	s.must(err)
-	callShipped := func(method, path string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(method, path, nil)
-		r.Header.Set("Origin", s.http.URL)
-		r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: owner.cookie})
-		w := httptest.NewRecorder()
-		shipped.ServeHTTP(w, r)
-		return w
-	}
-	live, err := openapi3.NewLoader().LoadFromData(callShipped("GET", "/api/v1/openapi.json").Body.Bytes())
+	// The request operations are the ones that first-live does not define.
+	live, err := gen.GetSwagger()
 	s.must(err)
 	var drafts []string
 	for path, item := range s.spec.Paths.Map() {
 		if live.Paths.Value(path) != nil {
 			continue
 		}
-		for method, op := range item.Operations() {
+		for _, op := range item.Operations() {
 			drafts = append(drafts, op.OperationID)
-			if w := callShipped(method, strings.NewReplacer("{id}", "1", "{tmdbId}", "1").Replace(path)); w.Code != 404 {
-				t.Fatalf("the shipped server answers %s %s with %d", method, path, w.Code)
-			}
 		}
 	}
 	slices.Sort(drafts)
 	if want := []string{"approveUserRequest", "createUserRequest", "declineUserRequest", "deleteRequestQuotaDefault", "deleteUserQuotaOverride",
 		"getMyRequestQuota", "getRequestQuotaDefault", "getSlotRequestRights", "getTVRequestTarget", "getUserQuotaOverride", "getUserRequest", "getUserRequestQuota",
 		"listUserRequests", "putRequestQuotaDefault", "putSlotRequestRights", "putUserQuotaOverride", "retryUserRequest", "searchRequestableTV", "withdrawUserRequest"}; !slices.Equal(drafts, want) {
-		t.Fatalf("draft operations: %v", drafts)
+		t.Fatalf("request operations: %v", drafts)
 	}
 
 	// Transport checks come before the workflow, which they leave untouched.
@@ -975,8 +959,9 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	}
 
 	// Jobs of the movie and TV workflows read as before.
-	s.exec(`INSERT INTO river_job (kind, args, max_attempts, state, finalized_at) VALUES ('first_live', '{"action":"search","movieId":1,"target":"movie-search","owner":"owner"}', 1, 'completed', CURRENT_TIMESTAMP)`)
-	s.must(s.db.QueryRowContext(t.Context(), "SELECT MAX(id) FROM river_job").Scan(&job))
+	// RETURNING names this row: running workers insert other jobs concurrently.
+	s.must(s.db.QueryRowContext(t.Context(), `INSERT INTO river_job (kind, args, max_attempts, state, finalized_at)
+		VALUES ('first_live', '{"action":"search","movieId":1,"target":"movie-search","owner":"owner"}', 1, 'completed', CURRENT_TIMESTAMP) RETURNING id`).Scan(&job))
 	for _, who := range []caller{owner, mod, tvMod} {
 		if got := s.readJob(who, job); got.Type != "search" || got.Target.Type != "search" || got.Target.Id != "movie-search" || got.CreatedBy != "owner" || got.State != "succeeded" {
 			t.Fatalf("movie job: %+v", got)
