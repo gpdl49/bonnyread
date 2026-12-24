@@ -86,3 +86,49 @@ func (s *server) ResolveProfileEntityConflicts(ctx context.Context, req gen.Reso
 	tag := ProfileEntityETag(body.Entity.Revision)
 	return gen.ResolveProfileEntityConflicts200JSONResponse{Body: body, Headers: gen.ResolveProfileEntityConflicts200ResponseHeaders{ETag: &tag}}, err
 }
+
+// ProfileListingBackend lists PCD databases, the entities of one database
+// and its pending conflicts (07-profiles PRF-044, PRF-107). Lists are
+// cursor-paged by id (API-024); a cursor is bound to its database and
+// filters (API-025). The profile resource is unscoped (IAM-062), so the
+// route authoriser's profile:read check is the whole authorisation.
+type ProfileListingBackend interface {
+	ListProfileDatabases(ctx context.Context, params gen.ListProfileDatabasesParams) (gen.ProfileDatabasePage, error)
+	ListProfileDatabaseEntities(ctx context.Context, databaseID int64, params gen.ListProfileDatabaseEntitiesParams) (gen.ProfileEntitySummaryPage, error)
+	ListProfileDatabaseConflicts(ctx context.Context, databaseID int64, params gen.ListProfileDatabaseConflictsParams) (gen.ProfileConflictPage, error)
+}
+
+func (s *server) profileListingBackend() (ProfileListingBackend, error) {
+	backend, ok := s.backend.(ProfileListingBackend)
+	if !ok {
+		return nil, &Problem{Status: http.StatusNotImplemented, Code: "not_implemented", Detail: "This backend does not manage profile databases."}
+	}
+	return backend, nil
+}
+
+func (s *server) ListProfileDatabases(ctx context.Context, req gen.ListProfileDatabasesRequestObject) (gen.ListProfileDatabasesResponseObject, error) {
+	backend, err := s.profileListingBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ListProfileDatabases(ctx, req.Params)
+	return gen.ListProfileDatabases200JSONResponse(body), err
+}
+
+func (s *server) ListProfileDatabaseEntities(ctx context.Context, req gen.ListProfileDatabaseEntitiesRequestObject) (gen.ListProfileDatabaseEntitiesResponseObject, error) {
+	backend, err := s.profileListingBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ListProfileDatabaseEntities(ctx, req.DatabaseId, req.Params)
+	return gen.ListProfileDatabaseEntities200JSONResponse(body), err
+}
+
+func (s *server) ListProfileDatabaseConflicts(ctx context.Context, req gen.ListProfileDatabaseConflictsRequestObject) (gen.ListProfileDatabaseConflictsResponseObject, error) {
+	backend, err := s.profileListingBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ListProfileDatabaseConflicts(ctx, req.DatabaseId, req.Params)
+	return gen.ListProfileDatabaseConflicts200JSONResponse(body), err
+}
