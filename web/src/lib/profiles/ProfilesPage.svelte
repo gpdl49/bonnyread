@@ -9,6 +9,7 @@
   import FormatEditor from './FormatEditor.svelte';
   import FormatList from './FormatList.svelte';
   import ProfileEditor from './ProfileEditor.svelte';
+  import ProfileDatabases from './ProfileDatabases.svelte';
   import ProfileList from './ProfileList.svelte';
   import QualitySizes from './QualitySizes.svelte';
   import SlotLinks from './SlotLinks.svelte';
@@ -64,6 +65,7 @@
     <div class="wide delay-grid"><DelayProfiles {base} {allowed} unauthenticated={() => unauthenticated()} /></div>
     {#if allowed('profile:read')}
       <div class="wide"><QualitySizes editable={allowed('profile:update')} {unauthenticated} /></div>
+      <div class="wide"><ProfileDatabases {base} {allowed} {unauthenticated} /></div>
     {/if}
     {#if profiles.blocklistState !== 'hidden'}
       <div class="wide"><BlocklistPanel {profiles} {allowed} /></div>
