@@ -40,8 +40,10 @@ system libraries and then run `npm run smoke`. Set `CHROMIUM_EXECUTABLE` to use 
 Chromium binary. The smoke serves the built SPA and a synthetic API over loopback at both
 root and a nested prefix.
 
-It signs in as an Owner on a desktop viewport under the nested prefix, and as a Member on a
-phone viewport at the root, with principals that carry the built-in role grants. Each run
+It signs in as an Owner on a desktop viewport under the nested prefix, then as a Member and
+as an Owner on a 390 px phone viewport at the root, with principals that carry the built-in
+role grants. The phone runs fail if the page scrolls horizontally. The Owner phone run also
+runs axe with the e2e suite's WCAG tags over every admin panel. Each run
 checks the boot reads: health, the principal (`auth/me`), API keys and every panel the
 principal can see. The fixtures are synthetic and shaped to the contract. The smoke fails
 on any request it does not expect, any read the principal's permissions should hide, any
