@@ -2796,6 +2796,66 @@ paths:
           description: Deleted custom format.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases:
+    get:
+      operationId: listProfileDatabases
+      summary: List linked PCD profile databases
+      description: Lists linked profile databases ordered by id (PRF-107), cursor-paged (API-024). Each item carries its entity count and pending conflict count. Remote URLs and credentials are never returned.
+      x-permission: profile:read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of databases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabasePage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/entities:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    get:
+      operationId: listProfileDatabaseEntities
+      summary: List the entities of a PCD profile database
+      description: 'Lists the entities of one database ordered by id, which survives upstream renames (PRF-022), cursor-paged (API-024). Repeat `kind` to match any of several aggregates (API-026). A cursor is bound to the database and the `kind` set; reusing it with others returns 400 `cursor_mismatch` (API-025). Items are summaries: read the entity for its document and provenance. An unknown database returns 404 `not_found`.'
+      x-permission: profile:read
+      parameters:
+        - $ref: '#/components/parameters/ProfileAggregateFilter'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of entity summaries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEntitySummaryPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/conflicts:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    get:
+      operationId: listProfileDatabaseConflicts
+      summary: List pending conflicts of a PCD profile database
+      description: Lists every pending patch of one database with its `base`, `pendingUpstream` and `value` (PRF-044), ordered by patch id, cursor-paged (API-024). Repeat `kind` to match any of several aggregates. A cursor is bound to the database and the `kind` set (API-025). Each item carries the entity revision to send as `If-Match` when resolving it through `POST /api/v1/profile-entities/{entityId}/conflicts/resolve`. Patch authors are not returned. An unknown database returns 404 `not_found`.
+      x-permission: profile:read
+      parameters:
+        - $ref: '#/components/parameters/ProfileAggregateFilter'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of pending conflicts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileConflictPage'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/profile-entities/{entityId}:
     parameters:
       - $ref: '#/components/parameters/ProfileEntityId'
@@ -4100,6 +4160,23 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/TVCatalogID'
+    ProfileDatabaseId:
+      name: databaseId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    ProfileAggregateFilter:
+      name: kind
+      in: query
+      description: Aggregate kinds to include; repeat to match any of them.
+      schema:
+        type: array
+        maxItems: 9
+        items:
+          $ref: '#/components/schemas/ProfileAggregate'
     ProfileEntityId:
       name: entityId
       in: path
@@ -8151,6 +8228,203 @@ components:
           description: Stored patches sorted by path, draft before local.
           items:
             $ref: '#/components/schemas/ProfilePatch'
+    ProfileDatabase:
+      type: object
+      required:
+        - id
+        - name
+        - shortName
+        - kind
+        - strategy
+        - writable
+        - entityCount
+        - pendingConflicts
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        shortName:
+          type: string
+        kind:
+          type: string
+          enum:
+            - git
+            - local
+            - bundled
+        strategy:
+          type: string
+          enum:
+            - override
+            - align
+            - ask
+        writable:
+          type: boolean
+          description: Whether the database accepts draft-layer patches.
+        entityCount:
+          type: integer
+          format: int64
+          minimum: 0
+        pendingConflicts:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Stored patches awaiting a resolution.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProfileDatabasePage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileDatabase'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    ProfileEntitySummary:
+      type: object
+      required:
+        - id
+        - databaseId
+        - kind
+        - name
+        - origin
+        - upstreamPresent
+        - revision
+        - overriddenPaths
+        - pendingConflicts
+        - draftPatches
+      description: One entity without its document. Only entities with origin `upstream` and `upstreamPresent` can be read or edited through `/api/v1/profile-entities/{entityId}`.
+      properties:
+        id:
+          type: integer
+          format: int64
+        databaseId:
+          type: integer
+          format: int64
+        kind:
+          $ref: '#/components/schemas/ProfileAggregate'
+        name:
+          type: string
+          description: Upstream name; a rename patch does not change it.
+        origin:
+          type: string
+          enum:
+            - upstream
+            - local
+            - detached
+        upstreamPresent:
+          type: boolean
+          description: False once upstream removed the entity.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        overriddenPaths:
+          type: integer
+          minimum: 0
+          description: Paths with an active local patch.
+        pendingConflicts:
+          type: integer
+          minimum: 0
+          description: Patches awaiting a resolution, in either layer.
+        draftPatches:
+          type: integer
+          minimum: 0
+          description: Stored draft-layer patches.
+    ProfileEntitySummaryPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileEntitySummary'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    ProfileConflict:
+      type: object
+      required:
+        - patchId
+        - entityId
+        - entityKind
+        - entityName
+        - entityRevision
+        - layer
+        - op
+        - path
+      description: One pending patch (PRF-044). `base`, `value` and `pendingUpstream` are omitted when absent; a JSON `null` is a present value.
+      properties:
+        patchId:
+          type: integer
+          format: int64
+        entityId:
+          type: integer
+          format: int64
+        entityKind:
+          $ref: '#/components/schemas/ProfileAggregate'
+        entityName:
+          type: string
+        entityRevision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Send as the `If-Match` revision when resolving.
+        layer:
+          $ref: '#/components/schemas/ProfilePatchLayer'
+        op:
+          type: string
+          enum:
+            - set
+            - add
+            - remove
+            - create
+            - delete
+        path:
+          type: string
+        conflict:
+          type: string
+          enum:
+            - guard_mismatch
+            - duplicate_key
+            - missing_target
+          description: Stored conflict reason, omitted when none was recorded.
+        base:
+          description: Upstream value the intent was written against.
+        value:
+          description: Intended value.
+        pendingUpstream:
+          description: Upstream value awaiting a resolution.
+    ProfileConflictPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileConflict'
+        nextCursor:
+          type:
+            - string
+            - 'null'
     ProfileEntityInput:
       type: object
       additionalProperties: false
