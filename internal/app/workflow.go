@@ -80,6 +80,8 @@ func workSubject(args workArgs) string {
 	switch args.Action {
 	case tvSearchAction:
 		return "tv_search:" + args.Target
+	case tvSeasonSearchAction:
+		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
 	case tvSubmitAction, tvObserveAction, tvImportAction:
 		return tvDownloadSubject(args.Target)
 	default:
@@ -93,6 +95,8 @@ func (work attempt) run(ctx context.Context) error {
 		return work.search(ctx)
 	case tvSearchAction:
 		return work.searchTVEpisode(ctx)
+	case tvSeasonSearchAction:
+		return work.searchTVSeason(ctx)
 	case tvSubmitAction, tvObserveAction:
 		return work.downloadTV(ctx)
 	case tvImportAction:

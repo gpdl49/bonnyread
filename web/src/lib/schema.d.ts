@@ -661,6 +661,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/series/{seriesId}/seasons/{seasonId}/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+                seasonId: components["schemas"]["TVCatalogID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue TV season recommendations
+         * @description Searches interactive Newznab indexers for a standard season in the series' configured TV acquisition placement. The season must have verified numbering and at least one monitored, aired episode. The result previews coverage and never starts a download.
+         */
+        post: operations["createTVSeasonSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/season-searches/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["schemas"]["TVCatalogID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a TV season recommendation job
+         * @description Only the requesting principal with search permission on the original TV library placement can poll. Results are available for 60 minutes from enqueue and contain no download links.
+         */
+        get: operations["getTVSeasonSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tv/searches/{searchId}/results": {
         parameters: {
             query?: never;
@@ -2725,6 +2770,48 @@ export interface components {
         SearchResults: {
             items: components["schemas"]["ReleaseResult"][];
             nextCursor: string | null;
+        };
+        TVSeasonSearchJob: {
+            id: components["schemas"]["TVCatalogID"];
+            /** @enum {string} */
+            state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            result?: components["schemas"]["TVSeasonRecommendations"];
+        };
+        TVSeasonRecommendations: {
+            indexers: components["schemas"]["TVSeasonIndexerResult"][];
+        };
+        TVSeasonIndexerResult: {
+            /** Format: uuid */
+            indexerId: string;
+            /** @enum {string} */
+            outcome: "ok" | "skipped" | "error" | "budget_denied";
+            count: number;
+            reason?: string;
+            errorClass?: string;
+            /** Format: date-time */
+            retryAt?: string;
+            candidates: components["schemas"]["TVSeasonCandidate"][];
+        };
+        TVSeasonCandidate: {
+            /** @description Opaque candidate ID for correlating findings in this preview. */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            verdict: "accept" | "reject" | "defer";
+            /** @description Episode numbers covered by the release. */
+            episodes: number[];
+            /** @description Episode numbers the release would fill or upgrade. */
+            gain: number[];
+            fullSeason: boolean;
+            /** @description The coverage selector recommends this candidate. */
+            selected: boolean;
+            /** @description The selector retained this candidate as an alternative. */
+            fallback: boolean;
+            /** @description The selector used its bounded greedy fallback. */
+            selectionFallback?: boolean;
+            /** @description Position in the season selection ranking. */
+            rank?: number;
+            findings: components["schemas"]["EvaluationFinding"][];
         };
         TVSearchResults: {
             /**
@@ -5146,6 +5233,85 @@ export interface operations {
                 };
             };
             /** @description Invalid action or an idempotency key reused with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createTVSeasonSearch: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                seriesId: components["parameters"]["TVSeriesID"];
+                seasonId: components["schemas"]["TVCatalogID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Season recommendation job queued or already active for the requester. */
+            202: {
+                headers: {
+                    /** @description Poll this URL for job status and recommendations. */
+                    Location: string;
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSeasonSearchJob"];
+                };
+            };
+            /** @description The placement or season is ineligible. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was reused for a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTVSeasonSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["schemas"]["TVCatalogID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job status and, once complete, per-indexer outcomes and recommendations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSeasonSearchJob"];
+                };
+            };
+            /** @description The season search has expired. */
             422: {
                 headers: {
                     [name: string]: unknown;
