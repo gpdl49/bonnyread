@@ -8,6 +8,12 @@ export const tvReleaseTitles = {
   pack: 'Harbor.Signal.S01.1080p.WEB-DL.H264-Synthetic'
 };
 
+export const tvSeasonReleaseTitles = {
+  pack: tvReleaseTitles.pack,
+  exact: tvReleaseTitles.exact,
+  other: tvReleaseTitles.other
+};
+
 // Daily releases carry the local air date. Only the first names the episode.
 export const tvDailyReleaseTitles = {
   'daily-exact': 'Morning.Ledger.2025.01.01.1080p.WEB-DL.H264-Synthetic',
@@ -38,7 +44,9 @@ export async function fakeTVIndexer() {
     const target = ['tvdbid', 'season', 'ep', 'cat'].map((name) => params.get(name) ?? '');
     searches.push(target);
     // A daily episode is searched by year and month/day (the Newznab daily convention).
-    const releases = target.join(':') === `${harborSignal.id}:1:1:5000` ? tvReleaseTitles
+    // A season search (no episode) offers the pack and both single episodes.
+    const releases = target.join(':') === `${harborSignal.id}:1::5000` ? tvSeasonReleaseTitles
+      : target.join(':') === `${harborSignal.id}:1:1:5000` ? tvReleaseTitles
       : target.join(':') === `${morningLedger.id}:2025:01/01:5000` ? tvDailyReleaseTitles : undefined;
     // Harbor Signal's second aired episode has no releases yet, by TVDB ID or
     // by the title fallback that follows an unmatched ID search.

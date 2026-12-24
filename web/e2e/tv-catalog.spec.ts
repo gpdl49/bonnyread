@@ -4,39 +4,11 @@ import type { Page } from '@playwright/test';
 import type { Schema } from '../src/lib/api';
 import { tvCategory } from './support/fake-nzbfast';
 import { fakeTVIndexer, tvDailyReleaseTitles, tvNZB, tvReleaseTitles } from './support/fake-tv-indexer';
-import { expect, expectAccessible, expectNoSecrets, signIn, test } from './support/fixtures';
-import { fixtureMedia, type Stack } from './support/stack';
+import { expect, expectAccessible, expectNoSecrets, test } from './support/fixtures';
+import { fixtureMedia } from './support/stack';
 import { ambiguousIMDbID, eveningAtlas, harborSignal, morningLedger } from './support/tv-catalog-fixtures';
+import { openTVLibrary, registerTVIndexer } from './support/tv-library';
 import { libraryFiles, region } from './support/workflow';
-
-async function openTVLibrary(page: Page, stack: Stack, includeTMDb = true) {
-  await signIn(page, stack);
-  const sources: [string, string][] = [['TheTVDB', stack.tvdb.acceptedKey]];
-  if (includeTMDb) sources.unshift(['TMDB', stack.tmdb.key]);
-  await page.getByRole('link', { name: 'Metadata sources', exact: true }).click();
-  const credentials = region(page, 'Metadata sources');
-  for (const [source, key] of sources) {
-    const form = credentials.getByRole('form', { name: `${source} API key` });
-    await form.getByLabel('API key').fill(key);
-    await form.getByRole('button', { name: `Save ${source} API key` }).click();
-    await expect(credentials.getByRole('status')).toHaveText(`${source} override API key saved.`);
-  }
-  await page.getByRole('link', { name: 'TV', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'TV library' })).toBeVisible();
-}
-
-async function registerTVIndexer(page: Page, indexer: Awaited<ReturnType<typeof fakeTVIndexer>>) {
-  await page.getByRole('link', { name: 'Indexers', exact: true }).click();
-  const indexers = region(page, 'Indexers');
-  await indexers.getByRole('button', { name: 'Add indexer' }).click();
-  await indexers.getByLabel('Name', { exact: true }).fill('Synthetic TV Newznab');
-  await indexers.getByLabel('Protocol').selectOption('newznab');
-  await indexers.getByLabel('Base URL').fill(indexer.origin);
-  await indexers.getByLabel('API key').fill(indexer.key);
-  await indexers.getByRole('button', { name: 'Save indexer' }).click();
-  await expect(indexers.getByRole('listitem').filter({ hasText: 'Synthetic TV Newznab' })).toBeVisible();
-  await page.getByRole('link', { name: 'TV', exact: true }).click();
-}
 
 async function searchTV(page: Page, title: string) {
   const add = region(page, 'Add TV series');

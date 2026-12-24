@@ -5,7 +5,9 @@
   import { canAccessTV, canAccessTVAcquisition } from '$lib/security/permissions';
   import TVDownloads from './TVDownloads.svelte';
   import TVEpisodeSearch from './TVEpisodeSearch.svelte';
-  import { episodeLabel } from './tv-acquisition';
+  import TVSeasonSearch from './TVSeasonSearch.svelte';
+  import { episodeLabel, supportsTVCommand } from './tv-acquisition';
+  import { seasonSearchBlock, tvSeasonSearchPath } from './tv-season-search';
   import TVRequestForm from '$lib/requests/TVRequestForm.svelte';
   import { RequestBook } from '$lib/requests/requests.svelte';
   import { discoverRequestSupport, mayRequest, requestAccess } from '$lib/requests/requests';
@@ -44,6 +46,9 @@
   let wantedLoaded = $state(false);
   let wantedError = $state('');
   let selectedEpisode = $state<{ id: string; label: string }>();
+  let selectedSeason = $state<{ id: string; label: string }>();
+  // Season search stays hidden unless the server advertises it.
+  let seasonSearchSupported = $state(false);
   type SeriesTypeChoice = Schema['SetTVSeriesType']['seriesType'];
   let seriesTypeChoice = $state<SeriesTypeChoice>('standard');
   const daily = $derived(details?.seriesType.selected === 'daily');
@@ -61,7 +66,10 @@
   const canReadDownloads = $derived(canAccessTVAcquisition(principal, 'activity:read'));
 
   $effect(() => {
-    if (!canRead || !canSearch) selectedEpisode = undefined;
+    if (!canRead || !canSearch) {
+      selectedEpisode = undefined;
+      selectedSeason = undefined;
+    }
     if (!canRead || !canReadDownloads) queuedDownload = '';
   });
 
@@ -84,7 +92,13 @@
     return season > 0 && episode.number > 0 && (!daily || Boolean(episode.airDate));
   }
 
+  function selectSeason(series: Series, season: Schema['TVSeason']) {
+    selectedEpisode = undefined;
+    selectedSeason = { id: season.id, label: `${series.title} · ${season.title}` };
+  }
+
   function selectEpisode(series: Series, season: number, episode: Episode) {
+    selectedSeason = undefined;
     selectedEpisode = {
       id: episode.id,
       label: `${series.title} · ${episodeLabel(daily, season, episode)} · ${episode.title}`
@@ -209,6 +223,7 @@
     busy = 'details';
     opened = item;
     selectedEpisode = undefined;
+    selectedSeason = undefined;
     queuedDownload = '';
     details = undefined;
     detailError = '';
@@ -219,6 +234,10 @@
       showDetails(await read(api.GET('/api/v1/tv/series/{seriesId}', {
         params: { path: { seriesId: item.id } }, signal: requests.signal
       })));
+      if (canSearch && !seasonSearchSupported) {
+        void supportsTVCommand(base, tvSeasonSearchPath, 'createTVSeasonSearch', requests.signal, unauthenticated)
+          .then((supported) => { seasonSearchSupported = supported; });
+      }
     } catch (cause) {
       detailError = failure(cause);
     } finally {
@@ -238,6 +257,7 @@
       const item = details!.series;
       opened = item;
       selectedEpisode = undefined;
+      selectedSeason = undefined;
       series = series.map((prior) => prior.id === item.id ? item : prior);
       detailNotice = 'Series metadata refreshed.';
     } catch (cause) {
@@ -261,6 +281,7 @@
         body: { seriesType: seriesTypeChoice }, signal: requests.signal
       })));
       selectedEpisode = undefined;
+      selectedSeason = undefined;
       detailNotice = `${seriesTypeLabels[details!.seriesType.selected]} numbering selected. Files already in the library keep their names.`;
     } catch (cause) {
       detailError = failure(cause);
@@ -462,8 +483,19 @@
           <p class="empty">Set <code>BONNYREAD_TV_LIBRARY_DIR</code> to a dedicated writable folder to monitor episodes.</p>
         {/if}
         {#each details.seasons as season (season.id)}
+          {@const block = seasonSearchBlock(details, season, Date.now())}
           <section aria-labelledby={`tv-season-${season.id}`}>
-            <h3 class="season-title" id={`tv-season-${season.id}`}>{season.title}</h3>
+            <div class="season-head">
+              <h3 class="season-title" id={`tv-season-${season.id}`}>{season.title}</h3>
+              {#if canSearch && seasonSearchSupported && !block}
+                <button type="button" class="button secondary" disabled={busy !== '' || selectedSeason?.id === season.id}
+                  aria-label={`Search ${season.title} for season recommendations`}
+                  onclick={() => details && selectSeason(details.series, season)}>Search season</button>
+              {/if}
+            </div>
+            {#if canSearch && seasonSearchSupported && block && season.number > 0 && details.monitoringConfigured}
+              <p class="detail season-note">{block}</p>
+            {/if}
             {#if season.episodes.length}
               <ul class="records">
                 {#each season.episodes as episode (episode.id)}
@@ -501,6 +533,14 @@
         {:else}
           <p class="empty">No seasons in this series.</p>
         {/each}
+        {#if canSearch && selectedSeason}
+          {@const season = details.seasons.find(({ id }) => id === selectedSeason?.id)}
+          {#if season}
+            {#key selectedSeason.id}
+              <TVSeasonSearch seriesId={details.series.id} {season} label={selectedSeason.label} {unauthenticated} />
+            {/key}
+          {/if}
+        {/if}
         {#if canSearch && selectedEpisode}
           {#key selectedEpisode.id}
             <TVEpisodeSearch seriesId={details.series.id} episodeId={selectedEpisode.id} label={selectedEpisode.label}
@@ -560,7 +600,10 @@
   .manual { border-top: 1px solid var(--line); padding-top: 14px; }
   .lower-panel { margin-top: 20px; }
   .episode-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-  .season-title { padding: 12px 18px; border-top: 1px solid var(--line); font-size: .94rem; }
+  .season-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 0 18px 0 0; border-top: 1px solid var(--line); }
+  .season-title { padding: 12px 18px; font-size: .94rem; }
+  .season-note { padding: 0 18px 8px; }
   .series-type { padding: 12px 18px; border-top: 1px solid var(--line); }
   .series-type h3 { font-size: .94rem; margin: 0 0 6px; }
   .series-type form { padding: 8px 0 0; }
