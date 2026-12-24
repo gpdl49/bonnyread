@@ -15,10 +15,12 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"golang.org/x/sys/unix"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
+
+// ErrDurablePlacementUnsupported means library writes cannot be committed safely.
+var ErrDurablePlacementUnsupported = errors.New("durable library writes are unsupported on this platform")
 
 var ErrConflict = errors.New("library path conflicts with an existing entry")
 
@@ -148,6 +150,9 @@ func (roots *Roots) Inspect(ctx context.Context, source string) (Fingerprint, er
 func (roots *Roots) Commit(ctx context.Context, effect Effect) (commitErr error) {
 	if effect.AttemptID == uuid.Nil || !effectID(effect.ID) || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
 		return errors.New("invalid import effect")
+	}
+	if err := checkPlacementWrites(); err != nil {
+		return err
 	}
 	library := roots.library
 	if effect.RootPath != "" {
@@ -279,15 +284,6 @@ func effectID(id string) bool {
 	return true
 }
 
-func syncDirectory(root *os.Root) error {
-	dir, err := root.Open(".")
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	return dir.Sync()
-}
-
 func openDirectory(root *os.Root, relative string, create bool) (*os.Root, error) {
 	current, err := root.OpenRoot(".")
 	if err != nil || relative == "." {
@@ -366,7 +362,7 @@ func openRegular(root *os.Root, name string) (*os.File, error) {
 	if !before.Mode().IsRegular() {
 		return nil, errors.New("media file is not a regular file")
 	}
-	file, err := root.OpenFile(name, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	file, err := openRegularFile(root, name)
 	if err != nil {
 		return nil, err
 	}
