@@ -1,0 +1,130 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"gopkg.in/yaml.v3"
+)
+
+func TestReleaseFilterErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name, filter, kind string
+	}{
+		{"unsupported", "{name: validate, args: example}", "unsupported-filter"},
+		{"unknown key", "{name: regexp, args: x, extra: y}", "unsupported-filter"},
+		{"invalid regexp", "{name: regexp, args: '['}", "filter-regex-invalid"},
+		{"unknown block", "{name: regexp, args: '\\p{IsSyntheticMissing}'}", "regex_unknown_block"},
+		{"bad scalar type", "{name: regexp, args: 12}", "filter-regex-args"},
+		{"bad arity", "{name: re_replace, args: ['x']}", "filter-regex-args"},
+		{"dynamic replacement", "{name: re_replace, args: ['x', '{{.Keywords}}']}", "unsupported-filter"},
+		{"long argument", "{name: regexp, args: '" + strings.Repeat("a", maxFilterRegexArgBytes+1) + "'}", "filter-regex-limit"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			search := fixtureSearch(t, "\n        - "+tc.filter)
+			// Definition failures are visible even when the response has no rows.
+			_, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: json.RawMessage("[]")})
+			if kind != tc.kind {
+				t.Fatalf("failure = %q, want %q", kind, tc.kind)
+			}
+		})
+	}
+}
+
+func TestReleaseFilterLimits(t *testing.T) {
+	list := "\n        - {name: regexp, args: '(.+)'}"
+	search := fixtureSearch(t, strings.Repeat(list, maxReleaseFilters+1))
+	_, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: json.RawMessage("[]")})
+	if kind != "filter-regex-limit" {
+		t.Fatalf("filter count failure = %q", kind)
+	}
+
+	capture, err := compileCapture("(.+)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	replace, err := dotnetregex.CompileReplacement(".*", "$&$&")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manyMatches, err := dotnetregex.CompileReplacement(".", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name     string
+		filter   releaseFilter
+		value    string
+		deadline time.Time
+	}{
+		{"input", releaseFilter{capture: capture}, strings.Repeat("é", maxFilterValueBytes/2+1), time.Now().Add(time.Minute)},
+		{"output", releaseFilter{replacement: replace}, strings.Repeat("x", maxFilterValueBytes), time.Now().Add(time.Minute)},
+		{"match calls", releaseFilter{replacement: manyMatches}, strings.Repeat("a", 2048), time.Now().Add(time.Minute)},
+		{"deadline", releaseFilter{capture: capture}, "text", time.Time{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := applyReleaseFilters([]releaseFilter{tc.filter}, tc.value, tc.deadline)
+			if !errors.Is(err, dotnetregex.ErrReplaceLimit) {
+				t.Fatalf("limit error = %v", err)
+			}
+		})
+	}
+}
+
+func TestReleaseRegexpCapture(t *testing.T) {
+	for _, tc := range []struct {
+		pattern, value, want string
+	}{
+		{"(?<=:)([^;]+)", "préfixe:Élan;:Linden", "Élan"},
+		{"(optional)?x", "x;optionalx", ""},
+		{"no capture", "no capture", ""},
+		{"(absent)", "another value", ""},
+	} {
+		capture, err := compileCapture(tc.pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := applyReleaseFilters([]releaseFilter{{capture: capture}}, tc.value, time.Now().Add(time.Minute))
+		if err != nil || got != tc.want {
+			t.Fatalf("pattern %q: got %q, %v, want %q", tc.pattern, got, err, tc.want)
+		}
+	}
+}
+
+func TestReleaseFilterTimeoutDropsRow(t *testing.T) {
+	const pattern = "^(ok)|((?:a|aa)+)$"
+	search := fixtureSearch(t, "\n        - {name: regexp, args: '"+pattern+"'}")
+	input := strings.Repeat("a", 4096) + "!"
+	capture, err := compileCapture(pattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := applyReleaseFilters([]releaseFilter{{capture: capture}}, input, time.Now().Add(time.Minute)); !errors.Is(err, dotnetregex.ErrTimeout) {
+		t.Fatalf("capture error = %v, want timeout", err)
+	}
+	body, err := json.Marshal([]map[string]string{
+		{"raw": input, "url": "/dropped"},
+		{"raw": "ok", "url": "/kept"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	releases, kind := extractReleases(search, goldenCase{ResponseURL: "https://fixture.invalid", Body: body})
+	if kind != "" || len(releases) != 1 || releases[0].Download != "https://fixture.invalid/kept" {
+		t.Fatalf("released %d rows, failure %q", len(releases), kind)
+	}
+}
+
+func fixtureSearch(t *testing.T, filters string) *yaml.Node {
+	t.Helper()
+	const definition = "search:\n  rows: {selector: ''}\n  fields:\n    title:\n      selector: raw\n      filters:"
+	var root yaml.Node
+	if err := yaml.Unmarshal([]byte(definition+filters+"\n    download: {selector: url}"), &root); err != nil {
+		t.Fatal(err)
+	}
+	return field(root.Content[0], "search")
+}

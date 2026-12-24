@@ -19,8 +19,16 @@ search:
   fields:
     _rawtitle:
       selector: filename
+      filters:
+        - name: re_replace
+          args: ['(?<label>.+)\.edition$', '${label}']
+        - name: regexp
+          args: '(?<=^catalog:)([\p{IsBasicLatin}\p{IsLatin-1Supplement}]+)$'
     title:
-      text: '{{re_replace .Result._rawtitle "^(?<title>.+)\.edition$" "${title}"}}'
+      text: '{{.Result._rawtitle}}'
+      filters:
+        - name: re_replace
+          args: ['_+', ' ']
     download:
       selector: url
     leechers:

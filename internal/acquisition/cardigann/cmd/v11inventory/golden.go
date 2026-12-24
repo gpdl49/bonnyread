@@ -17,6 +17,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
+	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 	"gopkg.in/yaml.v3"
 )
@@ -211,6 +212,8 @@ func extractReleases(search *yaml.Node, c goldenCase) ([]acquisition.Release, st
 		return nil, "response-limit"
 	}
 	releases := make([]acquisition.Release, 0, len(list))
+	filterDeadline := time.Now().Add(releaseFilterBudget)
+rowsLoop:
 	for _, row := range list {
 		if _, ok := row.(map[string]any); !ok {
 			return nil, "invalid-row"
@@ -232,6 +235,17 @@ func extractReleases(search *yaml.Node, c goldenCase) ([]acquisition.Release, st
 					return nil, "invalid-field"
 				}
 			}
+			result, err = applyReleaseFilters(f.filters, result, filterDeadline)
+			if errors.Is(err, dotnetregex.ErrTimeout) {
+				// All configured fields in this subset are required to extract.
+				continue rowsLoop
+			}
+			if err != nil {
+				return nil, filterRegexError(err)
+			}
+			if len(f.filters) > 0 && (f.name == "title" || f.name == "download") && strings.TrimSpace(result) == "" {
+				continue rowsLoop
+			}
 			extracted[f.name], values.Result[f.name] = result, result
 		}
 		release, ok := toRelease(base, extracted)
@@ -244,13 +258,15 @@ func extractReleases(search *yaml.Node, c goldenCase) ([]acquisition.Release, st
 }
 
 type releaseField struct {
-	name string
-	path []string
-	text *cardigann.Template
+	name    string
+	path    []string
+	text    *cardigann.Template
+	filters []releaseFilter
 }
 
 func compileFields(fields *yaml.Node) ([]releaseField, string) {
 	var result []releaseField
+	remainingFilters := maxReleaseFilters
 	seen := map[string]bool{}
 	for i := 0; i < len(fields.Content); i += 2 {
 		key, value := fields.Content[i], fields.Content[i+1]
@@ -266,20 +282,31 @@ func compileFields(fields *yaml.Node) ([]releaseField, string) {
 			}
 		}
 		seen[key.Value] = true
-		if !onlyKeys(value, "selector", "text") || len(value.Content) != 2 || !isString(value.Content[1]) {
+		if !onlyKeys(value, "selector", "text", "filters") {
 			return nil, "unsupported-field"
 		}
-		f := releaseField{name: key.Value}
-		raw := value.Content[1].Value
-		if value.Content[0].Value == "text" {
-			tmpl, err := cardigann.Compile(raw)
+		selector, text := field(value, "selector"), field(value, "text")
+		if (selector == nil) == (text == nil) {
+			return nil, "unsupported-field"
+		}
+		filters, kind := compileReleaseFilters(field(value, "filters"), remainingFilters)
+		if kind != "" {
+			return nil, kind
+		}
+		remainingFilters -= len(filters)
+		f := releaseField{name: key.Value, filters: filters}
+		if text != nil {
+			if !isString(text) {
+				return nil, "unsupported-field"
+			}
+			tmpl, err := cardigann.Compile(text.Value)
 			if err != nil {
 				return nil, "field-" + templateError(err)
 			}
 			f.text = &tmpl
 		} else {
 			var ok bool
-			f.path, ok = compileSelector(raw)
+			f.path, ok = compileSelector(stringValue(selector))
 			if !ok || len(f.path) == 0 {
 				return nil, "unsupported-field"
 			}
