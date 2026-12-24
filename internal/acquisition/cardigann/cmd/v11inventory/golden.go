@@ -29,10 +29,13 @@ type goldenManifest struct {
 }
 
 type goldenCase struct {
-	PathIndex    int
-	Values       cardigann.SearchValues
-	ResponseURL  string
-	Body         json.RawMessage
+	PathIndex   int
+	Values      cardigann.SearchValues
+	ResponseURL string
+	Body        json.RawMessage
+	// Now is the deterministic clock for relative dates, in RFC 3339. A case
+	// that reads the current time without it fails with date-clock.
+	Now          *time.Time `json:",omitempty"`
 	WantPath     *string
 	WantInputs   map[string]string
 	WantReleases []acquisition.Release
@@ -213,11 +216,12 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 		return nil, "response-limit"
 	}
 	filterDeadline := time.Now().Add(releaseFilterBudget)
+	now := newClock(c.Now)
 	var source responseRows
 	if isHTML {
 		source, kind = parseHTMLRows(c.Body, rows)
 	} else {
-		source, kind = parseJSONRows(c.Body, rows, c.Values, filterDeadline)
+		source, kind = parseJSONRows(c.Body, rows, c.Values, filterDeadline, now)
 	}
 	if kind != "" {
 		return nil, kind
@@ -230,17 +234,26 @@ rowsLoop:
 		values.Result = make(map[string]string, len(selectors)+len(c.Values.Result))
 		maps.Copy(values.Result, c.Values.Result)
 		extracted := map[string]string{}
+		var typed typedFields
 		for _, f := range selectors {
 			result, present, kind := rawField(source, row, f, values)
 			if kind != "" {
 				return nil, kind
 			}
-			result, present, drop, kind := finishField(f, result, present, values, filterDeadline)
+			result, present, fate, kind := finishField(f, result, present, values, filterDeadline, now)
+			if kind == "" && fate == fieldKept && present {
+				result, present, fate, kind = typed.convert(f, result, now)
+			}
 			if kind != "" {
 				return nil, kind
 			}
-			if drop {
+			switch {
+			case fate == fieldDropsRow, fate == fieldThrows && isHTML:
+				// Cardigann skips an HTML row whose required field throws.
 				continue rowsLoop
+			case fate == fieldThrows:
+				// A required JSON field that throws fails the response.
+				return nil, "invalid-field"
 			}
 			if !present {
 				// An unset field renders empty through .Result, as in
@@ -253,7 +266,7 @@ rowsLoop:
 			// HTML rows without a title or download value are not Releases.
 			continue
 		}
-		release, ok := toRelease(base, extracted)
+		release, ok := toRelease(base, extracted, typed)
 		if !ok {
 			return nil, "invalid-release"
 		}
@@ -279,40 +292,107 @@ func rawField(source responseRows, row int, f releaseField, values cardigann.Sea
 	return source.value(row, f, values)
 }
 
+// fieldFate reports what a field does to its row.
+type fieldFate int
+
+const (
+	fieldKept fieldFate = iota
+	// fieldDropsRow: the row is not a Release.
+	fieldDropsRow
+	// fieldThrows: a required field failed as a Cardigann exception, which
+	// skips an HTML row and fails a JSON response.
+	fieldThrows
+)
+
+// failField returns the outcome of a field whose filter or conversion threw:
+// an optional field is unset without its default, as in Cardigann.
+func failField(f releaseField, fate fieldFate) (string, bool, fieldFate, string) {
+	if f.optional {
+		return "", false, fieldKept, ""
+	}
+	return "", false, fate, ""
+}
+
+// dateError maps a date or size error to its fixed code, or to a field
+// failure.
+func dateError(f releaseField, err error) (string, bool, fieldFate, string) {
+	switch {
+	case errors.Is(err, errDateInvalid), errors.Is(err, errSizeInvalid):
+		return failField(f, fieldThrows)
+	case errors.Is(err, errDateUnsupported):
+		return "", false, fieldKept, "unsupported-date"
+	case errors.Is(err, errSizeUnsupported):
+		return "", false, fieldKept, "unsupported-size"
+	case errors.Is(err, errDateClock):
+		return "", false, fieldKept, "date-clock"
+	}
+	return "", false, fieldKept, filterRegexError(err)
+}
+
 // finishField applies the field's filters and then its optional and default
-// modifiers. drop reports that the row is not a Release.
-func finishField(f releaseField, result string, present bool, values cardigann.SearchValues, deadline time.Time) (string, bool, bool, string) {
+// modifiers.
+func finishField(f releaseField, result string, present bool, values cardigann.SearchValues, deadline time.Time, now clock) (string, bool, fieldFate, string) {
 	if present {
 		var err error
-		result, err = applyReleaseFilters(f.filters, result, deadline)
+		result, err = applyReleaseFilters(f.filters, result, deadline, now)
 		if errors.Is(err, dotnetregex.ErrTimeout) {
 			// A timeout fails the field. Cardigann leaves an optional field
 			// unset without its default; a required field drops the row.
-			return "", false, !f.optional, ""
+			return failField(f, fieldDropsRow)
 		}
 		if err != nil {
-			return "", false, false, filterRegexError(err)
+			return dateError(f, err)
 		}
 	}
 	if f.optional && (!present || strings.TrimSpace(result) == "") {
 		// The default is rendered but not filtered, and a blank default
 		// leaves the field unset.
 		if f.fallback == nil {
-			return "", false, false, ""
+			return "", false, fieldKept, ""
 		}
 		fallback, err := f.fallback.Render(values)
 		if err != nil {
-			return "", false, false, "field-" + templateError(err)
+			return "", false, fieldKept, "field-" + templateError(err)
 		}
 		if strings.TrimSpace(fallback) == "" {
-			return "", false, false, ""
+			return "", false, fieldKept, ""
 		}
-		return fallback, true, false, ""
+		return fallback, true, fieldKept, ""
 	}
 	if present && len(f.filters) > 0 && (f.name == "title" || f.name == "download") && strings.TrimSpace(result) == "" {
-		return "", false, true, ""
+		return "", false, fieldDropsRow, ""
 	}
-	return result, present, false, ""
+	return result, present, fieldKept, ""
+}
+
+// typedFields holds the size and date fields as Prowlarr's ParseFields
+// converts them.
+type typedFields struct {
+	size *int64
+	date *time.Time
+}
+
+// convert parses the size and date fields after their filters and default,
+// as ParseFields does, and returns the text that .Result then holds: the
+// byte count, or the date in Prowlarr's RFC 1123 pattern.
+func (t *typedFields) convert(f releaseField, result string, now clock) (string, bool, fieldFate, string) {
+	switch f.name {
+	case "size":
+		n, err := parseBytes(result)
+		if err != nil {
+			return dateError(f, err)
+		}
+		t.size = &n
+		return strconv.FormatInt(n, 10), true, fieldKept, ""
+	case "date":
+		d, err := fromUnknown(result, now)
+		if err != nil {
+			return dateError(f, err)
+		}
+		t.date = &d
+		return formatRFC1123Z(d), true, fieldKept, ""
+	}
+	return result, true, fieldKept, ""
 }
 
 // responseRows yields the selected rows of one response and the raw value of
@@ -327,7 +407,7 @@ const maxResponseRows = 1024
 
 type jsonRows []map[string]any
 
-func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.SearchValues, deadline time.Time) (responseRows, string) {
+func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.SearchValues, deadline time.Time, now clock) (responseRows, string) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var doc any
@@ -338,7 +418,7 @@ func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.Search
 	if !ok {
 		return nil, "unsupported-rows"
 	}
-	if rows.count != nil && countBelowOne(doc, *rows.count, values, deadline) {
+	if rows.count != nil && countBelowOne(doc, *rows.count, values, deadline, now) {
 		return jsonRows{}, ""
 	}
 	selected := selectJSON(doc, selector)
@@ -785,7 +865,7 @@ func isHTTP(u *url.URL) bool {
 	return (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil
 }
 
-func toRelease(base *url.URL, fields map[string]string) (acquisition.Release, bool) {
+func toRelease(base *url.URL, fields map[string]string, typed typedFields) (acquisition.Release, bool) {
 	download, err := base.Parse(fields["download"])
 	title := strings.TrimSpace(fields["title"])
 	if title == "" || strings.TrimSpace(fields["download"]) == "" || err != nil || !isHTTP(download) {
@@ -803,11 +883,8 @@ func toRelease(base *url.URL, fields map[string]string) (acquisition.Release, bo
 		Protocol: model.ProtocolTorrent, GUID: guid, Key: fmt.Sprintf("%x", sha256.Sum256([]byte(guid))),
 		Title: title, Download: download.String(),
 	}
-	if size, ok := fields["size"]; ok {
-		r.Size, err = strconv.ParseInt(size, 10, 64)
-		if err != nil || r.Size < 0 {
-			return acquisition.Release{}, false
-		}
+	if typed.size != nil {
+		r.Size = *typed.size
 	}
 	if value, ok := fields["category"]; ok {
 		category, err := strconv.Atoi(value)
@@ -816,12 +893,8 @@ func toRelease(base *url.URL, fields map[string]string) (acquisition.Release, bo
 		}
 		r.Categories = []int{category}
 	}
-	if date, ok := fields["date"]; ok {
-		r.PublishedAt, err = time.Parse(time.RFC3339, date)
-		if err != nil {
-			return acquisition.Release{}, false
-		}
-		r.PublishedAt = r.PublishedAt.UTC()
+	if typed.date != nil {
+		r.PublishedAt = *typed.date
 	}
 	for _, name := range []string{"seeders", "leechers"} {
 		if value, ok := fields[name]; ok {

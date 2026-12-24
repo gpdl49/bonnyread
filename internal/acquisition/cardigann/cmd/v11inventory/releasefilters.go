@@ -15,9 +15,14 @@ const (
 	releaseFilterBudget = 2 * time.Second
 )
 
+// releaseFilter is one field filter: a regexp capture, a re_replace
+// replacement, a dateparse or timeparse layout, or the timeago, reltime or
+// fuzzytime date filters.
 type releaseFilter struct {
 	capture     *regexp2.Regexp
 	replacement *dotnetregex.Replacement
+	layout      *dateLayout
+	date        string // "timeago" or "fuzzytime"
 }
 
 func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, string) {
@@ -33,7 +38,34 @@ func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, str
 	filters := make([]releaseFilter, 0, len(list.Content))
 	for _, filter := range list.Content {
 		name := stringValue(field(filter, "name"))
-		if !onlyKeys(filter, "name", "args") || (name != "regexp" && name != "re_replace") {
+		if !onlyKeys(filter, "name", "args") {
+			return nil, "unsupported-filter"
+		}
+		switch name {
+		case "regexp", "re_replace":
+		case "dateparse", "timeparse":
+			args := field(filter, "args")
+			if !isString(args) || strings.Contains(args.Value, "{{") {
+				return nil, "unsupported-filter"
+			}
+			layout, ok := compileDateLayout(args.Value)
+			if !ok {
+				return nil, "unsupported-date-layout"
+			}
+			filters = append(filters, releaseFilter{layout: layout})
+			continue
+		case "timeago", "reltime", "fuzzytime":
+			// Prowlarr ignores the arguments of these filters.
+			if args := field(filter, "args"); args != nil && !scalarOrScalarList(args) {
+				return nil, "unsupported-filter"
+			}
+			date := "fuzzytime"
+			if name != date {
+				date = "timeago"
+			}
+			filters = append(filters, releaseFilter{date: date})
+			continue
+		default:
 			return nil, "unsupported-filter"
 		}
 		args, _, kind := filterRegexArgs(filter, name == "re_replace")
@@ -73,13 +105,13 @@ func compileCapture(pattern string) (*regexp2.Regexp, error) {
 	return capture, nil
 }
 
-func applyReleaseFilters(filters []releaseFilter, value string, deadline time.Time) (string, error) {
+func applyReleaseFilters(filters []releaseFilter, value string, deadline time.Time, now clock) (string, error) {
 	for _, filter := range filters {
 		if len(value) > maxFilterValueBytes || !time.Now().Before(deadline) {
 			return "", dotnetregex.ErrReplaceLimit
 		}
 		var err error
-		value, err = filter.apply(value, deadline)
+		value, err = filter.apply(value, deadline, now)
 		if err != nil {
 			return "", err
 		}
@@ -90,7 +122,23 @@ func applyReleaseFilters(filters []releaseFilter, value string, deadline time.Ti
 	return value, nil
 }
 
-func (filter releaseFilter) apply(value string, deadline time.Time) (string, error) {
+func (filter releaseFilter) apply(value string, deadline time.Time, now clock) (string, error) {
+	switch {
+	case filter.layout != nil:
+		return filter.layout.apply(value, now)
+	case filter.date == "timeago":
+		t, err := fromTimeAgo(value, now)
+		if err != nil {
+			return "", err
+		}
+		return formatRFC1123Z(t), nil
+	case filter.date == "fuzzytime":
+		t, err := fromUnknown(value, now)
+		if err != nil {
+			return "", err
+		}
+		return formatRFC1123Z(t), nil
+	}
 	if filter.replacement != nil {
 		return filter.replacement.Replace(value, maxFilterValueBytes, deadline)
 	}
