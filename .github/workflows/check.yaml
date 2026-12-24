@@ -11,7 +11,8 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Allow four sequential 40-minute test runs plus setup, vet and build.
+    timeout-minutes: 180
     env:
       BONNYREAD_CHECK_GO_TIMEOUT: 40m
     steps:
@@ -22,7 +23,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - run: ./scripts/check
+      - name: Test app race batch coverage
+        run: sh scripts/test-check-app-batches
+      - run: ./scripts/check --split-app-race
   api:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -159,7 +162,8 @@ jobs:
           exit "$status"
   postgres:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Allow four sequential 40-minute test runs plus setup, vet and build.
+    timeout-minutes: 180
     env:
       BONNYREAD_CHECK_GO_TIMEOUT: 40m
     services:
@@ -184,7 +188,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - run: ./scripts/check
+      - run: ./scripts/check --split-app-race
         env:
           BONNYREAD_TEST_POSTGRES_DSN: postgres://postgres:bonnyread_test@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/bonnyread_test?sslmode=disable
   expand-only:

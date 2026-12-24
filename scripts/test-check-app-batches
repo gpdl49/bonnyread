@@ -1,0 +1,129 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+fixture=$(mktemp -d)
+trap 'rm -rf -- "$fixture"' EXIT
+cd "$fixture"
+mkdir -p scripts cmd internal/app internal/raceonly internal/record web
+cp "$root/scripts/check" scripts/check
+go mod init example.com/checkfixture
+
+cat > internal/record/record.go <<'GO'
+package record
+
+import "os"
+
+func Add(name string) {
+	f, err := os.OpenFile(os.Getenv("CHECK_TEST_LOG"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		panic(err)
+	}
+	if _, err := f.WriteString(name + "\n"); err != nil {
+		f.Close()
+		panic(err)
+	}
+	if err := f.Close(); err != nil {
+		panic(err)
+	}
+}
+GO
+cat > internal/record/record_test.go <<'GO'
+package record
+
+import "testing"
+
+func TestOther(t *testing.T) { Add(t.Name()) }
+GO
+cat > internal/raceonly/race_test.go <<'GO'
+//go:build race
+
+package raceonly
+
+import (
+	"testing"
+
+	"example.com/checkfixture/internal/record"
+)
+
+func TestRaceOnlyPackage(t *testing.T) { record.Add(t.Name()) }
+GO
+cat > internal/app/app_test.go <<'GO'
+//go:build race
+
+package app
+
+import (
+	"testing"
+
+	"example.com/checkfixture/internal/record"
+)
+
+func TestPrefix(t *testing.T) {
+	record.Add(t.Name())
+	t.Run("child", func(t *testing.T) { record.Add(t.Name()) })
+}
+
+func TestPrefixLonger(t *testing.T) { record.Add(t.Name()) }
+
+func Example() {
+	record.Add("Example")
+	// Output:
+}
+
+func FuzzSeed(f *testing.F) {
+	f.Add("seed")
+	f.Fuzz(func(t *testing.T, _ string) { record.Add(t.Name()) })
+}
+GO
+cat > internal/app/no_race_test.go <<'GO'
+//go:build !race
+
+package app
+
+import "testing"
+
+func TestWithoutRace(t *testing.T) { t.Fatal("the race build is required") }
+GO
+gofmt -w internal
+
+check_fixture() {
+    CHECK_TEST_LOG="$fixture/$1.log" BONNYREAD_CHECK_GO_TIMEOUT=2m \
+        sh scripts/check --split-app-race > "$fixture/check.log" 2>&1 || {
+        cat "$fixture/check.log" >&2
+        exit 1
+    }
+    LC_ALL=C sort "$fixture/$1.log" > "$fixture/actual"
+    diff -u "$fixture/expected" "$fixture/actual"
+    test "$(grep -c '^Running ./internal/app race batch ' "$fixture/check.log")" -eq 3
+}
+
+cat > expected <<'CASES'
+Example
+FuzzSeed/seed#0
+TestOther
+TestPrefix
+TestPrefix/child
+TestPrefixLonger
+TestRaceOnlyPackage
+CASES
+check_fixture original
+
+cat > internal/app/added_test.go <<'GO'
+package app
+
+import (
+	"testing"
+
+	"example.com/checkfixture/internal/record"
+)
+
+func TestAddedLater(t *testing.T) { record.Add(t.Name()) }
+
+// Go identifiers may include non-ASCII letters.
+func TestÉditions(t *testing.T) { record.Add(t.Name()) }
+GO
+gofmt -w internal/app/added_test.go
+printf '%s\n' TestAddedLater TestÉditions >> expected
+LC_ALL=C sort -o expected expected
+check_fixture expanded
