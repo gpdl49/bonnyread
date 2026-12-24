@@ -419,9 +419,21 @@ def helper_facts(app, title, args):
 
 # ---------------------------------------------------------- statements
 
-ASSERT = re.compile(r"(?P<subject>.+?)\.Should\(\)\.(?P<verb>\w+)\((?P<arg>[^;]*)\)")
+ASSERT = re.compile(r"(?P<subject>.+?)\.Should\(\)\.(?P<verb>@?\w+)\((?P<arg>[^;]*)\)")
 ACCESSOR = re.compile(r"(?P<path>.*?)(?:\.(?P<acc>First|Single|SingleOrDefault)\(\)|\.(?P<count>Count))?")
 NEUTRAL = re.compile(r"(result|\w+)\.Should\(\)\.NotBeNull\(\)|ExceptionVerification\.\w+\(\)")
+# A brace-free array literal, `new[] { a, b }` or `new int[] { ... }`. It is rewritten to the
+# marker `@array(a,b)`, which is accepted only as the argument of an exact list assertion
+# (BeEquivalentTo or Equal); anywhere else the statement fails closed.
+ARRAY = re.compile(r"new(?: ?(?:int|string|Language))?\[\]\{([^{};]*)\}")
+EXACT_LIST_VERBS = ("BeEquivalentTo", "Equal")
+# Radarr's ordered title-list check: the count equals the expected array's length, then a
+# `for` loop from 0 in steps of 1 compares every MovieTitles[i] with expected[i]. Together they
+# assert the whole list in order. It is rewritten to the synthetic verb `@InOrder`.
+TITLES_LOOP = re.compile(
+    r"(\w+)\.MovieTitles\.Count\.Should\(\)\.Be\((\w+)\.Length\);"
+    r"for\(var (\w+)=#(\d+);\3<\1\.MovieTitles\.Count;\3\+=#(\d+)\)"
+    r"\{\1\.MovieTitles\[\3\]\.Should\(\)\.Be\(\2\[\3\]\);\}")
 
 
 def statements(body):
@@ -430,6 +442,14 @@ def statements(body):
     scope = "using(new AssertionScope()){"
     if text.count(scope) == 1 and text.endswith("}"):  # one trailing AssertionScope block only
         text = text.replace(scope, ";")[:-1]
+
+    def titles_loop(m):
+        if type(lits[int(m[4])]) is not int or lits[int(m[4])] != 0 \
+                or type(lits[int(m[5])]) is not int or lits[int(m[5])] != 1:
+            return m[0]  # any other loop stays a block statement
+        return f"{m[1]}.MovieTitles.Should().@InOrder({m[2]});"
+
+    text = ARRAY.sub(lambda m: f"@array({m[1]})", TITLES_LOOP.sub(titles_loop, text))
     if "{" in text or "}" in text:
         raise Unsupported("block-statement")
     return [s for s in text.split(";") if s], lits
@@ -497,6 +517,8 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
         if m := re.fullmatch(r"\(Language\)(\w+)", arg):
             if isinstance(env.get(m[1]), str):
                 return ("Language", env[m[1]])
+        if m := re.fullmatch(r"@array\((.*)\)", arg):
+            return [value(i) for i in m[1].split(",") if i]
         if m := re.fullmatch(r"(\w+)\.ToString\(Episode\.AIR_DATE_FORMAT\)", arg):
             if isinstance(bound.get(m[1]), tuple) and bound[m[1]][0] == "date":
                 return bound[m[1]][1]
@@ -527,6 +549,17 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
         if m := re.fullmatch(r"var (\w+)=(.+)", s):
             if generated and (f := re.fullmatch(r"string\.Format\(#(\d+),(.+)\)", m[2])):
                 env[m[1]] = formatted(lits[int(f[1])], f[2])
+                continue
+            if r := re.fullmatch(r"Enumerable\.Range\((\w+|#\d+),(?:(\w+|#\d+)|(\w+)-(\w+)\+#(\d+))\)"
+                                 r"\.ToArray\(\)", m[2]):
+                # Range(start, count): count is one value or `last - first + n` over int values.
+                parts = [value(r[1])] + ([value(r[2])] if r[2] else [value(r[3]), value(r[4]), lits[int(r[5])]])
+                if not all(type(v) is int for v in parts):
+                    raise Unsupported("unsupported-local")
+                count = parts[1] if r[2] else parts[1] - parts[2] + parts[3]
+                if count < 0:  # .NET throws ArgumentOutOfRangeException
+                    raise Unsupported("unsupported-local")
+                env[m[1]] = list(range(parts[0], parts[0] + count))
                 continue
             if d := re.fullmatch(r"new DateTime\((\w+),(\w+),(\w+)\)", m[2]):
                 y, mo, da = (env.get(g) for g in d.groups())
@@ -567,6 +600,10 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
         if generated and kind in CONTEXT_ENTRIES and prop == "Quality.Quality" and not acc:
             prop = f"@{app}-quality"  # the parse result's QualityModel.Quality, likewise
         arg = m["arg"]
+        if arg.startswith("@array(") and (m["verb"] not in EXACT_LIST_VERBS or acc):
+            raise Unsupported("unsupported-argument")
+        if m["verb"] == "@InOrder" and not (kind == "movie" and prop == "MovieTitles" and not acc):
+            raise Unsupported("unsupported-statement")
         facts.append((text, kind, prop, acc, m["verb"], value(arg) if arg else None))
     return facts
 
@@ -592,6 +629,22 @@ def project(app, kind, facts, ref):
             continue
         if prop == "" and entry_kind in CONTEXT_ENTRIES:
             unprojected["rejection-or-whole-result"] += 1
+            continue
+        if entry_kind == "movie" and prop == "MovieTitles":
+            # Radarr's MovieTitles is the whole cleaned name followed by its AKA- or
+            # slash-separated parts; a name without a separator stands alone. In the corpus
+            # vocabulary the first part is the title and the other parts, in order, are the
+            # alternate titles (the synthetic corpus asserts AKA names the same way).
+            if verb != "@InOrder" or acc or not isinstance(val, list) or not val \
+                    or not all(isinstance(t, str) and t.strip() for t in val):
+                unprojected["no-corpus-axis:movie.MovieTitles"] += 1
+                continue
+            parts = val[1:] or val
+            if val[0] in val[1:] or len(set(parts)) != len(parts):  # not a shape Radarr builds
+                unprojected["ambiguous-movie-titles"] += 1
+                continue
+            groups.setdefault(("structure", "title"), []).append(("string", "Be", parts[0]))
+            groups.setdefault(("structure", "alternate_titles"), []).append(("ordered", "Be", parts[1:]))
             continue
         target = (("attributes", "quality", prop[1:]) if prop in WHOLE_QUALITY
                   else PROPERTIES.get((entry_kind, prop)))
@@ -675,6 +728,8 @@ def convert(app, shape, val, ref):
             raise Unsupported(f"unknown-enum:{shape}")
         out = table[val[1]]
         return "scalar", out, None if out else "source-unknown-to-null"
+    if shape == "languages" and isinstance(val, list) and val and all(isinstance(v, tuple) for v in val):
+        return shape, [convert(app, shape, v, ref)[1] for v in val], None  # an exact array literal
     if shape == "languages" and isinstance(val, tuple):
         name = next((n for n in LANGUAGES if val[0] == "Language" and n.lower() == val[1].lower()), None)
         if name is None:
@@ -697,7 +752,7 @@ def convert(app, shape, val, ref):
 
 def fold(axis, items):
     shape = items[0][0]
-    if shape in ("scalar", "string", "int", "year", "id", "bool"):
+    if shape in ("scalar", "string", "int", "year", "id", "bool", "ordered"):
         values = set()
         for _, op, v in items:
             if op in ("BeTrue", "BeFalse"):
@@ -826,6 +881,8 @@ def validate(kind, axis, v):
         ok = isinstance(v, list) and v and all(isinstance(i, str) and i.strip() for i in v) \
             and len(set(v)) == len(v)
         v = sorted(v) if ok else v
+    elif axis == "alternate_titles":  # ordered, as corpus.go compares it
+        ok = isinstance(v, list) and all(isinstance(i, str) and i.strip() for i in v)
     elif axis in ("language", "hardcoded_subs", "editions"):
         ok = isinstance(v, list) and all(isinstance(i, str) and i.strip() for i in v) and len(set(v)) == len(v)
         v = sorted(v) if ok and axis != "editions" else v

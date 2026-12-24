@@ -76,11 +76,36 @@ are in each source description in `arr-provenance.json`.
   `entry: folder`. Only a literal `true` flag on a bound string is recognised; any other
   flag argument is `unsupported-subject`. The runtime parses these cases with
   `movie.ParseFolder`, which also accepts a year-first name.
+- **Range locals, array literals and ordered title loops (2026-12-24).** Three more
+  shapes are accepted in inline and generator rows:
+  - `var x = Enumerable.Range(start, count).ToArray()`, where `count` is one value or
+    `last - first + n` over integer arguments and literals. The local is the exact list
+    `start .. start + count - 1`; a negative count (which throws in .NET) or any other
+    count shape skips the row as `unsupported-local`.
+  - A brace-free array literal `new[] { a, b }` (or `new int[]`, `new string[]`,
+    `new Language[]`) whose elements are arguments, literals or enum members. It is
+    accepted only as the argument of `BeEquivalentTo` or `Equal` with no accessor, so it
+    asserts an exact list or set. Anywhere else it is `unsupported-argument`, and any other
+    brace still makes a `block-statement`. A cast element such as `(decimal)x` is
+    `unsupported-argument`.
+  - Radarr's ordered title check: `r.MovieTitles.Count.Should().Be(expected.Length)`
+    immediately followed by `for (var i = 0; i < r.MovieTitles.Count; i += 1)` around
+    the single statement `r.MovieTitles[i].Should().Be(expected[i])`. Together they assert
+    the whole list in order. Without the count, or with another start or step, the loop
+    stays a `block-statement`. Radarr builds `MovieTitles` as the cleaned name followed by
+    the parts it splits at `AKA` or ` / ` (blank parts and parts equal to the name are
+    dropped), so a list of one is a name without alternates. The projection maps the
+    first part to `title` and the remaining parts, in order, to `alternate_titles`, the
+    vocabulary of the synthetic corpus (`tidelock-aka-alternate-title`); a list of one
+    maps to that `title` and `[]`. A list whose name reappears among its parts, or with
+    repeated parts, is not a shape Radarr builds and is counted as
+    `ambiguous-movie-titles` (draft vocabulary decision, open for review).
 - **Statements (fail closed).** Every statement in the method must match a fixed shape:
   - `var x = <entry>(<param>)` with no property tail, where the entry is `ParseTitle`, `ParseMovieTitle` with
     one argument, a path or folder entry (above), `QualityParser.ParseQuality`,
     `ReleaseGroupParser.ParseReleaseGroup` or `LanguageParser.ParseLanguages`;
   - `<subject>.Should().<Verb>(<arg>)`, `NotBeNull` or `ExceptionVerification`;
+  - the range local, array literal and title loop above;
   - one trailing `using (new AssertionScope())` block;
   - the `new DateTime(y, m, d)` / `ToString(Episode.AIR_DATE_FORMAT)` pair. The format
     constant is checked to be `yyyy-MM-dd` at the pin.
@@ -142,7 +167,7 @@ are in each source description in `arr-provenance.json`.
   entries `entry: folder`. Cases from context-free
   attribute parsers get empty hints.
 - **Validation.** The emitted values mirror `corpus.go` validation. Both corpora load
-  with `LoadProvenance` and `LoadCorpus` from the current `corpus.go` (1343 and 819 cases).
+  with `LoadProvenance` and `LoadCorpus` from the current `corpus.go` (1374 and 831 cases).
 
 ## Not projected (explicitly unmeasured)
 
@@ -163,18 +188,30 @@ are in each source description in `arr-provenance.json`.
   2 IMDb id axes. The other 5 name only PortugueseBR or Flemish, which have no ISO
   639-1 code, and are skipped as `no-projectable-assertion`. No emitted folder row has
   a year-first name, so the corpus does not exercise the folder-only rule; synthetic
-  tests cover it.
+  tests cover it. The 12 `MovieTitles` loop rows (above) add 12 folder cases.
 - **Language.** Most language rows assert containment only. Since 2026-12-24 they are
   projected as `language_contains` (148 Sonarr and 40 Radarr axes, every former
   `contains-only` assertion; folder entries add 99 Radarr axes). Exact language sets
-  still rest on 9 Sonarr and 11 Radarr cases. Rows naming a language without an ISO 639-1 code (Original, SpanishLatino,
+  still rest on 18 Sonarr (9 of them from array literals) and 11 Radarr cases. Rows naming a language without an ISO 639-1 code (Original, SpanishLatino,
   PortugueseBrazil, Flemish and others) still poison the language axis.
 - **Revision.** No pinned row asserts a complete revision. Radarr's 286 inline partial
   revision assertions are projected as 280 partial revision axes, and Sonarr's 309 as
   303. None remain unprojected. The "other source" generator cases add 56 version-only
   revision axes to each corpus.
-- **Codec, HDR, obfuscation and alternate titles.** The pinned parser tests in these
-  files have no projectable assertions for them.
+- **Codec, HDR and obfuscation.** The pinned parser tests in these files have no
+  projectable assertions for them.
+- **Alternate titles (2026-12-24).** Radarr's 12 `MovieTitles` loop rows (folder
+  entries) are projected as 12 `title` and 12 `alternate_titles` axes; 9 have an
+  alternate title.
+- **Absolute ranges and exact array literals (2026-12-24).** Sonarr's 21
+  `Enumerable.Range` rows now assert exact `absolute_numbers`, 9 language rows assert an
+  exact `language` set from an array literal, and 1 Unicode row (no input rewrite)
+  asserts its absolute number. The 3 Sonarr rows asserting
+  `SpecialAbsoluteEpisodeNumbers` through `(decimal)` casts stay skipped
+  (`unsupported-argument`); that property has no corpus axis.
+- **Input rewrites.** 47 Sonarr `UnicodeReleaseParserFixture` rows rewrite the title
+  with `XmlCleaner.ReplaceUnicode` before parsing. The exporter does not model input
+  rewrites, so they stay `unsupported-statement`.
 - **Rejections.** Since 2026-12-24 every inline `Should().BeNull()` row on a context
   parse is projected as `rejected` (31 Sonarr and 23 Radarr rows), plus the two direct
   Sonarr `NotBeNull()` rows as `rejected: false`. Rejection tests built from loops,
@@ -192,18 +229,18 @@ rejects output directories inside the Bonnyread checkout.
 
 Two runs produced byte-identical outputs. The counts below were generated by the
 extractor (`arr-summary.md`, extractor SHA-256
-`241119f6d0eedb6a33e14a53f2a1096d08a969008d484c605f13c242cad17746`). The manifest
+`408a02e51e3ce91848fba6c54f8470dbf8242fa67fa9a62d440ceb3eea9e72bc`). The manifest
 also lists full per-file raw SHA-256 values and reasons.
 
 ## Generated counts
 
 ### sonarr `a8a82905e7cebad06a8414d84124cd13899abb89`
 
-Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5ef7a3fdfdb70b0fe5f88b92cae62cfb1bc6f0f8`.
+Corpus `sonarr-parsertests` (tv), 1374 cases, sha256 `36e76a9edcb5876655a25ffa1b458ede7ab1ce9c8470a55b61fd4cead8083366`.
 
 | Inline rows discovered | Emitted | Skipped | Commented-out rows (not discovered) |
 | ---: | ---: | ---: | ---: |
-| 1608 | 1251 | 357 | 23 |
+| 1608 | 1282 | 326 | 23 |
 
 | TestCaseSource declarations | Generator rows | Emitted rows | Emitted cases | Skipped rows |
 | ---: | ---: | ---: | ---: | ---: |
@@ -211,7 +248,7 @@ Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5e
 
 | File | Git blob | Discovered | Emitted | Skipped | Generator rows | Generator cases |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `AbsoluteEpisodeNumberParserFixture.cs` | `149208a3e49b2d240f1558cb81274e4ece6e2dc2` | 162 | 137 | 25 | 0 | 0 |
+| `AbsoluteEpisodeNumberParserFixture.cs` | `149208a3e49b2d240f1558cb81274e4ece6e2dc2` | 162 | 158 | 4 | 0 | 0 |
 | `AnimeMetadataParserFixture.cs` | `52794f6434c47c447cb4c63f8b4cef0c089c9ef1` | 36 | 36 | 0 | 0 | 0 |
 | `AnimeVersionFixture.cs` | `90c0ab2ce4a4bd4d8a21498f9262c0fc0353ac35` | 6 | 6 | 0 | 0 | 0 |
 | `CrapParserFixture.cs` | `7d55563e1fd3d9964949fc48495adce2fcdd0710` | 30 | 28 | 2 | 0 | 0 |
@@ -220,7 +257,7 @@ Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5e
 | `HashedReleaseFixture.cs` | `5c62ba81de3924d599e9cfdd96fdbf8bd2b8b933` | 0 | 0 | 0 | 20 | 20 |
 | `IsPossibleSpecialEpisodeFixture.cs` | `d810051882b64ec9a445f09552fbd7c8ce540c89` | 5 | 5 | 0 | 0 | 0 |
 | `IsoLanguagesFixture.cs` | `4c235369a51eb97c5b7df1c03e74fb3f589fe7fa` | 23 | 0 | 23 | 0 | 0 |
-| `LanguageParserFixture.cs` | `960af009e196506155f4907e5bf4cb450f666027` | 218 | 156 | 62 | 0 | 0 |
+| `LanguageParserFixture.cs` | `960af009e196506155f4907e5bf4cb450f666027` | 218 | 165 | 53 | 0 | 0 |
 | `MiniSeriesEpisodeParserFixture.cs` | `de4eb92a20d44bc4f9b2b50744a6168e11ac777c` | 11 | 11 | 0 | 0 | 0 |
 | `MultiEpisodeParserFixture.cs` | `84d445c9db0598896c77079d27791ec762f41fa6` | 77 | 77 | 0 | 0 | 0 |
 | `NormalizeEpisodeTitleFixture.cs` | `1f94af578290b180edeb2835aac61fff6899ed0b` | 6 | 0 | 6 | 0 | 0 |
@@ -239,15 +276,15 @@ Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5e
 | `SeriesTitleInfoFixture.cs` | `9d21862fa4ca3840d7faa965ce5266f30f8fc794` | 0 | 0 | 0 | 0 | 0 |
 | `SingleEpisodeParserFixture.cs` | `8dc803854d99920a34f402487b9232b3e9a8a460` | 185 | 185 | 0 | 0 | 0 |
 | `SubGroupParserFixture.cs` | `05c3f3a6a31484e0a70c9b6d5571cc450d4f07af` | 1 | 1 | 0 | 0 | 0 |
-| `UnicodeReleaseParserFixture.cs` | `2e3a3583b6fd3d249fe532b67e04bf37c3bfd4d3` | 56 | 7 | 49 | 0 | 0 |
+| `UnicodeReleaseParserFixture.cs` | `2e3a3583b6fd3d249fe532b67e04bf37c3bfd4d3` | 56 | 8 | 48 | 0 | 0 |
 | `UrlFixture.cs` | `2f8764d4b142090a8988800744fc8ab7648206d1` | 31 | 15 | 16 | 0 | 0 |
 | `ValidateParsedEpisodeInfoFixture.cs` | `656a06b8ff6241eef4c9ecaab716d9d86da6b36e` | 0 | 0 | 0 | 0 | 0 |
 
 | Axis | Count |
 | --- | ---: |
-| `absolute_numbers` | 547 |
-| `full_season` | 547 |
-| `title` | 537 |
+| `absolute_numbers` | 569 |
+| `full_season` | 569 |
+| `title` | 559 |
 | `seasons` | 505 |
 | `episodes` | 416 |
 | `revision` | 359 |
@@ -259,19 +296,19 @@ Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5e
 | `air_date` | 37 |
 | `hash` | 36 |
 | `rejected` | 33 |
+| `language` | 18 |
 | `partial_season` | 14 |
 | `multi_season` | 13 |
-| `language` | 9 |
 | `special` | 7 |
 | `possible_special` | 5 |
 | `air_date_part` | 4 |
 
 | Row skip reason | Count |
 | --- | ---: |
-| `unsupported-subject` | 159 |
-| `block-statement` | 58 |
+| `unsupported-subject` | 138 |
 | `unsupported-statement` | 49 |
-| `unsupported-argument` | 27 |
+| `block-statement` | 45 |
+| `unsupported-argument` | 30 |
 | `no-projectable-assertion` | 24 |
 | `unsupported-local` | 24 |
 | `helper-call-not-expanded` | 11 |
@@ -284,8 +321,8 @@ Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5e
 | --- | ---: |
 | `ambiguous-single-or-default-zero:episodes` | 120 |
 | `axis-poisoned:language` | 16 |
+| `no-corpus-axis:episode.SpecialAbsoluteEpisodeNumbers` | 9 |
 | `no-corpus-axis:episode.IsSeasonExtra` | 8 |
-| `no-corpus-axis:episode.SpecialAbsoluteEpisodeNumbers` | 8 |
 | `language-without-iso639-1:Original` | 7 |
 | `language-without-iso639-1:SpanishLatino` | 6 |
 | `no-corpus-axis:episode.IsSeasonTitle` | 3 |
@@ -293,6 +330,7 @@ Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5e
 | `language-without-iso639-1:Azerbaijani` | 2 |
 | `language-without-iso639-1:PortugueseBrazil` | 2 |
 | `language-without-iso639-1:Uzbek` | 2 |
+| `implied-not-null-check` | 1 |
 | `language-without-iso639-1:Flemish` | 1 |
 | `no-corpus-axis:episode.IsSplitEpisode` | 1 |
 | `no-corpus-axis:episode.ReleaseTitle` | 1 |
@@ -304,11 +342,11 @@ Corpus `sonarr-parsertests` (tv), 1343 cases, sha256 `31a93eb8df6aeda051fdbd6e5e
 
 ### radarr `c90668a520664ad0c91812cfee57c41928ad2148`
 
-Corpus `radarr-parsertests` (movie), 819 cases, sha256 `8bd6bfb2f07dabf8560e7f3f80d408d730e67e02d73bef584f819d699cc8c950`.
+Corpus `radarr-parsertests` (movie), 831 cases, sha256 `ddfe169d099072c8bd12fe54fd4086f44d89c4886e5ec289fdbab9f81fae44b6`.
 
 | Inline rows discovered | Emitted | Skipped | Commented-out rows (not discovered) |
 | ---: | ---: | ---: | ---: |
-| 1034 | 752 | 282 | 1 |
+| 1034 | 764 | 270 | 1 |
 
 | TestCaseSource declarations | Generator rows | Emitted rows | Emitted cases | Skipped rows |
 | ---: | ---: | ---: | ---: | ---: |
@@ -324,7 +362,7 @@ Corpus `radarr-parsertests` (movie), 819 cases, sha256 `8bd6bfb2f07dabf8560e7f3f
 | `IsoLanguagesFixture.cs` | `0d398a771a580b3d6cfefa15333e27f644432369` | 43 | 0 | 43 | 0 | 0 |
 | `LanguageParserFixture.cs` | `2a534987d59f2467794bc90bd3db985c1c6d7d68` | 195 | 143 | 52 | 0 | 0 |
 | `NormalizeTitleFixture.cs` | `565bb1e76840fcae691185d6435b2449a26ba639` | 39 | 0 | 39 | 0 | 0 |
-| `ParserFixture.cs` | `c17186db2a2dcdabade3119a111cf51f104b017d` | 111 | 89 | 22 | 0 | 0 |
+| `ParserFixture.cs` | `c17186db2a2dcdabade3119a111cf51f104b017d` | 111 | 101 | 10 | 0 | 0 |
 | `GetMovieFixture.cs` | `00dfeda3abe2b7e231d5f11ae56cfcb144ed4ff3` | 0 | 0 | 0 | 0 | 0 |
 | `MapFixture.cs` | `c0ab1eb7c254a2dc35569761f6dd4d5114813a08` | 0 | 0 | 0 | 0 | 0 |
 | `ParseQualityDefinitionFixture.cs` | `4041fc3209857d95ae3a9d925a96d2d9a6db1adc` | 0 | 0 | 0 | 0 | 0 |
@@ -342,11 +380,12 @@ Corpus `radarr-parsertests` (movie), 819 cases, sha256 `8bd6bfb2f07dabf8560e7f3f
 | `resolution` | 300 |
 | `group` | 181 |
 | `language_contains` | 139 |
-| `title` | 78 |
+| `title` | 90 |
 | `editions` | 76 |
 | `modifier` | 74 |
 | `year` | 35 |
 | `rejected` | 23 |
+| `alternate_titles` | 12 |
 | `language` | 11 |
 | `hardcoded_subs` | 4 |
 | `tmdb_id` | 4 |
@@ -355,7 +394,7 @@ Corpus `radarr-parsertests` (movie), 819 cases, sha256 `8bd6bfb2f07dabf8560e7f3f
 | Row skip reason | Count |
 | --- | ---: |
 | `unsupported-subject` | 184 |
-| `block-statement` | 36 |
+| `block-statement` | 24 |
 | `unsupported-argument` | 22 |
 | `unsupported-local` | 15 |
 | `no-projectable-assertion` | 14 |

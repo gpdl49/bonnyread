@@ -468,18 +468,49 @@ hint:
 The floor minimums equal the totals and there are no known failures. The
 Sonarr floor stays at 1343/1343.
 
+### Alternate titles (2026-12-24)
+
+The exporter reads Radarr's ordered title check: `MovieTitles.Count` equal to
+the expected array's length, followed by a `for` loop from 0 in steps of 1
+comparing each `MovieTitles[i]` with the expected element. Radarr builds
+`MovieTitles` as the cleaned name followed by the parts it splits at `AKA`
+or ` / `, so the projection maps the first part to `title` and the other
+parts, in order, to `alternate_titles`, the vocabulary the synthetic corpus
+already uses for AKA names. A name without a separator is a list of one and
+maps to that title and `[]` (see the [audit](arr-audit.md#method)). All 12
+such rows are folder entries; 9 carry an alternate title, including the
+bracketed `(aka …)` and slash forms. All 819 earlier cases are byte-identical
+and in the same order, and `arr-provenance.json` is unchanged.
+
+The runtime already splits titles this way, so no parser change was needed.
+Measured on darwin/arm64, Go 1.27.5, with the floor test on a fresh pinned
+export. `radarr-movie.json` SHA-256
+`ddfe169d099072c8bd12fe54fd4086f44d89c4886e5ec289fdbab9f81fae44b6`; "Main
+runtime" is `origin/main` (`aa2f42a`), which this change does not alter:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| structure | 173/173 | 173/173 |
+| implied.accepted | 280/280 | 280/280 |
+| other axes | at totals | at totals |
+| combined | 831/831 | 831/831 |
+
+The floor minimums equal the totals and there are no known failures. The
+Sonarr floor rises to 1374/1374 in the same change; see
+[sonarr-evaluation.md](sonarr-evaluation.md#absolute-ranges-and-exact-language-arrays-2026-12-24).
+
 **E1.1 is not closed by this measurement.** What remains open:
 
-- **Radarr rows that are not projected.** The exporter emits 752 of the 1,034
+- **Radarr rows that are not projected.** The exporter emits 764 of the 1,034
   inline rows it finds, plus 67 cases from all 25 generator rows. Skip
-  reasons: unsupported subject 184, block statement 36, unsupported argument
+  reasons: unsupported subject 184, block statement 24, unsupported argument
   22, unsupported local 15, no projectable assertion 14, unsupported accessor
   6, unparsed argument 5. Recognized assertions it leaves unprojected:
   poisoned language axis 8, `Original` language 5, PortugueseBR language 4,
   raw hardcoded-subtitle token 4, Flemish language 1. The emitted rows assert
-  no codec or HDR. Until these are projected, an 819/819 score does not cover
+  no codec or HDR. Until these are projected, an 831/831 score does not cover
   "every case" of the Radarr suite.
-- **Sonarr.** The Sonarr TV corpus (1343 projected cases) is scored by the
+- **Sonarr.** The Sonarr TV corpus (1374 projected cases) is scored by the
   runtime TV parser in its own floor; see
   [sonarr-evaluation.md](sonarr-evaluation.md).
 - **Dictionarry agreement** and the RDM-020 fixture review are unchanged.
