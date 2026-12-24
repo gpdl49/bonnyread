@@ -1,0 +1,170 @@
+{
+  "Tree": "8d606bb3910bba4da624c9efce25fec05ecd87b7",
+  "Definitions": {
+    "plover.yml": [
+      {
+        "Values": {
+          "Keywords": "plover beta"
+        },
+        "ResponseURL": "https://plover.invalid/api/search?q=plover+beta",
+        "Body": {
+          "data": {
+            "total": 3,
+            "results": [
+              {"name": "Plover Beta 2026", "kind": "movie", "links": {"torrent": "/dl/1.torrent", "page": "/t/1"}, "freeleech": true, "bytes": 1048576, "stats": {"seeders": 5, "leechers": 2}, "added": "2026-12-01T10:00:00+02:00"},
+              {"name": "Plover Gamma", "kind": "episode", "links": {"torrent": "/dl/2.torrent"}, "freeleech": false, "bytes": 10, "stats": {"seeders": 1, "leechers": 1}},
+              {"name": "BETA plover pack", "kind": "special", "links": {"torrent": "https://cdn.plover.invalid/3.torrent", "page": null}, "freeleech": false, "stats": {"seeders": "  7 "}}
+            ]
+          }
+        },
+        "WantPath": "api/search",
+        "WantInputs": {
+          "q": "plover beta"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://plover.invalid/t/1",
+            "key": "eec2a67ba59f4f8c4672bd8dfeb62fa65b7ae81de17a73431cf9a4b0bad9cc6e",
+            "title": "Plover Beta 2026",
+            "size": 1048576,
+            "publishedAt": "2026-12-01T08:00:00Z",
+            "categories": [2000],
+            "attributes": {"leechers": "2", "seeders": "5"},
+            "priority": 0,
+            "download": "https://plover.invalid/dl/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://cdn.plover.invalid/3.torrent",
+            "key": "3c13335148c8ec96ba5c4793b207a4447ec6efaf6e81356e87396b07aa0c2b0d",
+            "title": "BETA plover pack",
+            "categories": [8000],
+            "attributes": {"leechers": "0", "seeders": "7"},
+            "priority": 0,
+            "download": "https://cdn.plover.invalid/3.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": "plover"
+        },
+        "ResponseURL": "https://plover.invalid/api/search?q=plover",
+        "Body": {"data": {"total": 0, "results": [{"bogus": 1}]}},
+        "WantPath": "api/search",
+        "WantInputs": {
+          "q": "plover"
+        },
+        "WantReleases": []
+      },
+      {
+        "Values": {
+          "Keywords": "zzz",
+          "Query": {"IMDBID": "tt0000001"}
+        },
+        "ResponseURL": "https://plover.invalid/api/search?q=zzz",
+        "Body": {"data": {"total": "1", "results": [{"name": "Plover Delta", "kind": "episode", "links": {"torrent": "/dl/4.torrent"}, "freeleech": true, "stats": {}}]}},
+        "WantPath": "api/search",
+        "WantInputs": {
+          "q": "zzz"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://plover.invalid/dl/4.torrent",
+            "key": "d9e914d3c15e89181b4b4d6a9f5811a6a497a918e451ff7ca557b5526a3e2ad5",
+            "title": "Plover Delta",
+            "categories": [5000],
+            "attributes": {"leechers": "1"},
+            "priority": 0,
+            "download": "https://plover.invalid/dl/4.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": "plover"
+        },
+        "ResponseURL": "https://plover.invalid/api/search?q=plover",
+        "Body": {"data": {"total": "n/a"}},
+        "WantPath": "api/search",
+        "WantInputs": {
+          "q": "plover"
+        },
+        "WantReleases": []
+      }
+    ],
+    "wren.yml": [
+      {
+        "Values": {
+          "Keywords": "the wren alpha"
+        },
+        "ResponseURL": "https://wren.invalid/site/torrents.php?search=the+wren+alpha",
+        "Body": "<html><body><table class=\"list\"><tbody>\n<tr class=\"head\"><td>Type</td><td>Name</td></tr>\n<tr><td class=\"cat\"><img alt=\"Film\"></td><td><a class=\"name\" href=\"details.php?id=1\">Wren Alpha 2026 <span class=\"tag\">HOT</span></a></td></tr>\n<tr><td class=\"size\" data-bytes=\"2048\"></td><td class=\"seed\">9</td><td class=\"leech\">1,500</td><td><a href=\"/dl/1.torrent\">DL</a></td><td><time datetime=\"2026-12-02T12:00:00Z\">today</time></td></tr>\n<tr><td class=\"cat\"><img alt=\"Series\"></td><td><a class=\"name\" href=\"details.php?id=2\">Wren Gamma</a></td></tr>\n<tr><td class=\"size\" data-bytes=\"4096\"></td><td class=\"seed\">0</td><td class=\"leech\">7</td><td><a href=\"/dl/2.torrent\">DL</a></td></tr>\n<tr><td class=\"cat\"><img alt=\"Other\"></td><td><a class=\"name\">ALPHA by WREN</a></td></tr>\n<tr><td class=\"size\"></td><td class=\"leech\"></td><td><a href=\"https://cdn.wren.invalid/3.torrent\">DL</a></td></tr>\n</tbody></table></body></html>\n",
+        "WantPath": "torrents.php",
+        "WantInputs": {
+          "search": "the wren alpha"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://wren.invalid/site/details.php?id=1",
+            "key": "288b536462dcb903afd2ca864f04726223c0e352a3bba5756921de864ff6b3eb",
+            "title": "Wren Alpha 2026",
+            "size": 2048,
+            "publishedAt": "2026-12-02T12:00:00Z",
+            "categories": [2000],
+            "attributes": {"leechers": "1500", "seeders": "9"},
+            "priority": 0,
+            "download": "https://wren.invalid/dl/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://cdn.wren.invalid/3.torrent",
+            "key": "34ee7acf1a89e51976e7d42945a5c17357acb901f27b2a5c32ea0286a09ecb25",
+            "title": "ALPHA by WREN",
+            "categories": [8000],
+            "attributes": {"leechers": "0"},
+            "priority": 0,
+            "download": "https://cdn.wren.invalid/3.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://wren.invalid/site/torrents.php",
+        "Body": "<table class=\"list\"><tbody><tr><td class=\"cat\"><img alt=\"Series\"></td><td><a class=\"name\" href=\"details.php?id=2\">Wren Gamma</a></td></tr><tr><td class=\"size\" data-bytes=\"4096\"></td><td class=\"seed\">0</td><td class=\"leech\">7</td><td><a href=\"/dl/2.torrent\">DL</a></td></tr></tbody></table>",
+        "WantPath": "torrents.php",
+        "WantInputs": {
+          "search": ""
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://wren.invalid/site/details.php?id=2",
+            "key": "725fed965559d2233786383f39fcadaa61c27d11281d6b83e02e0d4e395c1ae9",
+            "title": "Wren Gamma",
+            "size": 4096,
+            "categories": [5000],
+            "attributes": {"leechers": "7", "seeders": "0"},
+            "priority": 0,
+            "download": "https://wren.invalid/dl/2.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": "wren"
+        },
+        "ResponseURL": "https://wren.invalid/site/torrents.php?search=wren",
+        "Body": "<table class=\"list\"><tbody><tr class=\"head\"><td>Type</td></tr></tbody></table>",
+        "WantPath": "torrents.php",
+        "WantInputs": {
+          "search": "wren"
+        },
+        "WantReleases": []
+      }
+    ]
+  }
+}

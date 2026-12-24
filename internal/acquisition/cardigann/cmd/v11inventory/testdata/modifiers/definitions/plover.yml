@@ -1,0 +1,51 @@
+id: plover-fixture
+name: Plover Fixture
+search:
+  inputs:
+    q: '{{.Keywords}}'
+  paths:
+    - path: api/search
+      response:
+        type: json
+  rows:
+    selector: data.results
+    count:
+      selector: data.total
+    missingAttributeEqualsNoResults: true
+    filters:
+      - name: andmatch
+        args: 64
+  fields:
+    title:
+      selector: name
+    download:
+      selector: links.torrent
+    details:
+      selector: links.page
+      optional: true
+      default: '{{ .Result.download }}'
+    category:
+      selector: kind
+      case:
+        movie: 2000
+        episode: 5000
+        '*': 8000
+    _free:
+      selector: freeleech
+      case:
+        True: '1'
+        False: '0'
+    size:
+      selector: bytes
+      optional: true
+      default: 0
+    seeders:
+      selector: stats.seeders
+      optional: true
+    leechers:
+      selector: stats.leechers
+      optional: true
+      default: '{{ .Result._free }}'
+    date:
+      selector: added
+      optional: true

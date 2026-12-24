@@ -1,0 +1,51 @@
+id: wren-fixture
+name: Wren Fixture
+search:
+  inputs:
+    search: '{{.Keywords}}'
+  paths:
+    - path: torrents.php
+  rows:
+    selector: 'table.list > tbody > tr:not(.head)'
+    after: 1
+    filters:
+      - name: andmatch
+      - name: strdump
+  fields:
+    title:
+      selector: a.name
+      remove: span.tag
+    download:
+      selector: 'a[href$=".torrent"]'
+      attribute: href
+    details:
+      selector: a.name
+      attribute: href
+      optional: true
+      default: '{{ .Result.download }}'
+    category:
+      selector: td.cat
+      case:
+        'img[alt="Film"]': 2000
+        'img[alt="Series"]': 5000
+        '*': 8000
+    size:
+      selector: td.size
+      attribute: data-bytes
+      optional: true
+      default: 0
+    seeders:
+      selector: td.seed
+      optional: true
+      default: '{{ .Config.noseed }}'
+    leechers:
+      selector: td.leech
+      optional: true
+      default: 0
+      filters:
+        - name: re_replace
+          args: [',', '']
+    date:
+      selector: time
+      attribute: datetime
+      optional: true

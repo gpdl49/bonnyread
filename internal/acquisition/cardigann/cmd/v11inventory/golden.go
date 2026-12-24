@@ -191,16 +191,16 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 	if field(search, "preprocessingfilters") != nil {
 		return nil, "unsupported-preprocessing"
 	}
-	rows := field(search, "rows")
-	if !onlyKeys(rows, "selector") || !isString(field(rows, "selector")) {
-		return nil, "unsupported-rows"
+	isHTML := format == "html"
+	rows, kind := compileRows(field(search, "rows"), isHTML)
+	if kind != "" {
+		return nil, kind
 	}
 	fields := field(search, "fields")
 	if fields == nil || fields.Kind != yaml.MappingNode {
 		return nil, "unsupported-fields"
 	}
-	isHTML := format == "html"
-	selectors, kind := compileFields(fields, isHTML)
+	selectors, kind := compileFields(fields, isHTML, maxReleaseFilters-rows.filters)
 	if kind != "" {
 		return nil, kind
 	}
@@ -212,17 +212,18 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 	if len(c.Body) > maxBodyBytes {
 		return nil, "response-limit"
 	}
+	filterDeadline := time.Now().Add(releaseFilterBudget)
 	var source responseRows
 	if isHTML {
-		source, kind = parseHTMLRows(c.Body, field(rows, "selector").Value)
+		source, kind = parseHTMLRows(c.Body, rows)
 	} else {
-		source, kind = parseJSONRows(c.Body, field(rows, "selector").Value)
+		source, kind = parseJSONRows(c.Body, rows, c.Values, filterDeadline)
 	}
 	if kind != "" {
 		return nil, kind
 	}
+	terms, andmatch := andmatchTerms(rows.andmatch, c.Values)
 	releases := make([]acquisition.Release, 0, source.count())
-	filterDeadline := time.Now().Add(releaseFilterBudget)
 rowsLoop:
 	for row := range source.count() {
 		values := c.Values
@@ -230,34 +231,21 @@ rowsLoop:
 		maps.Copy(values.Result, c.Values.Result)
 		extracted := map[string]string{}
 		for _, f := range selectors {
-			var result string
-			if f.text != nil {
-				result, err = f.text.Render(values)
-				if err != nil {
-					return nil, "field-" + templateError(err)
-				}
-			} else {
-				var present bool
-				result, present, kind = source.value(row, f)
-				if kind != "" {
-					return nil, kind
-				}
-				if !present {
-					// An HTML selector or attribute that does not match
-					// leaves the field unset, as in Cardigann.
-					continue
-				}
+			result, present, kind := rawField(source, row, f, values)
+			if kind != "" {
+				return nil, kind
 			}
-			result, err = applyReleaseFilters(f.filters, result, filterDeadline)
-			if errors.Is(err, dotnetregex.ErrTimeout) {
-				// All configured fields in this subset are required to extract.
+			result, present, drop, kind := finishField(f, result, present, values, filterDeadline)
+			if kind != "" {
+				return nil, kind
+			}
+			if drop {
 				continue rowsLoop
 			}
-			if err != nil {
-				return nil, filterRegexError(err)
-			}
-			if len(f.filters) > 0 && (f.name == "title" || f.name == "download") && strings.TrimSpace(result) == "" {
-				continue rowsLoop
+			if !present {
+				// An unset field renders empty through .Result, as in
+				// Cardigann.
+				continue
 			}
 			extracted[f.name], values.Result[f.name] = result, result
 		}
@@ -269,58 +257,163 @@ rowsLoop:
 		if !ok {
 			return nil, "invalid-release"
 		}
+		if andmatch && !matchesTerms(release.Title, terms) {
+			continue
+		}
 		releases = append(releases, release)
 	}
 	return releases, ""
 }
 
+// rawField returns the value of one field before filters: the rendered text
+// template, or the selected value or case output. present is false when the
+// field is unset.
+func rawField(source responseRows, row int, f releaseField, values cardigann.SearchValues) (string, bool, string) {
+	if f.text != nil {
+		result, err := f.text.Render(values)
+		if err != nil {
+			return "", false, "field-" + templateError(err)
+		}
+		return result, true, ""
+	}
+	return source.value(row, f, values)
+}
+
+// finishField applies the field's filters and then its optional and default
+// modifiers. drop reports that the row is not a Release.
+func finishField(f releaseField, result string, present bool, values cardigann.SearchValues, deadline time.Time) (string, bool, bool, string) {
+	if present {
+		var err error
+		result, err = applyReleaseFilters(f.filters, result, deadline)
+		if errors.Is(err, dotnetregex.ErrTimeout) {
+			// A timeout fails the field. Cardigann leaves an optional field
+			// unset without its default; a required field drops the row.
+			return "", false, !f.optional, ""
+		}
+		if err != nil {
+			return "", false, false, filterRegexError(err)
+		}
+	}
+	if f.optional && (!present || strings.TrimSpace(result) == "") {
+		// The default is rendered but not filtered, and a blank default
+		// leaves the field unset.
+		if f.fallback == nil {
+			return "", false, false, ""
+		}
+		fallback, err := f.fallback.Render(values)
+		if err != nil {
+			return "", false, false, "field-" + templateError(err)
+		}
+		if strings.TrimSpace(fallback) == "" {
+			return "", false, false, ""
+		}
+		return fallback, true, false, ""
+	}
+	if present && len(f.filters) > 0 && (f.name == "title" || f.name == "download") && strings.TrimSpace(result) == "" {
+		return "", false, true, ""
+	}
+	return result, present, false, ""
+}
+
 // responseRows yields the selected rows of one response and the raw value of
-// a selector field in a row. present is false when an HTML selector or
-// attribute does not match; kind is a fixed failure code.
+// a selector field in a row. present is false when the field is unset; kind
+// is a fixed failure code.
 type responseRows interface {
 	count() int
-	value(row int, f releaseField) (result string, present bool, kind string)
+	value(row int, f releaseField, values cardigann.SearchValues) (result string, present bool, kind string)
 }
 
 const maxResponseRows = 1024
 
 type jsonRows []map[string]any
 
-func parseJSONRows(body json.RawMessage, rowSelector string) (responseRows, string) {
+func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.SearchValues, deadline time.Time) (responseRows, string) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var doc any
 	if dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF {
 		return nil, "response-json"
 	}
-	selector, ok := compileSelector(rowSelector)
+	selector, ok := compileSelector(rows.selector)
 	if !ok {
 		return nil, "unsupported-rows"
 	}
-	list, ok := selectJSON(doc, selector).([]any)
+	if rows.count != nil && countBelowOne(doc, *rows.count, values, deadline) {
+		return jsonRows{}, ""
+	}
+	selected := selectJSON(doc, selector)
+	if selected == nil && rows.missingNoResults {
+		return jsonRows{}, ""
+	}
+	list, ok := selected.([]any)
 	if !ok {
 		return nil, "rows-missing"
 	}
 	if len(list) > maxResponseRows {
 		return nil, "response-limit"
 	}
-	rows := make(jsonRows, len(list))
+	result := make(jsonRows, len(list))
 	for i, row := range list {
-		if rows[i], ok = row.(map[string]any); !ok {
+		if result[i], ok = row.(map[string]any); !ok {
 			return nil, "invalid-row"
 		}
 	}
-	return rows, ""
+	return result, ""
 }
 
 func (r jsonRows) count() int { return len(r) }
 
-func (r jsonRows) value(row int, f releaseField) (string, bool, string) {
-	result, ok := scalarText(selectJSON(r[row], f.path))
-	if !ok {
-		return "", false, "invalid-field"
+func (r jsonRows) value(row int, f releaseField, values cardigann.SearchValues) (string, bool, string) {
+	return jsonField(r[row], f, values)
+}
+
+// jsonField selects a JSON field value. A missing or null value is unset for
+// an optional field and fails a required one, which in Cardigann fails the
+// whole response. A case block compares the untrimmed value, or matches *,
+// and its output replaces the value.
+func jsonField(node any, f releaseField, values cardigann.SearchValues) (string, bool, string) {
+	var result string
+	present := false
+	if f.path != nil {
+		selected := selectJSON(node, f.path)
+		if selected == nil {
+			if !f.optional {
+				return "", false, "invalid-field"
+			}
+		} else {
+			var ok bool
+			if result, ok = scalarText(selected); !ok {
+				return "", false, "invalid-field"
+			}
+			present = true
+		}
 	}
-	return result, true, ""
+	if f.cases != nil {
+		matched := false
+		for _, c := range f.cases {
+			if c.key == "*" || present && c.key == result {
+				rendered, err := c.value.Render(values)
+				if err != nil {
+					return "", false, "field-" + templateError(err)
+				}
+				result, present, matched = rendered, true, true
+				break
+			}
+		}
+		if !matched {
+			if !f.optional {
+				return "", false, "invalid-field"
+			}
+			return "", false, ""
+		}
+	}
+	if !present {
+		return "", false, ""
+	}
+	if len(result) > maxFilterValueBytes {
+		return "", false, "response-limit"
+	}
+	return strings.TrimSpace(result), true, ""
 }
 
 type htmlRows struct {
@@ -329,14 +422,15 @@ type htmlRows struct {
 }
 
 // parseHTMLRows decodes an HTML fixture body, which the case supplies as a
-// JSON string, and selects its rows.
-func parseHTMLRows(body json.RawMessage, rowSelector string) (responseRows, string) {
+// JSON string, selects its rows and merges each row with the following
+// rows.after rows.
+func parseHTMLRows(body json.RawMessage, rows rowsBlock) (responseRows, string) {
 	var text string
 	dec := json.NewDecoder(bytes.NewReader(body))
 	if dec.Decode(&text) != nil || dec.Decode(new(any)) != io.EOF {
 		return nil, "response-html"
 	}
-	selector, ok := compileCSS(rowSelector)
+	selector, ok := compileCSS(rows.selector)
 	if !ok {
 		return nil, "unsupported-selector"
 	}
@@ -352,6 +446,11 @@ func parseHTMLRows(body json.RawMessage, rowSelector string) (responseRows, stri
 		}
 		return nil, "selector-limit"
 	}
+	if rows.after > 0 {
+		if r.rows, ok = mergeAfter(r.rows, rows.after); !ok {
+			return nil, "rows-after"
+		}
+	}
 	return r, ""
 }
 
@@ -359,9 +458,11 @@ func (r htmlRows) count() int { return len(r.rows) }
 
 // value follows Cardigann's HTML selector block: the row itself when it
 // matches the selector, otherwise its first matching descendant; then remove
-// matching descendants, which persists for later fields of the row; then read
-// the attribute or the text content, trimmed of white space.
-func (r htmlRows) value(row int, f releaseField) (string, bool, string) {
+// matching descendants, which persists for later fields of the row; then the
+// first case whose selector matches the selection or a descendant, or the
+// attribute, or the text content, trimmed of white space. A selector, case or
+// attribute that does not match leaves the field unset.
+func (r htmlRows) value(row int, f releaseField, values cardigann.SearchValues) (string, bool, string) {
 	selection := r.rows[row]
 	if f.css != nil {
 		ok, err := r.matcher.matches(selection, f.css)
@@ -385,12 +486,36 @@ func (r htmlRows) value(row int, f releaseField) (string, bool, string) {
 		}
 	}
 	var result string
-	if f.attribute != "" {
+	switch {
+	case f.cases != nil:
+		matched := false
+		for _, c := range f.cases {
+			ok, err := r.matcher.matches(selection, c.css)
+			if err == nil && !ok {
+				var n *html.Node
+				n, err = r.matcher.queryFirst(selection, c.css)
+				ok = n != nil
+			}
+			if err != nil {
+				return "", false, "selector-limit"
+			}
+			if ok {
+				if result, err = c.value.Render(values); err != nil {
+					return "", false, "field-" + templateError(err)
+				}
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return "", false, ""
+		}
+	case f.attribute != "":
 		var ok bool
 		if result, ok = attribute(selection, f.attribute); !ok {
 			return "", false, ""
 		}
-	} else {
+	default:
 		var err error
 		if result, err = r.matcher.textContent(selection); err != nil {
 			return "", false, "selector-limit"
@@ -407,14 +532,28 @@ type releaseField struct {
 	path    []string // JSON selector
 	text    *cardigann.Template
 	filters []releaseFilter
+	// Selector modifiers. fallback is the default template, used only when
+	// the field is optional.
+	optional bool
+	fallback *cardigann.Template
+	cases    []fieldCase
 	// HTML selector block. A nil css selects the row itself.
 	css, remove cssSelector
 	attribute   string
 }
 
-func compileFields(fields *yaml.Node, isHTML bool) ([]releaseField, string) {
+// fieldCase is one entry of a case block in YAML order. HTML keys are
+// selectors; JSON keys are literal values or *.
+type fieldCase struct {
+	key   string
+	css   cssSelector
+	value cardigann.Template
+}
+
+const maxFieldCases = 64
+
+func compileFields(fields *yaml.Node, isHTML bool, remainingFilters int) ([]releaseField, string) {
 	var result []releaseField
-	remainingFilters := maxReleaseFilters
 	seen := map[string]bool{}
 	for i := 0; i < len(fields.Content); i += 2 {
 		key, value := fields.Content[i], fields.Content[i+1]
@@ -426,52 +565,130 @@ func compileFields(fields *yaml.Node, isHTML bool) ([]releaseField, string) {
 		default:
 			// Underscore-prefixed fields provide intermediate .Result bindings.
 			if !strings.HasPrefix(key.Value, "_") || len(key.Value) == 1 {
+				if strings.Contains(key.Value, "|") {
+					return nil, "unsupported-field-modifier"
+				}
 				return nil, "unsupported-fields"
 			}
 		}
 		seen[key.Value] = true
-		keys := []string{"selector", "text", "filters"}
-		if isHTML {
-			keys = append(keys, "attribute", "remove")
-		}
-		if !onlyKeys(value, keys...) {
-			return nil, "unsupported-field"
-		}
-		selector, text := field(value, "selector"), field(value, "text")
-		attribute, remove := field(value, "attribute"), field(value, "remove")
-		if text != nil && (selector != nil || attribute != nil || remove != nil) ||
-			text == nil && selector == nil && !isHTML {
-			return nil, "unsupported-field"
-		}
-		filters, kind := compileReleaseFilters(field(value, "filters"), remainingFilters)
+		f, n, kind := compileField(key.Value, value, isHTML, remainingFilters)
 		if kind != "" {
 			return nil, kind
 		}
-		remainingFilters -= len(filters)
-		f := releaseField{name: key.Value, filters: filters}
-		if text != nil {
-			if !isString(text) {
-				return nil, "unsupported-field"
-			}
-			tmpl, err := cardigann.Compile(text.Value)
-			if err != nil {
-				return nil, "field-" + templateError(err)
-			}
-			f.text = &tmpl
-		} else if isHTML {
-			if kind := compileHTMLField(&f, selector, attribute, remove); kind != "" {
-				return nil, kind
-			}
-		} else {
-			var ok bool
-			f.path, ok = compileSelector(stringValue(selector))
-			if !ok || len(f.path) == 0 {
-				return nil, "unsupported-field"
-			}
-		}
+		remainingFilters -= n
 		result = append(result, f)
 	}
 	return result, ""
+}
+
+// compileField compiles one selector block and reports the number of filters
+// it uses.
+func compileField(name string, value *yaml.Node, isHTML bool, remainingFilters int) (releaseField, int, string) {
+	keys := []string{"selector", "text", "filters", "optional", "default", "case"}
+	if isHTML {
+		keys = append(keys, "attribute", "remove")
+	}
+	if !onlyKeys(value, keys...) {
+		return releaseField{}, 0, "unsupported-field"
+	}
+	selector, text := field(value, "selector"), field(value, "text")
+	attribute, remove := field(value, "attribute"), field(value, "remove")
+	caseNode := field(value, "case")
+	if text != nil && (selector != nil || attribute != nil || remove != nil || caseNode != nil) ||
+		text == nil && selector == nil && caseNode == nil && !isHTML {
+		return releaseField{}, 0, "unsupported-field"
+	}
+	filters, kind := compileReleaseFilters(field(value, "filters"), remainingFilters)
+	if kind != "" {
+		return releaseField{}, 0, kind
+	}
+	f := releaseField{name: name, filters: filters}
+	if kind := compileModifiers(&f, value, isHTML); kind != "" {
+		return releaseField{}, 0, kind
+	}
+	if text != nil {
+		tmpl, kind := compileScalarTemplate(text)
+		if kind != "" {
+			return releaseField{}, 0, kind
+		}
+		f.text = &tmpl
+	} else if isHTML {
+		if kind := compileHTMLField(&f, selector, attribute, remove); kind != "" {
+			return releaseField{}, 0, kind
+		}
+	} else if selector != nil {
+		var ok bool
+		f.path, ok = compileSelector(stringValue(selector))
+		if !ok || len(f.path) == 0 {
+			return releaseField{}, 0, "unsupported-field"
+		}
+	}
+	return f, len(filters), ""
+}
+
+// compileModifiers compiles the optional, default and case modifiers of a
+// selector block.
+func compileModifiers(f *releaseField, value *yaml.Node, isHTML bool) string {
+	if node := field(value, "optional"); node != nil {
+		if node.Kind != yaml.ScalarNode || node.ShortTag() != "!!bool" || node.Decode(&f.optional) != nil {
+			return "unsupported-field"
+		}
+	}
+	if node := field(value, "default"); node != nil {
+		tmpl, kind := compileScalarTemplate(node)
+		if kind != "" {
+			return kind
+		}
+		f.fallback = &tmpl
+	}
+	node := field(value, "case")
+	if node == nil {
+		return ""
+	}
+	if node.Kind != yaml.MappingNode || len(node.Content) == 0 || len(node.Content)/2 > maxFieldCases {
+		return "unsupported-field"
+	}
+	seen := map[string]bool{}
+	f.cases = make([]fieldCase, 0, len(node.Content)/2)
+	for i := 0; i < len(node.Content); i += 2 {
+		key := node.Content[i]
+		if key.Kind != yaml.ScalarNode || key.ShortTag() == "!!null" || seen[key.Value] {
+			return "unsupported-field"
+		}
+		seen[key.Value] = true
+		c := fieldCase{key: key.Value}
+		var kind string
+		if c.value, kind = compileScalarTemplate(node.Content[i+1]); kind != "" {
+			return kind
+		}
+		if isHTML {
+			var ok bool
+			if c.css, ok = compileCSS(key.Value); !ok {
+				return "unsupported-selector"
+			}
+		}
+		f.cases = append(f.cases, c)
+	}
+	return ""
+}
+
+// compileScalarTemplate compiles a string or number scalar as template text,
+// keeping the YAML spelling of numbers as Cardigann's string binding does.
+func compileScalarTemplate(node *yaml.Node) (cardigann.Template, string) {
+	if node == nil || node.Kind != yaml.ScalarNode {
+		return cardigann.Template{}, "unsupported-field"
+	}
+	switch node.ShortTag() {
+	case "!!str", "!!int", "!!float":
+	default:
+		return cardigann.Template{}, "unsupported-field"
+	}
+	tmpl, err := cardigann.Compile(node.Value)
+	if err != nil {
+		return cardigann.Template{}, "field-" + templateError(err)
+	}
+	return tmpl, ""
 }
 
 func compileHTMLField(f *releaseField, selector, attribute, remove *yaml.Node) string {
@@ -555,7 +772,11 @@ func scalarText(value any) (string, bool) {
 	case json.Number:
 		return v.String(), true
 	case bool:
-		return strconv.FormatBool(v), true
+		// Newtonsoft.Json converts JSON booleans to True and False.
+		if v {
+			return "True", true
+		}
+		return "False", true
 	}
 	return "", false
 }
