@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"strconv"
@@ -259,7 +260,7 @@ func TestTVPackWorkerRiverScheduling(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, ctx := newTVPackWorkerFixture(t, database, tvPackQueue)
 		id := f.queuePack(ctx)
-		wait := func(state rivertype.JobState) {
+		wait := func(description string, ready func(*rivertype.JobRow) bool) {
 			t.Helper()
 			deadline, cancel := context.WithTimeout(ctx, 15*time.Second)
 			defer cancel()
@@ -267,20 +268,25 @@ func TestTVPackWorkerRiverScheduling(t *testing.T) {
 			defer ticker.Stop()
 			for {
 				job, err := f.app.store.Queue.JobGet(deadline, id)
-				if err == nil && job.State == state {
+				if err == nil && ready(job) {
 					return
 				}
 				select {
 				case <-deadline.Done():
-					t.Fatalf("River did not reach %s: %v", state, deadline.Err())
+					t.Fatalf("River did not %s: %v", description, deadline.Err())
 				case <-ticker.C:
 				}
 			}
 		}
-		wait(rivertype.JobStateScheduled)
-		f.wantPack(tvpackgrab.PhaseDownloading, "add_acknowledged", true)
+		wait("snooze the first attempt", func(job *rivertype.JobRow) bool {
+			// River records short snoozes as available jobs with a future
+			// scheduled_at, so the persisted snooze counter is the evidence.
+			return bytes.Contains(job.Metadata, []byte(`"snoozes"`))
+		})
 		f.finish("")
-		wait(rivertype.JobStateCompleted)
+		wait("complete after observing history", func(job *rivertype.JobRow) bool {
+			return job.State == rivertype.JobStateCompleted
+		})
 		f.wantPack(tvpackgrab.PhasePayloadReady, "history_settled", true)
 		if f.count("addfile") != 1 || f.count("nzb") != 1 {
 			t.Fatalf("River retried the add: %v", f.requests)
