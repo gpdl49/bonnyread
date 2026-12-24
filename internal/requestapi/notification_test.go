@@ -5,8 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/quotedprintable"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/mail"
+	"net/textproto"
 	"os"
 	"slices"
 	"strings"
@@ -17,6 +21,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -96,6 +101,110 @@ func (k *sinks) received(request string, state wire.RequestFulfilmentState, reas
 	k.got = map[string][]string{}
 }
 
+// requestMail is a loopback SMTP fixture for inspecting the actual email after
+// the same notification worker has processed the webhook deliveries.
+type requestMail struct {
+	*requestServer
+	port     int
+	messages chan []byte
+}
+
+func newRequestMail(s *requestServer) *requestMail {
+	s.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	s.must(err)
+	m := &requestMail{requestServer: s, port: listener.Addr().(*net.TCPAddr).Port, messages: make(chan []byte, 16)}
+	s.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			m.receive(conn)
+		}
+	}()
+	return m
+}
+
+func (m *requestMail) receive(conn net.Conn) {
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	smtp := textproto.NewConn(conn)
+	reply := func(code int, message string) error { return smtp.PrintfLine("%d %s", code, message) }
+	if reply(220, "fixture") != nil {
+		return
+	}
+	for {
+		line, err := smtp.ReadLine()
+		if err != nil {
+			return
+		}
+		command, _, _ := strings.Cut(line, " ")
+		switch command {
+		case "EHLO", "HELO", "MAIL", "RCPT":
+			err = reply(250, "ok")
+		case "DATA":
+			if reply(354, "send message") != nil {
+				return
+			}
+			data, readErr := smtp.ReadDotBytes()
+			if readErr != nil {
+				return
+			}
+			select {
+			case m.messages <- data:
+			default:
+				m.Error("SMTP fixture received too many messages")
+			}
+			if reply(250, "stored") != nil {
+				return
+			}
+		case "QUIT":
+			_ = reply(221, "bye")
+			return
+		default:
+			err = reply(500, "unexpected command")
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func (m *requestMail) connect(owner caller, recipient, ownerID string) {
+	m.Helper()
+	m.created(m.send(owner, "POST", notificationTargetsPath, fmt.Sprintf(
+		`{"driver":"email","name":%q,"ownerUserId":%q,"email":{"host":"127.0.0.1","port":%d,"security":"none","from":"fixture@example.invalid","to":[%q]},`+
+			`"subscriptions":[{"eventPattern":%q}],"templates":[{"eventType":%q,"subject":"Action for {{subject.id}}","text":"{{data.requestId}} {{subject.slot}} {{data.state}} {{data.reason}}"}]}`,
+		recipient, ownerID, m.port, recipient+"@example.invalid", contract.RequestFulfilmentFailed, contract.RequestFulfilmentFailed)))
+}
+
+func (m *requestMail) received(request string, state wire.RequestFulfilmentState, reason wire.RequestFulfilmentReason, want ...string) {
+	m.Helper()
+	var got []string
+	for len(m.messages) > 0 {
+		data := <-m.messages
+		msg, err := mail.ReadMessage(strings.NewReader(string(data)))
+		m.must(err)
+		to, err := msg.Header.AddressList("To")
+		m.must(err)
+		body, err := io.ReadAll(quotedprintable.NewReader(msg.Body))
+		m.must(err)
+		if len(to) != 1 || msg.Header.Get("Subject") != "Action for "+request ||
+			msg.Header.Get("X-Bonnyread-Event") != contract.RequestFulfilmentFailed ||
+			strings.TrimSpace(string(body)) != fmt.Sprintf("%s tv-hd %s %s", request, state, reason) {
+			m.Fatalf("unexpected request email: %s", data)
+		}
+		got = append(got, strings.TrimSuffix(to[0].Address, "@example.invalid"))
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		m.Fatalf("request email went to %v, want %v", got, want)
+	}
+}
+
 // stream replays the change stream of a principal for a moment.
 func (s *requestServer) stream(who caller) string {
 	s.Helper()
@@ -144,6 +253,12 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	k.connect(owner, "tv-mod", tvMod.id, "")
 	k.connect(owner, "other-mod", otherMod.id, "")
 
+	mail := newRequestMail(s)
+	mail.connect(owner, "alice", alice.id)
+	mail.connect(owner, "bob", bob.id)
+	mail.connect(owner, "tv-mod", tvMod.id)
+	mail.connect(owner, "other-mod", otherMod.id)
+
 	// The series is placed by its first season, so the second is in TV's scope.
 	first, tag := s.request(alice, s.series[0][1])
 	s.ok(s.act(mod, first.Id, "approve", tag, ""), 200)
@@ -159,6 +274,7 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	}
 	placed := deferred(s.series[0][2])
 	k.received(placed, "", "") // Waiting reaches nobody.
+	mail.received(placed, "", "")
 
 	catalog := func(entity, state string) {
 		s.exec("UPDATE entities SET catalog_state = ? WHERE id = ?", state, entity)
@@ -168,6 +284,7 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 		s.runJob(placed, "scheduled")
 	}
 	k.received(placed, wire.Blocked, wire.CatalogRemoved, "system", "alice", "mod", "tv-mod")
+	mail.received(placed, wire.Blocked, wire.CatalogRemoved, "alice", "tv-mod")
 
 	// Its library moves to the other group, and then the job is given up.
 	s.exec("UPDATE library_group_members SET library_group_id = ? WHERE root_folder_id = 'tv-library'", other)
@@ -181,8 +298,10 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	discard(placed)
 	tick()
 	k.received(placed, wire.Stopped, wire.JobDiscarded, "system", "errors", "alice", "mod", "other-mod")
+	mail.received(placed, wire.Stopped, wire.JobDiscarded, "alice", "other-mod")
 	tick()
 	k.received(placed, "", "")
+	mail.received(placed, "", "")
 
 	// A retry succeeds without another event.
 	catalog(s.series[0][2], "complete")
@@ -190,18 +309,21 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	s.runJob(placed, "completed")
 	tick()
 	k.received(placed, "", "")
+	mail.received(placed, "", "")
 
 	// An unplaced series is in no library group.
 	unplaced := deferred(s.series[6][1])
 	catalog(s.series[6][1], "tombstoned")
 	s.runJob(unplaced, "scheduled")
 	k.received(unplaced, wire.Blocked, wire.CatalogRemoved, "system", "alice", "mod")
+	mail.received(unplaced, wire.Blocked, wire.CatalogRemoved, "alice")
 
 	// A withdrawal before the next look leaves nothing to report.
 	discard(unplaced)
 	s.ok(s.act(alice, unplaced, "withdraw", s.progress(alice, unplaced, wire.Stopped, wire.JobDiscarded), ""), 200)
 	tick()
 	k.received(unplaced, "", "")
+	mail.received(unplaced, "", "")
 
 	// The events are for connections. The change stream has no scope for them.
 	for _, who := range []caller{owner, mod, otherMod} {

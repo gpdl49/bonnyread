@@ -123,11 +123,9 @@ func TestStagedSurfaceOverHTTP(t *testing.T) {
 		func(v gen.NotificationTemplateVariable) bool { return strings.HasPrefix(v.Name, "data.") }) {
 		t.Fatalf("staged template catalog: %+v", templates.Items)
 	}
-	// The catalogs keep their published permission, and overrides of a staged
-	// type stay unsupported.
+	// The catalogs keep their published permission.
 	s.fails(s.send(alice, "GET", "/api/v1/notification-event-types", ""), 403, "forbidden")
 	s.fails(s.send(alice, "GET", "/api/v1/notification-templates", ""), 403, "forbidden")
-	s.fails(s.send(owner, "POST", "/api/v1/notification-templates/preview", `{"eventType":"`+staged+`","subject":"x","text":"x"}`), 422, "template_invalid")
 
 	// The shipped handler lists neither, publishes no staged schema and serves
 	// no staged operation.

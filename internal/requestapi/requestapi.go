@@ -9,15 +9,14 @@ import (
 	"github.com/gpdl49/bonnyread/api/openapi"
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 )
 
 // New is httpapi.New with the joined staged contract (api/openapi/p1-staged.yaml):
 // request lifecycle, quota reads, quota and slot-right policy, TV discovery,
-// and the staged request types in the notification catalogs.
+// and staged request notification templates.
 func New(core *app.App, publicOrigin string) (http.Handler, error) {
-	return httpapi.NewWithContracts(stagedBackend{core}, publicOrigin, Contract(core))
+	return httpapi.NewWithContracts(app.StagedNotificationBackend{App: core}, publicOrigin, Contract(core))
 }
 
 // Contract binds every staged operation to core.
@@ -38,18 +37,6 @@ type server struct {
 }
 
 var _ wire.StrictServerInterface = server{}
-
-// stagedBackend is the application with the staged notification catalogs.
-// Every other operation, including template validation, is the published one.
-type stagedBackend struct{ *app.App }
-
-func (b stagedBackend) ListNotificationEventTypes(ctx context.Context) (gen.NotificationEventTypeList, error) {
-	return b.ListStagedNotificationEventTypes(ctx)
-}
-
-func (b stagedBackend) ListNotificationTemplates(ctx context.Context) (gen.NotificationTemplateCatalog, error) {
-	return b.ListStagedNotificationTemplates(ctx)
-}
 
 // requests adapts the application operations to the draft request bindings.
 type requests struct{ core *app.App }

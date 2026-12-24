@@ -156,27 +156,30 @@ func rootSchema(eventType string) *node {
 	)
 }
 
+var testTemplateType = contract.EventType{ID: contract.Test, Description: "A test notification."}
+
 // TemplateEventTypes lists every event type with a default template: the
 // notifiable catalog plus the test event.
 func TemplateEventTypes() []contract.EventType {
 	types := slices.Clone(contract.Types)
-	return append(types, contract.EventType{ID: contract.Test, Description: "A test notification."})
+	return append(types, testTemplateType)
 }
 
-// StagedTemplateEventTypes is TemplateEventTypes with the staged types, which
-// only the staged request server lists. Overrides of a staged type are still
-// rejected: ValidateTemplate accepts only TemplateEventTypes.
+// StagedTemplateEventTypes includes the additional types available to the staged server.
 func StagedTemplateEventTypes() []contract.EventType {
 	return append(TemplateEventTypes(), contract.StagedTypes()...)
 }
 
-func lookupTemplateType(eventType string) (contract.EventType, bool) {
-	for _, kind := range TemplateEventTypes() {
-		if kind.ID == eventType {
-			return kind, true
-		}
+// TemplateTypeAvailable reports whether a template type is enabled on this API surface.
+func TemplateTypeAvailable(eventType string, staged bool) bool {
+	if eventType == contract.Test {
+		return true
 	}
-	return contract.EventType{}, false
+	if staged {
+		_, ok := contract.Lookup(eventType)
+		return ok
+	}
+	return slices.ContainsFunc(contract.Types, func(kind contract.EventType) bool { return kind.ID == eventType })
 }
 
 // Variables documents the template variables of an event type.
@@ -208,7 +211,16 @@ func Variables(eventType string) []Variable {
 // ValidateTemplate parses each part and checks every tag against the event
 // type's variables. It returns nil when the template is valid.
 func ValidateTemplate(t contract.Template) []TemplateError {
-	if _, ok := lookupTemplateType(t.EventType); !ok {
+	return validateTemplate(t, false)
+}
+
+// ValidateStagedTemplate also accepts event types enabled by the staged server.
+func ValidateStagedTemplate(t contract.Template) []TemplateError {
+	return validateTemplate(t, true)
+}
+
+func validateTemplate(t contract.Template, staged bool) []TemplateError {
+	if !TemplateTypeAvailable(t.EventType, staged) {
 		return []TemplateError{unknownTemplateType(t.EventType)}
 	}
 	return validateParts(t)
@@ -218,7 +230,7 @@ func unknownTemplateType(eventType string) TemplateError {
 	return TemplateError{EventType: eventType, Part: "eventType", Code: TemplateEventType, Message: fmt.Sprintf("%q is not an event type with templates.", eventType)}
 }
 
-// validateParts also accepts a staged type, which has only its default template.
+// validateParts checks the template against its event context, independently of API availability.
 func validateParts(t contract.Template) []TemplateError {
 	var errs []TemplateError
 	report := func(part, code, message string) {
@@ -401,9 +413,9 @@ func renderPart(source string, context map[string]any) (string, error) {
 // templateContext copies only the fields declared for the event type.
 func templateContext(event contract.Envelope) (map[string]any, error) {
 	root := rootSchema(event.Type)
-	kind, ok := lookupTemplateType(event.Type)
-	if !ok {
-		kind, ok = contract.Lookup(event.Type)
+	kind, ok := contract.Lookup(event.Type)
+	if event.Type == contract.Test {
+		kind, ok = testTemplateType, true
 	}
 	if root == nil || !ok {
 		return nil, fmt.Errorf("event type %q has no templates", event.Type)
