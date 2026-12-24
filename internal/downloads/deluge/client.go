@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"strings"
 	"sync/atomic"
+	"unicode"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/httpx"
@@ -123,7 +124,7 @@ func (c *Client) call(ctx context.Context, cookie *http.Cookie, method string, p
 		Error  json.RawMessage
 		Result json.RawMessage
 	}
-	if json.Unmarshal(data, &reply) != nil || reply.ID == nil || *reply.ID != id || len(reply.Error) == 0 || len(reply.Result) == 0 {
+	if !unambiguous(data) || json.Unmarshal(data, &reply) != nil || reply.ID == nil || *reply.ID != id || len(reply.Error) == 0 || len(reply.Result) == 0 {
 		return nil, ErrResponse
 	}
 	if string(reply.Error) != "null" {
@@ -247,4 +248,57 @@ func (s *Session) add(ctx context.Context, expected, method string, params []any
 		return "", errors.Join(ErrUnknown, ErrResponse)
 	}
 	return strings.ToLower(added), nil
+}
+
+// unambiguous rejects a JSON document containing an object with two keys that
+// encoding/json would treat as the same field. Unmarshal folds key case and
+// keeps the last duplicate, so such a reply has no single meaning.
+func unambiguous(data []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var walk func() bool
+	walk = func() bool {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		switch tok {
+		case json.Delim('{'):
+			keys := map[string]bool{}
+			for dec.More() {
+				k, err := dec.Token()
+				key, ok := k.(string)
+				if err != nil || !ok || keys[fold(key)] {
+					return false
+				}
+				keys[fold(key)] = true
+				if !walk() {
+					return false
+				}
+			}
+		case json.Delim('['):
+			for dec.More() {
+				if !walk() {
+					return false
+				}
+			}
+		default:
+			return true
+		}
+		_, err = dec.Token()
+		return err == nil
+	}
+	return walk()
+}
+
+// fold maps each rune to the smallest member of its simple case-folding orbit,
+// so keys equal under strings.EqualFold share one representation.
+func fold(s string) string {
+	return strings.Map(func(r rune) rune {
+		lowest := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			lowest = min(lowest, f)
+		}
+		return lowest
+	}, s)
 }

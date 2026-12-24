@@ -240,3 +240,38 @@ func TestLoginRedirectAndDiagnostics(t *testing.T) {
 		t.Fatal("unsafe or missing HTTP diagnostics")
 	}
 }
+
+func TestAmbiguousReplies(t *testing.T) {
+	for _, body := range []string{
+		`{"id":1,"error":null,"result":true,"result":false}`,
+		`{"id":1,"error":null,"result":true,"Result":false}`,
+		`{"id":1,"ID":1,"error":null,"result":true}`,
+		`{"id":1,"error":null,"result":true,"reſult":false}`,
+		`{"id":1,"error":null,"result":true}x`,
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.SetCookie(w, &http.Cookie{Name: "_session_id", Value: sessionID})
+			fmt.Fprint(w, body)
+		}))
+		c, err := New(server.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Login(t.Context(), password); err != ErrResponse {
+			t.Errorf("%s: got %v", body, err)
+		}
+		c.CloseIdleConnections()
+		server.Close()
+	}
+	for _, rows := range []string{
+		`{"` + hash + `":{"name":"x","state":"Downloading","state":"Paused","download_location":"/fixture/movie","is_finished":false}}`,
+		`{"` + hash + `":{"name":"x","state":"Downloading","State":"Paused","download_location":"/fixture/movie","is_finished":false}}`,
+		`{"` + hash + `":null,"` + strings.ToUpper(hash) + `":{"name":"x","state":"Paused","download_location":"/fixture/movie","is_finished":false}}`,
+	} {
+		probe := observeStep(pausedRow)
+		probe.result = rows
+		if err := session(t, probe).ResumePaused(t.Context(), hash, "/fixture/movie"); err != ErrResponse {
+			t.Errorf("%s: got %v", rows, err)
+		}
+	}
+}
