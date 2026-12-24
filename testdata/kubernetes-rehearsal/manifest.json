@@ -1,0 +1,146 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "name": "@NAMESPACE@",
+        "labels": {"pod-security.kubernetes.io/enforce": "restricted"}
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {"name": "deny-network", "namespace": "@NAMESPACE@"},
+      "spec": {"podSelector": {}, "policyTypes": ["Ingress", "Egress"]}
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {"name": "bonnyread-state", "namespace": "@NAMESPACE@"},
+      "spec": {
+        "accessModes": ["ReadWriteOnce"],
+        "volumeMode": "Filesystem",
+        "storageClassName": "@STORAGE_CLASS@",
+        "resources": {"requests": {"storage": "1Gi"}}
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {"name": "bonnyread", "namespace": "@NAMESPACE@"},
+      "spec": {
+        "replicas": 1,
+        "strategy": {"type": "Recreate"},
+        "selector": {"matchLabels": {"app": "bonnyread-rehearsal"}},
+        "template": {
+          "metadata": {"labels": {"app": "bonnyread-rehearsal"}},
+          "spec": {
+            "automountServiceAccountToken": false,
+            "enableServiceLinks": false,
+            "terminationGracePeriodSeconds": 30,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65532,
+              "runAsGroup": 65532,
+              "fsGroup": 65532,
+              "seccompProfile": {"type": "RuntimeDefault"}
+            },
+            "containers": [
+              {
+                "name": "bonnyread",
+                "image": "@IMAGE@",
+                "ports": [{"name": "http", "containerPort": 7979}],
+                "env": [
+                  {"name": "BONNYREAD_LISTEN", "value": "0.0.0.0:7979"},
+                  {"name": "BONNYREAD_PUBLIC_ORIGIN", "value": "http://127.0.0.1:7979"},
+                  {"name": "BONNYREAD_STATE_DIR", "value": "/data"},
+                  {"name": "BONNYREAD_DOWNLOAD_DIR", "value": "/downloads"},
+                  {"name": "BONNYREAD_LIBRARY_DIR", "value": "/library"},
+                  {"name": "BONNYREAD_TV_LIBRARY_DIR", "value": "/tv"},
+                  {"name": "ALLOW_SCRIPTS", "value": "false"},
+                  {"name": "BOOTSTRAP_OWNER_USERNAME", "value": "rehearsal-owner"},
+                  {"name": "BOOTSTRAP_OWNER_PASSWORD_FILE", "value": "/run/rehearsal/owner-password"},
+                  {"name": "BONNYREAD_INDEXER_URL", "value": "http://127.0.0.1:8081"},
+                  {"name": "BONNYREAD_INDEXER_KEY_FILE", "value": "/run/rehearsal/indexer-key"},
+                  {"name": "BONNYREAD_NZBFAST_URL", "value": "http://127.0.0.1:8082"},
+                  {"name": "BONNYREAD_NZBFAST_KEY_FILE", "value": "/run/rehearsal/downloader-key"}
+                ],
+                "startupProbe": {
+                  "httpGet": {"path": "/livez", "port": "http"},
+                  "periodSeconds": 2,
+                  "failureThreshold": 60
+                },
+                "livenessProbe": {"httpGet": {"path": "/livez", "port": "http"}},
+                "readinessProbe": {"httpGet": {"path": "/readyz", "port": "http"}},
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {"drop": ["ALL"]}
+                },
+                "resources": {
+                  "requests": {"cpu": "100m", "memory": "128Mi"},
+                  "limits": {"memory": "512Mi"}
+                },
+                "volumeMounts": [
+                  {"name": "state", "mountPath": "/data"},
+                  {"name": "downloads", "mountPath": "/downloads"},
+                  {"name": "library", "mountPath": "/library"},
+                  {"name": "tv", "mountPath": "/tv"},
+                  {"name": "tmp", "mountPath": "/tmp"},
+                  {"name": "bootstrap", "mountPath": "/run/rehearsal", "readOnly": true}
+                ]
+              },
+              {
+                "name": "fixture",
+                "image": "@IMAGE@",
+                "command": ["/fixture"],
+                "env": [
+                  {
+                    "name": "BONNYREAD_FIXTURE_INDEXER_KEY",
+                    "valueFrom": {"secretKeyRef": {"name": "bonnyread-bootstrap", "key": "indexer-key"}}
+                  },
+                  {"name": "BONNYREAD_FIXTURE_NNTP_USER", "value": "rehearsal"},
+                  {
+                    "name": "BONNYREAD_FIXTURE_NNTP_PASSWORD",
+                    "valueFrom": {"secretKeyRef": {"name": "bonnyread-bootstrap", "key": "nntp-password"}}
+                  }
+                ],
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {"drop": ["ALL"]}
+                },
+                "resources": {
+                  "requests": {"cpu": "10m", "memory": "16Mi"},
+                  "limits": {"memory": "64Mi"}
+                }
+              }
+            ],
+            "volumes": [
+              {"name": "state", "persistentVolumeClaim": {"claimName": "bonnyread-state"}},
+              {"name": "downloads", "emptyDir": {"sizeLimit": "64Mi"}},
+              {"name": "library", "emptyDir": {"sizeLimit": "64Mi"}},
+              {"name": "tv", "emptyDir": {"sizeLimit": "64Mi"}},
+              {"name": "tmp", "emptyDir": {"sizeLimit": "64Mi"}},
+              {
+                "name": "bootstrap",
+                "secret": {
+                  "secretName": "bonnyread-bootstrap",
+                  "defaultMode": 288,
+                  "items": [
+                    {"key": "owner-password", "path": "owner-password"},
+                    {"key": "indexer-key", "path": "indexer-key"},
+                    {"key": "downloader-key", "path": "downloader-key"}
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

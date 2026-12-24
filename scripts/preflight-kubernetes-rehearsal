@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Render or verify the synthetic Bonnyread Kubernetes profile offline."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+
+
+TEMPLATE = (
+    Path(__file__).resolve().parents[1]
+    / "testdata" / "kubernetes-rehearsal" / "manifest.json"
+)
+
+
+def unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("manifest contains a duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--namespace", required=True, help="fresh bonnyread-rehearsal-* namespace")
+    parser.add_argument("--storage-class", required=True, help="isolated SQLite-compatible class")
+    parser.add_argument("--image", required=True, help="published ghcr.io/gpdl49/bonnyread digest")
+    parser.add_argument("--check", type=Path, help="verify a rendered JSON file instead of rendering")
+    args = parser.parse_args()
+
+    if not re.fullmatch(r"bonnyread-rehearsal-[a-z0-9](?:[-a-z0-9]{0,41}[a-z0-9])?", args.namespace):
+        parser.error("namespace must be a DNS label prefixed with bonnyread-rehearsal-")
+    dns_label = r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?"
+    storage_class_pattern = rf"{dns_label}(?:\.{dns_label})*"
+    if len(args.storage_class) > 253 or not re.fullmatch(storage_class_pattern, args.storage_class):
+        parser.error("storage class must be an explicit DNS subdomain")
+    if not re.fullmatch(r"ghcr\.io/gpdl49/bonnyread@sha256:[0-9a-f]{64}", args.image):
+        parser.error("image must be ghcr.io/gpdl49/bonnyread pinned by SHA-256 digest")
+
+    try:
+        template = TEMPLATE.read_text(encoding="utf-8")
+        rendered = (template.replace("@NAMESPACE@", args.namespace)
+                    .replace("@STORAGE_CLASS@", args.storage_class)
+                    .replace("@IMAGE@", args.image))
+        expected = json.loads(rendered, object_pairs_hook=unique_keys)
+        if args.check is None:
+            print(rendered, end="")
+            return
+
+        with args.check.open(encoding="utf-8") as source:
+            candidate = json.load(source, object_pairs_hook=unique_keys)
+        # Canonical JSON retains type distinctions such as false versus 0.
+        if json.dumps(candidate, sort_keys=True) != json.dumps(expected, sort_keys=True):
+            parser.error("manifest differs from the isolated rehearsal profile")
+        print("Validated isolated Kubernetes rehearsal manifest")
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()

@@ -63,6 +63,8 @@ The first-live slice uses one SQLite-backed Bonnyread process, one isolated
 NZBFast v1.11.0 instance, and controlled movie metadata, Newznab and NNTP
 fixtures. See the [first-live contract](docs/design/first-live.md) and the
 [handoff](docs/implementation-handoff.md) for scope and acceptance checks.
+The [Kubernetes rehearsal](docs/kubernetes-rehearsal.md) covers offline manifest
+preflight and an isolated UI and SQLite smoke test.
 
 Build the browser client with Node 24 LTS and the service with Go 1.27.
 
