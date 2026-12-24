@@ -95,7 +95,7 @@ func validateInfo(info map[string]any) (*bool, error) {
 		return nil, ErrInvalid
 	}
 	total, ok := payloadLength(info)
-	if !ok {
+	if !ok || !validatePaths(info) {
 		return nil, ErrInvalid
 	}
 	count := total / pieceLength
