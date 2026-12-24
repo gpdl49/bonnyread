@@ -6,10 +6,11 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 )
 
-var ErrUnsupported = errors.New("local pairing has no peer credential implementation on this platform")
+var ErrUnsupported = errors.New("local pairing startup is unavailable on this platform")
 
 // Peer identifies the OS account that opened the connection.
 type Peer struct {
@@ -21,8 +22,10 @@ type Peer struct {
 type peerKey struct{}
 
 func FromContext(ctx context.Context) Peer {
-	peer, _ := ctx.Value(peerKey{}).(Peer)
-	return peer
+	if identify, ok := ctx.Value(peerKey{}).(func() Peer); ok {
+		return identify()
+	}
+	return Peer{}
 }
 
 type Endpoint struct {
@@ -47,7 +50,8 @@ func newEndpoint(listener net.Listener, identify func(net.Conn) Peer, handler ht
 		IdleTimeout:       30 * time.Second,
 		MaxHeaderBytes:    8192,
 		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
-			return context.WithValue(ctx, peerKey{}, identify(conn))
+			// Windows can identify the client only after reading from the pipe.
+			return context.WithValue(ctx, peerKey{}, sync.OnceValue(func() Peer { return identify(conn) }))
 		},
 	}}
 }

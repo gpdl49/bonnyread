@@ -61,3 +61,37 @@ user receives a fresh credential, and an unlinked user receives
 Unattended password-file bootstrap remains available. The Linux and macOS
 backends require explicit local-endpoint configuration and ships without a desktop
 installer or a desktop client.
+
+### Windows named-pipe validation
+
+Windows application startup still rejects a configured `LOCAL_ENDPOINT`.
+The transport in `internal/localpeer` can be exercised independently with
+`go test -timeout 60s ./internal/localpeer` on a native Windows host. Its
+tests use randomly named pipes and synthetic namespaces.
+
+Before enabling startup, validate the `NT SERVICE\bonnyread` service
+account (DEP-033) and desktop client on a disposable Windows host. The
+service needs a stable
+`HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid` and permission to query
+client impersonation tokens. Cloned Windows installations must have distinct
+machine identities. Pairing grants resolve to individual Windows user SIDs
+before listening. See the [Windows pipe access rules](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)
+and [client token requirements](https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-impersonatenamedpipeclient).
+The intended default pipe is `\\.\pipe\bonnyread`.
+
+The client must verify the pipe server process and its expected service SID
+as specified by API-095 before sending credentials. It should open the pipe
+with `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION` and request the
+specific client access bits in `pipeClientAccess`. A generic write request
+includes the right to create pipe instances and is denied for pairing
+grants. The server pins the kernel token identity when it reads the first
+bytes, so a client must open a new connection when its OS identity changes.
+
+Exercise the service account, an explicitly granted standard user, an
+ungranted user, both elevated and filtered Administrator tokens, and
+LocalSystem. Verify remote connection rejection, refusal of an occupied
+name, denial without usable token identity, and that LocalSystem pairing
+does not create a linked OS identity. Exercise HTTP first-Owner pairing with
+disposable state, including denial of completion from a different SID.
+A Windows cross-build checks compilation only. A token query failure or
+unavailable machine identity provides no alternate pairing path.
