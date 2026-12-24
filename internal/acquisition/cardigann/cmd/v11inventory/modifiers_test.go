@@ -200,7 +200,7 @@ func TestJSONSelectorModifiers(t *testing.T) {
 		{"optional null value", "seeders: {selector: s, optional: true}", `[{"s":null}]`, "t [] 0 map[]", ""},
 		{"blank default unsets", "seeders: {selector: s, optional: true, default: ' '}", `[{"s":" "}]`, "t [] 0 map[]", ""},
 		{"selected value trimmed", "seeders: {selector: s}", `[{"s":" 4\n"}]`, "t [] 0 map[seeders:4]", ""},
-		{"non-scalar value", "seeders: {selector: s, optional: true}", `[{"s":[1]}]`, "", "invalid-field"},
+		{"object value", "seeders: {selector: s, optional: true}", `[{"s":{"a":1}}]`, "", "invalid-field"},
 		{"count below one", "", `{"n":" -1 ","r":[{}]}`, "", ""},
 		{"count text", "", `{"r":[]}`, "", ""},
 	} {
@@ -237,8 +237,9 @@ func TestJSONUnsupportedRows(t *testing.T) {
 	const fields = "\n  fields:\n    title: {selector: t}\n    download: {selector: d}"
 	for _, tc := range []struct{ name, search, kind string }{
 		{"json after", "search:\n  rows: {selector: r, after: 1}" + fields, "unsupported-rows-after"},
-		{"rows attribute", "search:\n  rows: {selector: r, attribute: x}" + fields, "unsupported-rows-attribute"},
-		{"multiple", "search:\n  rows: {selector: r, multiple: true}" + fields, "unsupported-rows-multiple"},
+		{"rows attribute path", "search:\n  rows: {selector: r, attribute: 'x[0]'}" + fields, "unsupported-rows-attribute"},
+		{"rows attribute number", "search:\n  rows: {selector: r, attribute: 1}" + fields, "unsupported-rows-attribute"},
+		{"multiple string", "search:\n  rows: {selector: r, multiple: 'true'}" + fields, "unsupported-rows"},
 		{"rows case", "search:\n  rows: {selector: r, case: {a: b}}" + fields, "unsupported-rows-case"},
 		{"count modifier", "search:\n  rows: {selector: r, count: {selector: n, remove: x}}" + fields, "unsupported-field"},
 		{"count without selector", "search:\n  rows: {selector: r, count: {optional: true}}" + fields, "unsupported-field"},

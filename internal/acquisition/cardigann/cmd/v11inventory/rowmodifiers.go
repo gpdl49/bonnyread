@@ -18,7 +18,10 @@ import (
 //   - filters: andmatch and strdump row filters
 //   - after (HTML): merge each row with the following rows
 //   - count (JSON): no Releases when the selected count is below one
-//   - missingAttributeEqualsNoResults (JSON): a missing rows array is empty
+//   - missingAttributeEqualsNoResults (JSON): a missing rows array is empty,
+//     and a rows array element without rows.attribute is skipped
+//   - attribute and multiple (JSON): read each row from an attribute of the
+//     rows array element, or expand an array of objects into rows
 //
 // Other RowsBlock keys fail with a fixed unsupported-rows-<key> code.
 
@@ -33,6 +36,8 @@ type rowsBlock struct {
 	after            int
 	count            *releaseField // JSON only
 	missingNoResults bool          // JSON only
+	attribute        []string      // JSON only
+	multiple         bool          // JSON only
 	andmatch         bool
 	filters          int // filters used by count
 }
@@ -69,6 +74,15 @@ func compileRows(rows *yaml.Node, isHTML bool) (rowsBlock, string) {
 			r.count = &f
 		case name == "missingAttributeEqualsNoResults" && !isHTML:
 			if value.Kind != yaml.ScalarNode || value.ShortTag() != "!!bool" || value.Decode(&r.missingNoResults) != nil {
+				kind = "unsupported-rows"
+			}
+		case name == "attribute" && !isHTML:
+			var ok bool
+			if r.attribute, ok = compileSelector(stringValue(value)); !isString(value) || !ok || len(r.attribute) == 0 {
+				kind = "unsupported-rows-attribute"
+			}
+		case name == "multiple" && !isHTML:
+			if value.Kind != yaml.ScalarNode || value.ShortTag() != "!!bool" || value.Decode(&r.multiple) != nil {
 				kind = "unsupported-rows"
 			}
 		default:
