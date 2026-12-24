@@ -94,8 +94,10 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 		if err := migrateTestRiver(ctx, old.State.DB, config.IsPostgres()); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := old.State.DB.ExecContext(ctx, "SELECT 1 FROM catalog_files"); err == nil {
-			t.Fatal("catalog_files exists before its migration")
+		for _, table := range []string{"catalog_files", "tv_pack_grab_targets"} {
+			if _, err := old.State.DB.ExecContext(ctx, "SELECT 1 FROM "+table); err == nil {
+				t.Fatalf("%s exists before its migration", table)
+			}
 		}
 		// The fixture uses today's client, which also reads slot columns that a
 		// later migration adds. They exist only while it runs.
@@ -109,7 +111,15 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 		}
 		later("ADD COLUMN ? json")
 		fixture := seedTVAcquisition(t, old)
-		pending := fixture.mustImporting(t)
+		// Seed the historical grab row directly. Today's grab command also
+		// consults the pack reservation tables added later.
+		const key = "chosen"
+		grab := fixture.download(fixture.first, key).SetReleaseSizeBytes(tvTestRelease(key).SizeBytes).SaveX(ctx)
+		intent, err := fixture.claimIntent(ctx, grab.ID, grab.Version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pending := fixture.mustObserve(t, intent, TVObservation{Phase: tvdownload.PhaseImporting, Journal: &tvTestJournal})
 		later("DROP COLUMN ?")
 		for _, statement := range []string{
 			`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (1, 'tmdb:7', 'Synthetic Movie', 2024, '1080p')`,

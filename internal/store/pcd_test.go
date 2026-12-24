@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
@@ -570,15 +572,18 @@ func TestPcdMigrationIsAdditive(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		last := files[len(files)-1]
-		if !strings.HasSuffix(last.Name(), pcdMigration) {
-			t.Fatalf("%s: latest migration is %s", engine, last.Name())
+		at := slices.IndexFunc(files, func(file migrate.File) bool {
+			return strings.HasSuffix(file.Name(), pcdMigration)
+		})
+		if at < 0 {
+			t.Fatalf("%s: missing %s", engine, pcdMigration)
 		}
-		versions[engine] = last.Version()
-		if err := LintCatalogMigration(last.Name(), last.Bytes(), false); err != nil {
+		pcd := files[at]
+		versions[engine] = pcd.Version()
+		if err := LintCatalogMigration(pcd.Name(), pcd.Bytes(), false); err != nil {
 			t.Errorf("%s: %v", engine, err)
 		}
-		for _, statement := range strings.Split(string(last.Bytes()), "\n") {
+		for _, statement := range strings.Split(string(pcd.Bytes()), "\n") {
 			if s := strings.TrimSpace(statement); s != "" && !strings.HasPrefix(s, "--") &&
 				!strings.HasPrefix(s, "CREATE TABLE") && !strings.HasPrefix(s, "CREATE INDEX") && !strings.HasPrefix(s, "CREATE UNIQUE INDEX") {
 				t.Errorf("%s: non-additive statement %q", engine, s)
