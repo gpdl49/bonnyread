@@ -25,6 +25,8 @@
   import TotpSignIn from '$lib/security/TotpSignIn.svelte';
   import UsersPanel from '$lib/security/UsersPanel.svelte';
   import IdentitySettings from '$lib/security/IdentitySettings.svelte';
+  import OidcProviders from '$lib/security/OidcProviders.svelte';
+  import { oidcStartURL, takeSignInError } from '$lib/security/oidc';
   import { can, canAccessTV, isOwner } from '$lib/security/permissions';
   import { Security, SignIn } from '$lib/security/security.svelte';
   import type { Schema } from '$lib/api';
@@ -70,6 +72,7 @@
   const authError = $derived(signIn.error || dashboard.actionError);
   const authNotice = $derived(signIn.notice || dashboard.notice);
   const canSignIn = $derived(dashboard.meta?.setupComplete && dashboard.meta.signInMethods.includes('password'));
+  const oidcProviders = $derived(dashboard.meta?.signInMethods.includes('oidc') ? dashboard.meta.oidcProviders ?? [] : []);
   const adoptionCandidates = $derived(dashboard.adoptionScan?.candidates ?? []);
   const adoptionIssues = $derived(dashboard.adoptionScan?.issues ?? []);
   const settingsPreview = $derived(dashboard.settingsPreview);
@@ -119,6 +122,8 @@
   }
 
   onMount(() => {
+    // The OIDC callback reports a refused sign-in in the hash.
+    signIn.error = takeSignInError(location, history);
     hash = location.hash;
     void connect();
     window.addEventListener('hashchange', syncView);
@@ -133,6 +138,16 @@
   <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : view === 'requests' ? 'My requests' : 'Movie operations'}</title>
   <meta name="description" content="Bonnyread movie and TV library dashboard" />
 </svelte:head>
+
+{#snippet providerButtons()}
+  {#if oidcProviders.length}
+    <div class="sso-buttons" aria-label="Single sign-on">
+      {#each oidcProviders as provider (provider.slug)}
+        <a class="button secondary" href={oidcStartURL(base, provider.slug)}>Sign in with {provider.displayName}</a>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
 
 {#snippet brand()}
   <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
@@ -600,6 +615,7 @@
           {#if can(security.principal, 'settings:read')}<DownloadClient principal={security.principal} />{/if}
           {#if can(security.principal, 'credential:read')}<MetadataCredentials principal={security.principal} />{/if}
           <IdentitySettings principal={security.principal} />
+          <OidcProviders principal={security.principal} />
           {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
 
           <section id="jobs" class="panel" aria-labelledby="jobs-title">
@@ -701,6 +717,10 @@
               maxlength="1024" required disabled={busy || signIn.busy} />
             <button class="button primary" disabled={busy || signIn.busy}>{busy || signIn.busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
+          {@render providerButtons()}
+        {:else if oidcProviders.length}
+          {#if authError}<p class="banner error" role="alert">{authError}</p>{/if}
+          {@render providerButtons()}
         {:else}
           <p role="status">{dashboard.meta?.setupComplete ? 'Password sign-in is unavailable on this server.' :
             'No Owner exists yet. Open the setup link printed in the server log, or run `bonnyread setup-url` on the server.'}</p>

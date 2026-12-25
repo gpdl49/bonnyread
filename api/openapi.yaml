@@ -352,6 +352,147 @@ paths:
                 $ref: '#/components/schemas/PairingClaimed'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/auth/oidc/{slug}/start:
+    get:
+      operationId: startOidcSignIn
+      summary: Start an OIDC sign-in
+      description: Redirects to the provider's authorisation endpoint with PKCE (S256), `state` and `nonce` (IAM-031). The verifier, state and nonce travel in a 10-minute signed HttpOnly cookie. An unknown provider returns 404; a provider whose discovery fails returns 503 `provider_unavailable` (IAM-032).
+      x-permission: public
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/OidcSlug'
+      responses:
+        '302':
+          description: Redirect to the provider.
+          headers:
+            Location:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/oidc/{slug}/callback:
+    get:
+      operationId: completeOidcSignIn
+      summary: Complete an OIDC sign-in
+      description: 'The provider redirects here. The code is exchanged with the PKCE verifier and the ID token is validated (IAM-031). The user is found by `(oidc:<issuer>, sub)`, provisioned just in time when the provider allows it (IAM-037), and its `oidc_group` assignments are recomputed from the provider''s group rules (IAM-034). Success redirects to the web UI with a session cookie. Failures redirect to the web UI with `#signin-error=<code>`: `no_role`, `not_provisioned`, `disabled`, `provider_unavailable`, `login_throttled`, `not_found` or `invalid_credentials`. The state cookie is cleared either way.'
+      x-permission: public
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/OidcSlug'
+        - name: code
+          in: query
+          schema:
+            type: string
+            maxLength: 2048
+        - name: state
+          in: query
+          schema:
+            type: string
+            maxLength: 512
+        - name: error
+          in: query
+          schema:
+            type: string
+            maxLength: 256
+        - name: error_description
+          in: query
+          schema:
+            type: string
+            maxLength: 2048
+        - name: iss
+          in: query
+          schema:
+            type: string
+            maxLength: 512
+        - name: session_state
+          in: query
+          schema:
+            type: string
+            maxLength: 512
+      responses:
+        '302':
+          description: Redirect to the web UI.
+          headers:
+            Location:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/oidc-providers:
+    get:
+      operationId: listOidcProviders
+      summary: List OIDC providers
+      x-permission: auth_settings:read
+      responses:
+        '200':
+          description: Configured providers. Client secrets are never returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OidcProviders'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createOidcProvider
+      summary: Add an OIDC provider
+      description: Owner only (`auth_settings:manage`, IAM-073). Group rules may not assign Owner (IAM-036). The default role is none unless set, so a login matching no rule is denied with `no_role` (IAM-035).
+      x-permission: auth_settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OidcProviderInput'
+      responses:
+        '201':
+          description: The new provider.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OidcProvider'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/oidc-providers/{providerId}:
+    put:
+      operationId: replaceOidcProvider
+      summary: Replace an OIDC provider
+      description: Owner only. An omitted `clientSecret` keeps the stored one; `null` clears it (public client). Replacing the group rules takes effect at each user's next sign-in with this provider.
+      x-permission: auth_settings:manage
+      parameters:
+        - $ref: '#/components/parameters/OidcProviderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OidcProviderInput'
+      responses:
+        '200':
+          description: The saved provider.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OidcProvider'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteOidcProvider
+      summary: Delete an OIDC provider
+      description: Owner only. Removes the provider, its group rules, its linked identities and the role assignments its rules produced. Users keep their accounts and other assignments.
+      x-permission: auth_settings:manage
+      parameters:
+        - $ref: '#/components/parameters/OidcProviderId'
+      responses:
+        '204':
+          description: Deleted.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/api-keys:
     get:
       operationId: listApiKeys
@@ -4435,6 +4576,20 @@ components:
       name: X-Api-Key
       description: An API key `brk_<id>_<secret>`. Never accepted in the query string.
   parameters:
+    OidcSlug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[a-z0-9][a-z0-9-]{0,63}$
+    OidcProviderId:
+      name: providerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     TVSeriesID:
       name: seriesId
       in: path
@@ -4984,6 +5139,12 @@ components:
             type: string
             enum:
               - password
+              - oidc
+        oidcProviders:
+          type: array
+          description: Providers offered on the sign-in page.
+          items:
+            $ref: '#/components/schemas/OidcProviderSummary'
     Login:
       type: object
       additionalProperties: false
@@ -5164,6 +5325,201 @@ components:
         deviceCredential:
           type: string
           description: The device bearer `brd_<id>_<secret>`. Returned only here.
+    OidcProviderSummary:
+      type: object
+      required:
+        - slug
+        - displayName
+      properties:
+        slug:
+          type: string
+        displayName:
+          type: string
+    OidcClaimMap:
+      type: object
+      additionalProperties: false
+      description: Dotted claim paths (IAM-033), for example `realm_access.roles`.
+      properties:
+        username:
+          type: string
+          maxLength: 128
+          default: preferred_username
+        displayName:
+          type: string
+          maxLength: 128
+          default: name
+        email:
+          type: string
+          maxLength: 128
+          default: email
+        emailVerified:
+          type: string
+          maxLength: 128
+          default: email_verified
+        groups:
+          type: string
+          maxLength: 128
+    AssignableRole:
+      type: string
+      description: A built-in role other than Owner and Service.
+      enum:
+        - admin
+        - manager
+        - member
+        - requester
+        - viewer
+    AssignmentScope:
+      type: object
+      additionalProperties: false
+      properties:
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScopeKind'
+        adult:
+          type: boolean
+        libraryGroupIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        ownership:
+          type: string
+          enum:
+            - own
+            - any
+    GroupRule:
+      type: object
+      additionalProperties: false
+      required:
+        - claimValue
+        - role
+      properties:
+        claimValue:
+          type: string
+          minLength: 1
+          maxLength: 256
+        role:
+          $ref: '#/components/schemas/AssignableRole'
+        scope:
+          $ref: '#/components/schemas/AssignmentScope'
+    OidcProviderInput:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - displayName
+        - issuer
+        - clientId
+      properties:
+        slug:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{0,63}$
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 128
+        issuer:
+          type: string
+          minLength: 1
+          maxLength: 512
+        clientId:
+          type: string
+          minLength: 1
+          maxLength: 512
+        clientSecret:
+          type:
+            - string
+            - 'null'
+          maxLength: 1024
+          writeOnly: true
+        scopes:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+            pattern: ^[!#-\[\]-~]{1,128}$
+        claims:
+          $ref: '#/components/schemas/OidcClaimMap'
+        caCertificates:
+          type: string
+          maxLength: 65536
+          description: Optional PEM CA bundle for the provider (IAM-004).
+        defaultRole:
+          $ref: '#/components/schemas/AssignableRole'
+        defaultScope:
+          $ref: '#/components/schemas/AssignmentScope'
+        jit:
+          type: boolean
+          default: true
+        groupRules:
+          type: array
+          maxItems: 128
+          items:
+            $ref: '#/components/schemas/GroupRule'
+    OidcProvider:
+      type: object
+      required:
+        - id
+        - slug
+        - displayName
+        - issuer
+        - clientId
+        - hasClientSecret
+        - scopes
+        - claims
+        - jit
+        - groupRules
+        - redirectUri
+        - healthy
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        displayName:
+          type: string
+        issuer:
+          type: string
+        clientId:
+          type: string
+        hasClientSecret:
+          type: boolean
+        scopes:
+          type: array
+          items:
+            type: string
+        claims:
+          $ref: '#/components/schemas/OidcClaimMap'
+        caCertificates:
+          type: string
+        defaultRole:
+          $ref: '#/components/schemas/AssignableRole'
+        defaultScope:
+          $ref: '#/components/schemas/AssignmentScope'
+        jit:
+          type: boolean
+        groupRules:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupRule'
+        redirectUri:
+          type: string
+          description: The callback URL to register at the provider.
+        healthy:
+          type: boolean
+        healthDetail:
+          type: string
+    OidcProviders:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OidcProvider'
     TotpEnrolment:
       type: object
       required:

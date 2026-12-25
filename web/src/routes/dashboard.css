@@ -102,6 +102,8 @@ input { border: 1px solid #b9c8c3; width: 100%; min-width: 0; min-height: 39px; 
 .auth h1 { font-size: 1.85rem; }
 .auth p { font-size: .9rem; line-height: 1.5; }
 .auth form, .auth-card > button { margin-top: 22px; }
+.sso-buttons { display: grid; gap: 10px; margin-top: 18px; }
+.sso-buttons .button { text-align: center; text-decoration: none; }
 .auth input { margin-bottom: 15px; }
 .auth form button { width: 100%; margin-top: 5px; }
 .auth .banner { margin: 14px 0 0; }

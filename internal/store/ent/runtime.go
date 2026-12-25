@@ -36,7 +36,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/groupmappingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
@@ -60,6 +62,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/oidcprovider"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
@@ -897,6 +900,34 @@ func init() {
 	grabslot.DefaultVersion = grabslotDescVersion.Default.(int64)
 	// grabslot.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	grabslot.VersionValidator = grabslotDescVersion.Validators[0].(func(int64) error)
+	groupmappingruleFields := schema.GroupMappingRule{}.Fields()
+	_ = groupmappingruleFields
+	// groupmappingruleDescPosition is the schema descriptor for position field.
+	groupmappingruleDescPosition := groupmappingruleFields[3].Descriptor()
+	// groupmappingrule.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	groupmappingrule.PositionValidator = groupmappingruleDescPosition.Validators[0].(func(int) error)
+	// groupmappingruleDescClaimValue is the schema descriptor for claim_value field.
+	groupmappingruleDescClaimValue := groupmappingruleFields[4].Descriptor()
+	// groupmappingrule.ClaimValueValidator is a validator for the "claim_value" field. It is called by the builders before save.
+	groupmappingrule.ClaimValueValidator = func() func(string) error {
+		validators := groupmappingruleDescClaimValue.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(claim_value string) error {
+			for _, fn := range fns {
+				if err := fn(claim_value); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// groupmappingruleDescID is the schema descriptor for id field.
+	groupmappingruleDescID := groupmappingruleFields[0].Descriptor()
+	// groupmappingrule.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	groupmappingrule.IDValidator = groupmappingruleDescID.Validators[0].(func(string) error)
 	healthissueFields := schema.HealthIssue{}.Fields()
 	_ = healthissueFields
 	// healthissueDescCheckID is the schema descriptor for check_id field.
@@ -919,6 +950,60 @@ func init() {
 	healthissueDescDocsURL := healthissueFields[6].Descriptor()
 	// healthissue.DefaultDocsURL holds the default value on creation for the docs_url field.
 	healthissue.DefaultDocsURL = healthissueDescDocsURL.Default.(string)
+	identityFields := schema.Identity{}.Fields()
+	_ = identityFields
+	// identityDescUserID is the schema descriptor for user_id field.
+	identityDescUserID := identityFields[1].Descriptor()
+	// identity.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	identity.UserIDValidator = identityDescUserID.Validators[0].(func(string) error)
+	// identityDescProvider is the schema descriptor for provider field.
+	identityDescProvider := identityFields[2].Descriptor()
+	// identity.ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
+	identity.ProviderValidator = func() func(string) error {
+		validators := identityDescProvider.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(provider string) error {
+			for _, fn := range fns {
+				if err := fn(provider); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// identityDescSubject is the schema descriptor for subject field.
+	identityDescSubject := identityFields[3].Descriptor()
+	// identity.SubjectValidator is a validator for the "subject" field. It is called by the builders before save.
+	identity.SubjectValidator = func() func(string) error {
+		validators := identityDescSubject.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(subject string) error {
+			for _, fn := range fns {
+				if err := fn(subject); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// identityDescDisabled is the schema descriptor for disabled field.
+	identityDescDisabled := identityFields[6].Descriptor()
+	// identity.DefaultDisabled holds the default value on creation for the disabled field.
+	identity.DefaultDisabled = identityDescDisabled.Default.(bool)
+	// identityDescCreatedAt is the schema descriptor for created_at field.
+	identityDescCreatedAt := identityFields[7].Descriptor()
+	// identity.DefaultCreatedAt holds the default value on creation for the created_at field.
+	identity.DefaultCreatedAt = identityDescCreatedAt.Default.(func() time.Time)
+	// identityDescID is the schema descriptor for id field.
+	identityDescID := identityFields[0].Descriptor()
+	// identity.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	identity.IDValidator = identityDescID.Validators[0].(func(string) error)
 	identitysettingsFields := schema.IdentitySettings{}.Fields()
 	_ = identitysettingsFields
 	// identitysettingsDescBreachedPasswordOnline is the schema descriptor for breached_password_online field.
@@ -1541,6 +1626,102 @@ func init() {
 	notificationtargetDescID := notificationtargetFields[0].Descriptor()
 	// notificationtarget.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	notificationtarget.IDValidator = notificationtargetDescID.Validators[0].(func(string) error)
+	oidcproviderFields := schema.OIDCProvider{}.Fields()
+	_ = oidcproviderFields
+	// oidcproviderDescSlug is the schema descriptor for slug field.
+	oidcproviderDescSlug := oidcproviderFields[1].Descriptor()
+	// oidcprovider.SlugValidator is a validator for the "slug" field. It is called by the builders before save.
+	oidcprovider.SlugValidator = func() func(string) error {
+		validators := oidcproviderDescSlug.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(slug string) error {
+			for _, fn := range fns {
+				if err := fn(slug); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oidcproviderDescDisplayName is the schema descriptor for display_name field.
+	oidcproviderDescDisplayName := oidcproviderFields[2].Descriptor()
+	// oidcprovider.DisplayNameValidator is a validator for the "display_name" field. It is called by the builders before save.
+	oidcprovider.DisplayNameValidator = func() func(string) error {
+		validators := oidcproviderDescDisplayName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(display_name string) error {
+			for _, fn := range fns {
+				if err := fn(display_name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oidcproviderDescIssuer is the schema descriptor for issuer field.
+	oidcproviderDescIssuer := oidcproviderFields[3].Descriptor()
+	// oidcprovider.IssuerValidator is a validator for the "issuer" field. It is called by the builders before save.
+	oidcprovider.IssuerValidator = func() func(string) error {
+		validators := oidcproviderDescIssuer.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(issuer string) error {
+			for _, fn := range fns {
+				if err := fn(issuer); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oidcproviderDescClientID is the schema descriptor for client_id field.
+	oidcproviderDescClientID := oidcproviderFields[4].Descriptor()
+	// oidcprovider.ClientIDValidator is a validator for the "client_id" field. It is called by the builders before save.
+	oidcprovider.ClientIDValidator = func() func(string) error {
+		validators := oidcproviderDescClientID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(client_id string) error {
+			for _, fn := range fns {
+				if err := fn(client_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oidcproviderDescJit is the schema descriptor for jit field.
+	oidcproviderDescJit := oidcproviderFields[11].Descriptor()
+	// oidcprovider.DefaultJit holds the default value on creation for the jit field.
+	oidcprovider.DefaultJit = oidcproviderDescJit.Default.(bool)
+	// oidcproviderDescVersion is the schema descriptor for version field.
+	oidcproviderDescVersion := oidcproviderFields[12].Descriptor()
+	// oidcprovider.DefaultVersion holds the default value on creation for the version field.
+	oidcprovider.DefaultVersion = oidcproviderDescVersion.Default.(int)
+	// oidcprovider.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	oidcprovider.VersionValidator = oidcproviderDescVersion.Validators[0].(func(int) error)
+	// oidcproviderDescCreatedAt is the schema descriptor for created_at field.
+	oidcproviderDescCreatedAt := oidcproviderFields[13].Descriptor()
+	// oidcprovider.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oidcprovider.DefaultCreatedAt = oidcproviderDescCreatedAt.Default.(func() time.Time)
+	// oidcproviderDescUpdatedAt is the schema descriptor for updated_at field.
+	oidcproviderDescUpdatedAt := oidcproviderFields[14].Descriptor()
+	// oidcprovider.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	oidcprovider.DefaultUpdatedAt = oidcproviderDescUpdatedAt.Default.(func() time.Time)
+	// oidcproviderDescID is the schema descriptor for id field.
+	oidcproviderDescID := oidcproviderFields[0].Descriptor()
+	// oidcprovider.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	oidcprovider.IDValidator = oidcproviderDescID.Validators[0].(func(string) error)
 	operationFields := schema.Operation{}.Fields()
 	_ = operationFields
 	// operationDescRequestHash is the schema descriptor for request_hash field.
@@ -1838,7 +2019,7 @@ func init() {
 	// roleassignment.DefaultAdult holds the default value on creation for the adult field.
 	roleassignment.DefaultAdult = roleassignmentDescAdult.Default.(bool)
 	// roleassignmentDescCreatedAt is the schema descriptor for created_at field.
-	roleassignmentDescCreatedAt := roleassignmentFields[8].Descriptor()
+	roleassignmentDescCreatedAt := roleassignmentFields[10].Descriptor()
 	// roleassignment.DefaultCreatedAt holds the default value on creation for the created_at field.
 	roleassignment.DefaultCreatedAt = roleassignmentDescCreatedAt.Default.(func() time.Time)
 	rootfolderFields := schema.RootFolder{}.Fields()

@@ -43,7 +43,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/groupmappingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
@@ -69,6 +71,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/oidcprovider"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
@@ -200,7 +203,9 @@ func checkColumn(t, c string) error {
 			follow.Table:                   follow.ValidColumn,
 			grabdecision.Table:             grabdecision.ValidColumn,
 			grabslot.Table:                 grabslot.ValidColumn,
+			groupmappingrule.Table:         groupmappingrule.ValidColumn,
 			healthissue.Table:              healthissue.ValidColumn,
+			identity.Table:                 identity.ValidColumn,
 			identitysettings.Table:         identitysettings.ValidColumn,
 			indexer.Table:                  indexer.ValidColumn,
 			indexerdiscoveredrelease.Table: indexerdiscoveredrelease.ValidColumn,
@@ -226,6 +231,7 @@ func checkColumn(t, c string) error {
 			notificationjobfailure.Table:   notificationjobfailure.ValidColumn,
 			notificationsubscription.Table: notificationsubscription.ValidColumn,
 			notificationtarget.Table:       notificationtarget.ValidColumn,
+			oidcprovider.Table:             oidcprovider.ValidColumn,
 			operation.Table:                operation.ValidColumn,
 			pairingsecret.Table:            pairingsecret.ValidColumn,
 			pcddatabase.Table:              pcddatabase.ValidColumn,

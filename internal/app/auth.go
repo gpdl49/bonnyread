@@ -55,7 +55,8 @@ func pendingLocalServer(server *ent.Server) bool {
 // to the local endpoint (API-096) and the setup URL (API-100). No other path
 // creates the first Owner (IAM-002).
 func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
-	app.setupURLs.enabled = name == "" && passwordFile == ""
+	// BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
+	app.setupURLs.enabled = name == "" && passwordFile == "" && app.oidc.bootstrapGroup == ""
 	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
 		server, err := tx.Catalog.Server.Query().Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {

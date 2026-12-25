@@ -76,8 +76,12 @@ type Tx struct {
 	GrabDecision *GrabDecisionClient
 	// GrabSlot is the client for interacting with the GrabSlot builders.
 	GrabSlot *GrabSlotClient
+	// GroupMappingRule is the client for interacting with the GroupMappingRule builders.
+	GroupMappingRule *GroupMappingRuleClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// Identity is the client for interacting with the Identity builders.
+	Identity *IdentityClient
 	// IdentitySettings is the client for interacting with the IdentitySettings builders.
 	IdentitySettings *IdentitySettingsClient
 	// Indexer is the client for interacting with the Indexer builders.
@@ -128,6 +132,8 @@ type Tx struct {
 	NotificationSubscription *NotificationSubscriptionClient
 	// NotificationTarget is the client for interacting with the NotificationTarget builders.
 	NotificationTarget *NotificationTargetClient
+	// OIDCProvider is the client for interacting with the OIDCProvider builders.
+	OIDCProvider *OIDCProviderClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
 	// PairingSecret is the client for interacting with the PairingSecret builders.
@@ -370,7 +376,9 @@ func (tx *Tx) init() {
 	tx.Follow = NewFollowClient(tx.config)
 	tx.GrabDecision = NewGrabDecisionClient(tx.config)
 	tx.GrabSlot = NewGrabSlotClient(tx.config)
+	tx.GroupMappingRule = NewGroupMappingRuleClient(tx.config)
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
+	tx.Identity = NewIdentityClient(tx.config)
 	tx.IdentitySettings = NewIdentitySettingsClient(tx.config)
 	tx.Indexer = NewIndexerClient(tx.config)
 	tx.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(tx.config)
@@ -396,6 +404,7 @@ func (tx *Tx) init() {
 	tx.NotificationJobFailure = NewNotificationJobFailureClient(tx.config)
 	tx.NotificationSubscription = NewNotificationSubscriptionClient(tx.config)
 	tx.NotificationTarget = NewNotificationTargetClient(tx.config)
+	tx.OIDCProvider = NewOIDCProviderClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
 	tx.PairingSecret = NewPairingSecretClient(tx.config)
 	tx.PcdDatabase = NewPcdDatabaseClient(tx.config)

@@ -35,10 +35,18 @@ func (app *App) serverMeta(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	providers, err := app.oidcProviders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	methods := []string{"password"}
+	if len(providers) > 0 {
+		methods = append(methods, "oidc")
+	}
 	return map[string]any{
 		"serverId": app.server.InstanceID, "name": "Bonnyread", "version": BuildVersion,
 		"apiVersion": BuildVersion, "minClientApiVersion": MinClientAPIVersion,
-		"signInMethods": []string{"password"}, "setupComplete": complete,
+		"signInMethods": methods, "oidcProviders": providers, "setupComplete": complete,
 	}, nil
 }
 

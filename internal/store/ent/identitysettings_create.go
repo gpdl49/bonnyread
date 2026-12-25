@@ -47,6 +47,12 @@ func (_c *IdentitySettingsCreate) SetNillableVersion(v *int) *IdentitySettingsCr
 	return _c
 }
 
+// SetOidcStateKey sets the "oidc_state_key" field.
+func (_c *IdentitySettingsCreate) SetOidcStateKey(v []byte) *IdentitySettingsCreate {
+	_c.mutation.SetOidcStateKey(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *IdentitySettingsCreate) SetID(v string) *IdentitySettingsCreate {
 	_c.mutation.SetID(v)
@@ -158,6 +164,10 @@ func (_c *IdentitySettingsCreate) createSpec() (*IdentitySettings, *sqlgraph.Cre
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(identitysettings.FieldVersion, field.TypeInt, value)
 		_node.Version = value
+	}
+	if value, ok := _c.mutation.OidcStateKey(); ok {
+		_spec.SetField(identitysettings.FieldOidcStateKey, field.TypeBytes, value)
+		_node.OidcStateKey = value
 	}
 	return _node, _spec
 }

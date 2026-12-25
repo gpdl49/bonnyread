@@ -61,6 +61,11 @@ func (s *server) guard(next http.Handler, mux *http.ServeMux) http.Handler {
 			}
 			w = setupCookieWriter{ResponseWriter: w, value: s.expiredSetupCookie(ctx)}
 		}
+		if isOIDCCallback(r) {
+			if cookies := r.CookiesNamed(oidcCookie); len(cookies) == 1 {
+				r = r.WithContext(context.WithValue(ctx, oidcCookieKey{}, cookies[0].Value))
+			}
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -93,7 +98,7 @@ func (w *routingProblemWriter) Write(p []byte) (int, error) {
 
 func queryCredential(name string, values []string) bool {
 	switch strings.ToLower(name) {
-	case "apikey", "api_key", "access_token", "token", "session", "password", sessionCookie, setupCookie:
+	case "apikey", "api_key", "access_token", "token", "session", "password", sessionCookie, setupCookie, oidcCookie:
 		return true
 	}
 	if credentialPrefix(name) {

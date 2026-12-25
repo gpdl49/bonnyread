@@ -183,6 +183,12 @@ func (_u *RoleAssignmentUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if _u.mutation.OwnershipCleared() {
 		_spec.ClearField(roleassignment.FieldOwnership, field.TypeEnum)
 	}
+	if _u.mutation.SourceProviderIDCleared() {
+		_spec.ClearField(roleassignment.FieldSourceProviderID, field.TypeString)
+	}
+	if _u.mutation.SourceRuleIDCleared() {
+		_spec.ClearField(roleassignment.FieldSourceRuleID, field.TypeString)
+	}
 	if _u.mutation.CreatedByCleared() {
 		_spec.ClearField(roleassignment.FieldCreatedBy, field.TypeString)
 	}
@@ -390,6 +396,12 @@ func (_u *RoleAssignmentUpdateOne) sqlSave(ctx context.Context) (_node *RoleAssi
 	}
 	if _u.mutation.OwnershipCleared() {
 		_spec.ClearField(roleassignment.FieldOwnership, field.TypeEnum)
+	}
+	if _u.mutation.SourceProviderIDCleared() {
+		_spec.ClearField(roleassignment.FieldSourceProviderID, field.TypeString)
+	}
+	if _u.mutation.SourceRuleIDCleared() {
+		_spec.ClearField(roleassignment.FieldSourceRuleID, field.TypeString)
 	}
 	if _u.mutation.CreatedByCleared() {
 		_spec.ClearField(roleassignment.FieldCreatedBy, field.TypeString)

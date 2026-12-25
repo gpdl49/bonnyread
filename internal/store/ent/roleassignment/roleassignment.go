@@ -28,6 +28,10 @@ const (
 	FieldLibraryGroups = "library_groups"
 	// FieldOwnership holds the string denoting the ownership field in the database.
 	FieldOwnership = "ownership"
+	// FieldSourceProviderID holds the string denoting the source_provider_id field in the database.
+	FieldSourceProviderID = "source_provider_id"
+	// FieldSourceRuleID holds the string denoting the source_rule_id field in the database.
+	FieldSourceRuleID = "source_rule_id"
 	// FieldCreatedBy holds the string denoting the created_by field in the database.
 	FieldCreatedBy = "created_by"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -46,6 +50,8 @@ var Columns = []string{
 	FieldAdult,
 	FieldLibraryGroups,
 	FieldOwnership,
+	FieldSourceProviderID,
+	FieldSourceRuleID,
 	FieldCreatedBy,
 	FieldCreatedAt,
 }
@@ -176,6 +182,16 @@ func ByAdult(opts ...sql.OrderTermOption) OrderOption {
 // ByOwnership orders the results by the ownership field.
 func ByOwnership(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOwnership, opts...).ToFunc()
+}
+
+// BySourceProviderID orders the results by the source_provider_id field.
+func BySourceProviderID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSourceProviderID, opts...).ToFunc()
+}
+
+// BySourceRuleID orders the results by the source_rule_id field.
+func BySourceRuleID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSourceRuleID, opts...).ToFunc()
 }
 
 // ByCreatedBy orders the results by the created_by field.

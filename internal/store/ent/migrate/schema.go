@@ -1113,6 +1113,29 @@ var (
 			},
 		},
 	}
+	// GroupMappingRulesColumns holds the columns for the "group_mapping_rules" table.
+	GroupMappingRulesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"oidc", "forward_auth"}},
+		{Name: "oidc_provider_id", Type: field.TypeString, Nullable: true},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "claim_value", Type: field.TypeString, Size: 256},
+		{Name: "role", Type: field.TypeEnum, Enums: []string{"admin", "manager", "member", "requester", "viewer"}},
+		{Name: "scope", Type: field.TypeJSON, Nullable: true},
+	}
+	// GroupMappingRulesTable holds the schema information for the "group_mapping_rules" table.
+	GroupMappingRulesTable = &schema.Table{
+		Name:       "group_mapping_rules",
+		Columns:    GroupMappingRulesColumns,
+		PrimaryKey: []*schema.Column{GroupMappingRulesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "groupmappingrule_provider_oidc_provider_id_position",
+				Unique:  true,
+				Columns: []*schema.Column{GroupMappingRulesColumns[1], GroupMappingRulesColumns[2], GroupMappingRulesColumns[3]},
+			},
+		},
+	}
 	// HealthIssuesColumns holds the columns for the "health_issues" table.
 	HealthIssuesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1148,11 +1171,42 @@ var (
 			},
 		},
 	}
+	// IdentitiesColumns holds the columns for the "identities" table.
+	IdentitiesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "provider", Type: field.TypeString, Size: 512},
+		{Name: "subject", Type: field.TypeString, Size: 512},
+		{Name: "oidc_provider_id", Type: field.TypeString, Nullable: true},
+		{Name: "claims", Type: field.TypeJSON, Nullable: true},
+		{Name: "disabled", Type: field.TypeBool, Default: false},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "last_verified_at", Type: field.TypeTime, Nullable: true},
+	}
+	// IdentitiesTable holds the schema information for the "identities" table.
+	IdentitiesTable = &schema.Table{
+		Name:       "identities",
+		Columns:    IdentitiesColumns,
+		PrimaryKey: []*schema.Column{IdentitiesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "identity_provider_subject",
+				Unique:  true,
+				Columns: []*schema.Column{IdentitiesColumns[2], IdentitiesColumns[3]},
+			},
+			{
+				Name:    "identity_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{IdentitiesColumns[1]},
+			},
+		},
+	}
 	// IdentitySettingsColumns holds the columns for the "identity_settings" table.
 	IdentitySettingsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "breached_password_online", Type: field.TypeBool, Default: false},
 		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "oidc_state_key", Type: field.TypeBytes, Nullable: true},
 	}
 	// IdentitySettingsTable holds the schema information for the "identity_settings" table.
 	IdentitySettingsTable = &schema.Table{
@@ -1844,6 +1898,30 @@ var (
 		Columns:    NotificationTargetsColumns,
 		PrimaryKey: []*schema.Column{NotificationTargetsColumns[0]},
 	}
+	// OidcProvidersColumns holds the columns for the "oidc_providers" table.
+	OidcProvidersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "slug", Type: field.TypeString, Unique: true, Size: 64},
+		{Name: "display_name", Type: field.TypeString, Size: 128},
+		{Name: "issuer", Type: field.TypeString, Size: 512},
+		{Name: "client_id", Type: field.TypeString, Size: 512},
+		{Name: "client_secret", Type: field.TypeString, Nullable: true},
+		{Name: "scopes", Type: field.TypeJSON},
+		{Name: "claim_map", Type: field.TypeJSON},
+		{Name: "ca_certificates", Type: field.TypeString, Nullable: true},
+		{Name: "default_role", Type: field.TypeEnum, Nullable: true, Enums: []string{"admin", "manager", "member", "requester", "viewer"}},
+		{Name: "default_scope", Type: field.TypeJSON, Nullable: true},
+		{Name: "jit", Type: field.TypeBool, Default: true},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// OidcProvidersTable holds the schema information for the "oidc_providers" table.
+	OidcProvidersTable = &schema.Table{
+		Name:       "oidc_providers",
+		Columns:    OidcProvidersColumns,
+		PrimaryKey: []*schema.Column{OidcProvidersColumns[0]},
+	}
 	// OperationsColumns holds the columns for the "operations" table.
 	OperationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 255},
@@ -2254,6 +2332,8 @@ var (
 		{Name: "adult", Type: field.TypeBool, Default: false},
 		{Name: "library_groups", Type: field.TypeJSON, Nullable: true},
 		{Name: "ownership", Type: field.TypeEnum, Nullable: true, Enums: []string{"own", "any"}},
+		{Name: "source_provider_id", Type: field.TypeString, Nullable: true},
+		{Name: "source_rule_id", Type: field.TypeString, Nullable: true},
 		{Name: "created_by", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 	}
@@ -3191,7 +3271,9 @@ var (
 		FollowsTable,
 		GrabDecisionsTable,
 		GrabSlotsTable,
+		GroupMappingRulesTable,
 		HealthIssuesTable,
+		IdentitiesTable,
 		IdentitySettingsTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
@@ -3217,6 +3299,7 @@ var (
 		NotificationJobFailuresTable,
 		NotificationSubscriptionsTable,
 		NotificationTargetsTable,
+		OidcProvidersTable,
 		OperationsTable,
 		PairingSecretsTable,
 		PcdDatabasesTable,

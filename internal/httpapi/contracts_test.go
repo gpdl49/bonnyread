@@ -19,6 +19,8 @@ func TestFirstLiveAuthenticationContract(t *testing.T) {
 	// API-006 allows these operations in the current contract. Adding a
 	// public operation requires adding it here (E1.7, IAM-001).
 	wantPublic := []string{
+		"GET /api/v1/auth/oidc/{slug}/callback",
+		"GET /api/v1/auth/oidc/{slug}/start",
 		"GET /api/v1/meta",
 		"GET /livez",
 		"GET /readyz",

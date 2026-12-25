@@ -78,6 +78,34 @@ func (_c *RoleAssignmentCreate) SetNillableOwnership(v *roleassignment.Ownership
 	return _c
 }
 
+// SetSourceProviderID sets the "source_provider_id" field.
+func (_c *RoleAssignmentCreate) SetSourceProviderID(v string) *RoleAssignmentCreate {
+	_c.mutation.SetSourceProviderID(v)
+	return _c
+}
+
+// SetNillableSourceProviderID sets the "source_provider_id" field if the given value is not nil.
+func (_c *RoleAssignmentCreate) SetNillableSourceProviderID(v *string) *RoleAssignmentCreate {
+	if v != nil {
+		_c.SetSourceProviderID(*v)
+	}
+	return _c
+}
+
+// SetSourceRuleID sets the "source_rule_id" field.
+func (_c *RoleAssignmentCreate) SetSourceRuleID(v string) *RoleAssignmentCreate {
+	_c.mutation.SetSourceRuleID(v)
+	return _c
+}
+
+// SetNillableSourceRuleID sets the "source_rule_id" field if the given value is not nil.
+func (_c *RoleAssignmentCreate) SetNillableSourceRuleID(v *string) *RoleAssignmentCreate {
+	if v != nil {
+		_c.SetSourceRuleID(*v)
+	}
+	return _c
+}
+
 // SetCreatedBy sets the "created_by" field.
 func (_c *RoleAssignmentCreate) SetCreatedBy(v string) *RoleAssignmentCreate {
 	_c.mutation.SetCreatedBy(v)
@@ -241,6 +269,14 @@ func (_c *RoleAssignmentCreate) createSpec() (*RoleAssignment, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Ownership(); ok {
 		_spec.SetField(roleassignment.FieldOwnership, field.TypeEnum, value)
 		_node.Ownership = &value
+	}
+	if value, ok := _c.mutation.SourceProviderID(); ok {
+		_spec.SetField(roleassignment.FieldSourceProviderID, field.TypeString, value)
+		_node.SourceProviderID = value
+	}
+	if value, ok := _c.mutation.SourceRuleID(); ok {
+		_spec.SetField(roleassignment.FieldSourceRuleID, field.TypeString, value)
+		_node.SourceRuleID = value
 	}
 	if value, ok := _c.mutation.CreatedBy(); ok {
 		_spec.SetField(roleassignment.FieldCreatedBy, field.TypeString, value)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -59,9 +60,17 @@ type Config struct {
 	LocalPairing      bool
 	// SetupURLLog prints the first-Owner setup URL to standard output while
 	// no Owner exists and no bootstrap owner is configured (API-100).
-	SetupURLLog   bool
-	RadarrPreview SettingsPreviewSource
-	SonarrPreview SettingsPreviewSource
+	SetupURLLog bool
+	// BootstrapOwnerOIDCGroup makes members of this group Owner at their
+	// first OIDC sign-in while no Owner exists (API-101).
+	BootstrapOwnerOIDCGroup string
+	// OIDCSeed providers are created at start when their slug is absent
+	// (DEP-064).
+	OIDCSeed []OIDCSeed
+	// OIDCHTTPClient replaces the providers' HTTP client. Test-only.
+	OIDCHTTPClient *http.Client
+	RadarrPreview  SettingsPreviewSource
+	SonarrPreview  SettingsPreviewSource
 	// TVDBOrigin replaces TheTVDB's production origin. Test-only: the e2e
 	// suite points it at a fake (BONNYREAD_TVDB_ORIGIN).
 	TVDBOrigin string
@@ -114,7 +123,8 @@ type App struct {
 	loopbackOnly       bool
 	localHTTPURL       string
 	localPairing       localPairingState
-	setupURLs          setupState // auth_bootstrap.go
+	setupURLs          setupState   // auth_bootstrap.go
+	oidc               oidcRegistry // auth_oidc.go
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
@@ -241,6 +251,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
+		return err
+	}
+	if err := app.seedOIDC(ctx, config.OIDCSeed); err != nil {
 		return err
 	}
 	if err := app.cleanBackupSpools(ctx); err != nil {

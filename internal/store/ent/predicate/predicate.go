@@ -99,8 +99,14 @@ type GrabDecision func(*sql.Selector)
 // GrabSlot is the predicate function for grabslot builders.
 type GrabSlot func(*sql.Selector)
 
+// GroupMappingRule is the predicate function for groupmappingrule builders.
+type GroupMappingRule func(*sql.Selector)
+
 // HealthIssue is the predicate function for healthissue builders.
 type HealthIssue func(*sql.Selector)
+
+// Identity is the predicate function for identity builders.
+type Identity func(*sql.Selector)
 
 // IdentitySettings is the predicate function for identitysettings builders.
 type IdentitySettings func(*sql.Selector)
@@ -176,6 +182,9 @@ type NotificationSubscription func(*sql.Selector)
 
 // NotificationTarget is the predicate function for notificationtarget builders.
 type NotificationTarget func(*sql.Selector)
+
+// OIDCProvider is the predicate function for oidcprovider builders.
+type OIDCProvider func(*sql.Selector)
 
 // Operation is the predicate function for operation builders.
 type Operation func(*sql.Selector)

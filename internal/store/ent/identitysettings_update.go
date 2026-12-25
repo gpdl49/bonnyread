@@ -62,6 +62,18 @@ func (_u *IdentitySettingsUpdate) AddVersion(v int) *IdentitySettingsUpdate {
 	return _u
 }
 
+// SetOidcStateKey sets the "oidc_state_key" field.
+func (_u *IdentitySettingsUpdate) SetOidcStateKey(v []byte) *IdentitySettingsUpdate {
+	_u.mutation.SetOidcStateKey(v)
+	return _u
+}
+
+// ClearOidcStateKey clears the value of the "oidc_state_key" field.
+func (_u *IdentitySettingsUpdate) ClearOidcStateKey() *IdentitySettingsUpdate {
+	_u.mutation.ClearOidcStateKey()
+	return _u
+}
+
 // Mutation returns the IdentitySettingsMutation object of the builder.
 func (_u *IdentitySettingsUpdate) Mutation() *IdentitySettingsMutation {
 	return _u.mutation
@@ -125,6 +137,12 @@ func (_u *IdentitySettingsUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(identitysettings.FieldVersion, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.OidcStateKey(); ok {
+		_spec.SetField(identitysettings.FieldOidcStateKey, field.TypeBytes, value)
+	}
+	if _u.mutation.OidcStateKeyCleared() {
+		_spec.ClearField(identitysettings.FieldOidcStateKey, field.TypeBytes)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{identitysettings.Label}
@@ -177,6 +195,18 @@ func (_u *IdentitySettingsUpdateOne) SetNillableVersion(v *int) *IdentitySetting
 // AddVersion adds value to the "version" field.
 func (_u *IdentitySettingsUpdateOne) AddVersion(v int) *IdentitySettingsUpdateOne {
 	_u.mutation.AddVersion(v)
+	return _u
+}
+
+// SetOidcStateKey sets the "oidc_state_key" field.
+func (_u *IdentitySettingsUpdateOne) SetOidcStateKey(v []byte) *IdentitySettingsUpdateOne {
+	_u.mutation.SetOidcStateKey(v)
+	return _u
+}
+
+// ClearOidcStateKey clears the value of the "oidc_state_key" field.
+func (_u *IdentitySettingsUpdateOne) ClearOidcStateKey() *IdentitySettingsUpdateOne {
+	_u.mutation.ClearOidcStateKey()
 	return _u
 }
 
@@ -272,6 +302,12 @@ func (_u *IdentitySettingsUpdateOne) sqlSave(ctx context.Context) (_node *Identi
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(identitysettings.FieldVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.OidcStateKey(); ok {
+		_spec.SetField(identitysettings.FieldOidcStateKey, field.TypeBytes, value)
+	}
+	if _u.mutation.OidcStateKeyCleared() {
+		_spec.ClearField(identitysettings.FieldOidcStateKey, field.TypeBytes)
 	}
 	_node = &IdentitySettings{config: _u.config}
 	_spec.Assign = _node.assignValues
