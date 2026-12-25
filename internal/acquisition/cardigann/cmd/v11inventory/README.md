@@ -70,7 +70,7 @@ All 557 definitions at the pin pass schema and filter regex validation with zero
 Run the self-contained synthetic lane from Bonnyread's root:
 
 ```fish
-set golden internal/acquisition/cardigann/cmd/v11inventory/testdata/golden
+set golden internal/acquisition/cardigann/v11/testdata/golden
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$golden/definitions" -tree 317b6419626247b0e3849cc9c0226247b5c62fee \
   -validate -fixtures "$golden/cases.json"
@@ -97,7 +97,7 @@ The selector subset is: type selectors and `*`, `#id`, `.class`, `[attr]` and `[
 Run the synthetic HTML lane from Bonnyread's root:
 
 ```fish
-set html internal/acquisition/cardigann/cmd/v11inventory/testdata/html
+set html internal/acquisition/cardigann/v11/testdata/html
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$html/definitions" -tree 5464bfd8b05496b39d66772f40bda3ba5d44e873 \
   -validate -fixtures "$html/cases.json"
@@ -156,7 +156,7 @@ Rows block:
 Run the synthetic modifier lane from Bonnyread's root:
 
 ```fish
-set modifiers internal/acquisition/cardigann/cmd/v11inventory/testdata/modifiers
+set modifiers internal/acquisition/cardigann/v11/testdata/modifiers
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$modifiers/definitions" -tree 8d606bb3910bba4da624c9efce25fec05ecd87b7 \
   -validate -fixtures "$modifiers/cases.json"
@@ -193,7 +193,7 @@ Relative dates read the case's `Now` field, an RFC 3339 time truncated to 100 ns
 Run the synthetic date lane from Bonnyread's root:
 
 ```fish
-set dates internal/acquisition/cardigann/cmd/v11inventory/testdata/dates
+set dates internal/acquisition/cardigann/v11/testdata/dates
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$dates/definitions" -tree 8c03e5e0dd42c32a34ce86a5c80e09a67a20e2c7 \
   -validate -fixtures "$dates/cases.json"
@@ -220,7 +220,7 @@ Field selectors (JSON):
 Run the synthetic JSON array lane from Bonnyread's root:
 
 ```fish
-set arrays internal/acquisition/cardigann/cmd/v11inventory/testdata/jsonarrays
+set arrays internal/acquisition/cardigann/v11/testdata/jsonarrays
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$arrays/definitions" -tree 39182a4c2ae6576c0385c907d2a615cd78862b04 \
   -validate -fixtures "$arrays/cases.json"
@@ -269,7 +269,7 @@ A value without `?`, or without the parameter, throws, as `IndexOutOfRangeExcept
 Run the synthetic lane from Bonnyread's root:
 
 ```fish
-set qs internal/acquisition/cardigann/cmd/v11inventory/testdata/querystring
+set qs internal/acquisition/cardigann/v11/testdata/querystring
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$qs/definitions" -tree 4450327f67ae4dcbb8a5e2c95987c4d99a67330d \
   -validate -fixtures "$qs/cases.json"
@@ -345,7 +345,7 @@ Filter, selector and field-shape counts rose because field names no longer hide 
 Run the synthetic lane from Bonnyread's root:
 
 ```fish
-set rf internal/acquisition/cardigann/cmd/v11inventory/testdata/releasefields
+set rf internal/acquisition/cardigann/v11/testdata/releasefields
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$rf/definitions" -tree b10886187d56fbb6d767a408483aebd750f514ae \
   -validate -fixtures "$rf/cases.json"
@@ -422,7 +422,7 @@ The largest labels now are `:has` (283), `:not` around `:has` (103), JSON index 
 Run the synthetic lane from Bonnyread's root:
 
 ```fish
-set sf internal/acquisition/cardigann/cmd/v11inventory/testdata/stringfilters
+set sf internal/acquisition/cardigann/v11/testdata/stringfilters
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$sf/definitions" -tree d242e6ac9abee959079ef8356d515d2e64b19d05 \
   -validate -fixtures "$sf/cases.json"
@@ -503,7 +503,7 @@ The largest remaining labels are templated HTML selectors (45), the `categorydes
 Run the synthetic lane from Bonnyread's root:
 
 ```fish
-set ex internal/acquisition/cardigann/cmd/v11inventory/testdata/extraction
+set ex internal/acquisition/cardigann/v11/testdata/extraction
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$ex/definitions" -tree 19ec92b18703af94dcb05663cb095e802664ed99 \
   -validate -fixtures "$ex/cases.json"
