@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
