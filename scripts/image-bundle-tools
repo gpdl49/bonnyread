@@ -18,6 +18,7 @@ allowed=${3:?allowed licences}
 shift 3
 
 db=${APK_INSTALLED_DB:-/lib/apk/db/installed}
+mkdir -p "$rootfs" "$(dirname "$report")"
 [ -r "$db" ] || {
 	echo "image-bundle-tools: $db not found" >&2
 	exit 1
