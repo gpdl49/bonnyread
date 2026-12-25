@@ -22,10 +22,11 @@ import (
 
 const tvPackQueue = "tv_pack"
 
-// Jobs carry only the reservation ID. They have no public representation and
-// are never created by searching or preparing a reservation.
+// Jobs have no public projection. Searches and reservation preparation
+// do not enqueue them. Public recovery marks a job as observation-only.
 type tvPackArgs struct {
-	GrabID string `json:"grabId" river:"unique"`
+	GrabID      string `json:"grabId" river:"unique"`
+	ObserveOnly bool   `json:"observeOnly,omitempty"`
 }
 
 func (tvPackArgs) Kind() string { return "tv_pack_submission" }
@@ -105,6 +106,11 @@ func (worker *tvPackWorker) Work(ctx context.Context, job *river.Job[tvPackArgs]
 		return errors.New("TV pack submission requires NZBFast")
 	}
 	if row.AddIntent {
+		if job.Args.ObserveOnly {
+			if err := work.checkRecoveryObservation(ctx, row); err != nil {
+				return err
+			}
+		}
 		known := row.ClientID
 		if known == "" {
 			known = row.HeldClientID
@@ -114,6 +120,9 @@ func (worker *tvPackWorker) Work(ctx context.Context, job *river.Job[tvPackArgs]
 			return work.record(ctx, row, row.Phase, nzbfast.Observation{Detail: "client_observation_unavailable"}, true, observationDelay)
 		}
 		return work.recordClient(ctx, row, found)
+	}
+	if job.Args.ObserveOnly {
+		return river.JobCancel(errTVPackStale)
 	}
 	return work.submit(ctx, row, client)
 }

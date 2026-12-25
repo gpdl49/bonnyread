@@ -19,6 +19,7 @@ func TestTVAcquisitionContract(t *testing.T) {
 	const grabPath = resultsPath + "/managed:indexer:row/grab"
 	const downloadsPath = "/api/v1/tv/downloads"
 	const packStatusPath = "/api/v1/tv/pack-reservations"
+	const retryPackPath = packStatusPath + "/" + downloadID + "/retry"
 	const retryPath = downloadsPath + "/" + downloadID + "/retry-import"
 
 	spec, err := GetSwagger()
@@ -45,12 +46,15 @@ func TestTVAcquisitionContract(t *testing.T) {
 			`{"items":[{"id":"` + downloadID + `","seriesId":"12","episodeId":"34","releaseTitle":"Signal.S01E01","phase":"downloading","detail":"client_tracking","version":2}],"nextCursor":null}`},
 		{http.MethodGet, packStatusPath + "?limit=2&cursor=next", "listTVPackReservations", "activity:read", 200,
 			`{"items":[{"id":"` + downloadID + `","createdAt":"2026-01-01T00:00:00Z","titleSlotId":"12","seasonId":"34","rootFolderId":"tv","fullSeason":true,"phase":"duplicate_held","version":2,"heldClaims":[{"itemSlotId":"56","episode":1,"gain":false}],"recoveryReason":"external_or_unresolved_original"}],"nextCursor":null}`},
+		{http.MethodPost, retryPackPath, "retryTVPackReservation", "library:execute:import", 202,
+			`{"reservationId":"` + downloadID + `","version":4}`},
 		{http.MethodPost, retryPath, "retryTVImport", "library:execute:import", 202,
 			`{"id":"43","type":"tv_import","state":"queued","createdAt":"2026-01-01T00:00:00Z","createdBy":"owner","target":{"type":"tv_download","id":"` + downloadID + `"},"progress":{},"startedAt":null,"finishedAt":null}`},
 	} {
 		t.Run(tc.operation, func(t *testing.T) {
 			r := httptest.NewRequest(tc.method, tc.path, nil)
-			if tc.path == retryPath {
+			hasBody := tc.path == retryPath || tc.path == retryPackPath
+			if hasBody {
 				r = httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"version":3}`))
 				r.Header.Set("Content-Type", "application/json")
 			}
@@ -64,7 +68,7 @@ func TestTVAcquisitionContract(t *testing.T) {
 				t.Fatalf("unexpected operation or scope: %s %+v", op.OperationID, op.Extensions)
 			}
 			if tc.method == http.MethodPost {
-				if op.Extensions["x-idempotent-required"] != true || (op.RequestBody != nil) != (tc.path == retryPath) ||
+				if op.Extensions["x-idempotent-required"] != true || (op.RequestBody != nil) != hasBody ||
 					op.Responses.Status(409) == nil || op.Responses.Status(422) == nil {
 					t.Fatal("expected an idempotent write, with a body only for a retry, with conflict and invalid-action responses")
 				}

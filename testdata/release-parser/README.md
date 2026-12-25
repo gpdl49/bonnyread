@@ -41,6 +41,10 @@ Optional reuse of existing clones that already contain the pins:
 
 Minimum floors are in [floors.json](floors.json). See [evaluation.md](evaluation.md#local-radarr-floor).
 
+The same job reproduces the OPN-019 per-axis comparison of stock rls and the
+runtime parsers byte for byte (`TestAttributeAgreementArr`); see
+[attribute-agreement.md](attribute-agreement.md).
+
 The movie conformance test runs the runtime parser against every committed
 movie fixture. The harness also tests comparison, reporting and input
 validation with a fixture-backed test double.

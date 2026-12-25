@@ -2,9 +2,12 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
@@ -116,4 +119,38 @@ func (tx *Tx) tvPackTargetIDs(ctx context.Context, offer *model.TVPackOffer) ([]
 		}
 	}
 	return slotIDs, nil
+}
+
+var (
+	ErrTVPackJobActive    = errors.New("active TV pack job")
+	ErrTVPackVersionStale = errors.New("stale TV pack version")
+)
+
+// RetryTVPackJob runs under Transact's writer lock. Both lanes must be idle.
+// Bumping the reservation version also fences a superseded worker without
+// changing its phase, intent, client identity, claims or placement journal.
+func (store *Store) RetryTVPackJob(ctx context.Context, tx *Tx, row *ent.TVPackGrab, args river.JobArgs, kinds ...string) (*rivertype.JobRow, error) {
+	jobs, err := store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(kinds...).First(1).
+		Where(`args ->> 'grabId' = @id AND finalized_at IS NULL`, river.NamedArgs{"id": row.ID}))
+	if err != nil {
+		return nil, err
+	}
+	if len(jobs.Jobs) != 0 {
+		return nil, ErrTVPackJobActive
+	}
+	err = tx.Catalog.TVPackGrab.UpdateOneID(row.ID).Where(tvpackgrab.VersionEQ(row.Version)).AddVersion(1).Exec(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrTVPackVersionStale
+	}
+	if err != nil {
+		return nil, err
+	}
+	inserted, err := store.Queue.InsertTx(ctx, tx.SQL, args, nil)
+	if err != nil {
+		return nil, err
+	}
+	if inserted.UniqueSkippedAsDuplicate {
+		return nil, ErrTVPackJobActive
+	}
+	return inserted.Job, nil
 }

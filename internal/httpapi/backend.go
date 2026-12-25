@@ -43,6 +43,7 @@ type Call struct {
 	IndexerID      string
 	JobID          string
 	DownloadID     string
+	ReservationID  string
 	Version        int64
 	IdempotencyKey string
 	RequestHash    string

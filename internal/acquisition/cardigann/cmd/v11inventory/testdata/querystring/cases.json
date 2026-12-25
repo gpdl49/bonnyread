@@ -1,0 +1,146 @@
+{
+  "Tree": "4450327f67ae4dcbb8a5e2c95987c4d99a67330d",
+  "Definitions": {
+    "ouzel.yml": [
+      {
+        "Values": {
+          "Keywords": "ouzel"
+        },
+        "ResponseURL": "https://ouzel.invalid/browse.php?q=ouzel",
+        "Body": "<html><body><table class=\"list\">\n<tr class=\"head\"><th>Category</th><th>Name</th><th>Get</th></tr>\n<tr class=\"row\"><td><a class=\"cat\" href=\"/browse.php?cat=2040&amp;page=2#top\">Movies</a></td><td><a class=\"name\" href=\"details.php?id=11&amp;hit=1\">Ouzel Alpha</a></td><td><a class=\"dl\" href=\"/dl.php?id=11&amp;seeds=%37\">DL</a></td></tr>\n<tr class=\"row\"><td><a class=\"cat\" href=\"?cat=5000&amp;cat=5070\">TV</a></td><td><a class=\"name\" href=\"details.php?ID=12\">Ouzel Beta</a></td><td><a class=\"dl\" href=\"https://cdn.ouzel.invalid/dl.php?id=12&amp;seeds=\">DL</a></td></tr>\n<tr class=\"row\"><td><a class=\"cat\" href=\"/b?CAT=2000#cat=9\">Movies</a></td><td><a class=\"name\" href=\"details.php?x&amp;id=13\">Ouzel Gamma</a></td><td><a class=\"dl\" href=\"/dl/13.torrent\">DL</a></td></tr>\n</table></body></html>\n",
+        "WantPath": "browse.php",
+        "WantInputs": {
+          "q": "ouzel"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://ouzel.invalid/details.php?id=11",
+            "key": "a36b2f5d0eeb3dda85dc8203c98c33b2705215e64b876a09adce67637cbd00cd",
+            "title": "Ouzel Alpha",
+            "categories": [
+              2040
+            ],
+            "attributes": {
+              "seeders": "7"
+            },
+            "priority": 0,
+            "download": "https://ouzel.invalid/dl.php?id=11&seeds=%37"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://ouzel.invalid/details.php?id=12",
+            "key": "87c3122b27be7994a5ba8db7c7e7cc4d4164317d532e17f1df96edf4fbfcaa8c",
+            "title": "Ouzel Beta",
+            "categories": [
+              5000
+            ],
+            "attributes": {
+              "seeders": "0"
+            },
+            "priority": 0,
+            "download": "https://cdn.ouzel.invalid/dl.php?id=12&seeds="
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://ouzel.invalid/details.php?id=13",
+            "key": "bae21aa82f44810d468a93b54215fa920ffe75ccfe85ae51c0d1ffef71c0dfc2",
+            "title": "Ouzel Gamma",
+            "categories": [
+              2000
+            ],
+            "priority": 0,
+            "download": "https://ouzel.invalid/dl/13.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://ouzel.invalid/browse.php?q=",
+        "Body": "<table class=\"list\"><tr class=\"head\"><th>Name</th></tr></table>",
+        "WantPath": "browse.php",
+        "WantInputs": {
+          "q": ""
+        },
+        "WantReleases": []
+      }
+    ],
+    "pipit.yml": [
+      {
+        "Values": {
+          "Keywords": "pipit"
+        },
+        "ResponseURL": "https://pipit.invalid/api/torrents",
+        "Body": {
+          "results": [
+            {
+              "name": "Pipit One",
+              "link": "/dl?id=1&category%5B0%5D=4000&category%5B0%5D=4050",
+              "magnet": "magnet:?xt=urn:btih:AA11&dn=Pipit+One"
+            },
+            {
+              "name": "Pipit Two",
+              "link": "https://cdn.pipit.invalid/dl?category[0]=2000#frag"
+            },
+            {
+              "name": "Pipit Three",
+              "link": "/dl?category[0]=8000",
+              "magnet": "magnet:no-query"
+            }
+          ]
+        },
+        "WantPath": "api/torrents",
+        "WantInputs": {
+          "term": "pipit"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://pipit.invalid/t?h=AA11&n=4000",
+            "key": "00197b4241b5bb1e4fde128faa5a810695cf6c6136a8f0daa0d7b065b55ae9f0",
+            "title": "Pipit One",
+            "categories": [
+              4000
+            ],
+            "priority": 0,
+            "download": "https://pipit.invalid/dl?id=1&category%5B0%5D=4000&category%5B0%5D=4050"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://pipit.invalid/t?h=&n=2000",
+            "key": "c0670ae2a70eff7019cea7fdd9c97c5d30f8cfcb98bc36a4225683d9c4945a07",
+            "title": "Pipit Two",
+            "categories": [
+              2000
+            ],
+            "priority": 0,
+            "download": "https://cdn.pipit.invalid/dl?category[0]=2000#frag"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://pipit.invalid/t?h=&n=8000",
+            "key": "78fd9b19b2bd688613e919617fb305fd6250b3a3b1663059a6e6c4430af267a4",
+            "title": "Pipit Three",
+            "categories": [
+              8000
+            ],
+            "priority": 0,
+            "download": "https://pipit.invalid/dl?category[0]=8000"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://pipit.invalid/api/torrents",
+        "Body": {
+          "results": []
+        },
+        "WantPath": "api/torrents",
+        "WantInputs": {
+          "term": ""
+        },
+        "WantReleases": []
+      }
+    ]
+  }
+}

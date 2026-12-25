@@ -6,19 +6,11 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
 )
 
-const (
-	maxPage         = 500
-	maxChangeWindow = 14 * 24 * time.Hour
-)
-
-// ErrChangeWindow indicates that the requested dates cannot be queried in one
-// TMDb change window. The refresh planner can fall back to refreshing its roots.
-var ErrChangeWindow = errors.New("invalid TMDb change window")
+const maxPage = 500
 
 // Search looks up movie titles or finds a movie or series by external ID.
 // A RemoteID starting with tt is an IMDb ID. A numeric RemoteID is a TVDB ID.
@@ -163,61 +155,6 @@ func (c *Client) Fetch(ctx context.Context, target metadata.Ref, opts metadata.F
 		result.Record = record
 	}
 	return result, nil
-}
-
-// Changes queries through today's UTC date. A zero since uses TMDb's default
-// 24-hour window. TMDb returns IDs without per-record change timestamps.
-func (c *Client) Changes(ctx context.Context, kind metadata.EntityKind, since time.Time) (metadata.ChangeBatch, error) {
-	if since.IsZero() {
-		return c.changes(ctx, kind, url.Values{})
-	}
-	return c.ChangesBetween(ctx, kind, since, c.now())
-}
-
-// ChangesBetween queries UTC calendar dates up to 14 days apart.
-func (c *Client) ChangesBetween(ctx context.Context, kind metadata.EntityKind, start, end time.Time) (metadata.ChangeBatch, error) {
-	start, end = start.UTC().Truncate(24*time.Hour), end.UTC().Truncate(24*time.Hour)
-	if start.IsZero() || end.IsZero() || end.Before(start) || end.Sub(start) > maxChangeWindow {
-		return metadata.ChangeBatch{}, ErrChangeWindow
-	}
-	return c.changes(ctx, kind, url.Values{
-		"start_date": {start.Format(time.DateOnly)},
-		"end_date":   {end.Format(time.DateOnly)},
-	})
-}
-
-func (c *Client) changes(ctx context.Context, kind metadata.EntityKind, query url.Values) (metadata.ChangeBatch, error) {
-	var path string
-	switch kind {
-	case metadata.Movie:
-		path = "/movie/changes"
-	case metadata.Series:
-		path = "/tv/changes"
-	default:
-		return metadata.ChangeBatch{}, errors.New("unsupported TMDb change kind")
-	}
-	type changedID struct {
-		ID int64 `json:"id"`
-	}
-	var batch metadata.ChangeBatch
-	for page := 1; ; page++ {
-		result, err := getPage[changedID](ctx, c, path, query, page)
-		if err != nil {
-			return metadata.ChangeBatch{}, err
-		}
-		if result.TotalPages > maxPage {
-			return metadata.ChangeBatch{}, errors.New("TMDb change window exceeds the page limit")
-		}
-		for _, item := range result.Results {
-			if item.ID <= 0 {
-				return metadata.ChangeBatch{}, errors.New("invalid TMDb change ID")
-			}
-			batch.Changes = append(batch.Changes, metadata.Change{Ref: ref(kind, item.ID)})
-		}
-		if page >= result.TotalPages {
-			return batch, nil
-		}
-	}
 }
 
 func getPage[T any](ctx context.Context, c *Client, path string, query url.Values, page int) (Page[T], error) {

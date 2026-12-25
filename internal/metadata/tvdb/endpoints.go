@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
 )
@@ -96,60 +95,6 @@ func (c *Client) Search(ctx context.Context, query metadata.Query) ([]metadata.C
 		}
 	}
 	return candidates, nil
-}
-
-func (c *Client) Changes(ctx context.Context, kind metadata.EntityKind, since time.Time) (metadata.ChangeBatch, error) {
-	var recordType string
-	switch kind {
-	case metadata.Series:
-		recordType = "series"
-	case metadata.Season, metadata.Episode:
-		recordType = string(kind) + "s"
-	default:
-		return metadata.ChangeBatch{}, errors.New("unsupported TVDB update kind")
-	}
-
-	var batch metadata.ChangeBatch
-	query := url.Values{"since": {strconv.FormatInt(since.Unix(), 10)}, "type": {recordType}}
-	for page := 0; ; {
-		query.Set("page", strconv.Itoa(page))
-		updates, next, err := get[[]update](ctx, c, "/updates", query)
-		if err != nil {
-			return metadata.ChangeBatch{}, err
-		}
-		for _, item := range updates {
-			change := metadata.Change{
-				Ref:       ref(kind, item.RecordID),
-				ChangedAt: time.Unix(item.Timestamp, 0).UTC(),
-				Deleted:   item.Method == 3,
-			}
-			if item.SeriesID > 0 {
-				series := ref(metadata.Series, item.SeriesID)
-				change.Series = &series
-			}
-			if item.MergeToID > 0 {
-				targetKind := kind
-				switch item.MergeToType {
-				case "":
-				case "series":
-					targetKind = metadata.Series
-				default:
-					targetKind = metadata.EntityKind(strings.TrimSuffix(item.MergeToType, "s"))
-				}
-				target := ref(targetKind, item.MergeToID)
-				change.MergedInto = &target
-			}
-			batch.Changes = append(batch.Changes, change)
-		}
-		nextPage, err := parseNextPage(next, page)
-		if err != nil {
-			return metadata.ChangeBatch{}, err
-		}
-		if nextPage == nil {
-			return batch, nil
-		}
-		page = *nextPage
-	}
 }
 
 func ref(kind metadata.EntityKind, id int64) metadata.Ref {

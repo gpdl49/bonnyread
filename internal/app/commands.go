@@ -107,7 +107,7 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.getTVSeasonSearch(ctx, call.JobID)
 	case "listTVSearchResults":
 		return app.tvSearchResults(ctx, call)
-	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "retryTVImport", "reindexLibrary":
+	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "retryTVImport", "retryTVPackReservation", "reindexLibrary":
 		return app.mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
@@ -135,6 +135,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		var tvSlot *ent.ItemSlot
 		var tvSearch *ent.TVSearch
 		var seasonArgs workArgs
+		var pack *ent.TVPackGrab
 		if call.Operation == "createTVEpisodeSearch" {
 			var err error
 			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
@@ -159,6 +160,13 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		if call.Operation == "retryTVImport" {
 			if err := authorizeTVImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
+				return err
+			}
+		}
+		if call.Operation == "retryTVPackReservation" {
+			var err error
+			pack, err = authorizeTVPackRetry(ctx, tx, call.ReservationID)
+			if err != nil {
 				return err
 			}
 		}
@@ -195,6 +203,8 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			reply, err = app.grabTVRelease(ctx, tx, tvSearch, call.ResultID)
 		case "retryTVImport":
 			reply, err = app.retryTVImport(ctx, tx, audit, call.DownloadID, call.Version)
+		case "retryTVPackReservation":
+			reply, err = app.retryTVPackReservation(ctx, tx, audit, pack, call.Version)
 		case "reindexLibrary":
 			reply, err = app.reindex(ctx, tx)
 		}

@@ -84,7 +84,7 @@ A local manifest binds its cases to the verified tree. Each key under `Definitio
 
 The five synthetic cases passed across two project-authored definitions. The Lantern cases exercise nested records and category inputs. The Orchard cases exercise top-level arrays, path selection, merged inputs, January year rollover, ordered field filters, case-sensitive Unicode capture, relative URLs and ordered Releases. The mixed response asserts that the row with a mismatched prefix is omitted and the later row survives. A separate nonempty response asserts that a failed capture can leave zero Releases. Both definitions also have an empty response case. The golden report SHA-256 is `cb6e3bb417649684c7b86128f063b1a71e16989b7981fafb47e332f64c0bbc2a`.
 
-The fixture extractor applies literal `regexp` and `re_replace` filters, and the date filters described below, in YAML order after selecting a scalar or rendering field text. Subsequent fields can read the filtered value through `.Result`. A `regexp` returns group 1 of the first match, or empty text if that group is absent. A `re_replace` uses .NET replacement syntax and preserves the input on a non-match. Filter timeouts drop the row, as do filtered titles or download values that are blank. Invalid filter definitions, unsupported filter types and exhausted work or size limits fail the fixture with fixed codes. The extractor caps filter arguments at 8 KiB, chains at 128 filters across all fields, and filter values at 32 KiB. It checks a two-second response deadline between matches, uses the shared default 100 ms match timeout and inherits the wrapper's 1,024 match-call cap per replacement.
+The fixture extractor applies literal `regexp` and `re_replace` filters, the date filters and the `querystring` filter described below, in YAML order after selecting a scalar or rendering field text. Subsequent fields can read the filtered value through `.Result`. A `regexp` returns group 1 of the first match, or empty text if that group is absent. A `re_replace` uses .NET replacement syntax and preserves the input on a non-match. Filter timeouts drop the row, as do filtered titles or download values that are blank. Invalid filter definitions, unsupported filter types and exhausted work or size limits fail the fixture with fixed codes. The extractor caps filter arguments at 8 KiB, chains at 128 filters across all fields, and filter values at 32 KiB. It checks a two-second response deadline between matches, uses the shared default 100 ms match timeout and inherits the wrapper's 1,024 match-call cap per replacement.
 
 The extractor handles dotted object selectors, parent selectors and bounded arrays for JSON responses, the bounded HTML selector subset below, the row and selector modifiers described below, a subset of torrent Release fields with the size and date conversions described below, and HTTP(S) URL resolution. XML responses, the remaining row modifiers, field-name modifiers, dynamic filter replacements, preprocessing, login and download steps remain open. The capture adapter uses the shared wrapper for pattern validation and normalization and exposes timeouts to the offline extractor. A shared capture API with Cardigann timeout metrics remains needed for the live engine.
 
@@ -135,7 +135,7 @@ Cases use the golden case format above, with at most 64 cases per definition. Be
 
 Each definition's `Fixtures` result holds case counts, failures by one-based case and fixed code, and `Render` counts. Render failures carry the case, source line, column and fixed code. The top-level `Recorded` summary counts definitions in the verified tree as `Covered`, `Passed`, `Missing`, `Invalid` (malformed, absent or empty case list, or over the case limit), `Stale` (`pin-tree`, `pin-definition` or `pin-blob`) and `Rejected` (YAML decoding failed). It also has case and template totals and `FailuresByKind`. `Passed` also requires every brace candidate of the definition to compile. `.json` files that name no YAML definition are counted in `UnknownFixtures` without their names. Reports contain definition filenames, counts, source coordinates and fixed codes, never fixture values, URLs, bodies or decoder messages. Output is deterministic for a given pair of trees. Exit status is 1 if any definition is missing, invalid, stale, rejected or failing, or if an unknown fixture exists.
 
-The committed `testdata/recorded` directory (tree `388bf179e18226a6180545ec1e2a3a1c4149c656`) holds synthetic fixtures for the two project-authored golden definitions, built from `cases.json`. All five cases pass and all 11 compiled templates render. The report SHA-256 with `-validate` is `1c6d3cd5ff119b3ea022aa199e96eb8a4372d9901ea10866f2e9ba2071a3ce76`. No responses have been recorded from any indexer, so recorded coverage of the pinned Prowlarr feed is unmeasured. Run against that feed now, every decoded definition would be reported missing. The extractor limits above still apply. Definitions whose search path is XML, or which use selectors outside the HTML subset, row or field-name modifiers outside the subset below, size or date values outside the subsets below, preprocessing, login or download steps, fail with fixed `unsupported-*` codes even when a fixture is supplied. E1.2 and ACQ-035 remain open until reviewed recordings exist and CI runs this lane.
+The committed `testdata/recorded` directory (tree `388bf179e18226a6180545ec1e2a3a1c4149c656`) holds synthetic fixtures for the two project-authored golden definitions, built from `cases.json`. All five cases pass and all 11 compiled templates render. The report SHA-256 with `-validate` is `1c6d3cd5ff119b3ea022aa199e96eb8a4372d9901ea10866f2e9ba2071a3ce76`. No responses have been recorded from any indexer, so recorded coverage of the pinned Prowlarr feed is unmeasured. Run against that feed now, every decoded definition would be reported missing. The extractor limits above still apply. Definitions whose search path is XML, or which use selectors outside the HTML subset, row or field-name modifiers outside the subset below, size or date values outside the subsets below, or preprocessing, fail with fixed `unsupported-*` codes even when a fixture is supplied. The lane reads a supplied search response, so login and download blocks are not exercised. [Recorded extraction blockers](#recorded-extraction-blockers) lists these failures per definition without fixtures. E1.2 and ACQ-035 remain open until reviewed recordings exist and CI runs this lane.
 
 ## Row filters and selector modifiers
 
@@ -231,3 +231,78 @@ env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v1
 ```
 
 The four synthetic cases passed across two project-authored definitions, with hand-derived normalized Releases. The Sedge cases exercise `attribute` with `multiple`, two rows from one element that share its parent values, `..` and `...` parent selectors, a `.` selector, an element without the attribute skipped under `missingAttributeEqualsNoResults`, an empty array and an empty object that yield no rows, a tag array of strings, `null`, a boolean and an integer joined and then filtered, an optional array that is absent, and an empty response. The Tern cases exercise `attribute` without `multiple`, a parent `count` selector, a case block keyed by a joined integer array, a seeder array reduced by a `regexp`, an empty label array treated as blank, a missing optional array and a zero count before a rows value that is not an array. The report SHA-256 is `0fd2a4f79db46ac199242263c417a267e36bcb9b2bd8efe552d686dedd179a88`. Unit tests cover the join subset and its limits, selector syntax, missing, `null` and mistyped attributes, row expansion limits, HTML rows that still reject `attribute` and `multiple`, and the same cases in recorded mode. JSON scalar strings are still read verbatim: Newtonsoft's date parsing of date-like scalar strings, and its double formatting of non-integer scalar numbers, are not modelled. The `:has` and `:not` JSON row selector filters remain unsupported. No real indexer responses were recorded or fetched for this lane.
+
+## Recorded extraction blockers
+
+Add `-blockers` to inventory, for each decoded definition, the constructs that make every recorded case fail with a fixed code whatever response is supplied. The mode needs no fixtures. It runs the recorded extractor's compile steps for each search path's response format: search inputs, the response block, preprocessing, the rows block and rows selector, and each field's name, selector block, selectors and filters. It also lists brace candidates that do not compile. Unlike the extractor, which stops at the first failure, it continues past each blocker and reports all of them.
+
+```fish
+env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
+  -blockers -dir "$dir" -tree "$tree" > "$scratch/blockers.json"
+jq '.Blockers | {Definitions, Ready, Rejected, SoleKind}' "$scratch/blockers.json"
+jq -r '.Blockers.DefinitionsByDetail | to_entries | sort_by(-.value)[] | "\(.value)\t\(.key)"' "$scratch/blockers.json"
+```
+
+Each definition's `Blockers` has `Ready` (no static blocker remains), path counts by format, `Count`, and up to 32 blockers in source order. Each blocker has a source line and column, a fixed failure code (`Kind`) and an optional fixed `Detail` label. The labels name a Cardigann filter, a v11 release field, a selector-block key, a field-name modifier, a CSS pseudo-class or selector feature, a JSON selector feature, or an input value type. Names outside these fixed vocabularies read as `other`, so the report never contains definition text. The top-level `Blockers` summary counts definitions that are `Ready` or `Rejected` (YAML decoding failed). It also counts distinct definitions per kind and per `kind:detail` label, and in `SoleKind` and `SoleDetail` the definitions whose blockers all share a single kind or label. Fixing that one kind or label would leave those definitions `Ready`. `Ready` is a necessary condition for a recorded pass, not a sufficient one, because response-dependent failures remain possible. The mode exits 1 only for rejected YAML.
+
+At the pin, 553 definitions decode and none is `Ready`. The four rejected YAML documents are listed above. Definitions blocked per kind, before and after the `querystring` filter below:
+
+| Kind | Before | After |
+| --- | ---: | ---: |
+| `unsupported-fields` (release fields outside the extractor's subset) | 526 | 526 |
+| `unsupported-input` (non-string input values) | 429 | 429 |
+| `unsupported-selector` | 345 | 345 |
+| `unsupported-filter` | 453 | 295 |
+| `unsupported-response` (21 XML, 4 other) | 25 | 25 |
+| `unsupported-rows` | 10 | 10 |
+| `unsupported-field` | 4 | 4 |
+| `unsupported-rows-dateheaders` | 3 | 3 |
+| `search-path` | 2 | 2 |
+| `template-compile` | 1 | 1 |
+| `unsupported-field-modifier` | 1 | 1 |
+| Total blockers | 6,764 | 6,507 |
+
+The largest labels after this change are the `downloadvolumefactor` (524 definitions), `uploadvolumefactor` (523), `grabs` (431), `description` (332), `poster` (310), `minimumseedtime` (265), `minimumratio` (251) and `imdbid` (203) fields; numeric input values (429); the `:has` pseudo-class (278); and the `append` (201) and `replace` (87) filters. Before this change, `querystring` blocked 254 definitions at 263 locations. Only 14 definitions have blockers that all share one kind: `unsupported-fields` (10), `unsupported-response` (2) and `search-path` (2). Recorded coverage therefore depends on release field coverage first. A blocker field hides later filters in that field, so totals for later filters can rise as earlier ones are supported. The blocker report SHA-256 is `38054c384cb3747ff063149f334ef8b6fc01ec7828496a2c3a2a2d6e45d6d3ce`; with `querystring` disabled it was `36a8519d7ea07c3e179d5c1089638ded6870cbd1bd060469a5b823ae5040bb49`. The compile, render and validation report hashes above are unchanged.
+
+## Query string filter
+
+The `querystring` field filter follows `ParseUtil.GetArgumentFromQueryString` in Prowlarr [v3.1.0.5799](https://github.com/Prowlarr/Prowlarr/blob/b0b5774bf3bd594d0fb2dcd151495b5d034920ef/src/NzbDrone.Core/Parser/ParseUtil.cs#L122-L133) and ASP.NET Core's `QueryHelpers.ParseQuery`. The argument is one literal string scalar of at most 1 KiB and is not rendered as a template. The filter takes the text after the first `?` and before the next `#`, skips one more leading `?`, splits on `&` and ignores empty segments. A segment without `=` has an empty value. Names and values replace `+` with a space and then decode `%XX` escapes as UTF-8, keeping any other `%`, as `Uri.UnescapeDataString` does. The first value of the first matching name is returned. Names match ignoring ASCII case, as `OrdinalIgnoreCase` does.
+
+A value without `?`, or without the parameter, throws, as `IndexOutOfRangeException` and `KeyNotFoundException` do in Prowlarr. Under the existing field rules, an optional field is then unset without its default, a required HTML field skips the row, and a required JSON field fails the case with `invalid-field`. A parameter present with an empty value is blank, so an optional field uses its default. Escapes anywhere in the query that decode to invalid UTF-8 fail the case with `unsupported-querystring`, because .NET keeps them partly escaped. So do names that match the argument only through non-ASCII case mapping, which depends on .NET's casing table. List, number or missing arguments fail with `unsupported-filter`.
+
+Run the synthetic lane from Bonnyread's root:
+
+```fish
+set qs internal/acquisition/cardigann/cmd/v11inventory/testdata/querystring
+env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
+  -dir "$qs/definitions" -tree 4450327f67ae4dcbb8a5e2c95987c4d99a67330d \
+  -validate -fixtures "$qs/cases.json"
+```
+
+The four synthetic cases passed across two project-authored definitions, with hand-derived Releases whose keys were computed separately. The Ouzel HTML cases cover:
+
+- category and ID lookups with a fragment, a repeated name, uppercase and lowercase names, a leading `?` and a segment without `=`
+- a `%37` seeder escape
+- an optional seeder parameter with an empty value that falls back to its default
+- a download URL without a query, which leaves the optional seeder unset without its default
+- an empty table
+
+The Pipit JSON cases cover:
+
+- an encoded `category%5B0%5D` name whose first value wins
+- an unencoded `category[0]` name before a fragment
+- a magnet `xt` value reduced by a chained `re_replace`
+- an absent optional magnet
+- a magnet without a query, which leaves the optional field unset
+- an empty response
+
+Both definitions are `Ready` under `-blockers`. The report SHA-256 is `1b98156ebe72ac5bb4ca7f8178a2ebe46f8dcb684c1e3cf25664cd7b0c660f14`. Unit tests cover:
+
+- the parsing and decoding rules, and required JSON values without a query or the parameter
+- undecodable escapes in the selected or a later segment, and non-ASCII name folding
+- argument shapes and template text read literally
+- chaining, defaults, and blank titles that drop their row
+- the same cases in recorded mode
+- the blocker inventory: its labels, sole-kind counts, detail cap, determinism and redaction of definition text
+
+No real indexer responses were recorded or fetched for this lane.
