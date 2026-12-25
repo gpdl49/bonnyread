@@ -36,6 +36,10 @@ type ItemSlot struct {
 	Coverage itemslot.Coverage `json:"coverage,omitempty"`
 	// Version holds the value of the "version" field.
 	Version int `json:"version,omitempty"`
+	// TargetEditionID holds the value of the "target_edition_id" field.
+	TargetEditionID *int64 `json:"target_edition_id,omitempty"`
+	// EditionLocked holds the value of the "edition_locked" field.
+	EditionLocked bool `json:"edition_locked,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ItemSlotQuery when eager-loading is set.
 	Edges        ItemSlotEdges `json:"edges"`
@@ -93,9 +97,9 @@ func (*ItemSlot) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case itemslot.FieldMonitored:
+		case itemslot.FieldMonitored, itemslot.FieldEditionLocked:
 			values[i] = new(sql.NullBool)
-		case itemslot.FieldID, itemslot.FieldItemID, itemslot.FieldTitleSlotID, itemslot.FieldVersion:
+		case itemslot.FieldID, itemslot.FieldItemID, itemslot.FieldTitleSlotID, itemslot.FieldVersion, itemslot.FieldTargetEditionID:
 			values[i] = new(sql.NullInt64)
 		case itemslot.FieldSlotDefinitionID, itemslot.FieldCoverage:
 			values[i] = new(sql.NullString)
@@ -169,6 +173,19 @@ func (_m *ItemSlot) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field version", values[i])
 			} else if value.Valid {
 				_m.Version = int(value.Int64)
+			}
+		case itemslot.FieldTargetEditionID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field target_edition_id", values[i])
+			} else if value.Valid {
+				_m.TargetEditionID = new(int64)
+				*_m.TargetEditionID = value.Int64
+			}
+		case itemslot.FieldEditionLocked:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field edition_locked", values[i])
+			} else if value.Valid {
+				_m.EditionLocked = value.Bool
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -244,6 +261,14 @@ func (_m *ItemSlot) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))
+	builder.WriteString(", ")
+	if v := _m.TargetEditionID; v != nil {
+		builder.WriteString("target_edition_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("edition_locked=")
+	builder.WriteString(fmt.Sprintf("%v", _m.EditionLocked))
 	builder.WriteByte(')')
 	return builder.String()
 }

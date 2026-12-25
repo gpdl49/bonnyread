@@ -31,6 +31,10 @@ const (
 	FieldCoverage = "coverage"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldTargetEditionID holds the string denoting the target_edition_id field in the database.
+	FieldTargetEditionID = "target_edition_id"
+	// FieldEditionLocked holds the string denoting the edition_locked field in the database.
+	FieldEditionLocked = "edition_locked"
 	// EdgeItem holds the string denoting the item edge name in mutations.
 	EdgeItem = "item"
 	// EdgeTitleSlot holds the string denoting the title_slot edge name in mutations.
@@ -73,6 +77,8 @@ var Columns = []string{
 	FieldMonitored,
 	FieldCoverage,
 	FieldVersion,
+	FieldTargetEditionID,
+	FieldEditionLocked,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -100,6 +106,8 @@ var (
 	DefaultVersion int
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	VersionValidator func(int) error
+	// DefaultEditionLocked holds the default value on creation for the "edition_locked" field.
+	DefaultEditionLocked bool
 )
 
 // Coverage defines the type for the "coverage" enum field.
@@ -175,6 +183,16 @@ func ByCoverage(opts ...sql.OrderTermOption) OrderOption {
 // ByVersion orders the results by the version field.
 func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// ByTargetEditionID orders the results by the target_edition_id field.
+func ByTargetEditionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTargetEditionID, opts...).ToFunc()
+}
+
+// ByEditionLocked orders the results by the edition_locked field.
+func ByEditionLocked(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEditionLocked, opts...).ToFunc()
 }
 
 // ByItemField orders the results by item field.

@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
@@ -94,6 +95,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/track"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
@@ -142,6 +144,8 @@ type Client struct {
 	DeviceCredential *DeviceCredentialClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// Edition is the client for interacting with the Edition builders.
+	Edition *EditionClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
 	EgressProxy *EgressProxyClient
 	// Entity is the client for interacting with the Entity builders.
@@ -278,6 +282,8 @@ type Client struct {
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
 	TotpSecret *TotpSecretClient
+	// Track is the client for interacting with the Track builders.
+	Track *TrackClient
 	// UnmappedFile is the client for interacting with the UnmappedFile builders.
 	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
@@ -312,6 +318,7 @@ func (c *Client) init() {
 	c.DelaySlot = NewDelaySlotClient(c.config)
 	c.DeviceCredential = NewDeviceCredentialClient(c.config)
 	c.Download = NewDownloadClient(c.config)
+	c.Edition = NewEditionClient(c.config)
 	c.EgressProxy = NewEgressProxyClient(c.config)
 	c.Entity = NewEntityClient(c.config)
 	c.EpisodeInfo = NewEpisodeInfoClient(c.config)
@@ -380,6 +387,7 @@ func (c *Client) init() {
 	c.TorrentClient = NewTorrentClientClient(c.config)
 	c.TotpRecoveryCode = NewTotpRecoveryCodeClient(c.config)
 	c.TotpSecret = NewTotpSecretClient(c.config)
+	c.Track = NewTrackClient(c.config)
 	c.UnmappedFile = NewUnmappedFileClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.UserRequest = NewUserRequestClient(c.config)
@@ -491,6 +499,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		DelaySlot:                NewDelaySlotClient(cfg),
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
+		Edition:                  NewEditionClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
 		EpisodeInfo:              NewEpisodeInfoClient(cfg),
@@ -559,6 +568,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		TorrentClient:            NewTorrentClientClient(cfg),
 		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:               NewTotpSecretClient(cfg),
+		Track:                    NewTrackClient(cfg),
 		UnmappedFile:             NewUnmappedFileClient(cfg),
 		User:                     NewUserClient(cfg),
 		UserRequest:              NewUserRequestClient(cfg),
@@ -597,6 +607,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		DelaySlot:                NewDelaySlotClient(cfg),
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
+		Edition:                  NewEditionClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
 		EpisodeInfo:              NewEpisodeInfoClient(cfg),
@@ -665,6 +676,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		TorrentClient:            NewTorrentClientClient(cfg),
 		TotpRecoveryCode:         NewTotpRecoveryCodeClient(cfg),
 		TotpSecret:               NewTotpSecretClient(cfg),
+		Track:                    NewTrackClient(cfg),
 		UnmappedFile:             NewUnmappedFileClient(cfg),
 		User:                     NewUserClient(cfg),
 		UserRequest:              NewUserRequestClient(cfg),
@@ -701,11 +713,11 @@ func (c *Client) Use(hooks ...Hook) {
 		c.APIKey, c.AltTitle, c.AuditEvent, c.BlackholeState, c.Blocklist,
 		c.CatalogExtraFile, c.CatalogFile, c.CatalogFileLink, c.Credential,
 		c.CustomFormat, c.CustomFormatCondition, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.EgressProxy, c.Entity, c.EpisodeInfo,
-		c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile, c.Follow,
-		c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings, c.Indexer,
-		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
-		c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
+		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
+		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
+		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
+		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
@@ -716,7 +728,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
 		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
 		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -729,11 +741,11 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.APIKey, c.AltTitle, c.AuditEvent, c.BlackholeState, c.Blocklist,
 		c.CatalogExtraFile, c.CatalogFile, c.CatalogFileLink, c.Credential,
 		c.CustomFormat, c.CustomFormatCondition, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.EgressProxy, c.Entity, c.EpisodeInfo,
-		c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile, c.Follow,
-		c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings, c.Indexer,
-		c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch, c.IndexerState,
-		c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
+		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
+		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
+		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
+		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
@@ -744,7 +756,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
 		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
 		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -783,6 +795,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DeviceCredential.mutate(ctx, m)
 	case *DownloadMutation:
 		return c.Download.mutate(ctx, m)
+	case *EditionMutation:
+		return c.Edition.mutate(ctx, m)
 	case *EgressProxyMutation:
 		return c.EgressProxy.mutate(ctx, m)
 	case *EntityMutation:
@@ -919,6 +933,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TotpRecoveryCode.mutate(ctx, m)
 	case *TotpSecretMutation:
 		return c.TotpSecret.mutate(ctx, m)
+	case *TrackMutation:
+		return c.Track.mutate(ctx, m)
 	case *UnmappedFileMutation:
 		return c.UnmappedFile.mutate(ctx, m)
 	case *UserMutation:
@@ -3100,6 +3116,155 @@ func (c *DownloadClient) mutate(ctx context.Context, m *DownloadMutation) (Value
 		return (&DownloadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Download mutation op: %q", m.Op())
+	}
+}
+
+// EditionClient is a client for the Edition schema.
+type EditionClient struct {
+	config
+}
+
+// NewEditionClient returns a client for the Edition from the given config.
+func NewEditionClient(c config) *EditionClient {
+	return &EditionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `edition.Hooks(f(g(h())))`.
+func (c *EditionClient) Use(hooks ...Hook) {
+	c.hooks.Edition = append(c.hooks.Edition, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `edition.Intercept(f(g(h())))`.
+func (c *EditionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Edition = append(c.inters.Edition, interceptors...)
+}
+
+// Create returns a builder for creating a Edition entity.
+func (c *EditionClient) Create() *EditionCreate {
+	mutation := newEditionMutation(c.config, OpCreate)
+	return &EditionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Edition entities.
+func (c *EditionClient) CreateBulk(builders ...*EditionCreate) *EditionCreateBulk {
+	return &EditionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EditionClient) MapCreateBulk(slice any, setFunc func(*EditionCreate, int)) *EditionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EditionCreateBulk{err: fmt.Errorf("calling to EditionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EditionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EditionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Edition.
+func (c *EditionClient) Update() *EditionUpdate {
+	mutation := newEditionMutation(c.config, OpUpdate)
+	return &EditionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EditionClient) UpdateOne(_m *Edition) *EditionUpdateOne {
+	mutation := newEditionMutation(c.config, OpUpdateOne, withEdition(_m))
+	return &EditionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EditionClient) UpdateOneID(id int64) *EditionUpdateOne {
+	mutation := newEditionMutation(c.config, OpUpdateOne, withEditionID(id))
+	return &EditionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Edition.
+func (c *EditionClient) Delete() *EditionDelete {
+	mutation := newEditionMutation(c.config, OpDelete)
+	return &EditionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EditionClient) DeleteOne(_m *Edition) *EditionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EditionClient) DeleteOneID(id int64) *EditionDeleteOne {
+	builder := c.Delete().Where(edition.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EditionDeleteOne{builder}
+}
+
+// Query returns a query builder for Edition.
+func (c *EditionClient) Query() *EditionQuery {
+	return &EditionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEdition},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Edition entity by its id.
+func (c *EditionClient) Get(ctx context.Context, id int64) (*Edition, error) {
+	return c.Query().Where(edition.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EditionClient) GetX(ctx context.Context, id int64) *Edition {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryItem queries the item edge of a Edition.
+func (c *EditionClient) QueryItem(_m *Edition) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(edition.Table, edition.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, edition.ItemTable, edition.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EditionClient) Hooks() []Hook {
+	return c.hooks.Edition
+}
+
+// Interceptors returns the client interceptors.
+func (c *EditionClient) Interceptors() []Interceptor {
+	return c.inters.Edition
+}
+
+func (c *EditionClient) mutate(ctx context.Context, m *EditionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EditionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EditionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EditionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EditionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Edition mutation op: %q", m.Op())
 	}
 }
 
@@ -13139,6 +13304,171 @@ func (c *TotpSecretClient) mutate(ctx context.Context, m *TotpSecretMutation) (V
 	}
 }
 
+// TrackClient is a client for the Track schema.
+type TrackClient struct {
+	config
+}
+
+// NewTrackClient returns a client for the Track from the given config.
+func NewTrackClient(c config) *TrackClient {
+	return &TrackClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `track.Hooks(f(g(h())))`.
+func (c *TrackClient) Use(hooks ...Hook) {
+	c.hooks.Track = append(c.hooks.Track, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `track.Intercept(f(g(h())))`.
+func (c *TrackClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Track = append(c.inters.Track, interceptors...)
+}
+
+// Create returns a builder for creating a Track entity.
+func (c *TrackClient) Create() *TrackCreate {
+	mutation := newTrackMutation(c.config, OpCreate)
+	return &TrackCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Track entities.
+func (c *TrackClient) CreateBulk(builders ...*TrackCreate) *TrackCreateBulk {
+	return &TrackCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TrackClient) MapCreateBulk(slice any, setFunc func(*TrackCreate, int)) *TrackCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TrackCreateBulk{err: fmt.Errorf("calling to TrackClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TrackCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TrackCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Track.
+func (c *TrackClient) Update() *TrackUpdate {
+	mutation := newTrackMutation(c.config, OpUpdate)
+	return &TrackUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TrackClient) UpdateOne(_m *Track) *TrackUpdateOne {
+	mutation := newTrackMutation(c.config, OpUpdateOne, withTrack(_m))
+	return &TrackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TrackClient) UpdateOneID(id int64) *TrackUpdateOne {
+	mutation := newTrackMutation(c.config, OpUpdateOne, withTrackID(id))
+	return &TrackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Track.
+func (c *TrackClient) Delete() *TrackDelete {
+	mutation := newTrackMutation(c.config, OpDelete)
+	return &TrackDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TrackClient) DeleteOne(_m *Track) *TrackDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TrackClient) DeleteOneID(id int64) *TrackDeleteOne {
+	builder := c.Delete().Where(track.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TrackDeleteOne{builder}
+}
+
+// Query returns a query builder for Track.
+func (c *TrackClient) Query() *TrackQuery {
+	return &TrackQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTrack},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Track entity by its id.
+func (c *TrackClient) Get(ctx context.Context, id int64) (*Track, error) {
+	return c.Query().Where(track.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TrackClient) GetX(ctx context.Context, id int64) *Track {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEdition queries the edition edge of a Track.
+func (c *TrackClient) QueryEdition(_m *Track) *EditionQuery {
+	query := (&EditionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(track.Table, track.FieldID, id),
+			sqlgraph.To(edition.Table, edition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, track.EditionTable, track.EditionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryArtist queries the artist edge of a Track.
+func (c *TrackClient) QueryArtist(_m *Track) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(track.Table, track.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, track.ArtistTable, track.ArtistColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TrackClient) Hooks() []Hook {
+	return c.hooks.Track
+}
+
+// Interceptors returns the client interceptors.
+func (c *TrackClient) Interceptors() []Interceptor {
+	return c.inters.Track
+}
+
+func (c *TrackClient) mutate(ctx context.Context, m *TrackMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TrackCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TrackUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TrackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TrackDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Track mutation op: %q", m.Op())
+	}
+}
+
 // UnmappedFileClient is a client for the UnmappedFile schema.
 type UnmappedFileClient struct {
 	config
@@ -13788,8 +14118,8 @@ type (
 	hooks struct {
 		APIKey, AltTitle, AuditEvent, BlackholeState, Blocklist, CatalogExtraFile,
 		CatalogFile, CatalogFileLink, Credential, CustomFormat, CustomFormatCondition,
-		DelayProfile, DelaySlot, DeviceCredential, Download, EgressProxy, Entity,
-		EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
+		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
+		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
 		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
 		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
 		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
@@ -13801,14 +14131,14 @@ type (
 		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
 		SlotProfile, Solver, SolverClearance, Subject, Subtitle, TVDownload,
 		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Hook
+		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
+		UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BlackholeState, Blocklist, CatalogExtraFile,
 		CatalogFile, CatalogFileLink, Credential, CustomFormat, CustomFormatCondition,
-		DelayProfile, DelaySlot, DeviceCredential, Download, EgressProxy, Entity,
-		EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
+		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
+		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
 		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
 		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
 		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
@@ -13820,8 +14150,8 @@ type (
 		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
 		SlotProfile, Solver, SolverClearance, Subject, Subtitle, TVDownload,
 		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Interceptor
+		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
+		UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

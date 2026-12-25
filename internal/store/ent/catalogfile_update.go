@@ -144,6 +144,80 @@ func (_u *CatalogFileUpdate) ClearMissingSince() *CatalogFileUpdate {
 	return _u
 }
 
+// SetPart sets the "part" field.
+func (_u *CatalogFileUpdate) SetPart(v int) *CatalogFileUpdate {
+	_u.mutation.ResetPart()
+	_u.mutation.SetPart(v)
+	return _u
+}
+
+// SetNillablePart sets the "part" field if the given value is not nil.
+func (_u *CatalogFileUpdate) SetNillablePart(v *int) *CatalogFileUpdate {
+	if v != nil {
+		_u.SetPart(*v)
+	}
+	return _u
+}
+
+// AddPart adds value to the "part" field.
+func (_u *CatalogFileUpdate) AddPart(v int) *CatalogFileUpdate {
+	_u.mutation.AddPart(v)
+	return _u
+}
+
+// ClearPart clears the value of the "part" field.
+func (_u *CatalogFileUpdate) ClearPart() *CatalogFileUpdate {
+	_u.mutation.ClearPart()
+	return _u
+}
+
+// SetPartCount sets the "part_count" field.
+func (_u *CatalogFileUpdate) SetPartCount(v int) *CatalogFileUpdate {
+	_u.mutation.ResetPartCount()
+	_u.mutation.SetPartCount(v)
+	return _u
+}
+
+// SetNillablePartCount sets the "part_count" field if the given value is not nil.
+func (_u *CatalogFileUpdate) SetNillablePartCount(v *int) *CatalogFileUpdate {
+	if v != nil {
+		_u.SetPartCount(*v)
+	}
+	return _u
+}
+
+// AddPartCount adds value to the "part_count" field.
+func (_u *CatalogFileUpdate) AddPartCount(v int) *CatalogFileUpdate {
+	_u.mutation.AddPartCount(v)
+	return _u
+}
+
+// ClearPartCount clears the value of the "part_count" field.
+func (_u *CatalogFileUpdate) ClearPartCount() *CatalogFileUpdate {
+	_u.mutation.ClearPartCount()
+	return _u
+}
+
+// SetQualityFamily sets the "quality_family" field.
+func (_u *CatalogFileUpdate) SetQualityFamily(v catalogfile.QualityFamily) *CatalogFileUpdate {
+	_u.mutation.SetQualityFamily(v)
+	return _u
+}
+
+// SetNillableQualityFamily sets the "quality_family" field if the given value is not nil.
+func (_u *CatalogFileUpdate) SetNillableQualityFamily(v *catalogfile.QualityFamily) *CatalogFileUpdate {
+	if v != nil {
+		_u.SetQualityFamily(*v)
+	}
+	return _u
+}
+
+// ClearQualityFamily clears the value of the "quality_family" field.
+func (_u *CatalogFileUpdate) ClearQualityFamily() *CatalogFileUpdate {
+	_u.mutation.ClearQualityFamily()
+	return _u
+}
+
 // AddLinkIDs adds the "links" edge to the CatalogFileLink entity by IDs.
 func (_u *CatalogFileUpdate) AddLinkIDs(ids ...int64) *CatalogFileUpdate {
 	_u.mutation.AddLinkIDs(ids...)
@@ -243,6 +317,21 @@ func (_u *CatalogFileUpdate) check() error {
 			return &ValidationError{Name: "state", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.state": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Part(); ok {
+		if err := catalogfile.PartValidator(v); err != nil {
+			return &ValidationError{Name: "part", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.part": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.PartCount(); ok {
+		if err := catalogfile.PartCountValidator(v); err != nil {
+			return &ValidationError{Name: "part_count", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.part_count": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.QualityFamily(); ok {
+		if err := catalogfile.QualityFamilyValidator(v); err != nil {
+			return &ValidationError{Name: "quality_family", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.quality_family": %w`, err)}
+		}
+	}
 	if _u.mutation.RootFolderCleared() && len(_u.mutation.RootFolderIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CatalogFile.root_folder"`)
 	}
@@ -293,6 +382,30 @@ func (_u *CatalogFileUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if _u.mutation.MissingSinceCleared() {
 		_spec.ClearField(catalogfile.FieldMissingSince, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Part(); ok {
+		_spec.SetField(catalogfile.FieldPart, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPart(); ok {
+		_spec.AddField(catalogfile.FieldPart, field.TypeInt, value)
+	}
+	if _u.mutation.PartCleared() {
+		_spec.ClearField(catalogfile.FieldPart, field.TypeInt)
+	}
+	if value, ok := _u.mutation.PartCount(); ok {
+		_spec.SetField(catalogfile.FieldPartCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPartCount(); ok {
+		_spec.AddField(catalogfile.FieldPartCount, field.TypeInt, value)
+	}
+	if _u.mutation.PartCountCleared() {
+		_spec.ClearField(catalogfile.FieldPartCount, field.TypeInt)
+	}
+	if value, ok := _u.mutation.QualityFamily(); ok {
+		_spec.SetField(catalogfile.FieldQualityFamily, field.TypeEnum, value)
+	}
+	if _u.mutation.QualityFamilyCleared() {
+		_spec.ClearField(catalogfile.FieldQualityFamily, field.TypeEnum)
 	}
 	if _u.mutation.LinksCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -474,6 +587,80 @@ func (_u *CatalogFileUpdateOne) ClearMissingSince() *CatalogFileUpdateOne {
 	return _u
 }
 
+// SetPart sets the "part" field.
+func (_u *CatalogFileUpdateOne) SetPart(v int) *CatalogFileUpdateOne {
+	_u.mutation.ResetPart()
+	_u.mutation.SetPart(v)
+	return _u
+}
+
+// SetNillablePart sets the "part" field if the given value is not nil.
+func (_u *CatalogFileUpdateOne) SetNillablePart(v *int) *CatalogFileUpdateOne {
+	if v != nil {
+		_u.SetPart(*v)
+	}
+	return _u
+}
+
+// AddPart adds value to the "part" field.
+func (_u *CatalogFileUpdateOne) AddPart(v int) *CatalogFileUpdateOne {
+	_u.mutation.AddPart(v)
+	return _u
+}
+
+// ClearPart clears the value of the "part" field.
+func (_u *CatalogFileUpdateOne) ClearPart() *CatalogFileUpdateOne {
+	_u.mutation.ClearPart()
+	return _u
+}
+
+// SetPartCount sets the "part_count" field.
+func (_u *CatalogFileUpdateOne) SetPartCount(v int) *CatalogFileUpdateOne {
+	_u.mutation.ResetPartCount()
+	_u.mutation.SetPartCount(v)
+	return _u
+}
+
+// SetNillablePartCount sets the "part_count" field if the given value is not nil.
+func (_u *CatalogFileUpdateOne) SetNillablePartCount(v *int) *CatalogFileUpdateOne {
+	if v != nil {
+		_u.SetPartCount(*v)
+	}
+	return _u
+}
+
+// AddPartCount adds value to the "part_count" field.
+func (_u *CatalogFileUpdateOne) AddPartCount(v int) *CatalogFileUpdateOne {
+	_u.mutation.AddPartCount(v)
+	return _u
+}
+
+// ClearPartCount clears the value of the "part_count" field.
+func (_u *CatalogFileUpdateOne) ClearPartCount() *CatalogFileUpdateOne {
+	_u.mutation.ClearPartCount()
+	return _u
+}
+
+// SetQualityFamily sets the "quality_family" field.
+func (_u *CatalogFileUpdateOne) SetQualityFamily(v catalogfile.QualityFamily) *CatalogFileUpdateOne {
+	_u.mutation.SetQualityFamily(v)
+	return _u
+}
+
+// SetNillableQualityFamily sets the "quality_family" field if the given value is not nil.
+func (_u *CatalogFileUpdateOne) SetNillableQualityFamily(v *catalogfile.QualityFamily) *CatalogFileUpdateOne {
+	if v != nil {
+		_u.SetQualityFamily(*v)
+	}
+	return _u
+}
+
+// ClearQualityFamily clears the value of the "quality_family" field.
+func (_u *CatalogFileUpdateOne) ClearQualityFamily() *CatalogFileUpdateOne {
+	_u.mutation.ClearQualityFamily()
+	return _u
+}
+
 // AddLinkIDs adds the "links" edge to the CatalogFileLink entity by IDs.
 func (_u *CatalogFileUpdateOne) AddLinkIDs(ids ...int64) *CatalogFileUpdateOne {
 	_u.mutation.AddLinkIDs(ids...)
@@ -586,6 +773,21 @@ func (_u *CatalogFileUpdateOne) check() error {
 			return &ValidationError{Name: "state", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.state": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Part(); ok {
+		if err := catalogfile.PartValidator(v); err != nil {
+			return &ValidationError{Name: "part", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.part": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.PartCount(); ok {
+		if err := catalogfile.PartCountValidator(v); err != nil {
+			return &ValidationError{Name: "part_count", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.part_count": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.QualityFamily(); ok {
+		if err := catalogfile.QualityFamilyValidator(v); err != nil {
+			return &ValidationError{Name: "quality_family", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.quality_family": %w`, err)}
+		}
+	}
 	if _u.mutation.RootFolderCleared() && len(_u.mutation.RootFolderIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CatalogFile.root_folder"`)
 	}
@@ -653,6 +855,30 @@ func (_u *CatalogFileUpdateOne) sqlSave(ctx context.Context) (_node *CatalogFile
 	}
 	if _u.mutation.MissingSinceCleared() {
 		_spec.ClearField(catalogfile.FieldMissingSince, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Part(); ok {
+		_spec.SetField(catalogfile.FieldPart, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPart(); ok {
+		_spec.AddField(catalogfile.FieldPart, field.TypeInt, value)
+	}
+	if _u.mutation.PartCleared() {
+		_spec.ClearField(catalogfile.FieldPart, field.TypeInt)
+	}
+	if value, ok := _u.mutation.PartCount(); ok {
+		_spec.SetField(catalogfile.FieldPartCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPartCount(); ok {
+		_spec.AddField(catalogfile.FieldPartCount, field.TypeInt, value)
+	}
+	if _u.mutation.PartCountCleared() {
+		_spec.ClearField(catalogfile.FieldPartCount, field.TypeInt)
+	}
+	if value, ok := _u.mutation.QualityFamily(); ok {
+		_spec.SetField(catalogfile.FieldQualityFamily, field.TypeEnum, value)
+	}
+	if _u.mutation.QualityFamilyCleared() {
+		_spec.ClearField(catalogfile.FieldQualityFamily, field.TypeEnum)
 	}
 	if _u.mutation.LinksCleared() {
 		edge := &sqlgraph.EdgeSpec{

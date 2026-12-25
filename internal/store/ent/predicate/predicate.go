@@ -51,6 +51,9 @@ type DeviceCredential func(*sql.Selector)
 // Download is the predicate function for download builders.
 type Download func(*sql.Selector)
 
+// Edition is the predicate function for edition builders.
+type Edition func(*sql.Selector)
+
 // EgressProxy is the predicate function for egressproxy builders.
 type EgressProxy func(*sql.Selector)
 
@@ -254,6 +257,9 @@ type TotpRecoveryCode func(*sql.Selector)
 
 // TotpSecret is the predicate function for totpsecret builders.
 type TotpSecret func(*sql.Selector)
+
+// Track is the predicate function for track builders.
+type Track func(*sql.Selector)
 
 // UnmappedFile is the predicate function for unmappedfile builders.
 type UnmappedFile func(*sql.Selector)

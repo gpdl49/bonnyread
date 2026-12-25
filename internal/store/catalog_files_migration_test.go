@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"slices"
 	"strings"
 	"testing"
@@ -110,6 +111,7 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 			}
 		}
 		later("ADD COLUMN ? json")
+		dropItemSlotColumns := addLaterItemSlotColumns(t, old.State.DB)
 		fixture := seedTVAcquisition(t, old)
 		// Seed the historical grab row directly. Today's grab command also
 		// consults the pack reservation tables added later.
@@ -121,6 +123,7 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 		}
 		pending := fixture.mustObserve(t, intent, TVObservation{Phase: tvdownload.PhaseImporting, Journal: &tvTestJournal})
 		later("DROP COLUMN ?")
+		dropItemSlotColumns()
 		for _, statement := range []string{
 			`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (1, 'tmdb:7', 'Synthetic Movie', 2024, '1080p')`,
 			`INSERT INTO media_files (id, movie_id, path, root_id, size_bytes, source)
@@ -164,4 +167,23 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 			t.Fatalf("pending import after the upgrade: %+v, %+v, %v", done, file, err)
 		}
 	})
+}
+
+// addLaterItemSlotColumns lets today's client use item_slots on an older
+// schema. The returned function removes the columns again.
+func addLaterItemSlotColumns(t *testing.T, db *sql.DB) (drop func()) {
+	t.Helper()
+	alter := func(changes ...string) {
+		t.Helper()
+		for _, change := range changes {
+			if _, err := db.ExecContext(t.Context(), "ALTER TABLE item_slots "+change); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	alter("ADD COLUMN target_edition_id bigint", "ADD COLUMN edition_locked boolean NOT NULL DEFAULT false")
+	return func() {
+		t.Helper()
+		alter("DROP COLUMN target_edition_id", "DROP COLUMN edition_locked")
+	}
 }

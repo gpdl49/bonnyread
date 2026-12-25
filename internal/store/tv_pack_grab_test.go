@@ -200,6 +200,8 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 			defer old.postgres.Close()
 		}
 
+		// These steps stop long before the migration that adds these columns.
+		addLaterItemSlotColumns(t, db)
 		fixture := seedTVAcquisition(t, old)
 		fixture.download(fixture.second, "pre-pack-active").ExecX(ctx)
 		before := dumpTestTable(t, db, "tv_downloads")

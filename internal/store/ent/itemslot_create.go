@@ -111,6 +111,34 @@ func (_c *ItemSlotCreate) SetNillableVersion(v *int) *ItemSlotCreate {
 	return _c
 }
 
+// SetTargetEditionID sets the "target_edition_id" field.
+func (_c *ItemSlotCreate) SetTargetEditionID(v int64) *ItemSlotCreate {
+	_c.mutation.SetTargetEditionID(v)
+	return _c
+}
+
+// SetNillableTargetEditionID sets the "target_edition_id" field if the given value is not nil.
+func (_c *ItemSlotCreate) SetNillableTargetEditionID(v *int64) *ItemSlotCreate {
+	if v != nil {
+		_c.SetTargetEditionID(*v)
+	}
+	return _c
+}
+
+// SetEditionLocked sets the "edition_locked" field.
+func (_c *ItemSlotCreate) SetEditionLocked(v bool) *ItemSlotCreate {
+	_c.mutation.SetEditionLocked(v)
+	return _c
+}
+
+// SetNillableEditionLocked sets the "edition_locked" field if the given value is not nil.
+func (_c *ItemSlotCreate) SetNillableEditionLocked(v *bool) *ItemSlotCreate {
+	if v != nil {
+		_c.SetEditionLocked(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ItemSlotCreate) SetID(v int64) *ItemSlotCreate {
 	_c.mutation.SetID(v)
@@ -187,6 +215,10 @@ func (_c *ItemSlotCreate) defaults() {
 		v := itemslot.DefaultVersion
 		_c.mutation.SetVersion(v)
 	}
+	if _, ok := _c.mutation.EditionLocked(); !ok {
+		v := itemslot.DefaultEditionLocked
+		_c.mutation.SetEditionLocked(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -229,6 +261,9 @@ func (_c *ItemSlotCreate) check() error {
 		if err := itemslot.VersionValidator(v); err != nil {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "ItemSlot.version": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.EditionLocked(); !ok {
+		return &ValidationError{Name: "edition_locked", err: errors.New(`ent: missing required field "ItemSlot.edition_locked"`)}
 	}
 	if len(_c.mutation.ItemIDs()) == 0 {
 		return &ValidationError{Name: "item", err: errors.New(`ent: missing required edge "ItemSlot.item"`)}
@@ -290,6 +325,14 @@ func (_c *ItemSlotCreate) createSpec() (*ItemSlot, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(itemslot.FieldVersion, field.TypeInt, value)
 		_node.Version = value
+	}
+	if value, ok := _c.mutation.TargetEditionID(); ok {
+		_spec.SetField(itemslot.FieldTargetEditionID, field.TypeInt64, value)
+		_node.TargetEditionID = &value
+	}
+	if value, ok := _c.mutation.EditionLocked(); ok {
+		_spec.SetField(itemslot.FieldEditionLocked, field.TypeBool, value)
+		_node.EditionLocked = value
 	}
 	if nodes := _c.mutation.ItemIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

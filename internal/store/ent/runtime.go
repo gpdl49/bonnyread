@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
@@ -80,6 +81,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/track"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
@@ -249,12 +251,24 @@ func init() {
 	catalogfileDescSha256 := catalogfileFields[7].Descriptor()
 	// catalogfile.Sha256Validator is a validator for the "sha256" field. It is called by the builders before save.
 	catalogfile.Sha256Validator = catalogfileDescSha256.Validators[0].(func(string) error)
+	// catalogfileDescPart is the schema descriptor for part field.
+	catalogfileDescPart := catalogfileFields[11].Descriptor()
+	// catalogfile.PartValidator is a validator for the "part" field. It is called by the builders before save.
+	catalogfile.PartValidator = catalogfileDescPart.Validators[0].(func(int) error)
+	// catalogfileDescPartCount is the schema descriptor for part_count field.
+	catalogfileDescPartCount := catalogfileFields[12].Descriptor()
+	// catalogfile.PartCountValidator is a validator for the "part_count" field. It is called by the builders before save.
+	catalogfile.PartCountValidator = catalogfileDescPartCount.Validators[0].(func(int) error)
 	catalogfilelinkFields := schema.CatalogFileLink{}.Fields()
 	_ = catalogfilelinkFields
 	// catalogfilelinkDescCreatedAt is the schema descriptor for created_at field.
 	catalogfilelinkDescCreatedAt := catalogfilelinkFields[3].Descriptor()
 	// catalogfilelink.DefaultCreatedAt holds the default value on creation for the created_at field.
 	catalogfilelink.DefaultCreatedAt = catalogfilelinkDescCreatedAt.Default.(func() time.Time)
+	// catalogfilelinkDescPart is the schema descriptor for part field.
+	catalogfilelinkDescPart := catalogfilelinkFields[6].Descriptor()
+	// catalogfilelink.PartValidator is a validator for the "part" field. It is called by the builders before save.
+	catalogfilelink.PartValidator = catalogfilelinkDescPart.Validators[0].(func(int) error)
 	credentialFields := schema.Credential{}.Fields()
 	_ = credentialFields
 	// credentialDescSource is the schema descriptor for source field.
@@ -479,6 +493,36 @@ func init() {
 	downloadDescID := downloadFields[0].Descriptor()
 	// download.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	download.IDValidator = downloadDescID.Validators[0].(func(string) error)
+	editionFields := schema.Edition{}.Fields()
+	_ = editionFields
+	// editionDescCreatedAt is the schema descriptor for created_at field.
+	editionDescCreatedAt := editionFields[0].Descriptor()
+	// edition.DefaultCreatedAt holds the default value on creation for the created_at field.
+	edition.DefaultCreatedAt = editionDescCreatedAt.Default.(func() time.Time)
+	// editionDescUpdatedAt is the schema descriptor for updated_at field.
+	editionDescUpdatedAt := editionFields[1].Descriptor()
+	// edition.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	edition.DefaultUpdatedAt = editionDescUpdatedAt.Default.(func() time.Time)
+	// edition.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	edition.UpdateDefaultUpdatedAt = editionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// editionDescTitle is the schema descriptor for title field.
+	editionDescTitle := editionFields[5].Descriptor()
+	// edition.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	edition.TitleValidator = editionDescTitle.Validators[0].(func(string) error)
+	// editionDescFormat is the schema descriptor for format field.
+	editionDescFormat := editionFields[6].Descriptor()
+	// edition.DefaultFormat holds the default value on creation for the format field.
+	edition.DefaultFormat = editionDescFormat.Default.(string)
+	// editionDescIsAudio is the schema descriptor for is_audio field.
+	editionDescIsAudio := editionFields[10].Descriptor()
+	// edition.DefaultIsAudio holds the default value on creation for the is_audio field.
+	edition.DefaultIsAudio = editionDescIsAudio.Default.(bool)
+	// editionDescTrackCount is the schema descriptor for track_count field.
+	editionDescTrackCount := editionFields[12].Descriptor()
+	// edition.DefaultTrackCount holds the default value on creation for the track_count field.
+	edition.DefaultTrackCount = editionDescTrackCount.Default.(int)
+	// edition.TrackCountValidator is a validator for the "track_count" field. It is called by the builders before save.
+	edition.TrackCountValidator = editionDescTrackCount.Validators[0].(func(int) error)
 	egressproxyFields := schema.EgressProxy{}.Fields()
 	_ = egressproxyFields
 	// egressproxyDescName is the schema descriptor for name field.
@@ -919,6 +963,10 @@ func init() {
 	itemslot.DefaultVersion = itemslotDescVersion.Default.(int)
 	// itemslot.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	itemslot.VersionValidator = itemslotDescVersion.Validators[0].(func(int) error)
+	// itemslotDescEditionLocked is the schema descriptor for edition_locked field.
+	itemslotDescEditionLocked := itemslotFields[10].Descriptor()
+	// itemslot.DefaultEditionLocked holds the default value on creation for the edition_locked field.
+	itemslot.DefaultEditionLocked = itemslotDescEditionLocked.Default.(bool)
 	leaseFields := schema.Lease{}.Fields()
 	_ = leaseFields
 	// leaseDescHolderNode is the schema descriptor for holder_node field.
@@ -2185,6 +2233,40 @@ func init() {
 	totpsecretDescCreatedAt := totpsecretFields[4].Descriptor()
 	// totpsecret.DefaultCreatedAt holds the default value on creation for the created_at field.
 	totpsecret.DefaultCreatedAt = totpsecretDescCreatedAt.Default.(func() time.Time)
+	trackFields := schema.Track{}.Fields()
+	_ = trackFields
+	// trackDescCreatedAt is the schema descriptor for created_at field.
+	trackDescCreatedAt := trackFields[0].Descriptor()
+	// track.DefaultCreatedAt holds the default value on creation for the created_at field.
+	track.DefaultCreatedAt = trackDescCreatedAt.Default.(func() time.Time)
+	// trackDescUpdatedAt is the schema descriptor for updated_at field.
+	trackDescUpdatedAt := trackFields[1].Descriptor()
+	// track.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	track.DefaultUpdatedAt = trackDescUpdatedAt.Default.(func() time.Time)
+	// track.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	track.UpdateDefaultUpdatedAt = trackDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// trackDescMedium is the schema descriptor for medium field.
+	trackDescMedium := trackFields[4].Descriptor()
+	// track.MediumValidator is a validator for the "medium" field. It is called by the builders before save.
+	track.MediumValidator = trackDescMedium.Validators[0].(func(int) error)
+	// trackDescPosition is the schema descriptor for position field.
+	trackDescPosition := trackFields[5].Descriptor()
+	// track.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	track.PositionValidator = trackDescPosition.Validators[0].(func(int) error)
+	// trackDescNumberText is the schema descriptor for number_text field.
+	trackDescNumberText := trackFields[6].Descriptor()
+	// track.DefaultNumberText holds the default value on creation for the number_text field.
+	track.DefaultNumberText = trackDescNumberText.Default.(string)
+	// trackDescTitle is the schema descriptor for title field.
+	trackDescTitle := trackFields[7].Descriptor()
+	// track.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	track.TitleValidator = trackDescTitle.Validators[0].(func(string) error)
+	// trackDescDurationMs is the schema descriptor for duration_ms field.
+	trackDescDurationMs := trackFields[8].Descriptor()
+	// track.DefaultDurationMs holds the default value on creation for the duration_ms field.
+	track.DefaultDurationMs = trackDescDurationMs.Default.(int)
+	// track.DurationMsValidator is a validator for the "duration_ms" field. It is called by the builders before save.
+	track.DurationMsValidator = trackDescDurationMs.Validators[0].(func(int) error)
 	unmappedfileFields := schema.UnmappedFile{}.Fields()
 	_ = unmappedfileFields
 	// unmappedfileDescRootID is the schema descriptor for root_id field.

@@ -243,6 +243,9 @@ var (
 		{Name: "subtitle_probe_key", Type: field.TypeString, Nullable: true},
 		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
 		{Name: "missing_since", Type: field.TypeTime, Nullable: true},
+		{Name: "part", Type: field.TypeInt, Nullable: true},
+		{Name: "part_count", Type: field.TypeInt, Nullable: true},
+		{Name: "quality_family", Type: field.TypeEnum, Nullable: true, Enums: []string{"video", "audio", "text", "archive"}},
 		{Name: "root_folder_id", Type: field.TypeString},
 		{Name: "title_slot_id", Type: field.TypeInt64, Nullable: true},
 	}
@@ -254,13 +257,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "catalog_files_root_folders_root_folder",
-				Columns:    []*schema.Column{CatalogFilesColumns[9]},
+				Columns:    []*schema.Column{CatalogFilesColumns[12]},
 				RefColumns: []*schema.Column{RootFoldersColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "catalog_files_title_slots_title_slot",
-				Columns:    []*schema.Column{CatalogFilesColumns[10]},
+				Columns:    []*schema.Column{CatalogFilesColumns[13]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -269,12 +272,12 @@ var (
 			{
 				Name:    "catalogfile_root_folder_id_path",
 				Unique:  true,
-				Columns: []*schema.Column{CatalogFilesColumns[9], CatalogFilesColumns[3]},
+				Columns: []*schema.Column{CatalogFilesColumns[12], CatalogFilesColumns[3]},
 			},
 			{
 				Name:    "catalogfile_title_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{CatalogFilesColumns[10]},
+				Columns: []*schema.Column{CatalogFilesColumns[13]},
 			},
 		},
 	}
@@ -282,6 +285,10 @@ var (
 	CatalogFileLinksColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "edition_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "track_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "part", Type: field.TypeInt, Nullable: true},
+		{Name: "coverage", Type: field.TypeJSON, Nullable: true},
 		{Name: "file_id", Type: field.TypeInt64},
 		{Name: "item_slot_id", Type: field.TypeInt64},
 	}
@@ -293,13 +300,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "catalog_file_links_catalog_files_file",
-				Columns:    []*schema.Column{CatalogFileLinksColumns[2]},
+				Columns:    []*schema.Column{CatalogFileLinksColumns[6]},
 				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "catalog_file_links_item_slots_item_slot",
-				Columns:    []*schema.Column{CatalogFileLinksColumns[3]},
+				Columns:    []*schema.Column{CatalogFileLinksColumns[7]},
 				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -308,12 +315,12 @@ var (
 			{
 				Name:    "catalogfilelink_file_id_item_slot_id",
 				Unique:  true,
-				Columns: []*schema.Column{CatalogFileLinksColumns[2], CatalogFileLinksColumns[3]},
+				Columns: []*schema.Column{CatalogFileLinksColumns[6], CatalogFileLinksColumns[7]},
 			},
 			{
 				Name:    "catalogfilelink_item_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{CatalogFileLinksColumns[3]},
+				Columns: []*schema.Column{CatalogFileLinksColumns[7]},
 			},
 		},
 	}
@@ -517,6 +524,43 @@ var (
 				Name:    "download_retention",
 				Unique:  false,
 				Columns: []*schema.Column{DownloadsColumns[16]},
+			},
+		},
+	}
+	// EditionsColumns holds the columns for the "editions" table.
+	EditionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"album_release", "book_edition"}},
+		{Name: "title", Type: field.TypeString},
+		{Name: "format", Type: field.TypeString, Default: ""},
+		{Name: "language", Type: field.TypeString, Nullable: true},
+		{Name: "release_at", Type: field.TypeTime, Nullable: true},
+		{Name: "media", Type: field.TypeJSON, Nullable: true},
+		{Name: "is_audio", Type: field.TypeBool, Default: false},
+		{Name: "status", Type: field.TypeEnum, Nullable: true, Enums: []string{"official", "promotion", "bootleg", "pseudo"}},
+		{Name: "track_count", Type: field.TypeInt, Default: 0},
+		{Name: "item_id", Type: field.TypeInt64},
+	}
+	// EditionsTable holds the schema information for the "editions" table.
+	EditionsTable = &schema.Table{
+		Name:       "editions",
+		Columns:    EditionsColumns,
+		PrimaryKey: []*schema.Column{EditionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "editions_items_item",
+				Columns:    []*schema.Column{EditionsColumns[12]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "edition_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{EditionsColumns[12]},
 			},
 		},
 	}
@@ -1182,6 +1226,8 @@ var (
 		{Name: "monitored", Type: field.TypeBool, Default: false},
 		{Name: "coverage", Type: field.TypeEnum, Enums: []string{"none", "partial", "complete"}, Default: "none"},
 		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "target_edition_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "edition_locked", Type: field.TypeBool, Default: false},
 		{Name: "item_id", Type: field.TypeInt64},
 		{Name: "title_slot_id", Type: field.TypeInt64},
 		{Name: "slot_definition_id", Type: field.TypeString},
@@ -1194,19 +1240,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "item_slots_items_item",
-				Columns:    []*schema.Column{ItemSlotsColumns[6]},
+				Columns:    []*schema.Column{ItemSlotsColumns[8]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "item_slots_title_slots_title_slot",
-				Columns:    []*schema.Column{ItemSlotsColumns[7]},
+				Columns:    []*schema.Column{ItemSlotsColumns[9]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "item_slots_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{ItemSlotsColumns[8]},
+				Columns:    []*schema.Column{ItemSlotsColumns[10]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -1215,12 +1261,12 @@ var (
 			{
 				Name:    "itemslot_item_id_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{ItemSlotsColumns[6], ItemSlotsColumns[8]},
+				Columns: []*schema.Column{ItemSlotsColumns[8], ItemSlotsColumns[10]},
 			},
 			{
 				Name:    "itemslot_title_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{ItemSlotsColumns[7]},
+				Columns: []*schema.Column{ItemSlotsColumns[9]},
 			},
 		},
 	}
@@ -2682,6 +2728,46 @@ var (
 		Columns:    TotpSecretsColumns,
 		PrimaryKey: []*schema.Column{TotpSecretsColumns[0]},
 	}
+	// TracksColumns holds the columns for the "tracks" table.
+	TracksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "medium", Type: field.TypeInt},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "number_text", Type: field.TypeString, Default: ""},
+		{Name: "title", Type: field.TypeString},
+		{Name: "duration_ms", Type: field.TypeInt, Default: 0},
+		{Name: "edition_id", Type: field.TypeInt64},
+		{Name: "artist_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// TracksTable holds the schema information for the "tracks" table.
+	TracksTable = &schema.Table{
+		Name:       "tracks",
+		Columns:    TracksColumns,
+		PrimaryKey: []*schema.Column{TracksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "tracks_editions_edition",
+				Columns:    []*schema.Column{TracksColumns[8]},
+				RefColumns: []*schema.Column{EditionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "tracks_entities_artist",
+				Columns:    []*schema.Column{TracksColumns[9]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "track_edition_id_medium_position",
+				Unique:  true,
+				Columns: []*schema.Column{TracksColumns[8], TracksColumns[3], TracksColumns[4]},
+			},
+		},
+	}
 	// UnmappedFilesColumns holds the columns for the "unmapped_files" table.
 	UnmappedFilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2833,6 +2919,7 @@ var (
 		DelaySlotsTable,
 		DeviceCredentialsTable,
 		DownloadsTable,
+		EditionsTable,
 		EgressProxiesTable,
 		EntitiesTable,
 		EpisodeInfosTable,
@@ -2901,6 +2988,7 @@ var (
 		TorrentClientsTable,
 		TotpRecoveryCodesTable,
 		TotpSecretsTable,
+		TracksTable,
 		UnmappedFilesTable,
 		UsersTable,
 		UserRequestsTable,
@@ -2930,6 +3018,7 @@ func init() {
 	CatalogFileLinksTable.ForeignKeys[1].RefTable = ItemSlotsTable
 	CustomFormatConditionsTable.ForeignKeys[0].RefTable = CustomFormatsTable
 	DelaySlotsTable.ForeignKeys[0].RefTable = DelayProfilesTable
+	EditionsTable.ForeignKeys[0].RefTable = ItemsTable
 	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable
 	EntitiesTable.Annotation = &entsql.Annotation{}
 	EntitiesTable.Annotation.Checks = map[string]string{
@@ -3036,6 +3125,8 @@ func init() {
 	TitleSlotsTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
 	TitleSlotsTable.ForeignKeys[2].RefTable = RootFoldersTable
 	TitleSlotsTable.ForeignKeys[3].RefTable = NamingSchemesTable
+	TracksTable.ForeignKeys[0].RefTable = EditionsTable
+	TracksTable.ForeignKeys[1].RefTable = EntitiesTable
 	UserRequestsTable.ForeignKeys[0].RefTable = UsersTable
 	UserRequestsTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
 	UserRequestsTable.ForeignKeys[2].RefTable = EntitiesTable

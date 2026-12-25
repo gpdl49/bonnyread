@@ -44,6 +44,8 @@ type Tx struct {
 	DeviceCredential *DeviceCredentialClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// Edition is the client for interacting with the Edition builders.
+	Edition *EditionClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
 	EgressProxy *EgressProxyClient
 	// Entity is the client for interacting with the Entity builders.
@@ -180,6 +182,8 @@ type Tx struct {
 	TotpRecoveryCode *TotpRecoveryCodeClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
 	TotpSecret *TotpSecretClient
+	// Track is the client for interacting with the Track builders.
+	Track *TrackClient
 	// UnmappedFile is the client for interacting with the UnmappedFile builders.
 	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
@@ -334,6 +338,7 @@ func (tx *Tx) init() {
 	tx.DelaySlot = NewDelaySlotClient(tx.config)
 	tx.DeviceCredential = NewDeviceCredentialClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
+	tx.Edition = NewEditionClient(tx.config)
 	tx.EgressProxy = NewEgressProxyClient(tx.config)
 	tx.Entity = NewEntityClient(tx.config)
 	tx.EpisodeInfo = NewEpisodeInfoClient(tx.config)
@@ -402,6 +407,7 @@ func (tx *Tx) init() {
 	tx.TorrentClient = NewTorrentClientClient(tx.config)
 	tx.TotpRecoveryCode = NewTotpRecoveryCodeClient(tx.config)
 	tx.TotpSecret = NewTotpSecretClient(tx.config)
+	tx.Track = NewTrackClient(tx.config)
 	tx.UnmappedFile = NewUnmappedFileClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.UserRequest = NewUserRequestClient(tx.config)

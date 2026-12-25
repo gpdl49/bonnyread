@@ -39,6 +39,12 @@ type CatalogFile struct {
 	State catalogfile.State `json:"state,omitempty"`
 	// MissingSince holds the value of the "missing_since" field.
 	MissingSince *time.Time `json:"missing_since,omitempty"`
+	// Part holds the value of the "part" field.
+	Part *int `json:"part,omitempty"`
+	// PartCount holds the value of the "part_count" field.
+	PartCount *int `json:"part_count,omitempty"`
+	// QualityFamily holds the value of the "quality_family" field.
+	QualityFamily *catalogfile.QualityFamily `json:"quality_family,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the CatalogFileQuery when eager-loading is set.
 	Edges        CatalogFileEdges `json:"edges"`
@@ -94,9 +100,9 @@ func (*CatalogFile) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case catalogfile.FieldID, catalogfile.FieldTitleSlotID, catalogfile.FieldSizeBytes:
+		case catalogfile.FieldID, catalogfile.FieldTitleSlotID, catalogfile.FieldSizeBytes, catalogfile.FieldPart, catalogfile.FieldPartCount:
 			values[i] = new(sql.NullInt64)
-		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState:
+		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState, catalogfile.FieldQualityFamily:
 			values[i] = new(sql.NullString)
 		case catalogfile.FieldCreatedAt, catalogfile.FieldUpdatedAt, catalogfile.FieldMissingSince:
 			values[i] = new(sql.NullTime)
@@ -185,6 +191,27 @@ func (_m *CatalogFile) assignValues(columns []string, values []any) error {
 				_m.MissingSince = new(time.Time)
 				*_m.MissingSince = value.Time
 			}
+		case catalogfile.FieldPart:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field part", values[i])
+			} else if value.Valid {
+				_m.Part = new(int)
+				*_m.Part = int(value.Int64)
+			}
+		case catalogfile.FieldPartCount:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field part_count", values[i])
+			} else if value.Valid {
+				_m.PartCount = new(int)
+				*_m.PartCount = int(value.Int64)
+			}
+		case catalogfile.FieldQualityFamily:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field quality_family", values[i])
+			} else if value.Valid {
+				_m.QualityFamily = new(catalogfile.QualityFamily)
+				*_m.QualityFamily = catalogfile.QualityFamily(value.String)
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -272,6 +299,21 @@ func (_m *CatalogFile) String() string {
 	if v := _m.MissingSince; v != nil {
 		builder.WriteString("missing_since=")
 		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.Part; v != nil {
+		builder.WriteString("part=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.PartCount; v != nil {
+		builder.WriteString("part_count=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.QualityFamily; v != nil {
+		builder.WriteString("quality_family=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteByte(')')
 	return builder.String()

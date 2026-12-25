@@ -139,6 +139,48 @@ func (_c *CatalogFileCreate) SetNillableMissingSince(v *time.Time) *CatalogFileC
 	return _c
 }
 
+// SetPart sets the "part" field.
+func (_c *CatalogFileCreate) SetPart(v int) *CatalogFileCreate {
+	_c.mutation.SetPart(v)
+	return _c
+}
+
+// SetNillablePart sets the "part" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillablePart(v *int) *CatalogFileCreate {
+	if v != nil {
+		_c.SetPart(*v)
+	}
+	return _c
+}
+
+// SetPartCount sets the "part_count" field.
+func (_c *CatalogFileCreate) SetPartCount(v int) *CatalogFileCreate {
+	_c.mutation.SetPartCount(v)
+	return _c
+}
+
+// SetNillablePartCount sets the "part_count" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillablePartCount(v *int) *CatalogFileCreate {
+	if v != nil {
+		_c.SetPartCount(*v)
+	}
+	return _c
+}
+
+// SetQualityFamily sets the "quality_family" field.
+func (_c *CatalogFileCreate) SetQualityFamily(v catalogfile.QualityFamily) *CatalogFileCreate {
+	_c.mutation.SetQualityFamily(v)
+	return _c
+}
+
+// SetNillableQualityFamily sets the "quality_family" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableQualityFamily(v *catalogfile.QualityFamily) *CatalogFileCreate {
+	if v != nil {
+		_c.SetQualityFamily(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *CatalogFileCreate) SetID(v int64) *CatalogFileCreate {
 	_c.mutation.SetID(v)
@@ -264,6 +306,21 @@ func (_c *CatalogFileCreate) check() error {
 			return &ValidationError{Name: "state", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.state": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.Part(); ok {
+		if err := catalogfile.PartValidator(v); err != nil {
+			return &ValidationError{Name: "part", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.part": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.PartCount(); ok {
+		if err := catalogfile.PartCountValidator(v); err != nil {
+			return &ValidationError{Name: "part_count", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.part_count": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.QualityFamily(); ok {
+		if err := catalogfile.QualityFamilyValidator(v); err != nil {
+			return &ValidationError{Name: "quality_family", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.quality_family": %w`, err)}
+		}
+	}
 	if len(_c.mutation.RootFolderIDs()) == 0 {
 		return &ValidationError{Name: "root_folder", err: errors.New(`ent: missing required edge "CatalogFile.root_folder"`)}
 	}
@@ -330,6 +387,18 @@ func (_c *CatalogFileCreate) createSpec() (*CatalogFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.MissingSince(); ok {
 		_spec.SetField(catalogfile.FieldMissingSince, field.TypeTime, value)
 		_node.MissingSince = &value
+	}
+	if value, ok := _c.mutation.Part(); ok {
+		_spec.SetField(catalogfile.FieldPart, field.TypeInt, value)
+		_node.Part = &value
+	}
+	if value, ok := _c.mutation.PartCount(); ok {
+		_spec.SetField(catalogfile.FieldPartCount, field.TypeInt, value)
+		_node.PartCount = &value
+	}
+	if value, ok := _c.mutation.QualityFamily(); ok {
+		_spec.SetField(catalogfile.FieldQualityFamily, field.TypeEnum, value)
+		_node.QualityFamily = &value
 	}
 	if nodes := _c.mutation.RootFolderIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
