@@ -51,6 +51,7 @@ type remote struct {
 	dropPushResponse atomic.Bool // run receive-pack, then answer 502 (lost success)
 	failPushNoWrite  atomic.Bool // answer receive-pack POST with 500 without running it
 	failListing      atomic.Bool // answer upload-pack (ls-remote, fetch) with 503
+	failFetchPost    atomic.Bool // answer the upload-pack POST (fetch, not ls-remote) with 503
 }
 
 func gitEnv(home string) []string {
@@ -162,6 +163,9 @@ func (r *remote) serve() {
 		switch {
 		case isUpload && r.failListing.Load():
 			http.Error(w, "synthetic outage", http.StatusServiceUnavailable)
+			return
+		case req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/git-upload-pack") && r.failFetchPost.Load():
+			http.Error(w, "synthetic fetch outage", http.StatusServiceUnavailable)
 			return
 		case isPushPost && r.failPushNoWrite.Load():
 			http.Error(w, "synthetic failure before receive-pack", http.StatusInternalServerError)
@@ -355,7 +359,8 @@ func (r *remote) remoteTip(repo *git.Repository) (plumbing.Hash, error) {
 //  5. remote tip elsewhere: fetch it at walkDepth and walk back towards base.
 //     attempted found: reconciled (it landed, others built on it).
 //     every path ends at base: stale. Any path truncated by the shallow
-//     boundary, or the fetch fails: unknown.
+//     boundary or ending at a root other than base, or the fetch fails:
+//     unknown.
 func (r *remote) classifyPush(repo *git.Repository, base, attempted plumbing.Hash, pushErr error, walkDepth int) (outcome, error) {
 	if pushErr == nil {
 		return outcomePublished, nil
@@ -396,8 +401,9 @@ func (r *remote) classifyPush(repo *git.Repository, base, attempted plumbing.Has
 }
 
 // walkTowardsBase walks from tip without crossing base (attempted, a child of
-// base, cannot lie below it). complete is false if any path hits a missing
-// commit before reaching base.
+// base, cannot lie below it). found wins on any path. Otherwise complete is
+// true only if every path ends at base: a path that hits a missing commit or a
+// root commit other than base makes it false, since ancestry is unproven.
 func walkTowardsBase(repo *git.Repository, tip, base, attempted plumbing.Hash) (found, complete bool) {
 	complete = true
 	seen := map[plumbing.Hash]bool{}
@@ -417,10 +423,32 @@ func walkTowardsBase(repo *git.Repository, tip, base, attempted plumbing.Hash) (
 		}
 		c, err := repo.CommitObject(h)
 		if err != nil {
-			complete = false
+			complete = false // truncated by the shallow boundary
+			continue
+		}
+		if len(c.ParentHashes) == 0 {
+			complete = false // a root other than base: unrelated or rewritten history
 			continue
 		}
 		stack = append(stack, c.ParentHashes...)
 	}
 	return false, complete
+}
+
+// seedSync points the seed checkout at the remote's current main.
+func (r *remote) seedSync() {
+	r.t.Helper()
+	r.git(r.seedDir, "fetch", "-q", r.bare, branch)
+	r.git(r.seedDir, "checkout", "-q", "-B", branch, "FETCH_HEAD")
+}
+
+// orphanCommit makes a parentless commit with unrelated content in the seed
+// checkout, on branch name, and returns its hash. The seed is left on name.
+func (r *remote) orphanCommit(name string, n int) string {
+	r.t.Helper()
+	r.git(r.seedDir, "checkout", "-q", "--orphan", name)
+	r.git(r.seedDir, "rm", "-rf", "-q", ".")
+	writeFile(r.t, r.seedDir, "pcd.json", `{"name":"unrelated-db"}`+"\n")
+	r.commitSeed("unrelated root "+name, n)
+	return r.git(r.seedDir, "rev-parse", "HEAD")
 }

@@ -43,7 +43,7 @@ go test -count=1 -v ./...    # about 5 s; needs git with git-http-backend
 
 ## Results (2026-12-25)
 
-All 19 tests pass. They also passed with `-count=3`.
+All 22 tests pass. They also passed with `-count=3`.
 
 | Test | What it checks | Result |
 | --- | --- | --- |
@@ -65,6 +65,9 @@ All 19 tests pass. They also passed with `-count=3`.
 | `TestAmbiguousFailureAtBaseUnknown` | The server returns 500 without writing; tip still at base | unknown: the error is not a definite pre-write refusal |
 | `TestAuthRefusalFailed` | Anonymous push; tip at base | failed (definite, nothing written) |
 | `TestDivergenceBeyondWalkDepth` | Remote is 3 commits ahead and lacks attempted | walk depth 2: unknown; depth 32: stale |
+| `TestDisconnectedRootUnknown` | Remote main rewritten to an unrelated parentless root | unknown (the walk never reaches base) |
+| `TestMixedAncestry` | Tip merges a based line with an unrelated root | attempted absent: unknown; attempted present (lost response): reconciled |
+| `TestFetchErrorAfterListUnknown` | ls-remote succeeds and shows divergence, then the walk's fetch fails | unknown |
 | `TestDeepenFallback` | The OPN-058 fallback: fetch at depth 3 into the clone, then push | works (3 local commits); pushes |
 
 ## Findings
@@ -98,7 +101,7 @@ All 19 tests pass. They also passed with `-count=3`.
    | tip == base, any other error | unknown | surface it; no replay (the write may still land) |
    | tip elsewhere, walk from tip finds attempted | reconciled | treat as published |
    | tip elsewhere, every path from tip reaches base without attempted | stale | PRF-060 restart from fetch, once |
-   | tip elsewhere, walk truncated by depth, or fetch fails | unknown | surface it; no replay |
+   | tip elsewhere, a path truncated by depth or ending at a root other than base (rewritten or unrelated history), or fetch fails | unknown | surface it; no replay |
 
    Reconciliation (tip == attempted, or attempted reachable) is always checked
    before divergence is concluded. Only a proven stale outcome triggers
@@ -131,8 +134,6 @@ All 19 tests pass. They also passed with `-count=3`.
 - Lost responses were simulated by a proxy that discards the backend's
   answer. Real timeouts, where the server may write after the client has
   given up, are why the at-base case is unknown; that timing was not measured.
-- A fetch that fails after a successful ls-remote has no dedicated test. It
-  takes the same unknown branch in `classifyPush`.
 - The true race between the server-side ref update and a concurrent push was
   not exercised. git's receive-pack checks the old value per command, and the
   test relies on that guarantee rather than measuring it.

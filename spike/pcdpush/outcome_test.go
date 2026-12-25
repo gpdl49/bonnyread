@@ -160,3 +160,109 @@ func TestDivergenceBeyondWalkDepth(t *testing.T) {
 	r.assertIntact(seeded + 3)
 	t.Log("RESULT divergence of 3 commits: depth 2 -> unknown, depth 32 -> stale")
 }
+
+// The remote's main is rewritten to unrelated history (one parentless root).
+// The walk never reaches base, so staleness is unproven: unknown, not stale.
+func TestDisconnectedRootUnknown(t *testing.T) {
+	r := newRemote(t, seeded)
+	base := plumbing.NewHash(r.tip())
+	repoA, dirA := r.shallowClone(t)
+
+	root := r.orphanCommit("rewrite", 200)
+	r.git(r.seedDir, "push", "-q", r.bare, "rewrite:refs/heads/rewrite")
+	r.git(r.bare, "update-ref", "refs/heads/main", root) // simulated forge-side rewrite
+
+	hA := commitDraft(t, repoA, dirA, "from-a")
+	err := r.push(repoA)
+	if err == nil {
+		t.Fatal("push onto rewritten remote succeeded")
+	}
+	if o, cerr := r.classifyPush(repoA, base, hA, err, walkDepth); o != outcomeUnknown {
+		t.Fatalf("classified %v (%v), want unknown", o, cerr)
+	}
+	if r.tip() != root {
+		t.Fatal("remote moved")
+	}
+	t.Log("RESULT remote rewritten to a disconnected root -> unknown")
+}
+
+// Mixed ancestry: the tip merges a line that reaches base with an unrelated
+// root. Without attempted on any path the result is unknown; with attempted on
+// the based line it is reconciled despite the unrelated root.
+func TestMixedAncestry(t *testing.T) {
+	t.Run("attempted absent", func(t *testing.T) {
+		r := newRemote(t, seeded)
+		base := plumbing.NewHash(r.tip())
+		repoA, dirA := r.shallowClone(t)
+		repoB, dirB := r.shallowClone(t)
+		commitDraft(t, repoB, dirB, "from-b")
+		if err := r.push(repoB); err != nil {
+			t.Fatal(err)
+		}
+		r.mergeUnrelatedIntoMain(300)
+
+		hA := commitDraft(t, repoA, dirA, "from-a")
+		err := r.push(repoA)
+		if err == nil {
+			t.Fatal("stale push succeeded")
+		}
+		if o, cerr := r.classifyPush(repoA, base, hA, err, walkDepth); o != outcomeUnknown {
+			t.Fatalf("classified %v (%v), want unknown", o, cerr)
+		}
+		t.Log("RESULT merge of based line and unrelated root, attempted absent -> unknown")
+	})
+	t.Run("attempted present", func(t *testing.T) {
+		r := newRemote(t, seeded)
+		base := plumbing.NewHash(r.tip())
+		repoA, dirA := r.shallowClone(t)
+		hA := commitDraft(t, repoA, dirA, "lost-ack")
+		r.dropPushResponse.Store(true)
+		err := r.push(repoA)
+		r.dropPushResponse.Store(false)
+		if err == nil {
+			t.Fatal("push with dropped response reported success")
+		}
+		r.mergeUnrelatedIntoMain(301)
+
+		if o, cerr := r.classifyPush(repoA, base, hA, err, walkDepth); o != outcomeReconciled {
+			t.Fatalf("classified %v (%v), want reconciled", o, cerr)
+		}
+		t.Log("RESULT merge of landed attempted and unrelated root -> reconciled")
+	})
+}
+
+// mergeUnrelatedIntoMain merges a parentless unrelated root into the remote's
+// main (a fast-forward for the remote) and pushes it.
+func (r *remote) mergeUnrelatedIntoMain(n int) {
+	r.t.Helper()
+	r.orphanCommit("unrelated", n)
+	r.seedSync()
+	r.git(r.seedDir, "merge", "-q", "--allow-unrelated-histories", "-X", "ours", "-m", "merge unrelated", "unrelated")
+	r.git(r.seedDir, "push", "-q", r.bare, branch)
+}
+
+// ls-remote succeeds and shows divergence, but the fetch needed to walk fails:
+// unknown, not stale.
+func TestFetchErrorAfterListUnknown(t *testing.T) {
+	r := newRemote(t, seeded)
+	base := plumbing.NewHash(r.tip())
+	repoA, dirA := r.shallowClone(t)
+	repoB, dirB := r.shallowClone(t)
+	commitDraft(t, repoB, dirB, "from-b")
+	if err := r.push(repoB); err != nil {
+		t.Fatal(err)
+	}
+	hA := commitDraft(t, repoA, dirA, "from-a")
+	err := r.push(repoA)
+
+	r.failFetchPost.Store(true)
+	if tip, lerr := r.remoteTip(repoA); lerr != nil || tip == base {
+		t.Fatalf("ls-remote under fetch outage = %s (%v); want it to succeed and show divergence", tip, lerr)
+	}
+	o, cerr := r.classifyPush(repoA, base, hA, err, walkDepth)
+	r.failFetchPost.Store(false)
+	if o != outcomeUnknown {
+		t.Fatalf("classified %v (%v), want unknown", o, cerr)
+	}
+	t.Logf("RESULT ls-remote ok, fetch fails -> unknown (%v)", cerr)
+}
