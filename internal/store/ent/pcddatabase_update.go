@@ -10,9 +10,11 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PcdDatabaseUpdate is the builder for updating PcdDatabase entities.
@@ -90,6 +92,65 @@ func (_u *PcdDatabaseUpdate) SetNillableWritable(v *bool) *PcdDatabaseUpdate {
 	return _u
 }
 
+// SetPinnedCommit sets the "pinned_commit" field.
+func (_u *PcdDatabaseUpdate) SetPinnedCommit(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetPinnedCommit(v)
+	return _u
+}
+
+// SetNillablePinnedCommit sets the "pinned_commit" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillablePinnedCommit(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetPinnedCommit(*v)
+	}
+	return _u
+}
+
+// ClearPinnedCommit clears the value of the "pinned_commit" field.
+func (_u *PcdDatabaseUpdate) ClearPinnedCommit() *PcdDatabaseUpdate {
+	_u.mutation.ClearPinnedCommit()
+	return _u
+}
+
+// SetAppliedOps sets the "applied_ops" field.
+func (_u *PcdDatabaseUpdate) SetAppliedOps(v []model.PcdAppliedOp) *PcdDatabaseUpdate {
+	_u.mutation.SetAppliedOps(v)
+	return _u
+}
+
+// AppendAppliedOps appends value to the "applied_ops" field.
+func (_u *PcdDatabaseUpdate) AppendAppliedOps(v []model.PcdAppliedOp) *PcdDatabaseUpdate {
+	_u.mutation.AppendAppliedOps(v)
+	return _u
+}
+
+// ClearAppliedOps clears the value of the "applied_ops" field.
+func (_u *PcdDatabaseUpdate) ClearAppliedOps() *PcdDatabaseUpdate {
+	_u.mutation.ClearAppliedOps()
+	return _u
+}
+
+// SetPinRevision sets the "pin_revision" field.
+func (_u *PcdDatabaseUpdate) SetPinRevision(v int64) *PcdDatabaseUpdate {
+	_u.mutation.ResetPinRevision()
+	_u.mutation.SetPinRevision(v)
+	return _u
+}
+
+// SetNillablePinRevision sets the "pin_revision" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillablePinRevision(v *int64) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetPinRevision(*v)
+	}
+	return _u
+}
+
+// AddPinRevision adds value to the "pin_revision" field.
+func (_u *PcdDatabaseUpdate) AddPinRevision(v int64) *PcdDatabaseUpdate {
+	_u.mutation.AddPinRevision(v)
+	return _u
+}
+
 // Mutation returns the PcdDatabaseMutation object of the builder.
 func (_u *PcdDatabaseUpdate) Mutation() *PcdDatabaseMutation {
 	return _u.mutation
@@ -148,6 +209,16 @@ func (_u *PcdDatabaseUpdate) check() error {
 			return &ValidationError{Name: "conflict_strategy", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.conflict_strategy": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.PinnedCommit(); ok {
+		if err := pcddatabase.PinnedCommitValidator(v); err != nil {
+			return &ValidationError{Name: "pinned_commit", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.pinned_commit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.PinRevision(); ok {
+		if err := pcddatabase.PinRevisionValidator(v); err != nil {
+			return &ValidationError{Name: "pin_revision", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.pin_revision": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -177,6 +248,29 @@ func (_u *PcdDatabaseUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.Writable(); ok {
 		_spec.SetField(pcddatabase.FieldWritable, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PinnedCommit(); ok {
+		_spec.SetField(pcddatabase.FieldPinnedCommit, field.TypeString, value)
+	}
+	if _u.mutation.PinnedCommitCleared() {
+		_spec.ClearField(pcddatabase.FieldPinnedCommit, field.TypeString)
+	}
+	if value, ok := _u.mutation.AppliedOps(); ok {
+		_spec.SetField(pcddatabase.FieldAppliedOps, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAppliedOps(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, pcddatabase.FieldAppliedOps, value)
+		})
+	}
+	if _u.mutation.AppliedOpsCleared() {
+		_spec.ClearField(pcddatabase.FieldAppliedOps, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.PinRevision(); ok {
+		_spec.SetField(pcddatabase.FieldPinRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPinRevision(); ok {
+		_spec.AddField(pcddatabase.FieldPinRevision, field.TypeInt64, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -260,6 +354,65 @@ func (_u *PcdDatabaseUpdateOne) SetNillableWritable(v *bool) *PcdDatabaseUpdateO
 	return _u
 }
 
+// SetPinnedCommit sets the "pinned_commit" field.
+func (_u *PcdDatabaseUpdateOne) SetPinnedCommit(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetPinnedCommit(v)
+	return _u
+}
+
+// SetNillablePinnedCommit sets the "pinned_commit" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillablePinnedCommit(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetPinnedCommit(*v)
+	}
+	return _u
+}
+
+// ClearPinnedCommit clears the value of the "pinned_commit" field.
+func (_u *PcdDatabaseUpdateOne) ClearPinnedCommit() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearPinnedCommit()
+	return _u
+}
+
+// SetAppliedOps sets the "applied_ops" field.
+func (_u *PcdDatabaseUpdateOne) SetAppliedOps(v []model.PcdAppliedOp) *PcdDatabaseUpdateOne {
+	_u.mutation.SetAppliedOps(v)
+	return _u
+}
+
+// AppendAppliedOps appends value to the "applied_ops" field.
+func (_u *PcdDatabaseUpdateOne) AppendAppliedOps(v []model.PcdAppliedOp) *PcdDatabaseUpdateOne {
+	_u.mutation.AppendAppliedOps(v)
+	return _u
+}
+
+// ClearAppliedOps clears the value of the "applied_ops" field.
+func (_u *PcdDatabaseUpdateOne) ClearAppliedOps() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearAppliedOps()
+	return _u
+}
+
+// SetPinRevision sets the "pin_revision" field.
+func (_u *PcdDatabaseUpdateOne) SetPinRevision(v int64) *PcdDatabaseUpdateOne {
+	_u.mutation.ResetPinRevision()
+	_u.mutation.SetPinRevision(v)
+	return _u
+}
+
+// SetNillablePinRevision sets the "pin_revision" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillablePinRevision(v *int64) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetPinRevision(*v)
+	}
+	return _u
+}
+
+// AddPinRevision adds value to the "pin_revision" field.
+func (_u *PcdDatabaseUpdateOne) AddPinRevision(v int64) *PcdDatabaseUpdateOne {
+	_u.mutation.AddPinRevision(v)
+	return _u
+}
+
 // Mutation returns the PcdDatabaseMutation object of the builder.
 func (_u *PcdDatabaseUpdateOne) Mutation() *PcdDatabaseMutation {
 	return _u.mutation
@@ -331,6 +484,16 @@ func (_u *PcdDatabaseUpdateOne) check() error {
 			return &ValidationError{Name: "conflict_strategy", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.conflict_strategy": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.PinnedCommit(); ok {
+		if err := pcddatabase.PinnedCommitValidator(v); err != nil {
+			return &ValidationError{Name: "pinned_commit", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.pinned_commit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.PinRevision(); ok {
+		if err := pcddatabase.PinRevisionValidator(v); err != nil {
+			return &ValidationError{Name: "pin_revision", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.pin_revision": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -377,6 +540,29 @@ func (_u *PcdDatabaseUpdateOne) sqlSave(ctx context.Context) (_node *PcdDatabase
 	}
 	if value, ok := _u.mutation.Writable(); ok {
 		_spec.SetField(pcddatabase.FieldWritable, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PinnedCommit(); ok {
+		_spec.SetField(pcddatabase.FieldPinnedCommit, field.TypeString, value)
+	}
+	if _u.mutation.PinnedCommitCleared() {
+		_spec.ClearField(pcddatabase.FieldPinnedCommit, field.TypeString)
+	}
+	if value, ok := _u.mutation.AppliedOps(); ok {
+		_spec.SetField(pcddatabase.FieldAppliedOps, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAppliedOps(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, pcddatabase.FieldAppliedOps, value)
+		})
+	}
+	if _u.mutation.AppliedOpsCleared() {
+		_spec.ClearField(pcddatabase.FieldAppliedOps, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.PinRevision(); ok {
+		_spec.SetField(pcddatabase.FieldPinRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPinRevision(); ok {
+		_spec.AddField(pcddatabase.FieldPinRevision, field.TypeInt64, value)
 	}
 	_node = &PcdDatabase{config: _u.config}
 	_spec.Assign = _node.assignValues

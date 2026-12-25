@@ -128,9 +128,16 @@ func (tx *Tx) CreatePcdDatabase(ctx context.Context, spec PcdDatabaseSpec) (int6
 	return row.ID, nil
 }
 
-// CreatePcdEntity stores an upstream entity with its upstream path document.
+// CreatePcdEntity seeds an upstream entity in an unpinned database.
 // Its name is upstream["name"], which must be a JSON string.
 func (tx *Tx) CreatePcdEntity(ctx context.Context, databaseID int64, kind merge.Aggregate, upstream map[string]merge.Value) (int64, error) {
+	database, err := tx.lockPcdDatabase(ctx, databaseID)
+	if err != nil {
+		return 0, err
+	}
+	if database.PinnedCommit != nil {
+		return 0, fmt.Errorf("%w: database %d has a recorded pin", ErrPcdUnsupported, databaseID)
+	}
 	name, err := docName(upstream)
 	if err != nil {
 		return 0, err
@@ -273,17 +280,19 @@ func (tx *Tx) ResetPcdEntity(ctx context.Context, reset PcdReset) (PcdWriteResul
 	return tx.storePcdOutcomes(ctx, state, rows, merged, "", nil, false)
 }
 
-// UpdatePcdUpstream stores a new upstream doc for one entity and re-merges
-// its patches under the database's strategy: the per-entity step of a pull's
-// apply phase (PRF-023, PRF-026). It does not validate, because a pull records
-// upstream problems instead of failing (PRF-025). A repeat with the same doc
-// changes nothing (PRF-027). Outcomes with NeedsDetach are stored as merged
-// and reported; detaching is left to the pull engine.
+// UpdatePcdUpstream updates a single upstream document in an unpinned
+// database. Use RefreshPcdUpstream to change documents at a recorded pin.
 func (tx *Tx) UpdatePcdUpstream(ctx context.Context, id int64, upstream map[string]merge.Value) (PcdWriteResult, error) {
 	state, rows, err := tx.lockPcdEntity(ctx, id, 0)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
+	return tx.updatePcdUpstream(ctx, state, rows, upstream)
+}
+
+// updatePcdUpstream re-merges the current patches under the database's
+// strategy. The caller holds the database lock and has checked revisions.
+func (tx *Tx) updatePcdUpstream(ctx context.Context, state PcdEntityState, rows []*ent.PcdPatch, upstream map[string]merge.Value) (PcdWriteResult, error) {
 	name, err := docName(upstream)
 	if err != nil {
 		return PcdWriteResult{}, err
@@ -302,7 +311,7 @@ func (tx *Tx) UpdatePcdUpstream(ctx context.Context, id int64, upstream map[stri
 	}
 	docChanged := previous != doc || name != state.Name
 	if docChanged {
-		if err := tx.Catalog.PcdEntity.UpdateOneID(id).SetUpstreamDoc(doc).SetName(name).
+		if err := tx.Catalog.PcdEntity.UpdateOneID(state.ID).SetUpstreamDoc(doc).SetName(name).
 			SetNameFold(validate.FoldName(name)).Exec(ctx); err != nil {
 			return PcdWriteResult{}, err
 		}
@@ -315,31 +324,46 @@ func (tx *Tx) UpdatePcdUpstream(ctx context.Context, id int64, upstream map[stri
 }
 
 // lockPcdEntity serialises the write with pulls and other writes of the
-// entity's database (PRF-104) and checks the caller's revision; 0 accepts
-// the current one. SQLite transactions already hold the writer lock.
+// entity's database (PRF-104) and checks the caller's revision. A zero
+// revision is reserved for unpinned updates. SQLite transactions already
+// hold the writer lock.
 func (tx *Tx) lockPcdEntity(ctx context.Context, id, expected int64) (PcdEntityState, []*ent.PcdPatch, error) {
 	row, err := tx.Catalog.PcdEntity.Get(ctx, id)
 	if err != nil {
 		return PcdEntityState{}, nil, err
 	}
+	database, err := tx.lockPcdDatabase(ctx, row.DatabaseID)
+	if err != nil {
+		return PcdEntityState{}, nil, err
+	}
+	if expected == 0 && database.PinnedCommit != nil {
+		return PcdEntityState{}, nil, fmt.Errorf("%w: database %d has a recorded pin", ErrPcdUnsupported, database.ID)
+	}
+	// Re-read after locking on PostgreSQL: a previous writer may have committed.
 	if tx.postgres {
-		if _, err := tx.SQL.ExecContext(ctx, "SELECT id FROM pcd_databases WHERE id = $1 FOR UPDATE", row.DatabaseID); err != nil {
-			return PcdEntityState{}, nil, err
-		}
-		// Re-read after the lock: a writer that held it may have committed.
 		if row, err = tx.Catalog.PcdEntity.Get(ctx, id); err != nil {
 			return PcdEntityState{}, nil, err
 		}
 	}
+	return tx.loadPcdEntityForWrite(ctx, database, row, expected)
+}
+
+func (tx *Tx) lockPcdDatabase(ctx context.Context, id int64) (*ent.PcdDatabase, error) {
+	if tx.postgres {
+		if _, err := tx.SQL.ExecContext(ctx, "SELECT id FROM pcd_databases WHERE id = $1 FOR UPDATE", id); err != nil {
+			return nil, err
+		}
+	}
+	return tx.Catalog.PcdDatabase.Get(ctx, id)
+}
+
+func (tx *Tx) loadPcdEntityForWrite(ctx context.Context, database *ent.PcdDatabase, row *ent.PcdEntity, expected int64) (PcdEntityState, []*ent.PcdPatch, error) {
+	id := row.ID
 	if expected != 0 && row.Revision != expected {
 		return PcdEntityState{}, nil, fmt.Errorf("%w: entity %d is at revision %d, the write expected %d", ErrPcdStaleRevision, id, row.Revision, expected)
 	}
 	if row.Origin != pcdentity.OriginUpstream || !row.UpstreamPresent {
 		return PcdEntityState{}, nil, fmt.Errorf("%w: entity %d has origin %s", ErrPcdUnsupported, id, row.Origin)
-	}
-	database, err := tx.Catalog.PcdDatabase.Get(ctx, row.DatabaseID)
-	if err != nil {
-		return PcdEntityState{}, nil, err
 	}
 	row.Edges.Database = database
 	rows, err := tx.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(id)).All(ctx)

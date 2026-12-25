@@ -6,13 +6,12 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
-// The PCD tables hold the identity, upstream path documents and structured
-// patches of linked profile databases (07-profiles §4). They are the first
-// durable slice: pull bookkeeping (pins, blobs, pulls, events) and effective
-// rows follow when the pull engine lands. Nothing reads them yet outside
-// the store's patch transactions.
+// The PCD tables hold linked profile database pins, entity identities,
+// upstream path documents and structured patches (07-profiles §4).
 
 // PcdDatabase is a linked profile database (07-profiles §4 PcdDatabase).
 type PcdDatabase struct{ ent.Schema }
@@ -25,6 +24,10 @@ func (PcdDatabase) Fields() []ent.Field {
 		field.Enum("kind").Values("git", "local", "bundled").Immutable(),
 		field.Enum("conflict_strategy").Values("override", "align", "ask").Default("override"),
 		field.Bool("writable").Default(false),
+		field.String("pinned_commit").NotEmpty().Optional().Nillable(),
+		field.JSON("applied_ops", []model.PcdAppliedOp{}).Optional(),
+		// A monotonic fence for refreshes, including A → B → A rollbacks.
+		field.Int64("pin_revision").Positive().Default(1),
 	)
 }
 

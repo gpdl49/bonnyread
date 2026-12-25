@@ -28,6 +28,12 @@ const (
 	FieldConflictStrategy = "conflict_strategy"
 	// FieldWritable holds the string denoting the writable field in the database.
 	FieldWritable = "writable"
+	// FieldPinnedCommit holds the string denoting the pinned_commit field in the database.
+	FieldPinnedCommit = "pinned_commit"
+	// FieldAppliedOps holds the string denoting the applied_ops field in the database.
+	FieldAppliedOps = "applied_ops"
+	// FieldPinRevision holds the string denoting the pin_revision field in the database.
+	FieldPinRevision = "pin_revision"
 	// Table holds the table name of the pcddatabase in the database.
 	Table = "pcd_databases"
 )
@@ -42,6 +48,9 @@ var Columns = []string{
 	FieldKind,
 	FieldConflictStrategy,
 	FieldWritable,
+	FieldPinnedCommit,
+	FieldAppliedOps,
+	FieldPinRevision,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -67,6 +76,12 @@ var (
 	ShortNameValidator func(string) error
 	// DefaultWritable holds the default value on creation for the "writable" field.
 	DefaultWritable bool
+	// PinnedCommitValidator is a validator for the "pinned_commit" field. It is called by the builders before save.
+	PinnedCommitValidator func(string) error
+	// DefaultPinRevision holds the default value on creation for the "pin_revision" field.
+	DefaultPinRevision int64
+	// PinRevisionValidator is a validator for the "pin_revision" field. It is called by the builders before save.
+	PinRevisionValidator func(int64) error
 )
 
 // Kind defines the type for the "kind" enum field.
@@ -161,4 +176,14 @@ func ByConflictStrategy(opts ...sql.OrderTermOption) OrderOption {
 // ByWritable orders the results by the writable field.
 func ByWritable(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldWritable, opts...).ToFunc()
+}
+
+// ByPinnedCommit orders the results by the pinned_commit field.
+func ByPinnedCommit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPinnedCommit, opts...).ToFunc()
+}
+
+// ByPinRevision orders the results by the pin_revision field.
+func ByPinRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPinRevision, opts...).ToFunc()
 }

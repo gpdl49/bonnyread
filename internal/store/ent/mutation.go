@@ -43256,6 +43256,11 @@ type PcdDatabaseMutation struct {
 	kind              *pcddatabase.Kind
 	conflict_strategy *pcddatabase.ConflictStrategy
 	writable          *bool
+	pinned_commit     *string
+	applied_ops       *[]model.PcdAppliedOp
+	appendapplied_ops []model.PcdAppliedOp
+	pin_revision      *int64
+	addpin_revision   *int64
 	clearedFields     map[string]struct{}
 	done              bool
 	oldValue          func(context.Context) (*PcdDatabase, error)
@@ -43618,6 +43623,176 @@ func (m *PcdDatabaseMutation) ResetWritable() {
 	m.writable = nil
 }
 
+// SetPinnedCommit sets the "pinned_commit" field.
+func (m *PcdDatabaseMutation) SetPinnedCommit(s string) {
+	m.pinned_commit = &s
+}
+
+// PinnedCommit returns the value of the "pinned_commit" field in the mutation.
+func (m *PcdDatabaseMutation) PinnedCommit() (r string, exists bool) {
+	v := m.pinned_commit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPinnedCommit returns the old "pinned_commit" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldPinnedCommit(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPinnedCommit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPinnedCommit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPinnedCommit: %w", err)
+	}
+	return oldValue.PinnedCommit, nil
+}
+
+// ClearPinnedCommit clears the value of the "pinned_commit" field.
+func (m *PcdDatabaseMutation) ClearPinnedCommit() {
+	m.pinned_commit = nil
+	m.clearedFields[pcddatabase.FieldPinnedCommit] = struct{}{}
+}
+
+// PinnedCommitCleared returns if the "pinned_commit" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) PinnedCommitCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldPinnedCommit]
+	return ok
+}
+
+// ResetPinnedCommit resets all changes to the "pinned_commit" field.
+func (m *PcdDatabaseMutation) ResetPinnedCommit() {
+	m.pinned_commit = nil
+	delete(m.clearedFields, pcddatabase.FieldPinnedCommit)
+}
+
+// SetAppliedOps sets the "applied_ops" field.
+func (m *PcdDatabaseMutation) SetAppliedOps(mao []model.PcdAppliedOp) {
+	m.applied_ops = &mao
+	m.appendapplied_ops = nil
+}
+
+// AppliedOps returns the value of the "applied_ops" field in the mutation.
+func (m *PcdDatabaseMutation) AppliedOps() (r []model.PcdAppliedOp, exists bool) {
+	v := m.applied_ops
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppliedOps returns the old "applied_ops" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldAppliedOps(ctx context.Context) (v []model.PcdAppliedOp, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppliedOps is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppliedOps requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppliedOps: %w", err)
+	}
+	return oldValue.AppliedOps, nil
+}
+
+// AppendAppliedOps adds mao to the "applied_ops" field.
+func (m *PcdDatabaseMutation) AppendAppliedOps(mao []model.PcdAppliedOp) {
+	m.appendapplied_ops = append(m.appendapplied_ops, mao...)
+}
+
+// AppendedAppliedOps returns the list of values that were appended to the "applied_ops" field in this mutation.
+func (m *PcdDatabaseMutation) AppendedAppliedOps() ([]model.PcdAppliedOp, bool) {
+	if len(m.appendapplied_ops) == 0 {
+		return nil, false
+	}
+	return m.appendapplied_ops, true
+}
+
+// ClearAppliedOps clears the value of the "applied_ops" field.
+func (m *PcdDatabaseMutation) ClearAppliedOps() {
+	m.applied_ops = nil
+	m.appendapplied_ops = nil
+	m.clearedFields[pcddatabase.FieldAppliedOps] = struct{}{}
+}
+
+// AppliedOpsCleared returns if the "applied_ops" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) AppliedOpsCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldAppliedOps]
+	return ok
+}
+
+// ResetAppliedOps resets all changes to the "applied_ops" field.
+func (m *PcdDatabaseMutation) ResetAppliedOps() {
+	m.applied_ops = nil
+	m.appendapplied_ops = nil
+	delete(m.clearedFields, pcddatabase.FieldAppliedOps)
+}
+
+// SetPinRevision sets the "pin_revision" field.
+func (m *PcdDatabaseMutation) SetPinRevision(i int64) {
+	m.pin_revision = &i
+	m.addpin_revision = nil
+}
+
+// PinRevision returns the value of the "pin_revision" field in the mutation.
+func (m *PcdDatabaseMutation) PinRevision() (r int64, exists bool) {
+	v := m.pin_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPinRevision returns the old "pin_revision" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldPinRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPinRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPinRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPinRevision: %w", err)
+	}
+	return oldValue.PinRevision, nil
+}
+
+// AddPinRevision adds i to the "pin_revision" field.
+func (m *PcdDatabaseMutation) AddPinRevision(i int64) {
+	if m.addpin_revision != nil {
+		*m.addpin_revision += i
+	} else {
+		m.addpin_revision = &i
+	}
+}
+
+// AddedPinRevision returns the value that was added to the "pin_revision" field in this mutation.
+func (m *PcdDatabaseMutation) AddedPinRevision() (r int64, exists bool) {
+	v := m.addpin_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPinRevision resets all changes to the "pin_revision" field.
+func (m *PcdDatabaseMutation) ResetPinRevision() {
+	m.pin_revision = nil
+	m.addpin_revision = nil
+}
+
 // Where appends a list predicates to the PcdDatabaseMutation builder.
 func (m *PcdDatabaseMutation) Where(ps ...predicate.PcdDatabase) {
 	m.predicates = append(m.predicates, ps...)
@@ -43652,7 +43827,7 @@ func (m *PcdDatabaseMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PcdDatabaseMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 10)
 	if m.created_at != nil {
 		fields = append(fields, pcddatabase.FieldCreatedAt)
 	}
@@ -43673,6 +43848,15 @@ func (m *PcdDatabaseMutation) Fields() []string {
 	}
 	if m.writable != nil {
 		fields = append(fields, pcddatabase.FieldWritable)
+	}
+	if m.pinned_commit != nil {
+		fields = append(fields, pcddatabase.FieldPinnedCommit)
+	}
+	if m.applied_ops != nil {
+		fields = append(fields, pcddatabase.FieldAppliedOps)
+	}
+	if m.pin_revision != nil {
+		fields = append(fields, pcddatabase.FieldPinRevision)
 	}
 	return fields
 }
@@ -43696,6 +43880,12 @@ func (m *PcdDatabaseMutation) Field(name string) (ent.Value, bool) {
 		return m.ConflictStrategy()
 	case pcddatabase.FieldWritable:
 		return m.Writable()
+	case pcddatabase.FieldPinnedCommit:
+		return m.PinnedCommit()
+	case pcddatabase.FieldAppliedOps:
+		return m.AppliedOps()
+	case pcddatabase.FieldPinRevision:
+		return m.PinRevision()
 	}
 	return nil, false
 }
@@ -43719,6 +43909,12 @@ func (m *PcdDatabaseMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldConflictStrategy(ctx)
 	case pcddatabase.FieldWritable:
 		return m.OldWritable(ctx)
+	case pcddatabase.FieldPinnedCommit:
+		return m.OldPinnedCommit(ctx)
+	case pcddatabase.FieldAppliedOps:
+		return m.OldAppliedOps(ctx)
+	case pcddatabase.FieldPinRevision:
+		return m.OldPinRevision(ctx)
 	}
 	return nil, fmt.Errorf("unknown PcdDatabase field %s", name)
 }
@@ -43777,6 +43973,27 @@ func (m *PcdDatabaseMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetWritable(v)
 		return nil
+	case pcddatabase.FieldPinnedCommit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPinnedCommit(v)
+		return nil
+	case pcddatabase.FieldAppliedOps:
+		v, ok := value.([]model.PcdAppliedOp)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppliedOps(v)
+		return nil
+	case pcddatabase.FieldPinRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPinRevision(v)
+		return nil
 	}
 	return fmt.Errorf("unknown PcdDatabase field %s", name)
 }
@@ -43784,13 +44001,21 @@ func (m *PcdDatabaseMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *PcdDatabaseMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addpin_revision != nil {
+		fields = append(fields, pcddatabase.FieldPinRevision)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *PcdDatabaseMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case pcddatabase.FieldPinRevision:
+		return m.AddedPinRevision()
+	}
 	return nil, false
 }
 
@@ -43799,6 +44024,13 @@ func (m *PcdDatabaseMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *PcdDatabaseMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case pcddatabase.FieldPinRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPinRevision(v)
+		return nil
 	}
 	return fmt.Errorf("unknown PcdDatabase numeric field %s", name)
 }
@@ -43806,7 +44038,14 @@ func (m *PcdDatabaseMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *PcdDatabaseMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(pcddatabase.FieldPinnedCommit) {
+		fields = append(fields, pcddatabase.FieldPinnedCommit)
+	}
+	if m.FieldCleared(pcddatabase.FieldAppliedOps) {
+		fields = append(fields, pcddatabase.FieldAppliedOps)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -43819,6 +44058,14 @@ func (m *PcdDatabaseMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *PcdDatabaseMutation) ClearField(name string) error {
+	switch name {
+	case pcddatabase.FieldPinnedCommit:
+		m.ClearPinnedCommit()
+		return nil
+	case pcddatabase.FieldAppliedOps:
+		m.ClearAppliedOps()
+		return nil
+	}
 	return fmt.Errorf("unknown PcdDatabase nullable field %s", name)
 }
 
@@ -43846,6 +44093,15 @@ func (m *PcdDatabaseMutation) ResetField(name string) error {
 		return nil
 	case pcddatabase.FieldWritable:
 		m.ResetWritable()
+		return nil
+	case pcddatabase.FieldPinnedCommit:
+		m.ResetPinnedCommit()
+		return nil
+	case pcddatabase.FieldAppliedOps:
+		m.ResetAppliedOps()
+		return nil
+	case pcddatabase.FieldPinRevision:
+		m.ResetPinRevision()
 		return nil
 	}
 	return fmt.Errorf("unknown PcdDatabase field %s", name)
