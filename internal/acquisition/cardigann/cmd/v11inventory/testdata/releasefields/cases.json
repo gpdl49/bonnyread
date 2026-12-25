@@ -1,0 +1,185 @@
+{
+  "Tree": "b10886187d56fbb6d767a408483aebd750f514ae",
+  "Definitions": {
+    "grebe.yml": [
+      {
+        "Values": {
+          "Keywords": "grebe"
+        },
+        "ResponseURL": "https://grebe.invalid/torrents.php?q=grebe",
+        "Body": "<html><body><table class=\"list\">\n<tr class=\"head\"><th>Name</th><th>Grabs</th></tr>\n<tr class=\"row\"><td class=\"name\"><a href=\"/dl/1.torrent\">Grebe Alpha</a></td><td class=\"grabs\">1,204</td><td class=\"files\">3 files</td><td><img class=\"free\" src=\"/f.png\"></td><td class=\"desc\"> Remux </td><td><img class=\"cover\" src=\"/img/1.jpg\"></td><td class=\"genre\">Drama, Sci_Fi / Drama</td><td><a class=\"imdb\" href=\"https://www.imdb.com/title/tt0133093/\">IMDb</a></td></tr>\n<tr class=\"row\"><td class=\"name\"><a href=\"https://cdn.grebe.invalid/dl/2.torrent\">Grebe Beta</a></td><td class=\"grabs\">2.5k</td><td class=\"files\"></td><td><img class=\"half\"><img class=\"double\"></td><td class=\"genre\"> </td></tr>\n</table></body></html>\n",
+        "WantPath": "torrents.php",
+        "WantInputs": {
+          "q": "grebe",
+          "page": "1",
+          "incldead": "true",
+          "ratio": "1.5"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://grebe.invalid/dl/1.torrent",
+            "key": "9bbd12d8760232de2487c00c89ad353dda4d88224706e03feff908ad4353b54f",
+            "title": "Grebe Alpha [1204/3/0/133093/Drama, Sci Fi]",
+            "attributes": {
+              "grabs": "1204",
+              "files": "3",
+              "downloadvolumefactor": "0",
+              "uploadvolumefactor": "1",
+              "description": "Remux",
+              "poster": "https://grebe.invalid/img/1.jpg",
+              "genre": "Drama, Sci Fi",
+              "minimumratio": "0.8",
+              "minimumseedtime": "172800",
+              "imdbid": "133093"
+            },
+            "priority": 0,
+            "download": "https://grebe.invalid/dl/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://cdn.grebe.invalid/dl/2.torrent",
+            "key": "e7b629fa23e7fa6ea64b07258fef2486e5cfbbf5a73dd85ff353ee9776c78135",
+            "title": "Grebe Beta [25/0/0.5//]",
+            "attributes": {
+              "grabs": "25",
+              "files": "0",
+              "downloadvolumefactor": "0.5",
+              "uploadvolumefactor": "2",
+              "minimumratio": "0.8",
+              "minimumseedtime": "172800"
+            },
+            "priority": 0,
+            "download": "https://cdn.grebe.invalid/dl/2.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://grebe.invalid/torrents.php",
+        "Body": "<table class=\"list\"></table>",
+        "WantPath": "torrents.php",
+        "WantInputs": {
+          "q": "",
+          "page": "1",
+          "incldead": "true",
+          "ratio": "1.5"
+        },
+        "WantReleases": []
+      }
+    ],
+    "smew.yml": [
+      {
+        "Values": {
+          "Keywords": "smew"
+        },
+        "ResponseURL": "https://smew.invalid/api/v1/torrents",
+        "Body": {
+          "data": [
+            {
+              "name": "Smew One",
+              "link": "/dl/1",
+              "completed": 42,
+              "freeleech_factor": "0.25",
+              "min_ratio": "1,0",
+              "min_seed": "3600",
+              "tmdb": "tmdb:603",
+              "year": "2026",
+              "hash": "ABCDEF0123",
+              "summary": "  Good  "
+            },
+            {
+              "name": "Smew Two",
+              "link": "/dl/2",
+              "completed": "1 234",
+              "freeleech_factor": "0.00001",
+              "upload_factor": "2",
+              "min_seed": "",
+              "tmdb": "none",
+              "hash": ""
+            },
+            {
+              "name": "Smew Three",
+              "link": "/dl/3",
+              "completed": "7",
+              "freeleech_factor": "100000000000000000",
+              "upload_factor": "12345678901234567",
+              "tmdb": "603x604",
+              "year": "abc",
+              "hash": "h3",
+              "summary": ""
+            }
+          ]
+        },
+        "WantPath": "api/v1/torrents",
+        "WantInputs": {
+          "term": "smew",
+          "limit": "50"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://smew.invalid/dl/1",
+            "key": "8cd15a4fdaeb7e28b252d13c7117c0e1305f0b53d09c588b5d685d91c275c931",
+            "title": "Smew One 42 0.25 1 1 603 2026",
+            "attributes": {
+              "grabs": "42",
+              "downloadvolumefactor": "0.25",
+              "uploadvolumefactor": "1",
+              "minimumratio": "1",
+              "minimumseedtime": "3600",
+              "tmdbid": "603",
+              "year": "2026",
+              "infohash": "ABCDEF0123",
+              "description": "Good"
+            },
+            "priority": 0,
+            "download": "https://smew.invalid/dl/1"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://smew.invalid/dl/2",
+            "key": "63ef2530cae8c3ea76b118e002d92836918f050244b152bc59c887d9b507b529",
+            "title": "Smew Two 1234 1E-05 2  0",
+            "attributes": {
+              "grabs": "1234",
+              "downloadvolumefactor": "0.00001",
+              "uploadvolumefactor": "2"
+            },
+            "priority": 0,
+            "download": "https://smew.invalid/dl/2"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://smew.invalid/dl/3",
+            "key": "02ded0e57f462346e4a8d7142101adb2888b4744c2eef94c5431b8dc2587b42c",
+            "title": "Smew Three 7 1E+17 12345678901234568  603 0",
+            "attributes": {
+              "grabs": "7",
+              "downloadvolumefactor": "100000000000000000",
+              "uploadvolumefactor": "12345678901234568",
+              "tmdbid": "603",
+              "year": "0",
+              "infohash": "h3"
+            },
+            "priority": 0,
+            "download": "https://smew.invalid/dl/3"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://smew.invalid/api/v1/torrents",
+        "Body": {
+          "data": []
+        },
+        "WantPath": "api/v1/torrents",
+        "WantInputs": {
+          "term": "",
+          "limit": "50"
+        },
+        "WantReleases": []
+      }
+    ]
+  }
+}
