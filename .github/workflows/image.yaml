@@ -8,28 +8,136 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+env:
+  IMAGE: ghcr.io/gpdl49/bonnyread
+  # linux/arm/v7 (DEP-044 SHOULD) is left out: river's riversqlite driver
+  # v0.51.2 does not compile for 32-bit targets (math.MaxInt64 overflows int).
+  PLATFORMS: linux/amd64,linux/arm64
 jobs:
+  # RDM-024: every Go module the image ships must carry a licence cleared for
+  # AGPL-3.0 distribution. The image build repeats this check together with
+  # the bundled native tools and ships the report.
+  licenses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: ./scripts/check-licenses "$RUNNER_TEMP/licenses"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: go-licenses
+          path: ${{ runner.temp }}/licenses
+          retention-days: 30
+          if-no-files-found: ignore
   image:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      # Each platform is built, loaded and smoke-tested on its own (DEP-041..DEP-044).
+      - name: Build linux/amd64
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: bonnyread:smoke-amd64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: ./scripts/smoke-image bonnyread:smoke-amd64 linux/amd64 "$RUNNER_TEMP/image-licenses"
+      - name: Build linux/arm64
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          tags: bonnyread:smoke-arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: ./scripts/smoke-image bonnyread:smoke-arm64 linux/arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-licenses
+          path: ${{ runner.temp }}/image-licenses
+          retention-days: 30
+      # The multi-arch index with SBOM and provenance goes into an OCI archive so
+      # the attestations are checked on every run; the publish job pushes it.
+      - name: Build multi-arch archive with SBOM and provenance
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          outputs: type=oci,dest=${{ runner.temp }}/bonnyread-oci.tar
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+      - name: Check attestations in the archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          index=$(tar -xOf "$RUNNER_TEMP/bonnyread-oci.tar" index.json | jq -r '.manifests[0].digest | sub("sha256:"; "blobs/sha256/")')
+          tar -xOf "$RUNNER_TEMP/bonnyread-oci.tar" "$index" >"$RUNNER_TEMP/index.json"
+          images=$(jq '[.manifests[] | select(.platform.os == "linux")] | length' "$RUNNER_TEMP/index.json")
+          attestations=$(jq '[.manifests[] | select(.annotations["vnd.docker.reference.type"] == "attestation-manifest")] | length' "$RUNNER_TEMP/index.json")
+          echo "images=$images attestations=$attestations"
+          test "$images" -eq 2
+          test "$attestations" -eq 2
+  # Publishing builds from scratch without the Actions cache, so no cache entry
+  # can reach the pushed image.
+  publish:
+    if: github.event_name == 'push'
+    needs: [licenses, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
+      # Keyless cosign signing (DEP-045).
+      id-token: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+        with:
+          platforms: arm64
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        if: github.event_name == 'push'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+      - name: Push multi-arch image with SBOM and provenance
         id: image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
-          push: ${{ github.event_name == 'push' }}
-          tags: ghcr.io/gpdl49/bonnyread:sha-${{ github.sha }}
-      - if: github.event_name == 'push'
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4
+      - name: Sign the image (keyless)
         env:
           BONNYREAD_IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
-        run: printf 'Published ghcr.io/gpdl49/bonnyread@%s\n' "$BONNYREAD_IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -eu
+          cosign sign --yes "$IMAGE@$BONNYREAD_IMAGE_DIGEST"
+          cosign verify "$IMAGE@$BONNYREAD_IMAGE_DIGEST" \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/image.yaml@${GITHUB_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+          printf 'Published and signed %s@%s\n' "$IMAGE" "$BONNYREAD_IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"

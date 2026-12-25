@@ -42,6 +42,8 @@ func run(ctx context.Context, args []string) error {
 			return runDatabaseCommand(ctx, args[1:], adoptionRoots, os.Stderr)
 		case "migrate":
 			return runMigration(ctx, args[1:])
+		case "healthcheck":
+			return runHealthcheck(ctx, args[1:])
 		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
@@ -59,7 +61,7 @@ func run(ctx context.Context, args []string) error {
 	}()
 
 	publicOrigin := environment("BONNYREAD_PUBLIC_ORIGIN", "http://127.0.0.1:7979")
-	listen := environment("BONNYREAD_LISTEN", "127.0.0.1:7979")
+	listen := listenAddress()
 	base, err := basePath(os.Getenv("BASE_URL"))
 	if err != nil {
 		return err
@@ -216,8 +218,17 @@ func databaseConfig() (store.DatabaseConfig, error) {
 	return store.ParseDatabaseConfig(dsn)
 }
 
+// stateDirectory is BONNYREAD_STATE_DIR, else <BONNYREAD_DATA_DIR>/state
+// (DEP-061), else ./state.
 func stateDirectory() string {
+	if data := os.Getenv("BONNYREAD_DATA_DIR"); data != "" {
+		return environment("BONNYREAD_STATE_DIR", filepath.Join(data, "state"))
+	}
 	return environment("BONNYREAD_STATE_DIR", "./state")
+}
+
+func listenAddress() string {
+	return environment("BONNYREAD_LISTEN", "127.0.0.1:7979")
 }
 
 // optionalDuration reads a Go duration such as "192h"; unset means zero.

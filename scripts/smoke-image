@@ -1,0 +1,129 @@
+#!/bin/sh
+# Smoke test for one platform of the container image (DEP-041..DEP-043).
+#
+# Usage: scripts/smoke-image IMAGE PLATFORM [LICENCE_OUT_DIR]
+#
+# Checks the image metadata (non-root user, ports, health check, no shell),
+# runs the bundled tools, starts the core with a read-only root filesystem and
+# waits until Docker reports the HEALTHCHECK (bonnyread healthcheck) healthy.
+# With LICENCE_OUT_DIR it copies the shipped licence report there.
+set -eu
+
+image=${1:?usage: smoke-image IMAGE PLATFORM [LICENCE_OUT_DIR]}
+platform=${2:?usage: smoke-image IMAGE PLATFORM [LICENCE_OUT_DIR]}
+licences=${3:-}
+name=bonnyread-smoke-$$
+work=$(mktemp -d)
+cleanup() {
+	docker rm -f "$name" "$name-copy" "$name-fs" >/dev/null 2>&1 || :
+	rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+fail() {
+	echo "smoke-image ($platform): $*" >&2
+	exit 1
+}
+
+config() {
+	docker image inspect --format "$1" "$image"
+}
+
+[ "$(config '{{.Os}}/{{.Architecture}}{{with .Variant}}/{{.}}{{end}}')" = "$platform" ] || fail "image platform is $(config '{{.Os}}/{{.Architecture}}')"
+[ "$(config '{{.Config.User}}')" = "65532:65532" ] || fail "image user is $(config '{{.Config.User}}')"
+# shellcheck disable=SC2016 # Go template, not shell
+ports=$(config '{{range $port, $_ := .Config.ExposedPorts}}{{$port}} {{end}}')
+case "$ports" in *7979/tcp*9979/tcp*) ;; *) fail "exposed ports are $ports" ;; esac
+[ "$(config '{{json .Config.Healthcheck.Test}}')" = '["CMD","/bonnyread","healthcheck"]' ] || fail "health check is $(config '{{json .Config.Healthcheck}}')"
+config '{{range .Config.Env}}{{println .}}{{end}}' | grep -qx 'BONNYREAD_DATA_DIR=/data' || fail "BONNYREAD_DATA_DIR is not /data"
+
+if docker run --rm --platform "$platform" --entrypoint /bin/sh "$image" -c true >/dev/null 2>&1; then
+	fail "the image contains a shell"
+fi
+# /data belongs to 65532 and /tmp is sticky and world-writable (DEP-043).
+docker create --name "$name-fs" --platform "$platform" "$image" >/dev/null
+docker export "$name-fs" | tar --numeric-owner -tvf - >"$work/rootfs.txt"
+docker rm -f "$name-fs" >/dev/null
+awk '$6 == "data/" && $1 == "drwxr-x---" && $2 == "65532/65532" { found = 1 } END { exit !found }' "$work/rootfs.txt" ||
+	fail "/data is $(awk '$6 == "data/"' "$work/rootfs.txt")"
+awk '$6 == "tmp/" && $1 == "drwxrwxrwt" { found = 1 } END { exit !found }' "$work/rootfs.txt" ||
+	fail "/tmp is $(awk '$6 == "tmp/"' "$work/rootfs.txt")"
+
+docker run --rm --platform "$platform" --read-only --entrypoint /usr/bin/ffprobe "$image" -hide_banner -version | head -n 1
+docker run --rm --platform "$platform" --read-only --entrypoint /usr/bin/fpcalc "$image" -version
+
+# The tools decode real input: 10 s of 16-bit mono noise as a WAV file.
+# shellcheck disable=SC2059 # the format is the escaped bytes
+le32() {
+	printf "$(printf '\\%03o\\%03o\\%03o\\%03o' $(($1 & 255)) $(($1 >> 8 & 255)) $(($1 >> 16 & 255)) $(($1 >> 24 & 255)))"
+}
+# shellcheck disable=SC2059
+le16() {
+	printf "$(printf '\\%03o\\%03o' $(($1 & 255)) $(($1 >> 8 & 255)))"
+}
+mkdir -p "$work/sample"
+samples=$((11025 * 10))
+{
+	printf 'RIFF'
+	le32 $((36 + samples * 2))
+	printf 'WAVEfmt '
+	le32 16
+	le16 1
+	le16 1
+	le32 11025
+	le32 22050
+	le16 2
+	le16 16
+	printf 'data'
+	le32 $((samples * 2))
+	head -c $((samples * 2)) /dev/urandom
+} >"$work/sample/noise.wav"
+chmod 0755 "$work/sample"
+chmod 0644 "$work/sample/noise.wav"
+stream=$(docker run --rm --platform "$platform" --read-only -v "$work/sample:/sample:ro" --entrypoint /usr/bin/ffprobe "$image" \
+	-v error -show_entries stream=codec_name,sample_rate -of csv=p=0 /sample/noise.wav)
+[ "$stream" = "pcm_s16le,11025" ] || fail "ffprobe reported $stream for the WAV sample"
+docker run --rm --platform "$platform" --read-only -v "$work/sample:/sample:ro" --entrypoint /usr/bin/fpcalc "$image" \
+	-json /sample/noise.wav | grep -q '"fingerprint"' || fail "fpcalc produced no fingerprint for the WAV sample"
+
+# The core needs only placeholder upstreams and secrets to become live.
+mkdir -p "$work/secrets"
+printf 'smoke-indexer-key\n' >"$work/secrets/indexer"
+printf 'smoke-nzbfast-key\n' >"$work/secrets/nzbfast"
+printf 'smoke-owner-passphrase-%s\n' "$$" >"$work/secrets/owner"
+mkdir -p "$work/media/downloads" "$work/media/library"
+chmod 0777 "$work/media/downloads" "$work/media/library"
+chmod 0755 "$work/secrets"
+chmod 0644 "$work/secrets"/*
+docker volume create "$name" >/dev/null
+docker run -d --name "$name" --platform "$platform" --read-only --tmpfs /tmp \
+	--health-interval 2s --health-start-period 120s \
+	-v "$name:/data" -v "$work/secrets:/run/secrets:ro" \
+	-e BONNYREAD_INDEXER_URL=http://127.0.0.1:9 -e BONNYREAD_INDEXER_KEY_FILE=/run/secrets/indexer \
+	-e BONNYREAD_NZBFAST_URL=http://127.0.0.1:9 -e BONNYREAD_NZBFAST_KEY_FILE=/run/secrets/nzbfast \
+	-v "$work/media:/media" -e BONNYREAD_DOWNLOAD_DIR=/media/downloads -e BONNYREAD_LIBRARY_DIR=/media/library \
+	-e BOOTSTRAP_OWNER_USERNAME=owner -e BOOTSTRAP_OWNER_PASSWORD_FILE=/run/secrets/owner \
+	"$image" >/dev/null
+status=starting
+for _ in $(seq 1 90); do
+	status=$(docker inspect --format '{{.State.Health.Status}}' "$name")
+	[ "$status" = healthy ] && break
+	[ "$(docker inspect --format '{{.State.Running}}' "$name")" = true ] || break
+	sleep 2
+done
+if [ "$status" != healthy ]; then
+	docker logs "$name" >&2 || :
+	docker inspect --format '{{json .State.Health}}' "$name" >&2 || :
+	docker volume rm -f "$name" >/dev/null 2>&1 || :
+	fail "container did not become healthy (status $status)"
+fi
+docker rm -f "$name" >/dev/null
+docker volume rm -f "$name" >/dev/null
+
+if [ -n "$licences" ]; then
+	mkdir -p "$licences"
+	docker create --name "$name-copy" --platform "$platform" "$image" >/dev/null
+	docker cp "$name-copy:/usr/share/licenses/bonnyread/." "$licences"
+	[ -s "$licences/REPORT.md" ] || fail "licence report missing from the image"
+fi
+echo "smoke-image ($platform): ok"
