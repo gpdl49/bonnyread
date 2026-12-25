@@ -29826,6 +29826,8 @@ type IndexerMutation struct {
 	addrss_interval_minutes   *int
 	version                   *int
 	addversion                *int
+	definition_id             *string
+	settings                  *map[string]string
 	clearedFields             map[string]struct{}
 	state                     *int
 	clearedstate              bool
@@ -30641,6 +30643,91 @@ func (m *IndexerMutation) ResetVersion() {
 	m.addversion = nil
 }
 
+// SetDefinitionID sets the "definition_id" field.
+func (m *IndexerMutation) SetDefinitionID(s string) {
+	m.definition_id = &s
+}
+
+// DefinitionID returns the value of the "definition_id" field in the mutation.
+func (m *IndexerMutation) DefinitionID() (r string, exists bool) {
+	v := m.definition_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefinitionID returns the old "definition_id" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldDefinitionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefinitionID: %w", err)
+	}
+	return oldValue.DefinitionID, nil
+}
+
+// ResetDefinitionID resets all changes to the "definition_id" field.
+func (m *IndexerMutation) ResetDefinitionID() {
+	m.definition_id = nil
+}
+
+// SetSettings sets the "settings" field.
+func (m *IndexerMutation) SetSettings(value map[string]string) {
+	m.settings = &value
+}
+
+// Settings returns the value of the "settings" field in the mutation.
+func (m *IndexerMutation) Settings() (r map[string]string, exists bool) {
+	v := m.settings
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSettings returns the old "settings" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldSettings(ctx context.Context) (v map[string]string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSettings is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSettings requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSettings: %w", err)
+	}
+	return oldValue.Settings, nil
+}
+
+// ClearSettings clears the value of the "settings" field.
+func (m *IndexerMutation) ClearSettings() {
+	m.settings = nil
+	m.clearedFields[indexer.FieldSettings] = struct{}{}
+}
+
+// SettingsCleared returns if the "settings" field was cleared in this mutation.
+func (m *IndexerMutation) SettingsCleared() bool {
+	_, ok := m.clearedFields[indexer.FieldSettings]
+	return ok
+}
+
+// ResetSettings resets all changes to the "settings" field.
+func (m *IndexerMutation) ResetSettings() {
+	m.settings = nil
+	delete(m.clearedFields, indexer.FieldSettings)
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by id.
 func (m *IndexerMutation) SetStateID(id int) {
 	m.state = &id
@@ -30915,7 +31002,7 @@ func (m *IndexerMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IndexerMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 18)
 	if m.name != nil {
 		fields = append(fields, indexer.FieldName)
 	}
@@ -30964,6 +31051,12 @@ func (m *IndexerMutation) Fields() []string {
 	if m.version != nil {
 		fields = append(fields, indexer.FieldVersion)
 	}
+	if m.definition_id != nil {
+		fields = append(fields, indexer.FieldDefinitionID)
+	}
+	if m.settings != nil {
+		fields = append(fields, indexer.FieldSettings)
+	}
 	return fields
 }
 
@@ -31004,6 +31097,10 @@ func (m *IndexerMutation) Field(name string) (ent.Value, bool) {
 		return m.RssIntervalMinutes()
 	case indexer.FieldVersion:
 		return m.Version()
+	case indexer.FieldDefinitionID:
+		return m.DefinitionID()
+	case indexer.FieldSettings:
+		return m.Settings()
 	}
 	return nil, false
 }
@@ -31045,6 +31142,10 @@ func (m *IndexerMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldRssIntervalMinutes(ctx)
 	case indexer.FieldVersion:
 		return m.OldVersion(ctx)
+	case indexer.FieldDefinitionID:
+		return m.OldDefinitionID(ctx)
+	case indexer.FieldSettings:
+		return m.OldSettings(ctx)
 	}
 	return nil, fmt.Errorf("unknown Indexer field %s", name)
 }
@@ -31166,6 +31267,20 @@ func (m *IndexerMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVersion(v)
 		return nil
+	case indexer.FieldDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefinitionID(v)
+		return nil
+	case indexer.FieldSettings:
+		v, ok := value.(map[string]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSettings(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Indexer field %s", name)
 }
@@ -31241,6 +31356,9 @@ func (m *IndexerMutation) ClearedFields() []string {
 	if m.FieldCleared(indexer.FieldSolverID) {
 		fields = append(fields, indexer.FieldSolverID)
 	}
+	if m.FieldCleared(indexer.FieldSettings) {
+		fields = append(fields, indexer.FieldSettings)
+	}
 	return fields
 }
 
@@ -31260,6 +31378,9 @@ func (m *IndexerMutation) ClearField(name string) error {
 		return nil
 	case indexer.FieldSolverID:
 		m.ClearSolverID()
+		return nil
+	case indexer.FieldSettings:
+		m.ClearSettings()
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer nullable field %s", name)
@@ -31316,6 +31437,12 @@ func (m *IndexerMutation) ResetField(name string) error {
 		return nil
 	case indexer.FieldVersion:
 		m.ResetVersion()
+		return nil
+	case indexer.FieldDefinitionID:
+		m.ResetDefinitionID()
+		return nil
+	case indexer.FieldSettings:
+		m.ResetSettings()
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer field %s", name)

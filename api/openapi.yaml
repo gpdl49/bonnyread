@@ -7402,11 +7402,17 @@ components:
           type: integer
           minimum: 10
           maximum: 1440
+        definitionId:
+          type: string
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_.-]*$
+          description: Cardigann definition id (file name without .yml) for the cardigann driver.
     IndexerDriver:
       type: string
       enum:
         - newznab
         - torznab
+        - cardigann
     IndexerSearchParameters:
       type: object
       description: Per-mode parameter overrides. An empty object uses the advertised capabilities.
@@ -7479,6 +7485,14 @@ components:
               writeOnly: true
               minLength: 1
               maxLength: 512
+            settings:
+              type: object
+              writeOnly: true
+              maxProperties: 64
+              additionalProperties:
+                type: string
+                maxLength: 4096
+              description: Cardigann definition settings. Values are never returned; see settingsSet.
     IndexerUpdate:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'
@@ -7492,6 +7506,14 @@ components:
               minLength: 1
               maxLength: 512
               description: Omit to keep the stored key or send null to clear it.
+            settings:
+              type: object
+              writeOnly: true
+              maxProperties: 64
+              additionalProperties:
+                type: string
+                maxLength: 4096
+              description: Cardigann definition settings. Replaces the stored settings when sent. Values are never returned; see settingsSet.
     Indexer:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'
@@ -7531,6 +7553,11 @@ components:
             capsFetchedAt:
               type: string
               format: date-time
+            settingsSet:
+              type: array
+              items:
+                type: string
+              description: Names of the stored Cardigann settings, without their values.
     IndexerCategory:
       type: object
       required:

@@ -21,8 +21,9 @@ import (
 )
 
 const (
-	Newznab = "newznab"
-	Torznab = "torznab"
+	Newznab   = "newznab"
+	Torznab   = "torznab"
+	Cardigann = "cardigann"
 
 	TorrentClientUnavailable = "torrent_client_unavailable"
 )
@@ -191,6 +192,9 @@ func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, func(
 	}
 	return data, httpx.Redactor(c.key, clearance), nil
 }
+
+// IsChallenge reports a Cloudflare or DDoS-Guard challenge page (ACQ-123).
+func IsChallenge(resp *http.Response) bool { return isChallenge(resp) }
 
 func isChallenge(resp *http.Response) bool {
 	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusServiceUnavailable {
@@ -437,7 +441,7 @@ func (c *IndexerClient) FetchNZB(ctx context.Context, raw string) ([]byte, error
 }
 
 func IndexerProtocol(driver string) model.ReleaseProtocol {
-	if driver == Torznab {
+	if driver == Torznab || driver == Cardigann {
 		return model.ProtocolTorrent
 	}
 	return model.ProtocolUsenet

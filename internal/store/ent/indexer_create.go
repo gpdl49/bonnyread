@@ -193,6 +193,26 @@ func (_c *IndexerCreate) SetNillableVersion(v *int) *IndexerCreate {
 	return _c
 }
 
+// SetDefinitionID sets the "definition_id" field.
+func (_c *IndexerCreate) SetDefinitionID(v string) *IndexerCreate {
+	_c.mutation.SetDefinitionID(v)
+	return _c
+}
+
+// SetNillableDefinitionID sets the "definition_id" field if the given value is not nil.
+func (_c *IndexerCreate) SetNillableDefinitionID(v *string) *IndexerCreate {
+	if v != nil {
+		_c.SetDefinitionID(*v)
+	}
+	return _c
+}
+
+// SetSettings sets the "settings" field.
+func (_c *IndexerCreate) SetSettings(v map[string]string) *IndexerCreate {
+	_c.mutation.SetSettings(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *IndexerCreate) SetID(v string) *IndexerCreate {
 	_c.mutation.SetID(v)
@@ -345,6 +365,10 @@ func (_c *IndexerCreate) defaults() {
 		v := indexer.DefaultVersion
 		_c.mutation.SetVersion(v)
 	}
+	if _, ok := _c.mutation.DefinitionID(); !ok {
+		v := indexer.DefaultDefinitionID
+		_c.mutation.SetDefinitionID(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -420,6 +444,9 @@ func (_c *IndexerCreate) check() error {
 		if err := indexer.VersionValidator(v); err != nil {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "Indexer.version": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.DefinitionID(); !ok {
+		return &ValidationError{Name: "definition_id", err: errors.New(`ent: missing required field "Indexer.definition_id"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := indexer.IDValidator(v); err != nil {
@@ -524,6 +551,14 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(indexer.FieldVersion, field.TypeInt, value)
 		_node.Version = value
+	}
+	if value, ok := _c.mutation.DefinitionID(); ok {
+		_spec.SetField(indexer.FieldDefinitionID, field.TypeString, value)
+		_node.DefinitionID = value
+	}
+	if value, ok := _c.mutation.Settings(); ok {
+		_spec.SetField(indexer.FieldSettings, field.TypeJSON, value)
+		_node.Settings = value
 	}
 	if nodes := _c.mutation.StateIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

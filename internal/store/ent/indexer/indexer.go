@@ -46,6 +46,10 @@ const (
 	FieldRssIntervalMinutes = "rss_interval_minutes"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldDefinitionID holds the string denoting the definition_id field in the database.
+	FieldDefinitionID = "definition_id"
+	// FieldSettings holds the string denoting the settings field in the database.
+	FieldSettings = "settings"
 	// EdgeState holds the string denoting the state edge name in mutations.
 	EdgeState = "state"
 	// EdgeSchedule holds the string denoting the schedule edge name in mutations.
@@ -114,6 +118,8 @@ var Columns = []string{
 	FieldLimits,
 	FieldRssIntervalMinutes,
 	FieldVersion,
+	FieldDefinitionID,
+	FieldSettings,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -151,6 +157,8 @@ var (
 	DefaultVersion int
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	VersionValidator func(int) error
+	// DefaultDefinitionID holds the default value on creation for the "definition_id" field.
+	DefaultDefinitionID string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -160,8 +168,9 @@ type Driver string
 
 // Driver values.
 const (
-	DriverNewznab Driver = "newznab"
-	DriverTorznab Driver = "torznab"
+	DriverNewznab   Driver = "newznab"
+	DriverTorznab   Driver = "torznab"
+	DriverCardigann Driver = "cardigann"
 )
 
 func (_driver Driver) String() string {
@@ -171,7 +180,7 @@ func (_driver Driver) String() string {
 // DriverValidator is a validator for the "driver" field enum values. It is called by the builders before save.
 func DriverValidator(_driver Driver) error {
 	switch _driver {
-	case DriverNewznab, DriverTorznab:
+	case DriverNewznab, DriverTorznab, DriverCardigann:
 		return nil
 	default:
 		return fmt.Errorf("indexer: invalid enum value for driver field: %q", _driver)
@@ -244,6 +253,11 @@ func ByRssIntervalMinutes(opts ...sql.OrderTermOption) OrderOption {
 // ByVersion orders the results by the version field.
 func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// ByDefinitionID orders the results by the definition_id field.
+func ByDefinitionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDefinitionID, opts...).ToFunc()
 }
 
 // ByStateField orders the results by state field.

@@ -956,6 +956,10 @@ func init() {
 	indexer.DefaultVersion = indexerDescVersion.Default.(int)
 	// indexer.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	indexer.VersionValidator = indexerDescVersion.Validators[0].(func(int) error)
+	// indexerDescDefinitionID is the schema descriptor for definition_id field.
+	indexerDescDefinitionID := indexerFields[17].Descriptor()
+	// indexer.DefaultDefinitionID holds the default value on creation for the definition_id field.
+	indexer.DefaultDefinitionID = indexerDescDefinitionID.Default.(string)
 	// indexerDescID is the schema descriptor for id field.
 	indexerDescID := indexerFields[0].Descriptor()
 	// indexer.IDValidator is a validator for the "id" field. It is called by the builders before save.

@@ -42,6 +42,9 @@ type goldenCase struct {
 	WantReleases []acquisition.Release
 	// encoding is the definition's site encoding, set by checkCase.
 	encoding string
+	// categories maps site category ids to Newznab ids at runtime. When nil,
+	// as in the golden lanes, the category field must already be numeric.
+	categories map[string][]int
 }
 
 type fixtureResult struct {
@@ -292,7 +295,7 @@ rowsLoop:
 			// HTML rows without a title or download value are not Releases.
 			continue
 		}
-		release, ok := toRelease(base, extracted, typed)
+		release, ok := toRelease(base, extracted, typed, c.categories)
 		if !ok {
 			return nil, "invalid-release"
 		}
@@ -1033,7 +1036,7 @@ func isHTTP(u *url.URL) bool {
 	return (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil
 }
 
-func toRelease(base *url.URL, fields map[string]string, typed typedFields) (acquisition.Release, bool) {
+func toRelease(base *url.URL, fields map[string]string, typed typedFields, categories map[string][]int) (acquisition.Release, bool) {
 	download, err := base.Parse(fields["download"])
 	title := strings.TrimSpace(fields["title"])
 	if title == "" || strings.TrimSpace(fields["download"]) == "" || err != nil || !isHTTP(download) {
@@ -1054,7 +1057,11 @@ func toRelease(base *url.URL, fields map[string]string, typed typedFields) (acqu
 	if typed.size != nil {
 		r.Size = *typed.size
 	}
-	if value, ok := fields["category"]; ok {
+	if value, ok := fields["category"]; ok && categories != nil {
+		// An unmapped site category leaves the release uncategorised, as
+		// Cardigann does.
+		r.Categories = slices.Clone(categories[strings.TrimSpace(value)])
+	} else if ok {
 		category, err := strconv.Atoi(value)
 		if err != nil || category <= 0 {
 			return acquisition.Release{}, false

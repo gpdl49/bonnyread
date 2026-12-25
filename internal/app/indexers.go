@@ -14,6 +14,8 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -21,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 var _ httpapi.IndexerBackend = (*App)(nil)
@@ -87,6 +90,8 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 		Limits: indexerLimits(input.Limits, acquisition.Limits{QueryWindow: "day", GrabWindow: "day", MinIntervalSeconds: 1}),
 	}
 	row.APIKey, _ = input.ApiKey.Get()
+	row.DefinitionID = valueOr(input.DefinitionId, "")
+	row.Settings = valueOr(input.Settings, map[string]string{})
 	if err := validateIndexer(row); err != nil {
 		return indexerResponse(nil, err)
 	}
@@ -95,7 +100,10 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 			SetAPIKey(row.APIKey).SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).
 			SetEnableAutoSearch(row.EnableAutoSearch).SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).
 			SetTags(row.Tags).SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).
-			SetLimits(row.Limits).Exec(ctx); err != nil {
+			SetLimits(row.Limits).SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).Exec(ctx); err != nil {
+			return err
+		}
+		if err := checkIndexerDefinition(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
 		if err := tx.Catalog.IndexerState.Create().SetIndexerID(row.ID).Exec(ctx); err != nil {
@@ -138,14 +146,21 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 		if input.ApiKey.IsSpecified() {
 			row.APIKey, _ = input.ApiKey.Get()
 		}
+		row.DefinitionID = valueOr(input.DefinitionId, row.DefinitionID)
+		if input.Settings != nil {
+			row.Settings = *input.Settings
+		}
 		if err := validateIndexer(row); err != nil {
+			return err
+		}
+		if err := checkIndexerDefinition(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
 		if err := row.Update().SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).SetAPIKey(row.APIKey).
 			SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).SetEnableAutoSearch(row.EnableAutoSearch).
 			SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).SetTags(row.Tags).
 			SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).SetLimits(row.Limits).
-			AddVersion(1).Exec(ctx); err != nil {
+			SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
 		if err := row.Edges.State.Update().ClearCaps().ClearCapsFetchedAt().
@@ -216,7 +231,7 @@ func indexerResponse(row *ent.Indexer, err error) (gen.Indexer, string, error) {
 
 func indexerResource(row *ent.Indexer) gen.Indexer {
 	protocol := gen.IndexerProtocol("usenet")
-	if row.Driver == indexer.DriverTorznab {
+	if acquisition.IndexerProtocol(string(row.Driver)) == model.ProtocolTorrent {
 		protocol = "torrent"
 	}
 	result := gen.Indexer{
@@ -227,6 +242,15 @@ func indexerResource(row *ent.Indexer) gen.Indexer {
 		Limits: gen.IndexerLimits{QueryLimit: row.Limits.QueryLimit, QueryWindow: gen.IndexerLimitsQueryWindow(row.Limits.QueryWindow),
 			GrabLimit: row.Limits.GrabLimit, GrabWindow: gen.IndexerLimitsGrabWindow(row.Limits.GrabWindow),
 			MinIntervalSeconds: row.Limits.MinIntervalSeconds},
+	}
+	if row.Driver == indexer.DriverCardigann {
+		definitionID := row.DefinitionID
+		settings := make([]string, 0, len(row.Settings))
+		for name := range row.Settings {
+			settings = append(settings, name)
+		}
+		slices.Sort(settings)
+		result.DefinitionId, result.SettingsSet = &definitionID, &settings
 	}
 	if len(row.SearchParameters) > 0 {
 		params := gen.IndexerSearchParameters{}
@@ -294,10 +318,26 @@ func validateIndexer(row *ent.Indexer) error {
 		return problem(400, "validation_failed", "Enter an indexer name.")
 	}
 	if !gen.IndexerDriver(row.Driver).Valid() {
-		return problem(400, "validation_failed", "Choose Newznab or Torznab.")
+		return problem(400, "validation_failed", "Choose Newznab, Torznab or Cardigann.")
+	}
+	if row.Driver == indexer.DriverCardigann {
+		if row.DefinitionID == "" {
+			return problem(400, "validation_failed", "Choose a Cardigann definition.")
+		}
+		row.APIKey = ""
+	} else if row.DefinitionID != "" || len(row.Settings) > 0 {
+		return problem(400, "validation_failed", "Definition settings apply only to Cardigann indexers.")
 	}
 	if _, err := acquisition.NewIndexer(row.BaseURL, row.APIKey); err != nil {
 		return problem(400, "validation_failed", "Enter an HTTP or HTTPS base URL without credentials, query or fragment.")
+	}
+	for name, value := range row.Settings {
+		if len(name) > 128 || len(value) > 4096 || strings.ContainsAny(name, "\r\n") {
+			return problem(400, "validation_failed", "Enter shorter definition settings.")
+		}
+		if value != "" && len(value) >= 8 && (strings.Contains(row.Name, value) || strings.Contains(row.BaseURL, value)) {
+			return problem(400, "validation_failed", "Enter credentials only in the definition settings.")
+		}
 	}
 	if row.APIKey != "" {
 		// Prevent accidentally copying the credential into public settings.
@@ -360,4 +400,33 @@ func valueOr[T any](value *T, fallback T) T {
 		return fallback
 	}
 	return *value
+}
+
+// checkIndexerDefinition requires a valid stored body for a Cardigann
+// indexer's definition id when it is saved.
+func checkIndexerDefinition(ctx context.Context, catalog *ent.Client, row *ent.Indexer) error {
+	if row.Driver != indexer.DriverCardigann {
+		return nil
+	}
+	resolved, err := definitions.Resolve(ctx, catalog, row.DefinitionID)
+	if errors.Is(err, definitions.ErrDefinitionNotFound) {
+		return problem(400, "validation_failed", "No valid Cardigann definition has that id. Refresh the definition feed first.")
+	}
+	if err != nil {
+		return err
+	}
+	def, err := engine.Parse(row.DefinitionID+".yml", resolved.Body)
+	if err != nil {
+		return problem(400, "validation_failed", "That Cardigann definition cannot run.")
+	}
+	known := map[string]bool{}
+	for _, s := range def.Settings {
+		known[s.Name] = true
+	}
+	for name := range row.Settings {
+		if !known[name] {
+			return problem(400, "validation_failed", "The definition has no setting named "+strconv.Quote(name)+".")
+		}
+	}
+	return nil
 }
