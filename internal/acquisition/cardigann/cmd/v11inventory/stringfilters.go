@@ -11,9 +11,9 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"go.yaml.in/yaml/v4"
 	"golang.org/x/net/html"
 	"golang.org/x/text/unicode/norm"
-	"gopkg.in/yaml.v3"
 )
 
 // The append and replace field filters follow CardigannBase.ApplyFilters in

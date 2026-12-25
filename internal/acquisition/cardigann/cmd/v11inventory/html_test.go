@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v4"
 	"golang.org/x/net/html"
-	"gopkg.in/yaml.v3"
 )
 
 // Generated independently with git hash-object and git mktree on testdata/html/definitions.

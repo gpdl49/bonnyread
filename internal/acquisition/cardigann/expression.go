@@ -133,7 +133,8 @@ func (p *expressionParser) parse(depth int) (expression, error) {
 			return expression{}, ErrRegex
 		}
 		return expression{token: token, args: []expression{input}, replacement: compiled}, nil
-	case ".", ".Keywords", ".True", ".False", ".Today.Year", ".Categories", ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath":
+	case ".", ".Keywords", ".True", ".False", ".Today.Year", ".Categories", ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath",
+		".DownloadUri.PathAndQuery":
 		return expression{token: token}, nil
 	}
 	if name := scalarName.FindStringSubmatch(token); name != nil {
@@ -209,7 +210,7 @@ func (e expression) evaluate(v *evaluation, current string) string {
 			v.err = ErrLimit
 		}
 		return value
-	case ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath", ".DownloadUri.Query":
+	case ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath", ".DownloadUri.PathAndQuery", ".DownloadUri.Query":
 		return v.downloadValue(e.token, e.value)
 	case ".":
 		return current
@@ -265,6 +266,13 @@ func (v *evaluation) downloadValue(token, key string) string {
 		return v.download.String()
 	case ".DownloadUri.AbsolutePath":
 		return v.download.EscapedPath()
+	case ".DownloadUri.PathAndQuery":
+		// .NET Uri.PathAndQuery: the absolute path, then "?" and the query
+		// when one is present.
+		if v.download.RawQuery == "" {
+			return v.download.EscapedPath()
+		}
+		return v.download.EscapedPath() + "?" + v.download.RawQuery
 	default:
 		if v.downloadQuery == nil {
 			query, err := url.ParseQuery(v.download.RawQuery)

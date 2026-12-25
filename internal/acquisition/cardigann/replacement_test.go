@@ -61,7 +61,7 @@ func TestReplacementErrors(t *testing.T) {
 }
 
 func TestDownloadURI(t *testing.T) {
-	tmpl, err := Compile(`uri={{.DownloadUri.AbsoluteUri}} path={{.DownloadUri.AbsolutePath}} id={{.DownloadUri.Query.id}} absent={{.DownloadUri.Query.none}}`)
+	tmpl, err := Compile(`uri={{.DownloadUri.AbsoluteUri}} path={{.DownloadUri.AbsolutePath}} pq={{.DownloadUri.PathAndQuery}} id={{.DownloadUri.Query.id}} absent={{.DownloadUri.Query.none}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,9 +69,9 @@ func TestDownloadURI(t *testing.T) {
 		uri, want string
 		err       error
 	}{
-		{"https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second", "uri=https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second path=/archive/a%2Fb id=blue sky absent=", nil},
-		{"https://fixture.invalid", "uri=https://fixture.invalid/ path=/ id= absent=", nil},
-		{"", "uri= path= id= absent=", nil},
+		{"https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second", "uri=https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second path=/archive/a%2Fb pq=/archive/a%2Fb?id=blue+sky&id=second id=blue sky absent=", nil},
+		{"https://fixture.invalid", "uri=https://fixture.invalid/ path=/ pq=/ id= absent=", nil},
+		{"", "uri= path= pq= id= absent=", nil},
 		{"//fixture.invalid", "", ErrDownloadURI},
 		{"https://fixture.invalid/?id=%z", "", ErrDownloadURI},
 		{strings.Repeat("x", MaxOutputBytes+1), "", ErrLimit},
