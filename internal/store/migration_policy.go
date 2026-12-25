@@ -11,28 +11,64 @@ import (
 
 const prereleaseException = "-- bonnyread: D25 "
 
+// A D25 header names every table the migration may contract, then why:
+//
+//	-- bonnyread: D25 tables=downloads,movies: movie_id becomes item_id
+//
+// Before the first release such a file may, on the named tables only, drop
+// them, drop or rename columns, rebuild them (SQLite's new_<table> copy),
+// copy or backfill rows, and change their indexes. Every other statement
+// must still pass the expand-only allowlist. From the first release on, a
+// D25 header is an error (decisions.md D25).
+var prereleaseHeader = regexp.MustCompile(`^-- bonnyread: D25 tables=([a-z_][a-z_0-9]*(?:,[a-z_][a-z_0-9]*)*): (\S.*)$`)
+
 // LintCatalogMigration checks a new SQLite or PostgreSQL Atlas file.
 func LintCatalogMigration(name string, data []byte, prerelease bool) error {
-	if hasPrereleaseException(data) {
-		if prerelease {
-			return nil
-		}
+	header, _, _ := strings.Cut(strings.TrimSpace(string(data)), "\n")
+	if !strings.HasPrefix(header, prereleaseException) {
+		return checkMigration(migrate.NewLocalFile(name, data), nil)
+	}
+	if !prerelease {
 		return fmt.Errorf("%s: D25 exceptions ended with the first release", name)
 	}
-	return checkExpandOnly(migrate.NewLocalFile(name, data))
+	match := prereleaseHeader.FindStringSubmatch(strings.TrimSpace(header))
+	if match == nil {
+		return fmt.Errorf("%s: a D25 header must read \"-- bonnyread: D25 tables=<table>[,<table>...]: <reason>\"", name)
+	}
+	tables := map[string]bool{}
+	for _, table := range strings.Split(match[1], ",") {
+		tables[table] = true
+	}
+	return checkMigration(migrate.NewLocalFile(name, data), tables)
 }
 
+// PrereleaseException returns the tables and reason of a well-formed D25
+// header.
+func PrereleaseException(data []byte) (tables, reason string, ok bool) {
+	header, _, _ := strings.Cut(strings.TrimSpace(string(data)), "\n")
+	match := prereleaseHeader.FindStringSubmatch(strings.TrimSpace(header))
+	if match == nil {
+		return "", "", false
+	}
+	return match[1], match[2], true
+}
+
+// hasPrereleaseException reports any D25 header, well-formed or not: such a
+// file is never N-1 compatible.
 func hasPrereleaseException(data []byte) bool {
 	header, _, _ := strings.Cut(strings.TrimSpace(string(data)), "\n")
-	return strings.HasPrefix(header, prereleaseException) &&
-		strings.TrimSpace(strings.TrimPrefix(header, prereleaseException)) != ""
+	return strings.HasPrefix(header, prereleaseException)
 }
 
 // Atlas splits statements. Keep identifiers and literals intact so quoted
 // words and comments cannot be mistaken for SQL keywords or column clauses.
 var migrationToken = regexp.MustCompile(`(?s)--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|"(?:\"\"|[^"])*"|` + "`[^`]*`" + `|\[[^\]]*\]|[a-zA-Z_][a-zA-Z_0-9$]*|\d+(?:\.\d+)?|[^\s]`)
 
-func checkExpandOnly(file migrate.File) error {
+func checkExpandOnly(file migrate.File) error { return checkMigration(file, nil) }
+
+// checkMigration applies the expand-only allowlist, and the D25 contract
+// statements on the declared tables when contract is not nil.
+func checkMigration(file migrate.File, contract map[string]bool) error {
 	statements, err := file.StmtDecls()
 	if err != nil {
 		return fmt.Errorf("%s: %w", file.Name(), err)
@@ -51,8 +87,17 @@ func checkExpandOnly(file migrate.File) error {
 		if len(tokens) > 0 && tokens[len(tokens)-1] == ";" {
 			tokens = tokens[:len(tokens)-1]
 		}
-		if slices.Contains(tokens, ";") || !expandStatement(tokens, newTables) {
+		if slices.Contains(tokens, ";") {
 			return fmt.Errorf("%s: statement %d is outside the expand-only SQL allowlist", file.Name(), i+1)
+		}
+		if expandStatement(tokens, newTables) {
+			continue
+		}
+		if contract == nil {
+			return fmt.Errorf("%s: statement %d is outside the expand-only SQL allowlist", file.Name(), i+1)
+		}
+		if table, ok := contractStatement(tokens); !ok || (table != "" && !contract[table] && !contract[strings.TrimPrefix(table, "new_")]) {
+			return fmt.Errorf("%s: statement %d contracts a table its D25 header does not name", file.Name(), i+1)
 		}
 	}
 	return nil
@@ -106,6 +151,42 @@ func expandStatement(tokens []string, newTables map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// contractStatement recognises the statements a D25 file may run on a
+// declared table and returns that table. Table-less statements (SQLite
+// foreign key pragmas, DROP INDEX) return "".
+func contractStatement(tokens []string) (string, bool) {
+	switch {
+	case startsSQL(tokens, "pragma", "foreign_keys"):
+		return "", true
+	case startsSQL(tokens, "drop", "index"):
+		name, rest := sqlName(skipSQL(tokens[2:], "if", "exists"))
+		return "", name != "" && len(rest) == 0
+	case startsSQL(tokens, "drop", "table"):
+		name, rest := sqlName(skipSQL(tokens[2:], "if", "exists"))
+		return name, name != "" && (len(rest) == 0 || startsSQL(rest, "cascade") && len(rest) == 1)
+	case startsSQL(tokens, "create", "table"):
+		name, _ := sqlName(skipSQL(tokens[2:], "if", "not", "exists"))
+		return name, name != ""
+	case startsSQL(tokens, "alter", "table"):
+		name, _ := sqlName(skipSQL(skipSQL(tokens[2:], "if", "exists"), "only"))
+		return name, name != ""
+	case startsSQL(tokens, "insert", "into"), startsSQL(tokens, "delete", "from"):
+		name, _ := sqlName(tokens[2:])
+		return name, name != ""
+	case startsSQL(tokens, "update"):
+		name, _ := sqlName(tokens[1:])
+		return name, name != ""
+	case startsSQL(tokens, "create", "index"), startsSQL(tokens, "create", "unique", "index"):
+		rest := skipSQL(skipSQL(tokens[2:], "index"), "concurrently")
+		_, rest = sqlName(skipSQL(rest, "if", "not", "exists"))
+		if startsSQL(rest, "on") {
+			name, _ := sqlName(skipSQL(rest[1:], "only"))
+			return name, name != ""
+		}
+	}
+	return "", false
 }
 
 func addColumn(tokens []string) bool {
