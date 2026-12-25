@@ -249,6 +249,48 @@ func (_c *NotificationTargetCreate) SetTemplates(v []contract.Template) *Notific
 	return _c
 }
 
+// SetAccessToken sets the "access_token" field.
+func (_c *NotificationTargetCreate) SetAccessToken(v string) *NotificationTargetCreate {
+	_c.mutation.SetAccessToken(v)
+	return _c
+}
+
+// SetNillableAccessToken sets the "access_token" field if the given value is not nil.
+func (_c *NotificationTargetCreate) SetNillableAccessToken(v *string) *NotificationTargetCreate {
+	if v != nil {
+		_c.SetAccessToken(*v)
+	}
+	return _c
+}
+
+// SetRecipient sets the "recipient" field.
+func (_c *NotificationTargetCreate) SetRecipient(v string) *NotificationTargetCreate {
+	_c.mutation.SetRecipient(v)
+	return _c
+}
+
+// SetNillableRecipient sets the "recipient" field if the given value is not nil.
+func (_c *NotificationTargetCreate) SetNillableRecipient(v *string) *NotificationTargetCreate {
+	if v != nil {
+		_c.SetRecipient(*v)
+	}
+	return _c
+}
+
+// SetMessage sets the "message" field.
+func (_c *NotificationTargetCreate) SetMessage(v contract.Message) *NotificationTargetCreate {
+	_c.mutation.SetMessage(v)
+	return _c
+}
+
+// SetNillableMessage sets the "message" field if the given value is not nil.
+func (_c *NotificationTargetCreate) SetNillableMessage(v *contract.Message) *NotificationTargetCreate {
+	if v != nil {
+		_c.SetMessage(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *NotificationTargetCreate) SetID(v string) *NotificationTargetCreate {
 	_c.mutation.SetID(v)
@@ -364,6 +406,14 @@ func (_c *NotificationTargetCreate) defaults() {
 		v := notificationtarget.DefaultSMTPPassword
 		_c.mutation.SetSMTPPassword(v)
 	}
+	if _, ok := _c.mutation.AccessToken(); !ok {
+		v := notificationtarget.DefaultAccessToken
+		_c.mutation.SetAccessToken(v)
+	}
+	if _, ok := _c.mutation.Recipient(); !ok {
+		v := notificationtarget.DefaultRecipient
+		_c.mutation.SetRecipient(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -427,6 +477,12 @@ func (_c *NotificationTargetCreate) check() error {
 	}
 	if _, ok := _c.mutation.SMTPPassword(); !ok {
 		return &ValidationError{Name: "smtp_password", err: errors.New(`ent: missing required field "NotificationTarget.smtp_password"`)}
+	}
+	if _, ok := _c.mutation.AccessToken(); !ok {
+		return &ValidationError{Name: "access_token", err: errors.New(`ent: missing required field "NotificationTarget.access_token"`)}
+	}
+	if _, ok := _c.mutation.Recipient(); !ok {
+		return &ValidationError{Name: "recipient", err: errors.New(`ent: missing required field "NotificationTarget.recipient"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := notificationtarget.IDValidator(v); err != nil {
@@ -543,6 +599,18 @@ func (_c *NotificationTargetCreate) createSpec() (*NotificationTarget, *sqlgraph
 	if value, ok := _c.mutation.Templates(); ok {
 		_spec.SetField(notificationtarget.FieldTemplates, field.TypeJSON, value)
 		_node.Templates = value
+	}
+	if value, ok := _c.mutation.AccessToken(); ok {
+		_spec.SetField(notificationtarget.FieldAccessToken, field.TypeString, value)
+		_node.AccessToken = value
+	}
+	if value, ok := _c.mutation.Recipient(); ok {
+		_spec.SetField(notificationtarget.FieldRecipient, field.TypeString, value)
+		_node.Recipient = value
+	}
+	if value, ok := _c.mutation.Message(); ok {
+		_spec.SetField(notificationtarget.FieldMessage, field.TypeJSON, value)
+		_node.Message = value
 	}
 	if nodes := _c.mutation.SubscriptionsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

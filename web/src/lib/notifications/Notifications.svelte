@@ -10,7 +10,52 @@
     assignment.role === 'owner' && assignment.adult && assignment.kinds.length === 0 &&
     assignment.libraryGroupIds.length === 0 && assignment.ownership === null
   ) ?? false);
-  const labels = { webhook: 'Webhook', email: 'Email', script: 'Custom script', alertmanager: 'Alertmanager' };
+  const labels: Record<Schema['NotificationDriver'], string> = {
+    webhook: 'Webhook', email: 'Email', discord: 'Discord', slack: 'Slack', telegram: 'Telegram', ntfy: 'ntfy',
+    gotify: 'Gotify', pushover: 'Pushover', apprise: 'Apprise API', kavita: 'Kavita library scan',
+    script: 'Custom script', alertmanager: 'Alertmanager'
+  };
+  type MessageDriver = 'discord' | 'slack' | 'telegram' | 'ntfy' | 'gotify' | 'pushover' | 'apprise' | 'kavita';
+  type MessageField = { label: string; placeholder: string; required: boolean };
+  // Per-driver message settings (PLT-079). The token and recipient are write-only.
+  const messageForms: Record<MessageDriver, {
+    url: MessageField; token?: MessageField; recipient?: MessageField; priority?: [number, number]; tags?: string; note?: string;
+  }> = {
+    discord: { url: { label: 'Discord webhook URL', placeholder: 'https://discord.com/api/webhooks/…', required: true } },
+    slack: { url: { label: 'Slack incoming webhook URL', placeholder: 'https://hooks.slack.com/services/…', required: true } },
+    telegram: {
+      url: { label: 'Bot API URL', placeholder: 'https://api.telegram.org', required: false },
+      token: { label: 'Bot token', placeholder: '123456:ABC…', required: true },
+      recipient: { label: 'Chat ID or @channel', placeholder: '-1001234567890', required: true }
+    },
+    ntfy: {
+      url: { label: 'ntfy server URL', placeholder: 'https://ntfy.sh', required: true },
+      token: { label: 'Access token', placeholder: 'Optional', required: false },
+      recipient: { label: 'Topic', placeholder: 'bonnyread-alerts', required: true },
+      priority: [1, 5], tags: 'Tags or emoji short codes, comma-separated'
+    },
+    gotify: {
+      url: { label: 'Gotify server URL', placeholder: 'https://gotify.example', required: true },
+      token: { label: 'Application token', placeholder: 'A…', required: true }, priority: [0, 10]
+    },
+    pushover: {
+      url: { label: 'Pushover API URL', placeholder: 'https://api.pushover.net', required: false },
+      token: { label: 'Application token', placeholder: '30 characters', required: true },
+      recipient: { label: 'User or group key', placeholder: '30 characters', required: true }, priority: [-2, 1]
+    },
+    apprise: {
+      url: { label: 'Apprise API notify URL', placeholder: 'http://apprise:8000/notify/apprise', required: true },
+      tags: 'Apprise tags, comma-separated (any of them)'
+    },
+    kavita: {
+      url: { label: 'Kavita server URL', placeholder: 'https://kavita.example', required: true },
+      token: { label: 'Kavita API key', placeholder: 'From the Kavita user settings', required: true },
+      note: 'Each subscribed event asks Kavita to scan all libraries.'
+    }
+  };
+  const messageForm = (value: Schema['NotificationDriver']) =>
+    value in messageForms ? messageForms[value as MessageDriver] : undefined;
+  const templated = (value: Schema['NotificationDriver']) => value === 'email' || (value in messageForms && value !== 'kavita');
   const securityLabels = { starttls: 'STARTTLS', implicit_tls: 'Implicit TLS', none: 'Plaintext (localhost only)' };
   const defaultPorts = { starttls: 587, implicit_tls: 465, none: 25 };
   const severities = ['info', 'warning', 'error'] as const;
@@ -34,7 +79,8 @@
     smtp_temporary_failure: 'The SMTP server asked to try again later.',
     smtp_rejected: 'The SMTP server rejected the message.',
     template_render_failed: 'A message template could not be rendered.',
-    email_settings_invalid: 'The email settings are invalid.'
+    email_settings_invalid: 'The email settings are invalid.',
+    message_settings_invalid: 'The connection settings are invalid.'
   };
   const path = '/api/v1/notification-targets/{targetId}' as const;
   const deliveriesPath = '/api/v1/notification-targets/{targetId}/deliveries' as const;
@@ -84,6 +130,11 @@
   let emailFrom = $state('');
   let emailTo = $state('');
   let emailReplyTo = $state('');
+  let accessToken = $state('');
+  let recipient = $state('');
+  let clearAccessToken = $state(false);
+  let priority = $state('');
+  let tags = $state('');
   const showEditor = $derived(editing && (driver !== 'script' || scriptOwner));
 
   onMount(() => {
@@ -146,6 +197,11 @@
     emailTo = target?.email?.to.join('\n') ?? '';
     emailReplyTo = target?.email?.replyTo ?? '';
     templates = target?.templates?.map((value) => templateDraft(value)) ?? [];
+    accessToken = '';
+    recipient = '';
+    clearAccessToken = false;
+    priority = target?.message?.priority === undefined ? '' : String(target.message.priority);
+    tags = target?.message?.tags.join(', ') ?? '';
     editing = true;
   }
 
@@ -193,6 +249,8 @@
     secret = '';
     emailPassword = '';
     emailUsername = '';
+    accessToken = '';
+    recipient = '';
     urls = '';
     argumentsText = '';
     editing = false;
@@ -220,6 +278,15 @@
       else if (emailPassword) email.password = emailPassword;
       body.email = email;
       body.templates = templates.map(templateBody);
+    } else if (messageForm(driver)) {
+      const message: Schema['NotificationMessageSettings'] = {};
+      if (clearAccessToken) message.accessToken = null;
+      else if (accessToken) message.accessToken = accessToken;
+      if (recipient.trim()) message.recipient = recipient.trim();
+      if (messageForm(driver)?.priority) message.priority = priority === '' ? null : Number(priority);
+      if (messageForm(driver)?.tags) message.tags = split(tags);
+      body.message = message;
+      if (templated(driver)) body.templates = templates.map(templateBody);
     } else if (driver === 'script') {
       body.scriptPath = scriptPath;
       body.scriptTimeoutSeconds = timeout;
@@ -303,6 +370,51 @@
   }
 </script>
 
+{#snippet templateEditor()}
+        <fieldset>
+          <legend>Message templates</legend>
+          <small>Templates use Mustache, for example <code>{'{{data.releaseTitle}}'}</code>. Events without a template here use the default.</small>
+          {#each templates as draft, index (draft.key)}
+            {@const variables = templateCatalog.find((item) => item.eventType === draft.eventType)?.variables ?? []}
+            <div class="subscription">
+              <label>Template event
+                <select bind:value={draft.eventType} onchange={() => loadDefault(draft)}>
+                  {#each templateCatalog as item (item.eventType)}<option value={item.eventType}>{item.eventType}</option>{/each}
+                </select>
+              </label>
+              <label>Subject template <input bind:value={draft.subject} required maxlength="1024" /></label>
+              <label>Plain-text template <textarea bind:value={draft.text} rows="5" required></textarea></label>
+              <label>HTML template <textarea bind:value={draft.html} rows="5" placeholder="Optional. Values are HTML-escaped."></textarea></label>
+              <details>
+                <summary>Template variables</summary>
+                <ul class="variables">
+                  {#each variables as variable (variable.name)}
+                    <li><code>{variable.name}</code> <span class="subtle">{variable.type}</span> {variable.description}</li>
+                  {/each}
+                </ul>
+              </details>
+              {#each draft.errors as message (message)}<p class="alert">{message}</p>{/each}
+              <div class="actions">
+                <button type="button" class="button secondary" onclick={() => void previewTemplate(draft)}>Preview template</button>
+                <button type="button" class="button secondary" onclick={() => loadDefault(draft)}>Reset to default</button>
+                <button type="button" class="button secondary" onclick={() => templates.splice(index, 1)}>Remove template</button>
+              </div>
+              {#if draft.preview}
+                <div class="preview" aria-label="Template preview" role="group">
+                  <p><strong>Subject:</strong> {draft.preview.subject}</p>
+                  <pre>{draft.preview.text}</pre>
+                  {#if draft.preview.html}
+                    <iframe title="HTML preview" sandbox="" srcdoc={draft.preview.html}></iframe>
+                  {/if}
+                </div>
+              {/if}
+            </div>
+          {/each}
+          <button type="button" class="button secondary" onclick={() => templates.push(templateDraft())}
+            disabled={templates.length >= Math.min(20, templateCatalog.length)}>Add template</button>
+        </fieldset>
+{/snippet}
+
 <section id="notifications" class="panel" aria-labelledby="notifications-title" aria-busy={busy}>
   <header class="panel-head">
     <h2 id="notifications-title">Notifications</h2>
@@ -383,48 +495,46 @@
         <label>To addresses (one per line)
           <textarea bind:value={emailTo} rows="2" required placeholder="you@example.com"></textarea>
         </label>
-        <fieldset>
-          <legend>Message templates</legend>
-          <small>Templates use Mustache, for example <code>{'{{data.releaseTitle}}'}</code>. Events without a template here use the default.</small>
-          {#each templates as draft, index (draft.key)}
-            {@const variables = templateCatalog.find((item) => item.eventType === draft.eventType)?.variables ?? []}
-            <div class="subscription">
-              <label>Template event
-                <select bind:value={draft.eventType} onchange={() => loadDefault(draft)}>
-                  {#each templateCatalog as item (item.eventType)}<option value={item.eventType}>{item.eventType}</option>{/each}
-                </select>
-              </label>
-              <label>Subject template <input bind:value={draft.subject} required maxlength="1024" /></label>
-              <label>Plain-text template <textarea bind:value={draft.text} rows="5" required></textarea></label>
-              <label>HTML template <textarea bind:value={draft.html} rows="5" placeholder="Optional. Values are HTML-escaped."></textarea></label>
-              <details>
-                <summary>Template variables</summary>
-                <ul class="variables">
-                  {#each variables as variable (variable.name)}
-                    <li><code>{variable.name}</code> <span class="subtle">{variable.type}</span> {variable.description}</li>
-                  {/each}
-                </ul>
-              </details>
-              {#each draft.errors as message (message)}<p class="alert">{message}</p>{/each}
-              <div class="actions">
-                <button type="button" class="button secondary" onclick={() => void previewTemplate(draft)}>Preview template</button>
-                <button type="button" class="button secondary" onclick={() => loadDefault(draft)}>Reset to default</button>
-                <button type="button" class="button secondary" onclick={() => templates.splice(index, 1)}>Remove template</button>
-              </div>
-              {#if draft.preview}
-                <div class="preview" aria-label="Template preview" role="group">
-                  <p><strong>Subject:</strong> {draft.preview.subject}</p>
-                  <pre>{draft.preview.text}</pre>
-                  {#if draft.preview.html}
-                    <iframe title="HTML preview" sandbox="" srcdoc={draft.preview.html}></iframe>
-                  {/if}
-                </div>
-              {/if}
-            </div>
-          {/each}
-          <button type="button" class="button secondary" onclick={() => templates.push(templateDraft())}
-            disabled={templates.length >= Math.min(20, templateCatalog.length)}>Add template</button>
-        </fieldset>
+        {@render templateEditor()}
+      {:else if messageForm(driver)}
+        {@const form = messageForm(driver)!}
+        {#if form.note}<small>{form.note}</small>{/if}
+        <label>{form.url.label}
+          <input type="url" bind:value={urls} autocomplete="off" required={form.url.required && !selected?.urlsSet}
+            placeholder={selected?.urlsSet ? 'Leave blank to keep the saved URL' : form.url.placeholder} />
+        </label>
+        <div class="fields">
+          {#if form.token}
+            <label>{form.token.label}
+              <input type="password" bind:value={accessToken} disabled={clearAccessToken} autocomplete="new-password" maxlength="1024"
+                required={form.token.required && !selected?.message?.accessTokenSet}
+                placeholder={selected?.message?.accessTokenSet ? 'Leave blank to keep the saved token' : form.token.placeholder} />
+            </label>
+          {/if}
+          {#if form.recipient}
+            <label>{form.recipient.label}
+              <input bind:value={recipient} autocomplete="off" maxlength="64" required={form.recipient.required && !selected?.message?.recipientSet}
+                placeholder={selected?.message?.recipientSet ? 'Leave blank to keep the saved value' : form.recipient.placeholder} />
+            </label>
+          {/if}
+          {#if form.priority}
+            <label>Priority
+              <select bind:value={priority}>
+                <option value="">Service default</option>
+                {#each Array.from({ length: form.priority[1] - form.priority[0] + 1 }, (_, i) => form.priority![0] + i) as level (level)}
+                  <option value={String(level)}>{level}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+        </div>
+        {#if form.token && !form.token.required && selected?.message?.accessTokenSet}
+          <label class="check"><input type="checkbox" bind:checked={clearAccessToken} /> Clear saved token</label>
+        {/if}
+        {#if form.tags}
+          <label>Tags <input bind:value={tags} placeholder={form.tags} /></label>
+        {/if}
+        {#if templated(driver)}{@render templateEditor()}{/if}
       {:else if driver === 'alertmanager'}
         <label>Alertmanager URLs (one per line)
           <textarea bind:value={urls} rows="3" required={!selected?.urlsSet}

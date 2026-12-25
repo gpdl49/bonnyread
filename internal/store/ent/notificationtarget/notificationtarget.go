@@ -52,6 +52,12 @@ const (
 	FieldSMTPPassword = "smtp_password"
 	// FieldTemplates holds the string denoting the templates field in the database.
 	FieldTemplates = "templates"
+	// FieldAccessToken holds the string denoting the access_token field in the database.
+	FieldAccessToken = "access_token"
+	// FieldRecipient holds the string denoting the recipient field in the database.
+	FieldRecipient = "recipient"
+	// FieldMessage holds the string denoting the message field in the database.
+	FieldMessage = "message"
 	// EdgeSubscriptions holds the string denoting the subscriptions edge name in mutations.
 	EdgeSubscriptions = "subscriptions"
 	// EdgeDeliveries holds the string denoting the deliveries edge name in mutations.
@@ -96,6 +102,9 @@ var Columns = []string{
 	FieldSMTPUsername,
 	FieldSMTPPassword,
 	FieldTemplates,
+	FieldAccessToken,
+	FieldRecipient,
+	FieldMessage,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -131,6 +140,10 @@ var (
 	DefaultSMTPUsername string
 	// DefaultSMTPPassword holds the default value on creation for the "smtp_password" field.
 	DefaultSMTPPassword string
+	// DefaultAccessToken holds the default value on creation for the "access_token" field.
+	DefaultAccessToken string
+	// DefaultRecipient holds the default value on creation for the "recipient" field.
+	DefaultRecipient string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -144,6 +157,14 @@ const (
 	ImplScript       Impl = "script"
 	ImplAlertmanager Impl = "alertmanager"
 	ImplEmail        Impl = "email"
+	ImplDiscord      Impl = "discord"
+	ImplSlack        Impl = "slack"
+	ImplTelegram     Impl = "telegram"
+	ImplNtfy         Impl = "ntfy"
+	ImplGotify       Impl = "gotify"
+	ImplPushover     Impl = "pushover"
+	ImplApprise      Impl = "apprise"
+	ImplKavita       Impl = "kavita"
 )
 
 func (i Impl) String() string {
@@ -153,7 +174,7 @@ func (i Impl) String() string {
 // ImplValidator is a validator for the "impl" field enum values. It is called by the builders before save.
 func ImplValidator(i Impl) error {
 	switch i {
-	case ImplWebhook, ImplScript, ImplAlertmanager, ImplEmail:
+	case ImplWebhook, ImplScript, ImplAlertmanager, ImplEmail, ImplDiscord, ImplSlack, ImplTelegram, ImplNtfy, ImplGotify, ImplPushover, ImplApprise, ImplKavita:
 		return nil
 	default:
 		return fmt.Errorf("notificationtarget: invalid enum value for impl field: %q", i)
@@ -268,6 +289,16 @@ func BySMTPUsername(opts ...sql.OrderTermOption) OrderOption {
 // BySMTPPassword orders the results by the smtp_password field.
 func BySMTPPassword(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSMTPPassword, opts...).ToFunc()
+}
+
+// ByAccessToken orders the results by the access_token field.
+func ByAccessToken(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAccessToken, opts...).ToFunc()
+}
+
+// ByRecipient orders the results by the recipient field.
+func ByRecipient(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRecipient, opts...).ToFunc()
 }
 
 // BySubscriptionsCount orders the results by subscriptions count.

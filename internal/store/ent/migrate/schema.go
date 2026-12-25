@@ -1595,7 +1595,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
-		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager", "email"}},
+		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager", "email", "discord", "slack", "telegram", "ntfy", "gotify", "pushover", "apprise", "kavita"}},
 		{Name: "owner_user_id", Type: field.TypeString, Default: ""},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
 		{Name: "urls", Type: field.TypeJSON},
@@ -1612,6 +1612,9 @@ var (
 		{Name: "smtp_username", Type: field.TypeString, Default: ""},
 		{Name: "smtp_password", Type: field.TypeString, Default: ""},
 		{Name: "templates", Type: field.TypeJSON, Nullable: true},
+		{Name: "access_token", Type: field.TypeString, Default: ""},
+		{Name: "recipient", Type: field.TypeString, Default: ""},
+		{Name: "message", Type: field.TypeJSON, Nullable: true},
 	}
 	// NotificationTargetsTable holds the schema information for the "notification_targets" table.
 	NotificationTargetsTable = &schema.Table{

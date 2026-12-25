@@ -4458,8 +4458,11 @@ export interface components {
             /** @description Deliver only events owned by this connection's owner. */
             ownOnly?: boolean;
         };
-        /** @enum {string} */
-        NotificationDriver: "webhook" | "script" | "alertmanager" | "email";
+        /**
+         * @description Discord and Slack post to an incoming-webhook URL. Telegram, ntfy, Gotify, Pushover and Apprise API send the rendered message template to that service. Kavita asks the Kavita server to scan all libraries.
+         * @enum {string}
+         */
+        NotificationDriver: "webhook" | "script" | "alertmanager" | "email" | "discord" | "slack" | "telegram" | "ntfy" | "gotify" | "pushover" | "apprise" | "kavita";
         NotificationTargetCreate: {
             name: string;
             driver: components["schemas"]["NotificationDriver"];
@@ -4469,7 +4472,7 @@ export interface components {
              */
             ownerUserId?: string;
             enabled?: boolean;
-            /** @description One webhook endpoint or one to eight Alertmanager base URLs. Paths can contain credentials. */
+            /** @description One webhook endpoint or one to eight Alertmanager base URLs. Discord and Slack take the incoming-webhook URL; ntfy, Gotify and Kavita the server URL; Apprise API the full notify URL (for example http://apprise:8000/notify/apprise). Telegram and Pushover default to the public API. Paths can contain credentials. */
             urls?: string[];
             /** @description A webhook HMAC secret. Omit to generate 32 random bytes, use an agreed shared value for verification, or send null to disable signing. */
             signingSecret?: string | null;
@@ -4480,8 +4483,9 @@ export interface components {
             minimumSeverity?: components["schemas"]["NotificationSeverity"];
             subscriptions?: components["schemas"]["NotificationSubscription"][];
             email?: components["schemas"]["NotificationEmailSettings"];
-            /** @description Email only. Per-event overrides of the default templates; at most one per event type. */
+            /** @description Email and message drivers except Kavita. Per-event overrides of the default templates; at most one per event type. */
             templates?: components["schemas"]["NotificationTemplate"][];
+            message?: components["schemas"]["NotificationMessageSettings"];
         };
         NotificationTargetUpdate: {
             name?: string;
@@ -4495,8 +4499,9 @@ export interface components {
             minimumSeverity?: components["schemas"]["NotificationSeverity"];
             subscriptions?: components["schemas"]["NotificationSubscription"][];
             email?: components["schemas"]["NotificationEmailSettings"];
-            /** @description Email only. Replaces all per-event overrides of the default templates; at most one per event type. */
+            /** @description Email and message drivers except Kavita. Replaces all per-event overrides of the default templates; at most one per event type. */
             templates?: components["schemas"]["NotificationTemplate"][];
+            message?: components["schemas"]["NotificationMessageSettings"];
         };
         NotificationTarget: {
             /** Format: uuid */
@@ -4520,6 +4525,24 @@ export interface components {
             subscriptions: components["schemas"]["NotificationSubscription"][];
             email?: components["schemas"]["NotificationEmail"];
             templates?: components["schemas"]["NotificationTemplate"][];
+            message?: components["schemas"]["NotificationMessage"];
+        };
+        /** @description Settings of the Discord, Slack, Telegram, ntfy, Gotify, Pushover, Apprise API and Kavita drivers. */
+        NotificationMessageSettings: {
+            /** @description Telegram bot token, Gotify application token, Pushover application token, optional ntfy access token or Kavita API key. On update, omit to keep the saved token or send null to clear it. */
+            accessToken?: string | null;
+            /** @description Telegram chat ID or @channel, ntfy topic, or Pushover user or group key. On update, omit to keep the saved recipient or send null to clear it. */
+            recipient?: string | null;
+            /** @description ntfy 1 to 5, Gotify 0 to 10 or Pushover -2 to 1. Send null to use the service default. */
+            priority?: number | null;
+            /** @description ntfy tags or Apprise API tags (a message goes to services with any of the tags). */
+            tags?: string[];
+        };
+        NotificationMessage: {
+            accessTokenSet: boolean;
+            recipientSet: boolean;
+            priority?: number;
+            tags: string[];
         };
         /**
          * @description none (plaintext) is accepted only for localhost or a loopback address.

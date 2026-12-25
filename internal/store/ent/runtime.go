@@ -1355,6 +1355,14 @@ func init() {
 	notificationtargetDescSMTPPassword := notificationtargetFields[18].Descriptor()
 	// notificationtarget.DefaultSMTPPassword holds the default value on creation for the smtp_password field.
 	notificationtarget.DefaultSMTPPassword = notificationtargetDescSMTPPassword.Default.(string)
+	// notificationtargetDescAccessToken is the schema descriptor for access_token field.
+	notificationtargetDescAccessToken := notificationtargetFields[20].Descriptor()
+	// notificationtarget.DefaultAccessToken holds the default value on creation for the access_token field.
+	notificationtarget.DefaultAccessToken = notificationtargetDescAccessToken.Default.(string)
+	// notificationtargetDescRecipient is the schema descriptor for recipient field.
+	notificationtargetDescRecipient := notificationtargetFields[21].Descriptor()
+	// notificationtarget.DefaultRecipient holds the default value on creation for the recipient field.
+	notificationtarget.DefaultRecipient = notificationtargetDescRecipient.Default.(string)
 	// notificationtargetDescID is the schema descriptor for id field.
 	notificationtargetDescID := notificationtargetFields[0].Descriptor()
 	// notificationtarget.IDValidator is a validator for the "id" field. It is called by the builders before save.

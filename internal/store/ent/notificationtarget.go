@@ -57,6 +57,12 @@ type NotificationTarget struct {
 	SMTPPassword string `json:"-"`
 	// Templates holds the value of the "templates" field.
 	Templates []contract.Template `json:"templates,omitempty"`
+	// AccessToken holds the value of the "access_token" field.
+	AccessToken string `json:"-"`
+	// Recipient holds the value of the "recipient" field.
+	Recipient string `json:"-"`
+	// Message holds the value of the "message" field.
+	Message contract.Message `json:"message,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the NotificationTargetQuery when eager-loading is set.
 	Edges        NotificationTargetEdges `json:"edges"`
@@ -97,13 +103,13 @@ func (*NotificationTarget) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case notificationtarget.FieldUrls, notificationtarget.FieldScriptArgs, notificationtarget.FieldEmail, notificationtarget.FieldTemplates:
+		case notificationtarget.FieldUrls, notificationtarget.FieldScriptArgs, notificationtarget.FieldEmail, notificationtarget.FieldTemplates, notificationtarget.FieldMessage:
 			values[i] = new([]byte)
 		case notificationtarget.FieldEnabled:
 			values[i] = new(sql.NullBool)
 		case notificationtarget.FieldScriptTimeout, notificationtarget.FieldFailures, notificationtarget.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case notificationtarget.FieldID, notificationtarget.FieldName, notificationtarget.FieldProxyID, notificationtarget.FieldImpl, notificationtarget.FieldOwnerUserID, notificationtarget.FieldSigningSecret, notificationtarget.FieldScriptPath, notificationtarget.FieldMinSeverity, notificationtarget.FieldLastError, notificationtarget.FieldSMTPUsername, notificationtarget.FieldSMTPPassword:
+		case notificationtarget.FieldID, notificationtarget.FieldName, notificationtarget.FieldProxyID, notificationtarget.FieldImpl, notificationtarget.FieldOwnerUserID, notificationtarget.FieldSigningSecret, notificationtarget.FieldScriptPath, notificationtarget.FieldMinSeverity, notificationtarget.FieldLastError, notificationtarget.FieldSMTPUsername, notificationtarget.FieldSMTPPassword, notificationtarget.FieldAccessToken, notificationtarget.FieldRecipient:
 			values[i] = new(sql.NullString)
 		case notificationtarget.FieldDisabledUntil:
 			values[i] = new(sql.NullTime)
@@ -252,6 +258,26 @@ func (_m *NotificationTarget) assignValues(columns []string, values []any) error
 					return fmt.Errorf("unmarshal field templates: %w", err)
 				}
 			}
+		case notificationtarget.FieldAccessToken:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field access_token", values[i])
+			} else if value.Valid {
+				_m.AccessToken = value.String
+			}
+		case notificationtarget.FieldRecipient:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field recipient", values[i])
+			} else if value.Valid {
+				_m.Recipient = value.String
+			}
+		case notificationtarget.FieldMessage:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field message", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Message); err != nil {
+					return fmt.Errorf("unmarshal field message: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -353,6 +379,13 @@ func (_m *NotificationTarget) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("templates=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Templates))
+	builder.WriteString(", ")
+	builder.WriteString("access_token=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("recipient=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("message=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Message))
 	builder.WriteByte(')')
 	return builder.String()
 }

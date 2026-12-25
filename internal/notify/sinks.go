@@ -42,7 +42,7 @@ type outcome struct {
 func notificationPolicy(proxy *httpx.Proxy) httpx.Policy {
 	return httpx.Policy{
 		Purpose: "notification", UseConfiguredRequestHost: true, Class: httpx.AdminConfigured,
-		Timeout: httpTimeout, MaxResponseBytes: 4096, DisableRetries: true,
+		Timeout: httpTimeout, MaxResponseBytes: responseLimit, DisableRetries: true,
 		Proxy: proxy, EnvironmentProxy: proxy == nil, UserAgent: "Go-http-client/1.1",
 	}
 }
@@ -63,6 +63,10 @@ func (s *Service) send(ctx context.Context, target *ent.NotificationTarget, id s
 		return s.sendAlerts(ctx, target, test)
 	case notificationtarget.ImplEmail:
 		return s.sendEmail(ctx, target, id, event, test)
+	case notificationtarget.ImplDiscord, notificationtarget.ImplSlack, notificationtarget.ImplTelegram,
+		notificationtarget.ImplNtfy, notificationtarget.ImplGotify, notificationtarget.ImplPushover,
+		notificationtarget.ImplApprise, notificationtarget.ImplKavita:
+		return s.sendMessage(ctx, target, event)
 	case notificationtarget.ImplScript:
 		if !s.AllowScripts {
 			return outcome{status: notificationdelivery.StatusSkipped, failure: "scripts_disabled"}, nil
@@ -102,43 +106,77 @@ func (s *Service) send(ctx context.Context, target *ent.NotificationTarget, id s
 }
 
 func (s *Service) post(ctx context.Context, proxyID *string, endpoint string, payload []byte, headers http.Header) (outcome, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	result, _, err := s.call(ctx, proxyID, httpCall{method: http.MethodPost, endpoint: endpoint, body: payload, headers: headers})
+	return result, err
+}
+
+// httpCall is one outbound request. A nil body sends no content; read returns
+// the response body of a 2xx reply (at most responseLimit bytes) instead of
+// discarding it.
+type httpCall struct {
+	method   string
+	endpoint string
+	body     []byte
+	headers  http.Header
+	read     bool
+}
+
+const responseLimit = 64 << 10
+
+func (s *Service) call(ctx context.Context, proxyID *string, c httpCall) (outcome, []byte, error) {
+	var body io.Reader
+	if c.body != nil {
+		body = bytes.NewReader(c.body)
+	}
+	request, err := http.NewRequestWithContext(ctx, c.method, c.endpoint, body)
 	if err != nil {
-		return outcome{status: notificationdelivery.StatusFailed, failure: "target_url_invalid"}, nil
+		return outcome{status: notificationdelivery.StatusFailed, failure: "target_url_invalid"}, nil, nil
 	}
-	if headers != nil {
-		request.Header = headers.Clone()
+	if c.headers != nil {
+		request.Header = c.headers.Clone()
 	}
-	request.Header.Set("Content-Type", "application/json")
+	if c.body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
 	proxy, _, err := settings.Proxy(ctx, s.db.Catalog, proxyID)
 	if err != nil {
-		return outcome{}, err
+		return outcome{}, nil, err
 	}
 	client := s.client
 	if proxy != nil {
 		client, err = httpx.New(notificationPolicy(proxy))
 		if err != nil {
-			return outcome{}, err
+			return outcome{}, nil, err
 		}
 		defer client.CloseIdleConnections()
 	}
 	response, err := client.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
-			return outcome{}, ctx.Err()
+			return outcome{}, nil, ctx.Err()
 		}
-		return outcome{status: notificationdelivery.StatusRetrying, failure: "receiver_unreachable", attempted: true}, nil
+		return outcome{status: notificationdelivery.StatusRetrying, failure: "receiver_unreachable", attempted: true}, nil, nil
 	}
 	defer response.Body.Close()
-	// Do not persist or log remote response text. It may reflect credentials.
-	_, _ = io.Copy(io.Discard, response.Body)
 	result := outcome{httpStatus: response.StatusCode, attempted: true}
 	if response.StatusCode >= 200 && response.StatusCode < 300 {
 		result.status = notificationdelivery.StatusSent
 	} else {
 		result.status, result.failure = notificationdelivery.StatusRetrying, "receiver_rejected"
 	}
-	return result, nil
+	// Do not persist or log remote response text. It may reflect credentials.
+	if c.read && result.status == notificationdelivery.StatusSent {
+		data, err := io.ReadAll(io.LimitReader(response.Body, responseLimit))
+		if err != nil {
+			if ctx.Err() != nil {
+				return outcome{}, nil, ctx.Err()
+			}
+			return outcome{status: notificationdelivery.StatusRetrying, failure: "receiver_unreachable", attempted: true}, nil, nil
+		}
+		return result, data, nil
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+	return result, nil, nil
 }
 
 // ValidateURL accepts local and remote HTTP receivers. URL credentials, query
