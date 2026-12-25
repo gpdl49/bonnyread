@@ -1,17 +1,18 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"path/filepath"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) error {
@@ -63,12 +64,25 @@ func (c torrentDownloadClient) Verify(ctx context.Context, _ string) error {
 }
 
 func (c torrentDownloadClient) Add(ctx context.Context, marker string, data []byte) (nzbfast.AddReceipt, error) {
-	input := qbittorrent.AddRequest{Category: qbittorrent.Category, SavePath: c.savePath(marker)}
-	const magnetPrefix = "magnet:?"
-	if len(data) >= len(magnetPrefix) && bytes.EqualFold(data[:len(magnetPrefix)], []byte(magnetPrefix)) {
-		input.URL = string(data)
-	} else {
-		input.File = data
+	fetched, err := payload.FromFetched(model.ProtocolTorrent, data)
+	if err != nil {
+		return nzbfast.AddReceipt{}, nzbfast.ErrRejected
+	}
+	return c.AddPayload(ctx, payload.AddRequest{Marker: marker, Payload: fetched})
+}
+
+// AddPayload sends a typed payload (DLD-019). Only torrent payloads reach the
+// torrent client; any other kind, including inactive DDL link groups, is a
+// rejected add and never a client call.
+func (c torrentDownloadClient) AddPayload(ctx context.Context, req payload.AddRequest) (nzbfast.AddReceipt, error) {
+	input := qbittorrent.AddRequest{Category: qbittorrent.Category, SavePath: c.savePath(req.Marker)}
+	switch p := req.Payload.(type) {
+	case payload.Magnet:
+		input.URL = p.URI.Reveal()
+	case payload.TorrentFile:
+		input.File = p.Metainfo.Bytes()
+	default:
+		return nzbfast.AddReceipt{}, nzbfast.ErrRejected
 	}
 	hash, err := c.transport.Add(ctx, input)
 	if errors.Is(err, qbittorrent.ErrRejected) || errors.Is(err, qbittorrent.ErrConfig) {
