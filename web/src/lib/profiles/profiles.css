@@ -38,8 +38,26 @@
 .pcd-paths tr[data-state="pending"] { background: #fff6ec; }
 .pcd-kinds { min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; border: 0; padding: 0; margin: 0 0 10px; font-size: .82rem; }
 .pcd-kinds legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+.pcd-editor, .pcd-add { display: grid; gap: 8px; margin-top: 10px; }
+.pcd-editor > p { margin: 0; font-size: .82rem; }
+.pcd-edit-rows, .pcd-changes, .pcd-problems { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: .82rem; }
+.pcd-edit-rows li { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) auto; align-items: center; gap: 6px 10px; border-top: 1px solid var(--line); padding-top: 6px; }
+.pcd-edit-rows li > label:first-child { min-width: 0; overflow-wrap: anywhere; }
+.pcd-edit-rows li[data-removed="true"] code { text-decoration: line-through; }
+.pcd-edit-rows .check { margin: 0; }
+.pcd-edit-rows .field-problem { grid-column: 1 / -1; }
+.pcd-changes code, .pcd-problems code { overflow-wrap: anywhere; }
+.pcd-problems { color: #772f18; }
+.pcd-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; }
+.pcd-add label { margin: 0; font-size: .82rem; }
+.pcd-add .field-problem { grid-column: 1 / -1; }
+.field-problem { margin: 0; font-size: .8rem; color: #772f18; }
 
 @media (max-width: 1020px) {
   .profiles-grid { grid-template-columns: minmax(0, 1fr); }
   .pcd-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .pcd-edit-rows li, .pcd-add { grid-template-columns: minmax(0, 1fr); }
 }

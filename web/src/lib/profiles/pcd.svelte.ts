@@ -1,4 +1,5 @@
 import { APIError, createAPI, describe, type Schema } from '$lib/api';
+import { draftFrom, evaluate, problemsByPath, rebase, type Change, type DraftRow } from './entity-edit';
 
 type Database = Schema['ProfileDatabase'];
 type Summary = Schema['ProfileEntitySummary'];
@@ -21,13 +22,50 @@ export type PendingResolution = {
   scope: 'conflicts' | 'entity';
 };
 
+/**
+ * A local-layer edit or reset awaiting the user's confirmation (PRF-035,
+ * PRF-037). `revision` is the one the user reviewed and is sent as `If-Match`.
+ */
+export type PendingWrite =
+  | { action: 'save'; entityId: number; entityName: string; revision: number; doc: Record<string, unknown>; changes: Change[] }
+  | { action: 'reset'; entityId: number; entityName: string; revision: number; paths: string[] | undefined; label: string; values: Record<string, unknown> };
+
+/** An open local-layer editor: the draft rows and the problems found in them. */
+export type Editor = {
+  entityId: number;
+  /** The revision the draft was started or last rebased on. */
+  revision: number;
+  rows: DraftRow[];
+  /** Problems by entity path, from the draft check or the server's 422. */
+  problems: Record<string, string[]>;
+  /** Problems the server reported for no listed path. */
+  general: string[];
+};
+
 export const aggregates: Aggregate[] = [
   'quality_profile', 'custom_format', 'regex', 'delay_profile', 'naming', 'media_settings', 'quality_size', 'test_entity', 'autograb_rule'
 ];
 
 export const staleMessage = 'This entity changed after you reviewed it. The latest values are shown below; review them before resolving again.';
+export const staleEditMessage = 'This entity changed after you started editing. Your edits are kept on top of the latest values; review them before saving again.';
+export const staleResetMessage = 'This entity changed after you reviewed it. The latest values are shown below; review them before resetting again.';
 
 const pageSize = 50;
+
+function quoted(paths: string[]) {
+  return paths.length === 1 ? `“${paths[0]}”` : `${paths.length} paths`;
+}
+
+/** The notice after a committed edit or reset, including paths a higher layer still decides. */
+function written(pending: PendingWrite, result: Schema['ProfileEntityWrite']) {
+  const name = `“${pending.entityName}”`;
+  let text: string;
+  if (!result.changed) text = `Nothing stored changed for ${name}; it stays at revision ${result.entity.revision}.`;
+  else if (pending.action === 'save') text = `Saved ${pending.changes.length === 1 ? '1 change' : `${pending.changes.length} changes`} to ${name} in your local layer (revision ${result.entity.revision}).`;
+  else text = `Reset ${pending.paths ? quoted(pending.paths) : 'every local override'} of ${name} to upstream (revision ${result.entity.revision}).`;
+  if (result.shadowed.length) text += ` Still not in effect: ${result.shadowed.join(', ')}.`;
+  return text;
+}
 
 function unavailable(error: unknown) {
   return error instanceof APIError && (error.status === 404 || error.status === 501 || error.problem?.code === 'not_implemented');
@@ -73,6 +111,8 @@ export class ProfileDatabases {
   entityError = $state('');
 
   confirming = $state<PendingResolution>();
+  editor = $state<Editor>();
+  writing = $state<PendingWrite>();
 
   private readonly api;
 
@@ -85,6 +125,11 @@ export class ProfileDatabases {
   }
 
   get canResolve() {
+    return this.allowed('profile:update');
+  }
+
+  /** Local-layer edits and resets need the same permission as resolutions (OPN-205 `profiles:write`). */
+  get canEdit() {
     return this.allowed('profile:update');
   }
 
@@ -140,6 +185,8 @@ export class ProfileDatabases {
     this.entity = undefined;
     this.entityError = '';
     this.confirming = undefined;
+    this.editor = undefined;
+    this.writing = undefined;
     this.stale = undefined;
     await this.run(`select:${databaseId}`, async () => {
       await Promise.all([this.loadEntities(databaseId), this.loadConflicts(databaseId)]);
@@ -170,6 +217,8 @@ export class ProfileDatabases {
 
   async openEntity(entityId: number) {
     this.confirming = undefined;
+    if (this.editor?.entityId !== entityId) this.editor = undefined;
+    this.writing = undefined;
     await this.run(`entity:${entityId}`, () => this.loadEntity(entityId));
   }
 
@@ -177,13 +226,126 @@ export class ProfileDatabases {
     this.entity = undefined;
     this.entityError = '';
     this.confirming = undefined;
+    this.editor = undefined;
+    this.writing = undefined;
   }
 
   /** Starts the confirmation step for a keep or take; nothing is sent yet. */
   confirm(pending: PendingResolution) {
     this.notice = '';
     this.error = '';
+    this.writing = undefined;
     this.confirming = pending;
+  }
+
+  /** Opens the local-layer editor on the open entity's effective document. */
+  startEdit() {
+    const entity = this.entity;
+    if (!entity || !this.canEdit) return;
+    this.notice = '';
+    this.error = '';
+    this.confirming = undefined;
+    this.writing = undefined;
+    this.editor = { entityId: entity.id, revision: entity.revision, rows: draftFrom(entity), problems: {}, general: [] };
+  }
+
+  cancelEdit() {
+    this.editor = undefined;
+    if (this.writing?.action === 'save') this.writing = undefined;
+  }
+
+  /**
+   * Checks the draft and, when it is valid and changes something, starts the
+   * save confirmation listing every change; nothing is sent yet.
+   */
+  reviewEdit() {
+    const editor = this.editor;
+    const entity = this.entity;
+    if (!editor || !entity || entity.id !== editor.entityId) return;
+    const { doc, changes, errors, valid } = evaluate(editor.rows);
+    const problems: Record<string, string[]> = {};
+    for (const [path, message] of Object.entries(errors)) if (path) problems[path] = [message];
+    editor.problems = problems;
+    editor.general = errors[''] ? [errors['']] : [];
+    this.notice = '';
+    this.error = '';
+    if (!valid) {
+      this.error = 'Some values need fixing before they can be saved.';
+      return;
+    }
+    if (!changes.length) {
+      this.notice = 'Nothing has changed yet.';
+      return;
+    }
+    this.writing = { action: 'save', entityId: entity.id, entityName: entity.name, revision: editor.revision, doc, changes };
+  }
+
+  /** Starts the reset confirmation for some paths, or every local override when `paths` is undefined. */
+  confirmReset(paths: string[] | undefined, label: string) {
+    const entity = this.entity;
+    if (!entity || !this.canEdit) return;
+    this.notice = '';
+    this.error = '';
+    this.confirming = undefined;
+    const values: Record<string, unknown> = {};
+    for (const path of entity.paths) values[path.path] = path.upstream;
+    this.writing = { action: 'reset', entityId: entity.id, entityName: entity.name, revision: entity.revision, paths, label, values };
+  }
+
+  cancelWrite() {
+    this.writing = undefined;
+  }
+
+  /** Sends the confirmed edit or reset with the reviewed revision as `If-Match`. */
+  async write() {
+    const pending = this.writing;
+    if (!pending || !this.canEdit || this.busy) return;
+    this.busy = `${pending.action}:${pending.entityId}`;
+    this.notice = '';
+    this.error = '';
+    const params = { path: { entityId: pending.entityId }, header: { 'If-Match': `"${pending.revision}"` } };
+    try {
+      const { data } = await this.call(pending.action === 'save'
+        ? this.api.PUT('/api/v1/profile-entities/{entityId}', { params, body: { doc: pending.doc } })
+        : this.api.POST('/api/v1/profile-entities/{entityId}/reset', { params, body: pending.paths ? { paths: pending.paths } : {} }));
+      this.writing = undefined;
+      this.stale = undefined;
+      if (pending.action === 'save') this.editor = undefined;
+      this.notice = written(pending, data);
+      if (this.entity?.id === pending.entityId) this.entity = data.entity;
+      await this.reloadAfterWrite(pending.entityId, false);
+    } catch (error) {
+      this.writing = undefined;
+      if (error instanceof APIError && error.status === 401) {
+        this.unauthenticated();
+      } else if (error instanceof APIError && (error.problem?.code === 'precondition_failed' || error.status === 412)) {
+        this.stale = { entityId: pending.entityId, message: pending.action === 'save' ? staleEditMessage : staleResetMessage };
+        await this.reloadAfterWrite(pending.entityId, true);
+        this.rebaseEditor();
+      } else if (error instanceof APIError && error.problem?.code === 'invalid_profile_entity') {
+        const { byPath, other } = problemsByPath(error.problem);
+        if (pending.action === 'save' && this.editor?.entityId === pending.entityId) {
+          this.editor.problems = byPath;
+          this.editor.general = other;
+          this.error = 'The server did not accept these values. Fix the problems shown and review again.';
+        } else {
+          const listed = Object.entries(byPath).map(([path, messages]) => `${path}: ${messages.join(' ')}`);
+          this.error = ['Resetting would leave the entity invalid, so nothing was reset.', ...listed, ...other].join(' ');
+        }
+      } else {
+        this.error = describe(error);
+      }
+    } finally {
+      this.busy = '';
+    }
+  }
+
+  /** Moves an open editor onto the entity the server now holds, keeping the user's changes. */
+  private rebaseEditor() {
+    const editor = this.editor;
+    const entity = this.entity;
+    if (!editor || !entity || entity.id !== editor.entityId) return;
+    this.editor = { entityId: entity.id, revision: entity.revision, rows: rebase(editor.rows, entity), problems: {}, general: [] };
   }
 
   cancelConfirm() {

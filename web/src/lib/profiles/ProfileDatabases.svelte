@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { aggregateLabel, aggregates, ProfileDatabases, shown, type PendingResolution, type Resolution } from './pcd.svelte';
+  import { aggregateLabel, aggregates, ProfileDatabases, shown, type PendingResolution, type PendingWrite, type Resolution } from './pcd.svelte';
+  import ProfileEntityEditor from './ProfileEntityEditor.svelte';
 
   type Scope = PendingResolution['scope'];
 
@@ -46,6 +47,22 @@
   }
 
   const pendingPaths = $derived(pcd.entity ? pcd.entity.paths.filter((path) => path.state === 'pending' && path.local) : []);
+  const localPaths = $derived(pcd.entity ? pcd.entity.paths.filter((path) => path.local) : []);
+  const resetting = $derived(pcd.writing?.action === 'reset' ? pcd.writing : undefined);
+
+  function isResetting(paths: string[] | undefined) {
+    return Boolean(resetting && (resetting.paths?.join('\n') ?? '*') === (paths?.join('\n') ?? '*'));
+  }
+
+  function resetConsequence(pending: Extract<PendingWrite, { action: 'reset' }>) {
+    if (!pending.paths) {
+      return `Every local override of “${pending.entityName}” is deleted and the upstream (or draft) values take effect again.`;
+    }
+    const [path] = pending.paths;
+    return pending.paths.length === 1 && path !== undefined
+      ? `Your local value for “${path}” is deleted and the upstream value ${shown(pending.values[path])} takes effect.`
+      : `Your local values for ${pending.paths.length} paths are deleted and the upstream values take effect.`;
+  }
 </script>
 
 {#snippet confirmBox(pending: PendingResolution, label: string)}
@@ -56,6 +73,25 @@
     </button>
     <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.cancelConfirm()}>Cancel</button>
   </div>
+{/snippet}
+
+{#snippet resetAction(paths: string[] | undefined, label: string, text: string, hidden: string)}
+  <button class="button secondary" type="button" disabled={busy} aria-pressed={isResetting(paths)}
+    onclick={() => pcd.confirmReset(paths, label)}>
+    {text}<span class="visually-hidden"> {hidden}</span>
+  </button>
+{/snippet}
+
+{#snippet resetConfirm(paths: string[] | undefined)}
+  {#if resetting && isResetting(paths)}
+    <div class="pcd-confirm" role="group" aria-label={`Confirm reset of ${resetting.label}`}>
+      <p class="confirm-text">{resetConsequence(resetting)} Reviewed at revision {resetting.revision}.</p>
+      <button class="button" type="button" disabled={busy} onclick={() => pcd.write()}>
+        Confirm reset<span class="visually-hidden"> of {resetting.label}</span>
+      </button>
+      <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.cancelWrite()}>Cancel</button>
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet actions(scope: Scope, entityId: number, entityName: string, revision: number, paths: string[], label: string)}
@@ -187,6 +223,24 @@
                     <span class="subtle">{aggregateLabel(entity.kind)} · revision {entity.revision} · {strategyText[entity.strategy]}</span>
                     <button class="button secondary" type="button" onclick={() => pcd.closeEntity()}>Close<span class="visually-hidden"> {entity.name}</span></button>
                   </div>
+                  {#if pcd.canEdit}
+                    {#if !pcd.editor}
+                      <div class="profile-actions">
+                        <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.startEdit()}>
+                          Edit local values<span class="visually-hidden"> of {entity.name}</span>
+                        </button>
+                        {#if localPaths.length}
+                          {@render resetAction(undefined, `every local override of ${entity.name}`, 'Reset all local overrides', `of ${entity.name}`)}
+                        {/if}
+                      </div>
+                      {@render resetConfirm(undefined)}
+                    {/if}
+                  {:else}
+                    <p class="subtle">You can review this entity; editing or resetting it needs the profile update permission.</p>
+                  {/if}
+                  {#if pcd.editor?.entityId === entity.id}
+                    <ProfileEntityEditor {pcd} />
+                  {:else}
                   {#if pendingPaths.length > 1}
                     {@render actions('entity', entity.id, entity.name, entity.revision, pendingPaths.map((p) => p.path), `every pending path of ${entity.name}`)}
                   {/if}
@@ -207,11 +261,16 @@
                             {:else if path.state === 'pending'}
                               <span class="subtle">Draft conflict</span>
                             {:else}—{/if}
+                            {#if pcd.canEdit && path.local && path.state !== 'pending'}
+                              <div class="profile-actions">{@render resetAction([path.path], `${entity.name} ${path.path}`, 'Reset', `${entity.name} ${path.path}`)}</div>
+                              {@render resetConfirm([path.path])}
+                            {/if}
                           </td>
                         </tr>
                       {/each}
                     </tbody>
                   </table>
+                  {/if}
                 {:else}
                   <h3 id="pcd-entity-title">Entity</h3>
                   <p class="empty" role="status">{pcd.entityError}</p>
