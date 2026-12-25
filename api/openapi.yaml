@@ -9691,6 +9691,15 @@ components:
         - script
         - alertmanager
         - email
+        - discord
+        - slack
+        - telegram
+        - ntfy
+        - gotify
+        - pushover
+        - apprise
+        - kavita
+      description: Discord and Slack post to an incoming-webhook URL. Telegram, ntfy, Gotify, Pushover and Apprise API send the rendered message template to that service. Kavita asks the Kavita server to scan all libraries.
     NotificationTargetCreate:
       type: object
       additionalProperties: false
@@ -9713,7 +9722,7 @@ components:
         urls:
           type: array
           writeOnly: true
-          description: One webhook endpoint or one to eight Alertmanager base URLs. Paths can contain credentials.
+          description: One webhook endpoint or one to eight Alertmanager base URLs. Discord and Slack take the incoming-webhook URL; ntfy, Gotify and Kavita the server URL; Apprise API the full notify URL (for example http://apprise:8000/notify/apprise). Telegram and Pushover default to the public API. Paths can contain credentials.
           minItems: 1
           maxItems: 8
           uniqueItems: true
@@ -9757,9 +9766,11 @@ components:
         templates:
           type: array
           maxItems: 20
-          description: Email only. Per-event overrides of the default templates; at most one per event type.
+          description: Email and message drivers except Kavita. Per-event overrides of the default templates; at most one per event type.
           items:
             $ref: '#/components/schemas/NotificationTemplate'
+        message:
+          $ref: '#/components/schemas/NotificationMessageSettings'
     NotificationTargetUpdate:
       type: object
       additionalProperties: false
@@ -9815,9 +9826,11 @@ components:
         templates:
           type: array
           maxItems: 20
-          description: Email only. Replaces all per-event overrides of the default templates; at most one per event type.
+          description: Email and message drivers except Kavita. Replaces all per-event overrides of the default templates; at most one per event type.
           items:
             $ref: '#/components/schemas/NotificationTemplate'
+        message:
+          $ref: '#/components/schemas/NotificationMessageSettings'
     NotificationTarget:
       type: object
       additionalProperties: false
@@ -9875,6 +9888,61 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotificationTemplate'
+        message:
+          $ref: '#/components/schemas/NotificationMessage'
+    NotificationMessageSettings:
+      type: object
+      additionalProperties: false
+      description: Settings of the Discord, Slack, Telegram, ntfy, Gotify, Pushover, Apprise API and Kavita drivers.
+      properties:
+        accessToken:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 1024
+          description: Telegram bot token, Gotify application token, Pushover application token, optional ntfy access token or Kavita API key. On update, omit to keep the saved token or send null to clear it.
+        recipient:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 64
+          description: Telegram chat ID or @channel, ntfy topic, or Pushover user or group key. On update, omit to keep the saved recipient or send null to clear it.
+        priority:
+          type:
+            - integer
+            - 'null'
+          minimum: -2
+          maximum: 10
+          description: ntfy 1 to 5, Gotify 0 to 10 or Pushover -2 to 1. Send null to use the service default.
+        tags:
+          type: array
+          maxItems: 10
+          description: ntfy tags or Apprise API tags (a message goes to services with any of the tags).
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[A-Za-z0-9_.:+-]+$
+    NotificationMessage:
+      type: object
+      additionalProperties: false
+      required:
+        - accessTokenSet
+        - recipientSet
+        - tags
+      properties:
+        accessTokenSet:
+          type: boolean
+        recipientSet:
+          type: boolean
+        priority:
+          type: integer
+        tags:
+          type: array
+          items:
+            type: string
     NotificationEmailSecurity:
       type: string
       enum:

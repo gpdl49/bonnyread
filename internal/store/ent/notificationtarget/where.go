@@ -130,6 +130,16 @@ func SMTPPassword(v string) predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldEQ(FieldSMTPPassword, v))
 }
 
+// AccessToken applies equality check predicate on the "access_token" field. It's identical to AccessTokenEQ.
+func AccessToken(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldAccessToken, v))
+}
+
+// Recipient applies equality check predicate on the "recipient" field. It's identical to RecipientEQ.
+func Recipient(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldRecipient, v))
+}
+
 // NameEQ applies the EQ predicate on the "name" field.
 func NameEQ(v string) predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldEQ(FieldName, v))
@@ -898,6 +908,146 @@ func TemplatesIsNil() predicate.NotificationTarget {
 // TemplatesNotNil applies the NotNil predicate on the "templates" field.
 func TemplatesNotNil() predicate.NotificationTarget {
 	return predicate.NotificationTarget(sql.FieldNotNull(FieldTemplates))
+}
+
+// AccessTokenEQ applies the EQ predicate on the "access_token" field.
+func AccessTokenEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldAccessToken, v))
+}
+
+// AccessTokenNEQ applies the NEQ predicate on the "access_token" field.
+func AccessTokenNEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNEQ(FieldAccessToken, v))
+}
+
+// AccessTokenIn applies the In predicate on the "access_token" field.
+func AccessTokenIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIn(FieldAccessToken, vs...))
+}
+
+// AccessTokenNotIn applies the NotIn predicate on the "access_token" field.
+func AccessTokenNotIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotIn(FieldAccessToken, vs...))
+}
+
+// AccessTokenGT applies the GT predicate on the "access_token" field.
+func AccessTokenGT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGT(FieldAccessToken, v))
+}
+
+// AccessTokenGTE applies the GTE predicate on the "access_token" field.
+func AccessTokenGTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGTE(FieldAccessToken, v))
+}
+
+// AccessTokenLT applies the LT predicate on the "access_token" field.
+func AccessTokenLT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLT(FieldAccessToken, v))
+}
+
+// AccessTokenLTE applies the LTE predicate on the "access_token" field.
+func AccessTokenLTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLTE(FieldAccessToken, v))
+}
+
+// AccessTokenContains applies the Contains predicate on the "access_token" field.
+func AccessTokenContains(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContains(FieldAccessToken, v))
+}
+
+// AccessTokenHasPrefix applies the HasPrefix predicate on the "access_token" field.
+func AccessTokenHasPrefix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasPrefix(FieldAccessToken, v))
+}
+
+// AccessTokenHasSuffix applies the HasSuffix predicate on the "access_token" field.
+func AccessTokenHasSuffix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasSuffix(FieldAccessToken, v))
+}
+
+// AccessTokenEqualFold applies the EqualFold predicate on the "access_token" field.
+func AccessTokenEqualFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEqualFold(FieldAccessToken, v))
+}
+
+// AccessTokenContainsFold applies the ContainsFold predicate on the "access_token" field.
+func AccessTokenContainsFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContainsFold(FieldAccessToken, v))
+}
+
+// RecipientEQ applies the EQ predicate on the "recipient" field.
+func RecipientEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEQ(FieldRecipient, v))
+}
+
+// RecipientNEQ applies the NEQ predicate on the "recipient" field.
+func RecipientNEQ(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNEQ(FieldRecipient, v))
+}
+
+// RecipientIn applies the In predicate on the "recipient" field.
+func RecipientIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIn(FieldRecipient, vs...))
+}
+
+// RecipientNotIn applies the NotIn predicate on the "recipient" field.
+func RecipientNotIn(vs ...string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotIn(FieldRecipient, vs...))
+}
+
+// RecipientGT applies the GT predicate on the "recipient" field.
+func RecipientGT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGT(FieldRecipient, v))
+}
+
+// RecipientGTE applies the GTE predicate on the "recipient" field.
+func RecipientGTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldGTE(FieldRecipient, v))
+}
+
+// RecipientLT applies the LT predicate on the "recipient" field.
+func RecipientLT(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLT(FieldRecipient, v))
+}
+
+// RecipientLTE applies the LTE predicate on the "recipient" field.
+func RecipientLTE(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldLTE(FieldRecipient, v))
+}
+
+// RecipientContains applies the Contains predicate on the "recipient" field.
+func RecipientContains(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContains(FieldRecipient, v))
+}
+
+// RecipientHasPrefix applies the HasPrefix predicate on the "recipient" field.
+func RecipientHasPrefix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasPrefix(FieldRecipient, v))
+}
+
+// RecipientHasSuffix applies the HasSuffix predicate on the "recipient" field.
+func RecipientHasSuffix(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldHasSuffix(FieldRecipient, v))
+}
+
+// RecipientEqualFold applies the EqualFold predicate on the "recipient" field.
+func RecipientEqualFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldEqualFold(FieldRecipient, v))
+}
+
+// RecipientContainsFold applies the ContainsFold predicate on the "recipient" field.
+func RecipientContainsFold(v string) predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldContainsFold(FieldRecipient, v))
+}
+
+// MessageIsNil applies the IsNil predicate on the "message" field.
+func MessageIsNil() predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldIsNull(FieldMessage))
+}
+
+// MessageNotNil applies the NotNil predicate on the "message" field.
+func MessageNotNil() predicate.NotificationTarget {
+	return predicate.NotificationTarget(sql.FieldNotNull(FieldMessage))
 }
 
 // HasSubscriptions applies the HasEdge predicate on the "subscriptions" edge.

@@ -309,6 +309,54 @@ func (_u *NotificationTargetUpdate) ClearTemplates() *NotificationTargetUpdate {
 	return _u
 }
 
+// SetAccessToken sets the "access_token" field.
+func (_u *NotificationTargetUpdate) SetAccessToken(v string) *NotificationTargetUpdate {
+	_u.mutation.SetAccessToken(v)
+	return _u
+}
+
+// SetNillableAccessToken sets the "access_token" field if the given value is not nil.
+func (_u *NotificationTargetUpdate) SetNillableAccessToken(v *string) *NotificationTargetUpdate {
+	if v != nil {
+		_u.SetAccessToken(*v)
+	}
+	return _u
+}
+
+// SetRecipient sets the "recipient" field.
+func (_u *NotificationTargetUpdate) SetRecipient(v string) *NotificationTargetUpdate {
+	_u.mutation.SetRecipient(v)
+	return _u
+}
+
+// SetNillableRecipient sets the "recipient" field if the given value is not nil.
+func (_u *NotificationTargetUpdate) SetNillableRecipient(v *string) *NotificationTargetUpdate {
+	if v != nil {
+		_u.SetRecipient(*v)
+	}
+	return _u
+}
+
+// SetMessage sets the "message" field.
+func (_u *NotificationTargetUpdate) SetMessage(v contract.Message) *NotificationTargetUpdate {
+	_u.mutation.SetMessage(v)
+	return _u
+}
+
+// SetNillableMessage sets the "message" field if the given value is not nil.
+func (_u *NotificationTargetUpdate) SetNillableMessage(v *contract.Message) *NotificationTargetUpdate {
+	if v != nil {
+		_u.SetMessage(*v)
+	}
+	return _u
+}
+
+// ClearMessage clears the value of the "message" field.
+func (_u *NotificationTargetUpdate) ClearMessage() *NotificationTargetUpdate {
+	_u.mutation.ClearMessage()
+	return _u
+}
+
 // AddSubscriptionIDs adds the "subscriptions" edge to the NotificationSubscription entity by IDs.
 func (_u *NotificationTargetUpdate) AddSubscriptionIDs(ids ...int) *NotificationTargetUpdate {
 	_u.mutation.AddSubscriptionIDs(ids...)
@@ -526,6 +574,18 @@ func (_u *NotificationTargetUpdate) sqlSave(ctx context.Context) (_node int, err
 	}
 	if _u.mutation.TemplatesCleared() {
 		_spec.ClearField(notificationtarget.FieldTemplates, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.AccessToken(); ok {
+		_spec.SetField(notificationtarget.FieldAccessToken, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Recipient(); ok {
+		_spec.SetField(notificationtarget.FieldRecipient, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Message(); ok {
+		_spec.SetField(notificationtarget.FieldMessage, field.TypeJSON, value)
+	}
+	if _u.mutation.MessageCleared() {
+		_spec.ClearField(notificationtarget.FieldMessage, field.TypeJSON)
 	}
 	if _u.mutation.SubscriptionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -914,6 +974,54 @@ func (_u *NotificationTargetUpdateOne) ClearTemplates() *NotificationTargetUpdat
 	return _u
 }
 
+// SetAccessToken sets the "access_token" field.
+func (_u *NotificationTargetUpdateOne) SetAccessToken(v string) *NotificationTargetUpdateOne {
+	_u.mutation.SetAccessToken(v)
+	return _u
+}
+
+// SetNillableAccessToken sets the "access_token" field if the given value is not nil.
+func (_u *NotificationTargetUpdateOne) SetNillableAccessToken(v *string) *NotificationTargetUpdateOne {
+	if v != nil {
+		_u.SetAccessToken(*v)
+	}
+	return _u
+}
+
+// SetRecipient sets the "recipient" field.
+func (_u *NotificationTargetUpdateOne) SetRecipient(v string) *NotificationTargetUpdateOne {
+	_u.mutation.SetRecipient(v)
+	return _u
+}
+
+// SetNillableRecipient sets the "recipient" field if the given value is not nil.
+func (_u *NotificationTargetUpdateOne) SetNillableRecipient(v *string) *NotificationTargetUpdateOne {
+	if v != nil {
+		_u.SetRecipient(*v)
+	}
+	return _u
+}
+
+// SetMessage sets the "message" field.
+func (_u *NotificationTargetUpdateOne) SetMessage(v contract.Message) *NotificationTargetUpdateOne {
+	_u.mutation.SetMessage(v)
+	return _u
+}
+
+// SetNillableMessage sets the "message" field if the given value is not nil.
+func (_u *NotificationTargetUpdateOne) SetNillableMessage(v *contract.Message) *NotificationTargetUpdateOne {
+	if v != nil {
+		_u.SetMessage(*v)
+	}
+	return _u
+}
+
+// ClearMessage clears the value of the "message" field.
+func (_u *NotificationTargetUpdateOne) ClearMessage() *NotificationTargetUpdateOne {
+	_u.mutation.ClearMessage()
+	return _u
+}
+
 // AddSubscriptionIDs adds the "subscriptions" edge to the NotificationSubscription entity by IDs.
 func (_u *NotificationTargetUpdateOne) AddSubscriptionIDs(ids ...int) *NotificationTargetUpdateOne {
 	_u.mutation.AddSubscriptionIDs(ids...)
@@ -1161,6 +1269,18 @@ func (_u *NotificationTargetUpdateOne) sqlSave(ctx context.Context) (_node *Noti
 	}
 	if _u.mutation.TemplatesCleared() {
 		_spec.ClearField(notificationtarget.FieldTemplates, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.AccessToken(); ok {
+		_spec.SetField(notificationtarget.FieldAccessToken, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Recipient(); ok {
+		_spec.SetField(notificationtarget.FieldRecipient, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Message(); ok {
+		_spec.SetField(notificationtarget.FieldMessage, field.TypeJSON, value)
+	}
+	if _u.mutation.MessageCleared() {
+		_spec.ClearField(notificationtarget.FieldMessage, field.TypeJSON)
 	}
 	if _u.mutation.SubscriptionsCleared() {
 		edge := &sqlgraph.EdgeSpec{

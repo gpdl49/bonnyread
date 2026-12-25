@@ -43227,6 +43227,9 @@ type NotificationTargetMutation struct {
 	smtp_password        *string
 	templates            *[]contract.Template
 	appendtemplates      []contract.Template
+	access_token         *string
+	recipient            *string
+	message              *contract.Message
 	clearedFields        map[string]struct{}
 	subscriptions        map[int]struct{}
 	removedsubscriptions map[int]struct{}
@@ -44185,6 +44188,127 @@ func (m *NotificationTargetMutation) ResetTemplates() {
 	delete(m.clearedFields, notificationtarget.FieldTemplates)
 }
 
+// SetAccessToken sets the "access_token" field.
+func (m *NotificationTargetMutation) SetAccessToken(s string) {
+	m.access_token = &s
+}
+
+// AccessToken returns the value of the "access_token" field in the mutation.
+func (m *NotificationTargetMutation) AccessToken() (r string, exists bool) {
+	v := m.access_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccessToken returns the old "access_token" field's value of the NotificationTarget entity.
+// If the NotificationTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationTargetMutation) OldAccessToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccessToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccessToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccessToken: %w", err)
+	}
+	return oldValue.AccessToken, nil
+}
+
+// ResetAccessToken resets all changes to the "access_token" field.
+func (m *NotificationTargetMutation) ResetAccessToken() {
+	m.access_token = nil
+}
+
+// SetRecipient sets the "recipient" field.
+func (m *NotificationTargetMutation) SetRecipient(s string) {
+	m.recipient = &s
+}
+
+// Recipient returns the value of the "recipient" field in the mutation.
+func (m *NotificationTargetMutation) Recipient() (r string, exists bool) {
+	v := m.recipient
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecipient returns the old "recipient" field's value of the NotificationTarget entity.
+// If the NotificationTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationTargetMutation) OldRecipient(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecipient is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecipient requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecipient: %w", err)
+	}
+	return oldValue.Recipient, nil
+}
+
+// ResetRecipient resets all changes to the "recipient" field.
+func (m *NotificationTargetMutation) ResetRecipient() {
+	m.recipient = nil
+}
+
+// SetMessage sets the "message" field.
+func (m *NotificationTargetMutation) SetMessage(c contract.Message) {
+	m.message = &c
+}
+
+// Message returns the value of the "message" field in the mutation.
+func (m *NotificationTargetMutation) Message() (r contract.Message, exists bool) {
+	v := m.message
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMessage returns the old "message" field's value of the NotificationTarget entity.
+// If the NotificationTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationTargetMutation) OldMessage(ctx context.Context) (v contract.Message, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMessage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMessage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMessage: %w", err)
+	}
+	return oldValue.Message, nil
+}
+
+// ClearMessage clears the value of the "message" field.
+func (m *NotificationTargetMutation) ClearMessage() {
+	m.message = nil
+	m.clearedFields[notificationtarget.FieldMessage] = struct{}{}
+}
+
+// MessageCleared returns if the "message" field was cleared in this mutation.
+func (m *NotificationTargetMutation) MessageCleared() bool {
+	_, ok := m.clearedFields[notificationtarget.FieldMessage]
+	return ok
+}
+
+// ResetMessage resets all changes to the "message" field.
+func (m *NotificationTargetMutation) ResetMessage() {
+	m.message = nil
+	delete(m.clearedFields, notificationtarget.FieldMessage)
+}
+
 // AddSubscriptionIDs adds the "subscriptions" edge to the NotificationSubscription entity by ids.
 func (m *NotificationTargetMutation) AddSubscriptionIDs(ids ...int) {
 	if m.subscriptions == nil {
@@ -44327,7 +44451,7 @@ func (m *NotificationTargetMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *NotificationTargetMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 22)
 	if m.name != nil {
 		fields = append(fields, notificationtarget.FieldName)
 	}
@@ -44385,6 +44509,15 @@ func (m *NotificationTargetMutation) Fields() []string {
 	if m.templates != nil {
 		fields = append(fields, notificationtarget.FieldTemplates)
 	}
+	if m.access_token != nil {
+		fields = append(fields, notificationtarget.FieldAccessToken)
+	}
+	if m.recipient != nil {
+		fields = append(fields, notificationtarget.FieldRecipient)
+	}
+	if m.message != nil {
+		fields = append(fields, notificationtarget.FieldMessage)
+	}
 	return fields
 }
 
@@ -44431,6 +44564,12 @@ func (m *NotificationTargetMutation) Field(name string) (ent.Value, bool) {
 		return m.SMTPPassword()
 	case notificationtarget.FieldTemplates:
 		return m.Templates()
+	case notificationtarget.FieldAccessToken:
+		return m.AccessToken()
+	case notificationtarget.FieldRecipient:
+		return m.Recipient()
+	case notificationtarget.FieldMessage:
+		return m.Message()
 	}
 	return nil, false
 }
@@ -44478,6 +44617,12 @@ func (m *NotificationTargetMutation) OldField(ctx context.Context, name string) 
 		return m.OldSMTPPassword(ctx)
 	case notificationtarget.FieldTemplates:
 		return m.OldTemplates(ctx)
+	case notificationtarget.FieldAccessToken:
+		return m.OldAccessToken(ctx)
+	case notificationtarget.FieldRecipient:
+		return m.OldRecipient(ctx)
+	case notificationtarget.FieldMessage:
+		return m.OldMessage(ctx)
 	}
 	return nil, fmt.Errorf("unknown NotificationTarget field %s", name)
 }
@@ -44620,6 +44765,27 @@ func (m *NotificationTargetMutation) SetField(name string, value ent.Value) erro
 		}
 		m.SetTemplates(v)
 		return nil
+	case notificationtarget.FieldAccessToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccessToken(v)
+		return nil
+	case notificationtarget.FieldRecipient:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecipient(v)
+		return nil
+	case notificationtarget.FieldMessage:
+		v, ok := value.(contract.Message)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMessage(v)
+		return nil
 	}
 	return fmt.Errorf("unknown NotificationTarget field %s", name)
 }
@@ -44701,6 +44867,9 @@ func (m *NotificationTargetMutation) ClearedFields() []string {
 	if m.FieldCleared(notificationtarget.FieldTemplates) {
 		fields = append(fields, notificationtarget.FieldTemplates)
 	}
+	if m.FieldCleared(notificationtarget.FieldMessage) {
+		fields = append(fields, notificationtarget.FieldMessage)
+	}
 	return fields
 }
 
@@ -44726,6 +44895,9 @@ func (m *NotificationTargetMutation) ClearField(name string) error {
 		return nil
 	case notificationtarget.FieldTemplates:
 		m.ClearTemplates()
+		return nil
+	case notificationtarget.FieldMessage:
+		m.ClearMessage()
 		return nil
 	}
 	return fmt.Errorf("unknown NotificationTarget nullable field %s", name)
@@ -44791,6 +44963,15 @@ func (m *NotificationTargetMutation) ResetField(name string) error {
 		return nil
 	case notificationtarget.FieldTemplates:
 		m.ResetTemplates()
+		return nil
+	case notificationtarget.FieldAccessToken:
+		m.ResetAccessToken()
+		return nil
+	case notificationtarget.FieldRecipient:
+		m.ResetRecipient()
+		return nil
+	case notificationtarget.FieldMessage:
+		m.ResetMessage()
 		return nil
 	}
 	return fmt.Errorf("unknown NotificationTarget field %s", name)

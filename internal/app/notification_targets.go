@@ -67,6 +67,18 @@ func notificationResource(row *ent.NotificationTarget, showScriptPath, stagedTem
 			email.ReplyTo = &row.Email.ReplyTo
 		}
 		out.Email = &email
+	}
+	if notify.IsMessageDriver(row.Impl) {
+		message := gen.NotificationMessage{
+			AccessTokenSet: row.AccessToken != "", RecipientSet: row.Recipient != "",
+			Priority: row.Message.Priority, Tags: slices.Clone(row.Message.Tags),
+		}
+		if message.Tags == nil {
+			message.Tags = []string{}
+		}
+		out.Message = &message
+	}
+	if notify.Templated(row.Impl) {
 		templates := make([]gen.NotificationTemplate, 0, len(row.Templates))
 		for _, t := range row.Templates {
 			if notify.TemplateTypeAvailable(t.EventType, stagedTemplates) {
@@ -217,7 +229,7 @@ func (app *App) createNotificationTarget(ctx context.Context, input gen.Notifica
 			Name: &input.Name, Enabled: input.Enabled, Urls: input.Urls,
 			SigningSecret: input.SigningSecret, ScriptPath: input.ScriptPath, ScriptArguments: input.ScriptArguments,
 			ScriptTimeoutSeconds: input.ScriptTimeoutSeconds, MinimumSeverity: input.MinimumSeverity,
-			Subscriptions: input.Subscriptions, Email: input.Email, Templates: input.Templates,
+			Subscriptions: input.Subscriptions, Email: input.Email, Templates: input.Templates, Message: input.Message,
 		}
 		if err := app.applyNotificationSettings(row, fields, stagedTemplates); err != nil {
 			return err
@@ -226,7 +238,8 @@ func (app *App) createNotificationTarget(ctx context.Context, input gen.Notifica
 			SetOwnerUserID(row.OwnerUserID).SetName(row.Name).SetEnabled(row.Enabled).SetUrls(row.Urls).
 			SetSigningSecret(row.SigningSecret).SetScriptPath(row.ScriptPath).SetScriptArgs(row.ScriptArgs).
 			SetScriptTimeout(row.ScriptTimeout).SetMinSeverity(row.MinSeverity).SetEmail(row.Email).
-			SetSMTPUsername(row.SMTPUsername).SetSMTPPassword(row.SMTPPassword).SetTemplates(row.Templates).Exec(ctx); err != nil {
+			SetSMTPUsername(row.SMTPUsername).SetSMTPPassword(row.SMTPPassword).SetTemplates(row.Templates).
+			SetAccessToken(row.AccessToken).SetRecipient(row.Recipient).SetMessage(row.Message).Exec(ctx); err != nil {
 			return err
 		}
 		if err := replaceSubscriptions(ctx, tx, row.ID, fields.Subscriptions); err != nil {
@@ -274,7 +287,8 @@ func (app *App) updateNotificationTarget(ctx context.Context, id, tag string, fi
 			SetName(row.Name).SetUrls(row.Urls).SetSigningSecret(row.SigningSecret).SetEnabled(row.Enabled).
 			SetScriptPath(row.ScriptPath).SetScriptArgs(row.ScriptArgs).SetScriptTimeout(row.ScriptTimeout).
 			SetMinSeverity(row.MinSeverity).SetEmail(row.Email).SetSMTPUsername(row.SMTPUsername).SetSMTPPassword(row.SMTPPassword).
-			SetTemplates(row.Templates).AddVersion(1).SetFailures(0).ClearDisabledUntil().SetLastError("").Exec(ctx); err != nil {
+			SetTemplates(row.Templates).SetAccessToken(row.AccessToken).SetRecipient(row.Recipient).SetMessage(row.Message).
+			AddVersion(1).SetFailures(0).ClearDisabledUntil().SetLastError("").Exec(ctx); err != nil {
 			return err
 		}
 		if err := replaceSubscriptions(ctx, tx, row.ID, fields.Subscriptions); err != nil {
@@ -363,6 +377,9 @@ func (app *App) applyNotificationSettings(row *ent.NotificationTarget, fields ge
 	if fields.Email != nil {
 		applyEmailSettings(row, *fields.Email)
 	}
+	if fields.Message != nil {
+		applyMessageSettings(row, *fields.Message)
+	}
 	if err := app.validateNotificationSettings(row, fields, stagedTemplates); err != nil {
 		return err
 	}
@@ -392,8 +409,14 @@ func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields
 		return invalid("Enter a notification connection name.")
 	}
 	hasScriptFields := fields.ScriptPath != nil || fields.ScriptArguments != nil || fields.ScriptTimeoutSeconds != nil
-	if row.Impl != notificationtarget.ImplEmail && (fields.Email != nil || fields.Templates != nil) {
-		return invalid("Only email connections accept SMTP settings and templates.")
+	if row.Impl != notificationtarget.ImplEmail && fields.Email != nil {
+		return invalid("Only email connections accept SMTP settings.")
+	}
+	if !notify.Templated(row.Impl) && fields.Templates != nil {
+		return invalid("Only email and message connections accept templates.")
+	}
+	if !notify.IsMessageDriver(row.Impl) && fields.Message != nil {
+		return invalid("Only message connections accept message settings.")
 	}
 	switch row.Impl {
 	case notificationtarget.ImplWebhook:
@@ -423,6 +446,18 @@ func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields
 			row.ScriptTimeout > 60 || fields.Urls != nil || fields.SigningSecret.IsSpecified() || fields.MinimumSeverity != nil ||
 			slices.ContainsFunc(row.ScriptArgs, func(arg string) bool { return strings.ContainsRune(arg, 0) }) {
 			return invalid("Scripts need an absolute executable path, arguments and a timeout up to 60 seconds.")
+		}
+	case notificationtarget.ImplDiscord, notificationtarget.ImplSlack, notificationtarget.ImplTelegram,
+		notificationtarget.ImplNtfy, notificationtarget.ImplGotify, notificationtarget.ImplPushover,
+		notificationtarget.ImplApprise, notificationtarget.ImplKavita:
+		if hasScriptFields || fields.SigningSecret.IsSpecified() || fields.MinimumSeverity != nil {
+			return invalid("Message connections accept a URL, message settings, templates and subscriptions.")
+		}
+		if err := notify.ValidateMessage(row.Impl, row.Urls, row.AccessToken, row.Recipient, row.Message); err != nil {
+			return invalid(err.Error())
+		}
+		if err := validateTemplates(valueOr(fields.Templates, nil), stagedTemplates); err != nil {
+			return err
 		}
 	default:
 		return invalid("Choose a supported notification driver.")
@@ -482,6 +517,28 @@ func registerNotificationSecrets(row *ent.NotificationTarget) {
 	metrics.Secrets.Add(row.Urls...)
 	metrics.Secrets.Add(row.ScriptArgs...)
 	metrics.Secrets.Add(row.SMTPUsername, row.SMTPPassword)
+	metrics.Secrets.Add(row.AccessToken, row.Recipient)
+}
+
+func applyMessageSettings(row *ent.NotificationTarget, input gen.NotificationMessageSettings) {
+	// The token and recipient are write-only: omitted keeps, null clears, a
+	// value replaces. Priority follows the same rule; tags are replaced when sent.
+	if input.AccessToken.IsSpecified() {
+		row.AccessToken, _ = input.AccessToken.Get()
+	}
+	if input.Recipient.IsSpecified() {
+		row.Recipient, _ = input.Recipient.Get()
+		row.Recipient = strings.TrimSpace(row.Recipient)
+	}
+	if input.Priority.IsSpecified() {
+		row.Message.Priority = nil
+		if priority, err := input.Priority.Get(); err == nil {
+			row.Message.Priority = &priority
+		}
+	}
+	if input.Tags != nil {
+		row.Message.Tags = slices.Clone(*input.Tags)
+	}
 }
 
 func applyEmailSettings(row *ent.NotificationTarget, input gen.NotificationEmailSettings) {

@@ -173,6 +173,14 @@ type Email struct {
 	ReplyTo  string   `json:"replyTo,omitempty"`
 }
 
+// Message holds the non-secret options of the chat and push drivers.
+// Priority uses the receiving service's own scale; tags are ntfy tags or
+// Apprise tags.
+type Message struct {
+	Priority *int     `json:"priority,omitempty"`
+	Tags     []string `json:"tags,omitempty"`
+}
+
 // SMTP connection security. Plaintext is accepted only for a loopback host.
 const (
 	SecurityImplicitTLS = "implicit_tls"

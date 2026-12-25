@@ -19,7 +19,8 @@ func (NotificationTarget) Fields() []ent.Field {
 		field.String("id").NotEmpty().Immutable(),
 		field.String("name").NotEmpty(),
 		field.String("proxy_id").Optional().Nillable(),
-		field.Enum("impl").Values("webhook", "script", "alertmanager", "email").Immutable(),
+		field.Enum("impl").Values("webhook", "script", "alertmanager", "email",
+			"discord", "slack", "telegram", "ntfy", "gotify", "pushover", "apprise", "kavita").Immutable(),
 		field.String("owner_user_id").Default("").Immutable(),
 		field.Bool("enabled").Default(true),
 		field.JSON("urls", []string{}).Sensitive(),
@@ -38,6 +39,12 @@ func (NotificationTarget) Fields() []ent.Field {
 		field.String("smtp_password").Sensitive().Default(""),
 		// Per-event Mustache overrides of the default templates (OPN-136).
 		field.JSON("templates", []contract.Template{}).Optional(),
+		// Chat, push and Kavita drivers (PLT-079). The access token (bot,
+		// application or API token) and the recipient (chat ID, topic or user
+		// key) are write-only and sanitised; message holds the other options.
+		field.String("access_token").Sensitive().Default(""),
+		field.String("recipient").Sensitive().Default(""),
+		field.JSON("message", contract.Message{}).Optional(),
 	}
 }
 
