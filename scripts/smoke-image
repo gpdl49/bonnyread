@@ -15,7 +15,7 @@ licences=${3:-}
 name=bonnyread-smoke-$$
 work=$(mktemp -d)
 cleanup() {
-	docker rm -f "$name" "$name-copy" >/dev/null 2>&1 || :
+	docker rm -f "$name" "$name-copy" "$name-fs" >/dev/null 2>&1 || :
 	rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -40,6 +40,15 @@ config '{{range .Config.Env}}{{println .}}{{end}}' | grep -qx 'BONNYREAD_DATA_DI
 if docker run --rm --platform "$platform" --entrypoint /bin/sh "$image" -c true >/dev/null 2>&1; then
 	fail "the image contains a shell"
 fi
+# /data belongs to 65532 and /tmp is sticky and world-writable (DEP-043).
+docker create --name "$name-fs" --platform "$platform" "$image" >/dev/null
+docker export "$name-fs" | tar --numeric-owner -tvf - >"$work/rootfs.txt"
+docker rm -f "$name-fs" >/dev/null
+awk '$6 == "data/" && $1 == "drwxr-x---" && $2 == "65532/65532" { found = 1 } END { exit !found }' "$work/rootfs.txt" ||
+	fail "/data is $(awk '$6 == "data/"' "$work/rootfs.txt")"
+awk '$6 == "tmp/" && $1 == "drwxrwxrwt" { found = 1 } END { exit !found }' "$work/rootfs.txt" ||
+	fail "/tmp is $(awk '$6 == "tmp/"' "$work/rootfs.txt")"
+
 docker run --rm --platform "$platform" --read-only --entrypoint /usr/bin/ffprobe "$image" -hide_banner -version | head -n 1
 docker run --rm --platform "$platform" --read-only --entrypoint /usr/bin/fpcalc "$image" -version
 
