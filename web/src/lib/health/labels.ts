@@ -18,6 +18,12 @@ export const healthTitles: Record<string, string> = {
   'platform.job_failed': 'Jobs failed permanently',
   'platform.backup_stale': 'Backup is older than the configured maximum age',
   'platform.backup_unavailable': 'Backup directory cannot be read',
+  'platform.backup_failed': 'The last scheduled backup failed',
+  'platform.no_external_backup': 'External database backups are not confirmed',
+  'platform.colocation': 'Downloads are on a different filesystem from a library root',
+  'platform.clock_skew': 'Node clock differs from the database clock',
+  'platform.listener_down': 'Database notification listener is disconnected',
+  'platform.sqlite_integrity': 'The database failed its integrity check',
   'platform.check_failed': 'A health check could not run',
   'metadata.source_degraded': 'A metadata source rejected its credentials'
 };

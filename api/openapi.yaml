@@ -1799,6 +1799,40 @@ paths:
                 $ref: '#/components/schemas/IdentitySettings'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/backup:
+    get:
+      operationId: getBackupSettings
+      summary: Get backup settings
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Effective backup settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupSettings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceBackupSettings
+      summary: Replace backup settings
+      description: Records or withdraws the confirmation that external tooling backs up PostgreSQL. Until it is confirmed, a PostgreSQL deployment reports the `platform.no_external_backup` health issue. The change is audited as `backup_settings.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupSettingsInput'
+      responses:
+        '200':
+          description: Saved backup settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupSettings'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/proxies:
     get:
       operationId: listOutboundProxies
@@ -8814,6 +8848,39 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/QualitySize'
+    BackupSettingsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - externalBackupAcknowledged
+      properties:
+        externalBackupAcknowledged:
+          type: boolean
+          description: External tooling (point-in-time recovery, `pg_dump` or an operator) backs up the PostgreSQL database.
+    BackupSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - externalBackupAcknowledged
+        - externalBackupRequired
+        - version
+      properties:
+        externalBackupAcknowledged:
+          type: boolean
+          description: Whether external backups have been confirmed.
+        externalBackupAcknowledgedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: When external backups were confirmed.
+        externalBackupRequired:
+          type: boolean
+          readOnly: true
+          description: Whether this deployment depends on external backups (PostgreSQL).
+        version:
+          type: integer
+          minimum: 1
+          readOnly: true
     IdentitySettingsInput:
       type: object
       additionalProperties: false

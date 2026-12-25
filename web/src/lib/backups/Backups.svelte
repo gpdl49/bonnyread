@@ -20,6 +20,7 @@
   let busy = $state(false);
   let error = $state('');
   let status = $state('');
+  let settings = $state<Schema['BackupSettings']>();
   let stopped = false;
   let poll: ReturnType<typeof setTimeout> | undefined;
 
@@ -27,8 +28,23 @@
     entries = (await read(api.GET('/api/v1/backups'))).archives;
   }
 
+  async function loadSettings() {
+    settings = await read(api.GET('/api/v1/settings/backup'));
+  }
+
+  async function acknowledge(externalBackupAcknowledged: boolean) {
+    await perform(async () => {
+      settings = await read(api.PUT('/api/v1/settings/backup', { body: { externalBackupAcknowledged } }));
+      status = 'Backup settings saved.';
+      busy = false;
+    });
+    // A failed save leaves the checkbox out of step with the server.
+    if (error) await loadSettings().catch(() => {});
+  }
+
   onMount(() => {
     void refresh().catch((cause: unknown) => { error = describe(cause); });
+    void loadSettings().catch((cause: unknown) => { error = describe(cause); });
     return () => {
       stopped = true;
       clearTimeout(poll);
@@ -163,6 +179,15 @@
         <button class="button secondary" disabled={busy} onclick={cancelSelection}>Cancel</button>
         <button class="button secondary" disabled={busy} onclick={confirm}>Confirm {selected.action}</button>
       </div>
+    </div>
+  {/if}
+
+  {#if settings?.externalBackupRequired}
+    <div class="backup-controls">
+      <label><input type="checkbox" checked={settings.externalBackupAcknowledged} disabled={busy} onchange={(event) => {
+        void acknowledge(event.currentTarget.checked);
+      }} /> External backups are configured for PostgreSQL</label>
+      <p class="subtle">Bonnyread does not back up PostgreSQL. Confirm only after point-in-time recovery, pg_dump or your operator's backups are in place.</p>
     </div>
   {/if}
 

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"entgo.io/ent/dialect"
@@ -29,8 +30,10 @@ var ErrStaleClaim = errors.New("stale River job claim")
 type Store struct {
 	State    *State
 	postgres *pgxpool.Pool
-	Catalog  *ent.Client
-	Queue    *river.Client[*sql.Tx]
+	// listening is true while ListenWatchers holds its LISTEN subscriptions.
+	listening atomic.Bool
+	Catalog   *ent.Client
+	Queue     *river.Client[*sql.Tx]
 	// OnPublish participates in the caller's outbox transaction. Set before workers start.
 	OnPublish func(context.Context, *Tx, *ent.Event) error
 }

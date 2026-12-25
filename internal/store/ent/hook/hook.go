@@ -45,6 +45,18 @@ func (f AuditEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AuditEventMutation", m)
 }
 
+// The BackupSettingsFunc type is an adapter to allow the use of ordinary
+// function as BackupSettings mutator.
+type BackupSettingsFunc func(context.Context, *ent.BackupSettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BackupSettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BackupSettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BackupSettingsMutation", m)
+}
+
 // The BlackholeStateFunc type is an adapter to allow the use of ordinary
 // function as BlackholeState mutator.
 type BlackholeStateFunc func(context.Context, *ent.BlackholeStateMutation) (ent.Value, error)

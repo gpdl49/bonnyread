@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -254,7 +255,7 @@ func (app *App) withTorrentSpace(ctx context.Context) context.Context {
 	defer cancel()
 	sample := evaluate.Space{Location: "downloadClient"}
 	space, err := connection.client.FreeSpace(probe)
-	if err == nil && sameFilesystem(space.DefaultSavePath, app.downloadDir) {
+	if err == nil && health.SameFilesystem(space.DefaultSavePath, app.downloadDir) {
 		sample.Available = space.Available
 	}
 	if sample.Available == nil {

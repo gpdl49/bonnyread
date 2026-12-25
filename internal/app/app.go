@@ -96,6 +96,9 @@ type App struct {
 	server          *ent.Server
 	settingsPreview map[gen.SettingsSource]*settingspreview.Client
 	observability   *observability
+	// SQLite unclean-shutdown detection (integrity.go).
+	marker          string
+	integrityFailed bool
 	housekeeping    *housekeeping.Service
 	notifications   *notify.Service
 	// Identity settings (auth*.go, audit.go).
@@ -163,6 +166,10 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		return nil, err
 	}
 	app := &App{store: db, backups: backupConfig}
+	if err := app.checkUncleanShutdown(ctx, config.StateDir); err != nil {
+		_ = app.Close()
+		return nil, fmt.Errorf("check state after unclean shutdown: %w", err)
+	}
 	if err := db.Bootstrap(ctx, func() error { return app.setup(ctx, config) }); err != nil {
 		_ = app.Close()
 		return nil, err
@@ -256,6 +263,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 }
 
 func (app *App) Start(ctx context.Context) error {
+	if err := app.markRunning(); err != nil {
+		return fmt.Errorf("write unclean-shutdown marker: %w", err)
+	}
 	if err := app.store.Queue.Start(ctx); err != nil {
 		return err
 	}
@@ -280,6 +290,8 @@ func (app *App) Close() error {
 	if app.files != nil {
 		err = app.files.Close()
 	}
+	// Still under the state-directory lock, which store.Close releases.
+	app.markStopped()
 	return errors.Join(err, app.store.Close())
 }
 

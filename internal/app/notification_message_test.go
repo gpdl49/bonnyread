@@ -77,7 +77,7 @@ func TestNotificationMessageTargets(t *testing.T) {
 	h.expect(cleared, 422, "validation_failed")
 
 	ntfy := h.send("POST", collection, `{"driver":"ntfy","name":"ntfy","urls":["https://ntfy.invalid"],`+
-		`"message":{"recipient":"bonnyread","priority":4,"tags":["tv","warning"]}}`, owner)
+		`"message":{"recipient":"synthetic-ntfy-topic","priority":4,"tags":["tv","warning"]}}`, owner)
 	h.expect(ntfy, 201, "")
 	created = ntfy
 	target = decode[gen.NotificationTarget](t, ntfy)

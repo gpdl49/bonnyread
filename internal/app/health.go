@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/notify"
+	"github.com/gpdl49/bonnyread/internal/storage"
 )
 
 var (
@@ -67,6 +68,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		tvRootCheck{app: app, logged: new(atomic.Value)},
 		tvClientCheck{app: app},
 	}
+	checks = append(checks, app.platformChecks(config, listRoots)...)
 	if app.notifications != nil {
 		checks = append(checks, notify.ScriptCheck{Service: app.notifications})
 	}
@@ -98,6 +100,23 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		},
 	}
 	return nil
+}
+
+// platformChecks are the PLT-094 checks that depend on the database dialect.
+func (app *App) platformChecks(config Config, listRoots func(context.Context) ([]health.Root, error)) []health.Check {
+	// No extraction staging directory is configurable yet (ARC-058).
+	checks := []health.Check{health.ColocationCheck{List: listRoots, Download: app.downloadDir}}
+	if app.store.IsPostgres() {
+		return append(checks,
+			health.ClockSkewCheck{DB: app.store.State.DB},
+			health.ListenerCheck{Subscribed: app.store.ListenerSubscribed, Since: time.Now()},
+			health.ExternalBackupCheck{Acknowledged: app.externalBackupAcknowledged},
+		)
+	}
+	return append(checks,
+		health.ScheduledBackupCheck{DB: app.store.State.DB, Kind: (backupArgs{}).Kind()},
+		health.IntegrityCheck{Failed: app.integrityFailed, Database: storage.DatabaseName},
+	)
 }
 
 // scheduleHealth adds the periodic health jobs to the configured queue.

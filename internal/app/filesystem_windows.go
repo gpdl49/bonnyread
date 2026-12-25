@@ -12,6 +12,3 @@ func checkRootWritable(string) error { return placement.ErrDurablePlacementUnsup
 func availableDirectoryBytes(*os.Root) (*int64, error) {
 	return nil, placement.ErrDurablePlacementUnsupported
 }
-
-// The download client's sample is usable only for a verified shared volume.
-func sameFilesystem(string, string) bool { return false }

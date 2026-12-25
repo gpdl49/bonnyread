@@ -32,11 +32,3 @@ func availableDirectoryBytes(dir *os.Root) (*int64, error) {
 	free := int64(min(blocks, math.MaxInt64/blockSize) * blockSize)
 	return &free, nil
 }
-
-func sameFilesystem(left, right string) bool {
-	if !filepath.IsAbs(left) || !filepath.IsAbs(right) {
-		return false
-	}
-	var a, b unix.Stat_t
-	return unix.Stat(left, &a) == nil && unix.Stat(right, &b) == nil && a.Dev == b.Dev
-}

@@ -103,6 +103,7 @@ function dashboardReads(principal) {
     '/api/v1/settings/solvers': [grant('settings:read'), []],
     '/api/v1/settings/download-client': [grant('settings:read'), { configured: false }],
     '/api/v1/settings/identity': [owner, { breachedPasswordOnlineCheck: false, bundledBreachedPasswords: 100_000, version: 1 }],
+    '/api/v1/settings/backup': [grant('settings:read'), { externalBackupAcknowledged: false, externalBackupRequired: false, version: 1 }],
     '/api/v1/metadata/credentials': [grant('credential:read'), { sources: [] }],
     '/api/v1/library/scans': [grant('library:read'), { roots: [] }],
     '/api/v1/library/missing-files': [grant('library:read'), { files: [] }],
