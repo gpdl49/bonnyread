@@ -490,6 +490,16 @@ func UpstreamDocContainsFold(v string) predicate.PcdEntity {
 	return predicate.PcdEntity(sql.FieldContainsFold(FieldUpstreamDoc, v))
 }
 
+// ProblemsIsNil applies the IsNil predicate on the "problems" field.
+func ProblemsIsNil() predicate.PcdEntity {
+	return predicate.PcdEntity(sql.FieldIsNull(FieldProblems))
+}
+
+// ProblemsNotNil applies the NotNil predicate on the "problems" field.
+func ProblemsNotNil() predicate.PcdEntity {
+	return predicate.PcdEntity(sql.FieldNotNull(FieldProblems))
+}
+
 // HasDatabase applies the HasEdge predicate on the "database" edge.
 func HasDatabase() predicate.PcdEntity {
 	return predicate.PcdEntity(func(s *sql.Selector) {

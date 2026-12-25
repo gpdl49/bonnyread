@@ -1958,6 +1958,17 @@ var (
 			},
 		},
 	}
+	// PcdBlobsColumns holds the columns for the "pcd_blobs" table.
+	PcdBlobsColumns = []*schema.Column{
+		{Name: "sha256", Type: field.TypeString},
+		{Name: "content", Type: field.TypeBytes},
+	}
+	// PcdBlobsTable holds the schema information for the "pcd_blobs" table.
+	PcdBlobsTable = &schema.Table{
+		Name:       "pcd_blobs",
+		Columns:    PcdBlobsColumns,
+		PrimaryKey: []*schema.Column{PcdBlobsColumns[0]},
+	}
 	// PcdDatabasesColumns holds the columns for the "pcd_databases" table.
 	PcdDatabasesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -1971,6 +1982,17 @@ var (
 		{Name: "pinned_commit", Type: field.TypeString, Nullable: true},
 		{Name: "applied_ops", Type: field.TypeJSON, Nullable: true},
 		{Name: "pin_revision", Type: field.TypeInt64, Default: 1},
+		{Name: "repo_url", Type: field.TypeString, Nullable: true},
+		{Name: "branch", Type: field.TypeString, Default: "main"},
+		{Name: "update_policy", Type: field.TypeEnum, Enums: []string{"auto", "notify", "frozen"}, Default: "auto"},
+		{Name: "check_interval_min", Type: field.TypeInt, Default: 60},
+		{Name: "priority", Type: field.TypeInt, Nullable: true},
+		{Name: "remote_head", Type: field.TypeString, Nullable: true},
+		{Name: "checked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "manifest", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "schema_version", Type: field.TypeString, Nullable: true},
+		{Name: "health", Type: field.TypeEnum, Enums: []string{"ok", "update_blocked", "error"}, Default: "ok"},
+		{Name: "last_error", Type: field.TypeString, Nullable: true, Size: 2147483647},
 	}
 	// PcdDatabasesTable holds the schema information for the "pcd_databases" table.
 	PcdDatabasesTable = &schema.Table{
@@ -1990,6 +2012,7 @@ var (
 		{Name: "upstream_present", Type: field.TypeBool, Default: true},
 		{Name: "revision", Type: field.TypeInt64, Default: 1},
 		{Name: "upstream_doc", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "problems", Type: field.TypeJSON, Nullable: true},
 		{Name: "database_id", Type: field.TypeInt64},
 	}
 	// PcdEntitiesTable holds the schema information for the "pcd_entities" table.
@@ -2000,7 +2023,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "pcd_entities_pcd_databases_database",
-				Columns:    []*schema.Column{PcdEntitiesColumns[10]},
+				Columns:    []*schema.Column{PcdEntitiesColumns[11]},
 				RefColumns: []*schema.Column{PcdDatabasesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2009,12 +2032,12 @@ var (
 			{
 				Name:    "pcdentity_database_id_kind_name",
 				Unique:  true,
-				Columns: []*schema.Column{PcdEntitiesColumns[10], PcdEntitiesColumns[3], PcdEntitiesColumns[4]},
+				Columns: []*schema.Column{PcdEntitiesColumns[11], PcdEntitiesColumns[3], PcdEntitiesColumns[4]},
 			},
 			{
 				Name:    "pcdentity_database_id_kind_name_fold",
 				Unique:  false,
-				Columns: []*schema.Column{PcdEntitiesColumns[10], PcdEntitiesColumns[3], PcdEntitiesColumns[5]},
+				Columns: []*schema.Column{PcdEntitiesColumns[11], PcdEntitiesColumns[3], PcdEntitiesColumns[5]},
 			},
 		},
 	}
@@ -2068,6 +2091,74 @@ var (
 				Name:    "pcdpatch_author_id",
 				Unique:  false,
 				Columns: []*schema.Column{PcdPatchesColumns[12]},
+			},
+		},
+	}
+	// PcdPullsColumns holds the columns for the "pcd_pulls" table.
+	PcdPullsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "from_commit", Type: field.TypeString, Nullable: true},
+		{Name: "to_commit", Type: field.TypeString, Nullable: true},
+		{Name: "trigger", Type: field.TypeEnum, Enums: []string{"schedule", "manual", "link", "bootstrap", "publish"}},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"running", "applied", "no_change", "blocked", "failed"}},
+		{Name: "stats", Type: field.TypeJSON, Nullable: true},
+		{Name: "started_at", Type: field.TypeTime},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "database_id", Type: field.TypeInt64},
+	}
+	// PcdPullsTable holds the schema information for the "pcd_pulls" table.
+	PcdPullsTable = &schema.Table{
+		Name:       "pcd_pulls",
+		Columns:    PcdPullsColumns,
+		PrimaryKey: []*schema.Column{PcdPullsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "pcd_pulls_pcd_databases_database",
+				Columns:    []*schema.Column{PcdPullsColumns[8]},
+				RefColumns: []*schema.Column{PcdDatabasesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pcdpull_database_id_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{PcdPullsColumns[8], PcdPullsColumns[6]},
+			},
+		},
+	}
+	// PcdTreeFilesColumns holds the columns for the "pcd_tree_files" table.
+	PcdTreeFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "owner", Type: field.TypeEnum, Enums: []string{"database", "dependency"}},
+		{Name: "owner_key", Type: field.TypeString},
+		{Name: "commit", Type: field.TypeString},
+		{Name: "path", Type: field.TypeString},
+		{Name: "blob_id", Type: field.TypeString},
+	}
+	// PcdTreeFilesTable holds the schema information for the "pcd_tree_files" table.
+	PcdTreeFilesTable = &schema.Table{
+		Name:       "pcd_tree_files",
+		Columns:    PcdTreeFilesColumns,
+		PrimaryKey: []*schema.Column{PcdTreeFilesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "pcd_tree_files_pcd_blobs_blob",
+				Columns:    []*schema.Column{PcdTreeFilesColumns[5]},
+				RefColumns: []*schema.Column{PcdBlobsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pcdtreefile_owner_owner_key_commit_path",
+				Unique:  true,
+				Columns: []*schema.Column{PcdTreeFilesColumns[1], PcdTreeFilesColumns[2], PcdTreeFilesColumns[3], PcdTreeFilesColumns[4]},
+			},
+			{
+				Name:    "pcdtreefile_blob_id",
+				Unique:  false,
+				Columns: []*schema.Column{PcdTreeFilesColumns[5]},
 			},
 		},
 	}
@@ -3478,9 +3569,12 @@ var (
 		OidcProvidersTable,
 		OperationsTable,
 		PairingSecretsTable,
+		PcdBlobsTable,
 		PcdDatabasesTable,
 		PcdEntitiesTable,
 		PcdPatchesTable,
+		PcdPullsTable,
+		PcdTreeFilesTable,
 		PendingGrabsTable,
 		PluginsTable,
 		PluginKvsTable,
@@ -3602,6 +3696,8 @@ func init() {
 	PcdEntitiesTable.ForeignKeys[0].RefTable = PcdDatabasesTable
 	PcdPatchesTable.ForeignKeys[0].RefTable = PcdEntitiesTable
 	PcdPatchesTable.ForeignKeys[1].RefTable = UsersTable
+	PcdPullsTable.ForeignKeys[0].RefTable = PcdDatabasesTable
+	PcdTreeFilesTable.ForeignKeys[0].RefTable = PcdBlobsTable
 	PendingGrabsTable.ForeignKeys[0].RefTable = ItemsTable
 	PluginsTable.ForeignKeys[0].RefTable = PluginTrustKeysTable
 	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable

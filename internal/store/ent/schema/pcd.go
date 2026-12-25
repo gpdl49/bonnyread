@@ -28,7 +28,92 @@ func (PcdDatabase) Fields() []ent.Field {
 		field.JSON("applied_ops", []model.PcdAppliedOp{}).Optional(),
 		// A monotonic fence for refreshes, including A → B → A rollbacks.
 		field.Int64("pin_revision").Positive().Default(1),
+		// Git lifecycle (PRF-007 to PRF-012). Null for the Local database.
+		field.String("repo_url").Optional().Nillable(),
+		field.String("branch").Default("main"),
+		field.Enum("update_policy").Values("auto", "notify", "frozen").Default("auto"),
+		field.Int("check_interval_min").Positive().Default(60),
+		// Unique across databases (PRF-054), enforced by the store under
+		// the database lock: expand-only migrations cannot add a unique
+		// index to an existing table. Null until assigned.
+		field.Int("priority").Optional().Nillable(),
+		field.String("remote_head").Optional().Nillable(),
+		field.Time("checked_at").Optional().Nillable(),
+		// pcd.json at the pin and the schema dependency it resolved.
+		field.Text("manifest").Optional().Nillable(),
+		field.String("schema_version").Optional().Nillable(),
+		field.Enum("health").Values("ok", "update_blocked", "error").Default("ok"),
+		field.Text("last_error").Optional().Nillable(),
 	)
+}
+
+// PcdPull records one pull attempt (07-profiles §4 PcdPull, PRF-024).
+type PcdPull struct{ ent.Schema }
+
+func (PcdPull) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int64("id"),
+		field.Int64("database_id").Immutable(),
+		field.String("from_commit").Optional().Nillable(),
+		field.String("to_commit").Optional().Nillable(),
+		field.Enum("trigger").Values("schedule", "manual", "link", "bootstrap", "publish").Immutable(),
+		field.Enum("status").Values("running", "applied", "no_change", "blocked", "failed"),
+		// Counts by outcome, the failing file and error, and renames.
+		field.JSON("stats", model.PcdPullStats{}).Optional(),
+		field.Time("started_at").Default(domainNow).Immutable(),
+		field.Time("finished_at").Optional().Nillable(),
+	}
+}
+
+func (PcdPull) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("database", PcdDatabase.Type).Field("database_id").Unique().Required().Immutable().
+			Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}
+
+func (PcdPull) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("database_id", "started_at")}
+}
+
+// PcdBlob is one content-addressed file of a stored PCD tree (PRF-018).
+type PcdBlob struct{ ent.Schema }
+
+func (PcdBlob) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("id").StorageKey("sha256").NotEmpty().Immutable(),
+		field.Bytes("content").Immutable(),
+	}
+}
+
+// PcdTreeFile lists one file of a stored tree: a database's tree at its pin
+// or a schema dependency's tree at url@tag (PRF-011, PRF-018).
+type PcdTreeFile struct{ ent.Schema }
+
+func (PcdTreeFile) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int64("id"),
+		field.Enum("owner").Values("database", "dependency").Immutable(),
+		// The database id, or the dependency's canonical url@tag.
+		field.String("owner_key").NotEmpty().Immutable(),
+		field.String("commit").NotEmpty().Immutable(),
+		field.String("path").NotEmpty().Immutable(),
+		field.String("blob_id").NotEmpty().Immutable(),
+	}
+}
+
+func (PcdTreeFile) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("blob", PcdBlob.Type).Field("blob_id").Unique().Required().Immutable().
+			Annotations(entsql.OnDelete(entsql.Restrict)),
+	}
+}
+
+func (PcdTreeFile) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("owner", "owner_key", "commit", "path").Unique(),
+		index.Fields("blob_id"),
+	}
 }
 
 // PcdEntity is the stable identity of one profile aggregate (PRF-022). Its id
@@ -51,6 +136,8 @@ func (PcdEntity) Fields() []ent.Field {
 		// The upstream doc as a canonical JSON object from path text
 		// (merge.Path) to canonical value; null when upstream has none.
 		field.Text("upstream_doc").Optional().Nillable(),
+		// Problems found decoding upstream content (PRF-025).
+		field.JSON("problems", []model.PcdProblem{}).Optional(),
 	)
 }
 

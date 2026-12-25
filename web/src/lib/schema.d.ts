@@ -2215,9 +2215,105 @@ export interface paths {
         };
         /**
          * List linked PCD profile databases
-         * @description Lists linked profile databases ordered by id (PRF-107), cursor-paged (API-024). Each item carries its entity count and pending conflict count. Remote URLs and credentials are never returned.
+         * @description Lists linked profile databases ordered by id (PRF-107), cursor-paged (API-024). Each item carries its entity count and pending conflict count, its git lifecycle state (repository, branch, pin, remote head, health) and its update settings. Credentials are never returned.
          */
         get: operations["listProfileDatabases"];
+        put?: never;
+        /**
+         * Link a PCD git repository as a profile database
+         * @description Validates the https repository URL and branch (PRF-007, PRF-012), creates the database with the chosen strategy, update policy and priority, and queues the initial pull as a durable job (`pcd.sync:<db>`, PRF-103). The pull fetches the branch head at depth 1, checks the manifest (PRF-004 to PRF-006), replays the ops and creates the entities; follow it through the database's `health`, `pinnedCommit` and pulls. A repository that needs a token returns 422 `token_required` (tokens are not stored yet). A taken name, short name or priority returns 409 `conflict`.
+         */
+        post: operations["linkProfileDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a PCD profile database
+         * @description Returns one database as the listing does. An unknown database returns 404 `not_found`.
+         */
+        get: operations["getProfileDatabase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the settings of a PCD profile database
+         * @description Changes the conflict strategy, update policy, check interval, branch or priority (PRF-010, PRF-054). Omitted fields are unchanged. A strategy change applies at the next re-merge of each entity. A branch change takes effect at the next pull. A taken priority returns 409 `conflict`.
+         */
+        patch: operations["updateProfileDatabase"];
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pull a PCD profile database
+         * @description Queues a pull (PRF-010, PRF-103) to `commit` when given, which pins the database to that commit under every policy (forward, rollback or a commit of another branch), or to the branch head otherwise. The pull is a no-op when the database is already at the target (PRF-027). A queued or running pull of the same database absorbs the request. The Local database returns 409 `profile_database_unsupported`.
+         */
+        post: operations["pullProfileDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a PCD profile database for upstream changes
+         * @description Queues a check of the branch head (PRF-010). The check records `remoteHead`; under the `auto` policy it then pulls when the head moved, under `notify` and `frozen` it does not pull.
+         */
+        post: operations["checkProfileDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/pulls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the pulls of a PCD profile database
+         * @description Lists pull records newest first (07-profiles §4 PcdPull), cursor-paged (API-024): the commits, trigger, status, counts by outcome, renames, notices and, for a blocked or failed pull, the failing file and error (PRF-024).
+         */
+        get: operations["listProfileDatabasePulls"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3965,7 +4061,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -4778,6 +4874,98 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The https repository; null for the Local database. */
+            repoUrl?: string | null;
+            branch: string;
+            /** @enum {string} */
+            updatePolicy: "auto" | "notify" | "frozen";
+            checkIntervalMin: number;
+            /** @description Unique across databases; resolves unqualified names (PRF-054). */
+            priority?: number | null;
+            /** @description The commit the effective state is built from (PRF-009). */
+            pinnedCommit?: string | null;
+            /** @description The branch head at the last check. */
+            remoteHead?: string | null;
+            /** Format: date-time */
+            checkedAt?: string | null;
+            /** @description The upstream schema tag the pin replayed. */
+            schemaVersion?: string | null;
+            /** @enum {string} */
+            health: "ok" | "update_blocked" | "error";
+            /** @description Why the last pull was blocked or failed. */
+            lastError?: string | null;
+        };
+        ProfileDatabaseLinkInput: {
+            name: string;
+            /** @description Clone suffix and picker label. */
+            shortName: string;
+            /** @description An https URL without credentials. */
+            repoUrl: string;
+            /** @default main */
+            branch: string;
+            /**
+             * @default override
+             * @enum {string}
+             */
+            strategy: "override" | "align" | "ask";
+            /**
+             * @default auto
+             * @enum {string}
+             */
+            updatePolicy: "auto" | "notify" | "frozen";
+            /** @default 60 */
+            checkIntervalMin: number;
+            /** @description Defaults to one more than the highest priority in use. */
+            priority?: number;
+        };
+        ProfileDatabaseSettingsInput: {
+            /** @enum {string} */
+            strategy?: "override" | "align" | "ask";
+            /** @enum {string} */
+            updatePolicy?: "auto" | "notify" | "frozen";
+            checkIntervalMin?: number;
+            branch?: string;
+            priority?: number;
+        };
+        ProfileDatabasePullInput: {
+            /** @description A full commit hash to pin; omit for the branch head. */
+            commit?: string;
+        };
+        ProfileDatabasePull: {
+            /** Format: int64 */
+            id: number;
+            fromCommit?: string | null;
+            toCommit?: string | null;
+            /** @enum {string} */
+            trigger: "schedule" | "manual" | "link" | "bootstrap" | "publish";
+            /** @enum {string} */
+            status: "running" | "applied" | "no_change" | "blocked" | "failed";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            added: number;
+            changed: number;
+            removed: number;
+            detached: number;
+            unchanged: number;
+            /** @description Patches left pending by this pull. */
+            conflicts: number;
+            renames: {
+                kind: components["schemas"]["ProfileAggregate"];
+                oldName: string;
+                newName: string;
+                /** @description False when inferred from equal content (PRF-030). */
+                journal: boolean;
+            }[];
+            notices: string[];
+            /** @description The op file that failed (PRF-024). */
+            file?: string | null;
+            error?: string | null;
+        };
+        ProfileDatabasePullPage: {
+            items: components["schemas"]["ProfileDatabasePull"][];
+            nextCursor: string | null;
         };
         ProfileDatabasePage: {
             items: components["schemas"]["ProfileDatabase"][];
@@ -9393,6 +9581,157 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileDatabasePage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    linkProfileDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileDatabaseLinkInput"];
+            };
+        };
+        responses: {
+            /** @description The linked database; its first pull is queued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProfileDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The database. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProfileDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileDatabaseSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The updated database. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    pullProfileDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProfileDatabasePullInput"];
+            };
+        };
+        responses: {
+            /** @description The pull is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    checkProfileDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The check is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProfileDatabasePulls: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of pulls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabasePullPage"];
                 };
             };
             default: components["responses"]["Problem"];

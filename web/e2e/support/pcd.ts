@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Stack } from './stack';
 
-// No served route links a PCD database or pulls upstream yet, so the test seeds
+// Pulling needs a reachable repository, so the test seeds
 // synthetic databases, entities and pending patches straight into the
 // disposable stack's SQLite state, then drives the real #136 and #142 routes.
 // Every name and value is invented for this test.

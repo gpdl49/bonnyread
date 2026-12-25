@@ -78,9 +78,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/oidcprovider"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
@@ -255,12 +258,18 @@ type Client struct {
 	Operation *OperationClient
 	// PairingSecret is the client for interacting with the PairingSecret builders.
 	PairingSecret *PairingSecretClient
+	// PcdBlob is the client for interacting with the PcdBlob builders.
+	PcdBlob *PcdBlobClient
 	// PcdDatabase is the client for interacting with the PcdDatabase builders.
 	PcdDatabase *PcdDatabaseClient
 	// PcdEntity is the client for interacting with the PcdEntity builders.
 	PcdEntity *PcdEntityClient
 	// PcdPatch is the client for interacting with the PcdPatch builders.
 	PcdPatch *PcdPatchClient
+	// PcdPull is the client for interacting with the PcdPull builders.
+	PcdPull *PcdPullClient
+	// PcdTreeFile is the client for interacting with the PcdTreeFile builders.
+	PcdTreeFile *PcdTreeFileClient
 	// PendingGrab is the client for interacting with the PendingGrab builders.
 	PendingGrab *PendingGrabClient
 	// Plugin is the client for interacting with the Plugin builders.
@@ -416,9 +425,12 @@ func (c *Client) init() {
 	c.OIDCProvider = NewOIDCProviderClient(c.config)
 	c.Operation = NewOperationClient(c.config)
 	c.PairingSecret = NewPairingSecretClient(c.config)
+	c.PcdBlob = NewPcdBlobClient(c.config)
 	c.PcdDatabase = NewPcdDatabaseClient(c.config)
 	c.PcdEntity = NewPcdEntityClient(c.config)
 	c.PcdPatch = NewPcdPatchClient(c.config)
+	c.PcdPull = NewPcdPullClient(c.config)
+	c.PcdTreeFile = NewPcdTreeFileClient(c.config)
 	c.PendingGrab = NewPendingGrabClient(c.config)
 	c.Plugin = NewPluginClient(c.config)
 	c.PluginKV = NewPluginKVClient(c.config)
@@ -614,9 +626,12 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		OIDCProvider:             NewOIDCProviderClient(cfg),
 		Operation:                NewOperationClient(cfg),
 		PairingSecret:            NewPairingSecretClient(cfg),
+		PcdBlob:                  NewPcdBlobClient(cfg),
 		PcdDatabase:              NewPcdDatabaseClient(cfg),
 		PcdEntity:                NewPcdEntityClient(cfg),
 		PcdPatch:                 NewPcdPatchClient(cfg),
+		PcdPull:                  NewPcdPullClient(cfg),
+		PcdTreeFile:              NewPcdTreeFileClient(cfg),
 		PendingGrab:              NewPendingGrabClient(cfg),
 		Plugin:                   NewPluginClient(cfg),
 		PluginKV:                 NewPluginKVClient(cfg),
@@ -739,9 +754,12 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		OIDCProvider:             NewOIDCProviderClient(cfg),
 		Operation:                NewOperationClient(cfg),
 		PairingSecret:            NewPairingSecretClient(cfg),
+		PcdBlob:                  NewPcdBlobClient(cfg),
 		PcdDatabase:              NewPcdDatabaseClient(cfg),
 		PcdEntity:                NewPcdEntityClient(cfg),
 		PcdPatch:                 NewPcdPatchClient(cfg),
+		PcdPull:                  NewPcdPullClient(cfg),
+		PcdTreeFile:              NewPcdTreeFileClient(cfg),
 		PendingGrab:              NewPendingGrabClient(cfg),
 		Plugin:                   NewPluginClient(cfg),
 		PluginKV:                 NewPluginKVClient(cfg),
@@ -825,16 +843,17 @@ func (c *Client) Use(hooks ...Hook) {
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
 		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret,
-		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV,
-		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -857,16 +876,17 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
 		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
 		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret,
-		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV,
-		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -999,12 +1019,18 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Operation.mutate(ctx, m)
 	case *PairingSecretMutation:
 		return c.PairingSecret.mutate(ctx, m)
+	case *PcdBlobMutation:
+		return c.PcdBlob.mutate(ctx, m)
 	case *PcdDatabaseMutation:
 		return c.PcdDatabase.mutate(ctx, m)
 	case *PcdEntityMutation:
 		return c.PcdEntity.mutate(ctx, m)
 	case *PcdPatchMutation:
 		return c.PcdPatch.mutate(ctx, m)
+	case *PcdPullMutation:
+		return c.PcdPull.mutate(ctx, m)
+	case *PcdTreeFileMutation:
+		return c.PcdTreeFile.mutate(ctx, m)
 	case *PendingGrabMutation:
 		return c.PendingGrab.mutate(ctx, m)
 	case *PluginMutation:
@@ -10058,6 +10084,139 @@ func (c *PairingSecretClient) mutate(ctx context.Context, m *PairingSecretMutati
 	}
 }
 
+// PcdBlobClient is a client for the PcdBlob schema.
+type PcdBlobClient struct {
+	config
+}
+
+// NewPcdBlobClient returns a client for the PcdBlob from the given config.
+func NewPcdBlobClient(c config) *PcdBlobClient {
+	return &PcdBlobClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pcdblob.Hooks(f(g(h())))`.
+func (c *PcdBlobClient) Use(hooks ...Hook) {
+	c.hooks.PcdBlob = append(c.hooks.PcdBlob, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pcdblob.Intercept(f(g(h())))`.
+func (c *PcdBlobClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PcdBlob = append(c.inters.PcdBlob, interceptors...)
+}
+
+// Create returns a builder for creating a PcdBlob entity.
+func (c *PcdBlobClient) Create() *PcdBlobCreate {
+	mutation := newPcdBlobMutation(c.config, OpCreate)
+	return &PcdBlobCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PcdBlob entities.
+func (c *PcdBlobClient) CreateBulk(builders ...*PcdBlobCreate) *PcdBlobCreateBulk {
+	return &PcdBlobCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PcdBlobClient) MapCreateBulk(slice any, setFunc func(*PcdBlobCreate, int)) *PcdBlobCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PcdBlobCreateBulk{err: fmt.Errorf("calling to PcdBlobClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PcdBlobCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PcdBlobCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PcdBlob.
+func (c *PcdBlobClient) Update() *PcdBlobUpdate {
+	mutation := newPcdBlobMutation(c.config, OpUpdate)
+	return &PcdBlobUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PcdBlobClient) UpdateOne(_m *PcdBlob) *PcdBlobUpdateOne {
+	mutation := newPcdBlobMutation(c.config, OpUpdateOne, withPcdBlob(_m))
+	return &PcdBlobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PcdBlobClient) UpdateOneID(id string) *PcdBlobUpdateOne {
+	mutation := newPcdBlobMutation(c.config, OpUpdateOne, withPcdBlobID(id))
+	return &PcdBlobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PcdBlob.
+func (c *PcdBlobClient) Delete() *PcdBlobDelete {
+	mutation := newPcdBlobMutation(c.config, OpDelete)
+	return &PcdBlobDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PcdBlobClient) DeleteOne(_m *PcdBlob) *PcdBlobDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PcdBlobClient) DeleteOneID(id string) *PcdBlobDeleteOne {
+	builder := c.Delete().Where(pcdblob.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PcdBlobDeleteOne{builder}
+}
+
+// Query returns a query builder for PcdBlob.
+func (c *PcdBlobClient) Query() *PcdBlobQuery {
+	return &PcdBlobQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePcdBlob},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PcdBlob entity by its id.
+func (c *PcdBlobClient) Get(ctx context.Context, id string) (*PcdBlob, error) {
+	return c.Query().Where(pcdblob.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PcdBlobClient) GetX(ctx context.Context, id string) *PcdBlob {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PcdBlobClient) Hooks() []Hook {
+	return c.hooks.PcdBlob
+}
+
+// Interceptors returns the client interceptors.
+func (c *PcdBlobClient) Interceptors() []Interceptor {
+	return c.inters.PcdBlob
+}
+
+func (c *PcdBlobClient) mutate(ctx context.Context, m *PcdBlobMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PcdBlobCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PcdBlobUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PcdBlobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PcdBlobDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PcdBlob mutation op: %q", m.Op())
+	}
+}
+
 // PcdDatabaseClient is a client for the PcdDatabase schema.
 type PcdDatabaseClient struct {
 	config
@@ -10502,6 +10661,304 @@ func (c *PcdPatchClient) mutate(ctx context.Context, m *PcdPatchMutation) (Value
 		return (&PcdPatchDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown PcdPatch mutation op: %q", m.Op())
+	}
+}
+
+// PcdPullClient is a client for the PcdPull schema.
+type PcdPullClient struct {
+	config
+}
+
+// NewPcdPullClient returns a client for the PcdPull from the given config.
+func NewPcdPullClient(c config) *PcdPullClient {
+	return &PcdPullClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pcdpull.Hooks(f(g(h())))`.
+func (c *PcdPullClient) Use(hooks ...Hook) {
+	c.hooks.PcdPull = append(c.hooks.PcdPull, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pcdpull.Intercept(f(g(h())))`.
+func (c *PcdPullClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PcdPull = append(c.inters.PcdPull, interceptors...)
+}
+
+// Create returns a builder for creating a PcdPull entity.
+func (c *PcdPullClient) Create() *PcdPullCreate {
+	mutation := newPcdPullMutation(c.config, OpCreate)
+	return &PcdPullCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PcdPull entities.
+func (c *PcdPullClient) CreateBulk(builders ...*PcdPullCreate) *PcdPullCreateBulk {
+	return &PcdPullCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PcdPullClient) MapCreateBulk(slice any, setFunc func(*PcdPullCreate, int)) *PcdPullCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PcdPullCreateBulk{err: fmt.Errorf("calling to PcdPullClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PcdPullCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PcdPullCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PcdPull.
+func (c *PcdPullClient) Update() *PcdPullUpdate {
+	mutation := newPcdPullMutation(c.config, OpUpdate)
+	return &PcdPullUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PcdPullClient) UpdateOne(_m *PcdPull) *PcdPullUpdateOne {
+	mutation := newPcdPullMutation(c.config, OpUpdateOne, withPcdPull(_m))
+	return &PcdPullUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PcdPullClient) UpdateOneID(id int64) *PcdPullUpdateOne {
+	mutation := newPcdPullMutation(c.config, OpUpdateOne, withPcdPullID(id))
+	return &PcdPullUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PcdPull.
+func (c *PcdPullClient) Delete() *PcdPullDelete {
+	mutation := newPcdPullMutation(c.config, OpDelete)
+	return &PcdPullDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PcdPullClient) DeleteOne(_m *PcdPull) *PcdPullDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PcdPullClient) DeleteOneID(id int64) *PcdPullDeleteOne {
+	builder := c.Delete().Where(pcdpull.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PcdPullDeleteOne{builder}
+}
+
+// Query returns a query builder for PcdPull.
+func (c *PcdPullClient) Query() *PcdPullQuery {
+	return &PcdPullQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePcdPull},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PcdPull entity by its id.
+func (c *PcdPullClient) Get(ctx context.Context, id int64) (*PcdPull, error) {
+	return c.Query().Where(pcdpull.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PcdPullClient) GetX(ctx context.Context, id int64) *PcdPull {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDatabase queries the database edge of a PcdPull.
+func (c *PcdPullClient) QueryDatabase(_m *PcdPull) *PcdDatabaseQuery {
+	query := (&PcdDatabaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(pcdpull.Table, pcdpull.FieldID, id),
+			sqlgraph.To(pcddatabase.Table, pcddatabase.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, pcdpull.DatabaseTable, pcdpull.DatabaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PcdPullClient) Hooks() []Hook {
+	return c.hooks.PcdPull
+}
+
+// Interceptors returns the client interceptors.
+func (c *PcdPullClient) Interceptors() []Interceptor {
+	return c.inters.PcdPull
+}
+
+func (c *PcdPullClient) mutate(ctx context.Context, m *PcdPullMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PcdPullCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PcdPullUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PcdPullUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PcdPullDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PcdPull mutation op: %q", m.Op())
+	}
+}
+
+// PcdTreeFileClient is a client for the PcdTreeFile schema.
+type PcdTreeFileClient struct {
+	config
+}
+
+// NewPcdTreeFileClient returns a client for the PcdTreeFile from the given config.
+func NewPcdTreeFileClient(c config) *PcdTreeFileClient {
+	return &PcdTreeFileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pcdtreefile.Hooks(f(g(h())))`.
+func (c *PcdTreeFileClient) Use(hooks ...Hook) {
+	c.hooks.PcdTreeFile = append(c.hooks.PcdTreeFile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pcdtreefile.Intercept(f(g(h())))`.
+func (c *PcdTreeFileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PcdTreeFile = append(c.inters.PcdTreeFile, interceptors...)
+}
+
+// Create returns a builder for creating a PcdTreeFile entity.
+func (c *PcdTreeFileClient) Create() *PcdTreeFileCreate {
+	mutation := newPcdTreeFileMutation(c.config, OpCreate)
+	return &PcdTreeFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PcdTreeFile entities.
+func (c *PcdTreeFileClient) CreateBulk(builders ...*PcdTreeFileCreate) *PcdTreeFileCreateBulk {
+	return &PcdTreeFileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PcdTreeFileClient) MapCreateBulk(slice any, setFunc func(*PcdTreeFileCreate, int)) *PcdTreeFileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PcdTreeFileCreateBulk{err: fmt.Errorf("calling to PcdTreeFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PcdTreeFileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PcdTreeFileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PcdTreeFile.
+func (c *PcdTreeFileClient) Update() *PcdTreeFileUpdate {
+	mutation := newPcdTreeFileMutation(c.config, OpUpdate)
+	return &PcdTreeFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PcdTreeFileClient) UpdateOne(_m *PcdTreeFile) *PcdTreeFileUpdateOne {
+	mutation := newPcdTreeFileMutation(c.config, OpUpdateOne, withPcdTreeFile(_m))
+	return &PcdTreeFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PcdTreeFileClient) UpdateOneID(id int64) *PcdTreeFileUpdateOne {
+	mutation := newPcdTreeFileMutation(c.config, OpUpdateOne, withPcdTreeFileID(id))
+	return &PcdTreeFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PcdTreeFile.
+func (c *PcdTreeFileClient) Delete() *PcdTreeFileDelete {
+	mutation := newPcdTreeFileMutation(c.config, OpDelete)
+	return &PcdTreeFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PcdTreeFileClient) DeleteOne(_m *PcdTreeFile) *PcdTreeFileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PcdTreeFileClient) DeleteOneID(id int64) *PcdTreeFileDeleteOne {
+	builder := c.Delete().Where(pcdtreefile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PcdTreeFileDeleteOne{builder}
+}
+
+// Query returns a query builder for PcdTreeFile.
+func (c *PcdTreeFileClient) Query() *PcdTreeFileQuery {
+	return &PcdTreeFileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePcdTreeFile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PcdTreeFile entity by its id.
+func (c *PcdTreeFileClient) Get(ctx context.Context, id int64) (*PcdTreeFile, error) {
+	return c.Query().Where(pcdtreefile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PcdTreeFileClient) GetX(ctx context.Context, id int64) *PcdTreeFile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryBlob queries the blob edge of a PcdTreeFile.
+func (c *PcdTreeFileClient) QueryBlob(_m *PcdTreeFile) *PcdBlobQuery {
+	query := (&PcdBlobClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(pcdtreefile.Table, pcdtreefile.FieldID, id),
+			sqlgraph.To(pcdblob.Table, pcdblob.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, pcdtreefile.BlobTable, pcdtreefile.BlobColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PcdTreeFileClient) Hooks() []Hook {
+	return c.hooks.PcdTreeFile
+}
+
+// Interceptors returns the client interceptors.
+func (c *PcdTreeFileClient) Interceptors() []Interceptor {
+	return c.inters.PcdTreeFile
+}
+
+func (c *PcdTreeFileClient) mutate(ctx context.Context, m *PcdTreeFileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PcdTreeFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PcdTreeFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PcdTreeFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PcdTreeFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PcdTreeFile mutation op: %q", m.Op())
 	}
 }
 
@@ -16596,14 +17053,15 @@ type (
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
-		PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile,
-		QualitySize, RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Schedule,
-		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
+		PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey,
+		ProfileScore, QualityProfile, QualitySize, RateLimitKey, RateLimitUsage,
+		ReleaseDecision, RequestChild, RequestQuota, RoleAssignment, RootFolder,
+		RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
@@ -16617,15 +17075,15 @@ type (
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
-		PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile,
-		QualitySize, RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Schedule,
-		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Interceptor
+		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
+		PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey,
+		ProfileScore, QualityProfile, QualitySize, RateLimitKey, RateLimitUsage,
+		ReleaseDecision, RequestChild, RequestQuota, RoleAssignment, RootFolder,
+		RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

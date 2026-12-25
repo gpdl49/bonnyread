@@ -35,6 +35,8 @@ const (
 	FieldRevision = "revision"
 	// FieldUpstreamDoc holds the string denoting the upstream_doc field in the database.
 	FieldUpstreamDoc = "upstream_doc"
+	// FieldProblems holds the string denoting the problems field in the database.
+	FieldProblems = "problems"
 	// EdgeDatabase holds the string denoting the database edge name in mutations.
 	EdgeDatabase = "database"
 	// Table holds the table name of the pcdentity in the database.
@@ -61,6 +63,7 @@ var Columns = []string{
 	FieldUpstreamPresent,
 	FieldRevision,
 	FieldUpstreamDoc,
+	FieldProblems,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).

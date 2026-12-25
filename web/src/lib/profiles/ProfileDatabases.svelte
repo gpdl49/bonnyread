@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { aggregateLabel, aggregates, ProfileDatabases, shown, type PendingResolution, type PendingWrite, type Resolution } from './pcd.svelte';
   import ProfileEntityEditor from './ProfileEntityEditor.svelte';
+  import ProfileDatabaseGit from './ProfileDatabaseGit.svelte';
+  import ProfileDatabaseLink from './ProfileDatabaseLink.svelte';
   import { shownRaw } from './entity-edit';
 
   type Scope = PendingResolution['scope'];
@@ -146,6 +148,10 @@
       <p class="banner error" role="alert" data-stale>{pcd.stale.message}</p>
     {/if}
 
+    {#if pcd.state === 'ready'}
+      <ProfileDatabaseLink {pcd} />
+    {/if}
+
     {#if pcd.state !== 'ready'}
       <p class="empty" role="status">Loading profile databases…</p>
     {:else if !pcd.databases.length}
@@ -160,6 +166,7 @@
                   disabled={busy} onclick={() => pcd.select(database.id)}>
                   <strong>{database.name}</strong>
                   <span class="subtle">{database.shortName} · {database.kind}</span>
+                  {#if database.health !== 'ok'}<span class="pill" data-tone="warn">{database.health.replaceAll('_', ' ')}</span>{/if}
                 </button>
                 <dl class="facts">
                   <dt>Strategy</dt><dd>{strategyText[database.strategy]}</dd>
@@ -178,6 +185,9 @@
         {#if pcd.selected}
           {@const db = pcd.selected}
           <div class="pcd-detail">
+            {#if db.kind !== 'local'}
+              <ProfileDatabaseGit {pcd} {db} />
+            {/if}
             <section aria-labelledby="pcd-conflicts-title">
               <h3 id="pcd-conflicts-title">Pending conflicts in {db.name}</h3>
               {#if !pcd.canResolve && pcd.conflicts.length}

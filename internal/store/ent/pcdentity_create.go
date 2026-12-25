@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PcdEntityCreate is the builder for creating a PcdEntity entity.
@@ -126,6 +127,12 @@ func (_c *PcdEntityCreate) SetNillableUpstreamDoc(v *string) *PcdEntityCreate {
 	if v != nil {
 		_c.SetUpstreamDoc(*v)
 	}
+	return _c
+}
+
+// SetProblems sets the "problems" field.
+func (_c *PcdEntityCreate) SetProblems(v []model.PcdProblem) *PcdEntityCreate {
+	_c.mutation.SetProblems(v)
 	return _c
 }
 
@@ -321,6 +328,10 @@ func (_c *PcdEntityCreate) createSpec() (*PcdEntity, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpstreamDoc(); ok {
 		_spec.SetField(pcdentity.FieldUpstreamDoc, field.TypeString, value)
 		_node.UpstreamDoc = &value
+	}
+	if value, ok := _c.mutation.Problems(); ok {
+		_spec.SetField(pcdentity.FieldProblems, field.TypeJSON, value)
+		_node.Problems = value
 	}
 	if nodes := _c.mutation.DatabaseIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

@@ -753,6 +753,18 @@ func (f PairingSecretFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PairingSecretMutation", m)
 }
 
+// The PcdBlobFunc type is an adapter to allow the use of ordinary
+// function as PcdBlob mutator.
+type PcdBlobFunc func(context.Context, *ent.PcdBlobMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PcdBlobFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PcdBlobMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdBlobMutation", m)
+}
+
 // The PcdDatabaseFunc type is an adapter to allow the use of ordinary
 // function as PcdDatabase mutator.
 type PcdDatabaseFunc func(context.Context, *ent.PcdDatabaseMutation) (ent.Value, error)
@@ -787,6 +799,30 @@ func (f PcdPatchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdPatchMutation", m)
+}
+
+// The PcdPullFunc type is an adapter to allow the use of ordinary
+// function as PcdPull mutator.
+type PcdPullFunc func(context.Context, *ent.PcdPullMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PcdPullFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PcdPullMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdPullMutation", m)
+}
+
+// The PcdTreeFileFunc type is an adapter to allow the use of ordinary
+// function as PcdTreeFile mutator.
+type PcdTreeFileFunc func(context.Context, *ent.PcdTreeFileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PcdTreeFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PcdTreeFileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdTreeFileMutation", m)
 }
 
 // The PendingGrabFunc type is an adapter to allow the use of ordinary

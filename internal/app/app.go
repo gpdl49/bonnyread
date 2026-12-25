@@ -317,6 +317,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
 	app.addDefinitionWorkers(workers)
+	app.addProfileDatabaseWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
 	app.addScanWorkers(workers, config.NodeID)
 	river.AddWorker(workers, &requestFulfilWorker{app: app})

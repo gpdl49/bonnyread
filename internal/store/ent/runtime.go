@@ -66,9 +66,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/oidcprovider"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
@@ -1857,6 +1860,12 @@ func init() {
 	pairingsecretDescID := pairingsecretFields[0].Descriptor()
 	// pairingsecret.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	pairingsecret.IDValidator = pairingsecretDescID.Validators[0].(func(string) error)
+	pcdblobFields := schema.PcdBlob{}.Fields()
+	_ = pcdblobFields
+	// pcdblobDescID is the schema descriptor for id field.
+	pcdblobDescID := pcdblobFields[0].Descriptor()
+	// pcdblob.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	pcdblob.IDValidator = pcdblobDescID.Validators[0].(func(string) error)
 	pcddatabaseFields := schema.PcdDatabase{}.Fields()
 	_ = pcddatabaseFields
 	// pcddatabaseDescCreatedAt is the schema descriptor for created_at field.
@@ -1891,6 +1900,16 @@ func init() {
 	pcddatabase.DefaultPinRevision = pcddatabaseDescPinRevision.Default.(int64)
 	// pcddatabase.PinRevisionValidator is a validator for the "pin_revision" field. It is called by the builders before save.
 	pcddatabase.PinRevisionValidator = pcddatabaseDescPinRevision.Validators[0].(func(int64) error)
+	// pcddatabaseDescBranch is the schema descriptor for branch field.
+	pcddatabaseDescBranch := pcddatabaseFields[12].Descriptor()
+	// pcddatabase.DefaultBranch holds the default value on creation for the branch field.
+	pcddatabase.DefaultBranch = pcddatabaseDescBranch.Default.(string)
+	// pcddatabaseDescCheckIntervalMin is the schema descriptor for check_interval_min field.
+	pcddatabaseDescCheckIntervalMin := pcddatabaseFields[14].Descriptor()
+	// pcddatabase.DefaultCheckIntervalMin holds the default value on creation for the check_interval_min field.
+	pcddatabase.DefaultCheckIntervalMin = pcddatabaseDescCheckIntervalMin.Default.(int)
+	// pcddatabase.CheckIntervalMinValidator is a validator for the "check_interval_min" field. It is called by the builders before save.
+	pcddatabase.CheckIntervalMinValidator = pcddatabaseDescCheckIntervalMin.Validators[0].(func(int) error)
 	pcdentityFields := schema.PcdEntity{}.Fields()
 	_ = pcdentityFields
 	// pcdentityDescCreatedAt is the schema descriptor for created_at field.
@@ -1937,6 +1956,30 @@ func init() {
 	pcdpatch.DefaultUpdatedAt = pcdpatchDescUpdatedAt.Default.(func() time.Time)
 	// pcdpatch.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	pcdpatch.UpdateDefaultUpdatedAt = pcdpatchDescUpdatedAt.UpdateDefault.(func() time.Time)
+	pcdpullFields := schema.PcdPull{}.Fields()
+	_ = pcdpullFields
+	// pcdpullDescStartedAt is the schema descriptor for started_at field.
+	pcdpullDescStartedAt := pcdpullFields[7].Descriptor()
+	// pcdpull.DefaultStartedAt holds the default value on creation for the started_at field.
+	pcdpull.DefaultStartedAt = pcdpullDescStartedAt.Default.(func() time.Time)
+	pcdtreefileFields := schema.PcdTreeFile{}.Fields()
+	_ = pcdtreefileFields
+	// pcdtreefileDescOwnerKey is the schema descriptor for owner_key field.
+	pcdtreefileDescOwnerKey := pcdtreefileFields[2].Descriptor()
+	// pcdtreefile.OwnerKeyValidator is a validator for the "owner_key" field. It is called by the builders before save.
+	pcdtreefile.OwnerKeyValidator = pcdtreefileDescOwnerKey.Validators[0].(func(string) error)
+	// pcdtreefileDescCommit is the schema descriptor for commit field.
+	pcdtreefileDescCommit := pcdtreefileFields[3].Descriptor()
+	// pcdtreefile.CommitValidator is a validator for the "commit" field. It is called by the builders before save.
+	pcdtreefile.CommitValidator = pcdtreefileDescCommit.Validators[0].(func(string) error)
+	// pcdtreefileDescPath is the schema descriptor for path field.
+	pcdtreefileDescPath := pcdtreefileFields[4].Descriptor()
+	// pcdtreefile.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	pcdtreefile.PathValidator = pcdtreefileDescPath.Validators[0].(func(string) error)
+	// pcdtreefileDescBlobID is the schema descriptor for blob_id field.
+	pcdtreefileDescBlobID := pcdtreefileFields[5].Descriptor()
+	// pcdtreefile.BlobIDValidator is a validator for the "blob_id" field. It is called by the builders before save.
+	pcdtreefile.BlobIDValidator = pcdtreefileDescBlobID.Validators[0].(func(string) error)
 	pendinggrabFields := schema.PendingGrab{}.Fields()
 	_ = pendinggrabFields
 	// pendinggrabDescItemID is the schema descriptor for item_id field.

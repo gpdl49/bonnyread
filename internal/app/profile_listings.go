@@ -46,12 +46,7 @@ func (app *App) ListProfileDatabases(ctx context.Context, params gen.ListProfile
 		return body, err
 	}
 	for _, r := range rows {
-		body.Items = append(body.Items, gen.ProfileDatabase{
-			Id: r.ID, Name: r.Name, ShortName: r.ShortName, Kind: gen.ProfileDatabaseKind(r.Kind),
-			Strategy: gen.ProfileDatabaseStrategy(r.Strategy), Writable: r.Writable,
-			EntityCount: r.EntityCount, PendingConflicts: r.PendingConflicts,
-			CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC(),
-		})
+		body.Items = append(body.Items, profileDatabaseBody(r))
 	}
 	setPcdNextCursor(&body.NextCursor, scope, next)
 	return body, nil

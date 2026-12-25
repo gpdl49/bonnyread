@@ -74,9 +74,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/oidcprovider"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
@@ -240,9 +243,12 @@ func checkColumn(t, c string) error {
 			oidcprovider.Table:             oidcprovider.ValidColumn,
 			operation.Table:                operation.ValidColumn,
 			pairingsecret.Table:            pairingsecret.ValidColumn,
+			pcdblob.Table:                  pcdblob.ValidColumn,
 			pcddatabase.Table:              pcddatabase.ValidColumn,
 			pcdentity.Table:                pcdentity.ValidColumn,
 			pcdpatch.Table:                 pcdpatch.ValidColumn,
+			pcdpull.Table:                  pcdpull.ValidColumn,
+			pcdtreefile.Table:              pcdtreefile.ValidColumn,
 			pendinggrab.Table:              pendinggrab.ValidColumn,
 			plugin.Table:                   plugin.ValidColumn,
 			pluginkv.Table:                 pluginkv.ValidColumn,
