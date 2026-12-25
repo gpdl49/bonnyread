@@ -18,6 +18,7 @@ default_locations='default
 https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 locations=${KUBECONFORM_SCHEMA_LOCATIONS:-$default_locations}
 work=$(mktemp -d)
+mkdir "$work/schema-cache"
 trap 'rm -rf -- "$work"' EXIT
 failures=0
 
@@ -52,13 +53,18 @@ for values in "$chart"/ci/*-values.yaml; do
 		fail "$name: helm lint failed"
 	}
 	render "$name" -f "$values"
-	set -- -strict -summary -kubernetes-version "$kube_version"
+	# The cache downloads each schema once across cases; one retry absorbs a
+	# transient download failure.
+	set -- -strict -summary -cache "$work/schema-cache" -kubernetes-version "$kube_version"
 	while IFS= read -r location; do
 		[ -n "$location" ] && set -- "$@" -schema-location "$location"
 	done <<LOCATIONS
 $locations
 LOCATIONS
-	kubeconform "$@" "$work/$name.yaml" || fail "$name: kubeconform failed"
+	kubeconform "$@" "$work/$name.yaml" >"$work/kc-$name.txt" 2>&1 ||
+		{ sleep 5 && kubeconform "$@" "$work/$name.yaml" >"$work/kc-$name.txt" 2>&1; } ||
+		fail "$name: kubeconform failed"
+	cat "$work/kc-$name.txt"
 	# DEP-057: no RBAC and no service account token in any case.
 	lacks "$name" '^kind: \(Cluster\)\?Role'
 	lacks "$name" '^kind: \(Cluster\)\?RoleBinding'
