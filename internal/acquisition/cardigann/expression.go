@@ -39,7 +39,10 @@ func parseExpression(source string) (expression, error) {
 	return expr, nil
 }
 
-type expressionParser struct{ rest string }
+type expressionParser struct {
+	rest string
+	open int // parenthesised groups not yet closed
+}
 
 func (p *expressionParser) next() string {
 	p.rest = strings.TrimLeft(p.rest, " \t")
@@ -79,10 +82,12 @@ func (p *expressionParser) parse(depth int) (expression, error) {
 	token := p.next()
 	switch token {
 	case "(":
+		p.open++
 		expr, err := p.parse(depth + 1)
 		if err == nil && p.next() != ")" {
 			err = ErrAction
 		}
+		p.open--
 		return expr, err
 	case "and", "or", "eq", "ne":
 		expr := expression{token: token}
@@ -98,6 +103,16 @@ func (p *expressionParser) parse(depth int) (expression, error) {
 				return expression{}, err
 			}
 			expr.args = append(expr.args, arg)
+			// Jackett and Prowlarr rewrite logic functions with a regex
+			// in which a variable operand may end in one ")". A single
+			// unmatched ")" after an operand that ends in a variable is
+			// therefore absorbed; 1337x relies on this with
+			// "(eq .A .B))". A ")" after a string literal still fails, as
+			// does one that would close an open group.
+			bookmark = p.rest
+			if p.open != 0 || !arg.endsInVariable() || p.next() != ")" {
+				p.rest = bookmark
+			}
 		}
 		if len(expr.args) < 2 || ((token == "eq" || token == "ne") && len(expr.args) != 2) {
 			return expression{}, ErrAction
@@ -131,6 +146,18 @@ func (p *expressionParser) parse(depth int) (expression, error) {
 		return expression{value: value}, nil
 	}
 	return expression{}, ErrAction
+}
+
+// endsInVariable reports whether the last operand of e, read left to right,
+// is a variable rather than a string literal or a re_replace call.
+func (e expression) endsInVariable() bool {
+	switch e.token {
+	case "and", "or", "eq", "ne":
+		return e.args[len(e.args)-1].endsInVariable()
+	case "", "re_replace":
+		return false
+	}
+	return true
 }
 
 func quoted(token string) (string, bool) {
