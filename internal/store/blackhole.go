@@ -134,16 +134,21 @@ func (b localBlackholeStore) save(ctx context.Context, r blackhole.Record, rev i
 		if err := b.check(ctx, tx); err != nil {
 			return err
 		}
-		n, err := tx.Catalog.BlackholeState.Update().Where(
-			blackholestate.DownloadIDEQ(b.id.String()), blackholestate.NamespaceIDEQ(b.namespace),
-			blackholestate.RevisionEQ(rev),
-		).SetPhase(blackholestate.Phase(r.Phase)).SetBaseline(r.Baseline).AddRevision(1).Save(ctx)
-		if err != nil {
-			return err
-		}
-		if n != 1 {
-			return ErrStaleClaim
-		}
-		return nil
+		return b.saveAtRevision(ctx, tx, r, rev)
 	})
+}
+
+// The caller must already hold the subject and attempt fence in tx.
+func (b localBlackholeStore) saveAtRevision(ctx context.Context, tx *Tx, r blackhole.Record, rev int64) error {
+	n, err := tx.Catalog.BlackholeState.Update().Where(
+		blackholestate.DownloadIDEQ(b.id.String()), blackholestate.NamespaceIDEQ(b.namespace),
+		blackholestate.RevisionEQ(rev),
+	).SetPhase(blackholestate.Phase(r.Phase)).SetBaseline(r.Baseline).AddRevision(1).Save(ctx)
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrStaleClaim
+	}
+	return nil
 }

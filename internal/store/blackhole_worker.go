@@ -165,31 +165,74 @@ func (w *blackholeWorker) poll(ctx context.Context, sink blackholeHandoffSink) e
 	if err != nil {
 		return w.invalidate(ctx, now, err)
 	}
-	defer closeBlackholeRoots(roots)
 	entry, revision, err := w.store.observeAt(ctx, roots, now)
+	closeBlackholeRoots(roots)
 	if err != nil || entry == "" {
 		return err
 	}
+	return w.handoff(ctx, entry, revision, sink)
+}
+
+func (w *blackholeWorker) handoff(ctx context.Context, entry string, revision int64, sink blackholeHandoffSink) error {
 	if sink == nil {
 		return errors.New("missing blackhole handoff sink")
 	}
-	// observeAt already committed. If another poll/reset committed during
-	// this tick, the expected revision no longer matches. Retry by polling.
 	h := blackholeHandoff{Download: w.store.id, Namespace: w.store.namespace, Completed: w.config.completed.pin, Entry: entry, Revision: revision}
-	return w.store.db.Transact(ctx, func(tx *Tx) error {
+	var rejected error
+	err := w.store.db.Transact(ctx, func(tx *Tx) error {
 		if err := w.store.check(ctx, tx); err != nil {
 			return err
 		}
-		current, err := tx.Catalog.BlackholeState.Query().Where(
+		row, err := tx.Catalog.BlackholeState.Query().Where(
 			blackholestate.DownloadID(h.Download.String()), blackholestate.NamespaceID(h.Namespace),
 			blackholestate.Revision(h.Revision), blackholestate.PhaseEQ(blackholestate.PhasePublished),
-		).Exist(ctx)
+		).Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrStaleClaim
+		}
 		if err != nil {
 			return err
 		}
-		if !current {
-			return ErrStaleClaim
+		r := blackhole.Record{ID: h.Download, Roots: row.Roots, Settle: time.Duration(row.SettleNs), Phase: blackhole.Published, Baseline: row.Baseline}
+		now := w.now().UTC()
+		rejected = w.revalidateHandoff(r, entry, now)
+		if rejected != nil {
+			// Commit the reset before returning the filesystem error. A new
+			// sample must start a full settle interval after a mismatch.
+			last := r.Baseline.Last
+			if now.After(last) {
+				last = now
+			}
+			r.Baseline = blackhole.Baseline{Last: last}
+			return w.store.saveAtRevision(ctx, tx, r, revision)
 		}
 		return sink(ctx, tx, h)
 	})
+	return errors.Join(rejected, err)
+}
+
+func (w *blackholeWorker) revalidateHandoff(r blackhole.Record, entry string, now time.Time) error {
+	if entry == "" || r.Baseline.Since.IsZero() || r.Baseline.Last.Sub(r.Baseline.Since) < r.Settle {
+		return errors.New("missing settled blackhole observation")
+	}
+	roots, err := w.config.open()
+	if err != nil {
+		return err
+	}
+	defer closeBlackholeRoots(roots)
+	current, observed, err := r.Poll(roots, now)
+	if err != nil {
+		return err
+	}
+	if observed != entry || current.Baseline.Tree != r.Baseline.Tree || !current.Baseline.Since.Equal(r.Baseline.Since) {
+		return errors.New("settled blackhole payload changed before handoff")
+	}
+	// The scan uses pinned handles. Confirm the configured paths still
+	// resolve to those identities before writing the import request.
+	paths, err := w.config.open()
+	if err != nil {
+		return err
+	}
+	closeBlackholeRoots(paths)
+	return nil
 }
