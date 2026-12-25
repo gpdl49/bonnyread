@@ -197,14 +197,15 @@
                       </div>
                       <ul class="pcd-conflicts">
                         {#each group.items as item (item.patchId)}
+                          {@const raw = pcd.conflictsRaw.get(item.patchId)}
                           <li>
                             <code>{item.path}</code>
                             {#if item.conflict}<span class="pill" data-tone="warn">{item.conflict.replaceAll('_', ' ')}</span>{/if}
                             {#if item.layer === 'draft'}<span class="pill">draft</span>{/if}
                             <dl class="facts pcd-values">
-                              <dt>Was</dt><dd><code>{shown(item.base)}</code></dd>
-                              <dt>Upstream now</dt><dd><code>{shown(item.pendingUpstream)}</code></dd>
-                              <dt>Yours</dt><dd><code>{shown(item.value)}</code></dd>
+                              <dt>Was</dt><dd><code>{raw ? shownRaw(raw.base) : shown(item.base)}</code></dd>
+                              <dt>Upstream now</dt><dd><code>{raw ? shownRaw(raw.pendingUpstream) : shown(item.pendingUpstream)}</code></dd>
+                              <dt>Yours</dt><dd><code>{raw ? shownRaw(raw.value) : shown(item.value)}</code></dd>
                             </dl>
                             {#if item.layer === 'local'}
                               {@render actions('conflicts', group.entityId, group.entityName, group.revision, [item.path], `${group.entityName} ${item.path}`)}
@@ -271,7 +272,8 @@
                           <td><code>{exact(path.path, 'effective', path.effective)}</code></td>
                           <td>
                             {#if path.state === 'pending' && path.local}
-                              <span>upstream now <code>{shown(path.local.pendingUpstream)}</code>, was <code>{shown(path.local.base)}</code></span>
+                              {@const local = pcd.entityRaw?.paths.get(path.path)?.local}
+                              <span>upstream now <code>{local ? shownRaw(local.pendingUpstream) : shown(path.local.pendingUpstream)}</code>, was <code>{local ? shownRaw(local.base) : shown(path.local.base)}</code></span>
                               {@render actions('entity', entity.id, entity.name, entity.revision, [path.path], `${entity.name} ${path.path}`)}
                             {:else if path.state === 'pending'}
                               <span class="subtle">Draft conflict</span>

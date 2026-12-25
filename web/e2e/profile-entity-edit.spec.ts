@@ -281,6 +281,21 @@ test('editing one path never rewrites values the browser cannot represent, and a
   ]);
   await expect(entity.getByRole('row', { name: /protocol/ }).getByRole('cell').nth(2)).toHaveText(edited);
 
+  // A key repeated inside an edited object, even spelled with an escape, is
+  // refused before review: the server would silently keep only the last one.
+  await entity.getByRole('button', { name: 'Edit local values of Synthetic Precise Delay' }).click();
+  const protocolField = form.getByRole('textbox', { name: 'protocol' });
+  await protocolField.fill('{"preferred_protocol":"prefer_usenet","synthetic":{"a":1,"\\u0061":2}}');
+  await form.getByRole('button', { name: 'Review changes' }).click();
+  await expect(protocolField).toHaveAttribute('aria-invalid', 'true');
+  await expect(protocolField).toHaveAccessibleDescription(/The key "a" appears more than once in one object/);
+  await expect(confirmSave).toHaveCount(0);
+  await protocolField.fill('{"preferred_protocol":"prefer_usenet","preferred_protocol":"only_usenet"}');
+  await form.getByRole('button', { name: 'Review changes' }).click();
+  await expect(protocolField).toHaveAccessibleDescription(/The key "preferred_protocol" appears more than once/);
+  await form.getByRole('button', { name: 'Cancel editing' }).click();
+  expect(writes).toHaveLength(2);
+
   // A path named __proto__ is an ordinary key: it is sent as typed and the
   // server's refusal of the unknown path is shown with the edit.
   await entity.getByRole('button', { name: 'Edit local values of Synthetic Precise Delay' }).click();
@@ -336,4 +351,52 @@ test('resetting a local value that sits on a draft patch says the draft value ta
   ]);
   // Only the draft is left on torrent_delay, so it offers no local reset.
   await expect(torrentRow.getByRole('button')).toHaveCount(0);
+});
+
+test('conflict values that round to the same browser number stay distinct, also on later pages', async ({ page, stack }) => {
+  await signIn(page, stack);
+  seedProfileDatabases(stack);
+  // 2^53 + 1 and 2^53 both parse to 9007199254740992 in JavaScript.
+  const [was, upstreamNow, yours] = ['9007199254740993', '9007199254740992', '9007199254740995'];
+  withDatabase(stack, (db) => {
+    const { created_at: now } = db.prepare('SELECT created_at FROM users LIMIT 1').get() as { created_at: string };
+    const database = Number(db.prepare('INSERT INTO pcd_databases (created_at, updated_at, name, short_name, kind, conflict_strategy, writable) VALUES (?, ?, \'Synthetic Precision\', \'synprecision\', \'git\', \'ask\', 0)')
+      .run(now, now).lastInsertRowid);
+    const entity = db.prepare('INSERT INTO pcd_entities (created_at, updated_at, kind, name, name_fold, origin, upstream_present, revision, upstream_doc, database_id) VALUES (?, ?, \'delay_profile\', ?, ?, \'upstream\', 1, 1, ?, ?)');
+    const patch = db.prepare('INSERT INTO pcd_patches (layer, op, path, base, value, state, conflict_reason, pending_upstream, updated_at, entity_id) VALUES (\'local\', \'set\', \'torrent_delay\', ?, ?, \'pending\', \'guard_mismatch\', ?, ?, ?)');
+    // 50 ordinary conflicts fill the first page; the precise one is listed 51st.
+    for (let n = 1; n <= 51; n++) {
+      const name = n === 51 ? 'Synthetic Precise Conflict' : `Synthetic Filler ${String(n).padStart(2, '0')}`;
+      const upstream = n === 51 ? upstreamNow : '30';
+      const id = Number(entity.run(now, now, name, name.toLowerCase(), `{"name":${JSON.stringify(name)},"protocol":{"preferred_protocol":"prefer_usenet"},"usenet_delay":15,"torrent_delay":${upstream},"bypass":{"bypass_if_highest_quality":true,"bypass_if_above_custom_format_score":false}}`, database).lastInsertRowid);
+      if (n === 51) patch.run(was, yours, upstreamNow, now, id);
+      else patch.run('60', '120', '30', now, id);
+    }
+  });
+
+  await page.getByRole('link', { name: 'Profiles', exact: true }).click();
+  const panel = region(page, 'Profile databases');
+  await panel.getByRole('navigation', { name: 'Linked profile databases' }).getByRole('button', { name: /Synthetic Precision/ }).click();
+  const conflicts = panel.getByRole('region', { name: 'Pending conflicts in Synthetic Precision' });
+  await expect(conflicts.getByRole('listitem', { name: /^Conflicts for / })).toHaveCount(50);
+  const precise = conflicts.getByRole('listitem', { name: 'Conflicts for Synthetic Precise Conflict' });
+  await expect(precise).toHaveCount(0);
+  await conflicts.getByRole('button', { name: 'More conflicts' }).click();
+  await expect(precise).toBeVisible();
+  const values = precise.locator('.pcd-conflicts > li dd');
+  await expect(values).toHaveText([was, upstreamNow, yours]);
+
+  // Opening keep for review keeps the distinct values in view next to the decision.
+  await precise.getByRole('button', { name: 'Keep mine for Synthetic Precise Conflict torrent_delay' }).click();
+  await expect(precise.getByRole('group', { name: 'Confirm keep mine for Synthetic Precise Conflict torrent_delay' })).toBeVisible();
+  await expect(values).toHaveText([was, upstreamNow, yours]);
+  await precise.getByRole('button', { name: 'Cancel' }).click();
+
+  // The entity's provenance shows the same exact values.
+  await precise.getByRole('button', { name: 'Review Synthetic Precise Conflict' }).click();
+  const entity = panel.getByRole('region', { name: 'Synthetic Precise Conflict', exact: true });
+  const row = entity.getByRole('row', { name: /torrent_delay/ });
+  await expect(row.getByRole('cell').nth(1)).toHaveText(upstreamNow);
+  await expect(row.getByRole('cell').nth(2)).toHaveText(yours);
+  await expect(row.getByRole('cell').nth(3)).toContainText(`upstream now ${upstreamNow}, was ${was}`);
 });

@@ -19,7 +19,18 @@ export type RawNode = { raw: string; members?: Map<string, RawNode>; items?: Raw
 const numberPattern = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const stringPattern = /"(?:[^"\\\u0000-\u001f]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"/y;
 
-/** Parses one JSON text (RFC 8259) without converting numbers. Throws SyntaxError when the text is not JSON. */
+/** A JSON text that has the same key twice in one object; the server would keep only the last one. */
+export class DuplicateKeyError extends SyntaxError {
+  constructor(readonly key: string) {
+    super(`The key ${JSON.stringify(key)} appears more than once in one object.`);
+  }
+}
+
+/**
+ * Parses one JSON text (RFC 8259) without converting numbers. Throws
+ * SyntaxError when the text is not JSON, and DuplicateKeyError when an object
+ * repeats a key after decoding escapes ("a" and "\u0061" are the same key).
+ */
 export function parseRaw(text: string): RawNode {
   let at = 0;
   const fail = (): never => {
@@ -54,8 +65,10 @@ export function parseRaw(text: string): RawNode {
         space();
         if (text.charAt(at) !== ':') fail();
         at++;
+        const name = JSON.parse(key) as string;
+        if (members.has(name)) throw new DuplicateKeyError(name);
         const member = value();
-        members.set(JSON.parse(key) as string, member);
+        members.set(name, member);
         parts.push(`${key}:${member.raw}`);
         space();
         if (text.charAt(at) === ',') { at++; continue; }
@@ -101,7 +114,7 @@ export type EntityRaw = {
   /** Every present path of `effective`. */
   effective: Map<string, string>;
   /** Provenance by path: the upstream value, and the draft patch when there is one. */
-  paths: Map<string, { upstream?: string; effective?: string; draft?: { value?: string; state: string } }>;
+  paths: Map<string, { upstream?: string; effective?: string; draft?: { value?: string; state: string }; local?: PatchRaw }>;
 };
 
 function rawString(node: RawNode | undefined) {
@@ -117,13 +130,32 @@ export function entityRaw(node: RawNode | undefined): EntityRaw {
     const path = rawString(item.members?.get('path'));
     if (path === undefined) continue;
     const draft = item.members?.get('draft');
+    const local = item.members?.get('local');
     paths.set(path, {
       upstream: item.members?.get('upstream')?.raw,
       effective: item.members?.get('effective')?.raw,
-      draft: draft ? { value: draft.members?.get('value')?.raw, state: rawString(draft.members?.get('state')) ?? '' } : undefined
+      draft: draft ? { value: draft.members?.get('value')?.raw, state: rawString(draft.members?.get('state')) ?? '' } : undefined,
+      local: local ? patchRaw(local) : undefined
     });
   }
   return { effective, paths };
+}
+
+/** Exact `base`, `value` and `pendingUpstream` of one patch or conflict; undefined is absent. */
+export type PatchRaw = { base?: string; value?: string; pendingUpstream?: string };
+
+function patchRaw(node: RawNode): PatchRaw {
+  return { base: node.members?.get('base')?.raw, value: node.members?.get('value')?.raw, pendingUpstream: node.members?.get('pendingUpstream')?.raw };
+}
+
+/** Reads the exact values of a `ProfileConflictPage`, by patch id. */
+export function conflictsRaw(node: RawNode | undefined) {
+  const out = new Map<number, PatchRaw>();
+  for (const item of node?.members?.get('items')?.items ?? []) {
+    const id = item.members?.get('patchId')?.raw;
+    if (id !== undefined) out.set(Number(id), patchRaw(item));
+  }
+  return out;
 }
 
 /** Renders exact JSON text for review; undefined is a value the API left out (absent). */
@@ -157,18 +189,23 @@ export function draftFrom(effective: Map<string, string>): DraftRow[] {
   });
 }
 
-/** The exact text a row would send, or undefined when it is not JSON. */
-function typed(row: DraftRow) {
-  if (row.original !== undefined && row.text === row.original) return row.original;
+/** The exact text a row would send, or the problem that stops it. */
+function typed(row: DraftRow): { raw: string } | { problem: string } {
+  if (row.original !== undefined && row.text === row.original) return { raw: row.original };
   try {
-    return parseRaw(row.text).raw;
-  } catch {
-    return undefined;
+    return { raw: parseRaw(row.text).raw };
+  } catch (error) {
+    if (error instanceof DuplicateKeyError) {
+      return { problem: `${error.message} Keep one: the server would silently use only the last.` };
+    }
+    return { problem: 'Enter a JSON value, such as 30, true, "text" or null.' };
   }
 }
 
 function touched(row: DraftRow) {
-  return row.original === undefined || row.removed || typed(row) !== row.original;
+  if (row.original === undefined || row.removed) return true;
+  const result = typed(row);
+  return !('raw' in result) || result.raw !== row.original;
 }
 
 /**
@@ -212,11 +249,12 @@ export function evaluate(rows: DraftRow[]) {
       if (row.original !== undefined) changes.push({ path: row.path, kind: 'removed', before: row.original });
       continue;
     }
-    const after = typed(row);
-    if (after === undefined) {
-      errors.set(row.path, 'Enter a JSON value, such as 30, true, "text" or null.');
+    const result = typed(row);
+    if (!('raw' in result)) {
+      errors.set(row.path, result.problem);
       continue;
     }
+    const after = result.raw;
     members.push(`${JSON.stringify(row.path)}:${after}`);
     if (row.original === undefined) changes.push({ path: row.path, kind: 'added', after });
     else if (after !== row.original) changes.push({ path: row.path, kind: 'changed', before: row.original, after });

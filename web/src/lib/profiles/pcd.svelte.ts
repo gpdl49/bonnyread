@@ -1,5 +1,5 @@
 import { APIError, createAPI, describe, type Schema } from '$lib/api';
-import { draftFrom, entityRaw, evaluate, parseRaw, problemsByPath, rebase, shownRaw, type Change, type DraftRow, type EntityRaw } from './entity-edit';
+import { conflictsRaw, draftFrom, entityRaw, evaluate, parseRaw, problemsByPath, rebase, shownRaw, type Change, type DraftRow, type EntityRaw, type PatchRaw } from './entity-edit';
 
 type Database = Schema['ProfileDatabase'];
 type Summary = Schema['ProfileEntitySummary'];
@@ -125,6 +125,8 @@ export class ProfileDatabases {
 
   conflicts = $state<Conflict[]>([]);
   conflictsCursor = $state<string | null>(null);
+  /** Exact JSON text of each listed conflict's values, by patch id; the parsed list may have rounded numbers. */
+  conflictsRaw = $state.raw(new Map<number, PatchRaw>());
 
   entity = $state<Entity>();
   entityError = $state('');
@@ -462,11 +464,14 @@ export class ProfileDatabases {
   }
 
   private async loadConflicts(databaseId: number, cursor?: string) {
-    const page = await this.read(this.api.GET('/api/v1/profile-databases/{databaseId}/conflicts', {
-      params: { path: { databaseId }, query: { limit: pageSize, cursor } }
+    const text = await this.read(this.api.GET('/api/v1/profile-databases/{databaseId}/conflicts', {
+      params: { path: { databaseId }, query: { limit: pageSize, cursor } }, parseAs: 'text'
     }));
+    const page = JSON.parse(text) as Schema['ProfileConflictPage'];
+    const raw = conflictsRaw(parseRaw(text));
     if (this.selectedId !== databaseId) return;
     this.conflicts = cursor ? [...this.conflicts, ...page.items] : page.items;
+    this.conflictsRaw = cursor ? new Map([...this.conflictsRaw, ...raw]) : raw;
     this.conflictsCursor = page.nextCursor;
   }
 
