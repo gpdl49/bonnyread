@@ -5,6 +5,7 @@
   import { canAccessTV, canAccessTVAcquisition } from '$lib/security/permissions';
   import TVDownloads from './TVDownloads.svelte';
   import TVEpisodeSearch from './TVEpisodeSearch.svelte';
+  import TVPackReservations from './TVPackReservations.svelte';
   import TVSeasonSearch from './TVSeasonSearch.svelte';
   import { episodeLabel, supportsTVCommand } from './tv-acquisition';
   import { seasonSearchBlock, tvSeasonSearchPath } from './tv-season-search';
@@ -594,6 +595,11 @@
       <p class="empty" role="status">Loading wanted episodes…</p>
     {/if}
   </section>
+  {#if canReadDownloads}
+    {#key principal}
+      <TVPackReservations {unauthenticated} />
+    {/key}
+  {/if}
 {/if}
 
 <style>
