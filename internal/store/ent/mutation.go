@@ -68,6 +68,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
+	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
@@ -175,6 +176,7 @@ const (
 	TypeMediaFile                = "MediaFile"
 	TypeMovie                    = "Movie"
 	TypeNamingScheme             = "NamingScheme"
+	TypeNode                     = "Node"
 	TypeNotificationDelivery     = "NotificationDelivery"
 	TypeNotificationJobFailure   = "NotificationJobFailure"
 	TypeNotificationSubscription = "NotificationSubscription"
@@ -46181,6 +46183,876 @@ func (m *NamingSchemeMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *NamingSchemeMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown NamingScheme edge %s", name)
+}
+
+// NodeMutation represents an operation that mutates the Node nodes in the graph.
+type NodeMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *string
+	hostname           *string
+	version            *string
+	schema_version     *string
+	roles              *[]string
+	appendroles        []string
+	tools              *map[string]string
+	started_at_ms      *int64
+	addstarted_at_ms   *int64
+	heartbeat_at_ms    *int64
+	addheartbeat_at_ms *int64
+	stopped_at_ms      *int64
+	addstopped_at_ms   *int64
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*Node, error)
+	predicates         []predicate.Node
+}
+
+var _ ent.Mutation = (*NodeMutation)(nil)
+
+// nodeOption allows management of the mutation configuration using functional options.
+type nodeOption func(*NodeMutation)
+
+// newNodeMutation creates new mutation for the Node entity.
+func newNodeMutation(c config, op Op, opts ...nodeOption) *NodeMutation {
+	m := &NodeMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeNode,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withNodeID sets the ID field of the mutation.
+func withNodeID(id string) nodeOption {
+	return func(m *NodeMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Node
+		)
+		m.oldValue = func(ctx context.Context) (*Node, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Node.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withNode sets the old Node of the mutation.
+func withNode(node *Node) nodeOption {
+	return func(m *NodeMutation) {
+		m.oldValue = func(context.Context) (*Node, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m NodeMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m NodeMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Node entities.
+func (m *NodeMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *NodeMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *NodeMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Node.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetHostname sets the "hostname" field.
+func (m *NodeMutation) SetHostname(s string) {
+	m.hostname = &s
+}
+
+// Hostname returns the value of the "hostname" field in the mutation.
+func (m *NodeMutation) Hostname() (r string, exists bool) {
+	v := m.hostname
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHostname returns the old "hostname" field's value of the Node entity.
+// If the Node object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NodeMutation) OldHostname(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHostname is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHostname requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHostname: %w", err)
+	}
+	return oldValue.Hostname, nil
+}
+
+// ResetHostname resets all changes to the "hostname" field.
+func (m *NodeMutation) ResetHostname() {
+	m.hostname = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *NodeMutation) SetVersion(s string) {
+	m.version = &s
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *NodeMutation) Version() (r string, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the Node entity.
+// If the Node object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NodeMutation) OldVersion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *NodeMutation) ResetVersion() {
+	m.version = nil
+}
+
+// SetSchemaVersion sets the "schema_version" field.
+func (m *NodeMutation) SetSchemaVersion(s string) {
+	m.schema_version = &s
+}
+
+// SchemaVersion returns the value of the "schema_version" field in the mutation.
+func (m *NodeMutation) SchemaVersion() (r string, exists bool) {
+	v := m.schema_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSchemaVersion returns the old "schema_version" field's value of the Node entity.
+// If the Node object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NodeMutation) OldSchemaVersion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSchemaVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSchemaVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSchemaVersion: %w", err)
+	}
+	return oldValue.SchemaVersion, nil
+}
+
+// ResetSchemaVersion resets all changes to the "schema_version" field.
+func (m *NodeMutation) ResetSchemaVersion() {
+	m.schema_version = nil
+}
+
+// SetRoles sets the "roles" field.
+func (m *NodeMutation) SetRoles(s []string) {
+	m.roles = &s
+	m.appendroles = nil
+}
+
+// Roles returns the value of the "roles" field in the mutation.
+func (m *NodeMutation) Roles() (r []string, exists bool) {
+	v := m.roles
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRoles returns the old "roles" field's value of the Node entity.
+// If the Node object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NodeMutation) OldRoles(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRoles is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRoles requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRoles: %w", err)
+	}
+	return oldValue.Roles, nil
+}
+
+// AppendRoles adds s to the "roles" field.
+func (m *NodeMutation) AppendRoles(s []string) {
+	m.appendroles = append(m.appendroles, s...)
+}
+
+// AppendedRoles returns the list of values that were appended to the "roles" field in this mutation.
+func (m *NodeMutation) AppendedRoles() ([]string, bool) {
+	if len(m.appendroles) == 0 {
+		return nil, false
+	}
+	return m.appendroles, true
+}
+
+// ClearRoles clears the value of the "roles" field.
+func (m *NodeMutation) ClearRoles() {
+	m.roles = nil
+	m.appendroles = nil
+	m.clearedFields[node.FieldRoles] = struct{}{}
+}
+
+// RolesCleared returns if the "roles" field was cleared in this mutation.
+func (m *NodeMutation) RolesCleared() bool {
+	_, ok := m.clearedFields[node.FieldRoles]
+	return ok
+}
+
+// ResetRoles resets all changes to the "roles" field.
+func (m *NodeMutation) ResetRoles() {
+	m.roles = nil
+	m.appendroles = nil
+	delete(m.clearedFields, node.FieldRoles)
+}
+
+// SetTools sets the "tools" field.
+func (m *NodeMutation) SetTools(value map[string]string) {
+	m.tools = &value
+}
+
+// Tools returns the value of the "tools" field in the mutation.
+func (m *NodeMutation) Tools() (r map[string]string, exists bool) {
+	v := m.tools
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTools returns the old "tools" field's value of the Node entity.
+// If the Node object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NodeMutation) OldTools(ctx context.Context) (v map[string]string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTools is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTools requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTools: %w", err)
+	}
+	return oldValue.Tools, nil
+}
+
+// ClearTools clears the value of the "tools" field.
+func (m *NodeMutation) ClearTools() {
+	m.tools = nil
+	m.clearedFields[node.FieldTools] = struct{}{}
+}
+
+// ToolsCleared returns if the "tools" field was cleared in this mutation.
+func (m *NodeMutation) ToolsCleared() bool {
+	_, ok := m.clearedFields[node.FieldTools]
+	return ok
+}
+
+// ResetTools resets all changes to the "tools" field.
+func (m *NodeMutation) ResetTools() {
+	m.tools = nil
+	delete(m.clearedFields, node.FieldTools)
+}
+
+// SetStartedAtMs sets the "started_at_ms" field.
+func (m *NodeMutation) SetStartedAtMs(i int64) {
+	m.started_at_ms = &i
+	m.addstarted_at_ms = nil
+}
+
+// StartedAtMs returns the value of the "started_at_ms" field in the mutation.
+func (m *NodeMutation) StartedAtMs() (r int64, exists bool) {
+	v := m.started_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartedAtMs returns the old "started_at_ms" field's value of the Node entity.
+// If the Node object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NodeMutation) OldStartedAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartedAtMs: %w", err)
+	}
+	return oldValue.StartedAtMs, nil
+}
+
+// AddStartedAtMs adds i to the "started_at_ms" field.
+func (m *NodeMutation) AddStartedAtMs(i int64) {
+	if m.addstarted_at_ms != nil {
+		*m.addstarted_at_ms += i
+	} else {
+		m.addstarted_at_ms = &i
+	}
+}
+
+// AddedStartedAtMs returns the value that was added to the "started_at_ms" field in this mutation.
+func (m *NodeMutation) AddedStartedAtMs() (r int64, exists bool) {
+	v := m.addstarted_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStartedAtMs resets all changes to the "started_at_ms" field.
+func (m *NodeMutation) ResetStartedAtMs() {
+	m.started_at_ms = nil
+	m.addstarted_at_ms = nil
+}
+
+// SetHeartbeatAtMs sets the "heartbeat_at_ms" field.
+func (m *NodeMutation) SetHeartbeatAtMs(i int64) {
+	m.heartbeat_at_ms = &i
+	m.addheartbeat_at_ms = nil
+}
+
+// HeartbeatAtMs returns the value of the "heartbeat_at_ms" field in the mutation.
+func (m *NodeMutation) HeartbeatAtMs() (r int64, exists bool) {
+	v := m.heartbeat_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHeartbeatAtMs returns the old "heartbeat_at_ms" field's value of the Node entity.
+// If the Node object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NodeMutation) OldHeartbeatAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHeartbeatAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHeartbeatAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHeartbeatAtMs: %w", err)
+	}
+	return oldValue.HeartbeatAtMs, nil
+}
+
+// AddHeartbeatAtMs adds i to the "heartbeat_at_ms" field.
+func (m *NodeMutation) AddHeartbeatAtMs(i int64) {
+	if m.addheartbeat_at_ms != nil {
+		*m.addheartbeat_at_ms += i
+	} else {
+		m.addheartbeat_at_ms = &i
+	}
+}
+
+// AddedHeartbeatAtMs returns the value that was added to the "heartbeat_at_ms" field in this mutation.
+func (m *NodeMutation) AddedHeartbeatAtMs() (r int64, exists bool) {
+	v := m.addheartbeat_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetHeartbeatAtMs resets all changes to the "heartbeat_at_ms" field.
+func (m *NodeMutation) ResetHeartbeatAtMs() {
+	m.heartbeat_at_ms = nil
+	m.addheartbeat_at_ms = nil
+}
+
+// SetStoppedAtMs sets the "stopped_at_ms" field.
+func (m *NodeMutation) SetStoppedAtMs(i int64) {
+	m.stopped_at_ms = &i
+	m.addstopped_at_ms = nil
+}
+
+// StoppedAtMs returns the value of the "stopped_at_ms" field in the mutation.
+func (m *NodeMutation) StoppedAtMs() (r int64, exists bool) {
+	v := m.stopped_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStoppedAtMs returns the old "stopped_at_ms" field's value of the Node entity.
+// If the Node object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NodeMutation) OldStoppedAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStoppedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStoppedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStoppedAtMs: %w", err)
+	}
+	return oldValue.StoppedAtMs, nil
+}
+
+// AddStoppedAtMs adds i to the "stopped_at_ms" field.
+func (m *NodeMutation) AddStoppedAtMs(i int64) {
+	if m.addstopped_at_ms != nil {
+		*m.addstopped_at_ms += i
+	} else {
+		m.addstopped_at_ms = &i
+	}
+}
+
+// AddedStoppedAtMs returns the value that was added to the "stopped_at_ms" field in this mutation.
+func (m *NodeMutation) AddedStoppedAtMs() (r int64, exists bool) {
+	v := m.addstopped_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStoppedAtMs resets all changes to the "stopped_at_ms" field.
+func (m *NodeMutation) ResetStoppedAtMs() {
+	m.stopped_at_ms = nil
+	m.addstopped_at_ms = nil
+}
+
+// Where appends a list predicates to the NodeMutation builder.
+func (m *NodeMutation) Where(ps ...predicate.Node) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the NodeMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *NodeMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Node, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *NodeMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *NodeMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Node).
+func (m *NodeMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *NodeMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.hostname != nil {
+		fields = append(fields, node.FieldHostname)
+	}
+	if m.version != nil {
+		fields = append(fields, node.FieldVersion)
+	}
+	if m.schema_version != nil {
+		fields = append(fields, node.FieldSchemaVersion)
+	}
+	if m.roles != nil {
+		fields = append(fields, node.FieldRoles)
+	}
+	if m.tools != nil {
+		fields = append(fields, node.FieldTools)
+	}
+	if m.started_at_ms != nil {
+		fields = append(fields, node.FieldStartedAtMs)
+	}
+	if m.heartbeat_at_ms != nil {
+		fields = append(fields, node.FieldHeartbeatAtMs)
+	}
+	if m.stopped_at_ms != nil {
+		fields = append(fields, node.FieldStoppedAtMs)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *NodeMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case node.FieldHostname:
+		return m.Hostname()
+	case node.FieldVersion:
+		return m.Version()
+	case node.FieldSchemaVersion:
+		return m.SchemaVersion()
+	case node.FieldRoles:
+		return m.Roles()
+	case node.FieldTools:
+		return m.Tools()
+	case node.FieldStartedAtMs:
+		return m.StartedAtMs()
+	case node.FieldHeartbeatAtMs:
+		return m.HeartbeatAtMs()
+	case node.FieldStoppedAtMs:
+		return m.StoppedAtMs()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *NodeMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case node.FieldHostname:
+		return m.OldHostname(ctx)
+	case node.FieldVersion:
+		return m.OldVersion(ctx)
+	case node.FieldSchemaVersion:
+		return m.OldSchemaVersion(ctx)
+	case node.FieldRoles:
+		return m.OldRoles(ctx)
+	case node.FieldTools:
+		return m.OldTools(ctx)
+	case node.FieldStartedAtMs:
+		return m.OldStartedAtMs(ctx)
+	case node.FieldHeartbeatAtMs:
+		return m.OldHeartbeatAtMs(ctx)
+	case node.FieldStoppedAtMs:
+		return m.OldStoppedAtMs(ctx)
+	}
+	return nil, fmt.Errorf("unknown Node field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NodeMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case node.FieldHostname:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHostname(v)
+		return nil
+	case node.FieldVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case node.FieldSchemaVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSchemaVersion(v)
+		return nil
+	case node.FieldRoles:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRoles(v)
+		return nil
+	case node.FieldTools:
+		v, ok := value.(map[string]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTools(v)
+		return nil
+	case node.FieldStartedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartedAtMs(v)
+		return nil
+	case node.FieldHeartbeatAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHeartbeatAtMs(v)
+		return nil
+	case node.FieldStoppedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStoppedAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Node field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *NodeMutation) AddedFields() []string {
+	var fields []string
+	if m.addstarted_at_ms != nil {
+		fields = append(fields, node.FieldStartedAtMs)
+	}
+	if m.addheartbeat_at_ms != nil {
+		fields = append(fields, node.FieldHeartbeatAtMs)
+	}
+	if m.addstopped_at_ms != nil {
+		fields = append(fields, node.FieldStoppedAtMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *NodeMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case node.FieldStartedAtMs:
+		return m.AddedStartedAtMs()
+	case node.FieldHeartbeatAtMs:
+		return m.AddedHeartbeatAtMs()
+	case node.FieldStoppedAtMs:
+		return m.AddedStoppedAtMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NodeMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case node.FieldStartedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStartedAtMs(v)
+		return nil
+	case node.FieldHeartbeatAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHeartbeatAtMs(v)
+		return nil
+	case node.FieldStoppedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStoppedAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Node numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *NodeMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(node.FieldRoles) {
+		fields = append(fields, node.FieldRoles)
+	}
+	if m.FieldCleared(node.FieldTools) {
+		fields = append(fields, node.FieldTools)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *NodeMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *NodeMutation) ClearField(name string) error {
+	switch name {
+	case node.FieldRoles:
+		m.ClearRoles()
+		return nil
+	case node.FieldTools:
+		m.ClearTools()
+		return nil
+	}
+	return fmt.Errorf("unknown Node nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *NodeMutation) ResetField(name string) error {
+	switch name {
+	case node.FieldHostname:
+		m.ResetHostname()
+		return nil
+	case node.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case node.FieldSchemaVersion:
+		m.ResetSchemaVersion()
+		return nil
+	case node.FieldRoles:
+		m.ResetRoles()
+		return nil
+	case node.FieldTools:
+		m.ResetTools()
+		return nil
+	case node.FieldStartedAtMs:
+		m.ResetStartedAtMs()
+		return nil
+	case node.FieldHeartbeatAtMs:
+		m.ResetHeartbeatAtMs()
+		return nil
+	case node.FieldStoppedAtMs:
+		m.ResetStoppedAtMs()
+		return nil
+	}
+	return fmt.Errorf("unknown Node field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *NodeMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *NodeMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *NodeMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *NodeMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *NodeMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *NodeMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *NodeMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown Node unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *NodeMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown Node edge %s", name)
 }
 
 // NotificationDeliveryMutation represents an operation that mutates the NotificationDelivery nodes in the graph.

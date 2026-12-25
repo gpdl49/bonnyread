@@ -116,6 +116,8 @@ type Tx struct {
 	Movie *MovieClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
+	// Node is the client for interacting with the Node builders.
+	Node *NodeClient
 	// NotificationDelivery is the client for interacting with the NotificationDelivery builders.
 	NotificationDelivery *NotificationDeliveryClient
 	// NotificationJobFailure is the client for interacting with the NotificationJobFailure builders.
@@ -386,6 +388,7 @@ func (tx *Tx) init() {
 	tx.MediaFile = NewMediaFileClient(tx.config)
 	tx.Movie = NewMovieClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
+	tx.Node = NewNodeClient(tx.config)
 	tx.NotificationDelivery = NewNotificationDeliveryClient(tx.config)
 	tx.NotificationJobFailure = NewNotificationJobFailureClient(tx.config)
 	tx.NotificationSubscription = NewNotificationSubscriptionClient(tx.config)

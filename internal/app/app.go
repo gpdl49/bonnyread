@@ -25,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
+	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
@@ -84,6 +85,10 @@ type Config struct {
 	DisableScripts bool
 	// AuditRetentionDays defaults to 180 and may not be below 7 (IAM-092).
 	AuditRetentionDays int
+	// Roles are this node's roles (ARC-029); empty means api and worker.
+	Roles []string
+	// Tools replaces native tool detection (tests).
+	Tools map[string]string
 }
 
 type App struct {
@@ -124,6 +129,10 @@ type App struct {
 	tailer     *store.ChangeTailer
 	tailerStop context.CancelFunc
 	tailerDone chan struct{}
+	// Node registry (nodes.go).
+	node     *node.Registry
+	nodeStop context.CancelFunc
+	nodeDone chan struct{}
 }
 
 type downloader interface {
@@ -261,7 +270,12 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	river.AddWorker(workers, &backupWorker{app: app})
 	app.addScanWorkers(workers, config.NodeID)
 	river.AddWorker(workers, &requestFulfilWorker{app: app})
-	if err := app.store.ConfigureQueue(workers, tvQueue, tvSeasonSearchQueue, tvPackQueue, notify.Queue, notify.ScriptQueue, scanQueue); err != nil {
+	nodeQueues, err := app.setupNode(ctx, config)
+	if err != nil {
+		return err
+	}
+	queues := append([]string{tvQueue, tvSeasonSearchQueue, tvPackQueue, notify.Queue, notify.ScriptQueue, scanQueue}, nodeQueues...)
+	if err := app.store.ConfigureQueue(workers, queues...); err != nil {
 		return err
 	}
 	app.store.OnPublish = app.notifications.OnPublish
@@ -280,12 +294,18 @@ func (app *App) Start(ctx context.Context) error {
 	if err := app.markRunning(); err != nil {
 		return fmt.Errorf("write unclean-shutdown marker: %w", err)
 	}
-	if err := app.store.Queue.Start(ctx); err != nil {
-		return err
+	app.startNode(ctx)
+	// An api-only node does not claim jobs or hold leases (ARC-029).
+	if app.isWorker() {
+		if err := app.store.Queue.Start(ctx); err != nil {
+			return err
+		}
 	}
 	app.startChangeTailer(ctx)
 	app.startHealth(ctx)
-	app.startScans(ctx)
+	if app.isWorker() {
+		app.startScans(ctx)
+	}
 	return app.startSetupURL(ctx)
 }
 
@@ -294,12 +314,17 @@ func (app *App) Stop(ctx context.Context) error {
 	app.stopHealth()
 	app.stopChangeTailer()
 	app.stopScans()
+	defer app.stopNode()
+	if !app.isWorker() {
+		return nil
+	}
 	return app.store.Queue.StopAndCancel(ctx)
 }
 func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
 	app.stopChangeTailer()
+	app.stopNode()
 	app.closeOutboundHTTP()
 	app.closeTorrentClient()
 	if app.notifications != nil {

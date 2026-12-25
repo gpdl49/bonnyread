@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/storage"
 )
@@ -68,6 +69,8 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		tvRootCheck{app: app, logged: new(atomic.Value)},
 		tvClientCheck{app: app},
 		eventLogLagCheck{app: app},
+		node.MixedVersionsCheck{DB: app.store.State.DB},
+		node.ToolMissingCheck{DB: app.store.State.DB},
 	}
 	checks = append(checks, app.platformChecks(config, listRoots)...)
 	if app.notifications != nil {

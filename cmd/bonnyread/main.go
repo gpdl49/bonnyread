@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/localpeer"
+	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/telemetry"
 	"github.com/gpdl49/bonnyread/web"
@@ -124,6 +125,9 @@ func run(ctx context.Context, args []string) error {
 			return errors.New("SETUP_URL_LOG must be true or false")
 		}
 		config.SetupURLLog = show
+	}
+	if config.Roles, err = node.ParseRoles(os.Getenv("BONNYREAD_ROLES")); err != nil {
+		return fmt.Errorf("BONNYREAD_ROLES: %w", err)
 	}
 	if value := os.Getenv("ALLOW_SCRIPTS"); value != "" {
 		allow, err := strconv.ParseBool(value)

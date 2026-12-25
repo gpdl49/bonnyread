@@ -63,6 +63,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
+	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
@@ -218,6 +219,7 @@ func checkColumn(t, c string) error {
 			mediafile.Table:                mediafile.ValidColumn,
 			movie.Table:                    movie.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
+			node.Table:                     node.ValidColumn,
 			notificationdelivery.Table:     notificationdelivery.ValidColumn,
 			notificationjobfailure.Table:   notificationjobfailure.ValidColumn,
 			notificationsubscription.Table: notificationsubscription.ValidColumn,

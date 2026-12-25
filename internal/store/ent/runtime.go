@@ -54,6 +54,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
+	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
@@ -1383,6 +1384,36 @@ func init() {
 	namingschemeDescID := namingschemeFields[0].Descriptor()
 	// namingscheme.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	namingscheme.IDValidator = namingschemeDescID.Validators[0].(func(string) error)
+	nodeFields := schema.Node{}.Fields()
+	_ = nodeFields
+	// nodeDescHostname is the schema descriptor for hostname field.
+	nodeDescHostname := nodeFields[1].Descriptor()
+	// node.DefaultHostname holds the default value on creation for the hostname field.
+	node.DefaultHostname = nodeDescHostname.Default.(string)
+	// nodeDescVersion is the schema descriptor for version field.
+	nodeDescVersion := nodeFields[2].Descriptor()
+	// node.DefaultVersion holds the default value on creation for the version field.
+	node.DefaultVersion = nodeDescVersion.Default.(string)
+	// nodeDescSchemaVersion is the schema descriptor for schema_version field.
+	nodeDescSchemaVersion := nodeFields[3].Descriptor()
+	// node.DefaultSchemaVersion holds the default value on creation for the schema_version field.
+	node.DefaultSchemaVersion = nodeDescSchemaVersion.Default.(string)
+	// nodeDescStartedAtMs is the schema descriptor for started_at_ms field.
+	nodeDescStartedAtMs := nodeFields[6].Descriptor()
+	// node.DefaultStartedAtMs holds the default value on creation for the started_at_ms field.
+	node.DefaultStartedAtMs = nodeDescStartedAtMs.Default.(int64)
+	// nodeDescHeartbeatAtMs is the schema descriptor for heartbeat_at_ms field.
+	nodeDescHeartbeatAtMs := nodeFields[7].Descriptor()
+	// node.DefaultHeartbeatAtMs holds the default value on creation for the heartbeat_at_ms field.
+	node.DefaultHeartbeatAtMs = nodeDescHeartbeatAtMs.Default.(int64)
+	// nodeDescStoppedAtMs is the schema descriptor for stopped_at_ms field.
+	nodeDescStoppedAtMs := nodeFields[8].Descriptor()
+	// node.DefaultStoppedAtMs holds the default value on creation for the stopped_at_ms field.
+	node.DefaultStoppedAtMs = nodeDescStoppedAtMs.Default.(int64)
+	// nodeDescID is the schema descriptor for id field.
+	nodeDescID := nodeFields[0].Descriptor()
+	// node.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	node.IDValidator = nodeDescID.Validators[0].(func(string) error)
 	notificationdeliveryFields := schema.NotificationDelivery{}.Fields()
 	_ = notificationdeliveryFields
 	// notificationdeliveryDescEventID is the schema descriptor for event_id field.

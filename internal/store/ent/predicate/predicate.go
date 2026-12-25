@@ -159,6 +159,9 @@ type Movie func(*sql.Selector)
 // NamingScheme is the predicate function for namingscheme builders.
 type NamingScheme func(*sql.Selector)
 
+// Node is the predicate function for node builders.
+type Node func(*sql.Selector)
+
 // NotificationDelivery is the predicate function for notificationdelivery builders.
 type NotificationDelivery func(*sql.Selector)
 
