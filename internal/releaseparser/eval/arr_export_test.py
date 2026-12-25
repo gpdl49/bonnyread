@@ -366,6 +366,217 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(report["skipped"], {"unsupported-local": 1, "unsupported-statement": 1,
                                              "unsupported-subject": 1})
 
+    def test_range_locals_project_exact_absolute_numbers(self):
+        cases, report, _ = self.run_app("sonarr", {"R.cs": fixture("""
+        [TestCase("[Grp] Moss Hollow - 07-09 [720p]", "Moss Hollow", 7, 9)]
+        [TestCase("[Grp] Moss Hollow - 12-12 [720p]", "Moss Hollow", 12, 12)]
+        [TestCase("[Grp] Moss Hollow - 09-07 [720p]", "Moss Hollow", 9, 7)]
+        public void span(string postTitle, string title, int first, int last)
+        {
+            var expected = Enumerable.Range(first, last - first + 1).ToArray();
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.Should().NotBeNull();
+            result.AbsoluteEpisodeNumbers.Should().BeEquivalentTo(expected);
+            result.SeriesTitle.Should().Be(title);
+        }
+
+        [TestCase("[Grp] Moss Hollow - 21-22 [720p]", 21, 2)]
+        public void counted(string postTitle, int first, int count)
+        {
+            var expected = Enumerable.Range(first, count).ToArray();
+            Parser.Parser.ParseTitle(postTitle).AbsoluteEpisodeNumbers.Should().BeEquivalentTo(expected);
+        }
+
+        [TestCase("[Grp] Moss Hollow - 31-33 [720p]", 31, 33)]
+        public void other_offset(string postTitle, int first, int last)
+        {
+            var expected = Enumerable.Range(first, last - first).ToArray();
+            Parser.Parser.ParseTitle(postTitle).AbsoluteEpisodeNumbers.Should().BeEquivalentTo(expected);
+        }
+
+        [TestCase("[Grp] Moss Hollow - 41-43 [720p]", "41", 43)]
+        public void text_bound(string postTitle, string first, int last)
+        {
+            var expected = Enumerable.Range(first, last - first + 1).ToArray();
+            Parser.Parser.ParseTitle(postTitle).AbsoluteEpisodeNumbers.Should().BeEquivalentTo(expected);
+        }
+        """)})
+        by_title = {c["title"]: c for c in cases.values()}
+        self.assertEqual(by_title["[Grp] Moss Hollow - 07-09 [720p]"]["structure"],
+                         {"absolute_numbers": [7, 8, 9], "title": "Moss Hollow"})
+        self.assertEqual(by_title["[Grp] Moss Hollow - 12-12 [720p]"]["structure"]["absolute_numbers"], [12])
+        self.assertEqual(by_title["[Grp] Moss Hollow - 21-22 [720p]"]["structure"], {"absolute_numbers": [21, 22]})
+        # A negative count throws in .NET; any other count shape or a non-integer bound is not modelled.
+        self.assertEqual(len(cases), 3)
+        self.assertEqual(report["skipped"], {"unsupported-local": 2, "unsupported-subject": 1})
+
+    def test_array_literals_only_in_exact_list_assertions(self):
+        cases, report, _ = self.run_app("sonarr", {"L.cs": fixture("""
+        [TestCase("Moss.Hollow.S01E01.VOSTFR.GERMAN")]
+        public void exact_languages(string postTitle)
+        {
+            var result = LanguageParser.ParseLanguages(postTitle);
+            result.Should().BeEquivalentTo(new[] { Language.French, Language.German });
+        }
+
+        [TestCase("Moss.Hollow.S01E02.FLEMISH")]
+        public void unmapped_language(string postTitle)
+        {
+            var result = LanguageParser.ParseLanguages(postTitle);
+            result.Should().BeEquivalentTo(new[] { Language.Flemish, Language.English });
+        }
+
+        [TestCase("Moss Hollow - 14 [720p]", 14)]
+        public void exact_numbers(string postTitle, int absolute)
+        {
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.AbsoluteEpisodeNumbers.Should().BeEquivalentTo(new[] { absolute });
+            result.Extras.Should().BeEmpty();
+        }
+
+        [TestCase("Moss Hollow - 15 [720p]", 15)]
+        public void cast_element(string postTitle, double special)
+        {
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.SpecialNumbers.Should().BeEquivalentTo(new[] { (decimal)special });
+        }
+
+        [TestCase("Moss.Hollow.S01E03.FRENCH")]
+        public void contain_array(string postTitle)
+        {
+            LanguageParser.ParseLanguages(postTitle).Should().Contain(new[] { Language.French });
+        }
+
+        [TestCase("Moss.Hollow.S01E04.FRENCH")]
+        public void array_local(string postTitle)
+        {
+            var expected = new[] { Language.French };
+            LanguageParser.ParseLanguages(postTitle).Should().BeEquivalentTo(expected);
+        }
+
+        [TestCase("Moss.Hollow.S01E05.FRENCH")]
+        public void array_block(string postTitle)
+        {
+            foreach (var language in new[] { Language.French }) { LanguageParser.ParseLanguages(postTitle).Should().Contain(language); }
+        }
+        """)})
+        by_title = {c["title"]: c for c in cases.values()}
+        self.assertEqual(by_title["Moss.Hollow.S01E01.VOSTFR.GERMAN"]["attributes"], {"language": ["de", "fr"]})
+        self.assertEqual(by_title["Moss Hollow - 14 [720p]"]["structure"], {"absolute_numbers": [14]})
+        self.assertEqual(len(cases), 2)
+        self.assertEqual(report["skipped"], {"block-statement": 1, "no-projectable-assertion": 1,
+                                             "unsupported-argument": 2, "unsupported-subject": 1})
+        self.assertEqual(report["unprojected"]["language-without-iso639-1:Flemish"], 1)
+        self.assertEqual(report["unprojected"]["no-corpus-axis:episode.Extras"], 1)
+
+    def test_radarr_ordered_title_loops_project_title_and_alternates(self):
+        loop = """
+            var parsed = Parser.Parser.ParseMovieTitle(postTitle, true);
+            parsed.MovieTitles.Count.Should().Be(titles.Length);
+            for (var i = 0; i < parsed.MovieTitles.Count; i += STEP)
+            {
+                parsed.MovieTitles[i].Should().Be(titles[i]);
+            }
+        """
+        cases, report, _ = self.run_app("radarr", {"T.cs": fixture("""
+        [TestCase("Moss.Hollow.AKA.Fen.Light.1999.720p", new[] { "Moss Hollow AKA Fen Light", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.1999.720p", new[] { "Moss Hollow" })]
+        [TestCase("Fen.AKA.Fen.1999.720p", new[] { "Fen AKA Fen", "Fen", "Fen" })]
+        [TestCase("Fen.Light.1999.720p", new string[] { })]
+        public void ordered(string postTitle, string[] titles)
+        {""" + loop.replace("STEP", "1") + """
+        }
+
+        [TestCase("Moss.Hollow.AKA.Fen.Light.2001.720p", new[] { "Moss Hollow AKA Fen Light", "Moss Hollow", "Fen Light" })]
+        public void stepped(string postTitle, string[] titles)
+        {""" + loop.replace("STEP", "2") + """
+        }
+
+        [TestCase("Moss.Hollow.AKA.Fen.Light.2002.720p", new[] { "Moss Hollow AKA Fen Light", "Moss Hollow", "Fen Light" })]
+        public void uncounted(string postTitle, string[] titles)
+        {
+            var parsed = Parser.Parser.ParseMovieTitle(postTitle, true);
+            for (var i = 0; i < parsed.MovieTitles.Count; i += 1)
+            {
+                parsed.MovieTitles[i].Should().Be(titles[i]);
+            }
+        }
+        """)})
+        by_title = {c["title"]: c for c in cases.values()}
+        self.assertEqual(by_title["Moss.Hollow.AKA.Fen.Light.1999.720p"]["structure"],
+                         {"alternate_titles": ["Fen Light"], "title": "Moss Hollow"})
+        self.assertEqual(by_title["Moss.Hollow.AKA.Fen.Light.1999.720p"]["hints"],
+                         {"search_kind": "movie", "entry": "folder"})
+        self.assertEqual(by_title["Moss.Hollow.1999.720p"]["structure"], {"alternate_titles": [], "title": "Moss Hollow"})
+        self.assertEqual(len(cases), 2)
+        self.assertEqual(report["skipped"], {"block-statement": 2, "no-projectable-assertion": 2})
+        self.assertEqual(report["unprojected"], {"ambiguous-movie-titles": 1, "no-corpus-axis:movie.MovieTitles": 1})
+
+    def test_range_locals_are_bounded_before_allocation(self):
+        cases, report, _ = self.run_app("sonarr", {"B.cs": fixture("""
+        [TestCase("[Grp] Moss Hollow - 01-02 [720p]", 1, 2000000000)]
+        [TestCase("[Grp] Moss Hollow - 03-04 [720p]", 2147483647, 2)]
+        [TestCase("[Grp] Moss Hollow - 05-06 [720p]", 1, 1001)]
+        [TestCase("[Grp] Moss Hollow - 07-08 [720p]", 7, 1000)]
+        [TestCase("[Grp] Moss Hollow - 09-10 [720p]", 2147483648, 1)]
+        [TestCase("[Grp] Moss Hollow - 10-11 [720p]", -2147483649, 1)]
+        public void counted(string postTitle, int first, int count)
+        {
+            var expected = Enumerable.Range(first, count).ToArray();
+            Parser.Parser.ParseTitle(postTitle).AbsoluteEpisodeNumbers.Should().BeEquivalentTo(expected);
+        }
+
+        [TestCase("[Grp] Moss Hollow - 11-12 [720p]", -2147483648, 2147483647)]
+        [TestCase("[Grp] Moss Hollow - 12-13 [720p]", 0, 2147483647)]
+        [TestCase("[Grp] Moss Hollow - 13-14 [720p]", 2147483600, 2147483647)]
+        public void spanned(string postTitle, int first, int last)
+        {
+            var expected = Enumerable.Range(first, last - first + 1).ToArray();
+            Parser.Parser.ParseTitle(postTitle).AbsoluteEpisodeNumbers.Should().BeEquivalentTo(expected);
+        }
+        """)})
+        by_title = {c["title"]: c for c in cases.values()}
+        self.assertEqual(len(by_title["[Grp] Moss Hollow - 07-08 [720p]"]["structure"]["absolute_numbers"]), 1000)
+        # Ends at int.MaxValue exactly: .NET allows it.
+        self.assertEqual(by_title["[Grp] Moss Hollow - 13-14 [720p]"]["structure"]["absolute_numbers"][-1], 2147483647)
+        self.assertEqual(len(cases), 2)
+        self.assertEqual(report["skipped"], {"range-out-of-bounds": 7})
+
+    def test_radarr_title_loops_require_the_name_to_decompose_into_its_parts(self):
+        loop = """
+            var parsed = Parser.Parser.ParseMovieTitle(postTitle, true);
+            parsed.MovieTitles.Count.Should().Be(titles.Length);
+            for (var i = 0; i < parsed.MovieTitles.Count; i += 1)
+            {
+                parsed.MovieTitles[i].Should().Be(titles[i]);
+            }
+        """
+        cases, report, _ = self.run_app("radarr", {"D.cs": fixture("""
+        [TestCase("Moss.Hollow.aka.Fen.Light.1999", new[] { "Moss Hollow aka Fen Light", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.(aka.Fen.Light).2000", new[] { "Moss Hollow (aka Fen Light)", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2001", new[] { "Moss Hollow / Fen Light", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2002", new[] { "Copper Bay AKA Fen Light", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2003", new[] { "Moss Hollow AKA Fen Light AKA Tern", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2004", new[] { "Moss Hollow Fen Light", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2005", new[] { "Fen Light AKA Moss Hollow", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2006", new[] { "Moss Hollow AKA Fen Light)", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2007", new[] { "Moss Hollow (/ Fen Light)", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2008", new[] { "Moss Hollow (aka Fen Light", "Moss Hollow", "Fen Light" })]
+        [TestCase("Moss.Hollow.Fen.Light.2009", new[] { "Moss Hollow (aka Fen Light / Tern)", "Moss Hollow", "Fen Light", "Tern" })]
+        [TestCase("Moss.Hollow.Fen.Light.2010", new[] { "Moss Hollow / Fen Light (aka Tern)", "Moss Hollow", "Fen Light", "Tern" })]
+        public void ordered(string postTitle, string[] titles)
+        {""" + loop + """
+        }
+        """)})
+        by_title = {c["title"]: c for c in cases.values()}
+        for title in ("Moss.Hollow.aka.Fen.Light.1999", "Moss.Hollow.(aka.Fen.Light).2000", "Moss.Hollow.Fen.Light.2001"):
+            self.assertEqual(by_title[title]["structure"], {"alternate_titles": ["Fen Light"], "title": "Moss Hollow"})
+        self.assertEqual(by_title["Moss.Hollow.Fen.Light.2010"]["structure"],
+                         {"alternate_titles": ["Fen Light", "Tern"], "title": "Moss Hollow"})
+        self.assertEqual(len(cases), 4)
+        self.assertEqual(report["skipped"], {"no-projectable-assertion": 8})
+        self.assertEqual(report["unprojected"], {"undecomposed-movie-titles": 8})
+
     def test_conflicting_assertions_poison_axis_permanently(self):
         cases, report, _ = self.run_app("sonarr", {"C.cs": fixture("""
         [TestCase("Moth.Hollow.S03E01-GRP", "GRP", "OTHER")]

@@ -212,16 +212,47 @@ hint, so it parses each path as a release title:
 
 The floor minimums equal the totals and there are no known failures.
 
+## Absolute ranges and exact language arrays (2026-12-24)
+
+The exporter evaluates `var x = Enumerable.Range(first, last - first + 1).ToArray()`
+over integer arguments into the exact list it builds, and accepts a brace-free
+array literal (`new[] { Language.Spanish, Language.Catalan }`) as the argument of
+`BeEquivalentTo` or `Equal`. This projects 31 more rows: 21
+`AbsoluteEpisodeNumberParserFixture` multi-episode rows (exact
+`absolute_numbers`, title, full season), 9 `LanguageParserFixture` rows (exact
+`language` sets) and 1 `UnicodeReleaseParserFixture` row without an input
+rewrite. All 1343 earlier cases are byte-identical and in the same order, and
+`arr-provenance.json` is unchanged.
+
+The runtime already passes every new case, so no parser change was needed.
+Measured on darwin/arm64, Go 1.27.5, with the floor test on a fresh pinned
+export. `sonarr-tv.json` SHA-256
+`36e76a9edcb5876655a25ffa1b458ede7ab1ce9c8470a55b61fd4cead8083366`; "Main
+runtime" is `origin/main` (`aa2f42a`), which this change does not alter:
+
+| Field | Main runtime on new export | After |
+| --- | ---: | ---: |
+| structure | 630/630 | 630/630 |
+| implied.accepted | 643/643 | 643/643 |
+| attributes.language | 18/18 | 18/18 |
+| other axes | at totals | at totals |
+| combined | 1374/1374 | 1374/1374 |
+
+The floor minimums equal the totals and there are no known failures.
+
 ## Limits
 
-- The exporter projects 1251 of 1608 inline Sonarr rows and all 50
+- The exporter projects 1282 of 1608 inline Sonarr rows and all 50
   generator rows (92 cases). Two multi-episode `PathParserFixture` rows
   (`episodes.Length`) and the `ReleaseGroupParserFixture` path test (a `const`
   local) stay skipped. Rows it skips
   (unsupported subjects and statements, block statements, unprojected
   helpers) stay unmeasured. That includes rejection tests built from loops,
   formatted inputs or the wall clock, and `ParseSeasonTitle` rejections. Language rows that name a language without an ISO 639-1
-  code still poison the language axis (16 assertions).
+  code still poison the language axis (16 assertions). The 47
+  `UnicodeReleaseParserFixture` rows that rewrite the title with
+  `XmlCleaner.ReplaceUnicode` and the 3 `SpecialAbsoluteEpisodeNumbers` rows with
+  `(decimal)` casts stay skipped.
 - Sonarr's check that drops a trailing quality bracket before matching
   uses a fixed token list instead of the full quality parser.
 - Languages without an ISO 639-1 code fold to pt, es or nl, and
