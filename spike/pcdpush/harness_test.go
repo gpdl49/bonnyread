@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
+	"github.com/go-git/go-git/v5/plumbing/transport"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 )
 
@@ -44,6 +46,11 @@ type remote struct {
 	caPEM   []byte
 	seedDir string
 	commits []string // seeded main history, oldest first
+
+	// Fault injection for outcome-classification tests.
+	dropPushResponse atomic.Bool // run receive-pack, then answer 502 (lost success)
+	failPushNoWrite  atomic.Bool // answer receive-pack POST with 500 without running it
+	failListing      atomic.Bool // answer upload-pack (ls-remote, fetch) with 503
 }
 
 func gitEnv(home string) []string {
@@ -148,6 +155,21 @@ func (r *remote) serve() {
 				http.Error(w, "auth required", http.StatusUnauthorized)
 				return
 			}
+		}
+		isUpload := strings.HasSuffix(req.URL.Path, "/git-upload-pack") ||
+			req.URL.Query().Get("service") == "git-upload-pack"
+		isPushPost := req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/git-receive-pack")
+		switch {
+		case isUpload && r.failListing.Load():
+			http.Error(w, "synthetic outage", http.StatusServiceUnavailable)
+			return
+		case isPushPost && r.failPushNoWrite.Load():
+			http.Error(w, "synthetic failure before receive-pack", http.StatusInternalServerError)
+			return
+		case isPushPost && r.dropPushResponse.Load():
+			h.ServeHTTP(httptest.NewRecorder(), req) // the ref update happens
+			http.Error(w, "synthetic lost response", http.StatusBadGateway)
+			return
 		}
 		h.ServeHTTP(w, req)
 	}))
@@ -285,9 +307,22 @@ func localCommitCount(t *testing.T, repo *git.Repository) int {
 	return n
 }
 
-// errStale is what a publisher should act on for PRF-060: the remote branch
-// is no longer the commit the draft was built on.
-var errStale = errors.New("remote branch moved: restart publish from fetch")
+// outcome is how a publisher should treat a push attempt. Only
+// outcomeStale may trigger PRF-060's restart; outcomeUnknown must never be
+// replayed blindly.
+type outcome int
+
+const (
+	outcomePublished  outcome = iota // push returned success
+	outcomeReconciled                // push errored, but the remote holds the attempted commit (lost success response)
+	outcomeStale                     // remote moved and provably lacks the attempted commit: PRF-060 restart
+	outcomeFailed                    // definite refusal before any write (auth); remote still at base
+	outcomeUnknown                   // cannot tell; surface it, do not replay
+)
+
+func (o outcome) String() string {
+	return [...]string{"published", "reconciled", "stale", "failed", "unknown"}[o]
+}
 
 // remoteTip asks the remote (ls-remote) for its current main hash.
 func (r *remote) remoteTip(repo *git.Repository) (plumbing.Hash, error) {
@@ -307,20 +342,85 @@ func (r *remote) remoteTip(repo *git.Repository) (plumbing.Hash, error) {
 	return plumbing.ZeroHash, plumbing.ErrReferenceNotFound
 }
 
-// classifyPushErr maps a failed push to errStale when the remote tip differs
-// from base, the shallow commit the draft was built on. go-git's own error for
-// a stale shallow push is plumbing.ErrObjectNotFound, which cannot be told
-// apart from real corruption without this check.
-func (r *remote) classifyPushErr(repo *git.Repository, base plumbing.Hash, pushErr error) error {
+// classifyPush decides what a push attempt did. base is the shallow commit the
+// draft was built on; attempted is the commit that was pushed. go-git cannot
+// be trusted to say: a stale shallow push errors as plumbing.ErrObjectNotFound,
+// and a push whose success response is lost errors although the ref moved.
+//
+//  1. push returned nil: published.
+//  2. ls-remote fails: unknown.
+//  3. remote tip == attempted: reconciled (lost success response).
+//  4. remote tip == base: failed if the error is a definite pre-write auth
+//     refusal; otherwise unknown (the write may still land).
+//  5. remote tip elsewhere: fetch it at walkDepth and walk back towards base.
+//     attempted found: reconciled (it landed, others built on it).
+//     every path ends at base: stale. Any path truncated by the shallow
+//     boundary, or the fetch fails: unknown.
+func (r *remote) classifyPush(repo *git.Repository, base, attempted plumbing.Hash, pushErr error, walkDepth int) (outcome, error) {
 	if pushErr == nil {
-		return nil
+		return outcomePublished, nil
 	}
 	tip, err := r.remoteTip(repo)
 	if err != nil {
-		return fmt.Errorf("push: %w (ls-remote: %v)", pushErr, err)
+		return outcomeUnknown, fmt.Errorf("push: %w; tip lookup: %v", pushErr, err)
 	}
-	if tip != base {
-		return fmt.Errorf("%w (push error: %v)", errStale, pushErr)
+	switch tip {
+	case attempted:
+		return outcomeReconciled, nil
+	case base:
+		if errors.Is(pushErr, transport.ErrAuthenticationRequired) ||
+			errors.Is(pushErr, transport.ErrAuthorizationFailed) {
+			return outcomeFailed, pushErr
+		}
+		return outcomeUnknown, fmt.Errorf("push: %w; remote still at base", pushErr)
 	}
-	return pushErr
+	err = repo.Fetch(&git.FetchOptions{
+		RemoteName: "origin",
+		RefSpecs:   []config.RefSpec{"+refs/heads/main:refs/remotes/origin/main"},
+		Depth:      walkDepth,
+		Tags:       git.NoTags,
+		CABundle:   r.caPEM,
+	})
+	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
+		return outcomeUnknown, fmt.Errorf("push: %w; fetch remote tip: %v", pushErr, err)
+	}
+	found, complete := walkTowardsBase(repo, tip, base, attempted)
+	switch {
+	case found:
+		return outcomeReconciled, nil
+	case complete:
+		return outcomeStale, fmt.Errorf("push: %w; remote tip %s lacks %s", pushErr, tip, attempted)
+	default:
+		return outcomeUnknown, fmt.Errorf("push: %w; history from %s to base exceeds walk depth %d", pushErr, tip, walkDepth)
+	}
+}
+
+// walkTowardsBase walks from tip without crossing base (attempted, a child of
+// base, cannot lie below it). complete is false if any path hits a missing
+// commit before reaching base.
+func walkTowardsBase(repo *git.Repository, tip, base, attempted plumbing.Hash) (found, complete bool) {
+	complete = true
+	seen := map[plumbing.Hash]bool{}
+	stack := []plumbing.Hash{tip}
+	for len(stack) > 0 {
+		h := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if seen[h] {
+			continue
+		}
+		seen[h] = true
+		if h == attempted {
+			return true, true
+		}
+		if h == base {
+			continue
+		}
+		c, err := repo.CommitObject(h)
+		if err != nil {
+			complete = false
+			continue
+		}
+		stack = append(stack, c.ParentHashes...)
+	}
+	return false, complete
 }

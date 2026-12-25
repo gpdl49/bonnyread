@@ -10,7 +10,10 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/transport"
 )
 
-const seeded = 6
+const (
+	seeded    = 6
+	walkDepth = 32 // classifyPush fetch depth
+)
 
 // The clone really is depth 1: one commit, the tip recorded as shallow, its
 // parent absent locally.
@@ -135,8 +138,7 @@ func TestAnonymousPushNeedsAuth(t *testing.T) {
 // PRF-060: a stale shallow clone's push is refused before any pack is sent and
 // the remote is untouched. go-git does not report it as non-fast-forward:
 // its client-side fast-forward walk runs past the shallow boundary and fails
-// with plumbing.ErrObjectNotFound. An ls-remote comparison against the draft's
-// base commit identifies it as stale.
+// with plumbing.ErrObjectNotFound. classifyPush identifies it as stale.
 func TestNonFastForwardRejected(t *testing.T) {
 	r := newRemote(t, seeded)
 	repoA, dirA := r.shallowClone(t)
@@ -147,7 +149,7 @@ func TestNonFastForwardRejected(t *testing.T) {
 	if err := r.push(repoB); err != nil {
 		t.Fatalf("B push: %v", err)
 	}
-	commitDraft(t, repoA, dirA, "from-a")
+	hA := commitDraft(t, repoA, dirA, "from-a")
 	err := r.push(repoA)
 	if err == nil {
 		t.Fatal("stale shallow push succeeded")
@@ -159,10 +161,10 @@ func TestNonFastForwardRejected(t *testing.T) {
 		t.Fatal("remote tip moved after rejected push")
 	}
 	r.assertIntact(seeded + 1)
-	if c := r.classifyPushErr(repoA, base, err); !errors.Is(c, errStale) {
-		t.Fatalf("classified = %v, want errStale", c)
+	if o, cerr := r.classifyPush(repoA, base, hA, err, walkDepth); o != outcomeStale {
+		t.Fatalf("classified %v (%v), want stale", o, cerr)
 	}
-	t.Logf("RESULT stale push from shallow -> %q (remote unchanged); ls-remote classifies as stale", err)
+	t.Logf("RESULT stale push from shallow -> %q (remote unchanged); classified stale", err)
 }
 
 // For contrast: the same stale push from a full (non-shallow) clone gives
@@ -197,7 +199,7 @@ func TestStaleAfterPreCheck(t *testing.T) {
 	repoA, dirA := r.shallowClone(t)
 	repoB, dirB := r.shallowClone(t)
 	base := plumbing.NewHash(r.tip())
-	commitDraft(t, repoA, dirA, "from-a")
+	hA := commitDraft(t, repoA, dirA, "from-a")
 
 	if tip, err := r.remoteTip(repoA); err != nil || tip != base {
 		t.Fatalf("pre-check tip = %s (%v), want %s", tip, err, base)
@@ -206,9 +208,8 @@ func TestStaleAfterPreCheck(t *testing.T) {
 	if err := r.push(repoB); err != nil {
 		t.Fatal(err)
 	}
-	err := r.classifyPushErr(repoA, base, r.push(repoA))
-	if !errors.Is(err, errStale) {
-		t.Fatalf("got %v, want errStale", err)
+	if o, err := r.classifyPush(repoA, base, hA, r.push(repoA), walkDepth); o != outcomeStale {
+		t.Fatalf("classified %v (%v), want stale", o, err)
 	}
 	if r.tip() != hB.String() {
 		t.Fatal("remote tip moved")
@@ -256,9 +257,9 @@ func TestRetryAfterNonFastForwardInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := plumbing.NewHash(r.commits[seeded-1])
-	commitDraft(t, repoA, dirA, "from-a")
-	if err := r.classifyPushErr(repoA, base, r.push(repoA)); !errors.Is(err, errStale) {
-		t.Fatalf("want errStale, got %v", err)
+	stale := commitDraft(t, repoA, dirA, "from-a")
+	if o, err := r.classifyPush(repoA, base, stale, r.push(repoA), walkDepth); o != outcomeStale {
+		t.Fatalf("classified %v (%v), want stale", o, err)
 	}
 
 	err := repoA.Fetch(&git.FetchOptions{
@@ -268,7 +269,7 @@ func TestRetryAfterNonFastForwardInPlace(t *testing.T) {
 		Tags:       git.NoTags,
 		CABundle:   r.caPEM,
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) { // classifyPush already fetched
 		t.Fatalf("depth-1 fetch into shallow clone: %v", err)
 	}
 	ref, err := repoA.Reference(plumbing.NewRemoteReferenceName("origin", branch), true)
@@ -303,9 +304,9 @@ func TestRetryAfterNonFastForwardFreshClone(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := plumbing.NewHash(r.commits[seeded-1])
-	commitDraft(t, repoA, dirA, "from-a")
-	if err := r.classifyPushErr(repoA, base, r.push(repoA)); !errors.Is(err, errStale) {
-		t.Fatalf("want errStale, got %v", err)
+	stale := commitDraft(t, repoA, dirA, "from-a")
+	if o, err := r.classifyPush(repoA, base, stale, r.push(repoA), walkDepth); o != outcomeStale {
+		t.Fatalf("classified %v (%v), want stale", o, err)
 	}
 	repoA2, dirA2 := r.shallowClone(t)
 	hA := commitDraft(t, repoA2, dirA2, "from-a")

@@ -65,7 +65,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-055 | Plug-in ABI payload encoding | JSON in ABI v1 |
 | OPN-056 | Upstream deletion of an in-use profile | Detach to a local copy |
 | OPN-057 | PCD publishing workflow | Direct push; PR flow later |
-| OPN-058 | go-git push from shallow clone | Closed 2026-12-25: go-git v5.19.5 pushes from depth 1; no deepen needed; stale push classified by ls-remote (D28) |
+| OPN-058 | go-git push from shallow clone | Closed 2026-12-25: go-git v5.19.5 pushes from depth 1; no deepen needed; failed pushes reconciled against the remote tip before a stale restart (D28) |
 | OPN-059 | Ebook and audiobook score domains | Separate domains |
 | OPN-060 | PCD `minimum_version` handling | Map to a PCD compatibility level |
 | OPN-061 | Profilarr user-ops importer | In P1 if cheap |
@@ -503,7 +503,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/profiles.md §3.5.3, §6.2 Q2.
 - Used by: 07-profiles.md, 14-roadmap.md.
 
-**OPN-058** (MUST) go-git push from shallow clone. **Closed 2026-12-25 (D28):** the spike (`spike/pcdpush/`) found that go-git v5.19.5 pushes a commit whose parent is the depth-1 shallow tip over HTTPS. The pushed history passes a strict `git fsck`, and this holds for a merge-commit tip and for several commits in one push, so the deepen-on-publish fallback is not needed. A stale push from a shallow clone is refused before any pack is sent, but go-git reports it as `plumbing.ErrObjectNotFound`, not as non-fast-forward. PRF-060 detection therefore compares the remote branch tip (ls-remote) with the draft's base commit after a failed push. The git CLI stays out of the runtime (`07-profiles.md` PRF-007, PRF-064).
+**OPN-058** (MUST) go-git push from shallow clone. **Closed 2026-12-25 (D28):** the spike (`spike/pcdpush/`) found that go-git v5.19.5 pushes a commit whose parent is the depth-1 shallow tip over HTTPS. The pushed history passes a strict `git fsck`, and this holds for a merge-commit tip and for several commits in one push, so the deepen-on-publish fallback is not needed. A push error does not tell the publisher the outcome. A stale push from a shallow clone is refused before any pack is sent, but go-git reports it as `plumbing.ErrObjectNotFound`, not as non-fast-forward, and a push whose success response is lost errors although the ref moved. After a failed push, the publisher reconciles against the remote tip first: if the tip is the attempted commit, or reaches it, the publish succeeded. PRF-060's restart applies only when the attempted commit is proven absent. A failed tip lookup or any other ambiguous result is unknown and is not replayed. The git CLI stays out of the runtime (`07-profiles.md` PRF-007, PRF-064).
 - Question: can go-git push from a shallow clone?
 - Phase: P1 (pre-implementation).
 - Source: design/profiles.md §3.5, §6.2 Q3.
