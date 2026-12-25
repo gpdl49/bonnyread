@@ -84,8 +84,10 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 		if _, err := newBlackholeWorker(ctx, b, foreign.owner, foreign); err == nil {
 			t.Fatal("foreign namespace took over intent")
 		}
-		entry := b.id.String() + ".mkv"
-		payload := filepath.Join(config.completed.path, entry)
+		entry := b.id.String()
+		entryDir := filepath.Join(config.completed.path, entry)
+		bhCheck(t, os.Mkdir(entryDir, 0700))
+		payload := filepath.Join(entryDir, "episode.mkv")
 		bhCheck(t, os.WriteFile(payload, []byte("finished"), 0600))
 		_, err = db.State.DB.ExecContext(ctx, `CREATE TABLE fixture_handoffs(download_id TEXT PRIMARY KEY, entry TEXT NOT NULL, revision BIGINT NOT NULL)`)
 		bhCheck(t, err)
@@ -151,15 +153,90 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 		if pending != 0 {
 			t.Fatal("rolled-back handoff persisted")
 		}
-		poll(191, 1, false)
-		poll(192, 2, false)
+		// Split the same two stages used by poll so each mutation happens
+		// after the readiness evidence commits and before the sink can run.
+		observeReady := func() int64 {
+			t.Helper()
+			roots, err := config.open()
+			bhCheck(t, err)
+			defer closeBlackholeRoots(roots)
+			observed, revision, err := w.store.observeAt(ctx, roots, w.now())
+			bhCheck(t, err)
+			if observed != entry {
+				t.Fatal("expected settled entry", observed)
+			}
+			return revision
+		}
+		seconds := 192
+		for _, tc := range []struct {
+			name   string
+			mutate func() func()
+		}{
+			{"same-size nested file replacement", func() func() {
+				held := filepath.Join(t.TempDir(), "episode.mkv")
+				bhCheck(t, os.Rename(payload, held))
+				bhCheck(t, os.WriteFile(payload, []byte("replaced"), 0600))
+				return func() { bhCheck(t, os.Rename(held, payload)) }
+			}},
+			{"missing UUID", func() func() {
+				held := filepath.Join(config.completed.path, "unmatched")
+				bhCheck(t, os.Rename(entryDir, held))
+				return func() { bhCheck(t, os.Rename(held, entryDir)) }
+			}},
+			{"ambiguous UUID", func() func() {
+				duplicate := entryDir + ".mkv"
+				bhCheck(t, os.WriteFile(duplicate, []byte("duplicate"), 0600))
+				return func() { bhCheck(t, os.Remove(duplicate)) }
+			}},
+			{"unsafe child", func() func() {
+				link := filepath.Join(entryDir, "link.mkv")
+				bhCheck(t, os.Symlink(ref, link))
+				return func() { bhCheck(t, os.Remove(link)) }
+			}},
+			{"completed root replacement", func() func() {
+				held := filepath.Join(t.TempDir(), "completed")
+				bhCheck(t, os.Rename(config.completed.path, held))
+				bhCheck(t, os.Mkdir(config.completed.path, 0700))
+				return func() {
+					bhCheck(t, os.Remove(config.completed.path))
+					bhCheck(t, os.Rename(held, config.completed.path))
+				}
+			}},
+		} {
+			t.Log(tc.name)
+			w.now = func() time.Time { return start.Add(time.Duration(seconds) * time.Second) }
+			revision := observeReady()
+			restore := tc.mutate()
+			seconds++
+			if err := w.handoff(ctx, entry, revision, sink); err == nil || calls != 0 {
+				t.Fatal("invalid payload reached the sink", calls, err)
+			}
+			state, resetRev, err := w.store.load(ctx)
+			bhCheck(t, err)
+			if resetRev != revision+1 || state.Baseline != (blackhole.Baseline{Last: w.now()}) {
+				t.Fatal("settle reset was not committed", resetRev, state.Baseline)
+			}
+			if err := w.handoff(ctx, entry, revision, sink); !errors.Is(err, ErrStaleClaim) || calls != 0 {
+				t.Fatal("superseded revision reached the sink", calls, err)
+			}
+			restore()
+			poll(seconds, 0, false)
+			poll(seconds+59, 0, false)
+			seconds += 60
+		}
+		poll(seconds, 1, false)
+		poll(seconds+1, 2, false)
 		var n int
 		bhCheck(t, db.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM fixture_handoffs").Scan(&n))
 		if n != 1 {
 			t.Fatal(n)
 		}
+		revision := observeReady()
 		_, err = db.Claim(ctx, b.fence.Subject, job.JobRow)
 		bhCheck(t, err)
+		if err := w.handoff(ctx, entry, revision, sink); !errors.Is(err, ErrStaleClaim) || calls != 2 {
+			t.Fatal("superseded claim reached the sink", calls, err)
+		}
 		if err := w.poll(ctx, sink); !errors.Is(err, ErrStaleClaim) || calls != 2 {
 			t.Fatal(calls, err)
 		}
