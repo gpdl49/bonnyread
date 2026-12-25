@@ -33,6 +33,8 @@ type QualityProfile struct {
 	Family qualityprofile.Family `json:"family,omitempty"`
 	// Origin holds the value of the "origin" field.
 	Origin qualityprofile.Origin `json:"origin,omitempty"`
+	// PcdEntityID holds the value of the "pcd_entity_id" field.
+	PcdEntityID *int64 `json:"pcd_entity_id,omitempty"`
 	// Items holds the value of the "items" field.
 	Items []model.QualityProfileItem `json:"items,omitempty"`
 	// Cutoff holds the value of the "cutoff" field.
@@ -61,7 +63,7 @@ func (*QualityProfile) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case qualityprofile.FieldUpgradesAllowed:
 			values[i] = new(sql.NullBool)
-		case qualityprofile.FieldID, qualityprofile.FieldMinCfScore, qualityprofile.FieldUpgradeUntilScore, qualityprofile.FieldUpgradeScoreIncrement, qualityprofile.FieldVersion:
+		case qualityprofile.FieldID, qualityprofile.FieldPcdEntityID, qualityprofile.FieldMinCfScore, qualityprofile.FieldUpgradeUntilScore, qualityprofile.FieldUpgradeScoreIncrement, qualityprofile.FieldVersion:
 			values[i] = new(sql.NullInt64)
 		case qualityprofile.FieldName, qualityprofile.FieldDescription, qualityprofile.FieldMediaKind, qualityprofile.FieldFamily, qualityprofile.FieldOrigin, qualityprofile.FieldCutoff, qualityprofile.FieldLanguage:
 			values[i] = new(sql.NullString)
@@ -129,6 +131,13 @@ func (_m *QualityProfile) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field origin", values[i])
 			} else if value.Valid {
 				_m.Origin = qualityprofile.Origin(value.String)
+			}
+		case qualityprofile.FieldPcdEntityID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pcd_entity_id", values[i])
+			} else if value.Valid {
+				_m.PcdEntityID = new(int64)
+				*_m.PcdEntityID = value.Int64
 			}
 		case qualityprofile.FieldItems:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -236,6 +245,11 @@ func (_m *QualityProfile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("origin=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Origin))
+	builder.WriteString(", ")
+	if v := _m.PcdEntityID; v != nil {
+		builder.WriteString("pcd_entity_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("items=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Items))

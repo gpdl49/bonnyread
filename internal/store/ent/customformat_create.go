@@ -96,6 +96,20 @@ func (_c *CustomFormatCreate) SetNillableOrigin(v *customformat.Origin) *CustomF
 	return _c
 }
 
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_c *CustomFormatCreate) SetPcdEntityID(v int64) *CustomFormatCreate {
+	_c.mutation.SetPcdEntityID(v)
+	return _c
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_c *CustomFormatCreate) SetNillablePcdEntityID(v *int64) *CustomFormatCreate {
+	if v != nil {
+		_c.SetPcdEntityID(*v)
+	}
+	return _c
+}
+
 // SetVersion sets the "version" field.
 func (_c *CustomFormatCreate) SetVersion(v int64) *CustomFormatCreate {
 	_c.mutation.SetVersion(v)
@@ -270,6 +284,10 @@ func (_c *CustomFormatCreate) createSpec() (*CustomFormat, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Origin(); ok {
 		_spec.SetField(customformat.FieldOrigin, field.TypeEnum, value)
 		_node.Origin = value
+	}
+	if value, ok := _c.mutation.PcdEntityID(); ok {
+		_spec.SetField(customformat.FieldPcdEntityID, field.TypeInt64, value)
+		_node.PcdEntityID = &value
 	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(customformat.FieldVersion, field.TypeInt64, value)

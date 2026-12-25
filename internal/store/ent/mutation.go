@@ -10800,6 +10800,8 @@ type CustomFormatMutation struct {
 	description       *string
 	include_in_rename *bool
 	origin            *customformat.Origin
+	pcd_entity_id     *int64
+	addpcd_entity_id  *int64
 	version           *int64
 	addversion        *int64
 	clearedFields     map[string]struct{}
@@ -11128,6 +11130,76 @@ func (m *CustomFormatMutation) ResetOrigin() {
 	m.origin = nil
 }
 
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (m *CustomFormatMutation) SetPcdEntityID(i int64) {
+	m.pcd_entity_id = &i
+	m.addpcd_entity_id = nil
+}
+
+// PcdEntityID returns the value of the "pcd_entity_id" field in the mutation.
+func (m *CustomFormatMutation) PcdEntityID() (r int64, exists bool) {
+	v := m.pcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPcdEntityID returns the old "pcd_entity_id" field's value of the CustomFormat entity.
+// If the CustomFormat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomFormatMutation) OldPcdEntityID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPcdEntityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPcdEntityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPcdEntityID: %w", err)
+	}
+	return oldValue.PcdEntityID, nil
+}
+
+// AddPcdEntityID adds i to the "pcd_entity_id" field.
+func (m *CustomFormatMutation) AddPcdEntityID(i int64) {
+	if m.addpcd_entity_id != nil {
+		*m.addpcd_entity_id += i
+	} else {
+		m.addpcd_entity_id = &i
+	}
+}
+
+// AddedPcdEntityID returns the value that was added to the "pcd_entity_id" field in this mutation.
+func (m *CustomFormatMutation) AddedPcdEntityID() (r int64, exists bool) {
+	v := m.addpcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (m *CustomFormatMutation) ClearPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+	m.clearedFields[customformat.FieldPcdEntityID] = struct{}{}
+}
+
+// PcdEntityIDCleared returns if the "pcd_entity_id" field was cleared in this mutation.
+func (m *CustomFormatMutation) PcdEntityIDCleared() bool {
+	_, ok := m.clearedFields[customformat.FieldPcdEntityID]
+	return ok
+}
+
+// ResetPcdEntityID resets all changes to the "pcd_entity_id" field.
+func (m *CustomFormatMutation) ResetPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+	delete(m.clearedFields, customformat.FieldPcdEntityID)
+}
+
 // SetVersion sets the "version" field.
 func (m *CustomFormatMutation) SetVersion(i int64) {
 	m.version = &i
@@ -11218,7 +11290,7 @@ func (m *CustomFormatMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CustomFormatMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.created_at != nil {
 		fields = append(fields, customformat.FieldCreatedAt)
 	}
@@ -11236,6 +11308,9 @@ func (m *CustomFormatMutation) Fields() []string {
 	}
 	if m.origin != nil {
 		fields = append(fields, customformat.FieldOrigin)
+	}
+	if m.pcd_entity_id != nil {
+		fields = append(fields, customformat.FieldPcdEntityID)
 	}
 	if m.version != nil {
 		fields = append(fields, customformat.FieldVersion)
@@ -11260,6 +11335,8 @@ func (m *CustomFormatMutation) Field(name string) (ent.Value, bool) {
 		return m.IncludeInRename()
 	case customformat.FieldOrigin:
 		return m.Origin()
+	case customformat.FieldPcdEntityID:
+		return m.PcdEntityID()
 	case customformat.FieldVersion:
 		return m.Version()
 	}
@@ -11283,6 +11360,8 @@ func (m *CustomFormatMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldIncludeInRename(ctx)
 	case customformat.FieldOrigin:
 		return m.OldOrigin(ctx)
+	case customformat.FieldPcdEntityID:
+		return m.OldPcdEntityID(ctx)
 	case customformat.FieldVersion:
 		return m.OldVersion(ctx)
 	}
@@ -11336,6 +11415,13 @@ func (m *CustomFormatMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetOrigin(v)
 		return nil
+	case customformat.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPcdEntityID(v)
+		return nil
 	case customformat.FieldVersion:
 		v, ok := value.(int64)
 		if !ok {
@@ -11351,6 +11437,9 @@ func (m *CustomFormatMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *CustomFormatMutation) AddedFields() []string {
 	var fields []string
+	if m.addpcd_entity_id != nil {
+		fields = append(fields, customformat.FieldPcdEntityID)
+	}
 	if m.addversion != nil {
 		fields = append(fields, customformat.FieldVersion)
 	}
@@ -11362,6 +11451,8 @@ func (m *CustomFormatMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *CustomFormatMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case customformat.FieldPcdEntityID:
+		return m.AddedPcdEntityID()
 	case customformat.FieldVersion:
 		return m.AddedVersion()
 	}
@@ -11373,6 +11464,13 @@ func (m *CustomFormatMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *CustomFormatMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case customformat.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPcdEntityID(v)
+		return nil
 	case customformat.FieldVersion:
 		v, ok := value.(int64)
 		if !ok {
@@ -11387,7 +11485,11 @@ func (m *CustomFormatMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *CustomFormatMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(customformat.FieldPcdEntityID) {
+		fields = append(fields, customformat.FieldPcdEntityID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -11400,6 +11502,11 @@ func (m *CustomFormatMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *CustomFormatMutation) ClearField(name string) error {
+	switch name {
+	case customformat.FieldPcdEntityID:
+		m.ClearPcdEntityID()
+		return nil
+	}
 	return fmt.Errorf("unknown CustomFormat nullable field %s", name)
 }
 
@@ -11424,6 +11531,9 @@ func (m *CustomFormatMutation) ResetField(name string) error {
 		return nil
 	case customformat.FieldOrigin:
 		m.ResetOrigin()
+		return nil
+	case customformat.FieldPcdEntityID:
+		m.ResetPcdEntityID()
 		return nil
 	case customformat.FieldVersion:
 		m.ResetVersion()
@@ -14905,6 +15015,9 @@ type DelayProfileMutation struct {
 	addbypass_min_score       *int
 	version                   *int64
 	addversion                *int64
+	origin                    *delayprofile.Origin
+	pcd_entity_id             *int64
+	addpcd_entity_id          *int64
 	clearedFields             map[string]struct{}
 	done                      bool
 	oldValue                  func(context.Context) (*DelayProfile, error)
@@ -15455,6 +15568,112 @@ func (m *DelayProfileMutation) ResetVersion() {
 	m.addversion = nil
 }
 
+// SetOrigin sets the "origin" field.
+func (m *DelayProfileMutation) SetOrigin(d delayprofile.Origin) {
+	m.origin = &d
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *DelayProfileMutation) Origin() (r delayprofile.Origin, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the DelayProfile entity.
+// If the DelayProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelayProfileMutation) OldOrigin(ctx context.Context) (v delayprofile.Origin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *DelayProfileMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (m *DelayProfileMutation) SetPcdEntityID(i int64) {
+	m.pcd_entity_id = &i
+	m.addpcd_entity_id = nil
+}
+
+// PcdEntityID returns the value of the "pcd_entity_id" field in the mutation.
+func (m *DelayProfileMutation) PcdEntityID() (r int64, exists bool) {
+	v := m.pcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPcdEntityID returns the old "pcd_entity_id" field's value of the DelayProfile entity.
+// If the DelayProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelayProfileMutation) OldPcdEntityID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPcdEntityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPcdEntityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPcdEntityID: %w", err)
+	}
+	return oldValue.PcdEntityID, nil
+}
+
+// AddPcdEntityID adds i to the "pcd_entity_id" field.
+func (m *DelayProfileMutation) AddPcdEntityID(i int64) {
+	if m.addpcd_entity_id != nil {
+		*m.addpcd_entity_id += i
+	} else {
+		m.addpcd_entity_id = &i
+	}
+}
+
+// AddedPcdEntityID returns the value that was added to the "pcd_entity_id" field in this mutation.
+func (m *DelayProfileMutation) AddedPcdEntityID() (r int64, exists bool) {
+	v := m.addpcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (m *DelayProfileMutation) ClearPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+	m.clearedFields[delayprofile.FieldPcdEntityID] = struct{}{}
+}
+
+// PcdEntityIDCleared returns if the "pcd_entity_id" field was cleared in this mutation.
+func (m *DelayProfileMutation) PcdEntityIDCleared() bool {
+	_, ok := m.clearedFields[delayprofile.FieldPcdEntityID]
+	return ok
+}
+
+// ResetPcdEntityID resets all changes to the "pcd_entity_id" field.
+func (m *DelayProfileMutation) ResetPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+	delete(m.clearedFields, delayprofile.FieldPcdEntityID)
+}
+
 // Where appends a list predicates to the DelayProfileMutation builder.
 func (m *DelayProfileMutation) Where(ps ...predicate.DelayProfile) {
 	m.predicates = append(m.predicates, ps...)
@@ -15489,7 +15708,7 @@ func (m *DelayProfileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DelayProfileMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 12)
 	if m.created_at != nil {
 		fields = append(fields, delayprofile.FieldCreatedAt)
 	}
@@ -15520,6 +15739,12 @@ func (m *DelayProfileMutation) Fields() []string {
 	if m.version != nil {
 		fields = append(fields, delayprofile.FieldVersion)
 	}
+	if m.origin != nil {
+		fields = append(fields, delayprofile.FieldOrigin)
+	}
+	if m.pcd_entity_id != nil {
+		fields = append(fields, delayprofile.FieldPcdEntityID)
+	}
 	return fields
 }
 
@@ -15548,6 +15773,10 @@ func (m *DelayProfileMutation) Field(name string) (ent.Value, bool) {
 		return m.BypassMinScore()
 	case delayprofile.FieldVersion:
 		return m.Version()
+	case delayprofile.FieldOrigin:
+		return m.Origin()
+	case delayprofile.FieldPcdEntityID:
+		return m.PcdEntityID()
 	}
 	return nil, false
 }
@@ -15577,6 +15806,10 @@ func (m *DelayProfileMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldBypassMinScore(ctx)
 	case delayprofile.FieldVersion:
 		return m.OldVersion(ctx)
+	case delayprofile.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case delayprofile.FieldPcdEntityID:
+		return m.OldPcdEntityID(ctx)
 	}
 	return nil, fmt.Errorf("unknown DelayProfile field %s", name)
 }
@@ -15656,6 +15889,20 @@ func (m *DelayProfileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVersion(v)
 		return nil
+	case delayprofile.FieldOrigin:
+		v, ok := value.(delayprofile.Origin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case delayprofile.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPcdEntityID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile field %s", name)
 }
@@ -15676,6 +15923,9 @@ func (m *DelayProfileMutation) AddedFields() []string {
 	if m.addversion != nil {
 		fields = append(fields, delayprofile.FieldVersion)
 	}
+	if m.addpcd_entity_id != nil {
+		fields = append(fields, delayprofile.FieldPcdEntityID)
+	}
 	return fields
 }
 
@@ -15692,6 +15942,8 @@ func (m *DelayProfileMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedBypassMinScore()
 	case delayprofile.FieldVersion:
 		return m.AddedVersion()
+	case delayprofile.FieldPcdEntityID:
+		return m.AddedPcdEntityID()
 	}
 	return nil, false
 }
@@ -15729,6 +15981,13 @@ func (m *DelayProfileMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddVersion(v)
 		return nil
+	case delayprofile.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPcdEntityID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile numeric field %s", name)
 }
@@ -15736,7 +15995,11 @@ func (m *DelayProfileMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *DelayProfileMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(delayprofile.FieldPcdEntityID) {
+		fields = append(fields, delayprofile.FieldPcdEntityID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -15749,6 +16012,11 @@ func (m *DelayProfileMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *DelayProfileMutation) ClearField(name string) error {
+	switch name {
+	case delayprofile.FieldPcdEntityID:
+		m.ClearPcdEntityID()
+		return nil
+	}
 	return fmt.Errorf("unknown DelayProfile nullable field %s", name)
 }
 
@@ -15785,6 +16053,12 @@ func (m *DelayProfileMutation) ResetField(name string) error {
 		return nil
 	case delayprofile.FieldVersion:
 		m.ResetVersion()
+		return nil
+	case delayprofile.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case delayprofile.FieldPcdEntityID:
+		m.ResetPcdEntityID()
 		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile field %s", name)
@@ -66302,6 +66576,8 @@ type QualityProfileMutation struct {
 	media_kind                 *qualityprofile.MediaKind
 	family                     *qualityprofile.Family
 	origin                     *qualityprofile.Origin
+	pcd_entity_id              *int64
+	addpcd_entity_id           *int64
 	items                      *[]model.QualityProfileItem
 	appenditems                []model.QualityProfileItem
 	cutoff                     *string
@@ -66675,6 +66951,76 @@ func (m *QualityProfileMutation) OldOrigin(ctx context.Context) (v qualityprofil
 // ResetOrigin resets all changes to the "origin" field.
 func (m *QualityProfileMutation) ResetOrigin() {
 	m.origin = nil
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (m *QualityProfileMutation) SetPcdEntityID(i int64) {
+	m.pcd_entity_id = &i
+	m.addpcd_entity_id = nil
+}
+
+// PcdEntityID returns the value of the "pcd_entity_id" field in the mutation.
+func (m *QualityProfileMutation) PcdEntityID() (r int64, exists bool) {
+	v := m.pcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPcdEntityID returns the old "pcd_entity_id" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldPcdEntityID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPcdEntityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPcdEntityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPcdEntityID: %w", err)
+	}
+	return oldValue.PcdEntityID, nil
+}
+
+// AddPcdEntityID adds i to the "pcd_entity_id" field.
+func (m *QualityProfileMutation) AddPcdEntityID(i int64) {
+	if m.addpcd_entity_id != nil {
+		*m.addpcd_entity_id += i
+	} else {
+		m.addpcd_entity_id = &i
+	}
+}
+
+// AddedPcdEntityID returns the value that was added to the "pcd_entity_id" field in this mutation.
+func (m *QualityProfileMutation) AddedPcdEntityID() (r int64, exists bool) {
+	v := m.addpcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (m *QualityProfileMutation) ClearPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+	m.clearedFields[qualityprofile.FieldPcdEntityID] = struct{}{}
+}
+
+// PcdEntityIDCleared returns if the "pcd_entity_id" field was cleared in this mutation.
+func (m *QualityProfileMutation) PcdEntityIDCleared() bool {
+	_, ok := m.clearedFields[qualityprofile.FieldPcdEntityID]
+	return ok
+}
+
+// ResetPcdEntityID resets all changes to the "pcd_entity_id" field.
+func (m *QualityProfileMutation) ResetPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+	delete(m.clearedFields, qualityprofile.FieldPcdEntityID)
 }
 
 // SetItems sets the "items" field.
@@ -67094,7 +67440,7 @@ func (m *QualityProfileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *QualityProfileMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.created_at != nil {
 		fields = append(fields, qualityprofile.FieldCreatedAt)
 	}
@@ -67115,6 +67461,9 @@ func (m *QualityProfileMutation) Fields() []string {
 	}
 	if m.origin != nil {
 		fields = append(fields, qualityprofile.FieldOrigin)
+	}
+	if m.pcd_entity_id != nil {
+		fields = append(fields, qualityprofile.FieldPcdEntityID)
 	}
 	if m.items != nil {
 		fields = append(fields, qualityprofile.FieldItems)
@@ -67162,6 +67511,8 @@ func (m *QualityProfileMutation) Field(name string) (ent.Value, bool) {
 		return m.Family()
 	case qualityprofile.FieldOrigin:
 		return m.Origin()
+	case qualityprofile.FieldPcdEntityID:
+		return m.PcdEntityID()
 	case qualityprofile.FieldItems:
 		return m.Items()
 	case qualityprofile.FieldCutoff:
@@ -67201,6 +67552,8 @@ func (m *QualityProfileMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldFamily(ctx)
 	case qualityprofile.FieldOrigin:
 		return m.OldOrigin(ctx)
+	case qualityprofile.FieldPcdEntityID:
+		return m.OldPcdEntityID(ctx)
 	case qualityprofile.FieldItems:
 		return m.OldItems(ctx)
 	case qualityprofile.FieldCutoff:
@@ -67275,6 +67628,13 @@ func (m *QualityProfileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetOrigin(v)
 		return nil
+	case qualityprofile.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPcdEntityID(v)
+		return nil
 	case qualityprofile.FieldItems:
 		v, ok := value.([]model.QualityProfileItem)
 		if !ok {
@@ -67339,6 +67699,9 @@ func (m *QualityProfileMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *QualityProfileMutation) AddedFields() []string {
 	var fields []string
+	if m.addpcd_entity_id != nil {
+		fields = append(fields, qualityprofile.FieldPcdEntityID)
+	}
 	if m.addmin_cf_score != nil {
 		fields = append(fields, qualityprofile.FieldMinCfScore)
 	}
@@ -67359,6 +67722,8 @@ func (m *QualityProfileMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *QualityProfileMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case qualityprofile.FieldPcdEntityID:
+		return m.AddedPcdEntityID()
 	case qualityprofile.FieldMinCfScore:
 		return m.AddedMinCfScore()
 	case qualityprofile.FieldUpgradeUntilScore:
@@ -67376,6 +67741,13 @@ func (m *QualityProfileMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *QualityProfileMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case qualityprofile.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPcdEntityID(v)
+		return nil
 	case qualityprofile.FieldMinCfScore:
 		v, ok := value.(int)
 		if !ok {
@@ -67411,7 +67783,11 @@ func (m *QualityProfileMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *QualityProfileMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(qualityprofile.FieldPcdEntityID) {
+		fields = append(fields, qualityprofile.FieldPcdEntityID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -67424,6 +67800,11 @@ func (m *QualityProfileMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *QualityProfileMutation) ClearField(name string) error {
+	switch name {
+	case qualityprofile.FieldPcdEntityID:
+		m.ClearPcdEntityID()
+		return nil
+	}
 	return fmt.Errorf("unknown QualityProfile nullable field %s", name)
 }
 
@@ -67451,6 +67832,9 @@ func (m *QualityProfileMutation) ResetField(name string) error {
 		return nil
 	case qualityprofile.FieldOrigin:
 		m.ResetOrigin()
+		return nil
+	case qualityprofile.FieldPcdEntityID:
+		m.ResetPcdEntityID()
 		return nil
 	case qualityprofile.FieldItems:
 		m.ResetItems()

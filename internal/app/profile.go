@@ -107,6 +107,9 @@ func (app *App) ReplaceQualityProfile(ctx context.Context, id int64, ifMatch str
 		if ifMatch != httpapi.NamingETag(int(row.Version)) {
 			return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current quality profile version.")
 		}
+		if err := materialisedRow(row.PcdEntityID, "quality profile"); err != nil {
+			return err
+		}
 		if err := checkProfileInput(ctx, tx.Catalog, input); err != nil {
 			return err
 		}
@@ -145,6 +148,9 @@ func (app *App) DeleteQualityProfile(ctx context.Context, id int64, ifMatch stri
 		}
 		if ifMatch != httpapi.NamingETag(int(row.Version)) {
 			return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current quality profile version.")
+		}
+		if err := materialisedRow(row.PcdEntityID, "quality profile"); err != nil {
+			return err
 		}
 		linked, err := tx.Catalog.SlotProfile.Query().Where(slotprofile.QualityProfileIDEQ(id)).Exist(ctx)
 		if err != nil {
@@ -222,6 +228,9 @@ func (app *App) ReplaceCustomFormat(ctx context.Context, id int64, ifMatch strin
 		if ifMatch != httpapi.NamingETag(int(row.Version)) {
 			return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current custom format version.")
 		}
+		if err := materialisedRow(row.PcdEntityID, "custom format"); err != nil {
+			return err
+		}
 		if err := checkFormatInput(input); err != nil {
 			return err
 		}
@@ -257,6 +266,9 @@ func (app *App) DeleteCustomFormat(ctx context.Context, id int64, ifMatch string
 		}
 		if ifMatch != httpapi.NamingETag(int(row.Version)) {
 			return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current custom format version.")
+		}
+		if err := materialisedRow(row.PcdEntityID, "custom format"); err != nil {
+			return err
 		}
 		// Scores cascade; profiles that scored the format change too.
 		var profiles []int64
@@ -365,6 +377,16 @@ func evaluateItems(items []model.QualityProfileItem) []evaluate.Item {
 	return out
 }
 
+// materialisedRow rejects a local write of a row the PCD materialiser owns
+// (07-profiles §3.16); it is changed through its profile entity.
+func materialisedRow(entityID *int64, what string) error {
+	if entityID == nil {
+		return nil
+	}
+	return problem(http.StatusConflict, "profile_entity_unsupported",
+		fmt.Sprintf("This %s comes from a linked profile database. Edit profile entity %d under Profile databases instead.", what, *entityID))
+}
+
 func invalidProfile(detail string) error {
 	return problem(http.StatusUnprocessableEntity, "invalid_profile", detail)
 }
@@ -448,7 +470,7 @@ func qualityProfileBody(ctx context.Context, client *ent.Client, row *ent.Qualit
 		return gen.QualityProfile{}, err
 	}
 	body := gen.QualityProfile{
-		Id: row.ID, Name: row.Name, Version: int(row.Version), Origin: gen.QualityProfileOrigin(row.Origin),
+		Id: row.ID, Name: row.Name, Version: int(row.Version), Origin: gen.QualityProfileOrigin(row.Origin), ProfileEntityId: row.PcdEntityID,
 		MediaKind: string(row.MediaKind), Family: gen.QualityProfileFamily(row.Family),
 		Cutoff: row.Cutoff, UpgradesAllowed: row.UpgradesAllowed, MinFormatScore: row.MinCfScore,
 		UpgradeUntilScore: row.UpgradeUntilScore, UpgradeScoreIncrement: row.UpgradeScoreIncrement,
@@ -530,7 +552,7 @@ func customFormatBody(ctx context.Context, client *ent.Client, row *ent.CustomFo
 		return gen.CustomFormat{}, err
 	}
 	body := gen.CustomFormat{
-		Id: row.ID, Name: row.Name, Version: int(row.Version), Origin: gen.CustomFormatOrigin(row.Origin),
+		Id: row.ID, Name: row.Name, Version: int(row.Version), Origin: gen.CustomFormatOrigin(row.Origin), ProfileEntityId: row.PcdEntityID,
 		IncludeInRename: row.IncludeInRename, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		Conditions: make([]gen.CustomFormatCondition, 0, len(conditions)),
 	}

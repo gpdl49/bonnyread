@@ -99,6 +99,11 @@ func Version(v int64) predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldEQ(FieldVersion, v))
 }
 
+// PcdEntityID applies equality check predicate on the "pcd_entity_id" field. It's identical to PcdEntityIDEQ.
+func PcdEntityID(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldEQ(FieldPcdEntityID, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldEQ(FieldCreatedAt, v))
@@ -442,6 +447,76 @@ func VersionLT(v int64) predicate.DelayProfile {
 // VersionLTE applies the LTE predicate on the "version" field.
 func VersionLTE(v int64) predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldLTE(FieldVersion, v))
+}
+
+// OriginEQ applies the EQ predicate on the "origin" field.
+func OriginEQ(v Origin) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldEQ(FieldOrigin, v))
+}
+
+// OriginNEQ applies the NEQ predicate on the "origin" field.
+func OriginNEQ(v Origin) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNEQ(FieldOrigin, v))
+}
+
+// OriginIn applies the In predicate on the "origin" field.
+func OriginIn(vs ...Origin) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldIn(FieldOrigin, vs...))
+}
+
+// OriginNotIn applies the NotIn predicate on the "origin" field.
+func OriginNotIn(vs ...Origin) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNotIn(FieldOrigin, vs...))
+}
+
+// PcdEntityIDEQ applies the EQ predicate on the "pcd_entity_id" field.
+func PcdEntityIDEQ(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldEQ(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDNEQ applies the NEQ predicate on the "pcd_entity_id" field.
+func PcdEntityIDNEQ(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNEQ(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDIn applies the In predicate on the "pcd_entity_id" field.
+func PcdEntityIDIn(vs ...int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldIn(FieldPcdEntityID, vs...))
+}
+
+// PcdEntityIDNotIn applies the NotIn predicate on the "pcd_entity_id" field.
+func PcdEntityIDNotIn(vs ...int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNotIn(FieldPcdEntityID, vs...))
+}
+
+// PcdEntityIDGT applies the GT predicate on the "pcd_entity_id" field.
+func PcdEntityIDGT(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldGT(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDGTE applies the GTE predicate on the "pcd_entity_id" field.
+func PcdEntityIDGTE(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldGTE(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDLT applies the LT predicate on the "pcd_entity_id" field.
+func PcdEntityIDLT(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldLT(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDLTE applies the LTE predicate on the "pcd_entity_id" field.
+func PcdEntityIDLTE(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldLTE(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDIsNil applies the IsNil predicate on the "pcd_entity_id" field.
+func PcdEntityIDIsNil() predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldIsNull(FieldPcdEntityID))
+}
+
+// PcdEntityIDNotNil applies the NotNil predicate on the "pcd_entity_id" field.
+func PcdEntityIDNotNil() predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNotNull(FieldPcdEntityID))
 }
 
 // And groups predicates with the AND operator between them.

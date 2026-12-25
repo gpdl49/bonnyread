@@ -30,9 +30,10 @@ import (
 // records the pull. Re-applying the same target commit is a no-op
 // (PRF-027).
 //
-// Not yet: effective rows and profiles.changed (the materialiser), PcdEvent
-// rows, and referrer checks from slots before tombstoning; an entity with
-// patches is detached, one without is tombstoned.
+// A removed entity with patches, or whose materialised rows a slot or a
+// local profile uses, is detached; any other is tombstoned. The
+// materialiser then rewrites the effective rows (pcd_materialise.go).
+// Not yet: PcdEvent rows.
 
 // PcdResolver maps a reference to an entity id of the pulled database.
 type PcdResolver = func(kind merge.Aggregate, name string) (int64, bool)
@@ -217,19 +218,32 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 		if err != nil {
 			return PcdPullResult{}, err
 		}
+		referenced, err := tx.pcdReferenced(ctx, row)
+		if err != nil {
+			return PcdPullResult{}, err
+		}
 		update := tx.Catalog.PcdEntity.UpdateOneID(row.ID).SetUpstreamPresent(false).AddRevision(1)
-		if patched {
+		switch {
+		case patched:
 			// The last upstream doc stays as the base the patches apply to,
 			// so the effective state is unchanged.
 			update.SetOrigin(pcdentity.OriginDetached)
 			stats.Detached++
 			stats.Notices = append(stats.Notices, fmt.Sprintf("%s %q was removed upstream and is kept as a detached copy because it has local changes", key.kind, key.name))
-		} else {
+		case referenced:
+			update.SetOrigin(pcdentity.OriginDetached)
+			stats.Detached++
+			stats.Notices = append(stats.Notices, fmt.Sprintf("%s %q was removed upstream and is kept as a detached copy because a slot or local profile uses it", key.kind, key.name))
+		default:
 			stats.Removed++
 		}
 		if err := update.Exec(ctx); err != nil {
 			return PcdPullResult{}, err
 		}
+	}
+
+	if _, err := tx.MaterialisePcd(ctx, database.ID); err != nil {
+		return PcdPullResult{}, fmt.Errorf("materialise: %w", err)
 	}
 
 	if err := tx.storePcdTree(ctx, pcdtreefile.OwnerDatabase, strconv.FormatInt(database.ID, 10), pull.Tree, true); err != nil {

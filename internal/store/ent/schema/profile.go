@@ -11,10 +11,11 @@ import (
 )
 
 // The profile tables hold local profiles and custom formats in the
-// effective-state shape of 07-profiles §4, so PCD linking can later
-// materialise upstream entities into the same rows (origin upstream or
-// detached). PcdEntity and PcdPatch exist (pcd.go) but are not yet linked
-// to these rows; the Regex aggregate is not introduced yet.
+// effective-state shape of 07-profiles §4. The PCD materialiser writes the
+// effective state of linked databases into the same rows (origin upstream
+// or detached, pcd_entity_id set, name qualified as <short name>/<name>);
+// rows with a pcd_entity_id belong to the materialiser and the local CRUD
+// API does not write them. Regex patterns are inlined into conditions.
 
 // QualityProfile is a quality profile (07-profiles §4 QualityProfile).
 type QualityProfile struct{ ent.Schema }
@@ -26,7 +27,10 @@ func (QualityProfile) Fields() []ent.Field {
 		field.String("description").Default(""),
 		field.Enum("media_kind").Values("movie", "tv", "music", "book", "adult", "comic").Default("movie").Immutable(),
 		field.Enum("family").Values("video", "audio", "text", "archive").Default("video"),
-		field.Enum("origin").Values("local").Default("local"),
+		field.Enum("origin").Values("local", "upstream", "detached").Default("local"),
+		// PcdEntityID links a materialised row to its PCD entity; unique
+		// among rows, enforced by the materialiser.
+		field.Int64("pcd_entity_id").Optional().Nillable(),
 		// Items are read and written whole, worst first.
 		field.JSON("items", []model.QualityProfileItem{}),
 		field.String("cutoff").NotEmpty(),
@@ -39,6 +43,10 @@ func (QualityProfile) Fields() []ent.Field {
 	)
 }
 
+func (QualityProfile) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("pcd_entity_id")}
+}
+
 // CustomFormat is a named condition set (07-profiles §4 CustomFormat).
 type CustomFormat struct{ ent.Schema }
 
@@ -48,9 +56,14 @@ func (CustomFormat) Fields() []ent.Field {
 		field.String("name").NotEmpty().Unique(),
 		field.String("description").Default(""),
 		field.Bool("include_in_rename").Default(false),
-		field.Enum("origin").Values("local").Default("local"),
+		field.Enum("origin").Values("local", "upstream", "detached").Default("local"),
+		field.Int64("pcd_entity_id").Optional().Nillable(),
 		field.Int64("version").Positive().Default(1),
 	)
+}
+
+func (CustomFormat) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("pcd_entity_id")}
 }
 
 // CustomFormatCondition is one condition with its typed payload

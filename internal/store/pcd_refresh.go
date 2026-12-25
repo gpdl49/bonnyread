@@ -109,6 +109,9 @@ func (store *Store) RefreshPcdUpstream(ctx context.Context, refresh PcdRefresh) 
 			}
 			result.Updates[row.ID] = write
 		}
+		if _, err := tx.MaterialisePcd(ctx, database.ID); err != nil {
+			return err
+		}
 
 		ops := refresh.AppliedOps
 		if ops == nil {

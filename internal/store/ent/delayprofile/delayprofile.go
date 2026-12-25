@@ -34,6 +34,10 @@ const (
 	FieldBypassMinScore = "bypass_min_score"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldOrigin holds the string denoting the origin field in the database.
+	FieldOrigin = "origin"
+	// FieldPcdEntityID holds the string denoting the pcd_entity_id field in the database.
+	FieldPcdEntityID = "pcd_entity_id"
 	// Table holds the table name of the delayprofile in the database.
 	Table = "delay_profiles"
 )
@@ -51,6 +55,8 @@ var Columns = []string{
 	FieldBypassIfAboveScore,
 	FieldBypassMinScore,
 	FieldVersion,
+	FieldOrigin,
+	FieldPcdEntityID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -118,6 +124,33 @@ func PreferredProtocolValidator(pp PreferredProtocol) error {
 	}
 }
 
+// Origin defines the type for the "origin" enum field.
+type Origin string
+
+// OriginLocal is the default value of the Origin enum.
+const DefaultOrigin = OriginLocal
+
+// Origin values.
+const (
+	OriginLocal    Origin = "local"
+	OriginUpstream Origin = "upstream"
+	OriginDetached Origin = "detached"
+)
+
+func (o Origin) String() string {
+	return string(o)
+}
+
+// OriginValidator is a validator for the "origin" field enum values. It is called by the builders before save.
+func OriginValidator(o Origin) error {
+	switch o {
+	case OriginLocal, OriginUpstream, OriginDetached:
+		return nil
+	default:
+		return fmt.Errorf("delayprofile: invalid enum value for origin field: %q", o)
+	}
+}
+
 // OrderOption defines the ordering options for the DelayProfile queries.
 type OrderOption func(*sql.Selector)
 
@@ -174,4 +207,14 @@ func ByBypassMinScore(opts ...sql.OrderTermOption) OrderOption {
 // ByVersion orders the results by the version field.
 func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// ByOrigin orders the results by the origin field.
+func ByOrigin(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOrigin, opts...).ToFunc()
+}
+
+// ByPcdEntityID orders the results by the pcd_entity_id field.
+func ByPcdEntityID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPcdEntityID, opts...).ToFunc()
 }

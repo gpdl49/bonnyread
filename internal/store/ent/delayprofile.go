@@ -36,7 +36,11 @@ type DelayProfile struct {
 	// BypassMinScore holds the value of the "bypass_min_score" field.
 	BypassMinScore int `json:"bypass_min_score,omitempty"`
 	// Version holds the value of the "version" field.
-	Version      int64 `json:"version,omitempty"`
+	Version int64 `json:"version,omitempty"`
+	// Origin holds the value of the "origin" field.
+	Origin delayprofile.Origin `json:"origin,omitempty"`
+	// PcdEntityID holds the value of the "pcd_entity_id" field.
+	PcdEntityID  *int64 `json:"pcd_entity_id,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -47,9 +51,9 @@ func (*DelayProfile) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case delayprofile.FieldBypassIfHighestQuality, delayprofile.FieldBypassIfAboveScore:
 			values[i] = new(sql.NullBool)
-		case delayprofile.FieldID, delayprofile.FieldUsenetDelaySeconds, delayprofile.FieldTorrentDelaySeconds, delayprofile.FieldBypassMinScore, delayprofile.FieldVersion:
+		case delayprofile.FieldID, delayprofile.FieldUsenetDelaySeconds, delayprofile.FieldTorrentDelaySeconds, delayprofile.FieldBypassMinScore, delayprofile.FieldVersion, delayprofile.FieldPcdEntityID:
 			values[i] = new(sql.NullInt64)
-		case delayprofile.FieldName, delayprofile.FieldPreferredProtocol:
+		case delayprofile.FieldName, delayprofile.FieldPreferredProtocol, delayprofile.FieldOrigin:
 			values[i] = new(sql.NullString)
 		case delayprofile.FieldCreatedAt, delayprofile.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -134,6 +138,19 @@ func (_m *DelayProfile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Version = value.Int64
 			}
+		case delayprofile.FieldOrigin:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field origin", values[i])
+			} else if value.Valid {
+				_m.Origin = delayprofile.Origin(value.String)
+			}
+		case delayprofile.FieldPcdEntityID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pcd_entity_id", values[i])
+			} else if value.Valid {
+				_m.PcdEntityID = new(int64)
+				*_m.PcdEntityID = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -199,6 +216,14 @@ func (_m *DelayProfile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))
+	builder.WriteString(", ")
+	builder.WriteString("origin=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Origin))
+	builder.WriteString(", ")
+	if v := _m.PcdEntityID; v != nil {
+		builder.WriteString("pcd_entity_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

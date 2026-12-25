@@ -25,11 +25,13 @@ import (
 // local layer only, each in one transaction that holds the database lock
 // (PRF-104), checks the If-Match revision and records one audit event.
 //
+// Each write re-materialises the database's effective rows in the same
+// transaction (store.MaterialisePcd), so evaluation reads the new state and
+// profiles.changed is published only when an effective row changed.
+//
 // Not served yet: the draft layer (its profile:execute:publish permission
-// facet is not defined, OPN-205), local and detached entities, and
-// effective-row writes with profiles.changed, which wait for the
-// materialiser; evaluation does not read PCD state yet. Database, entity and
-// conflict listings are in profile_listings.go.
+// facet is not defined, OPN-205) and local and detached entities. Database,
+// entity and conflict listings are in profile_listings.go.
 
 const profileEntityTarget = "profile_entity"
 

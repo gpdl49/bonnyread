@@ -226,7 +226,7 @@ func (tx *Tx) EditPcdEntity(ctx context.Context, edit PcdEdit) (PcdWriteResult, 
 		return PcdWriteResult{}, err
 	}
 	result.Shadowed = change.Shadowed
-	return result, nil
+	return result, tx.materialiseAfterWrite(ctx, state.DatabaseID, result)
 }
 
 // ResolvePcdConflicts applies a batch of conflict resolutions to one entity
@@ -253,7 +253,11 @@ func (tx *Tx) ResolvePcdConflicts(ctx context.Context, resolution PcdResolution)
 		selected[[2]string{string(r.Layer), r.Path}] = true
 	}
 	authored := func(p merge.Patch) bool { return selected[[2]string{string(p.Layer), p.Path}] }
-	return tx.storePcdOutcomes(ctx, state, rows, resolved, resolution.AuthorID, authored, false)
+	result, err := tx.storePcdOutcomes(ctx, state, rows, resolved, resolution.AuthorID, authored, false)
+	if err != nil {
+		return PcdWriteResult{}, err
+	}
+	return result, tx.materialiseAfterWrite(ctx, state.DatabaseID, result)
 }
 
 // ResetPcdEntity removes the selected layer patches and validates the new
@@ -277,7 +281,11 @@ func (tx *Tx) ResetPcdEntity(ctx context.Context, reset PcdReset) (PcdWriteResul
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	return tx.storePcdOutcomes(ctx, state, rows, merged, "", nil, false)
+	result, err := tx.storePcdOutcomes(ctx, state, rows, merged, "", nil, false)
+	if err != nil {
+		return PcdWriteResult{}, err
+	}
+	return result, tx.materialiseAfterWrite(ctx, state.DatabaseID, result)
 }
 
 // UpdatePcdUpstream updates a single upstream document in an unpinned
@@ -287,7 +295,11 @@ func (tx *Tx) UpdatePcdUpstream(ctx context.Context, id int64, upstream map[stri
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	return tx.updatePcdUpstream(ctx, state, rows, upstream)
+	result, err := tx.updatePcdUpstream(ctx, state, rows, upstream)
+	if err != nil {
+		return PcdWriteResult{}, err
+	}
+	return result, tx.materialiseAfterWrite(ctx, state.DatabaseID, result)
 }
 
 // updatePcdUpstream re-merges the current patches under the database's

@@ -367,7 +367,7 @@ func init() {
 	// customformat.DefaultIncludeInRename holds the default value on creation for the include_in_rename field.
 	customformat.DefaultIncludeInRename = customformatDescIncludeInRename.Default.(bool)
 	// customformatDescVersion is the schema descriptor for version field.
-	customformatDescVersion := customformatFields[7].Descriptor()
+	customformatDescVersion := customformatFields[8].Descriptor()
 	// customformat.DefaultVersion holds the default value on creation for the version field.
 	customformat.DefaultVersion = customformatDescVersion.Default.(int64)
 	// customformat.VersionValidator is a validator for the "version" field. It is called by the builders before save.
@@ -2131,33 +2131,33 @@ func init() {
 	// qualityprofile.DefaultDescription holds the default value on creation for the description field.
 	qualityprofile.DefaultDescription = qualityprofileDescDescription.Default.(string)
 	// qualityprofileDescCutoff is the schema descriptor for cutoff field.
-	qualityprofileDescCutoff := qualityprofileFields[9].Descriptor()
+	qualityprofileDescCutoff := qualityprofileFields[10].Descriptor()
 	// qualityprofile.CutoffValidator is a validator for the "cutoff" field. It is called by the builders before save.
 	qualityprofile.CutoffValidator = qualityprofileDescCutoff.Validators[0].(func(string) error)
 	// qualityprofileDescUpgradesAllowed is the schema descriptor for upgrades_allowed field.
-	qualityprofileDescUpgradesAllowed := qualityprofileFields[10].Descriptor()
+	qualityprofileDescUpgradesAllowed := qualityprofileFields[11].Descriptor()
 	// qualityprofile.DefaultUpgradesAllowed holds the default value on creation for the upgrades_allowed field.
 	qualityprofile.DefaultUpgradesAllowed = qualityprofileDescUpgradesAllowed.Default.(bool)
 	// qualityprofileDescMinCfScore is the schema descriptor for min_cf_score field.
-	qualityprofileDescMinCfScore := qualityprofileFields[11].Descriptor()
+	qualityprofileDescMinCfScore := qualityprofileFields[12].Descriptor()
 	// qualityprofile.DefaultMinCfScore holds the default value on creation for the min_cf_score field.
 	qualityprofile.DefaultMinCfScore = qualityprofileDescMinCfScore.Default.(int)
 	// qualityprofileDescUpgradeUntilScore is the schema descriptor for upgrade_until_score field.
-	qualityprofileDescUpgradeUntilScore := qualityprofileFields[12].Descriptor()
+	qualityprofileDescUpgradeUntilScore := qualityprofileFields[13].Descriptor()
 	// qualityprofile.DefaultUpgradeUntilScore holds the default value on creation for the upgrade_until_score field.
 	qualityprofile.DefaultUpgradeUntilScore = qualityprofileDescUpgradeUntilScore.Default.(int)
 	// qualityprofileDescUpgradeScoreIncrement is the schema descriptor for upgrade_score_increment field.
-	qualityprofileDescUpgradeScoreIncrement := qualityprofileFields[13].Descriptor()
+	qualityprofileDescUpgradeScoreIncrement := qualityprofileFields[14].Descriptor()
 	// qualityprofile.DefaultUpgradeScoreIncrement holds the default value on creation for the upgrade_score_increment field.
 	qualityprofile.DefaultUpgradeScoreIncrement = qualityprofileDescUpgradeScoreIncrement.Default.(int)
 	// qualityprofile.UpgradeScoreIncrementValidator is a validator for the "upgrade_score_increment" field. It is called by the builders before save.
 	qualityprofile.UpgradeScoreIncrementValidator = qualityprofileDescUpgradeScoreIncrement.Validators[0].(func(int) error)
 	// qualityprofileDescLanguage is the schema descriptor for language field.
-	qualityprofileDescLanguage := qualityprofileFields[14].Descriptor()
+	qualityprofileDescLanguage := qualityprofileFields[15].Descriptor()
 	// qualityprofile.DefaultLanguage holds the default value on creation for the language field.
 	qualityprofile.DefaultLanguage = qualityprofileDescLanguage.Default.(string)
 	// qualityprofileDescVersion is the schema descriptor for version field.
-	qualityprofileDescVersion := qualityprofileFields[15].Descriptor()
+	qualityprofileDescVersion := qualityprofileFields[16].Descriptor()
 	// qualityprofile.DefaultVersion holds the default value on creation for the version field.
 	qualityprofile.DefaultVersion = qualityprofileDescVersion.Default.(int64)
 	// qualityprofile.VersionValidator is a validator for the "version" field. It is called by the builders before save.

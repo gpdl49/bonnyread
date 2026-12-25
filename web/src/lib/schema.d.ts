@@ -4740,10 +4740,15 @@ export interface components {
             id: number;
             version: number;
             /**
-             * @description Local until PCD linking materialises upstream profiles (07-profiles.md).
+             * @description Local, or materialised from a linked profile database (07-profiles.md §3.16). Upstream and detached profiles are named <database short name>/<name>, are read-only here and are edited under Profile databases.
              * @enum {string}
              */
-            origin: "local";
+            origin: "local" | "upstream" | "detached";
+            /**
+             * Format: int64
+             * @description The PCD entity a materialised profile comes from; absent for local profiles.
+             */
+            profileEntityId?: number;
             /** @description Always `movie` in this release. */
             mediaKind: string;
             /** @enum {string} */
@@ -4784,8 +4789,16 @@ export interface components {
             /** Format: int64 */
             id: number;
             version: number;
-            /** @enum {string} */
-            origin: "local";
+            /**
+             * @description Local, or materialised from a linked profile database; materialised formats are read-only here.
+             * @enum {string}
+             */
+            origin: "local" | "upstream" | "detached";
+            /**
+             * Format: int64
+             * @description The PCD entity a materialised format comes from; absent for local formats.
+             */
+            profileEntityId?: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

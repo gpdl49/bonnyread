@@ -31,7 +31,15 @@ func (DelayProfile) Fields() []ent.Field {
 		field.Bool("bypass_if_above_score").Default(false),
 		field.Int("bypass_min_score").Default(0),
 		field.Int64("version").Positive().Default(1),
+		// Origin and PcdEntityID mark a row the PCD materialiser owns
+		// (07-profiles §3.16).
+		field.Enum("origin").Values("local", "upstream", "detached").Default("local"),
+		field.Int64("pcd_entity_id").Optional().Nillable(),
 	)
+}
+
+func (DelayProfile) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("pcd_entity_id")}
 }
 
 // DelaySlot is a slot's delay profile override (PRF-073: the
