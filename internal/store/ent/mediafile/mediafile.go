@@ -37,6 +37,8 @@ const (
 	FieldMtimeNs = "mtime_ns"
 	// FieldQuality holds the string denoting the quality field in the database.
 	FieldQuality = "quality"
+	// FieldCatalogFileID holds the string denoting the catalog_file_id field in the database.
+	FieldCatalogFileID = "catalog_file_id"
 	// Table holds the table name of the mediafile in the database.
 	Table = "media_files"
 )
@@ -56,6 +58,7 @@ var Columns = []string{
 	FieldMissingSinceMs,
 	FieldMtimeNs,
 	FieldQuality,
+	FieldCatalogFileID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -222,4 +225,9 @@ func ByMtimeNs(opts ...sql.OrderTermOption) OrderOption {
 // ByQuality orders the results by the quality field.
 func ByQuality(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQuality, opts...).ToFunc()
+}
+
+// ByCatalogFileID orders the results by the catalog_file_id field.
+func ByCatalogFileID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCatalogFileID, opts...).ToFunc()
 }

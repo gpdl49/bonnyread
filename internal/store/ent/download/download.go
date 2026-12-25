@@ -15,6 +15,8 @@ const (
 	FieldID = "id"
 	// FieldMovieID holds the string denoting the movie_id field in the database.
 	FieldMovieID = "movie_id"
+	// FieldItemSlotID holds the string denoting the item_slot_id field in the database.
+	FieldItemSlotID = "item_slot_id"
 	// FieldReleaseTitle holds the string denoting the release_title field in the database.
 	FieldReleaseTitle = "release_title"
 	// FieldReleaseID holds the string denoting the release_id field in the database.
@@ -73,6 +75,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldMovieID,
+	FieldItemSlotID,
 	FieldReleaseTitle,
 	FieldReleaseID,
 	FieldNzbURL,
@@ -238,6 +241,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByMovieID orders the results by the movie_id field.
 func ByMovieID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMovieID, opts...).ToFunc()
+}
+
+// ByItemSlotID orders the results by the item_slot_id field.
+func ByItemSlotID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemSlotID, opts...).ToFunc()
 }
 
 // ByReleaseTitle orders the results by the release_title field.

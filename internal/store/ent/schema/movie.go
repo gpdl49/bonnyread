@@ -22,6 +22,10 @@ func (Movie) Fields() []ent.Field {
 		// root, so the slot path is mutable (IMP-079).
 		field.String("slot_path").Optional().NotEmpty(),
 		field.Strings("external_ids").Optional().Immutable(),
+		// item_id is the Item(kind=movie) this legacy row is projected onto
+		// (D20, RDM-005). Null until the projection runs. There is no foreign
+		// key: expand-only migrations cannot add one to an existing table.
+		field.Int64("item_id").Optional().Nillable(),
 	}
 }
 

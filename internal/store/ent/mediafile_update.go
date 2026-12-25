@@ -158,6 +158,33 @@ func (_u *MediaFileUpdate) SetNillableQuality(v *string) *MediaFileUpdate {
 	return _u
 }
 
+// SetCatalogFileID sets the "catalog_file_id" field.
+func (_u *MediaFileUpdate) SetCatalogFileID(v int64) *MediaFileUpdate {
+	_u.mutation.ResetCatalogFileID()
+	_u.mutation.SetCatalogFileID(v)
+	return _u
+}
+
+// SetNillableCatalogFileID sets the "catalog_file_id" field if the given value is not nil.
+func (_u *MediaFileUpdate) SetNillableCatalogFileID(v *int64) *MediaFileUpdate {
+	if v != nil {
+		_u.SetCatalogFileID(*v)
+	}
+	return _u
+}
+
+// AddCatalogFileID adds value to the "catalog_file_id" field.
+func (_u *MediaFileUpdate) AddCatalogFileID(v int64) *MediaFileUpdate {
+	_u.mutation.AddCatalogFileID(v)
+	return _u
+}
+
+// ClearCatalogFileID clears the value of the "catalog_file_id" field.
+func (_u *MediaFileUpdate) ClearCatalogFileID() *MediaFileUpdate {
+	_u.mutation.ClearCatalogFileID()
+	return _u
+}
+
 // Mutation returns the MediaFileMutation object of the builder.
 func (_u *MediaFileUpdate) Mutation() *MediaFileMutation {
 	return _u.mutation
@@ -263,6 +290,15 @@ func (_u *MediaFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Quality(); ok {
 		_spec.SetField(mediafile.FieldQuality, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CatalogFileID(); ok {
+		_spec.SetField(mediafile.FieldCatalogFileID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCatalogFileID(); ok {
+		_spec.AddField(mediafile.FieldCatalogFileID, field.TypeInt64, value)
+	}
+	if _u.mutation.CatalogFileIDCleared() {
+		_spec.ClearField(mediafile.FieldCatalogFileID, field.TypeInt64)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -415,6 +451,33 @@ func (_u *MediaFileUpdateOne) SetNillableQuality(v *string) *MediaFileUpdateOne 
 	return _u
 }
 
+// SetCatalogFileID sets the "catalog_file_id" field.
+func (_u *MediaFileUpdateOne) SetCatalogFileID(v int64) *MediaFileUpdateOne {
+	_u.mutation.ResetCatalogFileID()
+	_u.mutation.SetCatalogFileID(v)
+	return _u
+}
+
+// SetNillableCatalogFileID sets the "catalog_file_id" field if the given value is not nil.
+func (_u *MediaFileUpdateOne) SetNillableCatalogFileID(v *int64) *MediaFileUpdateOne {
+	if v != nil {
+		_u.SetCatalogFileID(*v)
+	}
+	return _u
+}
+
+// AddCatalogFileID adds value to the "catalog_file_id" field.
+func (_u *MediaFileUpdateOne) AddCatalogFileID(v int64) *MediaFileUpdateOne {
+	_u.mutation.AddCatalogFileID(v)
+	return _u
+}
+
+// ClearCatalogFileID clears the value of the "catalog_file_id" field.
+func (_u *MediaFileUpdateOne) ClearCatalogFileID() *MediaFileUpdateOne {
+	_u.mutation.ClearCatalogFileID()
+	return _u
+}
+
 // Mutation returns the MediaFileMutation object of the builder.
 func (_u *MediaFileUpdateOne) Mutation() *MediaFileMutation {
 	return _u.mutation
@@ -550,6 +613,15 @@ func (_u *MediaFileUpdateOne) sqlSave(ctx context.Context) (_node *MediaFile, er
 	}
 	if value, ok := _u.mutation.Quality(); ok {
 		_spec.SetField(mediafile.FieldQuality, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CatalogFileID(); ok {
+		_spec.SetField(mediafile.FieldCatalogFileID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCatalogFileID(); ok {
+		_spec.AddField(mediafile.FieldCatalogFileID, field.TypeInt64, value)
+	}
+	if _u.mutation.CatalogFileIDCleared() {
+		_spec.ClearField(mediafile.FieldCatalogFileID, field.TypeInt64)
 	}
 	_node = &MediaFile{config: _u.config}
 	_spec.Assign = _node.assignValues

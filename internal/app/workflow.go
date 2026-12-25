@@ -586,6 +586,9 @@ func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int
 }
 
 func publishFiles(ctx context.Context, tx *store.Tx, id int) error {
+	if _, err := store.ProjectMovie(ctx, tx, id); err != nil {
+		return err
+	}
 	count, err := tx.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(id)).Count(ctx)
 	if err != nil {
 		return err

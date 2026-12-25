@@ -14,6 +14,10 @@ func (Download) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty().Immutable(),
 		field.Int("movie_id").Positive().Immutable(),
+		// item_slot_id is the movie ItemSlot this download feeds, set by the
+		// movie catalog projection (D20, RDM-005). movie_id stays the legacy
+		// key until the download tables are unified.
+		field.Int64("item_slot_id").Optional().Nillable(),
 		field.String("release_title").NotEmpty().Immutable(),
 		field.String("release_id").NotEmpty().Immutable(),
 		field.String("nzb_url").NotEmpty().Immutable(),

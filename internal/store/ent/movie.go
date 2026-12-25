@@ -32,7 +32,9 @@ type Movie struct {
 	// SlotPath holds the value of the "slot_path" field.
 	SlotPath string `json:"slot_path,omitempty"`
 	// ExternalIds holds the value of the "external_ids" field.
-	ExternalIds  []string `json:"external_ids,omitempty"`
+	ExternalIds []string `json:"external_ids,omitempty"`
+	// ItemID holds the value of the "item_id" field.
+	ItemID       *int64 `json:"item_id,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -43,7 +45,7 @@ func (*Movie) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case movie.FieldExternalIds:
 			values[i] = new([]byte)
-		case movie.FieldID, movie.FieldYear, movie.FieldRuntimeMinutes:
+		case movie.FieldID, movie.FieldYear, movie.FieldRuntimeMinutes, movie.FieldItemID:
 			values[i] = new(sql.NullInt64)
 		case movie.FieldKind, movie.FieldMetadataID, movie.FieldTitle, movie.FieldSlot, movie.FieldSlotPath:
 			values[i] = new(sql.NullString)
@@ -119,6 +121,13 @@ func (_m *Movie) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field external_ids: %w", err)
 				}
 			}
+		case movie.FieldItemID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field item_id", values[i])
+			} else if value.Valid {
+				_m.ItemID = new(int64)
+				*_m.ItemID = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -180,6 +189,11 @@ func (_m *Movie) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("external_ids=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ExternalIds))
+	builder.WriteString(", ")
+	if v := _m.ItemID; v != nil {
+		builder.WriteString("item_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

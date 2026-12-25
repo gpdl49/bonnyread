@@ -29,6 +29,8 @@ const (
 	FieldSlotPath = "slot_path"
 	// FieldExternalIds holds the string denoting the external_ids field in the database.
 	FieldExternalIds = "external_ids"
+	// FieldItemID holds the string denoting the item_id field in the database.
+	FieldItemID = "item_id"
 	// Table holds the table name of the movie in the database.
 	Table = "movies"
 )
@@ -44,6 +46,7 @@ var Columns = []string{
 	FieldSlot,
 	FieldSlotPath,
 	FieldExternalIds,
+	FieldItemID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -137,4 +140,9 @@ func BySlot(opts ...sql.OrderTermOption) OrderOption {
 // BySlotPath orders the results by the slot_path field.
 func BySlotPath(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSlotPath, opts...).ToFunc()
+}
+
+// ByItemID orders the results by the item_id field.
+func ByItemID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }

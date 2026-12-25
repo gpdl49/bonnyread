@@ -475,6 +475,7 @@ var (
 	DownloadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "movie_id", Type: field.TypeInt},
+		{Name: "item_slot_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "release_title", Type: field.TypeString},
 		{Name: "release_id", Type: field.TypeString},
 		{Name: "nzb_url", Type: field.TypeString},
@@ -510,12 +511,12 @@ var (
 			{
 				Name:    "download_movie_id_release_id",
 				Unique:  true,
-				Columns: []*schema.Column{DownloadsColumns[1], DownloadsColumns[3]},
+				Columns: []*schema.Column{DownloadsColumns[1], DownloadsColumns[4]},
 			},
 			{
 				Name:    "download_retention",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[15]},
+				Columns: []*schema.Column{DownloadsColumns[16]},
 			},
 		},
 	}
@@ -1381,6 +1382,7 @@ var (
 		{Name: "missing_since_ms", Type: field.TypeInt64, Nullable: true},
 		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
 		{Name: "quality", Type: field.TypeString, Default: ""},
+		{Name: "catalog_file_id", Type: field.TypeInt64, Nullable: true},
 	}
 	// MediaFilesTable holds the schema information for the "media_files" table.
 	MediaFilesTable = &schema.Table{
@@ -1411,6 +1413,7 @@ var (
 		{Name: "slot", Type: field.TypeString},
 		{Name: "slot_path", Type: field.TypeString, Nullable: true},
 		{Name: "external_ids", Type: field.TypeJSON, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
 	}
 	// MoviesTable holds the schema information for the "movies" table.
 	MoviesTable = &schema.Table{

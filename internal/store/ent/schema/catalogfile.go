@@ -10,7 +10,8 @@ import (
 )
 
 // CatalogFile is a library file of any kind, stored by root and root-relative
-// path. Legacy movies keep MediaFile, whose movie_id is a different identity.
+// path. Legacy movie MediaFile rows are projected here (media_files.catalog_file_id)
+// until the movie read paths move over (RDM-005).
 type CatalogFile struct{ ent.Schema }
 
 func (CatalogFile) Fields() []ent.Field {

@@ -29,6 +29,33 @@ func (_u *DownloadUpdate) Where(ps ...predicate.Download) *DownloadUpdate {
 	return _u
 }
 
+// SetItemSlotID sets the "item_slot_id" field.
+func (_u *DownloadUpdate) SetItemSlotID(v int64) *DownloadUpdate {
+	_u.mutation.ResetItemSlotID()
+	_u.mutation.SetItemSlotID(v)
+	return _u
+}
+
+// SetNillableItemSlotID sets the "item_slot_id" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableItemSlotID(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetItemSlotID(*v)
+	}
+	return _u
+}
+
+// AddItemSlotID adds value to the "item_slot_id" field.
+func (_u *DownloadUpdate) AddItemSlotID(v int64) *DownloadUpdate {
+	_u.mutation.AddItemSlotID(v)
+	return _u
+}
+
+// ClearItemSlotID clears the value of the "item_slot_id" field.
+func (_u *DownloadUpdate) ClearItemSlotID() *DownloadUpdate {
+	_u.mutation.ClearItemSlotID()
+	return _u
+}
+
 // SetPhase sets the "phase" field.
 func (_u *DownloadUpdate) SetPhase(v download.Phase) *DownloadUpdate {
 	_u.mutation.SetPhase(v)
@@ -517,6 +544,15 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.ItemSlotID(); ok {
+		_spec.SetField(download.FieldItemSlotID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedItemSlotID(); ok {
+		_spec.AddField(download.FieldItemSlotID, field.TypeInt64, value)
+	}
+	if _u.mutation.ItemSlotIDCleared() {
+		_spec.ClearField(download.FieldItemSlotID, field.TypeInt64)
+	}
 	if value, ok := _u.mutation.Phase(); ok {
 		_spec.SetField(download.FieldPhase, field.TypeEnum, value)
 	}
@@ -655,6 +691,33 @@ type DownloadUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *DownloadMutation
+}
+
+// SetItemSlotID sets the "item_slot_id" field.
+func (_u *DownloadUpdateOne) SetItemSlotID(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetItemSlotID()
+	_u.mutation.SetItemSlotID(v)
+	return _u
+}
+
+// SetNillableItemSlotID sets the "item_slot_id" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableItemSlotID(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetItemSlotID(*v)
+	}
+	return _u
+}
+
+// AddItemSlotID adds value to the "item_slot_id" field.
+func (_u *DownloadUpdateOne) AddItemSlotID(v int64) *DownloadUpdateOne {
+	_u.mutation.AddItemSlotID(v)
+	return _u
+}
+
+// ClearItemSlotID clears the value of the "item_slot_id" field.
+func (_u *DownloadUpdateOne) ClearItemSlotID() *DownloadUpdateOne {
+	_u.mutation.ClearItemSlotID()
+	return _u
 }
 
 // SetPhase sets the "phase" field.
@@ -1174,6 +1237,15 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.ItemSlotID(); ok {
+		_spec.SetField(download.FieldItemSlotID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedItemSlotID(); ok {
+		_spec.AddField(download.FieldItemSlotID, field.TypeInt64, value)
+	}
+	if _u.mutation.ItemSlotIDCleared() {
+		_spec.ClearField(download.FieldItemSlotID, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.Phase(); ok {
 		_spec.SetField(download.FieldPhase, field.TypeEnum, value)

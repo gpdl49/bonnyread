@@ -201,6 +201,9 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 				return err
 			}
 		}
+		if _, err := store.ProjectMovie(ctx, tx, item.ID); err != nil {
+			return err
+		}
 		if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(item.ID), "created", 1); err != nil {
 			return err
 		}

@@ -97,6 +97,11 @@ func Quality(v string) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldEQ(FieldQuality, v))
 }
 
+// CatalogFileID applies equality check predicate on the "catalog_file_id" field. It's identical to CatalogFileIDEQ.
+func CatalogFileID(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldCatalogFileID, v))
+}
+
 // MovieIDEQ applies the EQ predicate on the "movie_id" field.
 func MovieIDEQ(v int) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldEQ(FieldMovieID, v))
@@ -680,6 +685,56 @@ func QualityEqualFold(v string) predicate.MediaFile {
 // QualityContainsFold applies the ContainsFold predicate on the "quality" field.
 func QualityContainsFold(v string) predicate.MediaFile {
 	return predicate.MediaFile(sql.FieldContainsFold(FieldQuality, v))
+}
+
+// CatalogFileIDEQ applies the EQ predicate on the "catalog_file_id" field.
+func CatalogFileIDEQ(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldEQ(FieldCatalogFileID, v))
+}
+
+// CatalogFileIDNEQ applies the NEQ predicate on the "catalog_file_id" field.
+func CatalogFileIDNEQ(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNEQ(FieldCatalogFileID, v))
+}
+
+// CatalogFileIDIn applies the In predicate on the "catalog_file_id" field.
+func CatalogFileIDIn(vs ...int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIn(FieldCatalogFileID, vs...))
+}
+
+// CatalogFileIDNotIn applies the NotIn predicate on the "catalog_file_id" field.
+func CatalogFileIDNotIn(vs ...int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotIn(FieldCatalogFileID, vs...))
+}
+
+// CatalogFileIDGT applies the GT predicate on the "catalog_file_id" field.
+func CatalogFileIDGT(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGT(FieldCatalogFileID, v))
+}
+
+// CatalogFileIDGTE applies the GTE predicate on the "catalog_file_id" field.
+func CatalogFileIDGTE(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldGTE(FieldCatalogFileID, v))
+}
+
+// CatalogFileIDLT applies the LT predicate on the "catalog_file_id" field.
+func CatalogFileIDLT(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLT(FieldCatalogFileID, v))
+}
+
+// CatalogFileIDLTE applies the LTE predicate on the "catalog_file_id" field.
+func CatalogFileIDLTE(v int64) predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldLTE(FieldCatalogFileID, v))
+}
+
+// CatalogFileIDIsNil applies the IsNil predicate on the "catalog_file_id" field.
+func CatalogFileIDIsNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldIsNull(FieldCatalogFileID))
+}
+
+// CatalogFileIDNotNil applies the NotNil predicate on the "catalog_file_id" field.
+func CatalogFileIDNotNil() predicate.MediaFile {
+	return predicate.MediaFile(sql.FieldNotNull(FieldCatalogFileID))
 }
 
 // And groups predicates with the AND operator between them.

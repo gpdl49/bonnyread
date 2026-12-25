@@ -74,6 +74,33 @@ func (_u *MovieUpdate) ClearSlotPath() *MovieUpdate {
 	return _u
 }
 
+// SetItemID sets the "item_id" field.
+func (_u *MovieUpdate) SetItemID(v int64) *MovieUpdate {
+	_u.mutation.ResetItemID()
+	_u.mutation.SetItemID(v)
+	return _u
+}
+
+// SetNillableItemID sets the "item_id" field if the given value is not nil.
+func (_u *MovieUpdate) SetNillableItemID(v *int64) *MovieUpdate {
+	if v != nil {
+		_u.SetItemID(*v)
+	}
+	return _u
+}
+
+// AddItemID adds value to the "item_id" field.
+func (_u *MovieUpdate) AddItemID(v int64) *MovieUpdate {
+	_u.mutation.AddItemID(v)
+	return _u
+}
+
+// ClearItemID clears the value of the "item_id" field.
+func (_u *MovieUpdate) ClearItemID() *MovieUpdate {
+	_u.mutation.ClearItemID()
+	return _u
+}
+
 // Mutation returns the MovieMutation object of the builder.
 func (_u *MovieUpdate) Mutation() *MovieMutation {
 	return _u.mutation
@@ -151,6 +178,15 @@ func (_u *MovieUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.ExternalIdsCleared() {
 		_spec.ClearField(movie.FieldExternalIds, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.ItemID(); ok {
+		_spec.SetField(movie.FieldItemID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedItemID(); ok {
+		_spec.AddField(movie.FieldItemID, field.TypeInt64, value)
+	}
+	if _u.mutation.ItemIDCleared() {
+		_spec.ClearField(movie.FieldItemID, field.TypeInt64)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{movie.Label}
@@ -215,6 +251,33 @@ func (_u *MovieUpdateOne) SetNillableSlotPath(v *string) *MovieUpdateOne {
 // ClearSlotPath clears the value of the "slot_path" field.
 func (_u *MovieUpdateOne) ClearSlotPath() *MovieUpdateOne {
 	_u.mutation.ClearSlotPath()
+	return _u
+}
+
+// SetItemID sets the "item_id" field.
+func (_u *MovieUpdateOne) SetItemID(v int64) *MovieUpdateOne {
+	_u.mutation.ResetItemID()
+	_u.mutation.SetItemID(v)
+	return _u
+}
+
+// SetNillableItemID sets the "item_id" field if the given value is not nil.
+func (_u *MovieUpdateOne) SetNillableItemID(v *int64) *MovieUpdateOne {
+	if v != nil {
+		_u.SetItemID(*v)
+	}
+	return _u
+}
+
+// AddItemID adds value to the "item_id" field.
+func (_u *MovieUpdateOne) AddItemID(v int64) *MovieUpdateOne {
+	_u.mutation.AddItemID(v)
+	return _u
+}
+
+// ClearItemID clears the value of the "item_id" field.
+func (_u *MovieUpdateOne) ClearItemID() *MovieUpdateOne {
+	_u.mutation.ClearItemID()
 	return _u
 }
 
@@ -324,6 +387,15 @@ func (_u *MovieUpdateOne) sqlSave(ctx context.Context) (_node *Movie, err error)
 	}
 	if _u.mutation.ExternalIdsCleared() {
 		_spec.ClearField(movie.FieldExternalIds, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.ItemID(); ok {
+		_spec.SetField(movie.FieldItemID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedItemID(); ok {
+		_spec.AddField(movie.FieldItemID, field.TypeInt64, value)
+	}
+	if _u.mutation.ItemIDCleared() {
+		_spec.ClearField(movie.FieldItemID, field.TypeInt64)
 	}
 	_node = &Movie{config: _u.config}
 	_spec.Assign = _node.assignValues

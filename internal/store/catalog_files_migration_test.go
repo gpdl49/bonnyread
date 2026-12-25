@@ -149,7 +149,7 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 		}
 		defer upgraded.Close()
 		for _, table := range tables {
-			if after := dumpTestTable(t, upgraded.State.DB, table); !slices.Equal(after, before[table]) {
+			if after := dumpTestColumns(t, upgraded.State.DB, table, before[table][0]); !slices.Equal(after, before[table]) {
 				t.Errorf("%s changed:\n%v\nwant\n%v", table, after, before[table])
 			}
 		}

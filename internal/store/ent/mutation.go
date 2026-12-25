@@ -12078,6 +12078,8 @@ type DownloadMutation struct {
 	id                     *string
 	movie_id               *int
 	addmovie_id            *int
+	item_slot_id           *int64
+	additem_slot_id        *int64
 	release_title          *string
 	release_id             *string
 	nzb_url                *string
@@ -12271,6 +12273,76 @@ func (m *DownloadMutation) AddedMovieID() (r int, exists bool) {
 func (m *DownloadMutation) ResetMovieID() {
 	m.movie_id = nil
 	m.addmovie_id = nil
+}
+
+// SetItemSlotID sets the "item_slot_id" field.
+func (m *DownloadMutation) SetItemSlotID(i int64) {
+	m.item_slot_id = &i
+	m.additem_slot_id = nil
+}
+
+// ItemSlotID returns the value of the "item_slot_id" field in the mutation.
+func (m *DownloadMutation) ItemSlotID() (r int64, exists bool) {
+	v := m.item_slot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemSlotID returns the old "item_slot_id" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldItemSlotID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemSlotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemSlotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemSlotID: %w", err)
+	}
+	return oldValue.ItemSlotID, nil
+}
+
+// AddItemSlotID adds i to the "item_slot_id" field.
+func (m *DownloadMutation) AddItemSlotID(i int64) {
+	if m.additem_slot_id != nil {
+		*m.additem_slot_id += i
+	} else {
+		m.additem_slot_id = &i
+	}
+}
+
+// AddedItemSlotID returns the value that was added to the "item_slot_id" field in this mutation.
+func (m *DownloadMutation) AddedItemSlotID() (r int64, exists bool) {
+	v := m.additem_slot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearItemSlotID clears the value of the "item_slot_id" field.
+func (m *DownloadMutation) ClearItemSlotID() {
+	m.item_slot_id = nil
+	m.additem_slot_id = nil
+	m.clearedFields[download.FieldItemSlotID] = struct{}{}
+}
+
+// ItemSlotIDCleared returns if the "item_slot_id" field was cleared in this mutation.
+func (m *DownloadMutation) ItemSlotIDCleared() bool {
+	_, ok := m.clearedFields[download.FieldItemSlotID]
+	return ok
+}
+
+// ResetItemSlotID resets all changes to the "item_slot_id" field.
+func (m *DownloadMutation) ResetItemSlotID() {
+	m.item_slot_id = nil
+	m.additem_slot_id = nil
+	delete(m.clearedFields, download.FieldItemSlotID)
 }
 
 // SetReleaseTitle sets the "release_title" field.
@@ -13470,9 +13542,12 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 26)
+	fields := make([]string, 0, 27)
 	if m.movie_id != nil {
 		fields = append(fields, download.FieldMovieID)
+	}
+	if m.item_slot_id != nil {
+		fields = append(fields, download.FieldItemSlotID)
 	}
 	if m.release_title != nil {
 		fields = append(fields, download.FieldReleaseTitle)
@@ -13559,6 +13634,8 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case download.FieldMovieID:
 		return m.MovieID()
+	case download.FieldItemSlotID:
+		return m.ItemSlotID()
 	case download.FieldReleaseTitle:
 		return m.ReleaseTitle()
 	case download.FieldReleaseID:
@@ -13620,6 +13697,8 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 	switch name {
 	case download.FieldMovieID:
 		return m.OldMovieID(ctx)
+	case download.FieldItemSlotID:
+		return m.OldItemSlotID(ctx)
 	case download.FieldReleaseTitle:
 		return m.OldReleaseTitle(ctx)
 	case download.FieldReleaseID:
@@ -13685,6 +13764,13 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMovieID(v)
+		return nil
+	case download.FieldItemSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemSlotID(v)
 		return nil
 	case download.FieldReleaseTitle:
 		v, ok := value.(string)
@@ -13872,6 +13958,9 @@ func (m *DownloadMutation) AddedFields() []string {
 	if m.addmovie_id != nil {
 		fields = append(fields, download.FieldMovieID)
 	}
+	if m.additem_slot_id != nil {
+		fields = append(fields, download.FieldItemSlotID)
+	}
 	if m.addsize_bytes != nil {
 		fields = append(fields, download.FieldSizeBytes)
 	}
@@ -13894,6 +13983,8 @@ func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case download.FieldMovieID:
 		return m.AddedMovieID()
+	case download.FieldItemSlotID:
+		return m.AddedItemSlotID()
 	case download.FieldSizeBytes:
 		return m.AddedSizeBytes()
 	case download.FieldVersion:
@@ -13917,6 +14008,13 @@ func (m *DownloadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddMovieID(v)
+		return nil
+	case download.FieldItemSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddItemSlotID(v)
 		return nil
 	case download.FieldSizeBytes:
 		v, ok := value.(int64)
@@ -13954,6 +14052,9 @@ func (m *DownloadMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *DownloadMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(download.FieldItemSlotID) {
+		fields = append(fields, download.FieldItemSlotID)
+	}
 	if m.FieldCleared(download.FieldClientID) {
 		fields = append(fields, download.FieldClientID)
 	}
@@ -14010,6 +14111,9 @@ func (m *DownloadMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *DownloadMutation) ClearField(name string) error {
 	switch name {
+	case download.FieldItemSlotID:
+		m.ClearItemSlotID()
+		return nil
 	case download.FieldClientID:
 		m.ClearClientID()
 		return nil
@@ -14062,6 +14166,9 @@ func (m *DownloadMutation) ResetField(name string) error {
 	switch name {
 	case download.FieldMovieID:
 		m.ResetMovieID()
+		return nil
+	case download.FieldItemSlotID:
+		m.ResetItemSlotID()
 		return nil
 	case download.FieldReleaseTitle:
 		m.ResetReleaseTitle()
@@ -36274,6 +36381,8 @@ type MediaFileMutation struct {
 	mtime_ns            *int64
 	addmtime_ns         *int64
 	quality             *string
+	catalog_file_id     *int64
+	addcatalog_file_id  *int64
 	clearedFields       map[string]struct{}
 	done                bool
 	oldValue            func(context.Context) (*MediaFile, error)
@@ -36943,6 +37052,76 @@ func (m *MediaFileMutation) ResetQuality() {
 	m.quality = nil
 }
 
+// SetCatalogFileID sets the "catalog_file_id" field.
+func (m *MediaFileMutation) SetCatalogFileID(i int64) {
+	m.catalog_file_id = &i
+	m.addcatalog_file_id = nil
+}
+
+// CatalogFileID returns the value of the "catalog_file_id" field in the mutation.
+func (m *MediaFileMutation) CatalogFileID() (r int64, exists bool) {
+	v := m.catalog_file_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCatalogFileID returns the old "catalog_file_id" field's value of the MediaFile entity.
+// If the MediaFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaFileMutation) OldCatalogFileID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCatalogFileID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCatalogFileID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCatalogFileID: %w", err)
+	}
+	return oldValue.CatalogFileID, nil
+}
+
+// AddCatalogFileID adds i to the "catalog_file_id" field.
+func (m *MediaFileMutation) AddCatalogFileID(i int64) {
+	if m.addcatalog_file_id != nil {
+		*m.addcatalog_file_id += i
+	} else {
+		m.addcatalog_file_id = &i
+	}
+}
+
+// AddedCatalogFileID returns the value that was added to the "catalog_file_id" field in this mutation.
+func (m *MediaFileMutation) AddedCatalogFileID() (r int64, exists bool) {
+	v := m.addcatalog_file_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearCatalogFileID clears the value of the "catalog_file_id" field.
+func (m *MediaFileMutation) ClearCatalogFileID() {
+	m.catalog_file_id = nil
+	m.addcatalog_file_id = nil
+	m.clearedFields[mediafile.FieldCatalogFileID] = struct{}{}
+}
+
+// CatalogFileIDCleared returns if the "catalog_file_id" field was cleared in this mutation.
+func (m *MediaFileMutation) CatalogFileIDCleared() bool {
+	_, ok := m.clearedFields[mediafile.FieldCatalogFileID]
+	return ok
+}
+
+// ResetCatalogFileID resets all changes to the "catalog_file_id" field.
+func (m *MediaFileMutation) ResetCatalogFileID() {
+	m.catalog_file_id = nil
+	m.addcatalog_file_id = nil
+	delete(m.clearedFields, mediafile.FieldCatalogFileID)
+}
+
 // Where appends a list predicates to the MediaFileMutation builder.
 func (m *MediaFileMutation) Where(ps ...predicate.MediaFile) {
 	m.predicates = append(m.predicates, ps...)
@@ -36977,7 +37156,7 @@ func (m *MediaFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaFileMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.movie_id != nil {
 		fields = append(fields, mediafile.FieldMovieID)
 	}
@@ -37014,6 +37193,9 @@ func (m *MediaFileMutation) Fields() []string {
 	if m.quality != nil {
 		fields = append(fields, mediafile.FieldQuality)
 	}
+	if m.catalog_file_id != nil {
+		fields = append(fields, mediafile.FieldCatalogFileID)
+	}
 	return fields
 }
 
@@ -37046,6 +37228,8 @@ func (m *MediaFileMutation) Field(name string) (ent.Value, bool) {
 		return m.MtimeNs()
 	case mediafile.FieldQuality:
 		return m.Quality()
+	case mediafile.FieldCatalogFileID:
+		return m.CatalogFileID()
 	}
 	return nil, false
 }
@@ -37079,6 +37263,8 @@ func (m *MediaFileMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldMtimeNs(ctx)
 	case mediafile.FieldQuality:
 		return m.OldQuality(ctx)
+	case mediafile.FieldCatalogFileID:
+		return m.OldCatalogFileID(ctx)
 	}
 	return nil, fmt.Errorf("unknown MediaFile field %s", name)
 }
@@ -37172,6 +37358,13 @@ func (m *MediaFileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetQuality(v)
 		return nil
+	case mediafile.FieldCatalogFileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCatalogFileID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown MediaFile field %s", name)
 }
@@ -37192,6 +37385,9 @@ func (m *MediaFileMutation) AddedFields() []string {
 	if m.addmtime_ns != nil {
 		fields = append(fields, mediafile.FieldMtimeNs)
 	}
+	if m.addcatalog_file_id != nil {
+		fields = append(fields, mediafile.FieldCatalogFileID)
+	}
 	return fields
 }
 
@@ -37208,6 +37404,8 @@ func (m *MediaFileMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedMissingSinceMs()
 	case mediafile.FieldMtimeNs:
 		return m.AddedMtimeNs()
+	case mediafile.FieldCatalogFileID:
+		return m.AddedCatalogFileID()
 	}
 	return nil, false
 }
@@ -37245,6 +37443,13 @@ func (m *MediaFileMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddMtimeNs(v)
 		return nil
+	case mediafile.FieldCatalogFileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCatalogFileID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown MediaFile numeric field %s", name)
 }
@@ -37264,6 +37469,9 @@ func (m *MediaFileMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(mediafile.FieldMissingSinceMs) {
 		fields = append(fields, mediafile.FieldMissingSinceMs)
+	}
+	if m.FieldCleared(mediafile.FieldCatalogFileID) {
+		fields = append(fields, mediafile.FieldCatalogFileID)
 	}
 	return fields
 }
@@ -37290,6 +37498,9 @@ func (m *MediaFileMutation) ClearField(name string) error {
 		return nil
 	case mediafile.FieldMissingSinceMs:
 		m.ClearMissingSinceMs()
+		return nil
+	case mediafile.FieldCatalogFileID:
+		m.ClearCatalogFileID()
 		return nil
 	}
 	return fmt.Errorf("unknown MediaFile nullable field %s", name)
@@ -37334,6 +37545,9 @@ func (m *MediaFileMutation) ResetField(name string) error {
 		return nil
 	case mediafile.FieldQuality:
 		m.ResetQuality()
+		return nil
+	case mediafile.FieldCatalogFileID:
+		m.ResetCatalogFileID()
 		return nil
 	}
 	return fmt.Errorf("unknown MediaFile field %s", name)
@@ -37404,6 +37618,8 @@ type MovieMutation struct {
 	slot_path          *string
 	external_ids       *[]string
 	appendexternal_ids []string
+	item_id            *int64
+	additem_id         *int64
 	clearedFields      map[string]struct{}
 	done               bool
 	oldValue           func(context.Context) (*Movie, error)
@@ -37892,6 +38108,76 @@ func (m *MovieMutation) ResetExternalIds() {
 	delete(m.clearedFields, movie.FieldExternalIds)
 }
 
+// SetItemID sets the "item_id" field.
+func (m *MovieMutation) SetItemID(i int64) {
+	m.item_id = &i
+	m.additem_id = nil
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *MovieMutation) ItemID() (r int64, exists bool) {
+	v := m.item_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the Movie entity.
+// If the Movie object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MovieMutation) OldItemID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// AddItemID adds i to the "item_id" field.
+func (m *MovieMutation) AddItemID(i int64) {
+	if m.additem_id != nil {
+		*m.additem_id += i
+	} else {
+		m.additem_id = &i
+	}
+}
+
+// AddedItemID returns the value that was added to the "item_id" field in this mutation.
+func (m *MovieMutation) AddedItemID() (r int64, exists bool) {
+	v := m.additem_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearItemID clears the value of the "item_id" field.
+func (m *MovieMutation) ClearItemID() {
+	m.item_id = nil
+	m.additem_id = nil
+	m.clearedFields[movie.FieldItemID] = struct{}{}
+}
+
+// ItemIDCleared returns if the "item_id" field was cleared in this mutation.
+func (m *MovieMutation) ItemIDCleared() bool {
+	_, ok := m.clearedFields[movie.FieldItemID]
+	return ok
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *MovieMutation) ResetItemID() {
+	m.item_id = nil
+	m.additem_id = nil
+	delete(m.clearedFields, movie.FieldItemID)
+}
+
 // Where appends a list predicates to the MovieMutation builder.
 func (m *MovieMutation) Where(ps ...predicate.Movie) {
 	m.predicates = append(m.predicates, ps...)
@@ -37926,7 +38212,7 @@ func (m *MovieMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MovieMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.kind != nil {
 		fields = append(fields, movie.FieldKind)
 	}
@@ -37950,6 +38236,9 @@ func (m *MovieMutation) Fields() []string {
 	}
 	if m.external_ids != nil {
 		fields = append(fields, movie.FieldExternalIds)
+	}
+	if m.item_id != nil {
+		fields = append(fields, movie.FieldItemID)
 	}
 	return fields
 }
@@ -37975,6 +38264,8 @@ func (m *MovieMutation) Field(name string) (ent.Value, bool) {
 		return m.SlotPath()
 	case movie.FieldExternalIds:
 		return m.ExternalIds()
+	case movie.FieldItemID:
+		return m.ItemID()
 	}
 	return nil, false
 }
@@ -38000,6 +38291,8 @@ func (m *MovieMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldSlotPath(ctx)
 	case movie.FieldExternalIds:
 		return m.OldExternalIds(ctx)
+	case movie.FieldItemID:
+		return m.OldItemID(ctx)
 	}
 	return nil, fmt.Errorf("unknown Movie field %s", name)
 }
@@ -38065,6 +38358,13 @@ func (m *MovieMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetExternalIds(v)
 		return nil
+	case movie.FieldItemID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Movie field %s", name)
 }
@@ -38079,6 +38379,9 @@ func (m *MovieMutation) AddedFields() []string {
 	if m.addruntime_minutes != nil {
 		fields = append(fields, movie.FieldRuntimeMinutes)
 	}
+	if m.additem_id != nil {
+		fields = append(fields, movie.FieldItemID)
+	}
 	return fields
 }
 
@@ -38091,6 +38394,8 @@ func (m *MovieMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedYear()
 	case movie.FieldRuntimeMinutes:
 		return m.AddedRuntimeMinutes()
+	case movie.FieldItemID:
+		return m.AddedItemID()
 	}
 	return nil, false
 }
@@ -38114,6 +38419,13 @@ func (m *MovieMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddRuntimeMinutes(v)
 		return nil
+	case movie.FieldItemID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddItemID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Movie numeric field %s", name)
 }
@@ -38130,6 +38442,9 @@ func (m *MovieMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(movie.FieldExternalIds) {
 		fields = append(fields, movie.FieldExternalIds)
+	}
+	if m.FieldCleared(movie.FieldItemID) {
+		fields = append(fields, movie.FieldItemID)
 	}
 	return fields
 }
@@ -38153,6 +38468,9 @@ func (m *MovieMutation) ClearField(name string) error {
 		return nil
 	case movie.FieldExternalIds:
 		m.ClearExternalIds()
+		return nil
+	case movie.FieldItemID:
+		m.ClearItemID()
 		return nil
 	}
 	return fmt.Errorf("unknown Movie nullable field %s", name)
@@ -38185,6 +38503,9 @@ func (m *MovieMutation) ResetField(name string) error {
 		return nil
 	case movie.FieldExternalIds:
 		m.ResetExternalIds()
+		return nil
+	case movie.FieldItemID:
+		m.ResetItemID()
 		return nil
 	}
 	return fmt.Errorf("unknown Movie field %s", name)

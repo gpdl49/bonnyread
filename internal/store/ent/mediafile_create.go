@@ -155,6 +155,20 @@ func (_c *MediaFileCreate) SetNillableQuality(v *string) *MediaFileCreate {
 	return _c
 }
 
+// SetCatalogFileID sets the "catalog_file_id" field.
+func (_c *MediaFileCreate) SetCatalogFileID(v int64) *MediaFileCreate {
+	_c.mutation.SetCatalogFileID(v)
+	return _c
+}
+
+// SetNillableCatalogFileID sets the "catalog_file_id" field if the given value is not nil.
+func (_c *MediaFileCreate) SetNillableCatalogFileID(v *int64) *MediaFileCreate {
+	if v != nil {
+		_c.SetCatalogFileID(*v)
+	}
+	return _c
+}
+
 // Mutation returns the MediaFileMutation object of the builder.
 func (_c *MediaFileCreate) Mutation() *MediaFileMutation {
 	return _c.mutation
@@ -337,6 +351,10 @@ func (_c *MediaFileCreate) createSpec() (*MediaFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Quality(); ok {
 		_spec.SetField(mediafile.FieldQuality, field.TypeString, value)
 		_node.Quality = value
+	}
+	if value, ok := _c.mutation.CatalogFileID(); ok {
+		_spec.SetField(mediafile.FieldCatalogFileID, field.TypeInt64, value)
+		_node.CatalogFileID = &value
 	}
 	return _node, _spec
 }
