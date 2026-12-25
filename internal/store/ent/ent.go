@@ -24,6 +24,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
@@ -175,6 +178,9 @@ func checkColumn(t, c string) error {
 			credential.Table:               credential.ValidColumn,
 			customformat.Table:             customformat.ValidColumn,
 			customformatcondition.Table:    customformatcondition.ValidColumn,
+			definition.Table:               definition.ValidColumn,
+			definitionfeed.Table:           definitionfeed.ValidColumn,
+			definitionset.Table:            definitionset.ValidColumn,
 			delayprofile.Table:             delayprofile.ValidColumn,
 			delayslot.Table:                delayslot.ValidColumn,
 			devicecredential.Table:         devicecredential.ValidColumn,

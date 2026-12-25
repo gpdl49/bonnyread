@@ -1368,6 +1368,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/indexer-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List indexer definition feeds
+         * @description Runtime-fetched Cardigann definition feeds, their pins and active sets (OPN-001).
+         */
+        get: operations["listDefinitionFeeds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/indexer-definitions/{feed}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pin a definition feed to a commit
+         * @description Sets the commit and the Git tree ID of the feed path at that commit, obtained independently of the archive. The update job then fetches the commit tarball, verifies the tree and activates the set.
+         */
+        put: operations["updateDefinitionFeedPin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/indexer-definitions/{feed}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a definition feed update now */
+        post: operations["refreshDefinitionFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/proxies": {
         parameters: {
             query?: never;
@@ -3549,6 +3610,32 @@ export interface components {
             url?: string;
             maxSessions?: number;
             timeoutSeconds?: number;
+        };
+        DefinitionFeedPin: {
+            commit: string;
+            tree: string;
+        };
+        DefinitionFeed: {
+            id: string;
+            /** @enum {string} */
+            kind: "cardigann" | "irc" | "ddl";
+            repoUrl: string;
+            path: string;
+            schemaVersion?: number;
+            ref: string;
+            enabled: boolean;
+            pinnedCommit: string;
+            pinnedTree: string;
+            /** @description Commit of the active set; absent until the first successful update. */
+            activeCommit?: string;
+            /** Format: date-time */
+            lastChecked?: string;
+            lastError: string;
+            version: number;
+            /** @description Definition files in the active set. */
+            definitions: number;
+            /** @description Files in the active set that passed validation. */
+            validDefinitions: number;
         };
         OutboundSolver: {
             name: string;
@@ -7045,6 +7132,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDefinitionFeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured definition feeds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionFeed"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateDefinitionFeedPin: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                feed: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionFeedPin"];
+            };
+        };
+        responses: {
+            /** @description Pin saved and an update queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionFeed"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    refreshDefinitionFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Update queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionFeed"];
                 };
             };
             default: components["responses"]["Problem"];

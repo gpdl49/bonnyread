@@ -16,6 +16,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
@@ -232,6 +233,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.cleanBackupSpools(ctx); err != nil {
 		return err
 	}
+	if err := definitions.EnsureDefaultFeeds(ctx, app.store.Catalog); err != nil {
+		return err
+	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: app})
@@ -249,6 +253,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.housekeeping.RegisterWorkers(workers)
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
+	app.addDefinitionWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
 	app.addScanWorkers(workers, config.NodeID)
 	river.AddWorker(workers, &requestFulfilWorker{app: app})

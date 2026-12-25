@@ -1925,6 +1925,80 @@ paths:
                 $ref: '#/components/schemas/BackupSettings'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/indexer-definitions:
+    get:
+      operationId: listDefinitionFeeds
+      summary: List indexer definition feeds
+      description: Runtime-fetched Cardigann definition feeds, their pins and active sets (OPN-001).
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Configured definition feeds.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DefinitionFeed'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/indexer-definitions/{feed}/pin:
+    parameters:
+      - name: feed
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    put:
+      operationId: updateDefinitionFeedPin
+      summary: Pin a definition feed to a commit
+      description: Sets the commit and the Git tree ID of the feed path at that commit, obtained independently of the archive. The update job then fetches the commit tarball, verifies the tree and activates the set.
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DefinitionFeedPin'
+      responses:
+        '202':
+          description: Pin saved and an update queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefinitionFeed'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/indexer-definitions/{feed}/refresh:
+    parameters:
+      - name: feed
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    post:
+      operationId: refreshDefinitionFeed
+      summary: Queue a definition feed update now
+      x-permission: settings:manage
+      responses:
+        '202':
+          description: Update queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefinitionFeed'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/proxies:
     get:
       operationId: listOutboundProxies
@@ -7174,6 +7248,77 @@ components:
           type: integer
           minimum: 1
           maximum: 120
+    DefinitionFeedPin:
+      type: object
+      additionalProperties: false
+      required:
+        - commit
+        - tree
+      properties:
+        commit:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+        tree:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+    DefinitionFeed:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - repoUrl
+        - path
+        - ref
+        - enabled
+        - pinnedCommit
+        - pinnedTree
+        - lastError
+        - version
+        - definitions
+        - validDefinitions
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - cardigann
+            - irc
+            - ddl
+        repoUrl:
+          type: string
+        path:
+          type: string
+        schemaVersion:
+          type: integer
+        ref:
+          type: string
+        enabled:
+          type: boolean
+        pinnedCommit:
+          type: string
+        pinnedTree:
+          type: string
+        activeCommit:
+          type: string
+          description: Commit of the active set; absent until the first successful update.
+        lastChecked:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        definitions:
+          type: integer
+          minimum: 0
+          description: Definition files in the active set.
+        validDefinitions:
+          type: integer
+          minimum: 0
+          description: Files in the active set that passed validation.
     OutboundSolver:
       type: object
       additionalProperties: false
