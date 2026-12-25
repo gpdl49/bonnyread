@@ -153,7 +153,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Verify Radarr and Sonarr parser floors against pinned corpora
+      - name: Verify Radarr and Sonarr parser floors and attribute agreement against pinned corpora
         shell: sh
         run: |
           set -eu
@@ -162,9 +162,9 @@ jobs:
           set +e
           output=$(cd internal/releaseparser/eval && \
             BONNYREAD_RADARR_EXPORT="$export_dir" BONNYREAD_SONARR_EXPORT="$export_dir" GOMAXPROCS=1 \
-            go test -count=1 -run '^(TestRadarrRuntimeFloor|TestSonarrRuntimeFloor)$' -v . 2>&1)
+            go test -count=1 -run '^(TestRadarrRuntimeFloor|TestSonarrRuntimeFloor|TestAttributeAgreementArr)$' -v . 2>&1)
           status=$?
-          printf '%s\n' "$output" | grep -E 'floor_test\.go:[0-9]+: ' || true
+          printf '%s\n' "$output" | grep -E '(floor|agreement)_test\.go:[0-9]+: ' || true
           exit "$status"
   postgres:
     runs-on: ubuntu-latest
