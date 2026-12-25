@@ -656,3 +656,13 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - `WithCloseOnContextDone` is **mandatory**: without it, one looping guest stalls the whole process. It costs about 4.6× on loop-heavy guest code, so hot loops are host functions.
 - One wazero runtime per plug-in configuration, sharing a compilation cache, because wazero caps memory per runtime. The host discards an instance after any trap.
 - Amended: `design/runtime.md` §3.12 and §6 questions 1 and 6; `12-platform.md` PLT-139 and PLT-141; `15-open-items.md` OPN-065 and OPN-070.
+
+## D28. PCD publishing pushes from the depth-1 clone
+
+**Status:** **Decided** (2026-12-25) on spike evidence, closing OPN-058 (`spike/pcdpush/`). The default is unchanged.
+
+- go-git v5.19.5 pushes a commit whose parent is the shallow tip of a depth-1 clone over HTTPS. A strict receiving git (`receive.fsckObjects`) accepts it and the remote keeps its full history. Publishing does not deepen the fetch, and the git CLI stays out of the runtime.
+- A push error does not tell the publisher what happened. A stale push from a shallow clone fails with `plumbing.ErrObjectNotFound` and sends nothing, and a push whose success response is lost errors although the ref moved. After a failed push, the publisher reads the remote branch tip (ls-remote) and reconciles before it concludes divergence. If the tip is the attempted commit, or the attempted commit is reachable from it, the publish succeeded. It is stale only when a walk from the tip proves every path reaches the draft's base without the attempted commit, and only then does the PRF-060 restart apply. A failed tip lookup or fetch, a walk path that is truncated or ends at a root other than base (rewritten or unrelated history), or a non-auth error with the tip still at base is unknown: the publish fails with an alert and is not replayed, because a replayed landed write would publish the ops twice. An auth refusal with the tip at base is a definite failure.
+- The PRF-060 restart re-clones at depth 1, or fetches in place at depth 1 and hard-resets. Both were measured to work; re-cloning avoids the stale `.git/shallow` entries that go-git leaves behind.
+- The spike must be re-run when go-git is upgraded. `TestNonFastForwardRejected` fails if the stale-push error changes.
+- Amended: `15-open-items.md` OPN-058.
