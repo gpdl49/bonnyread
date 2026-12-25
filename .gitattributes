@@ -1,0 +1,4 @@
+# The core embeds these migrations and validates them against atlas.sum, so a
+# CRLF checkout (Windows default) builds a core that refuses to start.
+internal/store/migrations/** text eol=lf
+internal/store/migrations_postgres/** text eol=lf
