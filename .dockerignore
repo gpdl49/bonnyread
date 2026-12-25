@@ -5,6 +5,8 @@ docs
 testdata
 scripts/*
 !scripts/build-ldflags
+!scripts/check-licenses
+!scripts/image-bundle-tools
 **/node_modules
 web/.svelte-kit
 web/build

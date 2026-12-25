@@ -95,6 +95,16 @@ Module paths are from `submodules/autobrr/go.mod`. Licences were checked at the 
 5. **jackett.md §1.5 (minor):** the LICENSE is GitHub's GPL-2.0 template (with placeholders), not verbatim FSF text. The "-only" status is an interpretation (GPLv2 §9 ambiguity), not something Jackett states explicitly.
 6. **§6 path nit:** autobrr's definitions are at `internal/indexer/definitions/`.
 
+## 7. Shipped artefact scan (RDM-024)
+
+Added 2026-12-25. The container image build fails unless every shipped component carries a licence listed in `build/licenses/allowed.txt` (licences compatible with AGPL-3.0 distribution).
+
+- **Go modules.** `scripts/check-licenses` runs `go-licenses` v2.0.1 over `./cmd/bonnyread` and `./cmd/fixture`, transitive dependencies included. At `main` 4f97493 it reports Apache-2.0 (29 packages), BSD-3-Clause (28), MIT (26), MPL-2.0 (8) and Unicode-DFS-2016 (1). `github.com/oapi-codegen/nullable` v1.2.0 is not classified by `go-licenses` because its LICENSE is the short Apache-2.0 notice; it is recorded by hand in `build/licenses/go-overrides.tsv`, pinned to that version. The `Image` workflow's `licenses` job runs the check on every pull request and uploads the report.
+- **Bundled native tools.** `scripts/image-bundle-tools` copies `ffprobe` (Alpine `ffmpeg` 8.0) and `fpcalc` (Alpine `chromaprint` 1.6) with exactly the shared libraries they load, and maps every copied file to its Alpine package and licence expression. A file with an unlisted licence, or one no package owns, fails the build, so it is never shipped. The per-file table is `bundled-tools.tsv` next to the report.
+- **Shipped report.** The image carries `/usr/share/licenses/bonnyread/` with `REPORT.md`, `go-modules.csv`, `bundled-tools.tsv` and the Go licence texts (and MPL-2.0 sources) saved by `go-licenses save`. The `image-licenses` workflow artifact holds the same files.
+- **Not bundled.** alass (GPL-3.0, Rust) has no Alpine package; bundling it needs a separate Rust build stage and a Cargo dependency licence scan, so it is deferred with the subtitle work (P2, SUB-044). ffsubsync is optional (ARC-055).
+- **Needs legal review.** The bundled ffmpeg build is GPL-2.0-or-later and links GPL libraries (for example x264). The report points to the Alpine aports sources for the exact package versions. Whether that pointer meets the corresponding-source obligation for a published image is part of the legal review D5 requires before the first public release.
+
 ## Notes
 
 - All other licence claims in the scope (the 16 app licences, autobrr GPL-2.0-or-later, xtractr MIT, rreading-glasses GPL-3.0/Go, regexp2 MIT, and v2-only/v3 incompatibility) are confirmed.

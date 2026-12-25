@@ -1,0 +1,3 @@
+# module	version	licence	reason
+# go-licenses cannot classify these licence files; each entry was read by hand.
+github.com/oapi-codegen/nullable	v1.2.0	Apache-2.0	LICENSE is the short Apache-2.0 notice ("Licensed under the Apache License, Version 2.0").

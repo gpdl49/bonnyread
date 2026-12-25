@@ -1,0 +1,103 @@
+#!/bin/sh
+# Collects bundled native tools and the shared libraries they load into a
+# root filesystem for the scratch image (DEP-041, ARC-055), and writes a
+# licence report for every file copied (RDM-024).
+#
+# Runs inside the Alpine "tools" stage of the Dockerfile:
+#   image-bundle-tools ROOTFS REPORT_TSV ALLOWED_LICENCES BINARY...
+#
+# The report has one row per copied file: file, package, version, licence
+# expression and verdict ("allowed" or "blocked"). The script fails when any
+# file is unowned or any licence is not in ALLOWED_LICENCES, so a tool with an
+# incompatible licence never reaches the image.
+set -eu
+
+rootfs=${1:?rootfs}
+report=${2:?report}
+allowed=${3:?allowed licences}
+shift 3
+
+db=${APK_INSTALLED_DB:-/lib/apk/db/installed}
+[ -r "$db" ] || {
+	echo "image-bundle-tools: $db not found" >&2
+	exit 1
+}
+
+list=$(mktemp)
+for binary in "$@"; do
+	path=$(command -v "$binary") || {
+		echo "image-bundle-tools: $binary not installed" >&2
+		exit 1
+	}
+	echo "$path" >>"$list"
+	# musl's ldd prints the full closure, including the dynamic loader.
+	ldd "$path" | awk '$2 == "=>" && $3 ~ /^\// { print $3 } $1 ~ /^\/lib\/ld-musl/ { print $1 }' >>"$list"
+done
+
+# Map each file to its owning package through the installed database:
+# "P:" package, "V:" version, "L:" licence, "F:" directory, "R:" file.
+files=$(mktemp)
+sort -u "$list" | while read -r file; do
+	readlink -f "$file"
+	[ "$(readlink -f "$file")" = "$file" ] || echo "$file"
+done | sort -u >"$files"
+
+awk -v allowed="$allowed" '
+	BEGIN {
+		while ((getline line < allowed) > 0) {
+			if (line ~ /^#/ || line == "") continue
+			ok[line] = 1
+		}
+	}
+	FNR == NR { want[$0] = 1; next }
+	/^P:/ { pkg = substr($0, 3) }
+	/^V:/ { ver = substr($0, 3) }
+	/^L:/ { lic = substr($0, 3) }
+	/^F:/ { dir = "/" substr($0, 3) }
+	/^R:/ {
+		path = dir "/" substr($0, 3)
+		if (path in want) { owner[path] = pkg; version[path] = ver; licence[path] = lic }
+	}
+	function permitted(expr,    terms, n, i, alts, m, j, found) {
+		gsub(/[()]/, "", expr)
+		n = split(expr, terms, / AND /)
+		for (i = 1; i <= n; i++) {
+			m = split(terms[i], alts, / OR /)
+			found = 0
+			for (j = 1; j <= m; j++) {
+				gsub(/^ +| +$/, "", alts[j])
+				if (alts[j] in ok) found = 1
+			}
+			if (!found) return 0
+		}
+		return 1
+	}
+	END {
+		failed = 0
+		for (path in want) {
+			if (!(path in owner)) {
+				print "image-bundle-tools: no package owns " path > "/dev/stderr"
+				failed = 1
+				continue
+			}
+			verdict = permitted(licence[path]) ? "allowed" : "blocked"
+			if (verdict == "blocked") {
+				print "image-bundle-tools: blocked licence for " owner[path] " " version[path] ": " licence[path] > "/dev/stderr"
+				failed = 1
+			}
+			print path "\t" owner[path] "\t" version[path] "\t" licence[path] "\t" verdict
+		}
+		exit failed
+	}
+' "$files" "$db" >"$report.unsorted" || {
+	rm -f "$report.unsorted"
+	exit 1
+}
+sort "$report.unsorted" >"$report"
+rm -f "$report.unsorted"
+
+while read -r file; do
+	mkdir -p "$rootfs$(dirname "$file")"
+	cp -P "$file" "$rootfs$file"
+done <"$files"
+rm -f "$list" "$files"
