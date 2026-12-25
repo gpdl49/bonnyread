@@ -466,7 +466,7 @@ The check **MUST** run on the resolved IP at dial time and on every redirect hop
 
 **PLT-144** (MUST) Installed plug-ins **MUST** be stored in the database (`plugin` row: manifest, sha256, wasm bytes, signature, signer, granted capabilities, enabled). First-party plug-ins built from `plugins/` **MUST** be embedded in the binary and versioned with the core. Nodes **MUST** compile on first use and cache by hash. _Source: open-issues A2; design/runtime.md §3.12; design/metadata-and-subtitles.md §B10._
 
-**PLT-145** (MUST) Third-party plug-ins **MUST** be verified against ed25519 (minisign) trust keys managed by an admin (`plugin_trust_key`). Unsigned or untrusted plug-ins **MAY** be installed only when `PLUGINS_ALLOW=any` and the admin enables "allow unsigned" for that install. With `PLUGINS_ALLOW=none`, only first-party plug-ins run. First-party embedded plug-ins are trusted as part of the binary [OPN-066]. _Source: D15; design/runtime.md §3.12; open-issues Group C (runtime)._
+**PLT-145** (MUST) Third-party plug-ins **MUST** be verified against ed25519 (minisign) trust keys managed by an admin (`plugin_trust_key`). Unsigned or untrusted plug-ins **MAY** be installed only when `PLUGINS_ALLOW=any` and the admin enables "allow unsigned" for that install. With `PLUGINS_ALLOW=none`, only first-party plug-ins run. First-party embedded plug-ins are trusted as part of the binary [OPN-066]. The `signature` entry is a minisign signature (legacy or prehashed ed25519, trusted comment authenticated) over the payload `bonnyread-plugin-v1\nmanifest.json <sha256 hex>\nplugin.wasm <sha256 hex>\n`, so neither the manifest's requests nor the module can be swapped under a valid signature. A signature that is present but does not verify against its key is refused under every policy; only an untrusted key or a missing signature can be accepted with "allow unsigned". _Source: D15; design/runtime.md §3.12; open-issues Group C (runtime)._
 
 **PLT-146** (MUST) The admin **MUST** approve requested capabilities and hosts at install. An upgrade that requests any new capability, host or larger limit **MUST** be held until re-approved; the old version keeps running meanwhile. `private_networks: true` **MUST** be shown as a distinct warning in the approval UI. _Source: design/runtime.md §3.12, §6 item 6._
 
@@ -544,10 +544,11 @@ notification_delivery      id PK, target_id → target (CASCADE), event_id, atte
 
 plugin                 id PK, plugin_id, version, abi, kind, manifest JSON, sha256, wasm bytes, signature NULL,
                        signer_key_id NULL → plugin_trust_key (SET NULL), source enum(builtin|installed),
-                       granted JSON, pending_grants JSON NULL, enabled, installed_by, installed_at
-  unique (plugin_id, version)
-plugin_trust_key       id PK, name, public_key, added_by, added_at
-plugin_kv              (owner_type, owner_id, key) PK, value bytes, expires_at NULL
+                       granted JSON NULL, pending_grants JSON NULL, enabled, disabled_reason NULL (auto),
+                       disabled_at NULL, installed_by, installed_at, revision
+  unique (plugin_id, version); at most one enabled row per plugin_id, kept by the registry transaction
+plugin_trust_key       id PK, name, key_id UNIQUE (minisign key id), public_key, added_by, added_at
+plugin_kv              id PK, unique (owner_type, owner_id, key), value bytes, expires_at_ms (0 = none)
 
 backup                 id PK, kind enum(scheduled|manual|pre_migration), path, size, encrypted bool,
                        sanitised bool, app_version, schema_version, status, error, created_at

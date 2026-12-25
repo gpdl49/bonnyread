@@ -373,3 +373,7 @@ func validateSettingsSchema(data jsontext.Value) error {
 	}
 	return nil
 }
+
+// ParseManifest validates manifest.json bytes outside a package, for example
+// a manifest stored at install.
+func ParseManifest(data []byte) (Manifest, error) { return parseManifest(data) }

@@ -801,6 +801,42 @@ func (f PendingGrabFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PendingGrabMutation", m)
 }
 
+// The PluginFunc type is an adapter to allow the use of ordinary
+// function as Plugin mutator.
+type PluginFunc func(context.Context, *ent.PluginMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PluginFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PluginMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PluginMutation", m)
+}
+
+// The PluginKVFunc type is an adapter to allow the use of ordinary
+// function as PluginKV mutator.
+type PluginKVFunc func(context.Context, *ent.PluginKVMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PluginKVFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PluginKVMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PluginKVMutation", m)
+}
+
+// The PluginTrustKeyFunc type is an adapter to allow the use of ordinary
+// function as PluginTrustKey mutator.
+type PluginTrustKeyFunc func(context.Context, *ent.PluginTrustKeyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PluginTrustKeyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PluginTrustKeyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PluginTrustKeyMutation", m)
+}
+
 // The ProfileScoreFunc type is an adapter to allow the use of ordinary
 // function as ProfileScore mutator.
 type ProfileScoreFunc func(context.Context, *ent.ProfileScoreMutation) (ent.Value, error)

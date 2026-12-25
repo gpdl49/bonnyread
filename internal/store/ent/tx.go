@@ -146,6 +146,12 @@ type Tx struct {
 	PcdPatch *PcdPatchClient
 	// PendingGrab is the client for interacting with the PendingGrab builders.
 	PendingGrab *PendingGrabClient
+	// Plugin is the client for interacting with the Plugin builders.
+	Plugin *PluginClient
+	// PluginKV is the client for interacting with the PluginKV builders.
+	PluginKV *PluginKVClient
+	// PluginTrustKey is the client for interacting with the PluginTrustKey builders.
+	PluginTrustKey *PluginTrustKeyClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
@@ -415,6 +421,9 @@ func (tx *Tx) init() {
 	tx.PcdEntity = NewPcdEntityClient(tx.config)
 	tx.PcdPatch = NewPcdPatchClient(tx.config)
 	tx.PendingGrab = NewPendingGrabClient(tx.config)
+	tx.Plugin = NewPluginClient(tx.config)
+	tx.PluginKV = NewPluginKVClient(tx.config)
+	tx.PluginTrustKey = NewPluginTrustKeyClient(tx.config)
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
 	tx.QualitySize = NewQualitySizeClient(tx.config)

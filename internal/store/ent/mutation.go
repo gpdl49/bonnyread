@@ -83,6 +83,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
+	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
@@ -198,6 +201,9 @@ const (
 	TypePcdEntity                = "PcdEntity"
 	TypePcdPatch                 = "PcdPatch"
 	TypePendingGrab              = "PendingGrab"
+	TypePlugin                   = "Plugin"
+	TypePluginKV                 = "PluginKV"
+	TypePluginTrustKey           = "PluginTrustKey"
 	TypeProfileScore             = "ProfileScore"
 	TypeQualityProfile           = "QualityProfile"
 	TypeQualitySize              = "QualitySize"
@@ -59771,6 +59777,2635 @@ func (m *PendingGrabMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown PendingGrab edge %s", name)
+}
+
+// PluginMutation represents an operation that mutates the Plugin nodes in the graph.
+type PluginMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *string
+	plugin_id       *string
+	version         *string
+	abi             *int
+	addabi          *int
+	kind            *plugin.Kind
+	manifest        *[]byte
+	sha256          *string
+	wasm            *[]byte
+	signature       *[]byte
+	source          *plugin.Source
+	granted         *[]byte
+	pending_grants  *[]byte
+	enabled         *bool
+	disabled_reason *string
+	disabled_at     *time.Time
+	installed_by    *string
+	installed_at    *time.Time
+	revision        *int
+	addrevision     *int
+	clearedFields   map[string]struct{}
+	signer          *string
+	clearedsigner   bool
+	done            bool
+	oldValue        func(context.Context) (*Plugin, error)
+	predicates      []predicate.Plugin
+}
+
+var _ ent.Mutation = (*PluginMutation)(nil)
+
+// pluginOption allows management of the mutation configuration using functional options.
+type pluginOption func(*PluginMutation)
+
+// newPluginMutation creates new mutation for the Plugin entity.
+func newPluginMutation(c config, op Op, opts ...pluginOption) *PluginMutation {
+	m := &PluginMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePlugin,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPluginID sets the ID field of the mutation.
+func withPluginID(id string) pluginOption {
+	return func(m *PluginMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Plugin
+		)
+		m.oldValue = func(ctx context.Context) (*Plugin, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Plugin.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPlugin sets the old Plugin of the mutation.
+func withPlugin(node *Plugin) pluginOption {
+	return func(m *PluginMutation) {
+		m.oldValue = func(context.Context) (*Plugin, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PluginMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PluginMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Plugin entities.
+func (m *PluginMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PluginMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PluginMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Plugin.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPluginID sets the "plugin_id" field.
+func (m *PluginMutation) SetPluginID(s string) {
+	m.plugin_id = &s
+}
+
+// PluginID returns the value of the "plugin_id" field in the mutation.
+func (m *PluginMutation) PluginID() (r string, exists bool) {
+	v := m.plugin_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPluginID returns the old "plugin_id" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldPluginID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPluginID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPluginID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPluginID: %w", err)
+	}
+	return oldValue.PluginID, nil
+}
+
+// ResetPluginID resets all changes to the "plugin_id" field.
+func (m *PluginMutation) ResetPluginID() {
+	m.plugin_id = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *PluginMutation) SetVersion(s string) {
+	m.version = &s
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *PluginMutation) Version() (r string, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldVersion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *PluginMutation) ResetVersion() {
+	m.version = nil
+}
+
+// SetAbi sets the "abi" field.
+func (m *PluginMutation) SetAbi(i int) {
+	m.abi = &i
+	m.addabi = nil
+}
+
+// Abi returns the value of the "abi" field in the mutation.
+func (m *PluginMutation) Abi() (r int, exists bool) {
+	v := m.abi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAbi returns the old "abi" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldAbi(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAbi is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAbi requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAbi: %w", err)
+	}
+	return oldValue.Abi, nil
+}
+
+// AddAbi adds i to the "abi" field.
+func (m *PluginMutation) AddAbi(i int) {
+	if m.addabi != nil {
+		*m.addabi += i
+	} else {
+		m.addabi = &i
+	}
+}
+
+// AddedAbi returns the value that was added to the "abi" field in this mutation.
+func (m *PluginMutation) AddedAbi() (r int, exists bool) {
+	v := m.addabi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAbi resets all changes to the "abi" field.
+func (m *PluginMutation) ResetAbi() {
+	m.abi = nil
+	m.addabi = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *PluginMutation) SetKind(pl plugin.Kind) {
+	m.kind = &pl
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *PluginMutation) Kind() (r plugin.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldKind(ctx context.Context) (v plugin.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *PluginMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetManifest sets the "manifest" field.
+func (m *PluginMutation) SetManifest(b []byte) {
+	m.manifest = &b
+}
+
+// Manifest returns the value of the "manifest" field in the mutation.
+func (m *PluginMutation) Manifest() (r []byte, exists bool) {
+	v := m.manifest
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldManifest returns the old "manifest" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldManifest(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldManifest is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldManifest requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldManifest: %w", err)
+	}
+	return oldValue.Manifest, nil
+}
+
+// ResetManifest resets all changes to the "manifest" field.
+func (m *PluginMutation) ResetManifest() {
+	m.manifest = nil
+}
+
+// SetSha256 sets the "sha256" field.
+func (m *PluginMutation) SetSha256(s string) {
+	m.sha256 = &s
+}
+
+// Sha256 returns the value of the "sha256" field in the mutation.
+func (m *PluginMutation) Sha256() (r string, exists bool) {
+	v := m.sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSha256 returns the old "sha256" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSha256: %w", err)
+	}
+	return oldValue.Sha256, nil
+}
+
+// ResetSha256 resets all changes to the "sha256" field.
+func (m *PluginMutation) ResetSha256() {
+	m.sha256 = nil
+}
+
+// SetWasm sets the "wasm" field.
+func (m *PluginMutation) SetWasm(b []byte) {
+	m.wasm = &b
+}
+
+// Wasm returns the value of the "wasm" field in the mutation.
+func (m *PluginMutation) Wasm() (r []byte, exists bool) {
+	v := m.wasm
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWasm returns the old "wasm" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldWasm(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWasm is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWasm requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWasm: %w", err)
+	}
+	return oldValue.Wasm, nil
+}
+
+// ResetWasm resets all changes to the "wasm" field.
+func (m *PluginMutation) ResetWasm() {
+	m.wasm = nil
+}
+
+// SetSignature sets the "signature" field.
+func (m *PluginMutation) SetSignature(b []byte) {
+	m.signature = &b
+}
+
+// Signature returns the value of the "signature" field in the mutation.
+func (m *PluginMutation) Signature() (r []byte, exists bool) {
+	v := m.signature
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSignature returns the old "signature" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldSignature(ctx context.Context) (v *[]byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSignature is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSignature requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSignature: %w", err)
+	}
+	return oldValue.Signature, nil
+}
+
+// ClearSignature clears the value of the "signature" field.
+func (m *PluginMutation) ClearSignature() {
+	m.signature = nil
+	m.clearedFields[plugin.FieldSignature] = struct{}{}
+}
+
+// SignatureCleared returns if the "signature" field was cleared in this mutation.
+func (m *PluginMutation) SignatureCleared() bool {
+	_, ok := m.clearedFields[plugin.FieldSignature]
+	return ok
+}
+
+// ResetSignature resets all changes to the "signature" field.
+func (m *PluginMutation) ResetSignature() {
+	m.signature = nil
+	delete(m.clearedFields, plugin.FieldSignature)
+}
+
+// SetSignerKeyID sets the "signer_key_id" field.
+func (m *PluginMutation) SetSignerKeyID(s string) {
+	m.signer = &s
+}
+
+// SignerKeyID returns the value of the "signer_key_id" field in the mutation.
+func (m *PluginMutation) SignerKeyID() (r string, exists bool) {
+	v := m.signer
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSignerKeyID returns the old "signer_key_id" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldSignerKeyID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSignerKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSignerKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSignerKeyID: %w", err)
+	}
+	return oldValue.SignerKeyID, nil
+}
+
+// ClearSignerKeyID clears the value of the "signer_key_id" field.
+func (m *PluginMutation) ClearSignerKeyID() {
+	m.signer = nil
+	m.clearedFields[plugin.FieldSignerKeyID] = struct{}{}
+}
+
+// SignerKeyIDCleared returns if the "signer_key_id" field was cleared in this mutation.
+func (m *PluginMutation) SignerKeyIDCleared() bool {
+	_, ok := m.clearedFields[plugin.FieldSignerKeyID]
+	return ok
+}
+
+// ResetSignerKeyID resets all changes to the "signer_key_id" field.
+func (m *PluginMutation) ResetSignerKeyID() {
+	m.signer = nil
+	delete(m.clearedFields, plugin.FieldSignerKeyID)
+}
+
+// SetSource sets the "source" field.
+func (m *PluginMutation) SetSource(pl plugin.Source) {
+	m.source = &pl
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *PluginMutation) Source() (r plugin.Source, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldSource(ctx context.Context) (v plugin.Source, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *PluginMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetGranted sets the "granted" field.
+func (m *PluginMutation) SetGranted(b []byte) {
+	m.granted = &b
+}
+
+// Granted returns the value of the "granted" field in the mutation.
+func (m *PluginMutation) Granted() (r []byte, exists bool) {
+	v := m.granted
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGranted returns the old "granted" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldGranted(ctx context.Context) (v *[]byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGranted is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGranted requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGranted: %w", err)
+	}
+	return oldValue.Granted, nil
+}
+
+// ClearGranted clears the value of the "granted" field.
+func (m *PluginMutation) ClearGranted() {
+	m.granted = nil
+	m.clearedFields[plugin.FieldGranted] = struct{}{}
+}
+
+// GrantedCleared returns if the "granted" field was cleared in this mutation.
+func (m *PluginMutation) GrantedCleared() bool {
+	_, ok := m.clearedFields[plugin.FieldGranted]
+	return ok
+}
+
+// ResetGranted resets all changes to the "granted" field.
+func (m *PluginMutation) ResetGranted() {
+	m.granted = nil
+	delete(m.clearedFields, plugin.FieldGranted)
+}
+
+// SetPendingGrants sets the "pending_grants" field.
+func (m *PluginMutation) SetPendingGrants(b []byte) {
+	m.pending_grants = &b
+}
+
+// PendingGrants returns the value of the "pending_grants" field in the mutation.
+func (m *PluginMutation) PendingGrants() (r []byte, exists bool) {
+	v := m.pending_grants
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPendingGrants returns the old "pending_grants" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldPendingGrants(ctx context.Context) (v *[]byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPendingGrants is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPendingGrants requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPendingGrants: %w", err)
+	}
+	return oldValue.PendingGrants, nil
+}
+
+// ClearPendingGrants clears the value of the "pending_grants" field.
+func (m *PluginMutation) ClearPendingGrants() {
+	m.pending_grants = nil
+	m.clearedFields[plugin.FieldPendingGrants] = struct{}{}
+}
+
+// PendingGrantsCleared returns if the "pending_grants" field was cleared in this mutation.
+func (m *PluginMutation) PendingGrantsCleared() bool {
+	_, ok := m.clearedFields[plugin.FieldPendingGrants]
+	return ok
+}
+
+// ResetPendingGrants resets all changes to the "pending_grants" field.
+func (m *PluginMutation) ResetPendingGrants() {
+	m.pending_grants = nil
+	delete(m.clearedFields, plugin.FieldPendingGrants)
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *PluginMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *PluginMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *PluginMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetDisabledReason sets the "disabled_reason" field.
+func (m *PluginMutation) SetDisabledReason(s string) {
+	m.disabled_reason = &s
+}
+
+// DisabledReason returns the value of the "disabled_reason" field in the mutation.
+func (m *PluginMutation) DisabledReason() (r string, exists bool) {
+	v := m.disabled_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisabledReason returns the old "disabled_reason" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldDisabledReason(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisabledReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisabledReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisabledReason: %w", err)
+	}
+	return oldValue.DisabledReason, nil
+}
+
+// ClearDisabledReason clears the value of the "disabled_reason" field.
+func (m *PluginMutation) ClearDisabledReason() {
+	m.disabled_reason = nil
+	m.clearedFields[plugin.FieldDisabledReason] = struct{}{}
+}
+
+// DisabledReasonCleared returns if the "disabled_reason" field was cleared in this mutation.
+func (m *PluginMutation) DisabledReasonCleared() bool {
+	_, ok := m.clearedFields[plugin.FieldDisabledReason]
+	return ok
+}
+
+// ResetDisabledReason resets all changes to the "disabled_reason" field.
+func (m *PluginMutation) ResetDisabledReason() {
+	m.disabled_reason = nil
+	delete(m.clearedFields, plugin.FieldDisabledReason)
+}
+
+// SetDisabledAt sets the "disabled_at" field.
+func (m *PluginMutation) SetDisabledAt(t time.Time) {
+	m.disabled_at = &t
+}
+
+// DisabledAt returns the value of the "disabled_at" field in the mutation.
+func (m *PluginMutation) DisabledAt() (r time.Time, exists bool) {
+	v := m.disabled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisabledAt returns the old "disabled_at" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldDisabledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisabledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisabledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisabledAt: %w", err)
+	}
+	return oldValue.DisabledAt, nil
+}
+
+// ClearDisabledAt clears the value of the "disabled_at" field.
+func (m *PluginMutation) ClearDisabledAt() {
+	m.disabled_at = nil
+	m.clearedFields[plugin.FieldDisabledAt] = struct{}{}
+}
+
+// DisabledAtCleared returns if the "disabled_at" field was cleared in this mutation.
+func (m *PluginMutation) DisabledAtCleared() bool {
+	_, ok := m.clearedFields[plugin.FieldDisabledAt]
+	return ok
+}
+
+// ResetDisabledAt resets all changes to the "disabled_at" field.
+func (m *PluginMutation) ResetDisabledAt() {
+	m.disabled_at = nil
+	delete(m.clearedFields, plugin.FieldDisabledAt)
+}
+
+// SetInstalledBy sets the "installed_by" field.
+func (m *PluginMutation) SetInstalledBy(s string) {
+	m.installed_by = &s
+}
+
+// InstalledBy returns the value of the "installed_by" field in the mutation.
+func (m *PluginMutation) InstalledBy() (r string, exists bool) {
+	v := m.installed_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInstalledBy returns the old "installed_by" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldInstalledBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInstalledBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInstalledBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInstalledBy: %w", err)
+	}
+	return oldValue.InstalledBy, nil
+}
+
+// ResetInstalledBy resets all changes to the "installed_by" field.
+func (m *PluginMutation) ResetInstalledBy() {
+	m.installed_by = nil
+}
+
+// SetInstalledAt sets the "installed_at" field.
+func (m *PluginMutation) SetInstalledAt(t time.Time) {
+	m.installed_at = &t
+}
+
+// InstalledAt returns the value of the "installed_at" field in the mutation.
+func (m *PluginMutation) InstalledAt() (r time.Time, exists bool) {
+	v := m.installed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInstalledAt returns the old "installed_at" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldInstalledAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInstalledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInstalledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInstalledAt: %w", err)
+	}
+	return oldValue.InstalledAt, nil
+}
+
+// ResetInstalledAt resets all changes to the "installed_at" field.
+func (m *PluginMutation) ResetInstalledAt() {
+	m.installed_at = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *PluginMutation) SetRevision(i int) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *PluginMutation) Revision() (r int, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the Plugin entity.
+// If the Plugin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginMutation) OldRevision(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *PluginMutation) AddRevision(i int) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *PluginMutation) AddedRevision() (r int, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *PluginMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetSignerID sets the "signer" edge to the PluginTrustKey entity by id.
+func (m *PluginMutation) SetSignerID(id string) {
+	m.signer = &id
+}
+
+// ClearSigner clears the "signer" edge to the PluginTrustKey entity.
+func (m *PluginMutation) ClearSigner() {
+	m.clearedsigner = true
+	m.clearedFields[plugin.FieldSignerKeyID] = struct{}{}
+}
+
+// SignerCleared reports if the "signer" edge to the PluginTrustKey entity was cleared.
+func (m *PluginMutation) SignerCleared() bool {
+	return m.SignerKeyIDCleared() || m.clearedsigner
+}
+
+// SignerID returns the "signer" edge ID in the mutation.
+func (m *PluginMutation) SignerID() (id string, exists bool) {
+	if m.signer != nil {
+		return *m.signer, true
+	}
+	return
+}
+
+// SignerIDs returns the "signer" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SignerID instead. It exists only for internal usage by the builders.
+func (m *PluginMutation) SignerIDs() (ids []string) {
+	if id := m.signer; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSigner resets all changes to the "signer" edge.
+func (m *PluginMutation) ResetSigner() {
+	m.signer = nil
+	m.clearedsigner = false
+}
+
+// Where appends a list predicates to the PluginMutation builder.
+func (m *PluginMutation) Where(ps ...predicate.Plugin) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PluginMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PluginMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Plugin, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PluginMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PluginMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Plugin).
+func (m *PluginMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PluginMutation) Fields() []string {
+	fields := make([]string, 0, 18)
+	if m.plugin_id != nil {
+		fields = append(fields, plugin.FieldPluginID)
+	}
+	if m.version != nil {
+		fields = append(fields, plugin.FieldVersion)
+	}
+	if m.abi != nil {
+		fields = append(fields, plugin.FieldAbi)
+	}
+	if m.kind != nil {
+		fields = append(fields, plugin.FieldKind)
+	}
+	if m.manifest != nil {
+		fields = append(fields, plugin.FieldManifest)
+	}
+	if m.sha256 != nil {
+		fields = append(fields, plugin.FieldSha256)
+	}
+	if m.wasm != nil {
+		fields = append(fields, plugin.FieldWasm)
+	}
+	if m.signature != nil {
+		fields = append(fields, plugin.FieldSignature)
+	}
+	if m.signer != nil {
+		fields = append(fields, plugin.FieldSignerKeyID)
+	}
+	if m.source != nil {
+		fields = append(fields, plugin.FieldSource)
+	}
+	if m.granted != nil {
+		fields = append(fields, plugin.FieldGranted)
+	}
+	if m.pending_grants != nil {
+		fields = append(fields, plugin.FieldPendingGrants)
+	}
+	if m.enabled != nil {
+		fields = append(fields, plugin.FieldEnabled)
+	}
+	if m.disabled_reason != nil {
+		fields = append(fields, plugin.FieldDisabledReason)
+	}
+	if m.disabled_at != nil {
+		fields = append(fields, plugin.FieldDisabledAt)
+	}
+	if m.installed_by != nil {
+		fields = append(fields, plugin.FieldInstalledBy)
+	}
+	if m.installed_at != nil {
+		fields = append(fields, plugin.FieldInstalledAt)
+	}
+	if m.revision != nil {
+		fields = append(fields, plugin.FieldRevision)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PluginMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case plugin.FieldPluginID:
+		return m.PluginID()
+	case plugin.FieldVersion:
+		return m.Version()
+	case plugin.FieldAbi:
+		return m.Abi()
+	case plugin.FieldKind:
+		return m.Kind()
+	case plugin.FieldManifest:
+		return m.Manifest()
+	case plugin.FieldSha256:
+		return m.Sha256()
+	case plugin.FieldWasm:
+		return m.Wasm()
+	case plugin.FieldSignature:
+		return m.Signature()
+	case plugin.FieldSignerKeyID:
+		return m.SignerKeyID()
+	case plugin.FieldSource:
+		return m.Source()
+	case plugin.FieldGranted:
+		return m.Granted()
+	case plugin.FieldPendingGrants:
+		return m.PendingGrants()
+	case plugin.FieldEnabled:
+		return m.Enabled()
+	case plugin.FieldDisabledReason:
+		return m.DisabledReason()
+	case plugin.FieldDisabledAt:
+		return m.DisabledAt()
+	case plugin.FieldInstalledBy:
+		return m.InstalledBy()
+	case plugin.FieldInstalledAt:
+		return m.InstalledAt()
+	case plugin.FieldRevision:
+		return m.Revision()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PluginMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case plugin.FieldPluginID:
+		return m.OldPluginID(ctx)
+	case plugin.FieldVersion:
+		return m.OldVersion(ctx)
+	case plugin.FieldAbi:
+		return m.OldAbi(ctx)
+	case plugin.FieldKind:
+		return m.OldKind(ctx)
+	case plugin.FieldManifest:
+		return m.OldManifest(ctx)
+	case plugin.FieldSha256:
+		return m.OldSha256(ctx)
+	case plugin.FieldWasm:
+		return m.OldWasm(ctx)
+	case plugin.FieldSignature:
+		return m.OldSignature(ctx)
+	case plugin.FieldSignerKeyID:
+		return m.OldSignerKeyID(ctx)
+	case plugin.FieldSource:
+		return m.OldSource(ctx)
+	case plugin.FieldGranted:
+		return m.OldGranted(ctx)
+	case plugin.FieldPendingGrants:
+		return m.OldPendingGrants(ctx)
+	case plugin.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case plugin.FieldDisabledReason:
+		return m.OldDisabledReason(ctx)
+	case plugin.FieldDisabledAt:
+		return m.OldDisabledAt(ctx)
+	case plugin.FieldInstalledBy:
+		return m.OldInstalledBy(ctx)
+	case plugin.FieldInstalledAt:
+		return m.OldInstalledAt(ctx)
+	case plugin.FieldRevision:
+		return m.OldRevision(ctx)
+	}
+	return nil, fmt.Errorf("unknown Plugin field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PluginMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case plugin.FieldPluginID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPluginID(v)
+		return nil
+	case plugin.FieldVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case plugin.FieldAbi:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAbi(v)
+		return nil
+	case plugin.FieldKind:
+		v, ok := value.(plugin.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case plugin.FieldManifest:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetManifest(v)
+		return nil
+	case plugin.FieldSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSha256(v)
+		return nil
+	case plugin.FieldWasm:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWasm(v)
+		return nil
+	case plugin.FieldSignature:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSignature(v)
+		return nil
+	case plugin.FieldSignerKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSignerKeyID(v)
+		return nil
+	case plugin.FieldSource:
+		v, ok := value.(plugin.Source)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case plugin.FieldGranted:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGranted(v)
+		return nil
+	case plugin.FieldPendingGrants:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPendingGrants(v)
+		return nil
+	case plugin.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case plugin.FieldDisabledReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisabledReason(v)
+		return nil
+	case plugin.FieldDisabledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisabledAt(v)
+		return nil
+	case plugin.FieldInstalledBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInstalledBy(v)
+		return nil
+	case plugin.FieldInstalledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInstalledAt(v)
+		return nil
+	case plugin.FieldRevision:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Plugin field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PluginMutation) AddedFields() []string {
+	var fields []string
+	if m.addabi != nil {
+		fields = append(fields, plugin.FieldAbi)
+	}
+	if m.addrevision != nil {
+		fields = append(fields, plugin.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PluginMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case plugin.FieldAbi:
+		return m.AddedAbi()
+	case plugin.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PluginMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case plugin.FieldAbi:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAbi(v)
+		return nil
+	case plugin.FieldRevision:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Plugin numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PluginMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(plugin.FieldSignature) {
+		fields = append(fields, plugin.FieldSignature)
+	}
+	if m.FieldCleared(plugin.FieldSignerKeyID) {
+		fields = append(fields, plugin.FieldSignerKeyID)
+	}
+	if m.FieldCleared(plugin.FieldGranted) {
+		fields = append(fields, plugin.FieldGranted)
+	}
+	if m.FieldCleared(plugin.FieldPendingGrants) {
+		fields = append(fields, plugin.FieldPendingGrants)
+	}
+	if m.FieldCleared(plugin.FieldDisabledReason) {
+		fields = append(fields, plugin.FieldDisabledReason)
+	}
+	if m.FieldCleared(plugin.FieldDisabledAt) {
+		fields = append(fields, plugin.FieldDisabledAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PluginMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PluginMutation) ClearField(name string) error {
+	switch name {
+	case plugin.FieldSignature:
+		m.ClearSignature()
+		return nil
+	case plugin.FieldSignerKeyID:
+		m.ClearSignerKeyID()
+		return nil
+	case plugin.FieldGranted:
+		m.ClearGranted()
+		return nil
+	case plugin.FieldPendingGrants:
+		m.ClearPendingGrants()
+		return nil
+	case plugin.FieldDisabledReason:
+		m.ClearDisabledReason()
+		return nil
+	case plugin.FieldDisabledAt:
+		m.ClearDisabledAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Plugin nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PluginMutation) ResetField(name string) error {
+	switch name {
+	case plugin.FieldPluginID:
+		m.ResetPluginID()
+		return nil
+	case plugin.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case plugin.FieldAbi:
+		m.ResetAbi()
+		return nil
+	case plugin.FieldKind:
+		m.ResetKind()
+		return nil
+	case plugin.FieldManifest:
+		m.ResetManifest()
+		return nil
+	case plugin.FieldSha256:
+		m.ResetSha256()
+		return nil
+	case plugin.FieldWasm:
+		m.ResetWasm()
+		return nil
+	case plugin.FieldSignature:
+		m.ResetSignature()
+		return nil
+	case plugin.FieldSignerKeyID:
+		m.ResetSignerKeyID()
+		return nil
+	case plugin.FieldSource:
+		m.ResetSource()
+		return nil
+	case plugin.FieldGranted:
+		m.ResetGranted()
+		return nil
+	case plugin.FieldPendingGrants:
+		m.ResetPendingGrants()
+		return nil
+	case plugin.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case plugin.FieldDisabledReason:
+		m.ResetDisabledReason()
+		return nil
+	case plugin.FieldDisabledAt:
+		m.ResetDisabledAt()
+		return nil
+	case plugin.FieldInstalledBy:
+		m.ResetInstalledBy()
+		return nil
+	case plugin.FieldInstalledAt:
+		m.ResetInstalledAt()
+		return nil
+	case plugin.FieldRevision:
+		m.ResetRevision()
+		return nil
+	}
+	return fmt.Errorf("unknown Plugin field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PluginMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.signer != nil {
+		edges = append(edges, plugin.EdgeSigner)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PluginMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case plugin.EdgeSigner:
+		if id := m.signer; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PluginMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PluginMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PluginMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedsigner {
+		edges = append(edges, plugin.EdgeSigner)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PluginMutation) EdgeCleared(name string) bool {
+	switch name {
+	case plugin.EdgeSigner:
+		return m.clearedsigner
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PluginMutation) ClearEdge(name string) error {
+	switch name {
+	case plugin.EdgeSigner:
+		m.ClearSigner()
+		return nil
+	}
+	return fmt.Errorf("unknown Plugin unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PluginMutation) ResetEdge(name string) error {
+	switch name {
+	case plugin.EdgeSigner:
+		m.ResetSigner()
+		return nil
+	}
+	return fmt.Errorf("unknown Plugin edge %s", name)
+}
+
+// PluginKVMutation represents an operation that mutates the PluginKV nodes in the graph.
+type PluginKVMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int
+	owner_type       *string
+	owner_id         *string
+	key              *string
+	value            *[]byte
+	expires_at_ms    *int64
+	addexpires_at_ms *int64
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*PluginKV, error)
+	predicates       []predicate.PluginKV
+}
+
+var _ ent.Mutation = (*PluginKVMutation)(nil)
+
+// pluginkvOption allows management of the mutation configuration using functional options.
+type pluginkvOption func(*PluginKVMutation)
+
+// newPluginKVMutation creates new mutation for the PluginKV entity.
+func newPluginKVMutation(c config, op Op, opts ...pluginkvOption) *PluginKVMutation {
+	m := &PluginKVMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePluginKV,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPluginKVID sets the ID field of the mutation.
+func withPluginKVID(id int) pluginkvOption {
+	return func(m *PluginKVMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PluginKV
+		)
+		m.oldValue = func(ctx context.Context) (*PluginKV, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PluginKV.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPluginKV sets the old PluginKV of the mutation.
+func withPluginKV(node *PluginKV) pluginkvOption {
+	return func(m *PluginKVMutation) {
+		m.oldValue = func(context.Context) (*PluginKV, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PluginKVMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PluginKVMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PluginKVMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PluginKVMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PluginKV.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOwnerType sets the "owner_type" field.
+func (m *PluginKVMutation) SetOwnerType(s string) {
+	m.owner_type = &s
+}
+
+// OwnerType returns the value of the "owner_type" field in the mutation.
+func (m *PluginKVMutation) OwnerType() (r string, exists bool) {
+	v := m.owner_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerType returns the old "owner_type" field's value of the PluginKV entity.
+// If the PluginKV object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginKVMutation) OldOwnerType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerType: %w", err)
+	}
+	return oldValue.OwnerType, nil
+}
+
+// ResetOwnerType resets all changes to the "owner_type" field.
+func (m *PluginKVMutation) ResetOwnerType() {
+	m.owner_type = nil
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (m *PluginKVMutation) SetOwnerID(s string) {
+	m.owner_id = &s
+}
+
+// OwnerID returns the value of the "owner_id" field in the mutation.
+func (m *PluginKVMutation) OwnerID() (r string, exists bool) {
+	v := m.owner_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerID returns the old "owner_id" field's value of the PluginKV entity.
+// If the PluginKV object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginKVMutation) OldOwnerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerID: %w", err)
+	}
+	return oldValue.OwnerID, nil
+}
+
+// ResetOwnerID resets all changes to the "owner_id" field.
+func (m *PluginKVMutation) ResetOwnerID() {
+	m.owner_id = nil
+}
+
+// SetKey sets the "key" field.
+func (m *PluginKVMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *PluginKVMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the PluginKV entity.
+// If the PluginKV object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginKVMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *PluginKVMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetValue sets the "value" field.
+func (m *PluginKVMutation) SetValue(b []byte) {
+	m.value = &b
+}
+
+// Value returns the value of the "value" field in the mutation.
+func (m *PluginKVMutation) Value() (r []byte, exists bool) {
+	v := m.value
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldValue returns the old "value" field's value of the PluginKV entity.
+// If the PluginKV object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginKVMutation) OldValue(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldValue is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldValue requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldValue: %w", err)
+	}
+	return oldValue.Value, nil
+}
+
+// ResetValue resets all changes to the "value" field.
+func (m *PluginKVMutation) ResetValue() {
+	m.value = nil
+}
+
+// SetExpiresAtMs sets the "expires_at_ms" field.
+func (m *PluginKVMutation) SetExpiresAtMs(i int64) {
+	m.expires_at_ms = &i
+	m.addexpires_at_ms = nil
+}
+
+// ExpiresAtMs returns the value of the "expires_at_ms" field in the mutation.
+func (m *PluginKVMutation) ExpiresAtMs() (r int64, exists bool) {
+	v := m.expires_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAtMs returns the old "expires_at_ms" field's value of the PluginKV entity.
+// If the PluginKV object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginKVMutation) OldExpiresAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAtMs: %w", err)
+	}
+	return oldValue.ExpiresAtMs, nil
+}
+
+// AddExpiresAtMs adds i to the "expires_at_ms" field.
+func (m *PluginKVMutation) AddExpiresAtMs(i int64) {
+	if m.addexpires_at_ms != nil {
+		*m.addexpires_at_ms += i
+	} else {
+		m.addexpires_at_ms = &i
+	}
+}
+
+// AddedExpiresAtMs returns the value that was added to the "expires_at_ms" field in this mutation.
+func (m *PluginKVMutation) AddedExpiresAtMs() (r int64, exists bool) {
+	v := m.addexpires_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExpiresAtMs resets all changes to the "expires_at_ms" field.
+func (m *PluginKVMutation) ResetExpiresAtMs() {
+	m.expires_at_ms = nil
+	m.addexpires_at_ms = nil
+}
+
+// Where appends a list predicates to the PluginKVMutation builder.
+func (m *PluginKVMutation) Where(ps ...predicate.PluginKV) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PluginKVMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PluginKVMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PluginKV, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PluginKVMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PluginKVMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PluginKV).
+func (m *PluginKVMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PluginKVMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.owner_type != nil {
+		fields = append(fields, pluginkv.FieldOwnerType)
+	}
+	if m.owner_id != nil {
+		fields = append(fields, pluginkv.FieldOwnerID)
+	}
+	if m.key != nil {
+		fields = append(fields, pluginkv.FieldKey)
+	}
+	if m.value != nil {
+		fields = append(fields, pluginkv.FieldValue)
+	}
+	if m.expires_at_ms != nil {
+		fields = append(fields, pluginkv.FieldExpiresAtMs)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PluginKVMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case pluginkv.FieldOwnerType:
+		return m.OwnerType()
+	case pluginkv.FieldOwnerID:
+		return m.OwnerID()
+	case pluginkv.FieldKey:
+		return m.Key()
+	case pluginkv.FieldValue:
+		return m.Value()
+	case pluginkv.FieldExpiresAtMs:
+		return m.ExpiresAtMs()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PluginKVMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case pluginkv.FieldOwnerType:
+		return m.OldOwnerType(ctx)
+	case pluginkv.FieldOwnerID:
+		return m.OldOwnerID(ctx)
+	case pluginkv.FieldKey:
+		return m.OldKey(ctx)
+	case pluginkv.FieldValue:
+		return m.OldValue(ctx)
+	case pluginkv.FieldExpiresAtMs:
+		return m.OldExpiresAtMs(ctx)
+	}
+	return nil, fmt.Errorf("unknown PluginKV field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PluginKVMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case pluginkv.FieldOwnerType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerType(v)
+		return nil
+	case pluginkv.FieldOwnerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerID(v)
+		return nil
+	case pluginkv.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case pluginkv.FieldValue:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetValue(v)
+		return nil
+	case pluginkv.FieldExpiresAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PluginKV field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PluginKVMutation) AddedFields() []string {
+	var fields []string
+	if m.addexpires_at_ms != nil {
+		fields = append(fields, pluginkv.FieldExpiresAtMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PluginKVMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case pluginkv.FieldExpiresAtMs:
+		return m.AddedExpiresAtMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PluginKVMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case pluginkv.FieldExpiresAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExpiresAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PluginKV numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PluginKVMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PluginKVMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PluginKVMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PluginKV nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PluginKVMutation) ResetField(name string) error {
+	switch name {
+	case pluginkv.FieldOwnerType:
+		m.ResetOwnerType()
+		return nil
+	case pluginkv.FieldOwnerID:
+		m.ResetOwnerID()
+		return nil
+	case pluginkv.FieldKey:
+		m.ResetKey()
+		return nil
+	case pluginkv.FieldValue:
+		m.ResetValue()
+		return nil
+	case pluginkv.FieldExpiresAtMs:
+		m.ResetExpiresAtMs()
+		return nil
+	}
+	return fmt.Errorf("unknown PluginKV field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PluginKVMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PluginKVMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PluginKVMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PluginKVMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PluginKVMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PluginKVMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PluginKVMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PluginKV unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PluginKVMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PluginKV edge %s", name)
+}
+
+// PluginTrustKeyMutation represents an operation that mutates the PluginTrustKey nodes in the graph.
+type PluginTrustKeyMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	name          *string
+	key_id        *string
+	public_key    *string
+	added_by      *string
+	added_at      *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*PluginTrustKey, error)
+	predicates    []predicate.PluginTrustKey
+}
+
+var _ ent.Mutation = (*PluginTrustKeyMutation)(nil)
+
+// plugintrustkeyOption allows management of the mutation configuration using functional options.
+type plugintrustkeyOption func(*PluginTrustKeyMutation)
+
+// newPluginTrustKeyMutation creates new mutation for the PluginTrustKey entity.
+func newPluginTrustKeyMutation(c config, op Op, opts ...plugintrustkeyOption) *PluginTrustKeyMutation {
+	m := &PluginTrustKeyMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePluginTrustKey,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPluginTrustKeyID sets the ID field of the mutation.
+func withPluginTrustKeyID(id string) plugintrustkeyOption {
+	return func(m *PluginTrustKeyMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PluginTrustKey
+		)
+		m.oldValue = func(ctx context.Context) (*PluginTrustKey, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PluginTrustKey.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPluginTrustKey sets the old PluginTrustKey of the mutation.
+func withPluginTrustKey(node *PluginTrustKey) plugintrustkeyOption {
+	return func(m *PluginTrustKeyMutation) {
+		m.oldValue = func(context.Context) (*PluginTrustKey, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PluginTrustKeyMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PluginTrustKeyMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PluginTrustKey entities.
+func (m *PluginTrustKeyMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PluginTrustKeyMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PluginTrustKeyMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PluginTrustKey.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *PluginTrustKeyMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *PluginTrustKeyMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the PluginTrustKey entity.
+// If the PluginTrustKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginTrustKeyMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *PluginTrustKeyMutation) ResetName() {
+	m.name = nil
+}
+
+// SetKeyID sets the "key_id" field.
+func (m *PluginTrustKeyMutation) SetKeyID(s string) {
+	m.key_id = &s
+}
+
+// KeyID returns the value of the "key_id" field in the mutation.
+func (m *PluginTrustKeyMutation) KeyID() (r string, exists bool) {
+	v := m.key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKeyID returns the old "key_id" field's value of the PluginTrustKey entity.
+// If the PluginTrustKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginTrustKeyMutation) OldKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKeyID: %w", err)
+	}
+	return oldValue.KeyID, nil
+}
+
+// ResetKeyID resets all changes to the "key_id" field.
+func (m *PluginTrustKeyMutation) ResetKeyID() {
+	m.key_id = nil
+}
+
+// SetPublicKey sets the "public_key" field.
+func (m *PluginTrustKeyMutation) SetPublicKey(s string) {
+	m.public_key = &s
+}
+
+// PublicKey returns the value of the "public_key" field in the mutation.
+func (m *PluginTrustKeyMutation) PublicKey() (r string, exists bool) {
+	v := m.public_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPublicKey returns the old "public_key" field's value of the PluginTrustKey entity.
+// If the PluginTrustKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginTrustKeyMutation) OldPublicKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPublicKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPublicKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPublicKey: %w", err)
+	}
+	return oldValue.PublicKey, nil
+}
+
+// ResetPublicKey resets all changes to the "public_key" field.
+func (m *PluginTrustKeyMutation) ResetPublicKey() {
+	m.public_key = nil
+}
+
+// SetAddedBy sets the "added_by" field.
+func (m *PluginTrustKeyMutation) SetAddedBy(s string) {
+	m.added_by = &s
+}
+
+// AddedBy returns the value of the "added_by" field in the mutation.
+func (m *PluginTrustKeyMutation) AddedBy() (r string, exists bool) {
+	v := m.added_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAddedBy returns the old "added_by" field's value of the PluginTrustKey entity.
+// If the PluginTrustKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginTrustKeyMutation) OldAddedBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAddedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAddedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAddedBy: %w", err)
+	}
+	return oldValue.AddedBy, nil
+}
+
+// ResetAddedBy resets all changes to the "added_by" field.
+func (m *PluginTrustKeyMutation) ResetAddedBy() {
+	m.added_by = nil
+}
+
+// SetAddedAt sets the "added_at" field.
+func (m *PluginTrustKeyMutation) SetAddedAt(t time.Time) {
+	m.added_at = &t
+}
+
+// AddedAt returns the value of the "added_at" field in the mutation.
+func (m *PluginTrustKeyMutation) AddedAt() (r time.Time, exists bool) {
+	v := m.added_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAddedAt returns the old "added_at" field's value of the PluginTrustKey entity.
+// If the PluginTrustKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PluginTrustKeyMutation) OldAddedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAddedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAddedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAddedAt: %w", err)
+	}
+	return oldValue.AddedAt, nil
+}
+
+// ResetAddedAt resets all changes to the "added_at" field.
+func (m *PluginTrustKeyMutation) ResetAddedAt() {
+	m.added_at = nil
+}
+
+// Where appends a list predicates to the PluginTrustKeyMutation builder.
+func (m *PluginTrustKeyMutation) Where(ps ...predicate.PluginTrustKey) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PluginTrustKeyMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PluginTrustKeyMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PluginTrustKey, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PluginTrustKeyMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PluginTrustKeyMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PluginTrustKey).
+func (m *PluginTrustKeyMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PluginTrustKeyMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.name != nil {
+		fields = append(fields, plugintrustkey.FieldName)
+	}
+	if m.key_id != nil {
+		fields = append(fields, plugintrustkey.FieldKeyID)
+	}
+	if m.public_key != nil {
+		fields = append(fields, plugintrustkey.FieldPublicKey)
+	}
+	if m.added_by != nil {
+		fields = append(fields, plugintrustkey.FieldAddedBy)
+	}
+	if m.added_at != nil {
+		fields = append(fields, plugintrustkey.FieldAddedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PluginTrustKeyMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case plugintrustkey.FieldName:
+		return m.Name()
+	case plugintrustkey.FieldKeyID:
+		return m.KeyID()
+	case plugintrustkey.FieldPublicKey:
+		return m.PublicKey()
+	case plugintrustkey.FieldAddedBy:
+		return m.AddedBy()
+	case plugintrustkey.FieldAddedAt:
+		return m.AddedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PluginTrustKeyMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case plugintrustkey.FieldName:
+		return m.OldName(ctx)
+	case plugintrustkey.FieldKeyID:
+		return m.OldKeyID(ctx)
+	case plugintrustkey.FieldPublicKey:
+		return m.OldPublicKey(ctx)
+	case plugintrustkey.FieldAddedBy:
+		return m.OldAddedBy(ctx)
+	case plugintrustkey.FieldAddedAt:
+		return m.OldAddedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown PluginTrustKey field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PluginTrustKeyMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case plugintrustkey.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case plugintrustkey.FieldKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKeyID(v)
+		return nil
+	case plugintrustkey.FieldPublicKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPublicKey(v)
+		return nil
+	case plugintrustkey.FieldAddedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAddedBy(v)
+		return nil
+	case plugintrustkey.FieldAddedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAddedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PluginTrustKey field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PluginTrustKeyMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PluginTrustKeyMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PluginTrustKeyMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PluginTrustKey numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PluginTrustKeyMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PluginTrustKeyMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PluginTrustKeyMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PluginTrustKey nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PluginTrustKeyMutation) ResetField(name string) error {
+	switch name {
+	case plugintrustkey.FieldName:
+		m.ResetName()
+		return nil
+	case plugintrustkey.FieldKeyID:
+		m.ResetKeyID()
+		return nil
+	case plugintrustkey.FieldPublicKey:
+		m.ResetPublicKey()
+		return nil
+	case plugintrustkey.FieldAddedBy:
+		m.ResetAddedBy()
+		return nil
+	case plugintrustkey.FieldAddedAt:
+		m.ResetAddedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PluginTrustKey field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PluginTrustKeyMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PluginTrustKeyMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PluginTrustKeyMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PluginTrustKeyMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PluginTrustKeyMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PluginTrustKeyMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PluginTrustKeyMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PluginTrustKey unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PluginTrustKeyMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PluginTrustKey edge %s", name)
 }
 
 // ProfileScoreMutation represents an operation that mutates the ProfileScore nodes in the graph.
