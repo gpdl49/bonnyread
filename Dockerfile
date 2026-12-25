@@ -21,9 +21,10 @@ RUN set -eu; \
     image-bundle-tools /out/rootfs /out/bundled-tools.tsv /tmp/allowed.txt ffprobe fpcalc; \
     ffprobe -hide_banner -version >/dev/null; \
     fpcalc -version >/dev/null; \
-    mkdir -p /out/dirs/data /out/dirs/tmp; \
-    chmod 0750 /out/dirs/data; \
-    chmod 1777 /out/dirs/tmp
+    mkdir -p /out/rootfs/data /out/rootfs/tmp; \
+    chown 65532:65532 /out/rootfs/data; \
+    chmod 0750 /out/rootfs/data; \
+    chmod 1777 /out/rootfs/tmp
 
 FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS go
 ARG TARGETOS
@@ -57,9 +58,8 @@ RUN ./scripts/check-licenses /out/licenses /tmp/bundled-tools.tsv
 
 FROM scratch
 COPY --from=go /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+# Tools, their libraries, a 65532-owned /data and a sticky world-writable /tmp.
 COPY --from=tools /out/rootfs/ /
-COPY --from=tools /out/dirs/tmp /tmp
-COPY --from=tools --chown=65532:65532 /out/dirs/data /data
 COPY --from=go /out/licenses /usr/share/licenses/bonnyread
 COPY --from=go /out/bonnyread /bonnyread
 COPY --from=go /out/fixture /fixture
