@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -81,6 +82,10 @@ type Release struct {
 	Attributes  map[string]string     `json:"attributes,omitempty"`
 	Priority    int                   `json:"priority"`
 	Download    string                `json:"download,omitempty"`
+	// LinkGroups is a DDL release's download (ACQ-153), resolved at grab time
+	// by ResolveRelease. Links carry secret URLs, so the field is never
+	// serialised. No P1 driver sets it.
+	LinkGroups []payload.LinkGroup `json:"-"`
 }
 
 type IndexerClient struct {
