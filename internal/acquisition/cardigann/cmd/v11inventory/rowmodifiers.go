@@ -8,8 +8,8 @@ import (
 	"unicode/utf16"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
+	"go.yaml.in/yaml/v4"
 	"golang.org/x/net/html"
-	"gopkg.in/yaml.v3"
 )
 
 // This file implements the v11 RowsBlock subset that the offline fixture

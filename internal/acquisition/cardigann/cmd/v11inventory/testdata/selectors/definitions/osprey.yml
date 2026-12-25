@@ -1,0 +1,22 @@
+id: osprey-fixture
+name: Osprey Fixture
+search:
+  inputs:
+    q: '{{.Keywords}}'
+  paths:
+    - path: browse
+  rows:
+    selector: 'ul#list > li:has(> a[data-dl]):not(:has(span.ad))'
+  fields:
+    title:
+      selector: 'b:nth-last-child(4)'
+    download:
+      selector: 'a[data-dl]'
+      attribute: href
+    date:
+      selector: 'a[data-dl]'
+      attribute: data-added
+    seeders:
+      selector: 'b:nth-last-child(3)'
+    leechers:
+      selector: 'b:nth-last-child(2)'

@@ -61,7 +61,7 @@ func TestReplacementErrors(t *testing.T) {
 }
 
 func TestDownloadURI(t *testing.T) {
-	tmpl, err := Compile(`uri={{.DownloadUri.AbsoluteUri}} path={{.DownloadUri.AbsolutePath}} id={{.DownloadUri.Query.id}} absent={{.DownloadUri.Query.none}}`)
+	tmpl, err := Compile(`uri={{.DownloadUri.AbsoluteUri}} path={{.DownloadUri.AbsolutePath}} pq={{.DownloadUri.PathAndQuery}} id={{.DownloadUri.Query.id}} absent={{.DownloadUri.Query.none}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,9 +69,9 @@ func TestDownloadURI(t *testing.T) {
 		uri, want string
 		err       error
 	}{
-		{"https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second", "uri=https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second path=/archive/a%2Fb id=blue sky absent=", nil},
-		{"https://fixture.invalid", "uri=https://fixture.invalid/ path=/ id= absent=", nil},
-		{"", "uri= path= id= absent=", nil},
+		{"https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second", "uri=https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second path=/archive/a%2Fb pq=/archive/a%2Fb?id=blue+sky&id=second id=blue sky absent=", nil},
+		{"https://fixture.invalid", "uri=https://fixture.invalid/ path=/ pq=/ id= absent=", nil},
+		{"", "uri= path= pq= id= absent=", nil},
 		{"//fixture.invalid", "", ErrDownloadURI},
 		{"https://fixture.invalid/?id=%z", "", ErrDownloadURI},
 		{strings.Repeat("x", MaxOutputBytes+1), "", ErrLimit},
@@ -83,7 +83,42 @@ func TestDownloadURI(t *testing.T) {
 }
 
 func TestUnmatchedConditionParenthesis(t *testing.T) {
-	if _, err := Compile(`{{if or (.Keywords) (eq .Query.Type "movie"))}}matched{{end}}`); err != ErrSyntax {
-		t.Fatalf("compile error = %v; want %v", err, ErrSyntax)
+	for _, source := range []string{
+		`{{if or (.Keywords) (eq .Query.Type "movie"))}}matched{{end}}`,
+		`{{if and (.Keywords) (eq .Config.a .False)}})}}`,
+		`{{ .Keywords) }}`,
+	} {
+		if _, err := Compile(source); err == nil {
+			t.Errorf("compile %q succeeded; want an error", source)
+		}
+	}
+	// One unmatched ")" after a variable operand is absorbed, as the 1337x
+	// paths written "(eq .Config.disablesort .False))" need.
+	tmpl, err := Compile(`{{if and (.Keywords) (eq .Config.disablesort .False)) }}sort{{else}}plain{{end}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	balanced, err := Compile(`{{if and (.Keywords) (eq .Config.disablesort .False) }}sort{{else}}plain{{end}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []SearchValues{
+		{Keywords: "dune", Config: map[string]string{"disablesort": ""}},
+		{Keywords: "dune", Config: map[string]string{"disablesort": "True"}},
+		{Config: map[string]string{"disablesort": ""}},
+	} {
+		got, err := tmpl.Render(v)
+		want, wantErr := balanced.Render(v)
+		if got != want || err != wantErr {
+			t.Errorf("render %+v = %q, %v; want %q, %v", v, got, err, want, wantErr)
+		}
+	}
+	if got, _ := tmpl.Render(SearchValues{Keywords: "dune", Config: map[string]string{}}); got != "sort" {
+		t.Errorf("render = %q; want sort", got)
+	}
+	for _, source := range []string{`{{ eq .Keywords .Config.a) }}`, `{{if and .Keywords) .Config.a}}x{{end}}`} {
+		if _, err := Compile(source); err != nil {
+			t.Errorf("compile %q with an absorbed parenthesis: %v", source, err)
+		}
 	}
 }

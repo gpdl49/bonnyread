@@ -1,0 +1,56 @@
+id: crake-fixture
+name: Crake Fixture
+search:
+  inputs:
+    q: '{{ .Keywords }}'
+  paths:
+    - path: api/search
+      response:
+        type: json
+  rows:
+    selector: '$.data{{ if .Config.freeleech }}:not(promo.down:contains(1)):not(promo.down:contains(.)){{ else }}{{ end }}'
+    count:
+      selector: $.total
+  fields:
+    _tag:
+      selector: meta.tags[0]
+    title:
+      selector: files[0].name
+      filters:
+        - name: prepend
+          args: '[{{ .Result._tag }}] '
+        - name: re_replace
+          args: ['\bMULTI\b', '{{ .Config.multilanguage }}']
+        - name: re_replace
+          args: ['^(.+)$', '$1{{ if .Config.suffix }} {{ .Config.suffix }}{{ else }}{{ end }}']
+    details:
+      selector: slug
+      filters:
+        - name: urlencode
+        - name: prepend
+          args: /t/
+    download:
+      selector: files[0].url
+    size:
+      selector: files[1].size
+      optional: true
+    seeders:
+      selector: stats
+      filters:
+        - name: split
+          args: [/, -1]
+    genre:
+      selector: genres
+      filters:
+        - name: validate
+          args: 'Drama, Comedy, Western'
+    description:
+      selector: note:has(:contains(VOSE))
+      optional: true
+      filters:
+        - name: htmldecode
+        - name: trim
+          args: .
+        - name: diacritics
+          args: replace
+        - name: toupper

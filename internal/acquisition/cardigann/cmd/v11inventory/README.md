@@ -21,36 +21,34 @@ shasum -a 256 "$scratch/compile.json" "$scratch/render.json"
 jq -r '.RejectedYAML[]?, (.Files[] | select(.Render.Failures) | .File as $file | .Render.Failures[] | [$file,.Line,.Column,.Stage,.Kind] | @tsv)' "$scratch/render.json"
 ```
 
-The compile command exits 1 after writing its report for the four rejected YAML documents. The render command exits 1 for those documents and the remaining template syntax error.
+Both commands exit 0 at the pin: every file decodes and every brace candidate compiles.
 
-| Measurement | `c8812db` | `d10f737` (#78 lane) | Current |
-| --- | ---: | ---: | ---: |
-| Single YAML documents decoded | 553 / 557 | 553 / 557 | 553 / 557 |
-| Brace candidates compiled | 990 / 5,150 | 5,117 / 5,150 | 5,149 / 5,150 |
-| Rejected brace candidates | 4,160 | 33 | 1 |
-| Search input strings compiled | 1,201 / 2,957 | 2,942 / 2,957 | 2,957 / 2,957 |
-| Decoded files with zero candidate compiler failures | 25 / 553 | 525 / 553 | 552 / 553 |
-| Brace candidates rendered in both synthetic contexts | — | 5,117 / 5,150 | 5,149 / 5,150 |
+| Measurement | `c8812db` | `d10f737` (#78 lane) | `21bb795` | Current |
+| --- | ---: | ---: | ---: | ---: |
+| Single YAML documents decoded | 553 / 557 | 553 / 557 | 553 / 557 | 557 / 557 |
+| Brace candidates compiled | 990 / 5,150 | 5,117 / 5,150 | 5,149 / 5,150 | 5,182 / 5,182 |
+| Rejected brace candidates | 4,160 | 33 | 1 | 0 |
+| Search input strings compiled | 1,201 / 2,957 | 2,942 / 2,957 | 2,957 / 2,957 | 2,978 / 2,978 |
+| Decoded files with zero candidate compiler failures | 25 / 553 | 525 / 553 | 552 / 553 | 557 / 557 |
+| Brace candidates rendered in both synthetic contexts | — | 5,117 / 5,150 | 5,149 / 5,150 | 5,182 / 5,182 |
+
+The denominators grew because the four documents that used to be rejected now decode (see [Residual closure](#residual-closure)).
 
 | Report | SHA-256 |
 | --- | --- |
 | `c8812db` compile | `12848be5abaa3f4976cce4e4ab0f50b33d59a90b5f3efcb228260873f97dea0c` |
 | `d10f737` compile | `2e6c2e803795beb796bb729179abc80b6ba8d1ba434d48ddfc82f0599d0deee6` |
 | `d10f737` render | `36443491c54c2405ee3e5ddb518d9b7f90760526da8640176f79ce66c4eeef96` |
-| Current compile | `ef8feedb14b4d79897eb5fa36447bd2279580121ee5d7a407f40c4d08c439916` |
-| Current render | `f38661f44f31576bcb72ca487aae4c1aa9f2165bdde50258e00cf75dd50f6ed6` |
+| `21bb795` compile | `ef8feedb14b4d79897eb5fa36447bd2279580121ee5d7a407f40c4d08c439916` |
+| `21bb795` render | `f38661f44f31576bcb72ca487aae4c1aa9f2165bdde50258e00cf75dd50f6ed6` |
+| Current compile | `abd8f7f58e9e49e575d4311a2a770af70564ba9ac1aba50d388db1bbf0858333` |
+| Current render | `e94d84014c4ddb09b1febc584f7fc287f47fe2505b2c791a4683212ad5b06fb2` |
 
 A brace candidate is a physical YAML string scalar that contains an opening or closing double brace, including map keys. The scan uses decoded scalar values and skips comments and alias references. The denominator can include metadata. `SearchInputs` counts physical string values, including static literals, directly under `search.inputs` or `search.paths[].inputs`. These compiler measurements overlap.
 
 Render mode executes each compiling candidate with an empty context and a deterministic populated context. It counts execution success in those two scenarios, including skipped branches. Expected outputs are asserted independently in the golden lane. The interpreter supports `re_replace` with literal patterns and substitutions, .NET captures, Unicode block normalization, and case-sensitive matching by default. It caps regex input and output at 32 KiB, allows up to 1,024 match calls per replacement, and gives each template render a shared 250 ms regex budget checked between matches, with the platform's 100 ms per-match timeout in production. `.DownloadUri.AbsoluteUri`, `.AbsolutePath`, and `.Query.<key>` use a caller-supplied absolute HTTP(S) URL. Query lookups use the first decoded value.
 
-| Residual definition | Location | Failure |
-| --- | --- | --- |
-| `1337x.yml` | 188:13 | Template syntax error from an unmatched closing parenthesis |
-| `arabtorrents.yml` | YAML decoder line 180 | Unknown escape character |
-| `btarg.yml` | YAML decoder line 216 | Unknown escape character |
-| `swarmazon-api.yml` | YAML decoder line 82 | Unknown escape character |
-| `tormac.yml` | YAML decoder line 119 | Unknown escape character |
+No residual template or YAML failure remains at the pin. The five residuals listed at `21bb795` (`1337x`, `arabtorrents`, `btarg`, `swarmazon-api`, `tormac`) are closed as described in [Residual closure](#residual-closure).
 
 ## Offline v11 schema and filter regex validation
 
@@ -67,7 +65,7 @@ jq -r '.YAMLFailures[]?, (.Files[] | select(.Validation.Errors > 0 or .Validatio
 shasum -a 256 "$scratch/validation.json"
 ```
 
-All 553 decoded definitions at the pin passed schema and filter regex validation with zero warnings. All 1,765 standalone filter regexes (296 `regexp`, 1,469 `re_replace`) compiled and completed the synthetic probe. The other four files failed YAML decoding as listed above. The combined schema and render report exits 1 for those four files and the existing `1337x.yml` template compile error. Its SHA-256 is `d8306caf783414736b5f53df5610ed2f3f78ae68f087b22148c51df0f18bc331`.
+All 557 definitions at the pin pass schema and filter regex validation with zero warnings. All 1,833 standalone filter regexes (301 `regexp`, 1,532 `re_replace`) compile and complete the synthetic probe. The combined `-validate -render` report exits 0 and its SHA-256 is `104a9cbedfa53043e2289e9c1fce2272a2ffcbd1d3d91e412bb154a58344ba84`. At `21bb795`, 553 decoded definitions and 1,765 regexes passed and four files failed YAML decoding. The combined schema and render report exits 1 for those four files and the existing `1337x.yml` template compile error. Its SHA-256 is `d8306caf783414736b5f53df5610ed2f3f78ae68f087b22148c51df0f18bc331`.
 
 ## Golden request and Release assertions
 
@@ -468,3 +466,80 @@ The report SHA-256 is `ac2a5c7723a17e3361b8f038ee30bb36f78c3701718eab7335b92540b
 - the same cases in recorded mode
 
 No real indexer responses were recorded or fetched for this lane.
+
+## Residual closure
+
+This lane closes the static extraction blockers that the `-blockers` mode reported at `21bb795` for selectors, JSON selectors and field filters, and the four YAML and one template failures. Behaviour was checked against Prowlarr [v3.1.0.5799](https://github.com/Prowlarr/Prowlarr/tree/b0b5774bf3bd594d0fb2dcd151495b5d034920ef/src/NzbDrone.Core/Indexers/Definitions/Cardigann), AngleSharp and .NET documentation; the Go is written fresh (ACQ-027).
+
+### YAML and templates
+
+- Definitions decode with `go.yaml.in/yaml/v4` instead of `gopkg.in/yaml.v3`. v4 accepts the YAML 1.2 `\/` escape that `arabtorrents`, `btarg`, `swarmazon-api` and `tormac` use, as YamlDotNet does. For the 553 documents that decoded before, the two libraries produce identical node trees: kind, style, tag, value, line, column and comments.
+- Prowlarr rewrites logic functions with a regex in which a variable operand may end in one `)`. The interpreter therefore absorbs one unmatched `)` after a logic operand that ends in a variable. `1337x` writes `(eq .Config.disablesort .False))`, which now renders as its balanced form. A `)` after a string literal, a stray `)` outside a logic function, and one that would close an open group still fail.
+- `.DownloadUri.PathAndQuery` renders the escaped absolute path, then `?` and the raw query when present, like .NET `Uri.PathAndQuery`. `arabtorrents` uses it in its download block; it surfaced once the file decoded.
+
+### HTML selectors
+
+- `:has()` takes a relative selector list with a leading descendant, `>`, `+` or `~` combinator, comma lists and nesting. Its leftmost compound is anchored to the subject element, and it searches only the children, subtree or following siblings that the combinators can reach. `:scope` inside `:has` is rejected.
+- `:not()` takes a selector list, including complex selectors and nested `:not`.
+- `:nth-child`, `:nth-last-child`, `:nth-of-type` and `:nth-last-of-type` take full An+B, `odd` and `even`; `of S` is rejected. `:first-of-type`, `:last-of-type`, `:root`, `:scope` and `:empty` (no element children and no text, comments allowed) are supported. "Of type" compares element name and namespace.
+- `[a!=b]` also matches when the attribute is missing. CSS escapes work in identifiers, quoted strings and unquoted `:contains` arguments.
+- `:not` and `:has` nest at most 4 deep, and the group (16), compound (16) and 1 KiB limits apply inside arguments. Every visited sibling and subtree node is charged to the 4,194,304-step budget.
+- Attribute values are still matched case-sensitively; AngleSharp folds case for some HTML attributes. That divergence predates this lane.
+
+### JSON selectors
+
+- Paths are dotted keys with `[N]` indexes and an optional leading `$`. An out-of-range or wrong-type index reads as missing. Wildcards, `..`, quoted keys, slices and filter expressions are rejected.
+- `:has`, `:not` and `:contains` work on field and row selectors. The path ends at the first `:`, an argument ends at the first `)` before `:` or the end, and `:contains` text is literal, quotes included. `:contains` over an object, array or date-like string fails with `unsupported-json-selector`. Selectors are capped at 4 KiB, 16 pseudo-classes and depth 4. Unknown pseudo-classes are rejected rather than ignored.
+- A templated rows selector is rendered with `.Config` and `.Today` only. The static check renders it with every referenced setting unset, then set.
+
+### Field filters
+
+| Filter | Behaviour |
+| --- | --- |
+| `re_replace` with templates | Only the replacement is rendered, per row. The pattern stays literal. The regex cache, budget and 32 KiB limits apply |
+| `prepend` | Rendered like `append` and added in front, with the same size check |
+| `split` | First character of the separator. A negative index counts from the end. Out of range throws |
+| `trim` | Whitespace without an argument, else the first character of the argument |
+| `validate` | Not a regex (ACQ-033). The distinct argument words that also occur in the value, lowercased, in argument order, joined with `, ` |
+| `tolower`, `toupper` | Invariant casing |
+| `urlencode`, `urldecode` | `WebUtility` rules. Non-ASCII under a non-UTF-8 definition encoding, or invalid UTF-8 after decoding, fails with `unsupported-encoding` |
+| `htmldecode` | HTML 4 entity names plus `apos`, only when terminated by `;` |
+| `diacritics` | `replace` only: NFD, drop BMP nonspacing marks, NFC |
+
+The `urlencode`, `urldecode` and `htmldecode` rules follow the documented .NET behaviour and have not been compared with .NET output.
+
+### Blocker inventory
+
+Pinned `-blockers` report, before (`21bb795`) and after:
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Definitions decoded | 553 | 557 |
+| `Ready` definitions | 42 | 435 |
+| Rejected YAML | 4 | 0 |
+| Definitions with selector blockers | 353 | 46 |
+| Definitions with filter blockers | 132 | 0 |
+| Definitions with JSON field blockers (`unsupported-field`) | 77 | 0 |
+| Definitions with JSON row blockers (`unsupported-rows`) | 10 | 0 |
+| Definitions with template compile blockers | 1 | 0 |
+| Definitions with release field blockers (`unsupported-fields`) | 53 | 54 |
+
+The release field count rose by one because a previously rejected document now decodes.
+
+Remaining labels after the change, as distinct definitions: templated selectors 45, the `categorydesc` field 29, the `magnet` field 25, XML responses 21, other responses 4, `dateheaders` rows 3, search paths 2, the `append` field-name modifier 1, and one selector that chains a type selector after a pseudo-class (`syntax`). The blocker report SHA-256 is `742490e745859067678e3f885ebff689290dc246169d641a4ca08d90dc4f0cfa`. `Ready` is still a static result: no real tracker response was recorded or fetched, so recorded coverage of the pinned feed remains zero.
+
+### Synthetic lanes
+
+Two project-authored lanes were added, so existing lane tree IDs and hashes are unchanged:
+
+- `testdata/selectors` (`osprey.yml`, tree `217b56993db478aa9bcd67c36ec71b9086c6a1a9`) covers the structural pseudo-classes against an HTML page. Its `-validate -fixtures` report SHA-256 is `2ffcadc425bb709b21464545ed2286e1941f025813c564eae7257cf00b70e8aa`.
+- `testdata/jsonfilters` (`crake.yml`, tree `247c6920efc2709f824630dc8ab9a306799e4580`) covers JSON indexes and pseudo-classes, templated `re_replace`, `prepend` and the string filters. Its report SHA-256 is `919c11d85976a4f753c1f982c3480a106d96f474dd5942fe620b417378848e27`.
+
+```fish
+for lane in selectors:217b56993db478aa9bcd67c36ec71b9086c6a1a9 jsonfilters:247c6920efc2709f824630dc8ab9a306799e4580
+    set parts (string split : $lane)
+    set d internal/acquisition/cardigann/cmd/v11inventory/testdata/$parts[1]
+    env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
+      -dir "$d/definitions" -tree $parts[2] -validate -fixtures "$d/cases.json"
+end
+```

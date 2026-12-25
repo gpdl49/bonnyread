@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Generated independently with git hash-object and git mktree --missing on
@@ -450,7 +450,7 @@ func TestDateFilterCompileFailures(t *testing.T) {
 		{"[{name: dateparse, args: '2006-01-02 15:04:05.999'}]", "unsupported-date-layout"},
 		{"[{name: timeago, args: {a: 1}}]", "unsupported-filter"},
 		{"[{name: fuzzytime, extra: 1}]", "unsupported-filter"},
-		{"[{name: diacritics, args: replace}]", "unsupported-filter"},
+		{"[{name: diacritics, args: strip}]", "unsupported-filter"},
 	} {
 		var node yaml.Node
 		if err := yaml.Unmarshal([]byte(tc.filters), &node); err != nil {

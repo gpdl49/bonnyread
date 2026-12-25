@@ -238,9 +238,21 @@ func TestJSONSelectorSyntax(t *testing.T) {
 		{"", nil, false, false},
 		{"..", nil, true, false},
 		{"a..b", nil, false, false},
-		{"..a[0]", nil, true, false},
+		{"..a[0]", []string{"a", "[0]"}, true, true},
+		{"files[0].name", []string{"files", "[0]", "name"}, false, true},
+		{"$[0].id", []string{"[0]", "id"}, false, true},
+		{"$.a[1][2]", []string{"a", "[1]", "[2]"}, false, true},
+		{":has(a)", []string{}, false, true},
+		{"a[-1]", nil, false, false},
+		{"a[*]", nil, false, false},
+		{"a['b']", nil, false, false},
+		{"a.[0]", nil, false, false},
+		{"$[0]a", nil, false, false},
+		{"a:first(b)", nil, false, false},
+		{"a:has()", nil, false, false},
+		{"a:has(b) c", nil, false, false},
 	} {
-		path, parent, ok := compileFieldSelector(tc.selector)
+		path, _, parent, ok := compileFieldSelector(tc.selector)
 		if ok != tc.ok || ok && (strings.Join(path, "/") != strings.Join(tc.path, "/") || parent != tc.parent) {
 			t.Errorf("%q: %q %v %v", tc.selector, path, parent, ok)
 		}
@@ -257,5 +269,37 @@ func TestHTMLRowsAttributeStaysUnsupported(t *testing.T) {
 		if kind != tc.kind {
 			t.Errorf("%s: failure %q, want %q", tc.rows, kind, tc.kind)
 		}
+	}
+}
+
+func TestJSONIndexAndPseudoSelectors(t *testing.T) {
+	const tail = "\n    download: {selector: d}\n"
+	for _, tc := range []struct{ name, rows, title, body, want, kind string }{
+		{"index", "{selector: 'r[0].list'}", "{selector: 'f[1].n'}", `{"r":[{"list":[{"f":[{},{"n":"a"}],"d":"/1"}]}]}`, "a [] 0 map[]", ""},
+		{"index out of range is missing", "{selector: r}", "{selector: 'f[1]'}", `{"r":[{"f":["a"],"d":"/1"}]}`, "", "invalid-field"},
+		{"index into an object is missing", "{selector: r}", "{selector: 'f[0]'}", `{"r":[{"f":{"0":"a"},"d":"/1"}]}`, "", "invalid-field"},
+		{"contains", "{selector: r}", "{selector: 'n:contains(Only Upload)', optional: true, default: none}",
+			`{"r":[{"n":"Only Upload x","d":"/1"},{"n":"only upload","d":"/2"}]}`, "Only Upload x [] 0 map[]|none [] 0 map[]", ""},
+		{"contains quotes are literal", "{selector: r}", `{selector: 'n:not(:contains("a"))'}`, `{"r":[{"n":"a","d":"/1"}]}`, "a [] 0 map[]", ""},
+		{"has contains", "{selector: r}", "{selector: 'm.p:has(:contains(http))', optional: true, default: none}",
+			`{"r":[{"m":{"p":"http://x"},"d":"/1"},{"m":{},"d":"/2"}]}`, "http://x [] 0 map[]|none [] 0 map[]", ""},
+		{"rows filters", "{selector: 'r:has(k):not(n:contains(1)):not(n:contains(.))'}", "{selector: t}",
+			`{"r":[{"t":"a","k":null,"n":0,"d":"/1"},{"t":"b","n":0},{"t":"c","k":1,"n":12},{"t":"d","k":1,"n":0.5},{"t":"e","k":1,"n":2.0,"d":"/5"},{"t":"f","k":1,"d":"/6"}]}`,
+			"a [] 0 map[]|e [] 0 map[]|f [] 0 map[]", ""},
+		{"rows root", "{selector: '$'}", "{selector: t}", `[{"t":"a","d":"/1"}]`, "a [] 0 map[]", ""},
+		{"rows count with index", "{selector: '$', count: {selector: '$[0].t'}}", "{selector: t}", `[{"t":"0","d":"/1"}]`, "", ""},
+		{"templated rows", "{selector: 'r{{ if .Config.user }}:has(u:contains({{ .Config.user }})){{ else }}{{ end }}'}", "{selector: u}",
+			`{"r":[{"u":"bob","d":"/1"},{"u":"ann","d":"/2"}]}`, "ann [] 0 map[]", ""},
+		{"contains over an object", "{selector: 'r:contains(a)'}", "{selector: t}", `{"r":[{}]}`, "", "unsupported-json-selector"},
+		{"rendered selector outside the subset", "{selector: '{{ .Config.sel }}'}", "{selector: t}", `{"r":[]}`, "", "unsupported-rows"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			search := "search:\n  rows: " + tc.rows + "\n  fields:\n    title: " + tc.title + tail
+			values := cardigann.SearchValues{Config: map[string]string{"user": "ann", "sel": "r[*]"}}
+			got, kind := summarize(t, search, tc.body, "json", values)
+			if got != tc.want || kind != tc.kind {
+				t.Fatalf("releases %q, failure %q", got, kind)
+			}
+		})
 	}
 }

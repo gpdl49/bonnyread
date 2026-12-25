@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // The recorded fixture directory is supplied separately from the source tree

@@ -1,0 +1,297 @@
+{
+  "Tree": "247c6920efc2709f824630dc8ab9a306799e4580",
+  "Definitions": {
+    "crake.yml": [
+      {
+        "Values": {
+          "Keywords": "crake",
+          "Config": {
+            "freeleech": "True",
+            "multilanguage": "FRENCH",
+            "suffix": "x264"
+          }
+        },
+        "ResponseURL": "https://crake.invalid/api/search?q=crake",
+        "Body": {
+          "total": 4,
+          "data": [
+            {
+              "promo": {
+                "down": 0
+              },
+              "meta": {
+                "tags": [
+                  "HD",
+                  "x"
+                ]
+              },
+              "files": [
+                {
+                  "name": "Crake MULTI 1080p",
+                  "url": "/f/1.torrent"
+                },
+                {
+                  "size": "2 GB"
+                }
+              ],
+              "genres": "Comedy / Horror / Drama",
+              "stats": "a/b/7",
+              "note": "  Caf&eacute; VOSE &amp; cr&egrave;me.  ",
+              "slug": "crake one&two"
+            },
+            {
+              "promo": {
+                "down": 1
+              },
+              "meta": {
+                "tags": [
+                  "HD"
+                ]
+              },
+              "files": [
+                {
+                  "name": "Crake Full Price",
+                  "url": "/f/2.torrent"
+                }
+              ],
+              "genres": "Drama",
+              "stats": "1",
+              "note": "x",
+              "slug": "full"
+            },
+            {
+              "promo": {
+                "down": 0.5
+              },
+              "meta": {
+                "tags": [
+                  "HD"
+                ]
+              },
+              "files": [
+                {
+                  "name": "Crake Half Price",
+                  "url": "/f/3.torrent"
+                }
+              ],
+              "genres": "Drama",
+              "stats": "1",
+              "note": "x",
+              "slug": "half"
+            },
+            {
+              "promo": {
+                "down": 0
+              },
+              "meta": {
+                "tags": [
+                  "SD"
+                ]
+              },
+              "files": [
+                {
+                  "name": "Crake Solo",
+                  "url": "/f/4.torrent"
+                }
+              ],
+              "genres": "Horror",
+              "stats": "3",
+              "note": "dubbed",
+              "slug": "solo"
+            }
+          ]
+        },
+        "WantPath": "api/search",
+        "WantInputs": {
+          "q": "crake"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://crake.invalid/t/crake+one%26two",
+            "key": "3d20d5cf665c5d397b29d98c3118beb28c6d33713be9d8378d569c4ef5f5b421",
+            "title": "[HD] Crake FRENCH 1080p x264",
+            "size": 2147483648,
+            "publishedAt": "0001-01-01T00:00:00Z",
+            "attributes": {
+              "description": "CAFE VOSE & CREME",
+              "genre": "drama, comedy",
+              "seeders": "7"
+            },
+            "priority": 0,
+            "download": "https://crake.invalid/f/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://crake.invalid/t/solo",
+            "key": "210f5cf4ce912560c3343956b735cb00d625ba1854c1d0d3a662a2b1c87d756e",
+            "title": "[SD] Crake Solo x264",
+            "publishedAt": "0001-01-01T00:00:00Z",
+            "attributes": {
+              "seeders": "3"
+            },
+            "priority": 0,
+            "download": "https://crake.invalid/f/4.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": "crake",
+          "Config": {
+            "multilanguage": "MULTI.VF"
+          }
+        },
+        "ResponseURL": "https://crake.invalid/api/search?q=crake",
+        "Body": {
+          "total": 4,
+          "data": [
+            {
+              "promo": {
+                "down": 0
+              },
+              "meta": {
+                "tags": [
+                  "HD",
+                  "x"
+                ]
+              },
+              "files": [
+                {
+                  "name": "Crake MULTI 1080p",
+                  "url": "/f/1.torrent"
+                },
+                {
+                  "size": "2 GB"
+                }
+              ],
+              "genres": "Comedy / Horror / Drama",
+              "stats": "a/b/7",
+              "note": "  Caf&eacute; VOSE &amp; cr&egrave;me.  ",
+              "slug": "crake one&two"
+            },
+            {
+              "promo": {
+                "down": 1
+              },
+              "meta": {
+                "tags": [
+                  "HD"
+                ]
+              },
+              "files": [
+                {
+                  "name": "Crake Full Price",
+                  "url": "/f/2.torrent"
+                }
+              ],
+              "genres": "Drama",
+              "stats": "1",
+              "note": "x",
+              "slug": "full"
+            },
+            {
+              "promo": {
+                "down": 0.5
+              },
+              "meta": {
+                "tags": [
+                  "HD"
+                ]
+              },
+              "files": [
+                {
+                  "name": "Crake Half Price",
+                  "url": "/f/3.torrent"
+                }
+              ],
+              "genres": "Drama",
+              "stats": "1",
+              "note": "x",
+              "slug": "half"
+            },
+            {
+              "promo": {
+                "down": 0
+              },
+              "meta": {
+                "tags": [
+                  "SD"
+                ]
+              },
+              "files": [
+                {
+                  "name": "Crake Solo",
+                  "url": "/f/4.torrent"
+                }
+              ],
+              "genres": "Horror",
+              "stats": "3",
+              "note": "dubbed",
+              "slug": "solo"
+            }
+          ]
+        },
+        "WantPath": "api/search",
+        "WantInputs": {
+          "q": "crake"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://crake.invalid/t/crake+one%26two",
+            "key": "3d20d5cf665c5d397b29d98c3118beb28c6d33713be9d8378d569c4ef5f5b421",
+            "title": "[HD] Crake MULTI.VF 1080p",
+            "size": 2147483648,
+            "publishedAt": "0001-01-01T00:00:00Z",
+            "attributes": {
+              "description": "CAFE VOSE & CREME",
+              "genre": "drama, comedy",
+              "seeders": "7"
+            },
+            "priority": 0,
+            "download": "https://crake.invalid/f/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://crake.invalid/t/full",
+            "key": "2fbd08e98c485bef92910c2efba7063105647913e1fa6688fc4e7785b7ea43c4",
+            "title": "[HD] Crake Full Price",
+            "publishedAt": "0001-01-01T00:00:00Z",
+            "attributes": {
+              "genre": "drama",
+              "seeders": "1"
+            },
+            "priority": 0,
+            "download": "https://crake.invalid/f/2.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://crake.invalid/t/half",
+            "key": "862badfd46b179117a4ba2fdd5d5ac698efa21e7094729d85f715f378fb14efc",
+            "title": "[HD] Crake Half Price",
+            "publishedAt": "0001-01-01T00:00:00Z",
+            "attributes": {
+              "genre": "drama",
+              "seeders": "1"
+            },
+            "priority": 0,
+            "download": "https://crake.invalid/f/3.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://crake.invalid/t/solo",
+            "key": "210f5cf4ce912560c3343956b735cb00d625ba1854c1d0d3a662a2b1c87d756e",
+            "title": "[SD] Crake Solo",
+            "publishedAt": "0001-01-01T00:00:00Z",
+            "attributes": {
+              "seeders": "3"
+            },
+            "priority": 0,
+            "download": "https://crake.invalid/f/4.torrent"
+          }
+        ]
+      }
+    ]
+  }
+}

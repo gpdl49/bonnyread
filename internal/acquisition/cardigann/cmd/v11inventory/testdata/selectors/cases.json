@@ -1,0 +1,46 @@
+{
+  "Tree": "217b56993db478aa9bcd67c36ec71b9086c6a1a9",
+  "Definitions": {
+    "osprey.yml": [
+      {
+        "Values": {
+          "Keywords": "osprey"
+        },
+        "ResponseURL": "https://osprey.invalid/browse?q=osprey",
+        "Body": "<ul id=\"list\">\n<li><i>new</i><i>free</i><b>Osprey Alpha</b><b>7</b><b>2</b><a data-dl data-added=\"2026-12-01 10:00:00\" href=\"/dl/1.torrent\">get</a></li>\n<li><span class=\"ad\">sponsored</span><b>Osprey Advert</b><b>0</b><b>0</b><a data-dl data-added=\"2026-12-01 10:00:00\" href=\"/dl/2.torrent\">get</a></li>\n<li><b>Osprey Nested Link</b><b>1</b><b>1</b><p><a data-dl data-added=\"2026-12-01 10:00:00\" href=\"/dl/3.torrent\">get</a></p></li>\n<li><b>Osprey Beta</b><b>5</b><b>0</b><a data-dl data-added=\"2026-11-30 23:00:00\" href=\"/dl/4.torrent\">get</a></li>\n</ul>\n",
+        "WantPath": "browse",
+        "WantInputs": {
+          "q": "osprey"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://osprey.invalid/dl/1.torrent",
+            "key": "413dcdb7a9279c8e1e8b4c82f03c70692de6842d53141e15123ae4452b6451f9",
+            "title": "Osprey Alpha",
+            "publishedAt": "2026-12-01T10:00:00Z",
+            "attributes": {
+              "leechers": "2",
+              "seeders": "7"
+            },
+            "priority": 0,
+            "download": "https://osprey.invalid/dl/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://osprey.invalid/dl/4.torrent",
+            "key": "a618a834ce3d7816b553522d1ba1e1112da69c4ea1f79c5e5893749b6866d698",
+            "title": "Osprey Beta",
+            "publishedAt": "2026-11-30T23:00:00Z",
+            "attributes": {
+              "leechers": "0",
+              "seeders": "5"
+            },
+            "priority": 0,
+            "download": "https://osprey.invalid/dl/4.torrent"
+          }
+        ]
+      }
+    ]
+  }
+}
