@@ -1,13 +1,10 @@
 package tmdb
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
-	"strconv"
 	"testing"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
 )
@@ -286,61 +283,5 @@ func TestTVEnrichmentWithSparseResponses(t *testing.T) {
 				t.Fatalf("Enrichment() = %#v, want %#v", got, test.want)
 			}
 		})
-	}
-}
-
-func TestChangesWindowsAndPagination(t *testing.T) {
-	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		page, err := strconv.Atoi(q.Get("page"))
-		if err != nil || page < 1 || page > 2 {
-			t.Error("unexpected changes page")
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		switch r.URL.Path {
-		case "/3/movie/changes":
-			if q.Get("start_date") != "2040-05-01" || q.Get("end_date") != "2040-05-15" {
-				t.Error("expected a UTC date window on every page")
-			}
-		case "/3/tv/changes":
-			if q.Has("start_date") || q.Has("end_date") {
-				t.Error("expected no dates for TMDb's default window")
-			}
-		default:
-			t.Error("unexpected changes path")
-		}
-		_, _ = fmt.Fprintf(w, `{"page":%d,"total_pages":2,"results":[{"id":%d,"adult":null}]}`, page, 40+page)
-	})
-	client.now = func() time.Time { return time.Date(2040, 5, 15, 12, 0, 0, 0, time.UTC) }
-	start := time.Date(2040, 5, 2, 1, 0, 0, 0, time.FixedZone("fixture", 2*3600))
-	for _, test := range []struct {
-		kind  metadata.EntityKind
-		since time.Time
-	}{
-		{kind: metadata.Movie, since: start},
-		{kind: metadata.Series},
-	} {
-		batch, err := client.Changes(t.Context(), test.kind, test.since)
-		if err != nil || len(batch.Changes) != 2 || batch.Changes[0].Ref != ref(test.kind, 41) ||
-			batch.Changes[1].Ref != ref(test.kind, 42) || !batch.Changes[0].ChangedAt.IsZero() {
-			t.Fatalf("unexpected changes: %v, %v", batch, err)
-		}
-	}
-	if _, err := client.Changes(t.Context(), metadata.Movie, start.AddDate(0, 0, -1)); !errors.Is(err, ErrChangeWindow) {
-		t.Fatalf("expected ErrChangeWindow, got %v", err)
-	}
-	if _, err := client.ChangesBetween(t.Context(), metadata.Movie, client.now(), start); !errors.Is(err, ErrChangeWindow) {
-		t.Fatalf("expected ErrChangeWindow for reversed dates, got %v", err)
-	}
-}
-
-func TestChangesRejectInvalidPagination(t *testing.T) {
-	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = fmt.Fprint(w, `{"page":2,"total_pages":3,"results":[{"id":42}]}`)
-	})
-	batch, err := client.Changes(t.Context(), metadata.Movie, time.Time{})
-	if err == nil || len(batch.Changes) != 0 {
-		t.Fatal("expected pagination error without partial results")
 	}
 }

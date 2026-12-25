@@ -9,6 +9,10 @@ cases overall (948/1,541 vs. 542/1,541). Neither candidate demonstrated a path
 to 100% agreement on the full reference suites. OPN-019 remains open and
 RDM-013 has a measured partial result under the existing fallback.
 
+The per-kind, per-axis comparison of stock rls with the runtime parsers on
+the current pins is in [attribute-agreement.md](attribute-agreement.md)
+(2026-12-25). It supersedes the D8 rls attribute rows here for OPN-019.
+
 ## Candidates and measurement
 
 - `stock-rls` calls the autobrr fork at `v0.8.1` and uses the baseline

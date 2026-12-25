@@ -27,7 +27,30 @@ func main() {
 	provenancePath := flag.String("provenance", "", "explicit provenance file (requires -files)")
 	files := flag.String("files", "", "comma-separated corpus paths (requires -provenance)")
 	details := flag.Bool("details", false, "include per-case findings in private output")
+	agreement := flag.Bool("agreement", false, "report OPN-019 per-axis attribute agreement of stock rls and the runtime parsers")
+	arrExport := flag.String("arr-export", "", "with -agreement, a private export directory holding the pinned sonarr-tv.json and radarr-movie.json")
+	manifest := flag.String("manifest", "../../../scripts/parser-corpora-manifest.json", "with -arr-export, the manifest that pins the export digests")
 	flag.Parse()
+
+	if *agreement {
+		if *provenancePath != "" || *files != "" || *details {
+			log.Fatal("-agreement does not take -provenance, -files or -details")
+		}
+		inputs := syntheticInputs(*directory)
+		if *arrExport != "" {
+			arr, err := arrInputs(*directory, *arrExport, *manifest)
+			if err != nil {
+				log.Fatal(err)
+			}
+			inputs = append(inputs, arr...)
+		}
+		if err := runAgreement(inputs, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	} else if *arrExport != "" {
+		log.Fatal("-arr-export requires -agreement")
+	}
 
 	paths := []string{filepath.Join(*directory, "movie.json"), filepath.Join(*directory, "tv.json")}
 	if *provenancePath == "" && *files == "" {

@@ -1,0 +1,1164 @@
+{
+  "format": "bonnyread-attribute-agreement",
+  "rls": "github.com/autobrr/rls v0.8.1",
+  "provenance_sha256": {
+    "arr-provenance.json": "1eaa3bfae624fff6d7e98f82605b79427deb0b8f0f8ffc454d05a4b337a78e6d",
+    "provenance.json": "96b99370cda3d1783df9623005b43164d7842eb42fb72b2af594164a8b29da2a"
+  },
+  "corpora": [
+    {
+      "id": "synthetic-movie",
+      "kind": "movie",
+      "reference": "bonnyread-synthetic",
+      "sha256": "5f0e6bfdeee6b90681ca2acdf09adc4096282cd4a2df43c6905c5a4e7614340d",
+      "cases": 46,
+      "entries": {
+        "title": 46
+      },
+      "overall": [
+        {
+          "implementation": "stock-rls",
+          "structure": {
+            "matching": 31,
+            "total": 39
+          },
+          "combined": {
+            "matching": 30,
+            "total": 46
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0
+        },
+        {
+          "implementation": "runtime-movie",
+          "structure": {
+            "matching": 39,
+            "total": 39
+          },
+          "combined": {
+            "matching": 46,
+            "total": 46
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0
+        }
+      ],
+      "axes": [
+        {
+          "axis": "source",
+          "required_by": "OPN-019",
+          "assertions": 36,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 34,
+              "mismatching": 2,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 36,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "resolution",
+          "required_by": "OPN-019",
+          "assertions": 34,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 29,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "resolution",
+                  "reason": "no_projectable_observation",
+                  "count": 5
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 34,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "modifier",
+          "required_by": "OPN-019",
+          "assertions": 6,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 6,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 6,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "codec",
+          "required_by": "OPN-019",
+          "assertions": 32,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 32,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 32,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "hdr",
+          "required_by": "OPN-019",
+          "assertions": 4,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 4,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 4,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "language",
+          "required_by": "OPN-019",
+          "assertions": 7,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 7,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 7,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "language_contains",
+          "required_by": "OPN-019",
+          "assertions": 0,
+          "status": "no_reference_assertions",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "group",
+          "required_by": "EVL-016",
+          "assertions": 42,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 38,
+              "mismatching": 4,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 42,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "revision",
+          "required_by": "EVL-016",
+          "assertions": 4,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 4,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 4,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "obfuscated",
+          "assertions": 2,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "obfuscated",
+                  "reason": "axis_not_implemented",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 2,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-tv",
+      "kind": "tv",
+      "reference": "bonnyread-synthetic",
+      "sha256": "31570944b9e7758ccbf68ee3ea23cbbbafe26d5fd31d5a4ee374f5cde86273ab",
+      "cases": 35,
+      "entries": {
+        "title": 35
+      },
+      "overall": [
+        {
+          "implementation": "stock-rls",
+          "structure": {
+            "matching": 21,
+            "total": 35
+          },
+          "combined": {
+            "matching": 21,
+            "total": 35
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0
+        },
+        {
+          "implementation": "runtime-tv",
+          "structure": {
+            "matching": 35,
+            "total": 35
+          },
+          "combined": {
+            "matching": 35,
+            "total": 35
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0
+        }
+      ],
+      "axes": [
+        {
+          "axis": "source",
+          "required_by": "OPN-019",
+          "assertions": 28,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 28,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 28,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "resolution",
+          "required_by": "OPN-019",
+          "assertions": 32,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 32,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 32,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "modifier",
+          "required_by": "OPN-019",
+          "assertions": 2,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 2,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 2,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "codec",
+          "required_by": "OPN-019",
+          "assertions": 30,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 30,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 30,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "hdr",
+          "required_by": "OPN-019",
+          "assertions": 2,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 2,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 2,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "language",
+          "required_by": "OPN-019",
+          "assertions": 3,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 3,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 3,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "language_contains",
+          "required_by": "OPN-019",
+          "assertions": 0,
+          "status": "no_reference_assertions",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "group",
+          "required_by": "EVL-016",
+          "assertions": 34,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 30,
+              "mismatching": 4,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 34,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "revision",
+          "required_by": "EVL-016",
+          "assertions": 5,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 5,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 5,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "hash",
+          "assertions": 1,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 1,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 1,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "obfuscated",
+          "assertions": 1,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "obfuscated",
+                  "reason": "axis_not_implemented",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 1,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "radarr-parsertests",
+      "kind": "movie",
+      "reference": "arr-pinned",
+      "sha256": "ddfe169d099072c8bd12fe54fd4086f44d89c4886e5ec289fdbab9f81fae44b6",
+      "cases": 831,
+      "entries": {
+        "folder": 121,
+        "path": 11,
+        "title": 699
+      },
+      "overall": [
+        {
+          "implementation": "stock-rls",
+          "structure": {
+            "matching": 32,
+            "total": 173
+          },
+          "combined": {
+            "matching": 261,
+            "total": 831
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0
+        },
+        {
+          "implementation": "runtime-movie",
+          "structure": {
+            "matching": 173,
+            "total": 173
+          },
+          "combined": {
+            "matching": 831,
+            "total": 831
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0
+        }
+      ],
+      "axes": [
+        {
+          "axis": "source",
+          "required_by": "OPN-019",
+          "assertions": 312,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 156,
+              "mismatching": 145,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "source",
+                  "reason": "entry_not_title",
+                  "count": 11
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 312,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "resolution",
+          "required_by": "OPN-019",
+          "assertions": 300,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 219,
+              "mismatching": 8,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "resolution",
+                  "reason": "entry_not_title",
+                  "count": 11
+                },
+                {
+                  "axis": "resolution",
+                  "reason": "no_projectable_observation",
+                  "count": 62
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 300,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "modifier",
+          "required_by": "OPN-019",
+          "assertions": 74,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 23,
+              "mismatching": 40,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "modifier",
+                  "reason": "entry_not_title",
+                  "count": 11
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 74,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "codec",
+          "required_by": "OPN-019",
+          "assertions": 0,
+          "status": "no_reference_assertions",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "hdr",
+          "required_by": "OPN-019",
+          "assertions": 0,
+          "status": "no_reference_assertions",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "language",
+          "required_by": "OPN-019",
+          "assertions": 11,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 4,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "language",
+                  "reason": "entry_not_title",
+                  "count": 7
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 11,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "language_contains",
+          "required_by": "OPN-019",
+          "assertions": 139,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 4,
+              "mismatching": 36,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "language_contains",
+                  "reason": "entry_not_title",
+                  "count": 99
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 139,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "group",
+          "required_by": "EVL-016",
+          "assertions": 181,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 77,
+              "mismatching": 93,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "group",
+                  "reason": "entry_not_title",
+                  "count": 11
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 181,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "revision",
+          "required_by": "EVL-016",
+          "assertions": 336,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 325,
+              "mismatching": 11,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 336,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "hardcoded_subs",
+          "assertions": 4,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "hardcoded_subs",
+                  "reason": "axis_not_implemented",
+                  "count": 4
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-movie",
+              "matching": 4,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sonarr-parsertests",
+      "kind": "tv",
+      "reference": "arr-pinned",
+      "sha256": "36e76a9edcb5876655a25ffa1b458ede7ab1ce9c8470a55b61fd4cead8083366",
+      "cases": 1374,
+      "entries": {
+        "path": 51,
+        "title": 1323
+      },
+      "overall": [
+        {
+          "implementation": "stock-rls",
+          "structure": {
+            "matching": 0,
+            "total": 630
+          },
+          "combined": {
+            "matching": 268,
+            "total": 1374
+          },
+          "parse_errors": 0,
+          "invalid_observations": 35
+        },
+        {
+          "implementation": "runtime-tv",
+          "structure": {
+            "matching": 630,
+            "total": 630
+          },
+          "combined": {
+            "matching": 1374,
+            "total": 1374
+          },
+          "parse_errors": 0,
+          "invalid_observations": 0
+        }
+      ],
+      "axes": [
+        {
+          "axis": "source",
+          "required_by": "OPN-019",
+          "assertions": 352,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 160,
+              "mismatching": 172,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "source",
+                  "reason": "entry_not_title",
+                  "count": 20
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 352,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "resolution",
+          "required_by": "OPN-019",
+          "assertions": 352,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 231,
+              "mismatching": 6,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "resolution",
+                  "reason": "entry_not_title",
+                  "count": 20
+                },
+                {
+                  "axis": "resolution",
+                  "reason": "no_projectable_observation",
+                  "count": 95
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 352,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "modifier",
+          "required_by": "OPN-019",
+          "assertions": 348,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 311,
+              "mismatching": 17,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "modifier",
+                  "reason": "entry_not_title",
+                  "count": 20
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 348,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "codec",
+          "required_by": "OPN-019",
+          "assertions": 0,
+          "status": "no_reference_assertions",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "hdr",
+          "required_by": "OPN-019",
+          "assertions": 0,
+          "status": "no_reference_assertions",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 0,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "language",
+          "required_by": "OPN-019",
+          "assertions": 18,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 6,
+              "mismatching": 11,
+              "invalid": 1,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 18,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "language_contains",
+          "required_by": "OPN-019",
+          "assertions": 148,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 38,
+              "mismatching": 76,
+              "invalid": 34,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 148,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "group",
+          "required_by": "EVL-016",
+          "assertions": 224,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 66,
+              "mismatching": 138,
+              "invalid": 0,
+              "unsupported": [
+                {
+                  "axis": "group",
+                  "reason": "entry_not_title",
+                  "count": 20
+                }
+              ]
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 224,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "revision",
+          "required_by": "EVL-016",
+          "assertions": 359,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 348,
+              "mismatching": 11,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 359,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        },
+        {
+          "axis": "hash",
+          "assertions": 36,
+          "status": "measured",
+          "implementations": [
+            {
+              "implementation": "stock-rls",
+              "matching": 35,
+              "mismatching": 1,
+              "invalid": 0,
+              "unsupported": []
+            },
+            {
+              "implementation": "runtime-tv",
+              "matching": 36,
+              "mismatching": 0,
+              "invalid": 0,
+              "unsupported": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
