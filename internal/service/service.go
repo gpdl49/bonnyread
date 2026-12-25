@@ -67,6 +67,11 @@ type Plan struct {
 // Keys the plan sets itself; --env must not override them.
 var managedKeys = []string{"BONNYREAD_DATA_DIR", "BONNYREAD_STATE_DIR", "LOCAL_ENDPOINT", "LOCAL_PAIRING_PRINCIPALS"}
 
+// windowsLocalEndpoint mirrors localpeer.Supported on Windows, which keeps
+// the named-pipe endpoint gated until its transport and client
+// authentication are verified (#117). Set it to true together with that gate.
+var windowsLocalEndpoint = false
+
 var envKey = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 
 // DefaultScope is LaunchAgent on macOS (OPN-023) and a system service elsewhere.
@@ -126,11 +131,16 @@ func NewPlan(p Platform, o Options) (Plan, error) {
 	// skip it until the core supports an endpoint without that group.
 	switch {
 	case p.OS == "windows":
-		env["LOCAL_ENDPOINT"] = `\\.\pipe\bonnyread`
+		if windowsLocalEndpoint {
+			env["LOCAL_ENDPOINT"] = `\\.\pipe\bonnyread`
+		}
 	case scope == ScopeSystem:
 		env["LOCAL_ENDPOINT"] = "default"
 	}
 	if len(o.GrantPairing) > 0 {
+		if p.OS == "windows" && !windowsLocalEndpoint {
+			return Plan{}, errors.New("--grant-pairing is not available on Windows yet: the core keeps the named-pipe endpoint gated until its transport is verified")
+		}
 		if p.OS == "darwin" {
 			return Plan{}, errors.New("--grant-pairing is not supported on macOS; add the user to the bonnyread group instead (DEP-031)")
 		}

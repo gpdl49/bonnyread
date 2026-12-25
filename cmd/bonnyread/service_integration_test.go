@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -24,7 +23,8 @@ import (
 // machine, so it runs only when BONNYREAD_SERVICE_BINARY names a built
 // bonnyread binary: the Service workflow runs it as root on Linux (system
 // unit), as the runner user on macOS (LaunchAgent) and as an administrator on
-// Windows (SCM, NT SERVICE\bonnyread).
+// Windows (SCM, NT SERVICE\bonnyread; the named-pipe endpoint is still gated
+// in the core).
 func TestServiceLifecycle(t *testing.T) {
 	built := os.Getenv("BONNYREAD_SERVICE_BINARY")
 	if built == "" {
@@ -82,10 +82,6 @@ func TestServiceLifecycle(t *testing.T) {
 	case "linux":
 		if invoker := os.Getenv("SUDO_USER"); invoker != "" {
 			args = append(args, "--grant-pairing", invoker)
-		}
-	case "windows":
-		if current, err := user.Current(); err == nil {
-			args = append(args, "--grant-pairing", current.Username)
 		}
 	}
 
