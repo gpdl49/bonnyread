@@ -189,6 +189,18 @@ func (f DownloadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadMutation", m)
 }
 
+// The EditionFunc type is an adapter to allow the use of ordinary
+// function as Edition mutator.
+type EditionFunc func(context.Context, *ent.EditionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EditionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EditionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EditionMutation", m)
+}
+
 // The EgressProxyFunc type is an adapter to allow the use of ordinary
 // function as EgressProxy mutator.
 type EgressProxyFunc func(context.Context, *ent.EgressProxyMutation) (ent.Value, error)
@@ -1003,6 +1015,18 @@ func (f TotpSecretFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TotpSecretMutation", m)
+}
+
+// The TrackFunc type is an adapter to allow the use of ordinary
+// function as Track mutator.
+type TrackFunc func(context.Context, *ent.TrackMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TrackFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TrackMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TrackMutation", m)
 }
 
 // The UnmappedFileFunc type is an adapter to allow the use of ordinary

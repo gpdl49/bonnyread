@@ -20,6 +20,14 @@ const (
 	FieldItemSlotID = "item_slot_id"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// FieldEditionID holds the string denoting the edition_id field in the database.
+	FieldEditionID = "edition_id"
+	// FieldTrackID holds the string denoting the track_id field in the database.
+	FieldTrackID = "track_id"
+	// FieldPart holds the string denoting the part field in the database.
+	FieldPart = "part"
+	// FieldCoverage holds the string denoting the coverage field in the database.
+	FieldCoverage = "coverage"
 	// EdgeFile holds the string denoting the file edge name in mutations.
 	EdgeFile = "file"
 	// EdgeItemSlot holds the string denoting the item_slot edge name in mutations.
@@ -48,6 +56,10 @@ var Columns = []string{
 	FieldFileID,
 	FieldItemSlotID,
 	FieldCreatedAt,
+	FieldEditionID,
+	FieldTrackID,
+	FieldPart,
+	FieldCoverage,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -63,6 +75,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
+	// PartValidator is a validator for the "part" field. It is called by the builders before save.
+	PartValidator func(int) error
 )
 
 // OrderOption defines the ordering options for the CatalogFileLink queries.
@@ -86,6 +100,21 @@ func ByItemSlotID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByEditionID orders the results by the edition_id field.
+func ByEditionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEditionID, opts...).ToFunc()
+}
+
+// ByTrackID orders the results by the track_id field.
+func ByTrackID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTrackID, opts...).ToFunc()
+}
+
+// ByPart orders the results by the part field.
+func ByPart(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPart, opts...).ToFunc()
 }
 
 // ByFileField orders the results by file field.

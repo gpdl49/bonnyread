@@ -21,6 +21,12 @@ func (ItemSlot) Fields() []ent.Field {
 		field.Bool("monitored").Default(false),
 		field.Enum("coverage").Values("none", "partial", "complete").Default("none"),
 		field.Int("version").Positive().Default(1),
+		// The edition or release this slot wants (DOM-048). Columns added to
+		// existing tables carry no foreign key, so the migration stays
+		// expand-only; the writer keeps the reference valid.
+		field.Int64("target_edition_id").Optional().Nillable(),
+		// Stops import from switching target_edition_id.
+		field.Bool("edition_locked").Default(false),
 	)
 }
 

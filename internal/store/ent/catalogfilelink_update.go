@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // CatalogFileLinkUpdate is the builder for updating CatalogFileLink entities.
@@ -24,6 +25,99 @@ type CatalogFileLinkUpdate struct {
 // Where appends a list predicates to the CatalogFileLinkUpdate builder.
 func (_u *CatalogFileLinkUpdate) Where(ps ...predicate.CatalogFileLink) *CatalogFileLinkUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetEditionID sets the "edition_id" field.
+func (_u *CatalogFileLinkUpdate) SetEditionID(v int64) *CatalogFileLinkUpdate {
+	_u.mutation.ResetEditionID()
+	_u.mutation.SetEditionID(v)
+	return _u
+}
+
+// SetNillableEditionID sets the "edition_id" field if the given value is not nil.
+func (_u *CatalogFileLinkUpdate) SetNillableEditionID(v *int64) *CatalogFileLinkUpdate {
+	if v != nil {
+		_u.SetEditionID(*v)
+	}
+	return _u
+}
+
+// AddEditionID adds value to the "edition_id" field.
+func (_u *CatalogFileLinkUpdate) AddEditionID(v int64) *CatalogFileLinkUpdate {
+	_u.mutation.AddEditionID(v)
+	return _u
+}
+
+// ClearEditionID clears the value of the "edition_id" field.
+func (_u *CatalogFileLinkUpdate) ClearEditionID() *CatalogFileLinkUpdate {
+	_u.mutation.ClearEditionID()
+	return _u
+}
+
+// SetTrackID sets the "track_id" field.
+func (_u *CatalogFileLinkUpdate) SetTrackID(v int64) *CatalogFileLinkUpdate {
+	_u.mutation.ResetTrackID()
+	_u.mutation.SetTrackID(v)
+	return _u
+}
+
+// SetNillableTrackID sets the "track_id" field if the given value is not nil.
+func (_u *CatalogFileLinkUpdate) SetNillableTrackID(v *int64) *CatalogFileLinkUpdate {
+	if v != nil {
+		_u.SetTrackID(*v)
+	}
+	return _u
+}
+
+// AddTrackID adds value to the "track_id" field.
+func (_u *CatalogFileLinkUpdate) AddTrackID(v int64) *CatalogFileLinkUpdate {
+	_u.mutation.AddTrackID(v)
+	return _u
+}
+
+// ClearTrackID clears the value of the "track_id" field.
+func (_u *CatalogFileLinkUpdate) ClearTrackID() *CatalogFileLinkUpdate {
+	_u.mutation.ClearTrackID()
+	return _u
+}
+
+// SetPart sets the "part" field.
+func (_u *CatalogFileLinkUpdate) SetPart(v int) *CatalogFileLinkUpdate {
+	_u.mutation.ResetPart()
+	_u.mutation.SetPart(v)
+	return _u
+}
+
+// SetNillablePart sets the "part" field if the given value is not nil.
+func (_u *CatalogFileLinkUpdate) SetNillablePart(v *int) *CatalogFileLinkUpdate {
+	if v != nil {
+		_u.SetPart(*v)
+	}
+	return _u
+}
+
+// AddPart adds value to the "part" field.
+func (_u *CatalogFileLinkUpdate) AddPart(v int) *CatalogFileLinkUpdate {
+	_u.mutation.AddPart(v)
+	return _u
+}
+
+// ClearPart clears the value of the "part" field.
+func (_u *CatalogFileLinkUpdate) ClearPart() *CatalogFileLinkUpdate {
+	_u.mutation.ClearPart()
+	return _u
+}
+
+// SetCoverage sets the "coverage" field.
+func (_u *CatalogFileLinkUpdate) SetCoverage(v *model.LinkCoverage) *CatalogFileLinkUpdate {
+	_u.mutation.SetCoverage(v)
+	return _u
+}
+
+// ClearCoverage clears the value of the "coverage" field.
+func (_u *CatalogFileLinkUpdate) ClearCoverage() *CatalogFileLinkUpdate {
+	_u.mutation.ClearCoverage()
 	return _u
 }
 
@@ -61,6 +155,11 @@ func (_u *CatalogFileLinkUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CatalogFileLinkUpdate) check() error {
+	if v, ok := _u.mutation.Part(); ok {
+		if err := catalogfilelink.PartValidator(v); err != nil {
+			return &ValidationError{Name: "part", err: fmt.Errorf(`ent: validator failed for field "CatalogFileLink.part": %w`, err)}
+		}
+	}
 	if _u.mutation.FileCleared() && len(_u.mutation.FileIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CatalogFileLink.file"`)
 	}
@@ -82,6 +181,39 @@ func (_u *CatalogFileLinkUpdate) sqlSave(ctx context.Context) (_node int, err er
 			}
 		}
 	}
+	if value, ok := _u.mutation.EditionID(); ok {
+		_spec.SetField(catalogfilelink.FieldEditionID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedEditionID(); ok {
+		_spec.AddField(catalogfilelink.FieldEditionID, field.TypeInt64, value)
+	}
+	if _u.mutation.EditionIDCleared() {
+		_spec.ClearField(catalogfilelink.FieldEditionID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.TrackID(); ok {
+		_spec.SetField(catalogfilelink.FieldTrackID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTrackID(); ok {
+		_spec.AddField(catalogfilelink.FieldTrackID, field.TypeInt64, value)
+	}
+	if _u.mutation.TrackIDCleared() {
+		_spec.ClearField(catalogfilelink.FieldTrackID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.Part(); ok {
+		_spec.SetField(catalogfilelink.FieldPart, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPart(); ok {
+		_spec.AddField(catalogfilelink.FieldPart, field.TypeInt, value)
+	}
+	if _u.mutation.PartCleared() {
+		_spec.ClearField(catalogfilelink.FieldPart, field.TypeInt)
+	}
+	if value, ok := _u.mutation.Coverage(); ok {
+		_spec.SetField(catalogfilelink.FieldCoverage, field.TypeJSON, value)
+	}
+	if _u.mutation.CoverageCleared() {
+		_spec.ClearField(catalogfilelink.FieldCoverage, field.TypeJSON)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{catalogfilelink.Label}
@@ -100,6 +232,99 @@ type CatalogFileLinkUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *CatalogFileLinkMutation
+}
+
+// SetEditionID sets the "edition_id" field.
+func (_u *CatalogFileLinkUpdateOne) SetEditionID(v int64) *CatalogFileLinkUpdateOne {
+	_u.mutation.ResetEditionID()
+	_u.mutation.SetEditionID(v)
+	return _u
+}
+
+// SetNillableEditionID sets the "edition_id" field if the given value is not nil.
+func (_u *CatalogFileLinkUpdateOne) SetNillableEditionID(v *int64) *CatalogFileLinkUpdateOne {
+	if v != nil {
+		_u.SetEditionID(*v)
+	}
+	return _u
+}
+
+// AddEditionID adds value to the "edition_id" field.
+func (_u *CatalogFileLinkUpdateOne) AddEditionID(v int64) *CatalogFileLinkUpdateOne {
+	_u.mutation.AddEditionID(v)
+	return _u
+}
+
+// ClearEditionID clears the value of the "edition_id" field.
+func (_u *CatalogFileLinkUpdateOne) ClearEditionID() *CatalogFileLinkUpdateOne {
+	_u.mutation.ClearEditionID()
+	return _u
+}
+
+// SetTrackID sets the "track_id" field.
+func (_u *CatalogFileLinkUpdateOne) SetTrackID(v int64) *CatalogFileLinkUpdateOne {
+	_u.mutation.ResetTrackID()
+	_u.mutation.SetTrackID(v)
+	return _u
+}
+
+// SetNillableTrackID sets the "track_id" field if the given value is not nil.
+func (_u *CatalogFileLinkUpdateOne) SetNillableTrackID(v *int64) *CatalogFileLinkUpdateOne {
+	if v != nil {
+		_u.SetTrackID(*v)
+	}
+	return _u
+}
+
+// AddTrackID adds value to the "track_id" field.
+func (_u *CatalogFileLinkUpdateOne) AddTrackID(v int64) *CatalogFileLinkUpdateOne {
+	_u.mutation.AddTrackID(v)
+	return _u
+}
+
+// ClearTrackID clears the value of the "track_id" field.
+func (_u *CatalogFileLinkUpdateOne) ClearTrackID() *CatalogFileLinkUpdateOne {
+	_u.mutation.ClearTrackID()
+	return _u
+}
+
+// SetPart sets the "part" field.
+func (_u *CatalogFileLinkUpdateOne) SetPart(v int) *CatalogFileLinkUpdateOne {
+	_u.mutation.ResetPart()
+	_u.mutation.SetPart(v)
+	return _u
+}
+
+// SetNillablePart sets the "part" field if the given value is not nil.
+func (_u *CatalogFileLinkUpdateOne) SetNillablePart(v *int) *CatalogFileLinkUpdateOne {
+	if v != nil {
+		_u.SetPart(*v)
+	}
+	return _u
+}
+
+// AddPart adds value to the "part" field.
+func (_u *CatalogFileLinkUpdateOne) AddPart(v int) *CatalogFileLinkUpdateOne {
+	_u.mutation.AddPart(v)
+	return _u
+}
+
+// ClearPart clears the value of the "part" field.
+func (_u *CatalogFileLinkUpdateOne) ClearPart() *CatalogFileLinkUpdateOne {
+	_u.mutation.ClearPart()
+	return _u
+}
+
+// SetCoverage sets the "coverage" field.
+func (_u *CatalogFileLinkUpdateOne) SetCoverage(v *model.LinkCoverage) *CatalogFileLinkUpdateOne {
+	_u.mutation.SetCoverage(v)
+	return _u
+}
+
+// ClearCoverage clears the value of the "coverage" field.
+func (_u *CatalogFileLinkUpdateOne) ClearCoverage() *CatalogFileLinkUpdateOne {
+	_u.mutation.ClearCoverage()
+	return _u
 }
 
 // Mutation returns the CatalogFileLinkMutation object of the builder.
@@ -149,6 +374,11 @@ func (_u *CatalogFileLinkUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CatalogFileLinkUpdateOne) check() error {
+	if v, ok := _u.mutation.Part(); ok {
+		if err := catalogfilelink.PartValidator(v); err != nil {
+			return &ValidationError{Name: "part", err: fmt.Errorf(`ent: validator failed for field "CatalogFileLink.part": %w`, err)}
+		}
+	}
 	if _u.mutation.FileCleared() && len(_u.mutation.FileIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CatalogFileLink.file"`)
 	}
@@ -186,6 +416,39 @@ func (_u *CatalogFileLinkUpdateOne) sqlSave(ctx context.Context) (_node *Catalog
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.EditionID(); ok {
+		_spec.SetField(catalogfilelink.FieldEditionID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedEditionID(); ok {
+		_spec.AddField(catalogfilelink.FieldEditionID, field.TypeInt64, value)
+	}
+	if _u.mutation.EditionIDCleared() {
+		_spec.ClearField(catalogfilelink.FieldEditionID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.TrackID(); ok {
+		_spec.SetField(catalogfilelink.FieldTrackID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTrackID(); ok {
+		_spec.AddField(catalogfilelink.FieldTrackID, field.TypeInt64, value)
+	}
+	if _u.mutation.TrackIDCleared() {
+		_spec.ClearField(catalogfilelink.FieldTrackID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.Part(); ok {
+		_spec.SetField(catalogfilelink.FieldPart, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPart(); ok {
+		_spec.AddField(catalogfilelink.FieldPart, field.TypeInt, value)
+	}
+	if _u.mutation.PartCleared() {
+		_spec.ClearField(catalogfilelink.FieldPart, field.TypeInt)
+	}
+	if value, ok := _u.mutation.Coverage(); ok {
+		_spec.SetField(catalogfilelink.FieldCoverage, field.TypeJSON, value)
+	}
+	if _u.mutation.CoverageCleared() {
+		_spec.ClearField(catalogfilelink.FieldCoverage, field.TypeJSON)
 	}
 	_node = &CatalogFileLink{config: _u.config}
 	_spec.Assign = _node.assignValues

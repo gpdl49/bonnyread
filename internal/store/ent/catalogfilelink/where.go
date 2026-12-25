@@ -70,6 +70,21 @@ func CreatedAt(v time.Time) predicate.CatalogFileLink {
 	return predicate.CatalogFileLink(sql.FieldEQ(FieldCreatedAt, v))
 }
 
+// EditionID applies equality check predicate on the "edition_id" field. It's identical to EditionIDEQ.
+func EditionID(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldEQ(FieldEditionID, v))
+}
+
+// TrackID applies equality check predicate on the "track_id" field. It's identical to TrackIDEQ.
+func TrackID(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldEQ(FieldTrackID, v))
+}
+
+// Part applies equality check predicate on the "part" field. It's identical to PartEQ.
+func Part(v int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldEQ(FieldPart, v))
+}
+
 // FileIDEQ applies the EQ predicate on the "file_id" field.
 func FileIDEQ(v int64) predicate.CatalogFileLink {
 	return predicate.CatalogFileLink(sql.FieldEQ(FieldFileID, v))
@@ -148,6 +163,166 @@ func CreatedAtLT(v time.Time) predicate.CatalogFileLink {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.CatalogFileLink {
 	return predicate.CatalogFileLink(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// EditionIDEQ applies the EQ predicate on the "edition_id" field.
+func EditionIDEQ(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldEQ(FieldEditionID, v))
+}
+
+// EditionIDNEQ applies the NEQ predicate on the "edition_id" field.
+func EditionIDNEQ(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNEQ(FieldEditionID, v))
+}
+
+// EditionIDIn applies the In predicate on the "edition_id" field.
+func EditionIDIn(vs ...int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldIn(FieldEditionID, vs...))
+}
+
+// EditionIDNotIn applies the NotIn predicate on the "edition_id" field.
+func EditionIDNotIn(vs ...int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNotIn(FieldEditionID, vs...))
+}
+
+// EditionIDGT applies the GT predicate on the "edition_id" field.
+func EditionIDGT(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldGT(FieldEditionID, v))
+}
+
+// EditionIDGTE applies the GTE predicate on the "edition_id" field.
+func EditionIDGTE(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldGTE(FieldEditionID, v))
+}
+
+// EditionIDLT applies the LT predicate on the "edition_id" field.
+func EditionIDLT(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldLT(FieldEditionID, v))
+}
+
+// EditionIDLTE applies the LTE predicate on the "edition_id" field.
+func EditionIDLTE(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldLTE(FieldEditionID, v))
+}
+
+// EditionIDIsNil applies the IsNil predicate on the "edition_id" field.
+func EditionIDIsNil() predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldIsNull(FieldEditionID))
+}
+
+// EditionIDNotNil applies the NotNil predicate on the "edition_id" field.
+func EditionIDNotNil() predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNotNull(FieldEditionID))
+}
+
+// TrackIDEQ applies the EQ predicate on the "track_id" field.
+func TrackIDEQ(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldEQ(FieldTrackID, v))
+}
+
+// TrackIDNEQ applies the NEQ predicate on the "track_id" field.
+func TrackIDNEQ(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNEQ(FieldTrackID, v))
+}
+
+// TrackIDIn applies the In predicate on the "track_id" field.
+func TrackIDIn(vs ...int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldIn(FieldTrackID, vs...))
+}
+
+// TrackIDNotIn applies the NotIn predicate on the "track_id" field.
+func TrackIDNotIn(vs ...int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNotIn(FieldTrackID, vs...))
+}
+
+// TrackIDGT applies the GT predicate on the "track_id" field.
+func TrackIDGT(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldGT(FieldTrackID, v))
+}
+
+// TrackIDGTE applies the GTE predicate on the "track_id" field.
+func TrackIDGTE(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldGTE(FieldTrackID, v))
+}
+
+// TrackIDLT applies the LT predicate on the "track_id" field.
+func TrackIDLT(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldLT(FieldTrackID, v))
+}
+
+// TrackIDLTE applies the LTE predicate on the "track_id" field.
+func TrackIDLTE(v int64) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldLTE(FieldTrackID, v))
+}
+
+// TrackIDIsNil applies the IsNil predicate on the "track_id" field.
+func TrackIDIsNil() predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldIsNull(FieldTrackID))
+}
+
+// TrackIDNotNil applies the NotNil predicate on the "track_id" field.
+func TrackIDNotNil() predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNotNull(FieldTrackID))
+}
+
+// PartEQ applies the EQ predicate on the "part" field.
+func PartEQ(v int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldEQ(FieldPart, v))
+}
+
+// PartNEQ applies the NEQ predicate on the "part" field.
+func PartNEQ(v int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNEQ(FieldPart, v))
+}
+
+// PartIn applies the In predicate on the "part" field.
+func PartIn(vs ...int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldIn(FieldPart, vs...))
+}
+
+// PartNotIn applies the NotIn predicate on the "part" field.
+func PartNotIn(vs ...int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNotIn(FieldPart, vs...))
+}
+
+// PartGT applies the GT predicate on the "part" field.
+func PartGT(v int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldGT(FieldPart, v))
+}
+
+// PartGTE applies the GTE predicate on the "part" field.
+func PartGTE(v int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldGTE(FieldPart, v))
+}
+
+// PartLT applies the LT predicate on the "part" field.
+func PartLT(v int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldLT(FieldPart, v))
+}
+
+// PartLTE applies the LTE predicate on the "part" field.
+func PartLTE(v int) predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldLTE(FieldPart, v))
+}
+
+// PartIsNil applies the IsNil predicate on the "part" field.
+func PartIsNil() predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldIsNull(FieldPart))
+}
+
+// PartNotNil applies the NotNil predicate on the "part" field.
+func PartNotNil() predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNotNull(FieldPart))
+}
+
+// CoverageIsNil applies the IsNil predicate on the "coverage" field.
+func CoverageIsNil() predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldIsNull(FieldCoverage))
+}
+
+// CoverageNotNil applies the NotNil predicate on the "coverage" field.
+func CoverageNotNil() predicate.CatalogFileLink {
+	return predicate.CatalogFileLink(sql.FieldNotNull(FieldCoverage))
 }
 
 // HasFile applies the HasEdge predicate on the "file" edge.

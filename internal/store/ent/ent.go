@@ -27,6 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
@@ -90,6 +91,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/track"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
@@ -174,6 +176,7 @@ func checkColumn(t, c string) error {
 			delayslot.Table:                delayslot.ValidColumn,
 			devicecredential.Table:         devicecredential.ValidColumn,
 			download.Table:                 download.ValidColumn,
+			edition.Table:                  edition.ValidColumn,
 			egressproxy.Table:              egressproxy.ValidColumn,
 			entity.Table:                   entity.ValidColumn,
 			episodeinfo.Table:              episodeinfo.ValidColumn,
@@ -242,6 +245,7 @@ func checkColumn(t, c string) error {
 			torrentclient.Table:            torrentclient.ValidColumn,
 			totprecoverycode.Table:         totprecoverycode.ValidColumn,
 			totpsecret.Table:               totpsecret.ValidColumn,
+			track.Table:                    track.ValidColumn,
 			unmappedfile.Table:             unmappedfile.ValidColumn,
 			user.Table:                     user.ValidColumn,
 			userrequest.Table:              userrequest.ValidColumn,

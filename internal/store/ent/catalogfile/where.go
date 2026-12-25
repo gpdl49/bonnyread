@@ -100,6 +100,16 @@ func MissingSince(v time.Time) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldMissingSince, v))
 }
 
+// Part applies equality check predicate on the "part" field. It's identical to PartEQ.
+func Part(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldPart, v))
+}
+
+// PartCount applies equality check predicate on the "part_count" field. It's identical to PartCountEQ.
+func PartCount(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldPartCount, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldCreatedAt, v))
@@ -598,6 +608,136 @@ func MissingSinceIsNil() predicate.CatalogFile {
 // MissingSinceNotNil applies the NotNil predicate on the "missing_since" field.
 func MissingSinceNotNil() predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldNotNull(FieldMissingSince))
+}
+
+// PartEQ applies the EQ predicate on the "part" field.
+func PartEQ(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldPart, v))
+}
+
+// PartNEQ applies the NEQ predicate on the "part" field.
+func PartNEQ(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldPart, v))
+}
+
+// PartIn applies the In predicate on the "part" field.
+func PartIn(vs ...int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldPart, vs...))
+}
+
+// PartNotIn applies the NotIn predicate on the "part" field.
+func PartNotIn(vs ...int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldPart, vs...))
+}
+
+// PartGT applies the GT predicate on the "part" field.
+func PartGT(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldPart, v))
+}
+
+// PartGTE applies the GTE predicate on the "part" field.
+func PartGTE(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldPart, v))
+}
+
+// PartLT applies the LT predicate on the "part" field.
+func PartLT(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldPart, v))
+}
+
+// PartLTE applies the LTE predicate on the "part" field.
+func PartLTE(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldPart, v))
+}
+
+// PartIsNil applies the IsNil predicate on the "part" field.
+func PartIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldPart))
+}
+
+// PartNotNil applies the NotNil predicate on the "part" field.
+func PartNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldPart))
+}
+
+// PartCountEQ applies the EQ predicate on the "part_count" field.
+func PartCountEQ(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldPartCount, v))
+}
+
+// PartCountNEQ applies the NEQ predicate on the "part_count" field.
+func PartCountNEQ(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldPartCount, v))
+}
+
+// PartCountIn applies the In predicate on the "part_count" field.
+func PartCountIn(vs ...int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldPartCount, vs...))
+}
+
+// PartCountNotIn applies the NotIn predicate on the "part_count" field.
+func PartCountNotIn(vs ...int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldPartCount, vs...))
+}
+
+// PartCountGT applies the GT predicate on the "part_count" field.
+func PartCountGT(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldPartCount, v))
+}
+
+// PartCountGTE applies the GTE predicate on the "part_count" field.
+func PartCountGTE(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldPartCount, v))
+}
+
+// PartCountLT applies the LT predicate on the "part_count" field.
+func PartCountLT(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldPartCount, v))
+}
+
+// PartCountLTE applies the LTE predicate on the "part_count" field.
+func PartCountLTE(v int) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldPartCount, v))
+}
+
+// PartCountIsNil applies the IsNil predicate on the "part_count" field.
+func PartCountIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldPartCount))
+}
+
+// PartCountNotNil applies the NotNil predicate on the "part_count" field.
+func PartCountNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldPartCount))
+}
+
+// QualityFamilyEQ applies the EQ predicate on the "quality_family" field.
+func QualityFamilyEQ(v QualityFamily) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldQualityFamily, v))
+}
+
+// QualityFamilyNEQ applies the NEQ predicate on the "quality_family" field.
+func QualityFamilyNEQ(v QualityFamily) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldQualityFamily, v))
+}
+
+// QualityFamilyIn applies the In predicate on the "quality_family" field.
+func QualityFamilyIn(vs ...QualityFamily) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldQualityFamily, vs...))
+}
+
+// QualityFamilyNotIn applies the NotIn predicate on the "quality_family" field.
+func QualityFamilyNotIn(vs ...QualityFamily) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldQualityFamily, vs...))
+}
+
+// QualityFamilyIsNil applies the IsNil predicate on the "quality_family" field.
+func QualityFamilyIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldQualityFamily))
+}
+
+// QualityFamilyNotNil applies the NotNil predicate on the "quality_family" field.
+func QualityFamilyNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldQualityFamily))
 }
 
 // HasRootFolder applies the HasEdge predicate on the "root_folder" edge.

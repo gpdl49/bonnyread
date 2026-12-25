@@ -7,6 +7,8 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // CatalogFile is a library file of any kind, stored by root and root-relative
@@ -32,6 +34,10 @@ func (CatalogFile) Fields() []ent.Field {
 		field.String("subtitle_probe_key").Optional().Nillable(),
 		field.Enum("state").Values("present", "missing").Default("present"),
 		field.Time("missing_since").Optional().Nillable(),
+		// The part of a multi-file audiobook, and the number of parts.
+		field.Int("part").NonNegative().Optional().Nillable(),
+		field.Int("part_count").NonNegative().Optional().Nillable(),
+		field.Enum("quality_family").Values("video", "audio", "text", "archive").Optional().Nillable(),
 	)
 }
 
@@ -74,6 +80,14 @@ func (CatalogFileLink) Fields() []ent.Field {
 		field.Int64("file_id").Immutable(),
 		field.Int64("item_slot_id").Immutable(),
 		field.Time("created_at").Default(domainNow).Immutable(),
+		// What within the item the file holds (DOM-058). Like
+		// ItemSlot.target_edition_id, these carry no foreign key.
+		field.Int64("edition_id").Optional().Nillable(),
+		field.Int64("track_id").Optional().Nillable(),
+		// Audiobook part or music disc.
+		field.Int("part").NonNegative().Optional().Nillable(),
+		// Comic issue range or special version.
+		field.JSON("coverage", &model.LinkCoverage{}).Optional(),
 	}
 }
 

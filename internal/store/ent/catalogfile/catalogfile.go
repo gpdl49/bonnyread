@@ -35,6 +35,12 @@ const (
 	FieldState = "state"
 	// FieldMissingSince holds the string denoting the missing_since field in the database.
 	FieldMissingSince = "missing_since"
+	// FieldPart holds the string denoting the part field in the database.
+	FieldPart = "part"
+	// FieldPartCount holds the string denoting the part_count field in the database.
+	FieldPartCount = "part_count"
+	// FieldQualityFamily holds the string denoting the quality_family field in the database.
+	FieldQualityFamily = "quality_family"
 	// EdgeRootFolder holds the string denoting the root_folder edge name in mutations.
 	EdgeRootFolder = "root_folder"
 	// EdgeTitleSlot holds the string denoting the title_slot edge name in mutations.
@@ -79,6 +85,9 @@ var Columns = []string{
 	FieldSubtitleProbeKey,
 	FieldState,
 	FieldMissingSince,
+	FieldPart,
+	FieldPartCount,
+	FieldQualityFamily,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -106,6 +115,10 @@ var (
 	SizeBytesValidator func(int64) error
 	// Sha256Validator is a validator for the "sha256" field. It is called by the builders before save.
 	Sha256Validator func(string) error
+	// PartValidator is a validator for the "part" field. It is called by the builders before save.
+	PartValidator func(int) error
+	// PartCountValidator is a validator for the "part_count" field. It is called by the builders before save.
+	PartCountValidator func(int) error
 )
 
 // State defines the type for the "state" enum field.
@@ -131,6 +144,31 @@ func StateValidator(s State) error {
 		return nil
 	default:
 		return fmt.Errorf("catalogfile: invalid enum value for state field: %q", s)
+	}
+}
+
+// QualityFamily defines the type for the "quality_family" enum field.
+type QualityFamily string
+
+// QualityFamily values.
+const (
+	QualityFamilyVideo   QualityFamily = "video"
+	QualityFamilyAudio   QualityFamily = "audio"
+	QualityFamilyText    QualityFamily = "text"
+	QualityFamilyArchive QualityFamily = "archive"
+)
+
+func (qf QualityFamily) String() string {
+	return string(qf)
+}
+
+// QualityFamilyValidator is a validator for the "quality_family" field enum values. It is called by the builders before save.
+func QualityFamilyValidator(qf QualityFamily) error {
+	switch qf {
+	case QualityFamilyVideo, QualityFamilyAudio, QualityFamilyText, QualityFamilyArchive:
+		return nil
+	default:
+		return fmt.Errorf("catalogfile: invalid enum value for quality_family field: %q", qf)
 	}
 }
 
@@ -190,6 +228,21 @@ func ByState(opts ...sql.OrderTermOption) OrderOption {
 // ByMissingSince orders the results by the missing_since field.
 func ByMissingSince(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMissingSince, opts...).ToFunc()
+}
+
+// ByPart orders the results by the part field.
+func ByPart(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPart, opts...).ToFunc()
+}
+
+// ByPartCount orders the results by the part_count field.
+func ByPartCount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPartCount, opts...).ToFunc()
+}
+
+// ByQualityFamily orders the results by the quality_family field.
+func ByQualityFamily(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQualityFamily, opts...).ToFunc()
 }
 
 // ByRootFolderField orders the results by root_folder field.

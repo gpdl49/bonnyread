@@ -90,6 +90,16 @@ func Version(v int) predicate.ItemSlot {
 	return predicate.ItemSlot(sql.FieldEQ(FieldVersion, v))
 }
 
+// TargetEditionID applies equality check predicate on the "target_edition_id" field. It's identical to TargetEditionIDEQ.
+func TargetEditionID(v int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldEQ(FieldTargetEditionID, v))
+}
+
+// EditionLocked applies equality check predicate on the "edition_locked" field. It's identical to EditionLockedEQ.
+func EditionLocked(v bool) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldEQ(FieldEditionLocked, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.ItemSlot {
 	return predicate.ItemSlot(sql.FieldEQ(FieldCreatedAt, v))
@@ -343,6 +353,66 @@ func VersionLT(v int) predicate.ItemSlot {
 // VersionLTE applies the LTE predicate on the "version" field.
 func VersionLTE(v int) predicate.ItemSlot {
 	return predicate.ItemSlot(sql.FieldLTE(FieldVersion, v))
+}
+
+// TargetEditionIDEQ applies the EQ predicate on the "target_edition_id" field.
+func TargetEditionIDEQ(v int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldEQ(FieldTargetEditionID, v))
+}
+
+// TargetEditionIDNEQ applies the NEQ predicate on the "target_edition_id" field.
+func TargetEditionIDNEQ(v int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldNEQ(FieldTargetEditionID, v))
+}
+
+// TargetEditionIDIn applies the In predicate on the "target_edition_id" field.
+func TargetEditionIDIn(vs ...int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldIn(FieldTargetEditionID, vs...))
+}
+
+// TargetEditionIDNotIn applies the NotIn predicate on the "target_edition_id" field.
+func TargetEditionIDNotIn(vs ...int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldNotIn(FieldTargetEditionID, vs...))
+}
+
+// TargetEditionIDGT applies the GT predicate on the "target_edition_id" field.
+func TargetEditionIDGT(v int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldGT(FieldTargetEditionID, v))
+}
+
+// TargetEditionIDGTE applies the GTE predicate on the "target_edition_id" field.
+func TargetEditionIDGTE(v int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldGTE(FieldTargetEditionID, v))
+}
+
+// TargetEditionIDLT applies the LT predicate on the "target_edition_id" field.
+func TargetEditionIDLT(v int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldLT(FieldTargetEditionID, v))
+}
+
+// TargetEditionIDLTE applies the LTE predicate on the "target_edition_id" field.
+func TargetEditionIDLTE(v int64) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldLTE(FieldTargetEditionID, v))
+}
+
+// TargetEditionIDIsNil applies the IsNil predicate on the "target_edition_id" field.
+func TargetEditionIDIsNil() predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldIsNull(FieldTargetEditionID))
+}
+
+// TargetEditionIDNotNil applies the NotNil predicate on the "target_edition_id" field.
+func TargetEditionIDNotNil() predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldNotNull(FieldTargetEditionID))
+}
+
+// EditionLockedEQ applies the EQ predicate on the "edition_locked" field.
+func EditionLockedEQ(v bool) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldEQ(FieldEditionLocked, v))
+}
+
+// EditionLockedNEQ applies the NEQ predicate on the "edition_locked" field.
+func EditionLockedNEQ(v bool) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldNEQ(FieldEditionLocked, v))
 }
 
 // HasItem applies the HasEdge predicate on the "item" edge.

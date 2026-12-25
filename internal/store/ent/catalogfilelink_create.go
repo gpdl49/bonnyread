@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // CatalogFileLinkCreate is the builder for creating a CatalogFileLink entity.
@@ -45,6 +46,54 @@ func (_c *CatalogFileLinkCreate) SetNillableCreatedAt(v *time.Time) *CatalogFile
 	if v != nil {
 		_c.SetCreatedAt(*v)
 	}
+	return _c
+}
+
+// SetEditionID sets the "edition_id" field.
+func (_c *CatalogFileLinkCreate) SetEditionID(v int64) *CatalogFileLinkCreate {
+	_c.mutation.SetEditionID(v)
+	return _c
+}
+
+// SetNillableEditionID sets the "edition_id" field if the given value is not nil.
+func (_c *CatalogFileLinkCreate) SetNillableEditionID(v *int64) *CatalogFileLinkCreate {
+	if v != nil {
+		_c.SetEditionID(*v)
+	}
+	return _c
+}
+
+// SetTrackID sets the "track_id" field.
+func (_c *CatalogFileLinkCreate) SetTrackID(v int64) *CatalogFileLinkCreate {
+	_c.mutation.SetTrackID(v)
+	return _c
+}
+
+// SetNillableTrackID sets the "track_id" field if the given value is not nil.
+func (_c *CatalogFileLinkCreate) SetNillableTrackID(v *int64) *CatalogFileLinkCreate {
+	if v != nil {
+		_c.SetTrackID(*v)
+	}
+	return _c
+}
+
+// SetPart sets the "part" field.
+func (_c *CatalogFileLinkCreate) SetPart(v int) *CatalogFileLinkCreate {
+	_c.mutation.SetPart(v)
+	return _c
+}
+
+// SetNillablePart sets the "part" field if the given value is not nil.
+func (_c *CatalogFileLinkCreate) SetNillablePart(v *int) *CatalogFileLinkCreate {
+	if v != nil {
+		_c.SetPart(*v)
+	}
+	return _c
+}
+
+// SetCoverage sets the "coverage" field.
+func (_c *CatalogFileLinkCreate) SetCoverage(v *model.LinkCoverage) *CatalogFileLinkCreate {
+	_c.mutation.SetCoverage(v)
 	return _c
 }
 
@@ -116,6 +165,11 @@ func (_c *CatalogFileLinkCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "CatalogFileLink.created_at"`)}
 	}
+	if v, ok := _c.mutation.Part(); ok {
+		if err := catalogfilelink.PartValidator(v); err != nil {
+			return &ValidationError{Name: "part", err: fmt.Errorf(`ent: validator failed for field "CatalogFileLink.part": %w`, err)}
+		}
+	}
 	if len(_c.mutation.FileIDs()) == 0 {
 		return &ValidationError{Name: "file", err: errors.New(`ent: missing required edge "CatalogFileLink.file"`)}
 	}
@@ -157,6 +211,22 @@ func (_c *CatalogFileLinkCreate) createSpec() (*CatalogFileLink, *sqlgraph.Creat
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(catalogfilelink.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.EditionID(); ok {
+		_spec.SetField(catalogfilelink.FieldEditionID, field.TypeInt64, value)
+		_node.EditionID = &value
+	}
+	if value, ok := _c.mutation.TrackID(); ok {
+		_spec.SetField(catalogfilelink.FieldTrackID, field.TypeInt64, value)
+		_node.TrackID = &value
+	}
+	if value, ok := _c.mutation.Part(); ok {
+		_spec.SetField(catalogfilelink.FieldPart, field.TypeInt, value)
+		_node.Part = &value
+	}
+	if value, ok := _c.mutation.Coverage(); ok {
+		_spec.SetField(catalogfilelink.FieldCoverage, field.TypeJSON, value)
+		_node.Coverage = value
 	}
 	if nodes := _c.mutation.FileIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

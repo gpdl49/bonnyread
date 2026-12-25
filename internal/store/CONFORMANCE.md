@@ -100,3 +100,20 @@ and `catalog_file_links` in stacked, expand/contract steps (ARC-049, E1.5).
 | Repoint reads | Partial | Movie evaluation (search, RSS, autograb, grab, workflow) reads its quality profile from the TitleSlot and its monitored flag from the ItemSlot, falling back to the legacy slot link only for a movie that is not projected yet. A slot profile change re-projects the slot's movies, and deleting a fallback profile re-projects its users (`TestMovieEvaluationReadsTheTitleSlot`). Incumbent files, scan, adoption, naming, metadata and the read-only check still read the legacy rows: `catalog_files` has no quality, mtime, file key or source yet. |
 | Repoint writes | Open | Writes still go to the legacy rows first. |
 | Remove legacy | Open | `movies`, `media_files`, `extra_files` and `movie_id` columns stay until no N-1 binary reads them. |
+
+## Edition and Track schema (DOM-107)
+
+Schema only; no code writes or reads these yet. The `edition_track` migration
+adds the `editions` and `tracks` tables on both engines without a D25 exception
+(`TestEditionTrackMigrationIsExpandOnly`, `TestEditionAndTrackSchema`), plus
+`item_slots.target_edition_id` and `edition_locked`,
+`catalog_file_links.edition_id`, `track_id`, `part` and `coverage`, and
+`catalog_files.part`, `part_count` and `quality_family`. Columns added to
+existing tables have no foreign keys, so a future writer must keep the edition
+and track references valid and clear them on delete.
+
+Still open for DOM-107: `ItemLink`, `EntityLink` and `ItemRelation`. Follow-ups:
+`ExternalID` cannot own an edition or track yet (DOM-027), because widening its
+exactly-one-owner check is a constraint change; and the unique
+`(file_id, item_slot_id)` index on `catalog_file_links` allows only one track of
+an album per file.

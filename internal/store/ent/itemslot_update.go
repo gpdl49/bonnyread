@@ -83,6 +83,47 @@ func (_u *ItemSlotUpdate) AddVersion(v int) *ItemSlotUpdate {
 	return _u
 }
 
+// SetTargetEditionID sets the "target_edition_id" field.
+func (_u *ItemSlotUpdate) SetTargetEditionID(v int64) *ItemSlotUpdate {
+	_u.mutation.ResetTargetEditionID()
+	_u.mutation.SetTargetEditionID(v)
+	return _u
+}
+
+// SetNillableTargetEditionID sets the "target_edition_id" field if the given value is not nil.
+func (_u *ItemSlotUpdate) SetNillableTargetEditionID(v *int64) *ItemSlotUpdate {
+	if v != nil {
+		_u.SetTargetEditionID(*v)
+	}
+	return _u
+}
+
+// AddTargetEditionID adds value to the "target_edition_id" field.
+func (_u *ItemSlotUpdate) AddTargetEditionID(v int64) *ItemSlotUpdate {
+	_u.mutation.AddTargetEditionID(v)
+	return _u
+}
+
+// ClearTargetEditionID clears the value of the "target_edition_id" field.
+func (_u *ItemSlotUpdate) ClearTargetEditionID() *ItemSlotUpdate {
+	_u.mutation.ClearTargetEditionID()
+	return _u
+}
+
+// SetEditionLocked sets the "edition_locked" field.
+func (_u *ItemSlotUpdate) SetEditionLocked(v bool) *ItemSlotUpdate {
+	_u.mutation.SetEditionLocked(v)
+	return _u
+}
+
+// SetNillableEditionLocked sets the "edition_locked" field if the given value is not nil.
+func (_u *ItemSlotUpdate) SetNillableEditionLocked(v *bool) *ItemSlotUpdate {
+	if v != nil {
+		_u.SetEditionLocked(*v)
+	}
+	return _u
+}
+
 // Mutation returns the ItemSlotMutation object of the builder.
 func (_u *ItemSlotUpdate) Mutation() *ItemSlotMutation {
 	return _u.mutation
@@ -175,6 +216,18 @@ func (_u *ItemSlotUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(itemslot.FieldVersion, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.TargetEditionID(); ok {
+		_spec.SetField(itemslot.FieldTargetEditionID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTargetEditionID(); ok {
+		_spec.AddField(itemslot.FieldTargetEditionID, field.TypeInt64, value)
+	}
+	if _u.mutation.TargetEditionIDCleared() {
+		_spec.ClearField(itemslot.FieldTargetEditionID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.EditionLocked(); ok {
+		_spec.SetField(itemslot.FieldEditionLocked, field.TypeBool, value)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{itemslot.Label}
@@ -247,6 +300,47 @@ func (_u *ItemSlotUpdateOne) SetNillableVersion(v *int) *ItemSlotUpdateOne {
 // AddVersion adds value to the "version" field.
 func (_u *ItemSlotUpdateOne) AddVersion(v int) *ItemSlotUpdateOne {
 	_u.mutation.AddVersion(v)
+	return _u
+}
+
+// SetTargetEditionID sets the "target_edition_id" field.
+func (_u *ItemSlotUpdateOne) SetTargetEditionID(v int64) *ItemSlotUpdateOne {
+	_u.mutation.ResetTargetEditionID()
+	_u.mutation.SetTargetEditionID(v)
+	return _u
+}
+
+// SetNillableTargetEditionID sets the "target_edition_id" field if the given value is not nil.
+func (_u *ItemSlotUpdateOne) SetNillableTargetEditionID(v *int64) *ItemSlotUpdateOne {
+	if v != nil {
+		_u.SetTargetEditionID(*v)
+	}
+	return _u
+}
+
+// AddTargetEditionID adds value to the "target_edition_id" field.
+func (_u *ItemSlotUpdateOne) AddTargetEditionID(v int64) *ItemSlotUpdateOne {
+	_u.mutation.AddTargetEditionID(v)
+	return _u
+}
+
+// ClearTargetEditionID clears the value of the "target_edition_id" field.
+func (_u *ItemSlotUpdateOne) ClearTargetEditionID() *ItemSlotUpdateOne {
+	_u.mutation.ClearTargetEditionID()
+	return _u
+}
+
+// SetEditionLocked sets the "edition_locked" field.
+func (_u *ItemSlotUpdateOne) SetEditionLocked(v bool) *ItemSlotUpdateOne {
+	_u.mutation.SetEditionLocked(v)
+	return _u
+}
+
+// SetNillableEditionLocked sets the "edition_locked" field if the given value is not nil.
+func (_u *ItemSlotUpdateOne) SetNillableEditionLocked(v *bool) *ItemSlotUpdateOne {
+	if v != nil {
+		_u.SetEditionLocked(*v)
+	}
 	return _u
 }
 
@@ -371,6 +465,18 @@ func (_u *ItemSlotUpdateOne) sqlSave(ctx context.Context) (_node *ItemSlot, err 
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(itemslot.FieldVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TargetEditionID(); ok {
+		_spec.SetField(itemslot.FieldTargetEditionID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTargetEditionID(); ok {
+		_spec.AddField(itemslot.FieldTargetEditionID, field.TypeInt64, value)
+	}
+	if _u.mutation.TargetEditionIDCleared() {
+		_spec.ClearField(itemslot.FieldTargetEditionID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.EditionLocked(); ok {
+		_spec.SetField(itemslot.FieldEditionLocked, field.TypeBool, value)
 	}
 	_node = &ItemSlot{config: _u.config}
 	_spec.Assign = _node.assignValues

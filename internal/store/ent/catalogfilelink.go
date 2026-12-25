@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // CatalogFileLink is the model entity for the CatalogFileLink schema.
@@ -25,6 +27,14 @@ type CatalogFileLink struct {
 	ItemSlotID int64 `json:"item_slot_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
+	// EditionID holds the value of the "edition_id" field.
+	EditionID *int64 `json:"edition_id,omitempty"`
+	// TrackID holds the value of the "track_id" field.
+	TrackID *int64 `json:"track_id,omitempty"`
+	// Part holds the value of the "part" field.
+	Part *int `json:"part,omitempty"`
+	// Coverage holds the value of the "coverage" field.
+	Coverage *model.LinkCoverage `json:"coverage,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the CatalogFileLinkQuery when eager-loading is set.
 	Edges        CatalogFileLinkEdges `json:"edges"`
@@ -69,7 +79,9 @@ func (*CatalogFileLink) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case catalogfilelink.FieldID, catalogfilelink.FieldFileID, catalogfilelink.FieldItemSlotID:
+		case catalogfilelink.FieldCoverage:
+			values[i] = new([]byte)
+		case catalogfilelink.FieldID, catalogfilelink.FieldFileID, catalogfilelink.FieldItemSlotID, catalogfilelink.FieldEditionID, catalogfilelink.FieldTrackID, catalogfilelink.FieldPart:
 			values[i] = new(sql.NullInt64)
 		case catalogfilelink.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -111,6 +123,35 @@ func (_m *CatalogFileLink) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
 			} else if value.Valid {
 				_m.CreatedAt = value.Time
+			}
+		case catalogfilelink.FieldEditionID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field edition_id", values[i])
+			} else if value.Valid {
+				_m.EditionID = new(int64)
+				*_m.EditionID = value.Int64
+			}
+		case catalogfilelink.FieldTrackID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field track_id", values[i])
+			} else if value.Valid {
+				_m.TrackID = new(int64)
+				*_m.TrackID = value.Int64
+			}
+		case catalogfilelink.FieldPart:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field part", values[i])
+			} else if value.Valid {
+				_m.Part = new(int)
+				*_m.Part = int(value.Int64)
+			}
+		case catalogfilelink.FieldCoverage:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field coverage", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Coverage); err != nil {
+					return fmt.Errorf("unmarshal field coverage: %w", err)
+				}
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -166,6 +207,24 @@ func (_m *CatalogFileLink) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.EditionID; v != nil {
+		builder.WriteString("edition_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.TrackID; v != nil {
+		builder.WriteString("track_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.Part; v != nil {
+		builder.WriteString("part=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("coverage=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Coverage))
 	builder.WriteByte(')')
 	return builder.String()
 }

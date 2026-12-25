@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
@@ -94,6 +95,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/track"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
@@ -130,6 +132,7 @@ const (
 	TypeDelaySlot                = "DelaySlot"
 	TypeDeviceCredential         = "DeviceCredential"
 	TypeDownload                 = "Download"
+	TypeEdition                  = "Edition"
 	TypeEgressProxy              = "EgressProxy"
 	TypeEntity                   = "Entity"
 	TypeEpisodeInfo              = "EpisodeInfo"
@@ -198,6 +201,7 @@ const (
 	TypeTorrentClient            = "TorrentClient"
 	TypeTotpRecoveryCode         = "TotpRecoveryCode"
 	TypeTotpSecret               = "TotpSecret"
+	TypeTrack                    = "Track"
 	TypeUnmappedFile             = "UnmappedFile"
 	TypeUser                     = "User"
 	TypeUserRequest              = "UserRequest"
@@ -5921,6 +5925,11 @@ type CatalogFileMutation struct {
 	subtitle_probe_key *string
 	state              *catalogfile.State
 	missing_since      *time.Time
+	part               *int
+	addpart            *int
+	part_count         *int
+	addpart_count      *int
+	quality_family     *catalogfile.QualityFamily
 	clearedFields      map[string]struct{}
 	root_folder        *string
 	clearedroot_folder bool
@@ -6470,6 +6479,195 @@ func (m *CatalogFileMutation) ResetMissingSince() {
 	delete(m.clearedFields, catalogfile.FieldMissingSince)
 }
 
+// SetPart sets the "part" field.
+func (m *CatalogFileMutation) SetPart(i int) {
+	m.part = &i
+	m.addpart = nil
+}
+
+// Part returns the value of the "part" field in the mutation.
+func (m *CatalogFileMutation) Part() (r int, exists bool) {
+	v := m.part
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPart returns the old "part" field's value of the CatalogFile entity.
+// If the CatalogFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileMutation) OldPart(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPart is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPart requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPart: %w", err)
+	}
+	return oldValue.Part, nil
+}
+
+// AddPart adds i to the "part" field.
+func (m *CatalogFileMutation) AddPart(i int) {
+	if m.addpart != nil {
+		*m.addpart += i
+	} else {
+		m.addpart = &i
+	}
+}
+
+// AddedPart returns the value that was added to the "part" field in this mutation.
+func (m *CatalogFileMutation) AddedPart() (r int, exists bool) {
+	v := m.addpart
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPart clears the value of the "part" field.
+func (m *CatalogFileMutation) ClearPart() {
+	m.part = nil
+	m.addpart = nil
+	m.clearedFields[catalogfile.FieldPart] = struct{}{}
+}
+
+// PartCleared returns if the "part" field was cleared in this mutation.
+func (m *CatalogFileMutation) PartCleared() bool {
+	_, ok := m.clearedFields[catalogfile.FieldPart]
+	return ok
+}
+
+// ResetPart resets all changes to the "part" field.
+func (m *CatalogFileMutation) ResetPart() {
+	m.part = nil
+	m.addpart = nil
+	delete(m.clearedFields, catalogfile.FieldPart)
+}
+
+// SetPartCount sets the "part_count" field.
+func (m *CatalogFileMutation) SetPartCount(i int) {
+	m.part_count = &i
+	m.addpart_count = nil
+}
+
+// PartCount returns the value of the "part_count" field in the mutation.
+func (m *CatalogFileMutation) PartCount() (r int, exists bool) {
+	v := m.part_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPartCount returns the old "part_count" field's value of the CatalogFile entity.
+// If the CatalogFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileMutation) OldPartCount(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPartCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPartCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPartCount: %w", err)
+	}
+	return oldValue.PartCount, nil
+}
+
+// AddPartCount adds i to the "part_count" field.
+func (m *CatalogFileMutation) AddPartCount(i int) {
+	if m.addpart_count != nil {
+		*m.addpart_count += i
+	} else {
+		m.addpart_count = &i
+	}
+}
+
+// AddedPartCount returns the value that was added to the "part_count" field in this mutation.
+func (m *CatalogFileMutation) AddedPartCount() (r int, exists bool) {
+	v := m.addpart_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPartCount clears the value of the "part_count" field.
+func (m *CatalogFileMutation) ClearPartCount() {
+	m.part_count = nil
+	m.addpart_count = nil
+	m.clearedFields[catalogfile.FieldPartCount] = struct{}{}
+}
+
+// PartCountCleared returns if the "part_count" field was cleared in this mutation.
+func (m *CatalogFileMutation) PartCountCleared() bool {
+	_, ok := m.clearedFields[catalogfile.FieldPartCount]
+	return ok
+}
+
+// ResetPartCount resets all changes to the "part_count" field.
+func (m *CatalogFileMutation) ResetPartCount() {
+	m.part_count = nil
+	m.addpart_count = nil
+	delete(m.clearedFields, catalogfile.FieldPartCount)
+}
+
+// SetQualityFamily sets the "quality_family" field.
+func (m *CatalogFileMutation) SetQualityFamily(cf catalogfile.QualityFamily) {
+	m.quality_family = &cf
+}
+
+// QualityFamily returns the value of the "quality_family" field in the mutation.
+func (m *CatalogFileMutation) QualityFamily() (r catalogfile.QualityFamily, exists bool) {
+	v := m.quality_family
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQualityFamily returns the old "quality_family" field's value of the CatalogFile entity.
+// If the CatalogFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileMutation) OldQualityFamily(ctx context.Context) (v *catalogfile.QualityFamily, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQualityFamily is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQualityFamily requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQualityFamily: %w", err)
+	}
+	return oldValue.QualityFamily, nil
+}
+
+// ClearQualityFamily clears the value of the "quality_family" field.
+func (m *CatalogFileMutation) ClearQualityFamily() {
+	m.quality_family = nil
+	m.clearedFields[catalogfile.FieldQualityFamily] = struct{}{}
+}
+
+// QualityFamilyCleared returns if the "quality_family" field was cleared in this mutation.
+func (m *CatalogFileMutation) QualityFamilyCleared() bool {
+	_, ok := m.clearedFields[catalogfile.FieldQualityFamily]
+	return ok
+}
+
+// ResetQualityFamily resets all changes to the "quality_family" field.
+func (m *CatalogFileMutation) ResetQualityFamily() {
+	m.quality_family = nil
+	delete(m.clearedFields, catalogfile.FieldQualityFamily)
+}
+
 // ClearRootFolder clears the "root_folder" edge to the RootFolder entity.
 func (m *CatalogFileMutation) ClearRootFolder() {
 	m.clearedroot_folder = true
@@ -6612,7 +6810,7 @@ func (m *CatalogFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CatalogFileMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 13)
 	if m.created_at != nil {
 		fields = append(fields, catalogfile.FieldCreatedAt)
 	}
@@ -6643,6 +6841,15 @@ func (m *CatalogFileMutation) Fields() []string {
 	if m.missing_since != nil {
 		fields = append(fields, catalogfile.FieldMissingSince)
 	}
+	if m.part != nil {
+		fields = append(fields, catalogfile.FieldPart)
+	}
+	if m.part_count != nil {
+		fields = append(fields, catalogfile.FieldPartCount)
+	}
+	if m.quality_family != nil {
+		fields = append(fields, catalogfile.FieldQualityFamily)
+	}
 	return fields
 }
 
@@ -6671,6 +6878,12 @@ func (m *CatalogFileMutation) Field(name string) (ent.Value, bool) {
 		return m.State()
 	case catalogfile.FieldMissingSince:
 		return m.MissingSince()
+	case catalogfile.FieldPart:
+		return m.Part()
+	case catalogfile.FieldPartCount:
+		return m.PartCount()
+	case catalogfile.FieldQualityFamily:
+		return m.QualityFamily()
 	}
 	return nil, false
 }
@@ -6700,6 +6913,12 @@ func (m *CatalogFileMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldState(ctx)
 	case catalogfile.FieldMissingSince:
 		return m.OldMissingSince(ctx)
+	case catalogfile.FieldPart:
+		return m.OldPart(ctx)
+	case catalogfile.FieldPartCount:
+		return m.OldPartCount(ctx)
+	case catalogfile.FieldQualityFamily:
+		return m.OldQualityFamily(ctx)
 	}
 	return nil, fmt.Errorf("unknown CatalogFile field %s", name)
 }
@@ -6779,6 +6998,27 @@ func (m *CatalogFileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetMissingSince(v)
 		return nil
+	case catalogfile.FieldPart:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPart(v)
+		return nil
+	case catalogfile.FieldPartCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPartCount(v)
+		return nil
+	case catalogfile.FieldQualityFamily:
+		v, ok := value.(catalogfile.QualityFamily)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQualityFamily(v)
+		return nil
 	}
 	return fmt.Errorf("unknown CatalogFile field %s", name)
 }
@@ -6790,6 +7030,12 @@ func (m *CatalogFileMutation) AddedFields() []string {
 	if m.addsize_bytes != nil {
 		fields = append(fields, catalogfile.FieldSizeBytes)
 	}
+	if m.addpart != nil {
+		fields = append(fields, catalogfile.FieldPart)
+	}
+	if m.addpart_count != nil {
+		fields = append(fields, catalogfile.FieldPartCount)
+	}
 	return fields
 }
 
@@ -6800,6 +7046,10 @@ func (m *CatalogFileMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case catalogfile.FieldSizeBytes:
 		return m.AddedSizeBytes()
+	case catalogfile.FieldPart:
+		return m.AddedPart()
+	case catalogfile.FieldPartCount:
+		return m.AddedPartCount()
 	}
 	return nil, false
 }
@@ -6815,6 +7065,20 @@ func (m *CatalogFileMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddSizeBytes(v)
+		return nil
+	case catalogfile.FieldPart:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPart(v)
+		return nil
+	case catalogfile.FieldPartCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPartCount(v)
 		return nil
 	}
 	return fmt.Errorf("unknown CatalogFile numeric field %s", name)
@@ -6835,6 +7099,15 @@ func (m *CatalogFileMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(catalogfile.FieldMissingSince) {
 		fields = append(fields, catalogfile.FieldMissingSince)
+	}
+	if m.FieldCleared(catalogfile.FieldPart) {
+		fields = append(fields, catalogfile.FieldPart)
+	}
+	if m.FieldCleared(catalogfile.FieldPartCount) {
+		fields = append(fields, catalogfile.FieldPartCount)
+	}
+	if m.FieldCleared(catalogfile.FieldQualityFamily) {
+		fields = append(fields, catalogfile.FieldQualityFamily)
 	}
 	return fields
 }
@@ -6861,6 +7134,15 @@ func (m *CatalogFileMutation) ClearField(name string) error {
 		return nil
 	case catalogfile.FieldMissingSince:
 		m.ClearMissingSince()
+		return nil
+	case catalogfile.FieldPart:
+		m.ClearPart()
+		return nil
+	case catalogfile.FieldPartCount:
+		m.ClearPartCount()
+		return nil
+	case catalogfile.FieldQualityFamily:
+		m.ClearQualityFamily()
 		return nil
 	}
 	return fmt.Errorf("unknown CatalogFile nullable field %s", name)
@@ -6899,6 +7181,15 @@ func (m *CatalogFileMutation) ResetField(name string) error {
 		return nil
 	case catalogfile.FieldMissingSince:
 		m.ResetMissingSince()
+		return nil
+	case catalogfile.FieldPart:
+		m.ResetPart()
+		return nil
+	case catalogfile.FieldPartCount:
+		m.ResetPartCount()
+		return nil
+	case catalogfile.FieldQualityFamily:
+		m.ResetQualityFamily()
 		return nil
 	}
 	return fmt.Errorf("unknown CatalogFile field %s", name)
@@ -7031,6 +7322,13 @@ type CatalogFileLinkMutation struct {
 	typ              string
 	id               *int64
 	created_at       *time.Time
+	edition_id       *int64
+	addedition_id    *int64
+	track_id         *int64
+	addtrack_id      *int64
+	part             *int
+	addpart          *int
+	coverage         **model.LinkCoverage
 	clearedFields    map[string]struct{}
 	file             *int64
 	clearedfile      bool
@@ -7253,6 +7551,265 @@ func (m *CatalogFileLinkMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// SetEditionID sets the "edition_id" field.
+func (m *CatalogFileLinkMutation) SetEditionID(i int64) {
+	m.edition_id = &i
+	m.addedition_id = nil
+}
+
+// EditionID returns the value of the "edition_id" field in the mutation.
+func (m *CatalogFileLinkMutation) EditionID() (r int64, exists bool) {
+	v := m.edition_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEditionID returns the old "edition_id" field's value of the CatalogFileLink entity.
+// If the CatalogFileLink object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileLinkMutation) OldEditionID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEditionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEditionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEditionID: %w", err)
+	}
+	return oldValue.EditionID, nil
+}
+
+// AddEditionID adds i to the "edition_id" field.
+func (m *CatalogFileLinkMutation) AddEditionID(i int64) {
+	if m.addedition_id != nil {
+		*m.addedition_id += i
+	} else {
+		m.addedition_id = &i
+	}
+}
+
+// AddedEditionID returns the value that was added to the "edition_id" field in this mutation.
+func (m *CatalogFileLinkMutation) AddedEditionID() (r int64, exists bool) {
+	v := m.addedition_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearEditionID clears the value of the "edition_id" field.
+func (m *CatalogFileLinkMutation) ClearEditionID() {
+	m.edition_id = nil
+	m.addedition_id = nil
+	m.clearedFields[catalogfilelink.FieldEditionID] = struct{}{}
+}
+
+// EditionIDCleared returns if the "edition_id" field was cleared in this mutation.
+func (m *CatalogFileLinkMutation) EditionIDCleared() bool {
+	_, ok := m.clearedFields[catalogfilelink.FieldEditionID]
+	return ok
+}
+
+// ResetEditionID resets all changes to the "edition_id" field.
+func (m *CatalogFileLinkMutation) ResetEditionID() {
+	m.edition_id = nil
+	m.addedition_id = nil
+	delete(m.clearedFields, catalogfilelink.FieldEditionID)
+}
+
+// SetTrackID sets the "track_id" field.
+func (m *CatalogFileLinkMutation) SetTrackID(i int64) {
+	m.track_id = &i
+	m.addtrack_id = nil
+}
+
+// TrackID returns the value of the "track_id" field in the mutation.
+func (m *CatalogFileLinkMutation) TrackID() (r int64, exists bool) {
+	v := m.track_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTrackID returns the old "track_id" field's value of the CatalogFileLink entity.
+// If the CatalogFileLink object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileLinkMutation) OldTrackID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTrackID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTrackID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTrackID: %w", err)
+	}
+	return oldValue.TrackID, nil
+}
+
+// AddTrackID adds i to the "track_id" field.
+func (m *CatalogFileLinkMutation) AddTrackID(i int64) {
+	if m.addtrack_id != nil {
+		*m.addtrack_id += i
+	} else {
+		m.addtrack_id = &i
+	}
+}
+
+// AddedTrackID returns the value that was added to the "track_id" field in this mutation.
+func (m *CatalogFileLinkMutation) AddedTrackID() (r int64, exists bool) {
+	v := m.addtrack_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTrackID clears the value of the "track_id" field.
+func (m *CatalogFileLinkMutation) ClearTrackID() {
+	m.track_id = nil
+	m.addtrack_id = nil
+	m.clearedFields[catalogfilelink.FieldTrackID] = struct{}{}
+}
+
+// TrackIDCleared returns if the "track_id" field was cleared in this mutation.
+func (m *CatalogFileLinkMutation) TrackIDCleared() bool {
+	_, ok := m.clearedFields[catalogfilelink.FieldTrackID]
+	return ok
+}
+
+// ResetTrackID resets all changes to the "track_id" field.
+func (m *CatalogFileLinkMutation) ResetTrackID() {
+	m.track_id = nil
+	m.addtrack_id = nil
+	delete(m.clearedFields, catalogfilelink.FieldTrackID)
+}
+
+// SetPart sets the "part" field.
+func (m *CatalogFileLinkMutation) SetPart(i int) {
+	m.part = &i
+	m.addpart = nil
+}
+
+// Part returns the value of the "part" field in the mutation.
+func (m *CatalogFileLinkMutation) Part() (r int, exists bool) {
+	v := m.part
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPart returns the old "part" field's value of the CatalogFileLink entity.
+// If the CatalogFileLink object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileLinkMutation) OldPart(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPart is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPart requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPart: %w", err)
+	}
+	return oldValue.Part, nil
+}
+
+// AddPart adds i to the "part" field.
+func (m *CatalogFileLinkMutation) AddPart(i int) {
+	if m.addpart != nil {
+		*m.addpart += i
+	} else {
+		m.addpart = &i
+	}
+}
+
+// AddedPart returns the value that was added to the "part" field in this mutation.
+func (m *CatalogFileLinkMutation) AddedPart() (r int, exists bool) {
+	v := m.addpart
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPart clears the value of the "part" field.
+func (m *CatalogFileLinkMutation) ClearPart() {
+	m.part = nil
+	m.addpart = nil
+	m.clearedFields[catalogfilelink.FieldPart] = struct{}{}
+}
+
+// PartCleared returns if the "part" field was cleared in this mutation.
+func (m *CatalogFileLinkMutation) PartCleared() bool {
+	_, ok := m.clearedFields[catalogfilelink.FieldPart]
+	return ok
+}
+
+// ResetPart resets all changes to the "part" field.
+func (m *CatalogFileLinkMutation) ResetPart() {
+	m.part = nil
+	m.addpart = nil
+	delete(m.clearedFields, catalogfilelink.FieldPart)
+}
+
+// SetCoverage sets the "coverage" field.
+func (m *CatalogFileLinkMutation) SetCoverage(mc *model.LinkCoverage) {
+	m.coverage = &mc
+}
+
+// Coverage returns the value of the "coverage" field in the mutation.
+func (m *CatalogFileLinkMutation) Coverage() (r *model.LinkCoverage, exists bool) {
+	v := m.coverage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCoverage returns the old "coverage" field's value of the CatalogFileLink entity.
+// If the CatalogFileLink object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileLinkMutation) OldCoverage(ctx context.Context) (v *model.LinkCoverage, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCoverage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCoverage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCoverage: %w", err)
+	}
+	return oldValue.Coverage, nil
+}
+
+// ClearCoverage clears the value of the "coverage" field.
+func (m *CatalogFileLinkMutation) ClearCoverage() {
+	m.coverage = nil
+	m.clearedFields[catalogfilelink.FieldCoverage] = struct{}{}
+}
+
+// CoverageCleared returns if the "coverage" field was cleared in this mutation.
+func (m *CatalogFileLinkMutation) CoverageCleared() bool {
+	_, ok := m.clearedFields[catalogfilelink.FieldCoverage]
+	return ok
+}
+
+// ResetCoverage resets all changes to the "coverage" field.
+func (m *CatalogFileLinkMutation) ResetCoverage() {
+	m.coverage = nil
+	delete(m.clearedFields, catalogfilelink.FieldCoverage)
+}
+
 // ClearFile clears the "file" edge to the CatalogFile entity.
 func (m *CatalogFileLinkMutation) ClearFile() {
 	m.clearedfile = true
@@ -7341,7 +7898,7 @@ func (m *CatalogFileLinkMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CatalogFileLinkMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 7)
 	if m.file != nil {
 		fields = append(fields, catalogfilelink.FieldFileID)
 	}
@@ -7350,6 +7907,18 @@ func (m *CatalogFileLinkMutation) Fields() []string {
 	}
 	if m.created_at != nil {
 		fields = append(fields, catalogfilelink.FieldCreatedAt)
+	}
+	if m.edition_id != nil {
+		fields = append(fields, catalogfilelink.FieldEditionID)
+	}
+	if m.track_id != nil {
+		fields = append(fields, catalogfilelink.FieldTrackID)
+	}
+	if m.part != nil {
+		fields = append(fields, catalogfilelink.FieldPart)
+	}
+	if m.coverage != nil {
+		fields = append(fields, catalogfilelink.FieldCoverage)
 	}
 	return fields
 }
@@ -7365,6 +7934,14 @@ func (m *CatalogFileLinkMutation) Field(name string) (ent.Value, bool) {
 		return m.ItemSlotID()
 	case catalogfilelink.FieldCreatedAt:
 		return m.CreatedAt()
+	case catalogfilelink.FieldEditionID:
+		return m.EditionID()
+	case catalogfilelink.FieldTrackID:
+		return m.TrackID()
+	case catalogfilelink.FieldPart:
+		return m.Part()
+	case catalogfilelink.FieldCoverage:
+		return m.Coverage()
 	}
 	return nil, false
 }
@@ -7380,6 +7957,14 @@ func (m *CatalogFileLinkMutation) OldField(ctx context.Context, name string) (en
 		return m.OldItemSlotID(ctx)
 	case catalogfilelink.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case catalogfilelink.FieldEditionID:
+		return m.OldEditionID(ctx)
+	case catalogfilelink.FieldTrackID:
+		return m.OldTrackID(ctx)
+	case catalogfilelink.FieldPart:
+		return m.OldPart(ctx)
+	case catalogfilelink.FieldCoverage:
+		return m.OldCoverage(ctx)
 	}
 	return nil, fmt.Errorf("unknown CatalogFileLink field %s", name)
 }
@@ -7410,6 +7995,34 @@ func (m *CatalogFileLinkMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCreatedAt(v)
 		return nil
+	case catalogfilelink.FieldEditionID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEditionID(v)
+		return nil
+	case catalogfilelink.FieldTrackID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTrackID(v)
+		return nil
+	case catalogfilelink.FieldPart:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPart(v)
+		return nil
+	case catalogfilelink.FieldCoverage:
+		v, ok := value.(*model.LinkCoverage)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCoverage(v)
+		return nil
 	}
 	return fmt.Errorf("unknown CatalogFileLink field %s", name)
 }
@@ -7418,6 +8031,15 @@ func (m *CatalogFileLinkMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *CatalogFileLinkMutation) AddedFields() []string {
 	var fields []string
+	if m.addedition_id != nil {
+		fields = append(fields, catalogfilelink.FieldEditionID)
+	}
+	if m.addtrack_id != nil {
+		fields = append(fields, catalogfilelink.FieldTrackID)
+	}
+	if m.addpart != nil {
+		fields = append(fields, catalogfilelink.FieldPart)
+	}
 	return fields
 }
 
@@ -7426,6 +8048,12 @@ func (m *CatalogFileLinkMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *CatalogFileLinkMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case catalogfilelink.FieldEditionID:
+		return m.AddedEditionID()
+	case catalogfilelink.FieldTrackID:
+		return m.AddedTrackID()
+	case catalogfilelink.FieldPart:
+		return m.AddedPart()
 	}
 	return nil, false
 }
@@ -7435,6 +8063,27 @@ func (m *CatalogFileLinkMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *CatalogFileLinkMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case catalogfilelink.FieldEditionID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEditionID(v)
+		return nil
+	case catalogfilelink.FieldTrackID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTrackID(v)
+		return nil
+	case catalogfilelink.FieldPart:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPart(v)
+		return nil
 	}
 	return fmt.Errorf("unknown CatalogFileLink numeric field %s", name)
 }
@@ -7442,7 +8091,20 @@ func (m *CatalogFileLinkMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *CatalogFileLinkMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(catalogfilelink.FieldEditionID) {
+		fields = append(fields, catalogfilelink.FieldEditionID)
+	}
+	if m.FieldCleared(catalogfilelink.FieldTrackID) {
+		fields = append(fields, catalogfilelink.FieldTrackID)
+	}
+	if m.FieldCleared(catalogfilelink.FieldPart) {
+		fields = append(fields, catalogfilelink.FieldPart)
+	}
+	if m.FieldCleared(catalogfilelink.FieldCoverage) {
+		fields = append(fields, catalogfilelink.FieldCoverage)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -7455,6 +8117,20 @@ func (m *CatalogFileLinkMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *CatalogFileLinkMutation) ClearField(name string) error {
+	switch name {
+	case catalogfilelink.FieldEditionID:
+		m.ClearEditionID()
+		return nil
+	case catalogfilelink.FieldTrackID:
+		m.ClearTrackID()
+		return nil
+	case catalogfilelink.FieldPart:
+		m.ClearPart()
+		return nil
+	case catalogfilelink.FieldCoverage:
+		m.ClearCoverage()
+		return nil
+	}
 	return fmt.Errorf("unknown CatalogFileLink nullable field %s", name)
 }
 
@@ -7470,6 +8146,18 @@ func (m *CatalogFileLinkMutation) ResetField(name string) error {
 		return nil
 	case catalogfilelink.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case catalogfilelink.FieldEditionID:
+		m.ResetEditionID()
+		return nil
+	case catalogfilelink.FieldTrackID:
+		m.ResetTrackID()
+		return nil
+	case catalogfilelink.FieldPart:
+		m.ResetPart()
+		return nil
+	case catalogfilelink.FieldCoverage:
+		m.ResetCoverage()
 		return nil
 	}
 	return fmt.Errorf("unknown CatalogFileLink field %s", name)
@@ -14295,6 +14983,1118 @@ func (m *DownloadMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *DownloadMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Download edge %s", name)
+}
+
+// EditionMutation represents an operation that mutates the Edition nodes in the graph.
+type EditionMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int64
+	created_at     *time.Time
+	updated_at     *time.Time
+	kind           *edition.Kind
+	title          *string
+	format         *string
+	language       *string
+	release_at     *time.Time
+	media          *[]model.Medium
+	appendmedia    []model.Medium
+	is_audio       *bool
+	status         *edition.Status
+	track_count    *int
+	addtrack_count *int
+	clearedFields  map[string]struct{}
+	item           *int64
+	cleareditem    bool
+	done           bool
+	oldValue       func(context.Context) (*Edition, error)
+	predicates     []predicate.Edition
+}
+
+var _ ent.Mutation = (*EditionMutation)(nil)
+
+// editionOption allows management of the mutation configuration using functional options.
+type editionOption func(*EditionMutation)
+
+// newEditionMutation creates new mutation for the Edition entity.
+func newEditionMutation(c config, op Op, opts ...editionOption) *EditionMutation {
+	m := &EditionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeEdition,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withEditionID sets the ID field of the mutation.
+func withEditionID(id int64) editionOption {
+	return func(m *EditionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Edition
+		)
+		m.oldValue = func(ctx context.Context) (*Edition, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Edition.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withEdition sets the old Edition of the mutation.
+func withEdition(node *Edition) editionOption {
+	return func(m *EditionMutation) {
+		m.oldValue = func(context.Context) (*Edition, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m EditionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m EditionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Edition entities.
+func (m *EditionMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *EditionMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *EditionMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Edition.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *EditionMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *EditionMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *EditionMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *EditionMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *EditionMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *EditionMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetItemID sets the "item_id" field.
+func (m *EditionMutation) SetItemID(i int64) {
+	m.item = &i
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *EditionMutation) ItemID() (r int64, exists bool) {
+	v := m.item
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldItemID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *EditionMutation) ResetItemID() {
+	m.item = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *EditionMutation) SetKind(e edition.Kind) {
+	m.kind = &e
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *EditionMutation) Kind() (r edition.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldKind(ctx context.Context) (v edition.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *EditionMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *EditionMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *EditionMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *EditionMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetFormat sets the "format" field.
+func (m *EditionMutation) SetFormat(s string) {
+	m.format = &s
+}
+
+// Format returns the value of the "format" field in the mutation.
+func (m *EditionMutation) Format() (r string, exists bool) {
+	v := m.format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFormat returns the old "format" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFormat: %w", err)
+	}
+	return oldValue.Format, nil
+}
+
+// ResetFormat resets all changes to the "format" field.
+func (m *EditionMutation) ResetFormat() {
+	m.format = nil
+}
+
+// SetLanguage sets the "language" field.
+func (m *EditionMutation) SetLanguage(s string) {
+	m.language = &s
+}
+
+// Language returns the value of the "language" field in the mutation.
+func (m *EditionMutation) Language() (r string, exists bool) {
+	v := m.language
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLanguage returns the old "language" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldLanguage(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLanguage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLanguage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLanguage: %w", err)
+	}
+	return oldValue.Language, nil
+}
+
+// ClearLanguage clears the value of the "language" field.
+func (m *EditionMutation) ClearLanguage() {
+	m.language = nil
+	m.clearedFields[edition.FieldLanguage] = struct{}{}
+}
+
+// LanguageCleared returns if the "language" field was cleared in this mutation.
+func (m *EditionMutation) LanguageCleared() bool {
+	_, ok := m.clearedFields[edition.FieldLanguage]
+	return ok
+}
+
+// ResetLanguage resets all changes to the "language" field.
+func (m *EditionMutation) ResetLanguage() {
+	m.language = nil
+	delete(m.clearedFields, edition.FieldLanguage)
+}
+
+// SetReleaseAt sets the "release_at" field.
+func (m *EditionMutation) SetReleaseAt(t time.Time) {
+	m.release_at = &t
+}
+
+// ReleaseAt returns the value of the "release_at" field in the mutation.
+func (m *EditionMutation) ReleaseAt() (r time.Time, exists bool) {
+	v := m.release_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleaseAt returns the old "release_at" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldReleaseAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleaseAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleaseAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleaseAt: %w", err)
+	}
+	return oldValue.ReleaseAt, nil
+}
+
+// ClearReleaseAt clears the value of the "release_at" field.
+func (m *EditionMutation) ClearReleaseAt() {
+	m.release_at = nil
+	m.clearedFields[edition.FieldReleaseAt] = struct{}{}
+}
+
+// ReleaseAtCleared returns if the "release_at" field was cleared in this mutation.
+func (m *EditionMutation) ReleaseAtCleared() bool {
+	_, ok := m.clearedFields[edition.FieldReleaseAt]
+	return ok
+}
+
+// ResetReleaseAt resets all changes to the "release_at" field.
+func (m *EditionMutation) ResetReleaseAt() {
+	m.release_at = nil
+	delete(m.clearedFields, edition.FieldReleaseAt)
+}
+
+// SetMedia sets the "media" field.
+func (m *EditionMutation) SetMedia(value []model.Medium) {
+	m.media = &value
+	m.appendmedia = nil
+}
+
+// Media returns the value of the "media" field in the mutation.
+func (m *EditionMutation) Media() (r []model.Medium, exists bool) {
+	v := m.media
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMedia returns the old "media" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldMedia(ctx context.Context) (v []model.Medium, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMedia is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMedia requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMedia: %w", err)
+	}
+	return oldValue.Media, nil
+}
+
+// AppendMedia adds value to the "media" field.
+func (m *EditionMutation) AppendMedia(value []model.Medium) {
+	m.appendmedia = append(m.appendmedia, value...)
+}
+
+// AppendedMedia returns the list of values that were appended to the "media" field in this mutation.
+func (m *EditionMutation) AppendedMedia() ([]model.Medium, bool) {
+	if len(m.appendmedia) == 0 {
+		return nil, false
+	}
+	return m.appendmedia, true
+}
+
+// ClearMedia clears the value of the "media" field.
+func (m *EditionMutation) ClearMedia() {
+	m.media = nil
+	m.appendmedia = nil
+	m.clearedFields[edition.FieldMedia] = struct{}{}
+}
+
+// MediaCleared returns if the "media" field was cleared in this mutation.
+func (m *EditionMutation) MediaCleared() bool {
+	_, ok := m.clearedFields[edition.FieldMedia]
+	return ok
+}
+
+// ResetMedia resets all changes to the "media" field.
+func (m *EditionMutation) ResetMedia() {
+	m.media = nil
+	m.appendmedia = nil
+	delete(m.clearedFields, edition.FieldMedia)
+}
+
+// SetIsAudio sets the "is_audio" field.
+func (m *EditionMutation) SetIsAudio(b bool) {
+	m.is_audio = &b
+}
+
+// IsAudio returns the value of the "is_audio" field in the mutation.
+func (m *EditionMutation) IsAudio() (r bool, exists bool) {
+	v := m.is_audio
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsAudio returns the old "is_audio" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldIsAudio(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsAudio is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsAudio requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsAudio: %w", err)
+	}
+	return oldValue.IsAudio, nil
+}
+
+// ResetIsAudio resets all changes to the "is_audio" field.
+func (m *EditionMutation) ResetIsAudio() {
+	m.is_audio = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *EditionMutation) SetStatus(e edition.Status) {
+	m.status = &e
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *EditionMutation) Status() (r edition.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldStatus(ctx context.Context) (v *edition.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ClearStatus clears the value of the "status" field.
+func (m *EditionMutation) ClearStatus() {
+	m.status = nil
+	m.clearedFields[edition.FieldStatus] = struct{}{}
+}
+
+// StatusCleared returns if the "status" field was cleared in this mutation.
+func (m *EditionMutation) StatusCleared() bool {
+	_, ok := m.clearedFields[edition.FieldStatus]
+	return ok
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *EditionMutation) ResetStatus() {
+	m.status = nil
+	delete(m.clearedFields, edition.FieldStatus)
+}
+
+// SetTrackCount sets the "track_count" field.
+func (m *EditionMutation) SetTrackCount(i int) {
+	m.track_count = &i
+	m.addtrack_count = nil
+}
+
+// TrackCount returns the value of the "track_count" field in the mutation.
+func (m *EditionMutation) TrackCount() (r int, exists bool) {
+	v := m.track_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTrackCount returns the old "track_count" field's value of the Edition entity.
+// If the Edition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EditionMutation) OldTrackCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTrackCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTrackCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTrackCount: %w", err)
+	}
+	return oldValue.TrackCount, nil
+}
+
+// AddTrackCount adds i to the "track_count" field.
+func (m *EditionMutation) AddTrackCount(i int) {
+	if m.addtrack_count != nil {
+		*m.addtrack_count += i
+	} else {
+		m.addtrack_count = &i
+	}
+}
+
+// AddedTrackCount returns the value that was added to the "track_count" field in this mutation.
+func (m *EditionMutation) AddedTrackCount() (r int, exists bool) {
+	v := m.addtrack_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTrackCount resets all changes to the "track_count" field.
+func (m *EditionMutation) ResetTrackCount() {
+	m.track_count = nil
+	m.addtrack_count = nil
+}
+
+// ClearItem clears the "item" edge to the Item entity.
+func (m *EditionMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[edition.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *EditionMutation) ItemCleared() bool {
+	return m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *EditionMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *EditionMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
+// Where appends a list predicates to the EditionMutation builder.
+func (m *EditionMutation) Where(ps ...predicate.Edition) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the EditionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *EditionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Edition, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *EditionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *EditionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Edition).
+func (m *EditionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *EditionMutation) Fields() []string {
+	fields := make([]string, 0, 12)
+	if m.created_at != nil {
+		fields = append(fields, edition.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, edition.FieldUpdatedAt)
+	}
+	if m.item != nil {
+		fields = append(fields, edition.FieldItemID)
+	}
+	if m.kind != nil {
+		fields = append(fields, edition.FieldKind)
+	}
+	if m.title != nil {
+		fields = append(fields, edition.FieldTitle)
+	}
+	if m.format != nil {
+		fields = append(fields, edition.FieldFormat)
+	}
+	if m.language != nil {
+		fields = append(fields, edition.FieldLanguage)
+	}
+	if m.release_at != nil {
+		fields = append(fields, edition.FieldReleaseAt)
+	}
+	if m.media != nil {
+		fields = append(fields, edition.FieldMedia)
+	}
+	if m.is_audio != nil {
+		fields = append(fields, edition.FieldIsAudio)
+	}
+	if m.status != nil {
+		fields = append(fields, edition.FieldStatus)
+	}
+	if m.track_count != nil {
+		fields = append(fields, edition.FieldTrackCount)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *EditionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case edition.FieldCreatedAt:
+		return m.CreatedAt()
+	case edition.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case edition.FieldItemID:
+		return m.ItemID()
+	case edition.FieldKind:
+		return m.Kind()
+	case edition.FieldTitle:
+		return m.Title()
+	case edition.FieldFormat:
+		return m.Format()
+	case edition.FieldLanguage:
+		return m.Language()
+	case edition.FieldReleaseAt:
+		return m.ReleaseAt()
+	case edition.FieldMedia:
+		return m.Media()
+	case edition.FieldIsAudio:
+		return m.IsAudio()
+	case edition.FieldStatus:
+		return m.Status()
+	case edition.FieldTrackCount:
+		return m.TrackCount()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *EditionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case edition.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case edition.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case edition.FieldItemID:
+		return m.OldItemID(ctx)
+	case edition.FieldKind:
+		return m.OldKind(ctx)
+	case edition.FieldTitle:
+		return m.OldTitle(ctx)
+	case edition.FieldFormat:
+		return m.OldFormat(ctx)
+	case edition.FieldLanguage:
+		return m.OldLanguage(ctx)
+	case edition.FieldReleaseAt:
+		return m.OldReleaseAt(ctx)
+	case edition.FieldMedia:
+		return m.OldMedia(ctx)
+	case edition.FieldIsAudio:
+		return m.OldIsAudio(ctx)
+	case edition.FieldStatus:
+		return m.OldStatus(ctx)
+	case edition.FieldTrackCount:
+		return m.OldTrackCount(ctx)
+	}
+	return nil, fmt.Errorf("unknown Edition field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EditionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case edition.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case edition.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case edition.FieldItemID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case edition.FieldKind:
+		v, ok := value.(edition.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case edition.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case edition.FieldFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFormat(v)
+		return nil
+	case edition.FieldLanguage:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLanguage(v)
+		return nil
+	case edition.FieldReleaseAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleaseAt(v)
+		return nil
+	case edition.FieldMedia:
+		v, ok := value.([]model.Medium)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMedia(v)
+		return nil
+	case edition.FieldIsAudio:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsAudio(v)
+		return nil
+	case edition.FieldStatus:
+		v, ok := value.(edition.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case edition.FieldTrackCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTrackCount(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Edition field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *EditionMutation) AddedFields() []string {
+	var fields []string
+	if m.addtrack_count != nil {
+		fields = append(fields, edition.FieldTrackCount)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *EditionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case edition.FieldTrackCount:
+		return m.AddedTrackCount()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EditionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case edition.FieldTrackCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTrackCount(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Edition numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *EditionMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(edition.FieldLanguage) {
+		fields = append(fields, edition.FieldLanguage)
+	}
+	if m.FieldCleared(edition.FieldReleaseAt) {
+		fields = append(fields, edition.FieldReleaseAt)
+	}
+	if m.FieldCleared(edition.FieldMedia) {
+		fields = append(fields, edition.FieldMedia)
+	}
+	if m.FieldCleared(edition.FieldStatus) {
+		fields = append(fields, edition.FieldStatus)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *EditionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *EditionMutation) ClearField(name string) error {
+	switch name {
+	case edition.FieldLanguage:
+		m.ClearLanguage()
+		return nil
+	case edition.FieldReleaseAt:
+		m.ClearReleaseAt()
+		return nil
+	case edition.FieldMedia:
+		m.ClearMedia()
+		return nil
+	case edition.FieldStatus:
+		m.ClearStatus()
+		return nil
+	}
+	return fmt.Errorf("unknown Edition nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *EditionMutation) ResetField(name string) error {
+	switch name {
+	case edition.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case edition.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case edition.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case edition.FieldKind:
+		m.ResetKind()
+		return nil
+	case edition.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case edition.FieldFormat:
+		m.ResetFormat()
+		return nil
+	case edition.FieldLanguage:
+		m.ResetLanguage()
+		return nil
+	case edition.FieldReleaseAt:
+		m.ResetReleaseAt()
+		return nil
+	case edition.FieldMedia:
+		m.ResetMedia()
+		return nil
+	case edition.FieldIsAudio:
+		m.ResetIsAudio()
+		return nil
+	case edition.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case edition.FieldTrackCount:
+		m.ResetTrackCount()
+		return nil
+	}
+	return fmt.Errorf("unknown Edition field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *EditionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.item != nil {
+		edges = append(edges, edition.EdgeItem)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *EditionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case edition.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *EditionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *EditionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *EditionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareditem {
+		edges = append(edges, edition.EdgeItem)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *EditionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case edition.EdgeItem:
+		return m.cleareditem
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *EditionMutation) ClearEdge(name string) error {
+	switch name {
+	case edition.EdgeItem:
+		m.ClearItem()
+		return nil
+	}
+	return fmt.Errorf("unknown Edition unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *EditionMutation) ResetEdge(name string) error {
+	switch name {
+	case edition.EdgeItem:
+		m.ResetItem()
+		return nil
+	}
+	return fmt.Errorf("unknown Edition edge %s", name)
 }
 
 // EgressProxyMutation represents an operation that mutates the EgressProxy nodes in the graph.
@@ -31006,6 +32806,9 @@ type ItemSlotMutation struct {
 	coverage               *itemslot.Coverage
 	version                *int
 	addversion             *int
+	target_edition_id      *int64
+	addtarget_edition_id   *int64
+	edition_locked         *bool
 	clearedFields          map[string]struct{}
 	item                   *int64
 	cleareditem            bool
@@ -31430,6 +33233,112 @@ func (m *ItemSlotMutation) ResetVersion() {
 	m.addversion = nil
 }
 
+// SetTargetEditionID sets the "target_edition_id" field.
+func (m *ItemSlotMutation) SetTargetEditionID(i int64) {
+	m.target_edition_id = &i
+	m.addtarget_edition_id = nil
+}
+
+// TargetEditionID returns the value of the "target_edition_id" field in the mutation.
+func (m *ItemSlotMutation) TargetEditionID() (r int64, exists bool) {
+	v := m.target_edition_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetEditionID returns the old "target_edition_id" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldTargetEditionID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetEditionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetEditionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetEditionID: %w", err)
+	}
+	return oldValue.TargetEditionID, nil
+}
+
+// AddTargetEditionID adds i to the "target_edition_id" field.
+func (m *ItemSlotMutation) AddTargetEditionID(i int64) {
+	if m.addtarget_edition_id != nil {
+		*m.addtarget_edition_id += i
+	} else {
+		m.addtarget_edition_id = &i
+	}
+}
+
+// AddedTargetEditionID returns the value that was added to the "target_edition_id" field in this mutation.
+func (m *ItemSlotMutation) AddedTargetEditionID() (r int64, exists bool) {
+	v := m.addtarget_edition_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTargetEditionID clears the value of the "target_edition_id" field.
+func (m *ItemSlotMutation) ClearTargetEditionID() {
+	m.target_edition_id = nil
+	m.addtarget_edition_id = nil
+	m.clearedFields[itemslot.FieldTargetEditionID] = struct{}{}
+}
+
+// TargetEditionIDCleared returns if the "target_edition_id" field was cleared in this mutation.
+func (m *ItemSlotMutation) TargetEditionIDCleared() bool {
+	_, ok := m.clearedFields[itemslot.FieldTargetEditionID]
+	return ok
+}
+
+// ResetTargetEditionID resets all changes to the "target_edition_id" field.
+func (m *ItemSlotMutation) ResetTargetEditionID() {
+	m.target_edition_id = nil
+	m.addtarget_edition_id = nil
+	delete(m.clearedFields, itemslot.FieldTargetEditionID)
+}
+
+// SetEditionLocked sets the "edition_locked" field.
+func (m *ItemSlotMutation) SetEditionLocked(b bool) {
+	m.edition_locked = &b
+}
+
+// EditionLocked returns the value of the "edition_locked" field in the mutation.
+func (m *ItemSlotMutation) EditionLocked() (r bool, exists bool) {
+	v := m.edition_locked
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEditionLocked returns the old "edition_locked" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldEditionLocked(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEditionLocked is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEditionLocked requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEditionLocked: %w", err)
+	}
+	return oldValue.EditionLocked, nil
+}
+
+// ResetEditionLocked resets all changes to the "edition_locked" field.
+func (m *ItemSlotMutation) ResetEditionLocked() {
+	m.edition_locked = nil
+}
+
 // ClearItem clears the "item" edge to the Item entity.
 func (m *ItemSlotMutation) ClearItem() {
 	m.cleareditem = true
@@ -31545,7 +33454,7 @@ func (m *ItemSlotMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ItemSlotMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 10)
 	if m.created_at != nil {
 		fields = append(fields, itemslot.FieldCreatedAt)
 	}
@@ -31569,6 +33478,12 @@ func (m *ItemSlotMutation) Fields() []string {
 	}
 	if m.version != nil {
 		fields = append(fields, itemslot.FieldVersion)
+	}
+	if m.target_edition_id != nil {
+		fields = append(fields, itemslot.FieldTargetEditionID)
+	}
+	if m.edition_locked != nil {
+		fields = append(fields, itemslot.FieldEditionLocked)
 	}
 	return fields
 }
@@ -31594,6 +33509,10 @@ func (m *ItemSlotMutation) Field(name string) (ent.Value, bool) {
 		return m.Coverage()
 	case itemslot.FieldVersion:
 		return m.Version()
+	case itemslot.FieldTargetEditionID:
+		return m.TargetEditionID()
+	case itemslot.FieldEditionLocked:
+		return m.EditionLocked()
 	}
 	return nil, false
 }
@@ -31619,6 +33538,10 @@ func (m *ItemSlotMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldCoverage(ctx)
 	case itemslot.FieldVersion:
 		return m.OldVersion(ctx)
+	case itemslot.FieldTargetEditionID:
+		return m.OldTargetEditionID(ctx)
+	case itemslot.FieldEditionLocked:
+		return m.OldEditionLocked(ctx)
 	}
 	return nil, fmt.Errorf("unknown ItemSlot field %s", name)
 }
@@ -31684,6 +33607,20 @@ func (m *ItemSlotMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVersion(v)
 		return nil
+	case itemslot.FieldTargetEditionID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetEditionID(v)
+		return nil
+	case itemslot.FieldEditionLocked:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEditionLocked(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ItemSlot field %s", name)
 }
@@ -31695,6 +33632,9 @@ func (m *ItemSlotMutation) AddedFields() []string {
 	if m.addversion != nil {
 		fields = append(fields, itemslot.FieldVersion)
 	}
+	if m.addtarget_edition_id != nil {
+		fields = append(fields, itemslot.FieldTargetEditionID)
+	}
 	return fields
 }
 
@@ -31705,6 +33645,8 @@ func (m *ItemSlotMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case itemslot.FieldVersion:
 		return m.AddedVersion()
+	case itemslot.FieldTargetEditionID:
+		return m.AddedTargetEditionID()
 	}
 	return nil, false
 }
@@ -31721,6 +33663,13 @@ func (m *ItemSlotMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddVersion(v)
 		return nil
+	case itemslot.FieldTargetEditionID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTargetEditionID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ItemSlot numeric field %s", name)
 }
@@ -31728,7 +33677,11 @@ func (m *ItemSlotMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *ItemSlotMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(itemslot.FieldTargetEditionID) {
+		fields = append(fields, itemslot.FieldTargetEditionID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -31741,6 +33694,11 @@ func (m *ItemSlotMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *ItemSlotMutation) ClearField(name string) error {
+	switch name {
+	case itemslot.FieldTargetEditionID:
+		m.ClearTargetEditionID()
+		return nil
+	}
 	return fmt.Errorf("unknown ItemSlot nullable field %s", name)
 }
 
@@ -31771,6 +33729,12 @@ func (m *ItemSlotMutation) ResetField(name string) error {
 		return nil
 	case itemslot.FieldVersion:
 		m.ResetVersion()
+		return nil
+	case itemslot.FieldTargetEditionID:
+		m.ResetTargetEditionID()
+		return nil
+	case itemslot.FieldEditionLocked:
+		m.ResetEditionLocked()
 		return nil
 	}
 	return fmt.Errorf("unknown ItemSlot field %s", name)
@@ -72964,6 +74928,994 @@ func (m *TotpSecretMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *TotpSecretMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown TotpSecret edge %s", name)
+}
+
+// TrackMutation represents an operation that mutates the Track nodes in the graph.
+type TrackMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int64
+	created_at     *time.Time
+	updated_at     *time.Time
+	medium         *int
+	addmedium      *int
+	position       *int
+	addposition    *int
+	number_text    *string
+	title          *string
+	duration_ms    *int
+	addduration_ms *int
+	clearedFields  map[string]struct{}
+	edition        *int64
+	clearededition bool
+	artist         *int64
+	clearedartist  bool
+	done           bool
+	oldValue       func(context.Context) (*Track, error)
+	predicates     []predicate.Track
+}
+
+var _ ent.Mutation = (*TrackMutation)(nil)
+
+// trackOption allows management of the mutation configuration using functional options.
+type trackOption func(*TrackMutation)
+
+// newTrackMutation creates new mutation for the Track entity.
+func newTrackMutation(c config, op Op, opts ...trackOption) *TrackMutation {
+	m := &TrackMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTrack,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTrackID sets the ID field of the mutation.
+func withTrackID(id int64) trackOption {
+	return func(m *TrackMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Track
+		)
+		m.oldValue = func(ctx context.Context) (*Track, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Track.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTrack sets the old Track of the mutation.
+func withTrack(node *Track) trackOption {
+	return func(m *TrackMutation) {
+		m.oldValue = func(context.Context) (*Track, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TrackMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TrackMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Track entities.
+func (m *TrackMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TrackMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TrackMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Track.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TrackMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TrackMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TrackMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *TrackMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *TrackMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *TrackMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetEditionID sets the "edition_id" field.
+func (m *TrackMutation) SetEditionID(i int64) {
+	m.edition = &i
+}
+
+// EditionID returns the value of the "edition_id" field in the mutation.
+func (m *TrackMutation) EditionID() (r int64, exists bool) {
+	v := m.edition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEditionID returns the old "edition_id" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldEditionID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEditionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEditionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEditionID: %w", err)
+	}
+	return oldValue.EditionID, nil
+}
+
+// ResetEditionID resets all changes to the "edition_id" field.
+func (m *TrackMutation) ResetEditionID() {
+	m.edition = nil
+}
+
+// SetMedium sets the "medium" field.
+func (m *TrackMutation) SetMedium(i int) {
+	m.medium = &i
+	m.addmedium = nil
+}
+
+// Medium returns the value of the "medium" field in the mutation.
+func (m *TrackMutation) Medium() (r int, exists bool) {
+	v := m.medium
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMedium returns the old "medium" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldMedium(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMedium is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMedium requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMedium: %w", err)
+	}
+	return oldValue.Medium, nil
+}
+
+// AddMedium adds i to the "medium" field.
+func (m *TrackMutation) AddMedium(i int) {
+	if m.addmedium != nil {
+		*m.addmedium += i
+	} else {
+		m.addmedium = &i
+	}
+}
+
+// AddedMedium returns the value that was added to the "medium" field in this mutation.
+func (m *TrackMutation) AddedMedium() (r int, exists bool) {
+	v := m.addmedium
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMedium resets all changes to the "medium" field.
+func (m *TrackMutation) ResetMedium() {
+	m.medium = nil
+	m.addmedium = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *TrackMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *TrackMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *TrackMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *TrackMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *TrackMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetNumberText sets the "number_text" field.
+func (m *TrackMutation) SetNumberText(s string) {
+	m.number_text = &s
+}
+
+// NumberText returns the value of the "number_text" field in the mutation.
+func (m *TrackMutation) NumberText() (r string, exists bool) {
+	v := m.number_text
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNumberText returns the old "number_text" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldNumberText(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNumberText is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNumberText requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNumberText: %w", err)
+	}
+	return oldValue.NumberText, nil
+}
+
+// ResetNumberText resets all changes to the "number_text" field.
+func (m *TrackMutation) ResetNumberText() {
+	m.number_text = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *TrackMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *TrackMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *TrackMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (m *TrackMutation) SetDurationMs(i int) {
+	m.duration_ms = &i
+	m.addduration_ms = nil
+}
+
+// DurationMs returns the value of the "duration_ms" field in the mutation.
+func (m *TrackMutation) DurationMs() (r int, exists bool) {
+	v := m.duration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDurationMs returns the old "duration_ms" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldDurationMs(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDurationMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDurationMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDurationMs: %w", err)
+	}
+	return oldValue.DurationMs, nil
+}
+
+// AddDurationMs adds i to the "duration_ms" field.
+func (m *TrackMutation) AddDurationMs(i int) {
+	if m.addduration_ms != nil {
+		*m.addduration_ms += i
+	} else {
+		m.addduration_ms = &i
+	}
+}
+
+// AddedDurationMs returns the value that was added to the "duration_ms" field in this mutation.
+func (m *TrackMutation) AddedDurationMs() (r int, exists bool) {
+	v := m.addduration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDurationMs resets all changes to the "duration_ms" field.
+func (m *TrackMutation) ResetDurationMs() {
+	m.duration_ms = nil
+	m.addduration_ms = nil
+}
+
+// SetArtistID sets the "artist_id" field.
+func (m *TrackMutation) SetArtistID(i int64) {
+	m.artist = &i
+}
+
+// ArtistID returns the value of the "artist_id" field in the mutation.
+func (m *TrackMutation) ArtistID() (r int64, exists bool) {
+	v := m.artist
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArtistID returns the old "artist_id" field's value of the Track entity.
+// If the Track object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrackMutation) OldArtistID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArtistID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArtistID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArtistID: %w", err)
+	}
+	return oldValue.ArtistID, nil
+}
+
+// ClearArtistID clears the value of the "artist_id" field.
+func (m *TrackMutation) ClearArtistID() {
+	m.artist = nil
+	m.clearedFields[track.FieldArtistID] = struct{}{}
+}
+
+// ArtistIDCleared returns if the "artist_id" field was cleared in this mutation.
+func (m *TrackMutation) ArtistIDCleared() bool {
+	_, ok := m.clearedFields[track.FieldArtistID]
+	return ok
+}
+
+// ResetArtistID resets all changes to the "artist_id" field.
+func (m *TrackMutation) ResetArtistID() {
+	m.artist = nil
+	delete(m.clearedFields, track.FieldArtistID)
+}
+
+// ClearEdition clears the "edition" edge to the Edition entity.
+func (m *TrackMutation) ClearEdition() {
+	m.clearededition = true
+	m.clearedFields[track.FieldEditionID] = struct{}{}
+}
+
+// EditionCleared reports if the "edition" edge to the Edition entity was cleared.
+func (m *TrackMutation) EditionCleared() bool {
+	return m.clearededition
+}
+
+// EditionIDs returns the "edition" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// EditionID instead. It exists only for internal usage by the builders.
+func (m *TrackMutation) EditionIDs() (ids []int64) {
+	if id := m.edition; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetEdition resets all changes to the "edition" edge.
+func (m *TrackMutation) ResetEdition() {
+	m.edition = nil
+	m.clearededition = false
+}
+
+// ClearArtist clears the "artist" edge to the Entity entity.
+func (m *TrackMutation) ClearArtist() {
+	m.clearedartist = true
+	m.clearedFields[track.FieldArtistID] = struct{}{}
+}
+
+// ArtistCleared reports if the "artist" edge to the Entity entity was cleared.
+func (m *TrackMutation) ArtistCleared() bool {
+	return m.ArtistIDCleared() || m.clearedartist
+}
+
+// ArtistIDs returns the "artist" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ArtistID instead. It exists only for internal usage by the builders.
+func (m *TrackMutation) ArtistIDs() (ids []int64) {
+	if id := m.artist; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetArtist resets all changes to the "artist" edge.
+func (m *TrackMutation) ResetArtist() {
+	m.artist = nil
+	m.clearedartist = false
+}
+
+// Where appends a list predicates to the TrackMutation builder.
+func (m *TrackMutation) Where(ps ...predicate.Track) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TrackMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TrackMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Track, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TrackMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TrackMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Track).
+func (m *TrackMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TrackMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.created_at != nil {
+		fields = append(fields, track.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, track.FieldUpdatedAt)
+	}
+	if m.edition != nil {
+		fields = append(fields, track.FieldEditionID)
+	}
+	if m.medium != nil {
+		fields = append(fields, track.FieldMedium)
+	}
+	if m.position != nil {
+		fields = append(fields, track.FieldPosition)
+	}
+	if m.number_text != nil {
+		fields = append(fields, track.FieldNumberText)
+	}
+	if m.title != nil {
+		fields = append(fields, track.FieldTitle)
+	}
+	if m.duration_ms != nil {
+		fields = append(fields, track.FieldDurationMs)
+	}
+	if m.artist != nil {
+		fields = append(fields, track.FieldArtistID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TrackMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case track.FieldCreatedAt:
+		return m.CreatedAt()
+	case track.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case track.FieldEditionID:
+		return m.EditionID()
+	case track.FieldMedium:
+		return m.Medium()
+	case track.FieldPosition:
+		return m.Position()
+	case track.FieldNumberText:
+		return m.NumberText()
+	case track.FieldTitle:
+		return m.Title()
+	case track.FieldDurationMs:
+		return m.DurationMs()
+	case track.FieldArtistID:
+		return m.ArtistID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TrackMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case track.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case track.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case track.FieldEditionID:
+		return m.OldEditionID(ctx)
+	case track.FieldMedium:
+		return m.OldMedium(ctx)
+	case track.FieldPosition:
+		return m.OldPosition(ctx)
+	case track.FieldNumberText:
+		return m.OldNumberText(ctx)
+	case track.FieldTitle:
+		return m.OldTitle(ctx)
+	case track.FieldDurationMs:
+		return m.OldDurationMs(ctx)
+	case track.FieldArtistID:
+		return m.OldArtistID(ctx)
+	}
+	return nil, fmt.Errorf("unknown Track field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TrackMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case track.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case track.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case track.FieldEditionID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEditionID(v)
+		return nil
+	case track.FieldMedium:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMedium(v)
+		return nil
+	case track.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case track.FieldNumberText:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNumberText(v)
+		return nil
+	case track.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case track.FieldDurationMs:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDurationMs(v)
+		return nil
+	case track.FieldArtistID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArtistID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Track field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TrackMutation) AddedFields() []string {
+	var fields []string
+	if m.addmedium != nil {
+		fields = append(fields, track.FieldMedium)
+	}
+	if m.addposition != nil {
+		fields = append(fields, track.FieldPosition)
+	}
+	if m.addduration_ms != nil {
+		fields = append(fields, track.FieldDurationMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TrackMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case track.FieldMedium:
+		return m.AddedMedium()
+	case track.FieldPosition:
+		return m.AddedPosition()
+	case track.FieldDurationMs:
+		return m.AddedDurationMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TrackMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case track.FieldMedium:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMedium(v)
+		return nil
+	case track.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	case track.FieldDurationMs:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDurationMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Track numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TrackMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(track.FieldArtistID) {
+		fields = append(fields, track.FieldArtistID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TrackMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TrackMutation) ClearField(name string) error {
+	switch name {
+	case track.FieldArtistID:
+		m.ClearArtistID()
+		return nil
+	}
+	return fmt.Errorf("unknown Track nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TrackMutation) ResetField(name string) error {
+	switch name {
+	case track.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case track.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case track.FieldEditionID:
+		m.ResetEditionID()
+		return nil
+	case track.FieldMedium:
+		m.ResetMedium()
+		return nil
+	case track.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case track.FieldNumberText:
+		m.ResetNumberText()
+		return nil
+	case track.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case track.FieldDurationMs:
+		m.ResetDurationMs()
+		return nil
+	case track.FieldArtistID:
+		m.ResetArtistID()
+		return nil
+	}
+	return fmt.Errorf("unknown Track field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TrackMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.edition != nil {
+		edges = append(edges, track.EdgeEdition)
+	}
+	if m.artist != nil {
+		edges = append(edges, track.EdgeArtist)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TrackMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case track.EdgeEdition:
+		if id := m.edition; id != nil {
+			return []ent.Value{*id}
+		}
+	case track.EdgeArtist:
+		if id := m.artist; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TrackMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TrackMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TrackMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearededition {
+		edges = append(edges, track.EdgeEdition)
+	}
+	if m.clearedartist {
+		edges = append(edges, track.EdgeArtist)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TrackMutation) EdgeCleared(name string) bool {
+	switch name {
+	case track.EdgeEdition:
+		return m.clearededition
+	case track.EdgeArtist:
+		return m.clearedartist
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TrackMutation) ClearEdge(name string) error {
+	switch name {
+	case track.EdgeEdition:
+		m.ClearEdition()
+		return nil
+	case track.EdgeArtist:
+		m.ClearArtist()
+		return nil
+	}
+	return fmt.Errorf("unknown Track unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TrackMutation) ResetEdge(name string) error {
+	switch name {
+	case track.EdgeEdition:
+		m.ResetEdition()
+		return nil
+	case track.EdgeArtist:
+		m.ResetArtist()
+		return nil
+	}
+	return fmt.Errorf("unknown Track edge %s", name)
 }
 
 // UnmappedFileMutation represents an operation that mutates the UnmappedFile nodes in the graph.
