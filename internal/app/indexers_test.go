@@ -29,7 +29,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -235,11 +234,13 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 
 	dispatch := func(ids ...string) {
 		t.Helper()
-		if _, err := app.store.Catalog.IndexerSchedule.Update().Where(indexerschedule.IndexerIDIn(ids...)).
-			SetNextAt(time.Now().UTC().Add(-time.Minute)).Save(ctx); err != nil {
-			t.Fatal(err)
+		for _, id := range ids {
+			if err := app.store.Catalog.Schedule.UpdateOneID(rssScheduleKey(id)).
+				SetNextRunAtMs(time.Now().Add(-time.Minute).UnixMilli()).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if _, err := app.store.Queue.Insert(ctx, indexerDispatchArgs{}, nil); err != nil {
+		if _, err := app.schedules().Dispatch(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}

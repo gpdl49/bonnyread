@@ -73,6 +73,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
@@ -1881,6 +1882,74 @@ func init() {
 	rootfolderDescID := rootfolderFields[0].Descriptor()
 	// rootfolder.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	rootfolder.IDValidator = rootfolderDescID.Validators[0].(func(string) error)
+	scheduleFields := schema.Schedule{}.Fields()
+	_ = scheduleFields
+	// scheduleDescJobKind is the schema descriptor for job_kind field.
+	scheduleDescJobKind := scheduleFields[1].Descriptor()
+	// schedule.JobKindValidator is a validator for the "job_kind" field. It is called by the builders before save.
+	schedule.JobKindValidator = scheduleDescJobKind.Validators[0].(func(string) error)
+	// scheduleDescSpec is the schema descriptor for spec field.
+	scheduleDescSpec := scheduleFields[4].Descriptor()
+	// schedule.DefaultSpec holds the default value on creation for the spec field.
+	schedule.DefaultSpec = scheduleDescSpec.Default.(string)
+	// scheduleDescTz is the schema descriptor for tz field.
+	scheduleDescTz := scheduleFields[5].Descriptor()
+	// schedule.DefaultTz holds the default value on creation for the tz field.
+	schedule.DefaultTz = scheduleDescTz.Default.(string)
+	// scheduleDescJitterPct is the schema descriptor for jitter_pct field.
+	scheduleDescJitterPct := scheduleFields[6].Descriptor()
+	// schedule.DefaultJitterPct holds the default value on creation for the jitter_pct field.
+	schedule.DefaultJitterPct = scheduleDescJitterPct.Default.(int)
+	// scheduleDescEnabled is the schema descriptor for enabled field.
+	scheduleDescEnabled := scheduleFields[7].Descriptor()
+	// schedule.DefaultEnabled holds the default value on creation for the enabled field.
+	schedule.DefaultEnabled = scheduleDescEnabled.Default.(bool)
+	// scheduleDescNextRunAtMs is the schema descriptor for next_run_at_ms field.
+	scheduleDescNextRunAtMs := scheduleFields[8].Descriptor()
+	// schedule.DefaultNextRunAtMs holds the default value on creation for the next_run_at_ms field.
+	schedule.DefaultNextRunAtMs = scheduleDescNextRunAtMs.Default.(int64)
+	// scheduleDescLastEnqueuedAtMs is the schema descriptor for last_enqueued_at_ms field.
+	scheduleDescLastEnqueuedAtMs := scheduleFields[9].Descriptor()
+	// schedule.DefaultLastEnqueuedAtMs holds the default value on creation for the last_enqueued_at_ms field.
+	schedule.DefaultLastEnqueuedAtMs = scheduleDescLastEnqueuedAtMs.Default.(int64)
+	// scheduleDescOwnerType is the schema descriptor for owner_type field.
+	scheduleDescOwnerType := scheduleFields[11].Descriptor()
+	// schedule.DefaultOwnerType holds the default value on creation for the owner_type field.
+	schedule.DefaultOwnerType = scheduleDescOwnerType.Default.(string)
+	// scheduleDescOwnerID is the schema descriptor for owner_id field.
+	scheduleDescOwnerID := scheduleFields[12].Descriptor()
+	// schedule.DefaultOwnerID holds the default value on creation for the owner_id field.
+	schedule.DefaultOwnerID = scheduleDescOwnerID.Default.(string)
+	// scheduleDescNodeID is the schema descriptor for node_id field.
+	scheduleDescNodeID := scheduleFields[13].Descriptor()
+	// schedule.DefaultNodeID holds the default value on creation for the node_id field.
+	schedule.DefaultNodeID = scheduleDescNodeID.Default.(string)
+	// scheduleDescSystem is the schema descriptor for system field.
+	scheduleDescSystem := scheduleFields[15].Descriptor()
+	// schedule.DefaultSystem holds the default value on creation for the system field.
+	schedule.DefaultSystem = scheduleDescSystem.Default.(bool)
+	// scheduleDescOverridden is the schema descriptor for overridden field.
+	scheduleDescOverridden := scheduleFields[16].Descriptor()
+	// schedule.DefaultOverridden holds the default value on creation for the overridden field.
+	schedule.DefaultOverridden = scheduleDescOverridden.Default.(bool)
+	// scheduleDescID is the schema descriptor for id field.
+	scheduleDescID := scheduleFields[0].Descriptor()
+	// schedule.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	schedule.IDValidator = func() func(string) error {
+		validators := scheduleDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	searchFields := schema.Search{}.Fields()
 	_ = searchFields
 	// searchDescMovieID is the schema descriptor for movie_id field.

@@ -30,6 +30,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/projectkeys"
+	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/settingspreview"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -133,6 +134,11 @@ type App struct {
 	node     *node.Registry
 	nodeStop context.CancelFunc
 	nodeDone chan struct{}
+
+	scheduler     *schedule.Scheduler
+	schedulerOnce sync.Once
+	schedulerStop context.CancelFunc
+	schedulerDone chan struct{}
 }
 
 type downloader interface {
@@ -286,7 +292,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.scheduleTVImportRecovery()
 	app.scheduleBackups()
 	app.scheduleScans()
-	app.scheduleHousekeeping(app.housekeeping)
+	if err := app.setupSchedules(ctx); err != nil {
+		return err
+	}
 	return app.scheduleIdentityJobs()
 }
 
@@ -305,6 +313,7 @@ func (app *App) Start(ctx context.Context) error {
 	app.startHealth(ctx)
 	if app.isWorker() {
 		app.startScans(ctx)
+		app.startScheduler(ctx)
 	}
 	return app.startSetupURL(ctx)
 }
@@ -314,6 +323,7 @@ func (app *App) Stop(ctx context.Context) error {
 	app.stopHealth()
 	app.stopChangeTailer()
 	app.stopScans()
+	app.stopScheduler(ctx, true)
 	defer app.stopNode()
 	if !app.isWorker() {
 		return nil
@@ -323,6 +333,7 @@ func (app *App) Stop(ctx context.Context) error {
 func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
+	app.stopScheduler(context.Background(), false)
 	app.stopChangeTailer()
 	app.stopNode()
 	app.closeOutboundHTTP()
