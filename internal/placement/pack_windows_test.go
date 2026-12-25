@@ -29,19 +29,13 @@ func TestPackPlacementWindowsRefusesBeforeMutation(t *testing.T) {
 	defer library.Close()
 	id := uuid.New()
 
-	t.Run("commit", func(t *testing.T) {
-		fingerprint, err := roots.Inspect(t.Context(), source)
-		if err != nil {
-			t.Fatal(err)
-		}
-		effect := Effect{
-			Source: source, Destination: filepath.Join("new-season", source), Fingerprint: fingerprint,
-		}
-		if err := roots.CommitPack(t.Context(), library, id, effect); !errors.Is(err, errors.ErrUnsupported) {
-			t.Fatalf("CommitPack returned %v", err)
+	t.Run("open target", func(t *testing.T) {
+		destination := filepath.Join("new-season", source)
+		if _, err := OpenPackTarget(library, destination); !errors.Is(err, errors.ErrUnsupported) {
+			t.Fatalf("OpenPackTarget returned %v", err)
 		}
 		if _, err := library.Lstat("new-season"); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("CommitPack changed the destination directory: %v", err)
+			t.Fatalf("OpenPackTarget changed the destination directory: %v", err)
 		}
 	})
 

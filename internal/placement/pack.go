@@ -3,11 +3,13 @@ package placement
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -30,95 +32,129 @@ func CheckPackDestination(library *os.Root, destination string) error {
 	if !safeRelative(destination) {
 		return ErrConflict
 	}
-	parent, err := library.OpenRoot(".")
+	target, err := openExistingPackTarget(library, destination)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	defer func() { parent.Close() }()
-	parts := strings.Split(destination, string(os.PathSeparator))
-	for _, part := range parts[:len(parts)-1] {
-		if err := checkLibraryEntry(parent, part, true); err != nil {
-			return err
-		}
-		child, err := childDirectory(parent, part, false)
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		parent.Close()
-		parent = child
-	}
-	name := parts[len(parts)-1]
-	if err := checkLibraryEntry(parent, name, false); err != nil {
+	defer target.Close()
+	name := filepath.Base(destination)
+	if err := checkLibraryEntry(target, name, false); err != nil {
 		return err
 	}
-	if _, err := parent.Lstat(name); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := target.Lstat(name); !errors.Is(err, fs.ErrNotExist) {
 		return errors.Join(ErrConflict, err)
 	}
 	return nil
+}
+
+func openExistingPackTarget(library *os.Root, destination string) (*os.Root, error) {
+	parent, err := library.OpenRoot(".")
+	if err != nil {
+		return nil, err
+	}
+	parts := strings.Split(destination, string(os.PathSeparator))
+	for _, part := range parts[:len(parts)-1] {
+		if err := checkLibraryEntry(parent, part, true); err != nil {
+			parent.Close()
+			return nil, err
+		}
+		child, err := childDirectory(parent, part, false)
+		parent.Close()
+		if err != nil {
+			return nil, err
+		}
+		parent = child
+	}
+	return parent, nil
 }
 
 func packStage(id uuid.UUID) string {
 	return ".bonnyread-import-" + id.String() + ".pack.part"
 }
 
-// CommitPack publishes a retained copy and keeps its staged hardlink until
-// the catalog transaction commits. Replay accepts an existing destination
-// only if the staged name proves it was published by this journal.
-func (roots *Roots) CommitPack(ctx context.Context, library *os.Root, id uuid.UUID, effect Effect) error {
-	// Pack publication requires durable directory sync after linking the file.
+// OpenPackTarget creates the journaled destination's parent under the caller's
+// write fence. The caller holds the directory open through preparation.
+func OpenPackTarget(library *os.Root, destination string) (*os.Root, error) {
 	if runtime.GOOS == "windows" {
-		return errors.ErrUnsupported
+		return nil, errors.ErrUnsupported
 	}
-	if id == uuid.Nil || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
-		return ErrConflict
+	key := LibraryPathKey(filepath.Base(destination))
+	if !safeRelative(destination) || strings.HasPrefix(key, ".bonnyread-import-") && strings.HasSuffix(key, ".part") {
+		return nil, ErrConflict
 	}
-	target, err := openDirectory(library, filepath.Dir(effect.Destination), true)
-	if err != nil {
-		return err
-	}
-	defer target.Close()
-	stage, destination := packStage(id), filepath.Base(effect.Destination)
+	return openDirectory(library, filepath.Dir(destination), true)
+}
+
+// PreparedPack holds a verified file in the destination directory, either a
+// private temporary copy or the existing journal stage left by a prior attempt.
+type PreparedPack struct {
+	target      *os.Root
+	id          uuid.UUID
+	destination string
+	name        string
+	temporary   bool
+	info        os.FileInfo
+	changed     time.Time
+}
+
+func packLinks(target *os.Root, stage, destination string) (placed, staged os.FileInfo, err error) {
 	if err := checkLibraryEntry(target, destination, false); err != nil {
-		return err
+		return nil, nil, err
 	}
 	placed, placedErr := target.Lstat(destination)
 	staged, stageErr := target.Lstat(stage)
 	switch {
 	case placedErr == nil:
 		if stageErr != nil || !staged.Mode().IsRegular() || !os.SameFile(placed, staged) {
-			return ErrConflict
+			return nil, nil, ErrConflict
 		}
 	case !errors.Is(placedErr, fs.ErrNotExist):
-		return placedErr
-	case stageErr != nil && !errors.Is(stageErr, fs.ErrNotExist):
-		return stageErr
+		return nil, nil, placedErr
 	}
-	if errors.Is(stageErr, fs.ErrNotExist) {
-		if err := roots.stagePack(ctx, target, stage, effect); err != nil {
-			return err
-		}
-	} else {
-		got, err := inspect(ctx, target, stage)
-		if err != nil || got != effect.Fingerprint {
-			return errors.Join(ErrConflict, err)
-		}
+	if stageErr != nil && !errors.Is(stageErr, fs.ErrNotExist) {
+		return nil, nil, stageErr
 	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if errors.Is(placedErr, fs.ErrNotExist) {
-		// Exclusive link, even when a competing file has the same contents.
-		if err := target.Link(stage, destination); err != nil {
-			return err
-		}
-	}
-	return syncDirectory(target)
+	return placed, staged, nil
 }
 
-func (roots *Roots) stagePack(ctx context.Context, target *os.Root, stage string, effect Effect) (result error) {
+// PreparePack hashes a replay stage or copies and hashes a new private file.
+// It leaves both the journal stage and the final name for fenced publication.
+func (roots *Roots) PreparePack(ctx context.Context, target *os.Root, id uuid.UUID, effect Effect) (*PreparedPack, error) {
+	if runtime.GOOS == "windows" {
+		return nil, errors.ErrUnsupported
+	}
+	if id == uuid.Nil || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
+		return nil, ErrConflict
+	}
+	stage := packStage(id)
+	_, staged, err := packLinks(target, stage, filepath.Base(effect.Destination))
+	if err != nil {
+		return nil, err
+	}
+	prepared := &PreparedPack{target: target, id: id, destination: effect.Destination, name: stage}
+	if staged != nil {
+		reader, err := openRegular(target, stage)
+		if err != nil {
+			return nil, errors.Join(ErrConflict, err)
+		}
+		defer reader.Close()
+		if err := prepared.capture(reader); err != nil {
+			return nil, err
+		}
+		got, err := copyFingerprint(ctx, io.Discard, reader)
+		if err != nil || got != effect.Fingerprint {
+			return nil, errors.Join(ErrConflict, err)
+		}
+	} else if err := roots.copyPack(ctx, prepared, effect); err != nil {
+		return nil, err
+	}
+	return prepared, nil
+}
+
+func (roots *Roots) copyPack(ctx context.Context, prepared *PreparedPack, effect Effect) (result error) {
 	source, err := openDirectory(roots.downloads, filepath.Dir(effect.Source), false)
 	if err != nil {
 		return err
@@ -130,24 +166,119 @@ func (roots *Roots) stagePack(ctx context.Context, target *os.Root, stage string
 	}
 	defer reader.Close()
 	if effect.BeforeCopy != nil {
-		if err := effect.BeforeCopy(target); err != nil {
+		if err := effect.BeforeCopy(prepared.target); err != nil {
 			return err
 		}
 	}
-	temporary := packStage(uuid.New())
-	writer, err := target.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	prepared.name = ".bonnyread-import-" + prepared.id.String() + "." + uuid.NewString() + ".pack.part"
+	writer, err := prepared.target.OpenFile(prepared.name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 	if err != nil {
 		return err
 	}
-	defer func() { result = errors.Join(result, target.Remove(temporary), syncDirectory(target)) }()
+	prepared.temporary = true
+	defer func() {
+		if result != nil {
+			result = errors.Join(result, prepared.Close())
+		}
+	}()
+	prepared.info, err = writer.Stat()
+	if err != nil {
+		return errors.Join(err, writer.Close())
+	}
 	got, err := copyFingerprint(ctx, writer, reader)
-	if err := errors.Join(err, writer.Sync(), writer.Close()); err != nil {
+	if err := errors.Join(err, writer.Sync(), prepared.capture(writer), writer.Close()); err != nil {
 		return err
 	}
 	if got != effect.Fingerprint {
 		return ErrConflict
 	}
-	return target.Link(temporary, stage)
+	return nil
+}
+
+func (prepared *PreparedPack) capture(file *os.File) error {
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	changed, err := packChangeTime(file)
+	if err != nil {
+		return err
+	}
+	prepared.info, prepared.changed = info, changed
+	return nil
+}
+
+// Publish revalidates the verified file and directory in the caller's write
+// fence before linking either durable name. Both links are exclusive.
+func (prepared *PreparedPack) Publish(ctx context.Context, library *os.Root) error {
+	target, err := openExistingPackTarget(library, prepared.destination)
+	if err != nil {
+		return err
+	}
+	defer target.Close()
+	before, err := prepared.target.Stat(".")
+	if err != nil {
+		return err
+	}
+	now, err := target.Stat(".")
+	if err != nil || !os.SameFile(before, now) {
+		return errors.Join(ErrConflict, err)
+	}
+	stage, destination := packStage(prepared.id), filepath.Base(prepared.destination)
+	placed, staged, err := packLinks(target, stage, destination)
+	if err != nil {
+		return err
+	}
+	if prepared.temporary && staged != nil || !prepared.temporary && staged == nil {
+		return ErrConflict
+	}
+	file, err := openRegular(target, prepared.name)
+	if err != nil {
+		return errors.Join(ErrConflict, err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	changed, err := packChangeTime(file)
+	if err != nil {
+		return err
+	}
+	if staged != nil && !os.SameFile(staged, info) || !os.SameFile(prepared.info, info) || prepared.info.Size() != info.Size() ||
+		!prepared.info.ModTime().Equal(info.ModTime()) || !prepared.changed.Equal(changed) {
+		return ErrConflict
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if prepared.temporary {
+		if err := target.Link(prepared.name, stage); err != nil {
+			return err
+		}
+	}
+	if placed == nil {
+		if err := target.Link(stage, destination); err != nil {
+			return err
+		}
+	}
+	return syncDirectory(target)
+}
+
+// Close removes only the private temporary name. A journal stage belongs to
+// the fenced operation and survives an interrupted catalog commit.
+func (prepared *PreparedPack) Close() error {
+	if !prepared.temporary {
+		return nil
+	}
+	got, err := prepared.target.Lstat(prepared.name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil || prepared.info == nil || !os.SameFile(prepared.info, got) {
+		return errors.Join(ErrConflict, err)
+	}
+	return errors.Join(prepared.target.Remove(prepared.name), syncDirectory(prepared.target))
 }
 
 // CleanPack removes only the journal's staging link after catalog commit.

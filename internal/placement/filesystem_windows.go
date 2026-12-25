@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -63,3 +64,5 @@ func openRegularFile(root *os.Root, name string) (*os.File, error) {
 	}
 	return os.NewFile(uintptr(handle), name), nil
 }
+
+func packChangeTime(*os.File) (time.Time, error) { return time.Time{}, errors.ErrUnsupported }

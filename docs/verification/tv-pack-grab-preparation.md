@@ -86,12 +86,16 @@ placement and its monitored episode identities, the release decision and
 the destination root marker. It persists the whole plan as
 `tv_pack_placements` before writing the library. Each row binds the source
 fingerprint, root marker, destination and all episode slots for one file.
-Publication uses an exclusive hardlink from a verified staging copy, with a
-second link held as proof of ownership until catalog commit. A file with the
-same bytes but without that link is a conflict. The source stays in the
-client directory.
+Source hashing, copying and replay hashing run outside the catalog writer
+lock. Copying writes an attempt-private temporary file in the marked
+destination directory. Publication rechecks the fence, reservation, current
+authority, journal, root and destination before creating the exclusive links.
+The journal link remains as proof of ownership until catalog commit. A file
+with the same bytes but without that link is a conflict. The source stays in
+the client directory.
 
-The River attempt, subject fence and reservation version guard each write.
+The River attempt, subject fence and reservation version guard publication,
+catalog writes and journal cleanup.
 The file, all its episode links, coverage updates and journal progress commit
 in one transaction. An interrupted placement can resume from the journal
 without fresh client history. If the catalog transaction rolls back after
@@ -125,8 +129,6 @@ and events, cancellation, and compatibility checks for
 every writer during rolling upgrades. General startup recovery and operator
 reconciliation remain open. In particular, a process killed during transfer
 may leave an attempt temporary file, and a permanently stale or conflicted
-journal needs operator reconciliation. The private executor holds the
-catalog writer lock while hashing and placing files. Measure contention and
-move long transfers out of that lock before opening the feature. Retire
-operations and upgrades, sidecars, probe and title-required policy, metadata
-writers and media-server refresh are outside this increment.
+journal needs operator reconciliation. Retire operations and upgrades,
+sidecars, probe and title-required policy, metadata writers and media-server
+refresh are outside this increment.
