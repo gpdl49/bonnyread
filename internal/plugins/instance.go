@@ -47,12 +47,16 @@ func (e *ExecutionError) Unwrap() error { return e.Cause }
 // on the instance, including Close.
 type Instance struct {
 	module     api.Module
+	env        *hostEnv
 	stderr     *guestStderr
 	timeout    time.Duration
 	inputLimit int
 }
 
-func (i *Instance) Close(ctx context.Context) error { return i.module.Close(ctx) }
+func (i *Instance) Close(ctx context.Context) error {
+	i.env.forget(i.module)
+	return i.module.Close(ctx)
+}
 
 func (i *Instance) Describe(ctx context.Context) (json.RawMessage, error) {
 	return i.invoke(ctx, "bonny_describe", nil, false)

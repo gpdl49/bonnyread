@@ -23,7 +23,8 @@
 // instance, which the host must discard.
 //
 // An instance is single-threaded and the host serializes calls, so the SDK
-// uses no locks. ABI v1 has no host imports yet; the SDK does not declare any.
+// uses no locks. The host functions of import module bonny are wrapped in
+// host.go; see [HTTPDo] and its siblings.
 package guest
 
 import (

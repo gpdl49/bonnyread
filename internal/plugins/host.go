@@ -47,6 +47,9 @@ func (h *Host) Close(ctx context.Context) error { return h.cache.Close(ctx) }
 type Config struct {
 	MemoryLimitPages uint32        // Zero uses DefaultMemoryPages.
 	Timeout          time.Duration // Zero uses 30 seconds. Caller deadlines can shorten it.
+	// Env binds the host functions of module bonny to this configuration's
+	// grants and services. Nil grants nothing: only now_ms works.
+	Env *Env
 }
 
 // Plugin owns a runtime and compiled guest for one plug-in configuration.
@@ -54,6 +57,7 @@ type Plugin struct {
 	runtime  wazero.Runtime
 	compiled wazero.CompiledModule
 	config   Config
+	env      *hostEnv
 }
 
 // Load compiles a reactor and checks its required export signatures. Guest
@@ -84,10 +88,19 @@ func (h *Host) Load(ctx context.Context, wasm []byte, cfg Config) (*Plugin, erro
 		_ = rt.Close(context.Background())
 		return nil, fmt.Errorf("instantiate WASI: %w", err)
 	}
+	env := newHostEnv(cfg.Env)
+	if err := instantiateHostModule(ctx, rt, env); err != nil {
+		_ = rt.Close(context.Background())
+		return nil, fmt.Errorf("instantiate host functions: %w", err)
+	}
 	compiled, err := rt.CompileModule(ctx, wasm)
 	if err != nil {
 		_ = rt.Close(context.Background())
 		return nil, fmt.Errorf("compile plug-in: %w", err)
+	}
+	if err := validateImports(compiled); err != nil {
+		_ = rt.Close(context.Background())
+		return nil, err
 	}
 	if err := validateExports(compiled); err != nil {
 		_ = rt.Close(context.Background())
@@ -97,7 +110,7 @@ func (h *Host) Load(ctx context.Context, wasm []byte, cfg Config) (*Plugin, erro
 		_ = rt.Close(context.Background())
 		return nil, err
 	}
-	return &Plugin{runtime: rt, compiled: compiled, config: cfg}, nil
+	return &Plugin{runtime: rt, compiled: compiled, config: cfg, env: env}, nil
 }
 
 func (p *Plugin) Close(ctx context.Context) error { return p.runtime.Close(ctx) }
@@ -135,6 +148,29 @@ func validateExports(compiled wazero.CompiledModule) error {
 	return nil
 }
 
+// validateImports rejects a module that imports anything other than WASI
+// preview 1 and the known functions of module bonny, so an unknown host
+// function fails at install rather than at first instantiation.
+func validateImports(compiled wazero.CompiledModule) error {
+	known := map[string]bool{"now_ms": true, "result_take": true}
+	for _, name := range hostFunctions {
+		known[name] = true
+	}
+	for _, fn := range compiled.ImportedFunctions() {
+		module, name, _ := fn.Import()
+		switch {
+		case module == wasi_snapshot_preview1.ModuleName:
+		case module == HostModule && known[name]:
+		default:
+			return fmt.Errorf("plug-in imports unknown function %s.%s", module, name)
+		}
+	}
+	if len(compiled.ImportedMemories()) != 0 {
+		return errors.New("plug-in must not import memory")
+	}
+	return nil
+}
+
 func signatureMatches(fn api.FunctionDefinition, params, results []api.ValueType) bool {
 	return fn != nil && slices.Equal(fn.ParamTypes(), params) && slices.Equal(fn.ResultTypes(), results)
 }
@@ -162,6 +198,7 @@ func (p *Plugin) NewInstance(ctx context.Context) (*Instance, error) {
 	}
 	i := &Instance{
 		module:     mod,
+		env:        p.env,
 		stderr:     stderr,
 		timeout:    p.config.Timeout,
 		inputLimit: int(p.config.MemoryLimitPages) * wasmPageBytes,

@@ -6,6 +6,8 @@ require (
 	ariga.io/atlas v0.36.2-0.20250730182955-2c6300d0a3e1
 	entgo.io/ent v0.14.6
 	filippo.io/age v1.4.0
+	github.com/PuerkitoBio/goquery v1.13.0
+	github.com/andybalholm/cascadia v1.3.5
 	github.com/autobrr/go-torrent v1.1.1
 	github.com/cbroglie/mustache v1.4.2
 	github.com/dlclark/regexp2 v1.11.5
