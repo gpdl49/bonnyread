@@ -875,35 +875,35 @@
       "id": "sonarr-parsertests",
       "kind": "tv",
       "reference": "arr-pinned",
-      "sha256": "36e76a9edcb5876655a25ffa1b458ede7ab1ce9c8470a55b61fd4cead8083366",
-      "cases": 1374,
+      "sha256": "fcdf148f6c15bbbfd4287f09aae9e3b3b5ed90614ef8e017380f74b7cd8b4b4d",
+      "cases": 1447,
       "entries": {
         "path": 51,
-        "title": 1323
+        "title": 1396
       },
       "overall": [
         {
           "implementation": "stock-rls",
           "structure": {
-            "matching": 0,
-            "total": 630
+            "matching": 10,
+            "total": 699
           },
           "combined": {
-            "matching": 268,
-            "total": 1374
+            "matching": 278,
+            "total": 1447
           },
           "parse_errors": 0,
-          "invalid_observations": 35
+          "invalid_observations": 39
         },
         {
           "implementation": "runtime-tv",
           "structure": {
-            "matching": 630,
-            "total": 630
+            "matching": 699,
+            "total": 699
           },
           "combined": {
-            "matching": 1374,
-            "total": 1374
+            "matching": 1447,
+            "total": 1447
           },
           "parse_errors": 0,
           "invalid_observations": 0
@@ -1046,19 +1046,19 @@
         {
           "axis": "language",
           "required_by": "OPN-019",
-          "assertions": 18,
+          "assertions": 22,
           "status": "measured",
           "implementations": [
             {
               "implementation": "stock-rls",
               "matching": 6,
               "mismatching": 11,
-              "invalid": 1,
+              "invalid": 5,
               "unsupported": []
             },
             {
               "implementation": "runtime-tv",
-              "matching": 18,
+              "matching": 22,
               "mismatching": 0,
               "invalid": 0,
               "unsupported": []
@@ -1090,13 +1090,13 @@
         {
           "axis": "group",
           "required_by": "EVL-016",
-          "assertions": 224,
+          "assertions": 271,
           "status": "measured",
           "implementations": [
             {
               "implementation": "stock-rls",
-              "matching": 66,
-              "mismatching": 138,
+              "matching": 67,
+              "mismatching": 184,
               "invalid": 0,
               "unsupported": [
                 {
@@ -1108,7 +1108,7 @@
             },
             {
               "implementation": "runtime-tv",
-              "matching": 224,
+              "matching": 271,
               "mismatching": 0,
               "invalid": 0,
               "unsupported": []

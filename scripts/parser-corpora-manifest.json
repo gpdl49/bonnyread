@@ -38,6 +38,7 @@
       "src/NzbDrone.Core.Test/ParserTests/UnicodeReleaseParserFixture.cs": "60c47dbfcf48692b4608f635335596572814264e142ab4960c32a5cbf0af130d",
       "src/NzbDrone.Core.Test/ParserTests/UrlFixture.cs": "9a487c514225e955b322c9e95b6759f61340e5191970a5aba355d2d01b9b9b17",
       "src/NzbDrone.Core.Test/ParserTests/ValidateParsedEpisodeInfoFixture.cs": "622eee7064d373771ce3ccb026dd1a8fab951b118cbbeeac07d580cc68391f53",
+      "src/NzbDrone.Core/Indexers/XmlCleaner.cs": "17d0e98c3d58ca74471a908585e103cc0a2c47d792c37dad42b7f35f2e8bf283",
       "src/NzbDrone.Core/Qualities/Quality.cs": "8ee20b2e04bbb898621a4e7d6786d0fcecf557341b7937ab62c1f0c9896cf621",
       "src/NzbDrone.Core/Tv/Episode.cs": "d40d1a04b9b9b1c10af26567976b9971ac01d1dc40ea1d4661565d80bce8394a"
     }
@@ -74,7 +75,7 @@
     }
   },
   "corpus_sha256": {
-    "sonarr-tv.json": "36e76a9edcb5876655a25ffa1b458ede7ab1ce9c8470a55b61fd4cead8083366",
+    "sonarr-tv.json": "fcdf148f6c15bbbfd4287f09aae9e3b3b5ed90614ef8e017380f74b7cd8b4b4d",
     "radarr-movie.json": "ddfe169d099072c8bd12fe54fd4086f44d89c4886e5ec289fdbab9f81fae44b6"
   }
 }

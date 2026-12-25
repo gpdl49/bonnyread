@@ -103,9 +103,10 @@ subtitles remained 4/4.
 Re-running the Radarr projection with main's runtime at `453a184` reproduced
 the historical counts. The parity runtime meets or exceeds the frozen
 cascade on every measured Radarr attribute and preserved every matching
-assertion from main. **OPN-019 stays open.** The measurement covers the pinned
-projection and leaves the omitted Arr rows and assertions and Dictionarry
-agreement unresolved.
+assertion from main. **OPN-019 stayed open** at that point: the measurement
+covered the pinned projection and left the omitted Arr rows and assertions and
+Dictionarry agreement unresolved. The omitted rows became reviewed exceptions
+on 2026-12-25 ([E1.1 closure](#e11-closure-2026-12-25)).
 
 `go test -bench` on the historical 34 synthetic cases measured a median of **59.2 µs**
 across five reported p50 values (56.9–61.3 µs). Each iteration called the typed
@@ -503,21 +504,27 @@ The floor minimums equal the totals and there are no known failures. The
 Sonarr floor rises to 1374/1374 in the same change; see
 [sonarr-evaluation.md](sonarr-evaluation.md#absolute-ranges-and-exact-language-arrays-2026-12-24).
 
-**E1.1 is not closed by this measurement.** What remains open:
+### E1.1 closure (2026-12-25)
 
-- **Radarr rows that are not projected.** The exporter emits 764 of the 1,034
-  inline rows it finds, plus 67 cases from all 25 generator rows. Skip
-  reasons: unsupported subject 184, block statement 24, unsupported argument
-  22, unsupported local 15, no projectable assertion 14, unsupported accessor
-  6, unparsed argument 5. Recognized assertions it leaves unprojected:
-  poisoned language axis 8, `Original` language 5, PortugueseBR language 4,
-  raw hardcoded-subtitle token 4, Flemish language 1. The emitted rows assert
-  no codec or HDR. Until these are projected, an 831/831 score does not cover
-  "every case" of the Radarr suite.
-- **Sonarr.** The Sonarr TV corpus (1374 projected cases) is scored by the
-  runtime TV parser in its own floor; see
-  [sonarr-evaluation.md](sonarr-evaluation.md).
-- **Dictionarry agreement** and the RDM-020 fixture review are unchanged.
+The exporter emits 764 of the 1,034 inline Radarr rows it finds, plus 67 cases
+from all 25 generator rows. Since 2026-12-25 every one of the 270 skipped rows
+and every recognised assertion left unprojected is a reviewed exception with
+its upstream path and line in [arr-exceptions.json](arr-exceptions.json),
+grouped into classes with a disposition and rationale (see
+[arr-audit.md](arr-audit.md#reviewed-exceptions-2026-12-25)). The Radarr rows
+are ISO code lookups (43), slugs (75), title normalisation (39), cleaned-title
+comparisons (15), subtitle file names (36), quality detection sources (22),
+scene checks (12), Original (5) and regional languages (11), unaxed
+properties (10) and random input (2). None is a release-name assertion the
+corpus could hold without a new axis, a new vocabulary or a ported Arr helper.
+`TestRadarrRuntimeFloor` fails on a skipped row without an exception and on a
+stale exception. The Sonarr corpus gained 73 cases (1447/1447) and its 253
+remaining skips are reviewed the same way; see
+[sonarr-evaluation.md](sonarr-evaluation.md#input-rewrites-title-info-years-and-reviewed-exceptions-2026-12-25).
+
+The emitted rows assert no codec or HDR; those axes are measured only against
+the synthetic corpora ([attribute-agreement.md](attribute-agreement.md)).
+Dictionarry agreement and the RDM-020 fixture review are unchanged.
 
 ## Regex coverage
 

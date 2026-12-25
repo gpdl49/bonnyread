@@ -13,7 +13,8 @@ measured only against Bonnyread's synthetic examples, which are not an
 upstream reference.
 
 The OPN-019 status in `docs/spec/15-open-items.md` records this result and
-its gaps. E1.1 stays open.
+its gaps. Since 2026-12-25 every unprojected Arr row is a reviewed exception
+([arr-exceptions.json](arr-exceptions.json)), and OPN-019 is closed.
 
 ## Inputs
 
@@ -22,7 +23,7 @@ its gaps. E1.1 stays open.
 | `synthetic-movie` | Bonnyread synthetic | movie | 46 | 46 title | in [JSON](attribute-agreement.json) |
 | `synthetic-tv` | Bonnyread synthetic | tv | 35 | 35 title | in JSON |
 | `radarr-parsertests` | Radarr `c90668a5` | movie | 831 | 699 title, 121 folder, 11 path | `ddfe169d…` |
-| `sonarr-parsertests` | Sonarr `a8a82905` | tv | 1374 | 1323 title, 51 path | `36e76a9e…` |
+| `sonarr-parsertests` | Sonarr `a8a82905` | tv | 1447 | 1396 title, 51 path | `fcdf148f…` |
 
 The Arr digests are the ones `scripts/parser-corpora-manifest.json` pins, and
 the evaluator refuses any other export before it parses it. The provenance
@@ -87,21 +88,21 @@ Structure: rls 32/173, runtime 173/173. Combined: rls 261/831, runtime
 | modifier | 348 | 311/348 (89.4%) | 311/328 (94.8%) | 348/348 (100%) | 17 / 0 / 20 entry_not_title |
 | codec | 0 | — | — | — | no reference assertions |
 | HDR | 0 | — | — | — | no reference assertions |
-| language | 18 | 6/18 (33.3%) | 6/18 (33.3%) | 18/18 (100%) | 11 / 1 / 0 |
+| language | 22 | 6/22 (27.3%) | 6/22 (27.3%) | 22/22 (100%) | 11 / 5 / 0 |
 | language_contains | 148 | 38/148 (25.7%) | 38/148 (25.7%) | 148/148 (100%) | 76 / 34 / 0 |
-| group | 224 | 66/224 (29.5%) | 66/204 (32.4%) | 224/224 (100%) | 138 / 0 / 20 entry_not_title |
+| group | 271 | 67/271 (24.7%) | 67/251 (26.7%) | 271/271 (100%) | 184 / 0 / 20 entry_not_title |
 | revision | 359 | 348/359 (96.9%) | 348/359 (96.9%) | 359/359 (100%) | 11 / 0 / 0 |
 | hash | 36 | 35/36 (97.2%) | 35/36 (97.2%) | 36/36 (100%) | 1 / 0 / 0 |
 
-Structure: rls 0/630, runtime 630/630. Combined: rls 268/1374, runtime
-1374/1374. Neither had parse errors. rls had 35 invalid observations. All of
+Structure: rls 10/699, runtime 699/699. Combined: rls 278/1447, runtime
+1447/1447. Neither had parse errors. rls had 39 invalid observations. All of
 them are language tokens that rls reports but the frozen projection's ISO
 639-1 table does not map (dub and dual-language markers, Chinese script tags
-and the like), plus one duplicate set member. Even if all 35 counted as
-matches, rls would reach 7/18 and 72/148 on the two language axes. The rls
-structure score is 0 because nearly every Sonarr structure case asserts an
+and the like), plus one duplicate set member. Even if all 39 counted as
+matches, rls would reach 11/22 and 72/148 on the two language axes. The rls
+structure score is low because nearly every Sonarr structure case asserts an
 axis the rls projection does not supply (absolute numbers, full season), as
-in the D8 run.
+in the D8 run; its 10 structure matches are cases that assert only a year.
 
 ## Synthetic reference (codec and HDR)
 
@@ -128,7 +129,8 @@ Combined: movie rls 30/46, runtime 46/46. TV rls 21/35, runtime 35/35.
 
 ## Gaps
 
-These are stated explicitly, and none is closed by this measurement:
+These are stated explicitly. Gap 2 is resolved by reviewed exceptions; the
+others stand:
 
 1. **Codec and HDR have no upstream reference.** At the pins, Sonarr's
    `ParsedEpisodeInfo` and `QualityModel` and Radarr's `ParsedMovieInfo` and
@@ -138,24 +140,25 @@ These are stated explicitly, and none is closed by this measurement:
    synthetic cases or Dictionarry custom-format conditions. It cannot come
    from the Arr tests.
 2. **Unprojected upstream rows.** The Radarr export emits 764 of 1,034 inline
-   rows plus 67 generator cases. The Sonarr export emits 1,282 of 1,608 inline
-   rows plus 92 generator cases. The skip reasons are in
-   [arr-audit.md](arr-audit.md) and
-   [evaluation.md](evaluation.md#e11-radarr-projection-status). These counts
-   cover the projection, not every upstream test.
+   rows plus 67 generator cases. The Sonarr export emits 1,355 of 1,608 inline
+   rows plus 92 generator cases. Every skipped row is a reviewed exception with
+   its upstream line in [arr-exceptions.json](arr-exceptions.json); the classes
+   are in [arr-audit.md](arr-audit.md#reviewed-exceptions-2026-12-25). None of
+   them asserts an axis this record measures in a form the corpus can hold.
 3. **rls is not scored on path or folder entries.** That covers 132 Radarr
    cases (11 path, 121 folder) and 51 Sonarr path cases. They stay in rls's
    denominators as `entry_not_title`, and the "title entries only" column
    shows the rate without them.
 4. **The rls projection is frozen.** It is the D8 adapter, unchanged, so the
-   recorded D8 TV results still reproduce. Its ISO table produces the 35
+   recorded D8 TV results still reproduce. Its ISO table produces the 39
    Sonarr invalid language observations, and it omits a resolution key when
    rls has none (the `no_projectable_observation` counts).
 5. **Custom-format agreement for rls** stays unmeasured (see
    [dictionarry-audit.md](dictionarry-audit.md)).
 
-The runtime floors are unchanged: [floors.json](floors.json) and
-[sonarr-floors.json](sonarr-floors.json) still require every assertion.
+The runtime floors require every assertion: [floors.json](floors.json)
+(Radarr, unchanged) and [sonarr-floors.json](sonarr-floors.json) (Sonarr,
+re-baselined to 1447/1447 on 2026-12-25).
 
 ## Reproduce
 
@@ -187,5 +190,6 @@ directory is deleted. To record a new
 measurement after a deliberate parser or pin change, write the `go run`
 output over `attribute-agreement.json`, then update this report.
 
-Measured 2026-12-25 on darwin/arm64 with Go 1.27.5. The counts do not depend
-on the host.
+Measured 2026-12-25 on darwin/arm64 with Go 1.27.5, and re-recorded the same
+day on linux/amd64 with Go 1.27.1 after the Sonarr corpus grew to 1,447 cases.
+The counts do not depend on the host.

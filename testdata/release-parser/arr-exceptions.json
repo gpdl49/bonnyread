@@ -1,0 +1,793 @@
+{
+  "format": "bonnyread-arr-exceptions",
+  "format_version": 1,
+  "reviewed": "2026-12-25",
+  "extractor": {
+    "path": "internal/releaseparser/eval/arr_export.py",
+    "sha256": "0f68192b55b13b2cba2552f09e97541f8ae9b9ffdfff3b2c35381f393e86dff6"
+  },
+  "note": "Reviewed exceptions for every pinned Sonarr and Radarr parser-test row the export skips and every recognised assertion it does not project. Upstream references are <path>#L<line> at each app's revision. No fixture inputs or expectations are recorded (D24).",
+  "classes": {
+    "iso-code-lookup": {
+      "disposition": "out-of-scope",
+      "rationale": "IsoLanguages.Find maps two- and three-letter ISO codes to Arr's language enum. Bonnyread stores ISO 639 codes directly (EVL-035), so there is no enum lookup to mirror, and the fixture reads no release name."
+    },
+    "title-normalisation": {
+      "disposition": "out-of-scope",
+      "rationale": "CleanSeriesTitle, NormalizeTitle and NormalizeEpisodeTitle build matching keys for series, movie and episode-title lookup. That is identification, not release-name structure, and the corpus has no axis for a matching key."
+    },
+    "cleaned-title-comparison": {
+      "disposition": "deferred",
+      "rationale": "The assertion compares the parsed title with the expected title after Arr's CleanSeriesTitle or CleanMovieTitle has been applied to both, and Sonarr's rows read the search-time ParseSeriesName entry. The exact title axis cannot express a comparison modulo a normaliser without porting that normaliser; exact titles stay measured on the title axis of both corpora."
+    },
+    "url-slug": {
+      "disposition": "out-of-scope",
+      "rationale": "Radarr's slug helper builds URL slugs from titles. It is not release-name parsing and has no corpus axis."
+    },
+    "scene-checker": {
+      "disposition": "no-corpus-axis",
+      "rationale": "SceneChecker decides whether a name looks like a scene release name, for import and renaming decisions. The corpus has no axis for that judgement."
+    },
+    "subtitle-filename-language": {
+      "disposition": "out-of-scope",
+      "rationale": "ParseSubtitleLanguage and ParseSubtitleLanguageInformation read sidecar subtitle file names (language tags, forced, hearing impaired). SUB-003 assigns that to import's sidecar indexing, not to release-name parsing."
+    },
+    "quality-detection-source": {
+      "disposition": "no-corpus-axis",
+      "rationale": "The row asserts only QualityDetectionSource (name, extension or unknown), Arr's record of where a quality came from. The corpus measures the resulting source and resolution, which other rows assert."
+    },
+    "original-language-sentinel": {
+      "disposition": "spec-excluded",
+      "rationale": "The row asserts Original as a parsed language, with an exact language count. EVL-035 allows Original only as a condition and profile sentinel; a parse result never reports it."
+    },
+    "regional-language": {
+      "disposition": "deferred",
+      "rationale": "The row asserts Latin American Spanish, Brazilian Portuguese or Flemish. The corpus language vocabulary is ISO 639-1 plus Unknown, and the runtime folds these into es, pt and nl. EVL-035 allows region codes (es-419, pt-BR); projecting them needs a regional parse vocabulary in the runtime parsers and the language conditions."
+    },
+    "language-axis-poisoned": {
+      "disposition": "deferred",
+      "rationale": "A language assertion in an emitted row names Original or a regional language beside ISO languages, so the whole language axis of that row is dropped (see original-language-sentinel and regional-language); the row keeps its other axes."
+    },
+    "wall-clock-dates": {
+      "disposition": "covered-elsewhere",
+      "rationale": "The input is built from the current date in a loop, so no static input exists. Future and implausibly old air dates are covered by the synthetic TV parser test TestParseRejectsAmbiguousAndFutureDates."
+    },
+    "random-input": {
+      "disposition": "covered-elsewhere",
+      "rationale": "The input is random. Rejection of fixed junk names is measured by the projected CrapParserFixture rows, and robustness on arbitrary input by FuzzTVParse and FuzzMovieParse."
+    },
+    "no-assertion": {
+      "disposition": "covered-elsewhere",
+      "rationale": "The row only calls the parser and asserts that it does not throw. FuzzTVParse covers that the runtime never panics on arbitrary input."
+    },
+    "parsing-service": {
+      "disposition": "out-of-scope",
+      "rationale": "GetEpisodes maps a parse result to library episodes through mocked series and episode services (scene numbering). That is identification and search, not the parser."
+    },
+    "season-title-helper": {
+      "disposition": "no-corpus-axis",
+      "rationale": "ParseSeasonTitle is Sonarr's helper that names season packs for its decision engine; its rows assert its own result object, including null results. Bonnyread has no such entry and the corpus has no axis for it."
+    },
+    "unaxed-property": {
+      "disposition": "no-corpus-axis",
+      "rationale": "The row asserts only properties without a corpus axis (ReleaseTitle, SeriesTitleInfo.AllTitles, a raw hardcoded-subtitle token, NormalizeImdbId), so nothing projects."
+    },
+    "path-shape": {
+      "disposition": "deferred",
+      "rationale": "The row builds its path with Path.Combine or asserts through an array length, which the exporter does not evaluate. The path entry is measured by the 31 projected Sonarr path rows."
+    },
+    "ambiguous-single-or-default": {
+      "disposition": "no-corpus-axis",
+      "rationale": "SingleOrDefault() == 0 holds for both an empty list and the list [0]. The list axes are exact, so neither can be asserted; the rows keep their other axes."
+    },
+    "implied-not-null": {
+      "disposition": "covered-elsewhere",
+      "rationale": "A NotBeNull or NotBeEmpty check on a parse result. The implied.accepted floor count scores acceptance for every context case."
+    },
+    "unaxed-assertion": {
+      "disposition": "no-corpus-axis",
+      "rationale": "An assertion on a property with no corpus axis inside an emitted row (season extras, season titles, split episodes, season parts, special absolute numbers, detection sources, AllTitles, TitleWithoutYear, ReleaseTitle). The row keeps its other axes."
+    }
+  },
+  "apps": {
+    "sonarr": {
+      "repository": "https://github.com/Sonarr/Sonarr",
+      "revision": "a8a82905e7cebad06a8414d84124cd13899abb89",
+      "corpus_sha256": "fcdf148f6c15bbbfd4287f09aae9e3b3b5ed90614ef8e017380f74b7cd8b4b4d",
+      "skipped_rows": 253,
+      "generator_skipped_rows": 0,
+      "files": {
+        "src/NzbDrone.Core.Test/ParserTests/AbsoluteEpisodeNumberParserFixture.cs": [
+          {"id": "sonarr-absoluteepisodenumberparserfixture-l247", "line": 247, "method": "should_handle_ambiguously_named_anime_files_in_batch_release", "reason": "unsupported-subject", "class": "path-shape"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/CrapParserFixture.cs": [
+          {"id": "sonarr-crapparserfixture-l73", "line": 73, "method": "should_not_parse_random", "reason": "block-statement", "class": "random-input"},
+          {"id": "sonarr-crapparserfixture-l74", "line": 74, "method": "should_not_parse_random", "reason": "block-statement", "class": "random-input"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs": [
+          {"id": "sonarr-dailyepisodeparserfixture-l74", "line": 74, "method": "should_not_accept_ancient_daily_series", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l75", "line": 75, "method": "should_not_accept_ancient_daily_series", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l76", "line": 76, "method": "should_not_accept_ancient_daily_series", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l77", "line": 77, "method": "should_not_accept_ancient_daily_series", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l78", "line": 78, "method": "should_not_accept_ancient_daily_series", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l79", "line": 79, "method": "should_not_accept_ancient_daily_series", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l80", "line": 80, "method": "should_not_accept_ancient_daily_series", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l87", "line": 87, "method": "should_not_accept_future_dates", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l88", "line": 88, "method": "should_not_accept_future_dates", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l89", "line": 89, "method": "should_not_accept_future_dates", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l90", "line": 90, "method": "should_not_accept_future_dates", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l91", "line": 91, "method": "should_not_accept_future_dates", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l92", "line": 92, "method": "should_not_accept_future_dates", "reason": "block-statement", "class": "wall-clock-dates"},
+          {"id": "sonarr-dailyepisodeparserfixture-l93", "line": 93, "method": "should_not_accept_future_dates", "reason": "block-statement", "class": "wall-clock-dates"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/IsoLanguagesFixture.cs": [
+          {"id": "sonarr-isolanguagesfixture-l12", "line": 12, "method": "should_return_iso_language_for_English", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l13", "line": 13, "method": "should_return_iso_language_for_English", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l14", "line": 14, "method": "should_return_iso_language_for_English", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l15", "line": 15, "method": "should_return_iso_language_for_English", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l22", "line": 22, "method": "unknown_or_invalid_code_should_return_null", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l23", "line": 23, "method": "unknown_or_invalid_code_should_return_null", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l24", "line": 24, "method": "unknown_or_invalid_code_should_return_null", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l25", "line": 25, "method": "unknown_or_invalid_code_should_return_null", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l32", "line": 32, "method": "should_return_portuguese", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l33", "line": 33, "method": "should_return_portuguese", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l34", "line": 34, "method": "should_return_portuguese", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l41", "line": 41, "method": "should_not_return_portuguese", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l48", "line": 48, "method": "should_lookup_cze_via_alternate_iso_code_mapping", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l55", "line": 55, "method": "should_return_urdu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l56", "line": 56, "method": "should_return_urdu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l57", "line": 57, "method": "should_return_urdu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l64", "line": 64, "method": "should_return_romansh", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l65", "line": 65, "method": "should_return_romansh", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l66", "line": 66, "method": "should_return_romansh", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l73", "line": 73, "method": "should_return_georgian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l74", "line": 74, "method": "should_return_georgian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l75", "line": 75, "method": "should_return_georgian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "sonarr-isolanguagesfixture-l76", "line": 76, "method": "should_return_georgian", "reason": "unsupported-subject", "class": "iso-code-lookup"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/LanguageParserFixture.cs": [
+          {"id": "sonarr-languageparserfixture-l12", "line": 12, "method": "should_parse_subtitle_language_unknown", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l19", "line": 19, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l20", "line": 20, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l21", "line": 21, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l22", "line": 22, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l23", "line": 23, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l24", "line": 24, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l25", "line": 25, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l26", "line": 26, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l27", "line": 27, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l28", "line": 28, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l29", "line": 29, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l279", "line": 279, "method": "should_parse_language_flemish", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l382", "line": 382, "method": "should_parse_language_portuguese_brazil", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l383", "line": 383, "method": "should_parse_language_portuguese_brazil", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l390", "line": 390, "method": "should_parse_language_spanish_latino", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l391", "line": 391, "method": "should_parse_language_spanish_latino", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l392", "line": 392, "method": "should_parse_language_spanish_latino", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l393", "line": 393, "method": "should_parse_language_spanish_latino", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l394", "line": 394, "method": "should_parse_language_spanish_latino", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l395", "line": 395, "method": "should_parse_language_spanish_latino", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "sonarr-languageparserfixture-l447", "line": 447, "method": "should_add_original_language_to_german_release_with_dl_tag", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "sonarr-languageparserfixture-l448", "line": 448, "method": "should_add_original_language_to_german_release_with_dl_tag", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "sonarr-languageparserfixture-l449", "line": 449, "method": "should_add_original_language_to_german_release_with_dl_tag", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "sonarr-languageparserfixture-l469", "line": 469, "method": "should_add_original_language_and_english_to_german_release_with_ml_tag", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "sonarr-languageparserfixture-l479", "line": 479, "method": "should_parse_original_title_from_release_name", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "sonarr-languageparserfixture-l480", "line": 480, "method": "should_parse_original_title_from_release_name", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "sonarr-languageparserfixture-l481", "line": 481, "method": "should_parse_original_title_from_release_name", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "sonarr-languageparserfixture-l574", "line": 574, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l575", "line": 575, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l576", "line": 576, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l577", "line": 577, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l578", "line": 578, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l579", "line": 579, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l580", "line": 580, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l581", "line": 581, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l582", "line": 582, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l583", "line": 583, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l584", "line": 584, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l585", "line": 585, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l586", "line": 586, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l587", "line": 587, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l588", "line": 588, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l589", "line": 589, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l590", "line": 590, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l600", "line": 600, "method": "should_not_parse_false_title", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l601", "line": 601, "method": "should_not_parse_false_title", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l602", "line": 602, "method": "should_not_parse_false_title", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "sonarr-languageparserfixture-l603", "line": 603, "method": "should_not_parse_false_title", "reason": "unsupported-subject", "class": "subtitle-filename-language"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/NormalizeEpisodeTitleFixture.cs": [
+          {"id": "sonarr-normalizeepisodetitlefixture-l10", "line": 10, "method": "should_normalize_episode_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeepisodetitlefixture-l11", "line": 11, "method": "should_normalize_episode_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeepisodetitlefixture-l12", "line": 12, "method": "should_normalize_episode_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeepisodetitlefixture-l13", "line": 13, "method": "should_normalize_episode_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeepisodetitlefixture-l14", "line": 14, "method": "should_normalize_episode_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeepisodetitlefixture-l15", "line": 15, "method": "should_normalize_episode_title", "reason": "unsupported-subject", "class": "title-normalisation"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/NormalizeSeriesTitleFixture.cs": [
+          {"id": "sonarr-normalizeseriestitlefixture-l11", "line": 11, "method": "should_normalize_series_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l12", "line": 12, "method": "should_normalize_series_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l13", "line": 13, "method": "should_normalize_series_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l14", "line": 14, "method": "should_normalize_series_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l21", "line": 21, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l22", "line": 22, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l23", "line": 23, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l24", "line": 24, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l25", "line": 25, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l26", "line": 26, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l27", "line": 27, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l28", "line": 28, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l29", "line": 29, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l36", "line": 36, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l37", "line": 37, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l38", "line": 38, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l39", "line": 39, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l40", "line": 40, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l57", "line": 57, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l58", "line": 58, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l59", "line": 59, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l60", "line": 60, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l61", "line": 61, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l95", "line": 95, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l96", "line": 96, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l97", "line": 97, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l98", "line": 98, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l99", "line": 99, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l100", "line": 100, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l120", "line": 120, "method": "should_not_remove_from_the_beginning_of_the_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l121", "line": 121, "method": "should_not_remove_from_the_beginning_of_the_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l122", "line": 122, "method": "should_not_remove_from_the_beginning_of_the_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l129", "line": 129, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l130", "line": 130, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l131", "line": 131, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l132", "line": 132, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l133", "line": 133, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l134", "line": 134, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l157", "line": 157, "method": "should_replace_percent_sign_with_percent_following_numbers", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l158", "line": 158, "method": "should_replace_percent_sign_with_percent_following_numbers", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "sonarr-normalizeseriestitlefixture-l159", "line": 159, "method": "should_replace_percent_sign_with_percent_following_numbers", "reason": "unsupported-subject", "class": "title-normalisation"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs": [
+          {"id": "sonarr-parserfixture-l13", "line": 13, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l14", "line": 14, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l15", "line": 15, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l16", "line": 16, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l17", "line": 17, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l18", "line": 18, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l19", "line": 19, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l20", "line": 20, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l21", "line": 21, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l22", "line": 22, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l23", "line": 23, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l24", "line": 24, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l25", "line": 25, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l26", "line": 26, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l27", "line": 27, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l28", "line": 28, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l29", "line": 29, "method": "should_parse_series_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-parserfixture-l69", "line": 69, "method": "should_clean_up_invalid_path_characters", "reason": "unsupported-statement", "class": "no-assertion"},
+          {"id": "sonarr-parserfixture-l81", "line": 81, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-parserfixture-l82", "line": 82, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-parserfixture-l90", "line": 90, "method": "should_parse_releasetitle", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "sonarr-parserfixture-l97", "line": 97, "method": "should_parse_multiple_series_titles", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "sonarr-parserfixture-l98", "line": 98, "method": "should_parse_multiple_series_titles", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "sonarr-parserfixture-l99", "line": 99, "method": "should_parse_multiple_series_titles", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "sonarr-parserfixture-l100", "line": 100, "method": "should_parse_multiple_series_titles", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "sonarr-parserfixture-l101", "line": 101, "method": "should_parse_multiple_series_titles", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "sonarr-parserfixture-l102", "line": 102, "method": "should_parse_multiple_series_titles", "reason": "no-projectable-assertion", "class": "unaxed-property"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/ParsingServiceTests/GetEpisodesFixture.cs": [
+          {"id": "sonarr-getepisodesfixture-l231", "line": 231, "method": "should_use_scene_numbering_when_scene_season_number_has_value", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l232", "line": 232, "method": "should_use_scene_numbering_when_scene_season_number_has_value", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l233", "line": 233, "method": "should_use_scene_numbering_when_scene_season_number_has_value", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l255", "line": 255, "method": "should_find_episode_by_season_and_scene_absolute_episode_number", "reason": "block-statement", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l256", "line": 256, "method": "should_find_episode_by_season_and_scene_absolute_episode_number", "reason": "block-statement", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l257", "line": 257, "method": "should_find_episode_by_season_and_scene_absolute_episode_number", "reason": "block-statement", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l279", "line": 279, "method": "should_find_episode_by_parsed_season_and_absolute_episode_number_when_season_number_is_2_or_higher", "reason": "block-statement", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l280", "line": 280, "method": "should_find_episode_by_parsed_season_and_absolute_episode_number_when_season_number_is_2_or_higher", "reason": "block-statement", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l300", "line": 300, "method": "should_find_episode_by_parsed_season_and_absolute_episode_number_when_season_number_is_2_or_higher_and_scene_season_number_lookup_failed", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l301", "line": 301, "method": "should_find_episode_by_parsed_season_and_absolute_episode_number_when_season_number_is_2_or_higher_and_scene_season_number_lookup_failed", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l325", "line": 325, "method": "should_not_find_episode_by_parsed_season_and_absolute_episode_number_when_season_number_is_2_or_higher_and_a_episode_number_was_parsed", "reason": "block-statement", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l326", "line": 326, "method": "should_not_find_episode_by_parsed_season_and_absolute_episode_number_when_season_number_is_2_or_higher_and_a_episode_number_was_parsed", "reason": "block-statement", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l346", "line": 346, "method": "should_return_episodes_when_scene_absolute_episode_number_returns_multiple_results", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l347", "line": 347, "method": "should_return_episodes_when_scene_absolute_episode_number_returns_multiple_results", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l348", "line": 348, "method": "should_return_episodes_when_scene_absolute_episode_number_returns_multiple_results", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l372", "line": 372, "method": "should_find_episode_by_season_and_absolute_episode_number_when_scene_absolute_episode_number_returns_no_results", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l373", "line": 373, "method": "should_find_episode_by_season_and_absolute_episode_number_when_scene_absolute_episode_number_returns_no_results", "reason": "helper-call-not-expanded", "class": "parsing-service"},
+          {"id": "sonarr-getepisodesfixture-l374", "line": 374, "method": "should_find_episode_by_season_and_absolute_episode_number_when_scene_absolute_episode_number_returns_no_results", "reason": "helper-call-not-expanded", "class": "parsing-service"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/PathParserFixture.cs": [
+          {"id": "sonarr-pathparserfixture-l57", "line": 57, "method": "should_parse_multi_episode_from_path", "reason": "unsupported-argument", "class": "path-shape"},
+          {"id": "sonarr-pathparserfixture-l58", "line": 58, "method": "should_parse_multi_episode_from_path", "reason": "unsupported-argument", "class": "path-shape"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/QualityParserFixture.cs": [
+          {"id": "sonarr-qualityparserfixture-l441", "line": 441, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l442", "line": 442, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l443", "line": 443, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l444", "line": 444, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l445", "line": 445, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l446", "line": 446, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l447", "line": 447, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l448", "line": 448, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l449", "line": 449, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l458", "line": 458, "method": "should_parse_resolution_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l459", "line": 459, "method": "should_parse_resolution_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l460", "line": 460, "method": "should_parse_resolution_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l461", "line": 461, "method": "should_parse_resolution_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l470", "line": 470, "method": "should_parse_source_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l471", "line": 471, "method": "should_parse_source_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l472", "line": 472, "method": "should_parse_source_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l473", "line": 473, "method": "should_parse_source_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l482", "line": 482, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l483", "line": 483, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l484", "line": 484, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l485", "line": 485, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l494", "line": 494, "method": "should_parse_resolution_from_name_and_source_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "sonarr-qualityparserfixture-l495", "line": 495, "method": "should_parse_resolution_from_name_and_source_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs": [
+          {"id": "sonarr-scenecheckerfixture-l10", "line": 10, "method": "should_return_true_for_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l11", "line": 11, "method": "should_return_true_for_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l12", "line": 12, "method": "should_return_true_for_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l13", "line": 13, "method": "should_return_true_for_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l14", "line": 14, "method": "should_return_true_for_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l20", "line": 20, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l21", "line": 21, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l22", "line": 22, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l23", "line": 23, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l24", "line": 24, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l25", "line": 25, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l26", "line": 26, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "sonarr-scenecheckerfixture-l27", "line": 27, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/SeasonTitleParserFixture.cs": [
+          {"id": "sonarr-seasontitleparserfixture-l10", "line": 10, "method": "should_return_the_title_when_there_is_no_season_or_episode", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l11", "line": 11, "method": "should_return_the_title_when_there_is_no_season_or_episode", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l12", "line": 12, "method": "should_return_the_title_when_there_is_no_season_or_episode", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l13", "line": 13, "method": "should_return_the_title_when_there_is_no_season_or_episode", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l14", "line": 14, "method": "should_return_the_title_when_there_is_no_season_or_episode", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l28", "line": 28, "method": "should_populate_the_fields_the_decision_engine_reads", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l29", "line": 29, "method": "should_populate_the_fields_the_decision_engine_reads", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l39", "line": 39, "method": "should_not_return_a_title_when_stripping_leaves_metadata", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l40", "line": 40, "method": "should_not_return_a_title_when_stripping_leaves_metadata", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l41", "line": 41, "method": "should_not_return_a_title_when_stripping_leaves_metadata", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l47", "line": 47, "method": "should_not_return_a_title_for_an_extra", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l48", "line": 48, "method": "should_not_return_a_title_for_an_extra", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l49", "line": 49, "method": "should_not_return_a_title_for_an_extra", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l50", "line": 50, "method": "should_not_return_a_title_for_an_extra", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l51", "line": 51, "method": "should_not_return_a_title_for_an_extra", "reason": "unsupported-subject", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l57", "line": 57, "method": "should_not_flag_a_release_the_regexes_can_parse", "reason": "no-projectable-assertion", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l58", "line": 58, "method": "should_not_flag_a_release_the_regexes_can_parse", "reason": "no-projectable-assertion", "class": "season-title-helper"},
+          {"id": "sonarr-seasontitleparserfixture-l59", "line": 59, "method": "should_not_flag_a_release_the_regexes_can_parse", "reason": "no-projectable-assertion", "class": "season-title-helper"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/UrlFixture.cs": [
+          {"id": "sonarr-urlfixture-l11", "line": 11, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l12", "line": 12, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l13", "line": 13, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l14", "line": 14, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l15", "line": 15, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l16", "line": 16, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l17", "line": 17, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l18", "line": 18, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l19", "line": 19, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l20", "line": 20, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l21", "line": 21, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l22", "line": 22, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l23", "line": 23, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l24", "line": 24, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l25", "line": 25, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"},
+          {"id": "sonarr-urlfixture-l26", "line": 26, "method": "should_not_parse_url_in_name", "reason": "unsupported-subject", "class": "cleaned-title-comparison"}
+        ]
+      },
+      "unprojected": {
+        "ambiguous-single-or-default-zero:episodes": {
+          "count": 120,
+          "class": "ambiguous-single-or-default"
+        },
+        "axis-poisoned:language": {
+          "count": 12,
+          "class": "language-axis-poisoned"
+        },
+        "implied-not-null-check": {
+          "count": 4,
+          "class": "implied-not-null"
+        },
+        "language-without-iso639-1:Flemish": {
+          "count": 1,
+          "class": "regional-language"
+        },
+        "language-without-iso639-1:Original": {
+          "count": 7,
+          "class": "original-language-sentinel"
+        },
+        "language-without-iso639-1:PortugueseBrazil": {
+          "count": 2,
+          "class": "regional-language"
+        },
+        "language-without-iso639-1:SpanishLatino": {
+          "count": 6,
+          "class": "regional-language"
+        },
+        "no-corpus-axis:episode.IsSeasonExtra": {
+          "count": 8,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.IsSeasonTitle": {
+          "count": 3,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.IsSplitEpisode": {
+          "count": 1,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.Quality.Quality": {
+          "count": 2,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.Quality.ResolutionDetectionSource": {
+          "count": 2,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.Quality.SourceDetectionSource": {
+          "count": 2,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.ReleaseTitle": {
+          "count": 1,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.SeasonPart": {
+          "count": 3,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.SeriesTitleInfo.AllTitles": {
+          "count": 6,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.SeriesTitleInfo.TitleWithoutYear": {
+          "count": 18,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:episode.SpecialAbsoluteEpisodeNumbers": {
+          "count": 12,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:quality.ResolutionDetectionSource": {
+          "count": 23,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:quality.SourceDetectionSource": {
+          "count": 23,
+          "class": "unaxed-assertion"
+        }
+      }
+    },
+    "radarr": {
+      "repository": "https://github.com/Radarr/Radarr",
+      "revision": "c90668a520664ad0c91812cfee57c41928ad2148",
+      "corpus_sha256": "ddfe169d099072c8bd12fe54fd4086f44d89c4886e5ec289fdbab9f81fae44b6",
+      "skipped_rows": 270,
+      "generator_skipped_rows": 0,
+      "files": {
+        "src/NzbDrone.Core.Test/ParserTests/CrapParserFixture.cs": [
+          {"id": "radarr-crapparserfixture-l64", "line": 64, "method": "should_not_parse_random", "reason": "block-statement", "class": "random-input"},
+          {"id": "radarr-crapparserfixture-l65", "line": 65, "method": "should_not_parse_random", "reason": "block-statement", "class": "random-input"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/IsoLanguagesFixture.cs": [
+          {"id": "radarr-isolanguagesfixture-l12", "line": 12, "method": "should_return_iso_language_for_English", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l13", "line": 13, "method": "should_return_iso_language_for_English", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l14", "line": 14, "method": "should_return_iso_language_for_English", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l15", "line": 15, "method": "should_return_iso_language_for_English", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l22", "line": 22, "method": "unknown_or_invalid_code_should_return_null", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l23", "line": 23, "method": "unknown_or_invalid_code_should_return_null", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l24", "line": 24, "method": "unknown_or_invalid_code_should_return_null", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l25", "line": 25, "method": "unknown_or_invalid_code_should_return_null", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l32", "line": 32, "method": "should_return_portuguese", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l33", "line": 33, "method": "should_return_portuguese", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l34", "line": 34, "method": "should_return_portuguese", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l41", "line": 41, "method": "should_not_return_portuguese", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l48", "line": 48, "method": "should_return_telugu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l49", "line": 49, "method": "should_return_telugu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l50", "line": 50, "method": "should_return_telugu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l57", "line": 57, "method": "should_return_afrikaans", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l58", "line": 58, "method": "should_return_afrikaans", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l59", "line": 59, "method": "should_return_afrikaans", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l66", "line": 66, "method": "should_return_marathi", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l67", "line": 67, "method": "should_return_marathi", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l68", "line": 68, "method": "should_return_marathi", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l75", "line": 75, "method": "should_return_tagalog", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l76", "line": 76, "method": "should_return_tagalog", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l77", "line": 77, "method": "should_return_tagalog", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l84", "line": 84, "method": "should_return_urdu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l85", "line": 85, "method": "should_return_urdu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l86", "line": 86, "method": "should_return_urdu", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l93", "line": 93, "method": "should_return_romansh", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l94", "line": 94, "method": "should_return_romansh", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l95", "line": 95, "method": "should_return_romansh", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l102", "line": 102, "method": "should_return_mongolian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l103", "line": 103, "method": "should_return_mongolian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l104", "line": 104, "method": "should_return_mongolian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l105", "line": 105, "method": "should_return_mongolian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l106", "line": 106, "method": "should_return_mongolian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l113", "line": 113, "method": "should_return_bengali", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l114", "line": 114, "method": "should_return_bengali", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l115", "line": 115, "method": "should_return_bengali", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l116", "line": 116, "method": "should_return_bengali", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l123", "line": 123, "method": "should_return_georgian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l124", "line": 124, "method": "should_return_georgian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l125", "line": 125, "method": "should_return_georgian", "reason": "unsupported-subject", "class": "iso-code-lookup"},
+          {"id": "radarr-isolanguagesfixture-l126", "line": 126, "method": "should_return_georgian", "reason": "unsupported-subject", "class": "iso-code-lookup"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/LanguageParserFixture.cs": [
+          {"id": "radarr-languageparserfixture-l35", "line": 35, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l36", "line": 36, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l37", "line": 37, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l38", "line": 38, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l39", "line": 39, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l40", "line": 40, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l41", "line": 41, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l42", "line": 42, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l43", "line": 43, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l44", "line": 44, "method": "should_parse_subtitle_language_english", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l209", "line": 209, "method": "should_parse_language_brazilian_portuguese", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l210", "line": 210, "method": "should_parse_language_brazilian_portuguese", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l211", "line": 211, "method": "should_parse_language_brazilian_portuguese", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l212", "line": 212, "method": "should_parse_language_brazilian_portuguese", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l295", "line": 295, "method": "should_parse_language_flemish", "reason": "no-projectable-assertion", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l426", "line": 426, "method": "should_parse_language_spanish_latino", "reason": "unsupported-accessor", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l427", "line": 427, "method": "should_parse_language_spanish_latino", "reason": "unsupported-accessor", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l428", "line": 428, "method": "should_parse_language_spanish_latino", "reason": "unsupported-accessor", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l429", "line": 429, "method": "should_parse_language_spanish_latino", "reason": "unsupported-accessor", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l430", "line": 430, "method": "should_parse_language_spanish_latino", "reason": "unsupported-accessor", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l431", "line": 431, "method": "should_parse_language_spanish_latino", "reason": "unsupported-accessor", "class": "regional-language"},
+          {"id": "radarr-languageparserfixture-l534", "line": 534, "method": "should_parse_subtitle_language", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l535", "line": 535, "method": "should_parse_subtitle_language", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l536", "line": 536, "method": "should_parse_subtitle_language", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l537", "line": 537, "method": "should_parse_subtitle_language", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l544", "line": 544, "method": "should_parse_subtitle_language_unknown", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l551", "line": 551, "method": "should_add_original_language_to_german_release_with_dl_tag", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "radarr-languageparserfixture-l571", "line": 571, "method": "should_parse_original_title_from_release_name", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "radarr-languageparserfixture-l572", "line": 572, "method": "should_parse_original_title_from_release_name", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "radarr-languageparserfixture-l573", "line": 573, "method": "should_parse_original_title_from_release_name", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "radarr-languageparserfixture-l581", "line": 581, "method": "should_add_original_language_and_english_to_german_release_with_ml_tag", "reason": "no-projectable-assertion", "class": "original-language-sentinel"},
+          {"id": "radarr-languageparserfixture-l591", "line": 591, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l592", "line": 592, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l593", "line": 593, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l594", "line": 594, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l595", "line": 595, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l596", "line": 596, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l597", "line": 597, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l598", "line": 598, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l599", "line": 599, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l600", "line": 600, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l601", "line": 601, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l602", "line": 602, "method": "should_parse_title_and_tags", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l603", "line": 603, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l604", "line": 604, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l605", "line": 605, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l606", "line": 606, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l607", "line": 607, "method": "should_parse_title_and_tags", "reason": "unparsed-argument", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l617", "line": 617, "method": "should_not_parse_false_title", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l618", "line": 618, "method": "should_not_parse_false_title", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l619", "line": 619, "method": "should_not_parse_false_title", "reason": "unsupported-subject", "class": "subtitle-filename-language"},
+          {"id": "radarr-languageparserfixture-l620", "line": 620, "method": "should_not_parse_false_title", "reason": "unsupported-subject", "class": "subtitle-filename-language"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/NormalizeTitleFixture.cs": [
+          {"id": "radarr-normalizetitlefixture-l11", "line": 11, "method": "should_normalize_series_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l12", "line": 12, "method": "should_normalize_series_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l13", "line": 13, "method": "should_normalize_series_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l14", "line": 14, "method": "should_normalize_series_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l21", "line": 21, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l22", "line": 22, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l23", "line": 23, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l24", "line": 24, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l25", "line": 25, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l26", "line": 26, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l27", "line": 27, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l28", "line": 28, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l29", "line": 29, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l30", "line": 30, "method": "should_remove_special_characters_and_casing", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l37", "line": 37, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l38", "line": 38, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l39", "line": 39, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l40", "line": 40, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l41", "line": 41, "method": "should_remove_common_words_from_middle_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l58", "line": 58, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l59", "line": 59, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l60", "line": 60, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l61", "line": 61, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l62", "line": 62, "method": "should_not_remove_common_words_from_end_of_title", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l130", "line": 130, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l131", "line": 131, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l132", "line": 132, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l133", "line": 133, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l134", "line": 134, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l135", "line": 135, "method": "should_not_remove_common_words_in_the_middle_of_word", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l155", "line": 155, "method": "should_not_remove_from_the_beginning_of_the_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l156", "line": 156, "method": "should_not_remove_from_the_beginning_of_the_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l157", "line": 157, "method": "should_not_remove_from_the_beginning_of_the_title", "reason": "unsupported-subject", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l164", "line": 164, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l165", "line": 165, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l166", "line": 166, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l167", "line": 167, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l168", "line": 168, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"},
+          {"id": "radarr-normalizetitlefixture-l169", "line": 169, "method": "should_not_clean_word_from_beginning_of_string", "reason": "block-statement", "class": "title-normalisation"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs": [
+          {"id": "radarr-parserfixture-l270", "line": 270, "method": "should_parse_hardcoded_subs", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l271", "line": 271, "method": "should_parse_hardcoded_subs", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l272", "line": 272, "method": "should_parse_hardcoded_subs", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l273", "line": 273, "method": "should_parse_hardcoded_subs", "reason": "no-projectable-assertion", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l291", "line": 291, "method": "should_normalize_imdbid", "reason": "unsupported-subject", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l292", "line": 292, "method": "should_normalize_imdbid", "reason": "unsupported-subject", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l293", "line": 293, "method": "should_normalize_imdbid", "reason": "unsupported-subject", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l294", "line": 294, "method": "should_normalize_imdbid", "reason": "unsupported-subject", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l295", "line": 295, "method": "should_normalize_imdbid", "reason": "unsupported-subject", "class": "unaxed-property"},
+          {"id": "radarr-parserfixture-l296", "line": 296, "method": "should_normalize_imdbid", "reason": "unsupported-subject", "class": "unaxed-property"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/QualityParserFixture.cs": [
+          {"id": "radarr-qualityparserfixture-l443", "line": 443, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l444", "line": 444, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l445", "line": 445, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l446", "line": 446, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l447", "line": 447, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l448", "line": 448, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l449", "line": 449, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l450", "line": 450, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l451", "line": 451, "method": "should_parse_full_quality_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l460", "line": 460, "method": "should_parse_resolution_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l461", "line": 461, "method": "should_parse_resolution_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l462", "line": 462, "method": "should_parse_resolution_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l471", "line": 471, "method": "should_parse_source_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l472", "line": 472, "method": "should_parse_source_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l473", "line": 473, "method": "should_parse_source_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l474", "line": 474, "method": "should_parse_source_from_name", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l483", "line": 483, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l484", "line": 484, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l485", "line": 485, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l486", "line": 486, "method": "should_parse_quality_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l495", "line": 495, "method": "should_parse_resolution_from_name_and_source_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"},
+          {"id": "radarr-qualityparserfixture-l496", "line": 496, "method": "should_parse_resolution_from_name_and_source_from_extension", "reason": "no-projectable-assertion", "class": "quality-detection-source"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs": [
+          {"id": "radarr-scenecheckerfixture-l10", "line": 10, "method": "should_return_true_for_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l16", "line": 16, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l17", "line": 17, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l18", "line": 18, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l19", "line": 19, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l20", "line": 20, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l21", "line": 21, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l22", "line": 22, "method": "should_return_false_for_non_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l28", "line": 28, "method": "should_correctly_parse_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l29", "line": 29, "method": "should_correctly_parse_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l30", "line": 30, "method": "should_correctly_parse_scene_names", "reason": "unsupported-subject", "class": "scene-checker"},
+          {"id": "radarr-scenecheckerfixture-l31", "line": 31, "method": "should_correctly_parse_scene_names", "reason": "unsupported-subject", "class": "scene-checker"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/SlugParserFixture.cs": [
+          {"id": "radarr-slugparserfixture-l12", "line": 12, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l13", "line": 13, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l14", "line": 14, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l15", "line": 15, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l16", "line": 16, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l17", "line": 17, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l18", "line": 18, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l19", "line": 19, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l20", "line": 20, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l21", "line": 21, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l22", "line": 22, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l23", "line": 23, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l24", "line": 24, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l25", "line": 25, "method": "should_replace_accents", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l31", "line": 31, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l32", "line": 32, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l33", "line": 33, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l34", "line": 34, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l35", "line": 35, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l36", "line": 36, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l37", "line": 37, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l38", "line": 38, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l39", "line": 39, "method": "should_replace_special_characters", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l45", "line": 45, "method": "should_lowercase_capitals", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l51", "line": 51, "method": "should_trim_trailing_dashes_and_underscores", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l52", "line": 52, "method": "should_trim_trailing_dashes_and_underscores", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l53", "line": 53, "method": "should_trim_trailing_dashes_and_underscores", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l59", "line": 59, "method": "should_replace_spaces_with_dash", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l60", "line": 60, "method": "should_replace_spaces_with_dash", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l66", "line": 66, "method": "should_replace_double_occurence", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l67", "line": 67, "method": "should_replace_double_occurence", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l68", "line": 68, "method": "should_replace_double_occurence", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l74", "line": 74, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l75", "line": 75, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l76", "line": 76, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l77", "line": 77, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l78", "line": 78, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l79", "line": 79, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l80", "line": 80, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l81", "line": 81, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l82", "line": 82, "method": "should_replace_special_characters_with_dash_when_enabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l88", "line": 88, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l89", "line": 89, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l90", "line": 90, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l91", "line": 91, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l92", "line": 92, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l93", "line": 93, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l94", "line": 94, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l95", "line": 95, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l96", "line": 96, "method": "should__not_replace_special_characters_with_dash_when_disabled", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l102", "line": 102, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l103", "line": 103, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l104", "line": 104, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l105", "line": 105, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l106", "line": 106, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l107", "line": 107, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l108", "line": 108, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l109", "line": 109, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l110", "line": 110, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l111", "line": 111, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l112", "line": 112, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l113", "line": 113, "method": "should_trim_trailing_dashes_and_underscores_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l119", "line": 119, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l120", "line": 120, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l121", "line": 121, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l122", "line": 122, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l123", "line": 123, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l124", "line": 124, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l125", "line": 125, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l126", "line": 126, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l127", "line": 127, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l128", "line": 128, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l129", "line": 129, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l130", "line": 130, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"},
+          {"id": "radarr-slugparserfixture-l131", "line": 131, "method": "should_replace_duplicate_characters_based_on_list", "reason": "unsupported-subject", "class": "url-slug"}
+        ],
+        "src/NzbDrone.Core.Test/ParserTests/UrlFixture.cs": [
+          {"id": "radarr-urlfixture-l11", "line": 11, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l12", "line": 12, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l13", "line": 13, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l14", "line": 14, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l15", "line": 15, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l16", "line": 16, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l17", "line": 17, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l18", "line": 18, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l19", "line": 19, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l20", "line": 20, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l21", "line": 21, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l22", "line": 22, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l23", "line": 23, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l24", "line": 24, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"},
+          {"id": "radarr-urlfixture-l25", "line": 25, "method": "should_not_parse_url_in_name", "reason": "unsupported-local", "class": "cleaned-title-comparison"}
+        ]
+      },
+      "unprojected": {
+        "axis-poisoned:language": {
+          "count": 8,
+          "class": "language-axis-poisoned"
+        },
+        "hardcoded-subs-raw-token": {
+          "count": 4,
+          "class": "unaxed-assertion"
+        },
+        "language-without-iso639-1:Flemish": {
+          "count": 1,
+          "class": "regional-language"
+        },
+        "language-without-iso639-1:Original": {
+          "count": 5,
+          "class": "original-language-sentinel"
+        },
+        "language-without-iso639-1:PortugueseBR": {
+          "count": 4,
+          "class": "regional-language"
+        },
+        "no-corpus-axis:quality.ResolutionDetectionSource": {
+          "count": 22,
+          "class": "unaxed-assertion"
+        },
+        "no-corpus-axis:quality.SourceDetectionSource": {
+          "count": 22,
+          "class": "unaxed-assertion"
+        }
+      }
+    }
+  }
+}

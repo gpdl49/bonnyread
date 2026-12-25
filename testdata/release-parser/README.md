@@ -146,6 +146,8 @@ the grant, preserving notices and recording extraction coverage and any
 excluded rows.
 
 The [Arr extraction audit](arr-audit.md) records pinned fixture coverage, skip
-reasons and private local extraction commands. Extracted upstream rows remain
+reasons and private local extraction commands. Every skipped Arr row is a
+reviewed exception in [arr-exceptions.json](arr-exceptions.json) (IDs, upstream
+lines and reasons only), which the floor tests compare with each export. Extracted upstream rows remain
 outside the repository; the committed synthetic suite is the redistributable
 regression corpus for this review.

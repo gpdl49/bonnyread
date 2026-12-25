@@ -240,19 +240,60 @@ runtime" is `origin/main` (`aa2f42a`), which this change does not alter:
 
 The floor minimums equal the totals and there are no known failures.
 
+## Input rewrites, title-info years and reviewed exceptions (2026-12-25)
+
+The exporter now models four more shapes (see
+[arr-audit.md](arr-audit.md#method)):
+
+- **`XmlCleaner.ReplaceUnicode`.** Sonarr's RSS reader applies this rewrite to
+  every feed before parsing, and 48 `UnicodeReleaseParserFixture` rows apply
+  it to their input. The exporter models it (drop every UTF-16 unit outside
+  the XML 1.0 character ranges) only while the pinned `XmlCleaner.cs` has its
+  audited SHA-256, which the fetch manifest also pins. The corpus input is the
+  rewritten title, as Sonarr's parser sees it.
+- **Property-path locals.** `var info = ParseTitle(x).SeriesTitleInfo` binds a
+  plain property path of a context parse. `SeriesTitleInfo.Year` projects to
+  the shared `year` axis (18 rows); `TitleWithoutYear` and `AllTitles` have no
+  corpus axis and are counted as unprojected.
+- **Unreadable arguments on unaxed properties.** A cast such as `(decimal)x`
+  no longer skips a row when the property it asserts has no corpus axis
+  (`SpecialAbsoluteEpisodeNumbers`, detection sources). The 3 anime recap rows
+  now project their title, empty absolute numbers and full season.
+- **Azerbaijani and Uzbek** map to `az` and `uz` (4 language rows).
+
+That adds 73 rows and 73 cases. The 1374 earlier cases are byte-identical, and
+`arr-provenance.json` is unchanged. The runtime passes every new case without a
+parser change. Measured on linux/amd64, Go 1.27.1, with the CI floor tests on a
+fresh pinned export, `sonarr-tv.json` SHA-256
+`fcdf148f6c15bbbfd4287f09aae9e3b3b5ed90614ef8e017380f74b7cd8b4b4d`:
+
+| Field | Before | After |
+| --- | ---: | ---: |
+| structure | 630/630 | 699/699 |
+| implied.accepted | 643/643 | 716/716 |
+| attributes.group | 224/224 | 271/271 |
+| attributes.language | 18/18 | 22/22 |
+| other axes | at totals | at totals |
+| combined | 1374/1374 | 1447/1447 |
+
+Every row the exporter still skips (253 of 1608) and every recognised
+assertion it leaves unprojected now has a reviewed exception with its upstream
+reference in [arr-exceptions.json](arr-exceptions.json). The floor test fails
+on a skipped row without an exception and on an exception whose row is no
+longer skipped.
+
 ## Limits
 
-- The exporter projects 1282 of 1608 inline Sonarr rows and all 50
-  generator rows (92 cases). Two multi-episode `PathParserFixture` rows
-  (`episodes.Length`) and the `ReleaseGroupParserFixture` path test (a `const`
-  local) stay skipped. Rows it skips
-  (unsupported subjects and statements, block statements, unprojected
-  helpers) stay unmeasured. That includes rejection tests built from loops,
-  formatted inputs or the wall clock, and `ParseSeasonTitle` rejections. Language rows that name a language without an ISO 639-1
-  code still poison the language axis (16 assertions). The 47
-  `UnicodeReleaseParserFixture` rows that rewrite the title with
-  `XmlCleaner.ReplaceUnicode` and the 3 `SpecialAbsoluteEpisodeNumbers` rows with
-  `(decimal)` casts stay skipped.
+- The exporter projects 1355 of 1608 inline Sonarr rows and all 50
+  generator rows (92 cases). The 253 skipped rows are reviewed exceptions
+  (see [arr-audit.md](arr-audit.md#reviewed-exceptions-2026-12-25)): ISO code
+  lookups, title normalisation and cleaned-title comparisons, subtitle file
+  names, scene checks, quality detection sources, `ParseSeasonTitle`, the
+  parsing service, wall-clock and random inputs, Original and regional
+  languages, and three path shapes. Rejection tests built from loops, formatted
+  inputs or the wall clock stay unmeasured by the corpus. Language rows that
+  name Original or a regional language still poison the language axis (12
+  assertions).
 - Sonarr's check that drops a trailing quality bracket before matching
   uses a fixed token list instead of the full quality parser.
 - Languages without an ISO 639-1 code fold to pt, es or nl, and
