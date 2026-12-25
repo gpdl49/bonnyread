@@ -16,14 +16,18 @@ const (
 )
 
 // releaseFilter is one field filter: a regexp capture, a re_replace
-// replacement, a dateparse or timeparse layout, or the timeago, reltime or
-// fuzzytime date filters.
+// replacement, a dateparse or timeparse layout, the timeago, reltime or
+// fuzzytime date filters, or a querystring parameter lookup.
 type releaseFilter struct {
 	capture     *regexp2.Regexp
 	replacement *dotnetregex.Replacement
 	layout      *dateLayout
 	date        string // "timeago" or "fuzzytime"
+	query       *string
 }
+
+// maxQueryParamBytes bounds a querystring parameter name.
+const maxQueryParamBytes = 1 << 10
 
 func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, string) {
 	if list == nil {
@@ -53,6 +57,16 @@ func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, str
 				return nil, "unsupported-date-layout"
 			}
 			filters = append(filters, releaseFilter{layout: layout})
+			continue
+		case "querystring":
+			// Prowlarr casts the arguments to one string and does not render
+			// them as a template.
+			args := field(filter, "args")
+			if !isString(args) || len(args.Value) > maxQueryParamBytes {
+				return nil, "unsupported-filter"
+			}
+			name := args.Value
+			filters = append(filters, releaseFilter{query: &name})
 			continue
 		case "timeago", "reltime", "fuzzytime":
 			// Prowlarr ignores the arguments of these filters.
@@ -124,6 +138,8 @@ func applyReleaseFilters(filters []releaseFilter, value string, deadline time.Ti
 
 func (filter releaseFilter) apply(value string, deadline time.Time, now clock) (string, error) {
 	switch {
+	case filter.query != nil:
+		return queryArgument(value, *filter.query)
 	case filter.layout != nil:
 		return filter.layout.apply(value, now)
 	case filter.date == "timeago":
