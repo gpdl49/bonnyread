@@ -656,3 +656,13 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - `WithCloseOnContextDone` is **mandatory**: without it, one looping guest stalls the whole process. It costs about 4.6× on loop-heavy guest code, so hot loops are host functions.
 - One wazero runtime per plug-in configuration, sharing a compilation cache, because wazero caps memory per runtime. The host discards an instance after any trap.
 - Amended: `design/runtime.md` §3.12 and §6 questions 1 and 6; `12-platform.md` PLT-139 and PLT-141; `15-open-items.md` OPN-065 and OPN-070.
+
+## D28. PCD publishing pushes from the depth-1 clone
+
+**Status:** **Decided** (2026-12-25) on spike evidence, closing OPN-058 (`spike/pcdpush/`). The default is unchanged.
+
+- go-git v5.19.5 pushes a commit whose parent is the shallow tip of a depth-1 clone over HTTPS. A strict receiving git (`receive.fsckObjects`) accepts it and the remote keeps its full history. Publishing does not deepen the fetch, and the git CLI stays out of the runtime.
+- go-git does not report a stale push from a shallow clone as non-fast-forward. Its client-side fast-forward walk crosses the shallow boundary and returns `plumbing.ErrObjectNotFound`, and nothing is sent. After a failed push, the publisher compares the remote branch tip (ls-remote) with the draft's base commit. If they differ, it applies the PRF-060 restart. It does not classify by error type.
+- The PRF-060 restart re-clones at depth 1, or fetches in place at depth 1 and hard-resets. Both were measured to work; re-cloning avoids the stale `.git/shallow` entries that go-git leaves behind.
+- The spike must be re-run when go-git is upgraded. `TestNonFastForwardRejected` fails if the stale-push error changes.
+- Amended: `15-open-items.md` OPN-058.
