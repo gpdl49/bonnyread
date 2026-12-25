@@ -75,6 +75,7 @@ func identifyLinux(conn net.Conn, namespace string, serviceUID, gid uint32, gran
 		}
 		peer.Subject = namespace + strconv.FormatUint(uint64(cred.Uid), 10)
 		peer.Privileged = cred.Uid == 0
+		peer.BreakGlass = cred.Uid == 0 || cred.Uid == serviceUID
 		peer.Allowed = allowedPeer(cred.Uid, serviceUID, granted, func() bool {
 			return cred.Gid == gid || supplementaryGroup(uintptr(fd), gid)
 		})

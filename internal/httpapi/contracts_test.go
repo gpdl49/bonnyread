@@ -16,13 +16,17 @@ func TestFirstLiveAuthenticationContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// API-006 allows these five operations in the current contract.
+	// API-006 allows these operations in the current contract. Adding a
+	// public operation requires adding it here (E1.7, IAM-001).
 	wantPublic := []string{
 		"GET /api/v1/meta",
 		"GET /livez",
 		"GET /readyz",
 		"POST /api/v1/auth/login",
 		"POST /api/v1/auth/login/totp",
+		"POST /api/v1/pairing/claim",
+		"POST /api/v1/setup/claim",
+		"POST /api/v1/setup/complete",
 	}
 	var public []string
 	for path, item := range spec.Paths.Map() {

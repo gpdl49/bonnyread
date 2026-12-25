@@ -68,6 +68,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
@@ -170,6 +171,7 @@ const (
 	TypeNotificationSubscription = "NotificationSubscription"
 	TypeNotificationTarget       = "NotificationTarget"
 	TypeOperation                = "Operation"
+	TypePairingSecret            = "PairingSecret"
 	TypePcdDatabase              = "PcdDatabase"
 	TypePcdEntity                = "PcdEntity"
 	TypePcdPatch                 = "PcdPatch"
@@ -12521,6 +12523,8 @@ type DeviceCredentialMutation struct {
 	hint                 *string
 	principal_version    *int64
 	addprincipal_version *int64
+	cap                  *[]string
+	appendcap            []string
 	created_at           *time.Time
 	last_used_at         *time.Time
 	revoked_at           *time.Time
@@ -12834,6 +12838,71 @@ func (m *DeviceCredentialMutation) ResetPrincipalVersion() {
 	m.addprincipal_version = nil
 }
 
+// SetCap sets the "cap" field.
+func (m *DeviceCredentialMutation) SetCap(s []string) {
+	m.cap = &s
+	m.appendcap = nil
+}
+
+// Cap returns the value of the "cap" field in the mutation.
+func (m *DeviceCredentialMutation) Cap() (r []string, exists bool) {
+	v := m.cap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCap returns the old "cap" field's value of the DeviceCredential entity.
+// If the DeviceCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceCredentialMutation) OldCap(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCap is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCap requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCap: %w", err)
+	}
+	return oldValue.Cap, nil
+}
+
+// AppendCap adds s to the "cap" field.
+func (m *DeviceCredentialMutation) AppendCap(s []string) {
+	m.appendcap = append(m.appendcap, s...)
+}
+
+// AppendedCap returns the list of values that were appended to the "cap" field in this mutation.
+func (m *DeviceCredentialMutation) AppendedCap() ([]string, bool) {
+	if len(m.appendcap) == 0 {
+		return nil, false
+	}
+	return m.appendcap, true
+}
+
+// ClearCap clears the value of the "cap" field.
+func (m *DeviceCredentialMutation) ClearCap() {
+	m.cap = nil
+	m.appendcap = nil
+	m.clearedFields[devicecredential.FieldCap] = struct{}{}
+}
+
+// CapCleared returns if the "cap" field was cleared in this mutation.
+func (m *DeviceCredentialMutation) CapCleared() bool {
+	_, ok := m.clearedFields[devicecredential.FieldCap]
+	return ok
+}
+
+// ResetCap resets all changes to the "cap" field.
+func (m *DeviceCredentialMutation) ResetCap() {
+	m.cap = nil
+	m.appendcap = nil
+	delete(m.clearedFields, devicecredential.FieldCap)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *DeviceCredentialMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -12989,7 +13058,7 @@ func (m *DeviceCredentialMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DeviceCredentialMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.user_id != nil {
 		fields = append(fields, devicecredential.FieldUserID)
 	}
@@ -13004,6 +13073,9 @@ func (m *DeviceCredentialMutation) Fields() []string {
 	}
 	if m.principal_version != nil {
 		fields = append(fields, devicecredential.FieldPrincipalVersion)
+	}
+	if m.cap != nil {
+		fields = append(fields, devicecredential.FieldCap)
 	}
 	if m.created_at != nil {
 		fields = append(fields, devicecredential.FieldCreatedAt)
@@ -13032,6 +13104,8 @@ func (m *DeviceCredentialMutation) Field(name string) (ent.Value, bool) {
 		return m.Hint()
 	case devicecredential.FieldPrincipalVersion:
 		return m.PrincipalVersion()
+	case devicecredential.FieldCap:
+		return m.Cap()
 	case devicecredential.FieldCreatedAt:
 		return m.CreatedAt()
 	case devicecredential.FieldLastUsedAt:
@@ -13057,6 +13131,8 @@ func (m *DeviceCredentialMutation) OldField(ctx context.Context, name string) (e
 		return m.OldHint(ctx)
 	case devicecredential.FieldPrincipalVersion:
 		return m.OldPrincipalVersion(ctx)
+	case devicecredential.FieldCap:
+		return m.OldCap(ctx)
 	case devicecredential.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case devicecredential.FieldLastUsedAt:
@@ -13106,6 +13182,13 @@ func (m *DeviceCredentialMutation) SetField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPrincipalVersion(v)
+		return nil
+	case devicecredential.FieldCap:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCap(v)
 		return nil
 	case devicecredential.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -13173,6 +13256,9 @@ func (m *DeviceCredentialMutation) AddField(name string, value ent.Value) error 
 // mutation.
 func (m *DeviceCredentialMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(devicecredential.FieldCap) {
+		fields = append(fields, devicecredential.FieldCap)
+	}
 	if m.FieldCleared(devicecredential.FieldRevokedAt) {
 		fields = append(fields, devicecredential.FieldRevokedAt)
 	}
@@ -13190,6 +13276,9 @@ func (m *DeviceCredentialMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *DeviceCredentialMutation) ClearField(name string) error {
 	switch name {
+	case devicecredential.FieldCap:
+		m.ClearCap()
+		return nil
 	case devicecredential.FieldRevokedAt:
 		m.ClearRevokedAt()
 		return nil
@@ -13215,6 +13304,9 @@ func (m *DeviceCredentialMutation) ResetField(name string) error {
 		return nil
 	case devicecredential.FieldPrincipalVersion:
 		m.ResetPrincipalVersion()
+		return nil
+	case devicecredential.FieldCap:
+		m.ResetCap()
 		return nil
 	case devicecredential.FieldCreatedAt:
 		m.ResetCreatedAt()
@@ -46226,6 +46318,885 @@ func (m *OperationMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *OperationMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Operation edge %s", name)
+}
+
+// PairingSecretMutation represents an operation that mutates the PairingSecret nodes in the graph.
+type PairingSecretMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	purpose       *pairingsecret.Purpose
+	secret_hash   *string
+	code_hash     *string
+	user_id       *string
+	cap           *[]string
+	appendcap     []string
+	created_at    *time.Time
+	expires_at    *time.Time
+	claimed_at    *time.Time
+	consumed_at   *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*PairingSecret, error)
+	predicates    []predicate.PairingSecret
+}
+
+var _ ent.Mutation = (*PairingSecretMutation)(nil)
+
+// pairingsecretOption allows management of the mutation configuration using functional options.
+type pairingsecretOption func(*PairingSecretMutation)
+
+// newPairingSecretMutation creates new mutation for the PairingSecret entity.
+func newPairingSecretMutation(c config, op Op, opts ...pairingsecretOption) *PairingSecretMutation {
+	m := &PairingSecretMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePairingSecret,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPairingSecretID sets the ID field of the mutation.
+func withPairingSecretID(id string) pairingsecretOption {
+	return func(m *PairingSecretMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PairingSecret
+		)
+		m.oldValue = func(ctx context.Context) (*PairingSecret, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PairingSecret.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPairingSecret sets the old PairingSecret of the mutation.
+func withPairingSecret(node *PairingSecret) pairingsecretOption {
+	return func(m *PairingSecretMutation) {
+		m.oldValue = func(context.Context) (*PairingSecret, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PairingSecretMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PairingSecretMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PairingSecret entities.
+func (m *PairingSecretMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PairingSecretMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PairingSecretMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PairingSecret.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPurpose sets the "purpose" field.
+func (m *PairingSecretMutation) SetPurpose(pa pairingsecret.Purpose) {
+	m.purpose = &pa
+}
+
+// Purpose returns the value of the "purpose" field in the mutation.
+func (m *PairingSecretMutation) Purpose() (r pairingsecret.Purpose, exists bool) {
+	v := m.purpose
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPurpose returns the old "purpose" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldPurpose(ctx context.Context) (v pairingsecret.Purpose, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPurpose is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPurpose requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPurpose: %w", err)
+	}
+	return oldValue.Purpose, nil
+}
+
+// ResetPurpose resets all changes to the "purpose" field.
+func (m *PairingSecretMutation) ResetPurpose() {
+	m.purpose = nil
+}
+
+// SetSecretHash sets the "secret_hash" field.
+func (m *PairingSecretMutation) SetSecretHash(s string) {
+	m.secret_hash = &s
+}
+
+// SecretHash returns the value of the "secret_hash" field in the mutation.
+func (m *PairingSecretMutation) SecretHash() (r string, exists bool) {
+	v := m.secret_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSecretHash returns the old "secret_hash" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldSecretHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSecretHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSecretHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecretHash: %w", err)
+	}
+	return oldValue.SecretHash, nil
+}
+
+// ResetSecretHash resets all changes to the "secret_hash" field.
+func (m *PairingSecretMutation) ResetSecretHash() {
+	m.secret_hash = nil
+}
+
+// SetCodeHash sets the "code_hash" field.
+func (m *PairingSecretMutation) SetCodeHash(s string) {
+	m.code_hash = &s
+}
+
+// CodeHash returns the value of the "code_hash" field in the mutation.
+func (m *PairingSecretMutation) CodeHash() (r string, exists bool) {
+	v := m.code_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCodeHash returns the old "code_hash" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldCodeHash(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCodeHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCodeHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCodeHash: %w", err)
+	}
+	return oldValue.CodeHash, nil
+}
+
+// ClearCodeHash clears the value of the "code_hash" field.
+func (m *PairingSecretMutation) ClearCodeHash() {
+	m.code_hash = nil
+	m.clearedFields[pairingsecret.FieldCodeHash] = struct{}{}
+}
+
+// CodeHashCleared returns if the "code_hash" field was cleared in this mutation.
+func (m *PairingSecretMutation) CodeHashCleared() bool {
+	_, ok := m.clearedFields[pairingsecret.FieldCodeHash]
+	return ok
+}
+
+// ResetCodeHash resets all changes to the "code_hash" field.
+func (m *PairingSecretMutation) ResetCodeHash() {
+	m.code_hash = nil
+	delete(m.clearedFields, pairingsecret.FieldCodeHash)
+}
+
+// SetUserID sets the "user_id" field.
+func (m *PairingSecretMutation) SetUserID(s string) {
+	m.user_id = &s
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *PairingSecretMutation) UserID() (r string, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (m *PairingSecretMutation) ClearUserID() {
+	m.user_id = nil
+	m.clearedFields[pairingsecret.FieldUserID] = struct{}{}
+}
+
+// UserIDCleared returns if the "user_id" field was cleared in this mutation.
+func (m *PairingSecretMutation) UserIDCleared() bool {
+	_, ok := m.clearedFields[pairingsecret.FieldUserID]
+	return ok
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *PairingSecretMutation) ResetUserID() {
+	m.user_id = nil
+	delete(m.clearedFields, pairingsecret.FieldUserID)
+}
+
+// SetCap sets the "cap" field.
+func (m *PairingSecretMutation) SetCap(s []string) {
+	m.cap = &s
+	m.appendcap = nil
+}
+
+// Cap returns the value of the "cap" field in the mutation.
+func (m *PairingSecretMutation) Cap() (r []string, exists bool) {
+	v := m.cap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCap returns the old "cap" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldCap(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCap is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCap requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCap: %w", err)
+	}
+	return oldValue.Cap, nil
+}
+
+// AppendCap adds s to the "cap" field.
+func (m *PairingSecretMutation) AppendCap(s []string) {
+	m.appendcap = append(m.appendcap, s...)
+}
+
+// AppendedCap returns the list of values that were appended to the "cap" field in this mutation.
+func (m *PairingSecretMutation) AppendedCap() ([]string, bool) {
+	if len(m.appendcap) == 0 {
+		return nil, false
+	}
+	return m.appendcap, true
+}
+
+// ClearCap clears the value of the "cap" field.
+func (m *PairingSecretMutation) ClearCap() {
+	m.cap = nil
+	m.appendcap = nil
+	m.clearedFields[pairingsecret.FieldCap] = struct{}{}
+}
+
+// CapCleared returns if the "cap" field was cleared in this mutation.
+func (m *PairingSecretMutation) CapCleared() bool {
+	_, ok := m.clearedFields[pairingsecret.FieldCap]
+	return ok
+}
+
+// ResetCap resets all changes to the "cap" field.
+func (m *PairingSecretMutation) ResetCap() {
+	m.cap = nil
+	m.appendcap = nil
+	delete(m.clearedFields, pairingsecret.FieldCap)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *PairingSecretMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *PairingSecretMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *PairingSecretMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *PairingSecretMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *PairingSecretMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldExpiresAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *PairingSecretMutation) ResetExpiresAt() {
+	m.expires_at = nil
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (m *PairingSecretMutation) SetClaimedAt(t time.Time) {
+	m.claimed_at = &t
+}
+
+// ClaimedAt returns the value of the "claimed_at" field in the mutation.
+func (m *PairingSecretMutation) ClaimedAt() (r time.Time, exists bool) {
+	v := m.claimed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClaimedAt returns the old "claimed_at" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldClaimedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClaimedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClaimedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClaimedAt: %w", err)
+	}
+	return oldValue.ClaimedAt, nil
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (m *PairingSecretMutation) ClearClaimedAt() {
+	m.claimed_at = nil
+	m.clearedFields[pairingsecret.FieldClaimedAt] = struct{}{}
+}
+
+// ClaimedAtCleared returns if the "claimed_at" field was cleared in this mutation.
+func (m *PairingSecretMutation) ClaimedAtCleared() bool {
+	_, ok := m.clearedFields[pairingsecret.FieldClaimedAt]
+	return ok
+}
+
+// ResetClaimedAt resets all changes to the "claimed_at" field.
+func (m *PairingSecretMutation) ResetClaimedAt() {
+	m.claimed_at = nil
+	delete(m.clearedFields, pairingsecret.FieldClaimedAt)
+}
+
+// SetConsumedAt sets the "consumed_at" field.
+func (m *PairingSecretMutation) SetConsumedAt(t time.Time) {
+	m.consumed_at = &t
+}
+
+// ConsumedAt returns the value of the "consumed_at" field in the mutation.
+func (m *PairingSecretMutation) ConsumedAt() (r time.Time, exists bool) {
+	v := m.consumed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConsumedAt returns the old "consumed_at" field's value of the PairingSecret entity.
+// If the PairingSecret object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PairingSecretMutation) OldConsumedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConsumedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConsumedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConsumedAt: %w", err)
+	}
+	return oldValue.ConsumedAt, nil
+}
+
+// ClearConsumedAt clears the value of the "consumed_at" field.
+func (m *PairingSecretMutation) ClearConsumedAt() {
+	m.consumed_at = nil
+	m.clearedFields[pairingsecret.FieldConsumedAt] = struct{}{}
+}
+
+// ConsumedAtCleared returns if the "consumed_at" field was cleared in this mutation.
+func (m *PairingSecretMutation) ConsumedAtCleared() bool {
+	_, ok := m.clearedFields[pairingsecret.FieldConsumedAt]
+	return ok
+}
+
+// ResetConsumedAt resets all changes to the "consumed_at" field.
+func (m *PairingSecretMutation) ResetConsumedAt() {
+	m.consumed_at = nil
+	delete(m.clearedFields, pairingsecret.FieldConsumedAt)
+}
+
+// Where appends a list predicates to the PairingSecretMutation builder.
+func (m *PairingSecretMutation) Where(ps ...predicate.PairingSecret) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PairingSecretMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PairingSecretMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PairingSecret, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PairingSecretMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PairingSecretMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PairingSecret).
+func (m *PairingSecretMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PairingSecretMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.purpose != nil {
+		fields = append(fields, pairingsecret.FieldPurpose)
+	}
+	if m.secret_hash != nil {
+		fields = append(fields, pairingsecret.FieldSecretHash)
+	}
+	if m.code_hash != nil {
+		fields = append(fields, pairingsecret.FieldCodeHash)
+	}
+	if m.user_id != nil {
+		fields = append(fields, pairingsecret.FieldUserID)
+	}
+	if m.cap != nil {
+		fields = append(fields, pairingsecret.FieldCap)
+	}
+	if m.created_at != nil {
+		fields = append(fields, pairingsecret.FieldCreatedAt)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, pairingsecret.FieldExpiresAt)
+	}
+	if m.claimed_at != nil {
+		fields = append(fields, pairingsecret.FieldClaimedAt)
+	}
+	if m.consumed_at != nil {
+		fields = append(fields, pairingsecret.FieldConsumedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PairingSecretMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case pairingsecret.FieldPurpose:
+		return m.Purpose()
+	case pairingsecret.FieldSecretHash:
+		return m.SecretHash()
+	case pairingsecret.FieldCodeHash:
+		return m.CodeHash()
+	case pairingsecret.FieldUserID:
+		return m.UserID()
+	case pairingsecret.FieldCap:
+		return m.Cap()
+	case pairingsecret.FieldCreatedAt:
+		return m.CreatedAt()
+	case pairingsecret.FieldExpiresAt:
+		return m.ExpiresAt()
+	case pairingsecret.FieldClaimedAt:
+		return m.ClaimedAt()
+	case pairingsecret.FieldConsumedAt:
+		return m.ConsumedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PairingSecretMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case pairingsecret.FieldPurpose:
+		return m.OldPurpose(ctx)
+	case pairingsecret.FieldSecretHash:
+		return m.OldSecretHash(ctx)
+	case pairingsecret.FieldCodeHash:
+		return m.OldCodeHash(ctx)
+	case pairingsecret.FieldUserID:
+		return m.OldUserID(ctx)
+	case pairingsecret.FieldCap:
+		return m.OldCap(ctx)
+	case pairingsecret.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case pairingsecret.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case pairingsecret.FieldClaimedAt:
+		return m.OldClaimedAt(ctx)
+	case pairingsecret.FieldConsumedAt:
+		return m.OldConsumedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown PairingSecret field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PairingSecretMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case pairingsecret.FieldPurpose:
+		v, ok := value.(pairingsecret.Purpose)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPurpose(v)
+		return nil
+	case pairingsecret.FieldSecretHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSecretHash(v)
+		return nil
+	case pairingsecret.FieldCodeHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCodeHash(v)
+		return nil
+	case pairingsecret.FieldUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case pairingsecret.FieldCap:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCap(v)
+		return nil
+	case pairingsecret.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case pairingsecret.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case pairingsecret.FieldClaimedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClaimedAt(v)
+		return nil
+	case pairingsecret.FieldConsumedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConsumedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PairingSecret field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PairingSecretMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PairingSecretMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PairingSecretMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PairingSecret numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PairingSecretMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(pairingsecret.FieldCodeHash) {
+		fields = append(fields, pairingsecret.FieldCodeHash)
+	}
+	if m.FieldCleared(pairingsecret.FieldUserID) {
+		fields = append(fields, pairingsecret.FieldUserID)
+	}
+	if m.FieldCleared(pairingsecret.FieldCap) {
+		fields = append(fields, pairingsecret.FieldCap)
+	}
+	if m.FieldCleared(pairingsecret.FieldClaimedAt) {
+		fields = append(fields, pairingsecret.FieldClaimedAt)
+	}
+	if m.FieldCleared(pairingsecret.FieldConsumedAt) {
+		fields = append(fields, pairingsecret.FieldConsumedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PairingSecretMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PairingSecretMutation) ClearField(name string) error {
+	switch name {
+	case pairingsecret.FieldCodeHash:
+		m.ClearCodeHash()
+		return nil
+	case pairingsecret.FieldUserID:
+		m.ClearUserID()
+		return nil
+	case pairingsecret.FieldCap:
+		m.ClearCap()
+		return nil
+	case pairingsecret.FieldClaimedAt:
+		m.ClearClaimedAt()
+		return nil
+	case pairingsecret.FieldConsumedAt:
+		m.ClearConsumedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PairingSecret nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PairingSecretMutation) ResetField(name string) error {
+	switch name {
+	case pairingsecret.FieldPurpose:
+		m.ResetPurpose()
+		return nil
+	case pairingsecret.FieldSecretHash:
+		m.ResetSecretHash()
+		return nil
+	case pairingsecret.FieldCodeHash:
+		m.ResetCodeHash()
+		return nil
+	case pairingsecret.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case pairingsecret.FieldCap:
+		m.ResetCap()
+		return nil
+	case pairingsecret.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case pairingsecret.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case pairingsecret.FieldClaimedAt:
+		m.ResetClaimedAt()
+		return nil
+	case pairingsecret.FieldConsumedAt:
+		m.ResetConsumedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PairingSecret field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PairingSecretMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PairingSecretMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PairingSecretMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PairingSecretMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PairingSecretMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PairingSecretMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PairingSecretMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PairingSecret unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PairingSecretMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PairingSecret edge %s", name)
 }
 
 // PcdDatabaseMutation represents an operation that mutates the PcdDatabase nodes in the graph.

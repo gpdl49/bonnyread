@@ -50,6 +50,12 @@ func (_c *DeviceCredentialCreate) SetPrincipalVersion(v int64) *DeviceCredential
 	return _c
 }
 
+// SetCap sets the "cap" field.
+func (_c *DeviceCredentialCreate) SetCap(v []string) *DeviceCredentialCreate {
+	_c.mutation.SetCap(v)
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *DeviceCredentialCreate) SetCreatedAt(v time.Time) *DeviceCredentialCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -233,6 +239,10 @@ func (_c *DeviceCredentialCreate) createSpec() (*DeviceCredential, *sqlgraph.Cre
 	if value, ok := _c.mutation.PrincipalVersion(); ok {
 		_spec.SetField(devicecredential.FieldPrincipalVersion, field.TypeInt64, value)
 		_node.PrincipalVersion = value
+	}
+	if value, ok := _c.mutation.Cap(); ok {
+		_spec.SetField(devicecredential.FieldCap, field.TypeJSON, value)
+		_node.Cap = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(devicecredential.FieldCreatedAt, field.TypeTime, value)

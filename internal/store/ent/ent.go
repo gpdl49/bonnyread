@@ -64,6 +64,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
@@ -214,6 +215,7 @@ func checkColumn(t, c string) error {
 			notificationsubscription.Table: notificationsubscription.ValidColumn,
 			notificationtarget.Table:       notificationtarget.ValidColumn,
 			operation.Table:                operation.ValidColumn,
+			pairingsecret.Table:            pairingsecret.ValidColumn,
 			pcddatabase.Table:              pcddatabase.ValidColumn,
 			pcdentity.Table:                pcdentity.ValidColumn,
 			pcdpatch.Table:                 pcdpatch.ValidColumn,

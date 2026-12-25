@@ -379,6 +379,16 @@ func PrincipalVersionLTE(v int64) predicate.DeviceCredential {
 	return predicate.DeviceCredential(sql.FieldLTE(FieldPrincipalVersion, v))
 }
 
+// CapIsNil applies the IsNil predicate on the "cap" field.
+func CapIsNil() predicate.DeviceCredential {
+	return predicate.DeviceCredential(sql.FieldIsNull(FieldCap))
+}
+
+// CapNotNil applies the NotNil predicate on the "cap" field.
+func CapNotNil() predicate.DeviceCredential {
+	return predicate.DeviceCredential(sql.FieldNotNull(FieldCap))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.DeviceCredential {
 	return predicate.DeviceCredential(sql.FieldEQ(FieldCreatedAt, v))

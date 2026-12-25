@@ -16,6 +16,9 @@ var ErrUnsupported = errors.New("local pairing startup is unavailable on this pl
 type Peer struct {
 	Subject    string
 	Privileged bool // Root or the equivalent system identity; never linked.
+	// BreakGlass marks the service account, root/SYSTEM or an elevated
+	// Administrator, who may run CLI break-glass commands (API-094).
+	BreakGlass bool
 	Allowed    bool
 }
 

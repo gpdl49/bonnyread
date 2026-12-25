@@ -61,3 +61,8 @@
 /* Stacked checkboxes keep 24 px targets apart (WCAG 2.5.8). */
 .security fieldset .check { min-height: 28px; }
 .security fieldset .check input { width: 18px; height: 18px; }
+/* Device pairing code (API-099). */
+.pairing-code { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
+.pairing-code p { margin: 0; }
+.pairing-code .code { font-family: ui-monospace, monospace; font-size: 1.3rem; letter-spacing: .08em; }
+.pairing-link { display: block; overflow-wrap: anywhere; font-size: .75rem; }

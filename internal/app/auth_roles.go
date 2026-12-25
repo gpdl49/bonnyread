@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -118,6 +119,7 @@ func (app *App) setupIdentity(config Config) error {
 	}
 	app.localHTTPURL = strings.TrimRight(app.localHTTPURL, "/") + config.MountPath
 	app.now = time.Now
+	app.setupURLs.log, app.setupURLs.out = config.SetupURLLog, os.Stdout
 	app.auditRetentionDays = config.AuditRetentionDays
 	if app.auditRetentionDays == 0 {
 		app.auditRetentionDays = defaultAuditRetentionDays

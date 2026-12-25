@@ -23,6 +23,8 @@ const (
 	FieldHint = "hint"
 	// FieldPrincipalVersion holds the string denoting the principal_version field in the database.
 	FieldPrincipalVersion = "principal_version"
+	// FieldCap holds the string denoting the cap field in the database.
+	FieldCap = "cap"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldLastUsedAt holds the string denoting the last_used_at field in the database.
@@ -41,6 +43,7 @@ var Columns = []string{
 	FieldSecretHash,
 	FieldHint,
 	FieldPrincipalVersion,
+	FieldCap,
 	FieldCreatedAt,
 	FieldLastUsedAt,
 	FieldRevokedAt,

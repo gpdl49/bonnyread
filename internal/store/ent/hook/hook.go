@@ -633,6 +633,18 @@ func (f OperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OperationMutation", m)
 }
 
+// The PairingSecretFunc type is an adapter to allow the use of ordinary
+// function as PairingSecret mutator.
+type PairingSecretFunc func(context.Context, *ent.PairingSecretMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PairingSecretFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PairingSecretMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PairingSecretMutation", m)
+}
+
 // The PcdDatabaseFunc type is an adapter to allow the use of ordinary
 // function as PcdDatabase mutator.
 type PcdDatabaseFunc func(context.Context, *ent.PcdDatabaseMutation) (ent.Value, error)

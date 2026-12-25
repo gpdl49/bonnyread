@@ -703,7 +703,7 @@
           </form>
         {:else}
           <p role="status">{dashboard.meta?.setupComplete ? 'Password sign-in is unavailable on this server.' :
-            'The Owner account is configured with the deployment password file.'}</p>
+            'No Owner exists yet. Open the setup link printed in the server log, or run `bonnyread setup-url` on the server.'}</p>
           <button class="button secondary" onclick={() => dashboard.connect()}>Check again</button>
         {/if}
       {/if}

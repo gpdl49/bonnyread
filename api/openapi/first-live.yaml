@@ -292,6 +292,122 @@ paths:
           description: The password is changed.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/setup/claim:
+    post:
+      operationId: claimSetup
+      summary: Claim the headless first-Owner setup secret
+      description: >-
+        The SPA posts the secret from the setup URL fragment
+        (`/setup#t=<secret>`, API-100). A valid, unexpired, unused secret is
+        consumed and exchanged for a short-lived HttpOnly setup cookie (10
+        minutes) that authorises `POST /api/v1/setup/complete`. A wrong or
+        expired secret returns 401 `invalid_credentials` and counts against
+        the sign-in limiter (IAM-058), which may return 429 `login_throttled`.
+        Once an Owner exists, returns 404.
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupClaim'
+      responses:
+        '204':
+          description: Claimed. Sets the HttpOnly setup cookie.
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/setup/complete:
+    post:
+      operationId: completeSetup
+      summary: Create the first Owner after claiming the setup secret
+      description: >-
+        Requires the setup cookie from `POST /api/v1/setup/claim`. Creates
+        the Owner (all media kinds, adult included), signs it in with a
+        session cookie and clears the setup cookie. When the server is not
+        loopback-only, the response sets `totpEnrolmentRequired` and the session only reaches
+        operations marked `x-allowed-before-totp` until TOTP is enrolled
+        (IAM-024). A missing or expired setup cookie returns 401
+        `invalid_credentials`. Once an Owner exists, returns 404.
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupComplete'
+      responses:
+        '200':
+          description: The Owner exists and is signed in.
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupCompleted'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/pairing/secrets:
+    post:
+      operationId: createPairingSecret
+      summary: Create a remote pairing secret for a new device
+      description: >-
+        Creates a single-use pairing secret bound to the caller and the
+        optional permission cap (API-099). It is valid for 10 minutes and is
+        returned only here, as a `bonnyread://pair` link and as a
+        10-character entry code. The cap must be within the caller's
+        effective permissions; the paired device's permissions are the
+        caller's, intersected with the cap at every request (IAM-054).
+      x-permission: authenticated
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PairingSecretInput'
+      responses:
+        '201':
+          description: The pairing secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingSecret'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/pairing/claim:
+    post:
+      operationId: claimPairing
+      summary: Exchange a remote pairing secret or entry code for a device credential
+      description: >-
+        Send exactly one of `secret` and `code` (API-099). A valid secret is
+        consumed and a device credential `brd_<id>_<secret>` for its creator
+        is returned, with the secret's cap. A wrong, used or expired secret
+        returns 401 `invalid_credentials` and counts against the sign-in
+        limiter (IAM-058), which may return 429 `login_throttled`. Local and
+        bootstrap secrets are never accepted here (API-098).
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PairingClaim'
+      responses:
+        '200':
+          description: The device credential, returned only here.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingClaimed'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/api-keys:
     get:
       operationId: listApiKeys
@@ -3959,6 +4075,69 @@ components:
       properties:
         code: {type: string, pattern: '^[0-9]{6}$', writeOnly: true}
         recoveryCode: {type: string, minLength: 1, maxLength: 32, writeOnly: true}
+    SetupClaim:
+      type: object
+      additionalProperties: false
+      required: [secret]
+      properties:
+        secret: {type: string, minLength: 1, maxLength: 128, writeOnly: true}
+    SetupComplete:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username: {type: string, minLength: 1, maxLength: 64}
+        password: {type: string, minLength: 1, maxLength: 1024, writeOnly: true}
+    SetupCompleted:
+      type: object
+      required: [totpEnrolmentRequired]
+      properties:
+        totpEnrolmentRequired:
+          type: boolean
+          description: True when TOTP must be enrolled before any other operation (IAM-024).
+    PairingSecretInput:
+      type: object
+      additionalProperties: false
+      properties:
+        cap:
+          type: array
+          description: Permission cap for the paired device; omit for the caller's full permissions.
+          minItems: 1
+          maxItems: 64
+          items: {type: string, minLength: 3, maxLength: 64}
+    PairingSecret:
+      type: object
+      required: [secret, code, link, expiresAt]
+      properties:
+        secret: {type: string, description: The 256-bit pairing secret. Returned only here.}
+        code: {type: string, description: 'The 10-character entry code, grouped as `XXXX-XXXX-XX`.'}
+        link: {type: string, description: '`bonnyread://pair?s=<serverId>&u=<url>&c=<secret>` for a QR code.'}
+        expiresAt: {type: string, format: date-time}
+        cap:
+          type: array
+          items: {type: string}
+    PairingClaim:
+      type: object
+      additionalProperties: false
+      required: [device]
+      properties:
+        secret: {type: string, minLength: 1, maxLength: 128, writeOnly: true}
+        code: {type: string, minLength: 10, maxLength: 16, writeOnly: true}
+        device:
+          $ref: '#/components/schemas/PairingDevice'
+    PairingDevice:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 64}
+    PairingClaimed:
+      type: object
+      required: [deviceCredential]
+      properties:
+        deviceCredential:
+          type: string
+          description: The device bearer `brd_<id>_<secret>`. Returned only here.
     TotpEnrolment:
       type: object
       required: [secret, otpauthUri, algorithm, digits, period]

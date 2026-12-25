@@ -130,6 +130,9 @@ func (_u *DeviceCredentialUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.AddedPrincipalVersion(); ok {
 		_spec.AddField(devicecredential.FieldPrincipalVersion, field.TypeInt64, value)
 	}
+	if _u.mutation.CapCleared() {
+		_spec.ClearField(devicecredential.FieldCap, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.LastUsedAt(); ok {
 		_spec.SetField(devicecredential.FieldLastUsedAt, field.TypeTime, value)
 	}
@@ -290,6 +293,9 @@ func (_u *DeviceCredentialUpdateOne) sqlSave(ctx context.Context) (_node *Device
 	}
 	if value, ok := _u.mutation.AddedPrincipalVersion(); ok {
 		_spec.AddField(devicecredential.FieldPrincipalVersion, field.TypeInt64, value)
+	}
+	if _u.mutation.CapCleared() {
+		_spec.ClearField(devicecredential.FieldCap, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.LastUsedAt(); ok {
 		_spec.SetField(devicecredential.FieldLastUsedAt, field.TypeTime, value)

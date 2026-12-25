@@ -29,6 +29,9 @@ func (DeviceCredential) Fields() []ent.Field {
 		field.Bytes("secret_hash").NotEmpty().Sensitive().Immutable(),
 		field.String("hint").NotEmpty().Immutable(),
 		field.Int64("principal_version"),
+		// Optional permission cap (IAM-051, API-099); nil means the user's
+		// full effective permissions.
+		field.Strings("cap").Optional().Immutable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("last_used_at"),
 		field.Time("revoked_at").Optional().Nillable(),
