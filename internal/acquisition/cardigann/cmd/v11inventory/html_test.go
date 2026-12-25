@@ -177,7 +177,7 @@ func TestHTMLUnsupportedDefinitions(t *testing.T) {
 		{"case value mapping", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, case: {a: {b: c}}}", "unsupported-field"},
 		{"text with attribute", "search:\n  rows: {selector: tr}\n  fields:\n    title: {text: x, attribute: href}", "unsupported-field"},
 		{"field modifier", "search:\n  rows: {selector: tr}\n  fields:\n    'title|append': {selector: a}", "unsupported-field-modifier"},
-		{"unknown field", "search:\n  rows: {selector: tr}\n  fields:\n    imdbid: {selector: a}", "unsupported-fields"},
+		{"unknown field", "search:\n  rows: {selector: tr}\n  fields:\n    magnet: {selector: a}", "unsupported-fields"},
 		{"field selector syntax", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: 'a::text'}", "unsupported-selector"},
 		{"empty field selector", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: ''}", "unsupported-selector"},
 		{"remove selector syntax", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, remove: 'b:hover'}", "unsupported-selector"},

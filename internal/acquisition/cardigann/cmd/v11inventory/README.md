@@ -84,9 +84,9 @@ A local manifest binds its cases to the verified tree. Each key under `Definitio
 
 The five synthetic cases passed across two project-authored definitions. The Lantern cases exercise nested records and category inputs. The Orchard cases exercise top-level arrays, path selection, merged inputs, January year rollover, ordered field filters, case-sensitive Unicode capture, relative URLs and ordered Releases. The mixed response asserts that the row with a mismatched prefix is omitted and the later row survives. A separate nonempty response asserts that a failed capture can leave zero Releases. Both definitions also have an empty response case. The golden report SHA-256 is `cb6e3bb417649684c7b86128f063b1a71e16989b7981fafb47e332f64c0bbc2a`.
 
-The fixture extractor applies literal `regexp` and `re_replace` filters, the date filters and the `querystring` filter described below, in YAML order after selecting a scalar or rendering field text. Subsequent fields can read the filtered value through `.Result`. A `regexp` returns group 1 of the first match, or empty text if that group is absent. A `re_replace` uses .NET replacement syntax and preserves the input on a non-match. Filter timeouts drop the row, as do filtered titles or download values that are blank. Invalid filter definitions, unsupported filter types and exhausted work or size limits fail the fixture with fixed codes. The extractor caps filter arguments at 8 KiB, chains at 128 filters across all fields, and filter values at 32 KiB. It checks a two-second response deadline between matches, uses the shared default 100 ms match timeout and inherits the wrapper's 1,024 match-call cap per replacement.
+The fixture extractor applies literal `regexp` and `re_replace` filters, and the date, `querystring`, `append` and `replace` filters described below, in YAML order after selecting a scalar or rendering field text. Subsequent fields can read the filtered value through `.Result`. A `regexp` returns group 1 of the first match, or empty text if that group is absent. A `re_replace` uses .NET replacement syntax and preserves the input on a non-match. Filter timeouts drop the row, as do filtered titles or download values that are blank. Invalid filter definitions, unsupported filter types and exhausted work or size limits fail the fixture with fixed codes. The extractor caps filter arguments at 8 KiB, chains at 128 filters across all fields, and filter values at 32 KiB. It checks a two-second response deadline between matches, uses the shared default 100 ms match timeout and inherits the wrapper's 1,024 match-call cap per replacement.
 
-The extractor handles dotted object selectors, parent selectors and bounded arrays for JSON responses, the bounded HTML selector subset below, the row and selector modifiers described below, a subset of torrent Release fields with the size and date conversions described below, and HTTP(S) URL resolution. XML responses, the remaining row modifiers, field-name modifiers, dynamic filter replacements, preprocessing, login and download steps remain open. The capture adapter uses the shared wrapper for pattern validation and normalization and exposes timeouts to the offline extractor. A shared capture API with Cardigann timeout metrics remains needed for the live engine.
+The extractor handles dotted object selectors, parent selectors and bounded arrays for JSON responses, the bounded HTML selector subset below, the row and selector modifiers described below, the torrent Release fields and typed conversions described below, and HTTP(S) URL resolution. XML responses, the remaining row modifiers, field-name modifiers, dynamic filter replacements, preprocessing, login and download steps remain open. The capture adapter uses the shared wrapper for pattern validation and normalization and exposes timeouts to the offline extractor. A shared capture API with Cardigann timeout metrics remains needed for the live engine.
 
 The pinned upstream measurements above cover schema, compilation and synthetic probes or rendering.
 
@@ -245,7 +245,7 @@ jq -r '.Blockers.DefinitionsByDetail | to_entries | sort_by(-.value)[] | "\(.val
 
 Each definition's `Blockers` has `Ready` (no static blocker remains), path counts by format, `Count`, and up to 32 blockers in source order. Each blocker has a source line and column, a fixed failure code (`Kind`) and an optional fixed `Detail` label. The labels name a Cardigann filter, a v11 release field, a selector-block key, a field-name modifier, a CSS pseudo-class or selector feature, a JSON selector feature, or an input value type. Names outside these fixed vocabularies read as `other`, so the report never contains definition text. The top-level `Blockers` summary counts definitions that are `Ready` or `Rejected` (YAML decoding failed). It also counts distinct definitions per kind and per `kind:detail` label, and in `SoleKind` and `SoleDetail` the definitions whose blockers all share a single kind or label. Fixing that one kind or label would leave those definitions `Ready`. `Ready` is a necessary condition for a recorded pass, not a sufficient one, because response-dependent failures remain possible. The mode exits 1 only for rejected YAML.
 
-At the pin, 553 definitions decode and none is `Ready`. The four rejected YAML documents are listed above. Definitions blocked per kind, before and after the `querystring` filter below:
+At the pin, 553 definitions decode and none is `Ready`. The four rejected YAML documents are listed above. Definitions blocked per kind, before and after the `querystring` filter below. [Release fields and numeric inputs](#release-fields-and-numeric-inputs) has the later measurement.
 
 | Kind | Before | After |
 | --- | ---: | ---: |
@@ -304,5 +304,167 @@ Both definitions are `Ready` under `-blockers`. The report SHA-256 is `1b98156eb
 - chaining, defaults, and blank titles that drop their row
 - the same cases in recorded mode
 - the blocker inventory: its labels, sole-kind counts, detail cap, determinism and redaction of definition text
+
+No real indexer responses were recorded or fetched for this lane.
+
+## Release fields and numeric inputs
+
+Field names follow `CardigannParser.ParseFields` in Prowlarr [v3.1.0.5799](https://github.com/Prowlarr/Prowlarr/blob/b0b5774bf3bd594d0fb2dcd151495b5d034920ef/src/NzbDrone.Core/Indexers/Definitions/Cardigann/CardigannParser.cs#L442-L703). A name outside its switch only binds `.Result`, as its default case does. So `title_raw` or `date_full` is an intermediate, like an underscore-prefixed name. `magnet`, `comments` and `categorydesc` are handled by `ParseFields` but not converted here, so they still fail with `unsupported-fields`. Field-name modifiers such as `description|append` still fail with `unsupported-field-modifier`. The keys in `CardigannBase.OptionalFields` are optional without `optional: true`, and so use their `default`: `imdb`, `imdbid`, `tmdbid`, `rageid`, `tvdbid`, `tvmazeid`, `traktid`, `doubanid`, `poster`, `banner`, `description` and `genre`.
+
+Conversions run after filters and the default, as `ParseFields` does. Each converted value is stored as a Release attribute under its Torznab name, and `.Result` holds Prowlarr's string form of the value:
+
+| Fields | Conversion | Attribute | `.Result` |
+| --- | --- | --- | --- |
+| `grabs`, `files`, `year` | `ParseUtil.CoerceInt` | integer | integer |
+| `minimumseedtime` | `ParseUtil.CoerceLong` | integer | integer |
+| `downloadvolumefactor`, `uploadvolumefactor`, `minimumratio` | `ParseUtil.CoerceDouble` | shortest decimal, no exponent | .NET `Double.ToString()` |
+| `imdb`, `imdbid` (both `imdbid`), `tmdbid`, `rageid`, `tvdbid`, `tvmazeid`, `traktid`, `doubanid` | `GetLongFromString`, then an unchecked `(int)` cast | integer, absent when zero | integer |
+| `poster` | resolved against the response URL when not blank | HTTP(S) URL | URL |
+| `genre` | split, trimmed, deduplicated, `_` read as a space | joined with `, ` when non-empty | joined |
+| `description`, `infohash`, `author`, `booktitle`, `publisher`, `artist`, `album`, `label`, `track` | none | text, when not blank | text |
+
+`NormalizeNumber` keeps ASCII digits, `.` and `,`. A non-ASCII decimal digit in the Basic Multilingual Plane is also kept by `char.IsDigit`, and the invariant-culture parse then throws. For integers, a value holding both `,` and `.` is parsed as is; otherwise `.` becomes `,` and an empty value is 0. The parse follows `NumberStyles.Any`: `,` is a group separator after the first digit and before the decimal point, one `.` is the decimal point, and nonzero fractional digits or values outside the type throw. So `1,204` is 1,204, `2.5k` is 25 and `1,000.5` throws. For doubles, `,` becomes `.`, only the last `.` is kept and an empty value is 0. `.` throws. A value that overflows to infinity, which .NET formats with a culture-specific symbol, fails with `unsupported-number`. `Double.ToString()` uses the shortest round-trip digits, in scientific notation (`1E-05`, `1E+17`) when the decimal scale exceeds max(17, digit count) or is below -3. That is the .NET 10 rule, and Prowlarr v3.1.0.5799's `global.json` pins SDK 10.0.404. As with dates, the culture is taken as invariant.
+
+A conversion that throws follows the existing field rules. An optional field is unset without its default, a required HTML field skips the row, and a required JSON field fails the case with `invalid-field`. A blank required integer or double field converts to 0, as Prowlarr does. A poster whose URL resolves outside HTTP(S) fails with `unsupported-poster`.
+
+Search inputs are read as `Dictionary<string, string>` in Prowlarr, so YamlDotNet keeps a number or boolean scalar's source text, such as `1`, `1.50`, `0x1F` or `true`. The extractor and the blocker inventory now accept those values verbatim. Null, empty and non-scalar input values still fail with `unsupported-input`.
+
+Pinned blocker inventory, before (#162 head `6bedc91`) and after this change:
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| `Ready` definitions | 0 | 13 |
+| `unsupported-fields` | 526 | 53 |
+| `unsupported-input` | 429 | 0 |
+| `unsupported-filter` | 295 | 458 |
+| `unsupported-selector` | 345 | 351 |
+| `unsupported-field` | 4 | 77 |
+| `unsupported-rows` | 10 | 10 |
+| Total blockers | 6,507 | 1,822 |
+
+Filter, selector and field-shape counts rose because field names no longer hide the blocks behind them. Of the ten definitions blocked only by field names, eight are now `Ready`: `acgrip`, `acrossthetasman`, `aussierules`, `bangumi-moe`, `crackingpatching`, `magnetdownload`, `torrentoyunindir` and `xxxclub`. `shanaproject` is now blocked by `replace` filters and `torrentleech` by a `validate` filter. Five other definitions also became `Ready`: `catorrent`, `flood`, `internetarchive`, `musebootlegs` and `skidrowrepack`.
+
+`Ready` is a static result. Recorded coverage of the pinned feed is unchanged at zero, because no reviewed recordings exist. The definitions blocked by a single kind are now 56 by filters, 45 by selectors, 25 by response type, 2 by search paths and 1 by `magnet`. The largest labels are `append` (322), `:has` (280) and `replace` (220). The blocker report SHA-256 is `6c853edf7b6b3f4c1bda0d3afbe8a72564ae108af8c33f3c1a07cc524e20f6c0`. The compile, render and validation report hashes above, and every earlier lane's hash, are unchanged.
+
+Run the synthetic lane from Bonnyread's root:
+
+```fish
+set rf internal/acquisition/cardigann/cmd/v11inventory/testdata/releasefields
+env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
+  -dir "$rf/definitions" -tree b10886187d56fbb6d767a408483aebd750f514ae \
+  -validate -fixtures "$rf/cases.json"
+```
+
+The four synthetic cases passed across two project-authored definitions, with Releases derived by hand. Titles render the converted `.Result` values.
+
+The Grebe HTML cases cover:
+
+- number and boolean search inputs
+- a named intermediate field
+- `1,204` and `2.5k` grabs, and a `3 files` count
+- a blank required file count read as 0
+- volume factors from selector case blocks
+- a trimmed description, a relative poster and an IMDb ID taken from a URL
+- duplicate, underscore and blank genres
+- implicitly optional fields that are absent
+- an empty table
+
+The Smew JSON cases cover:
+
+- a numeric input and a JSON number for grabs
+- `1 234` grabs
+- a `1,0` ratio and a defaulted upload factor
+- `1E-05`, `1E+17` and 17-digit volume factors
+- a TMDB ID taken from text, and a zero ID that is omitted
+- a year without digits read as 0
+- a blank required infohash that is not an attribute
+- an absent and a blank implicitly optional description
+- an empty response
+
+The report SHA-256 is `74d140abe73af31027b241a7656a63d6286bac5174e3b7a7101e1770d0f9a596`. Unit and failure tests cover:
+
+- integer overflow, nonzero fractions, misplaced separators and non-ASCII digits
+- doubles without digits or beyond the double range, and the formatting cutoffs
+- ID truncation and wrapping
+- genre splitting, poster resolution and non-HTTP posters
+- defaults on implicitly optional fields, zero IDs clearing earlier ones, and text attributes
+- named and `banner` intermediates
+- the remaining unsupported names and modifiers, and number, boolean, null and list inputs
+- the same cases in recorded mode
+
+No real indexer responses were recorded or fetched for this lane.
+
+## Append and replace filters
+
+The `append` and `replace` field filters follow `CardigannBase.ApplyFilters` in Prowlarr [v3.1.0.5799](https://github.com/Prowlarr/Prowlarr/blob/b0b5774bf3bd594d0fb2dcd151495b5d034920ef/src/NzbDrone.Core/Indexers/Definitions/Cardigann/CardigannBase.cs#L663-L680):
+
+- `replace` takes a two-item list. The first item is matched literally and is never rendered as a template. The second item is the replacement, rendered as a template. The filter then applies ordinal, case-sensitive `String.Replace`: matches are non-overlapping, left to right, and the output is not rescanned. An empty first item makes `String.Replace` throw `ArgumentException` when the filter runs.
+- `append` takes one scalar, renders it as a template and adds it to the end of the value.
+- Templated arguments read the row's `.Result` values so far and the search values. As in `ApplyGoTemplateText`, an argument without `{{`, or one that is blank, stays literal, so a stray `}}` is kept as text.
+- Number and boolean arguments keep their YAML source text, because `Args` is a `dynamic` read by YamlDotNet.
+- These argument shapes fail with `unsupported-filter`:
+  - a list for `append`
+  - a scalar, or a list of other than two items, for `replace`
+  - a missing, null or map argument
+  - an argument over 8 KiB
+- A template argument that does not compile fails with `field-<code>`. One that fails to render, for example past the 32 KiB template output limit, fails with the same code.
+
+Each filter checks the result size before building it. `append` compares the value and rendered lengths. `replace` counts matches without allocating and multiplies the count by the growth per match. A result over 32 KiB fails the case with `filter-regex-limit`, as the regex filters do. Every filter in a chain is checked, so repeated growth cannot compound. An empty first `replace` argument throws under the existing field rules: an optional field is unset without its default, and a required JSON field fails with `invalid-field`.
+
+Pinned blocker inventory, before (#167 head `a8f9bbc`) and after this change:
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| `Ready` definitions | 13 | 42 |
+| Definitions with filter blockers | 458 | 132 |
+| Total blockers | 1,822 | 1,191 |
+
+Of the 56 definitions whose only blockers were filters, 30 used only `append` and `replace`. 29 of those are now `Ready`: `amigosshare`, `anisource`, `bestcore`, `bigcore`, `bitporn`, `blueroms`, `brasiltracker`, `diablotorrent`, `fappaizuri`, `fappaizuri2fa`, `gay-torrents`, `hdroute`, `hdturk`, `hellashut-api`, `majomparade`, `mixtapetorrent`, `mojblink`, `monikadesign-api`, `mypornclub`, `ncore`, `rousi-pro`, `seedfile`, `shanaproject`, `sosulki`, `theleachzone-api`, `torrentbd`, `torrentbyte`, `trackerzero` and `ultrabits-api`. `puntotorrent` is now blocked by a complex `:not` selector, which its filter blockers had hidden. The other 26 still use templated `re_replace` replacements, `prepend`, `split`, `trim`, `urlencode`, `validate`, `htmldecode` or `toupper`; `cspt` also has a `:not(:has(...))` selector. Selector counts rose slightly because filter blockers had hidden later selectors in the same fields.
+
+The largest labels now are `:has` (283), `:not` around `:has` (103), JSON index selectors (71), `:nth-last-child` (63), templated `re_replace` (53) and `prepend` (38). `Ready` remains static, and recorded coverage of the pinned feed is still zero. The blocker report SHA-256 is `c65cf90502e7467929195d1014af0e511657c629a950533d14de24729dc23322`. The compile, render and validation report hashes above, and every earlier lane's hash, are unchanged.
+
+Run the synthetic lane from Bonnyread's root:
+
+```fish
+set sf internal/acquisition/cardigann/cmd/v11inventory/testdata/stringfilters
+env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
+  -dir "$sf/definitions" -tree d242e6ac9abee959079ef8356d515d2e64b19d05 \
+  -validate -fixtures "$sf/cases.json"
+```
+
+The four synthetic cases passed across two project-authored definitions, with Releases derived by hand.
+
+The Dunlin HTML cases cover:
+
+- an ordered `replace`, templated `append`, `replace` title chain, in which the last step only applies after the earlier ones
+- a download path built by two `append` steps from text and an earlier field
+- a seeder count with its group separator removed
+- category names replaced in turn
+- elements that are not rows
+- an empty list
+
+The Avocet JSON cases cover:
+
+- a `replace` then templated `append` title chain that reads an optional field's default
+- a JSON number download with an appended suffix
+- a `replace` whose first argument contains `{{` but stays literal
+- an optional field whose empty first argument throws and leaves it unset
+- two ordered replacements, `NOGRP` and then `GRP`, that only give the right counts in that order
+- an empty response
+
+The report SHA-256 is `ac2a5c7723a17e3361b8f038ee30bb36f78c3701718eab7335b92540ba53c425`. Unit and failure tests cover:
+
+- verbatim number and boolean arguments
+- empty append and replacement text
+- ordinal, non-overlapping replacement without rescanning
+- literal braces, whitespace-only text and keyword templates
+- empty first arguments for required and optional fields
+- every invalid argument shape and size, and malformed templates
+- a templated HTML chain
+- appends at and past the limit, chained appends and rendered arguments counting toward the limit
+- replacement growth at and past the limit, with at most one allocation on the over-limit path
+- shrinking replacements, and render failures past the template output limit
+- the fixture order, limit and `.Result` failures with report redaction
+- the same cases in recorded mode
 
 No real indexer responses were recorded or fetched for this lane.

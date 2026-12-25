@@ -179,7 +179,7 @@ func (b *blockerScan) inputs(inputs *yaml.Node) {
 			b.add(key, "unsupported-input", "key")
 		case strings.Contains(key.Value, "{{"):
 			b.add(key, "unsupported-input", "templated-key")
-		case !isString(value):
+		case !inputScalar(value):
 			b.add(value, "unsupported-input", inputValueLabel(value))
 		}
 		seen[key.Value] = true
@@ -224,17 +224,14 @@ func (b *blockerScan) fields(fields *yaml.Node, isHTML bool) {
 			continue
 		}
 		seen[key.Value] = true
-		switch key.Value {
-		case "title", "download", "details", "size", "category", "date", "seeders", "leechers":
-		default:
-			if !strings.HasPrefix(key.Value, "_") || len(key.Value) == 1 {
-				if _, modifier, ok := strings.Cut(key.Value, "|"); ok {
-					b.add(key, "unsupported-field-modifier", fieldModifierLabel(modifier))
-				} else {
-					b.add(key, "unsupported-fields", fieldNameLabel(key.Value))
-				}
-				continue
-			}
+		switch kind := fieldNameKind(key.Value); kind {
+		case "unsupported-field-modifier":
+			_, modifier, _ := strings.Cut(key.Value, "|")
+			b.add(key, kind, fieldModifierLabel(modifier))
+			continue
+		case "unsupported-fields":
+			b.add(key, kind, fieldNameLabel(key.Value))
+			continue
 		}
 		// Template compile failures are reported once, as template-compile.
 		if _, _, kind := compileField(key.Value, value, isHTML, maxReleaseFilters); kind != "" && !strings.HasPrefix(kind, "field-") {

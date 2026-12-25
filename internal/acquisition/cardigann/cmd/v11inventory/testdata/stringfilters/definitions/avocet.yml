@@ -1,0 +1,41 @@
+id: avocet-fixture
+name: Avocet Fixture
+search:
+  paths:
+    - path: api/list
+      response:
+        type: json
+  rows:
+    selector: items
+  fields:
+    _group:
+      selector: group
+      optional: true
+      default: NOGRP
+    title:
+      selector: name
+      filters:
+        - name: replace
+          args: ["_", " "]
+        - name: append
+          args: '-{{ .Result._group }}'
+    download:
+      selector: id
+      filters:
+        - name: append
+          args: .torrent
+        - name: replace
+          args: ["{{ .Result._group }}", "unused"]
+    seeders:
+      selector: seeds
+      optional: true
+      filters:
+        - name: replace
+          args: ["", "x"]
+    leechers:
+      text: '{{ .Result._group }}'
+      filters:
+        - name: replace
+          args: ["NOGRP", "0"]
+        - name: replace
+          args: ["GRP", "3"]

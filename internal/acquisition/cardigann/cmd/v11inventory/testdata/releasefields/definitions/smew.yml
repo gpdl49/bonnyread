@@ -1,0 +1,42 @@
+id: smew-fixture
+name: Smew Fixture
+search:
+  inputs:
+    term: '{{ .Keywords }}'
+    limit: 50
+  paths:
+    - path: api/v1/torrents
+      response:
+        type: json
+  rows:
+    selector: data
+  fields:
+    _name:
+      selector: name
+    download:
+      selector: link
+    grabs:
+      selector: completed
+    downloadvolumefactor:
+      selector: freeleech_factor
+    uploadvolumefactor:
+      selector: upload_factor
+      optional: true
+      default: 1
+    minimumratio:
+      selector: min_ratio
+      optional: true
+    minimumseedtime:
+      selector: min_seed
+      optional: true
+    tmdbid:
+      selector: tmdb
+    year:
+      selector: year
+      optional: true
+    infohash:
+      selector: hash
+    description:
+      selector: summary
+    title:
+      text: '{{ .Result._name }} {{ .Result.grabs }} {{ .Result.downloadvolumefactor }} {{ .Result.uploadvolumefactor }} {{ .Result.minimumratio }} {{ .Result.tmdbid }} {{ .Result.year }}'

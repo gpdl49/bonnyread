@@ -1,0 +1,47 @@
+id: grebe-fixture
+name: Grebe Fixture
+search:
+  paths:
+    - path: torrents.php
+      inputs:
+        q: '{{ .Keywords }}'
+        page: 1
+        incldead: true
+        ratio: 1.5
+  rows:
+    selector: 'table.list tr.row'
+  fields:
+    title_raw:
+      selector: td.name a
+    download:
+      selector: td.name a
+      attribute: href
+    grabs:
+      selector: td.grabs
+    files:
+      selector: td.files
+    downloadvolumefactor:
+      case:
+        'img.free': 0
+        'img.half': 0.5
+        '*': 1
+    uploadvolumefactor:
+      case:
+        'img.double': 2
+        '*': 1
+    description:
+      selector: td.desc
+    poster:
+      selector: img.cover
+      attribute: src
+    genre:
+      selector: td.genre
+    minimumratio:
+      text: 0.8
+    minimumseedtime:
+      text: 172800
+    imdbid:
+      selector: a.imdb
+      attribute: href
+    title:
+      text: '{{ .Result.title_raw }} [{{ .Result.grabs }}/{{ .Result.files }}/{{ .Result.downloadvolumefactor }}/{{ .Result.imdbid }}/{{ .Result.genre }}]'

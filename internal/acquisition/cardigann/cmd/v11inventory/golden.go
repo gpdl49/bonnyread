@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -163,7 +164,7 @@ func renderInputs(out map[string]string, inputs *yaml.Node, values cardigann.Sea
 	seen := map[string]bool{}
 	for i := 0; i < len(inputs.Content); i += 2 {
 		key, value := inputs.Content[i], inputs.Content[i+1]
-		if !isString(key) || strings.Contains(key.Value, "{{") || !isString(value) || seen[key.Value] {
+		if !isString(key) || strings.Contains(key.Value, "{{") || !inputScalar(value) || seen[key.Value] {
 			return "unsupported-input"
 		}
 		seen[key.Value] = true
@@ -174,6 +175,20 @@ func renderInputs(out map[string]string, inputs *yaml.Node, values cardigann.Sea
 		out[key.Value] = rendered
 	}
 	return ""
+}
+
+// inputScalar reports whether an input value is a string, number or boolean
+// scalar. Prowlarr reads inputs as Dictionary<string, string>, so YamlDotNet
+// keeps the scalar's source text; yaml.v3 also keeps it in Value.
+func inputScalar(node *yaml.Node) bool {
+	if node == nil || node.Kind != yaml.ScalarNode {
+		return false
+	}
+	switch node.ShortTag() {
+	case "!!str", "!!int", "!!float", "!!bool":
+		return true
+	}
+	return false
 }
 
 // responseFormat returns "json" or "html" for a search path, or empty text
@@ -234,7 +249,7 @@ rowsLoop:
 		values.Result = make(map[string]string, len(selectors)+len(c.Values.Result))
 		maps.Copy(values.Result, c.Values.Result)
 		extracted := map[string]string{}
-		var typed typedFields
+		typed := typedFields{base: base}
 		for _, f := range selectors {
 			result, present, kind := rawField(source, row, f, values)
 			if kind != "" {
@@ -316,9 +331,18 @@ func failField(f releaseField, fate fieldFate) (string, bool, fieldFate, string)
 // dateError maps a date or size error to its fixed code, or to a field
 // failure.
 func dateError(f releaseField, err error) (string, bool, fieldFate, string) {
+	if kind, ok := isFilterTemplateError(err); ok {
+		return "", false, fieldKept, kind
+	}
 	switch {
 	case errors.Is(err, errDateInvalid), errors.Is(err, errSizeInvalid), errors.Is(err, errFilterThrows):
 		return failField(f, fieldThrows)
+	case errors.Is(err, errConversionThrows):
+		return failField(f, fieldThrows)
+	case errors.Is(err, errNumberUnsupported):
+		return "", false, fieldKept, "unsupported-number"
+	case errors.Is(err, errPosterUnsupported):
+		return "", false, fieldKept, "unsupported-poster"
 	case errors.Is(err, errQueryUnsupported):
 		return "", false, fieldKept, "unsupported-querystring"
 	case errors.Is(err, errDateUnsupported):
@@ -336,7 +360,7 @@ func dateError(f releaseField, err error) (string, bool, fieldFate, string) {
 func finishField(f releaseField, result string, present bool, values cardigann.SearchValues, deadline time.Time, now clock) (string, bool, fieldFate, string) {
 	if present {
 		var err error
-		result, err = applyReleaseFilters(f.filters, result, deadline, now)
+		result, err = applyFieldFilters(f.filters, result, values, deadline, now)
 		if errors.Is(err, dotnetregex.ErrTimeout) {
 			// A timeout fails the field. Cardigann leaves an optional field
 			// unset without its default; a required field drops the row.
@@ -372,6 +396,10 @@ func finishField(f releaseField, result string, present bool, values cardigann.S
 type typedFields struct {
 	size *int64
 	date *time.Time
+	// attributes holds the other converted ParseFields values under their
+	// Release attribute names; base resolves poster URLs.
+	attributes map[string]string
+	base       *url.URL
 }
 
 // convert parses the size and date fields after their filters and default,
@@ -394,7 +422,14 @@ func (t *typedFields) convert(f releaseField, result string, now clock) (string,
 		t.date = &d
 		return formatRFC1123Z(d), true, fieldKept, ""
 	}
-	return result, true, fieldKept, ""
+	if _, ok := releaseFieldKinds[f.name]; !ok {
+		return result, true, fieldKept, ""
+	}
+	converted, err := t.convertReleaseField(f.name, result)
+	if err != nil {
+		return dateError(f, err)
+	}
+	return converted, true, fieldKept, ""
 }
 
 // responseRows yields the selected rows of one response and the raw value of
@@ -724,16 +759,9 @@ func compileFields(fields *yaml.Node, isHTML bool, remainingFilters int) ([]rele
 		if !isString(key) || seen[key.Value] {
 			return nil, "unsupported-fields"
 		}
-		switch key.Value {
-		case "title", "download", "details", "size", "category", "date", "seeders", "leechers":
-		default:
-			// Underscore-prefixed fields provide intermediate .Result bindings.
-			if !strings.HasPrefix(key.Value, "_") || len(key.Value) == 1 {
-				if strings.Contains(key.Value, "|") {
-					return nil, "unsupported-field-modifier"
-				}
-				return nil, "unsupported-fields"
-			}
+		// Names outside ParseFields provide intermediate .Result bindings.
+		if kind := fieldNameKind(key.Value); kind != "" {
+			return nil, kind
 		}
 		seen[key.Value] = true
 		f, n, kind := compileField(key.Value, value, isHTML, remainingFilters)
@@ -771,6 +799,8 @@ func compileField(name string, value *yaml.Node, isHTML bool, remainingFilters i
 	if kind := compileModifiers(&f, value, isHTML); kind != "" {
 		return releaseField{}, 0, kind
 	}
+	// CardigannBase.OptionalFields are optional without optional: true.
+	f.optional = f.optional || slices.Contains(implicitOptionalFields, name)
 	if text != nil {
 		tmpl, kind := compileScalarTemplate(text)
 		if kind != "" {
@@ -1049,6 +1079,12 @@ func toRelease(base *url.URL, fields map[string]string, typed typedFields) (acqu
 	}
 	if typed.date != nil {
 		r.PublishedAt = *typed.date
+	}
+	for name, value := range typed.attributes {
+		if r.Attributes == nil {
+			r.Attributes = map[string]string{}
+		}
+		r.Attributes[name] = value
 	}
 	for _, name := range []string{"seeders", "leechers"} {
 		if value, ok := fields[name]; ok {
