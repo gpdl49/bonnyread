@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/localpeer"
@@ -109,6 +111,10 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	blackholeOwner, err := blackholeOwnerConfig()
+	if err != nil {
+		return err
+	}
 	config := app.Config{
 		Database: database, LocalPairing: localEndpoint != "",
 		RadarrPreview: radarrPreview, SonarrPreview: sonarrPreview,
@@ -118,7 +124,8 @@ func run(ctx context.Context, args []string) error {
 		IndexerOrigin: os.Getenv("BONNYREAD_INDEXER_URL"), IndexerKey: indexerKey,
 		NZBFastOrigin: os.Getenv("BONNYREAD_NZBFAST_URL"), NZBFastKey: nzbKey,
 		OwnerName: os.Getenv("BOOTSTRAP_OWNER_USERNAME"), OwnerPasswordFile: os.Getenv("BOOTSTRAP_OWNER_PASSWORD_FILE"),
-		NodeID: nodeID(), BackupDir: os.Getenv("BONNYREAD_BACKUP_DIR"), BackupMaxAge: backupMaxAge,
+		BlackholeOwner: blackholeOwner,
+		NodeID:         nodeID(), BackupDir: os.Getenv("BONNYREAD_BACKUP_DIR"), BackupMaxAge: backupMaxAge,
 		ListenAddress: listen, PublicOrigin: publicOrigin, MountPath: base,
 		// Test-only: points the TVDB client at a fake (the e2e suite).
 		TVDBOrigin: os.Getenv("BONNYREAD_TVDB_ORIGIN"),
@@ -350,4 +357,23 @@ func basePath(raw string) (string, error) {
 		}
 	}
 	return base, nil
+}
+
+// blackholeOwnerConfig reads this node's torrent blackhole identity. Both
+// variables are UUIDs provisioned for this node and its local filesystem;
+// neither may be copied to another node.
+func blackholeOwnerConfig() (store.BlackholeOwner, error) {
+	node, namespace := os.Getenv("BONNYREAD_BLACKHOLE_NODE_ID"), os.Getenv("BONNYREAD_BLACKHOLE_NAMESPACE_ID")
+	if node == "" && namespace == "" {
+		return store.BlackholeOwner{}, nil
+	}
+	nodeID, err := uuid.Parse(node)
+	if err != nil || nodeID == uuid.Nil {
+		return store.BlackholeOwner{}, errors.New("BONNYREAD_BLACKHOLE_NODE_ID must be a UUID")
+	}
+	namespaceID, err := uuid.Parse(namespace)
+	if err != nil || namespaceID == uuid.Nil || namespaceID == nodeID {
+		return store.BlackholeOwner{}, errors.New("BONNYREAD_BLACKHOLE_NAMESPACE_ID must be a different UUID")
+	}
+	return store.BlackholeOwner{Node: nodeID, Namespace: namespaceID}, nil
 }

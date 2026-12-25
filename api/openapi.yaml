@@ -10075,7 +10075,7 @@ components:
           description: 'Also check new and changed passwords with the Have I Been Pwned range API (k-anonymity: only the first five hexadecimal characters of the password''s SHA-1 are sent) through the default egress. If the request fails, only the bundled list applies. Off by default.'
     TorrentClientMode:
       type: string
-      description: How Bonnyread connects to the client. `cookie` and `bearer` use a qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy key, `transmission` uses Transmission RPC v17 (Transmission 4.0.x) with a username and password, `deluge` uses the Deluge 2 Web UI JSON-RPC with its password, and `rtorrent` uses an rTorrent 0.9.8 HTTP XML-RPC endpoint with optional Basic credentials (HTTPS or a loopback address).
+      description: How Bonnyread connects to the client. `cookie` and `bearer` use a qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy key, `transmission` uses Transmission RPC v17 (Transmission 4.0.x) with a username and password, `deluge` uses the Deluge 2 Web UI JSON-RPC with its password, and `rtorrent` uses an rTorrent 0.9.8 HTTP XML-RPC endpoint with optional Basic credentials (HTTPS or a loopback address). `blackhole` writes each torrent into a watch folder and imports from a completed folder; it needs no URL or credentials.
       enum:
         - cookie
         - bearer
@@ -10083,6 +10083,7 @@ components:
         - transmission
         - deluge
         - rtorrent
+        - blackhole
     TorrentClient:
       type: object
       additionalProperties: false
@@ -10097,17 +10098,19 @@ components:
           $ref: '#/components/schemas/TorrentClientMode'
         seeding:
           $ref: '#/components/schemas/TorrentSeedingSettings'
+        blackhole:
+          $ref: '#/components/schemas/TorrentBlackholeSettings'
     TorrentClientInput:
       type: object
       additionalProperties: false
       required:
-        - url
         - mode
       properties:
         url:
           type: string
           minLength: 1
           maxLength: 2048
+          description: Required by every mode except `blackhole`.
         mode:
           $ref: '#/components/schemas/TorrentClientMode'
         username:
@@ -10119,10 +10122,38 @@ components:
           minLength: 1
           maxLength: 2048
           writeOnly: true
-          description: Required by every mode except `rtorrent`, where Basic credentials are optional.
+          description: Required by every mode except `rtorrent`, where Basic credentials are optional, and `blackhole`.
         seeding:
           $ref: '#/components/schemas/TorrentSeedingSettings'
           description: Omit to keep the current seeding settings, or the defaults for a new client.
+        blackhole:
+          $ref: '#/components/schemas/TorrentBlackholeSettings'
+          description: Required in `blackhole` mode and rejected otherwise.
+    TorrentBlackholeSettings:
+      type: object
+      additionalProperties: false
+      description: Torrent blackhole folders (05-downloads DLD-030). Both are canonical absolute directories on the node that saves the client, which needs a provisioned blackhole identity. The completed folder must be inside the download root, and the two folders must not overlap.
+      required:
+        - watchDir
+        - completedDir
+      properties:
+        watchDir:
+          type: string
+          minLength: 2
+          maxLength: 2048
+          description: Bonnyread writes `<Download UUID>.torrent` here.
+        completedDir:
+          type: string
+          minLength: 2
+          maxLength: 2048
+          description: The client puts each finished payload here as `<Download UUID>` or `<Download UUID>.<extension>`.
+        settleSeconds:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 86400
+          default: 60
+          description: How long a completed entry must stay unchanged before import.
     TorrentSeedingSettings:
       type: object
       additionalProperties: false

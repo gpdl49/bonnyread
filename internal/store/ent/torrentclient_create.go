@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // TorrentClientCreate is the builder for creating a TorrentClient entity.
@@ -168,6 +169,12 @@ func (_c *TorrentClientCreate) SetNillableSeedPollSeconds(v *int64) *TorrentClie
 	if v != nil {
 		_c.SetSeedPollSeconds(*v)
 	}
+	return _c
+}
+
+// SetBlackhole sets the "blackhole" field.
+func (_c *TorrentClientCreate) SetBlackhole(v *model.BlackholeClient) *TorrentClientCreate {
+	_c.mutation.SetBlackhole(v)
 	return _c
 }
 
@@ -399,6 +406,10 @@ func (_c *TorrentClientCreate) createSpec() (*TorrentClient, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.SeedPollSeconds(); ok {
 		_spec.SetField(torrentclient.FieldSeedPollSeconds, field.TypeInt64, value)
 		_node.SeedPollSeconds = value
+	}
+	if value, ok := _c.mutation.Blackhole(); ok {
+		_spec.SetField(torrentclient.FieldBlackhole, field.TypeJSON, value)
+		_node.Blackhole = value
 	}
 	return _node, _spec
 }

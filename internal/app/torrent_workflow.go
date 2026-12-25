@@ -23,6 +23,9 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 	if connection == nil || connection.target != work.job.Args.TorrentTarget {
 		return work.torrentRetry(ctx, row, "torrent_client_configuration_changed", observationDelay)
 	}
+	if connection.blackhole != nil {
+		return work.blackholeDownload(ctx, row, connection)
+	}
 	client := torrentDownloadClient{transport: connection.client, root: work.app.downloadDir}
 	if row.AddIntent {
 		return work.observeTorrent(ctx, row, client)
@@ -142,11 +145,21 @@ func (work attempt) inspectDownloadImport(ctx context.Context, id, storage strin
 	}
 	roots, ok := work.app.files.(interface {
 		TorrentFile(string, string, string) (string, error)
+		BlackholeEntry(string, string, string) (string, error)
 	})
 	if !ok {
 		return placement.Effect{}, errors.New("torrent payload inspection is unavailable")
 	}
-	source, err := roots.TorrentFile(storage, qbittorrent.Category, id)
+	connection, err := work.app.torrentClient(ctx)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	var source string
+	if connection != nil && connection.blackhole != nil && connection.target == work.job.Args.TorrentTarget {
+		source, err = roots.BlackholeEntry(connection.blackhole.Completed, storage, id)
+	} else {
+		source, err = roots.TorrentFile(storage, qbittorrent.Category, id)
+	}
 	if err != nil {
 		return placement.Effect{}, err
 	}

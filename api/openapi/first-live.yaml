@@ -6897,8 +6897,10 @@ components:
         with a username and password, `deluge` uses the Deluge 2 Web UI
         JSON-RPC with its password, and `rtorrent` uses an rTorrent 0.9.8
         HTTP XML-RPC endpoint with optional Basic credentials (HTTPS or a
-        loopback address).
-      enum: [cookie, bearer, qui, transmission, deluge, rtorrent]
+        loopback address). `blackhole` writes each torrent into a watch
+        folder and imports from a completed folder; it needs no URL or
+        credentials.
+      enum: [cookie, bearer, qui, transmission, deluge, rtorrent, blackhole]
     TorrentClient:
       type: object
       additionalProperties: false
@@ -6908,12 +6910,17 @@ components:
         url: {type: string}
         mode: {$ref: '#/components/schemas/TorrentClientMode'}
         seeding: {$ref: '#/components/schemas/TorrentSeedingSettings'}
+        blackhole: {$ref: '#/components/schemas/TorrentBlackholeSettings'}
     TorrentClientInput:
       type: object
       additionalProperties: false
-      required: [url, mode]
+      required: [mode]
       properties:
-        url: {type: string, minLength: 1, maxLength: 2048}
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: Required by every mode except `blackhole`.
         mode: {$ref: '#/components/schemas/TorrentClientMode'}
         username: {type: string, maxLength: 512, writeOnly: true}
         secret:
@@ -6921,10 +6928,40 @@ components:
           minLength: 1
           maxLength: 2048
           writeOnly: true
-          description: Required by every mode except `rtorrent`, where Basic credentials are optional.
+          description: Required by every mode except `rtorrent`, where Basic credentials are optional, and `blackhole`.
         seeding:
           $ref: '#/components/schemas/TorrentSeedingSettings'
           description: Omit to keep the current seeding settings, or the defaults for a new client.
+        blackhole:
+          $ref: '#/components/schemas/TorrentBlackholeSettings'
+          description: Required in `blackhole` mode and rejected otherwise.
+    TorrentBlackholeSettings:
+      type: object
+      additionalProperties: false
+      description: >-
+        Torrent blackhole folders (05-downloads DLD-030). Both are canonical
+        absolute directories on the node that saves the client, which needs
+        a provisioned blackhole identity. The completed folder must be inside
+        the download root, and the two folders must not overlap.
+      required: [watchDir, completedDir]
+      properties:
+        watchDir:
+          type: string
+          minLength: 2
+          maxLength: 2048
+          description: Bonnyread writes `<Download UUID>.torrent` here.
+        completedDir:
+          type: string
+          minLength: 2
+          maxLength: 2048
+          description: The client puts each finished payload here as `<Download UUID>` or `<Download UUID>.<extension>`.
+        settleSeconds:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 86400
+          default: 60
+          description: How long a completed entry must stay unchanged before import.
     TorrentSeedingSettings:
       type: object
       additionalProperties: false

@@ -253,7 +253,7 @@ func TestTransmissionObservation(t *testing.T) {
 
 func transmissionInput(fake *trtest.Server, seeding *gen.TorrentSeedingSettings) gen.TorrentClientInput {
 	user, secret := trtest.Username, trtest.Secret
-	return gen.TorrentClientInput{Url: fake.URL, Mode: gen.TorrentClientMode(transmissionMode), Username: &user, Secret: &secret, Seeding: seeding}
+	return gen.TorrentClientInput{Url: ptr(fake.URL), Mode: gen.TorrentClientMode(transmissionMode), Username: &user, Secret: &secret, Seeding: seeding}
 }
 
 func TestTransmissionSettingsRoundTrip(t *testing.T) {

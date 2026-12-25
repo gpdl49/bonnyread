@@ -49,7 +49,7 @@ type delugeFake struct{ *delugetest.Server }
 
 func (f delugeFake) input(seeding *gen.TorrentSeedingSettings) gen.TorrentClientInput {
 	secret := delugetest.Secret
-	return gen.TorrentClientInput{Url: f.URL, Mode: gen.TorrentClientMode(delugeMode), Secret: &secret, Seeding: seeding}
+	return gen.TorrentClientInput{Url: ptr(f.URL), Mode: gen.TorrentClientMode(delugeMode), Secret: &secret, Seeding: seeding}
 }
 func (f delugeFake) own(hash, dir string) {
 	f.Set(hash, delugetest.Torrent{"name": "theirs.mp4", "state": "Seeding", "download_location": dir, "progress": 100.0,
@@ -77,7 +77,7 @@ type rtorrentFake struct{ *rtorrenttest.Server }
 
 func (f rtorrentFake) input(seeding *gen.TorrentSeedingSettings) gen.TorrentClientInput {
 	user, secret := rtorrenttest.Username, rtorrenttest.Secret
-	return gen.TorrentClientInput{Url: f.Endpoint(), Mode: gen.TorrentClientMode(rtorrentMode), Username: &user, Secret: &secret, Seeding: seeding}
+	return gen.TorrentClientInput{Url: ptr(f.Endpoint()), Mode: gen.TorrentClientMode(rtorrentMode), Username: &user, Secret: &secret, Seeding: seeding}
 }
 func (f rtorrentFake) own(hash, dir string) {
 	f.Set(hash, rtorrenttest.Torrent{"d.directory_base": dir, "d.name": "theirs.mp4", "d.complete": true,
@@ -294,7 +294,7 @@ func TestTorrentClientFileAdd(t *testing.T) {
 			fake := open(root)
 			defer fake.close()
 			input := fake.input(nil)
-			config := qbittorrent.Config{URL: input.Url, Mode: qbittorrent.AuthMode(input.Mode), Secret: *input.Secret}
+			config := qbittorrent.Config{URL: *input.Url, Mode: qbittorrent.AuthMode(input.Mode), Secret: *input.Secret}
 			if input.Username != nil {
 				config.User = *input.Username
 			}

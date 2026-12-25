@@ -4772,24 +4772,41 @@ export interface components {
             breachedPasswordOnlineCheck: boolean;
         };
         /**
-         * @description How Bonnyread connects to the client. `cookie` and `bearer` use a qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy key, `transmission` uses Transmission RPC v17 (Transmission 4.0.x) with a username and password, `deluge` uses the Deluge 2 Web UI JSON-RPC with its password, and `rtorrent` uses an rTorrent 0.9.8 HTTP XML-RPC endpoint with optional Basic credentials (HTTPS or a loopback address).
+         * @description How Bonnyread connects to the client. `cookie` and `bearer` use a qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy key, `transmission` uses Transmission RPC v17 (Transmission 4.0.x) with a username and password, `deluge` uses the Deluge 2 Web UI JSON-RPC with its password, and `rtorrent` uses an rTorrent 0.9.8 HTTP XML-RPC endpoint with optional Basic credentials (HTTPS or a loopback address). `blackhole` writes each torrent into a watch folder and imports from a completed folder; it needs no URL or credentials.
          * @enum {string}
          */
-        TorrentClientMode: "cookie" | "bearer" | "qui" | "transmission" | "deluge" | "rtorrent";
+        TorrentClientMode: "cookie" | "bearer" | "qui" | "transmission" | "deluge" | "rtorrent" | "blackhole";
         TorrentClient: {
             configured: boolean;
             url?: string;
             mode?: components["schemas"]["TorrentClientMode"];
             seeding?: components["schemas"]["TorrentSeedingSettings"];
+            blackhole?: components["schemas"]["TorrentBlackholeSettings"];
         };
         TorrentClientInput: {
-            url: string;
+            /** @description Required by every mode except `blackhole`. */
+            url?: string;
             mode: components["schemas"]["TorrentClientMode"];
             username?: string;
-            /** @description Required by every mode except `rtorrent`, where Basic credentials are optional. */
+            /** @description Required by every mode except `rtorrent`, where Basic credentials are optional, and `blackhole`. */
             secret?: string;
             /** @description Omit to keep the current seeding settings, or the defaults for a new client. */
             seeding?: components["schemas"]["TorrentSeedingSettings"];
+            /** @description Required in `blackhole` mode and rejected otherwise. */
+            blackhole?: components["schemas"]["TorrentBlackholeSettings"];
+        };
+        /** @description Torrent blackhole folders (05-downloads DLD-030). Both are canonical absolute directories on the node that saves the client, which needs a provisioned blackhole identity. The completed folder must be inside the download root, and the two folders must not overlap. */
+        TorrentBlackholeSettings: {
+            /** @description Bonnyread writes `<Download UUID>.torrent` here. */
+            watchDir: string;
+            /** @description The client puts each finished payload here as `<Download UUID>` or `<Download UUID>.<extension>`. */
+            completedDir: string;
+            /**
+             * Format: int64
+             * @description How long a completed entry must stay unchanged before import.
+             * @default 60
+             */
+            settleSeconds: number;
         };
         /** @description Seeding and failure settings for the torrent client (05-downloads DLD-058, DLD-059, DLD-098 to DLD-100, DLD-105). */
         TorrentSeedingSettings: {

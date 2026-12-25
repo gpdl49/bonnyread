@@ -1,7 +1,11 @@
 // Package model contains values stored in the first-live catalog.
 package model
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type ReleaseProtocol string
 
@@ -190,4 +194,23 @@ type TVPackTarget struct {
 	ItemSlotID int64
 	Episode    int
 	Gain       bool
+}
+
+// BlackholeClient is the saved torrent blackhole configuration (DLD-030).
+// Node and Namespace identify the node that saved it and owns both folders;
+// the pins are the folders' device and inode numbers on that node.
+type BlackholeClient struct {
+	WatchDir      string    `json:"watchDir"`
+	CompletedDir  string    `json:"completedDir"`
+	SettleSeconds int64     `json:"settleSeconds"`
+	Node          uuid.UUID `json:"node"`
+	Namespace     uuid.UUID `json:"namespace"`
+	WatchPin      FileID    `json:"watchPin"`
+	CompletedPin  FileID    `json:"completedPin"`
+}
+
+// FileID is a device and inode pair.
+type FileID struct {
+	Device uint64 `json:"device"`
+	Inode  uint64 `json:"inode"`
 }

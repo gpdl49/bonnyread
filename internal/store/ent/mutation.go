@@ -88494,6 +88494,7 @@ type TorrentClientMutation struct {
 	addstall_private_seconds *int64
 	seed_poll_seconds        *int64
 	addseed_poll_seconds     *int64
+	blackhole                **model.BlackholeClient
 	clearedFields            map[string]struct{}
 	done                     bool
 	oldValue                 func(context.Context) (*TorrentClient, error)
@@ -89136,6 +89137,55 @@ func (m *TorrentClientMutation) ResetSeedPollSeconds() {
 	m.addseed_poll_seconds = nil
 }
 
+// SetBlackhole sets the "blackhole" field.
+func (m *TorrentClientMutation) SetBlackhole(mc *model.BlackholeClient) {
+	m.blackhole = &mc
+}
+
+// Blackhole returns the value of the "blackhole" field in the mutation.
+func (m *TorrentClientMutation) Blackhole() (r *model.BlackholeClient, exists bool) {
+	v := m.blackhole
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBlackhole returns the old "blackhole" field's value of the TorrentClient entity.
+// If the TorrentClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TorrentClientMutation) OldBlackhole(ctx context.Context) (v *model.BlackholeClient, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBlackhole is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBlackhole requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBlackhole: %w", err)
+	}
+	return oldValue.Blackhole, nil
+}
+
+// ClearBlackhole clears the value of the "blackhole" field.
+func (m *TorrentClientMutation) ClearBlackhole() {
+	m.blackhole = nil
+	m.clearedFields[torrentclient.FieldBlackhole] = struct{}{}
+}
+
+// BlackholeCleared returns if the "blackhole" field was cleared in this mutation.
+func (m *TorrentClientMutation) BlackholeCleared() bool {
+	_, ok := m.clearedFields[torrentclient.FieldBlackhole]
+	return ok
+}
+
+// ResetBlackhole resets all changes to the "blackhole" field.
+func (m *TorrentClientMutation) ResetBlackhole() {
+	m.blackhole = nil
+	delete(m.clearedFields, torrentclient.FieldBlackhole)
+}
+
 // Where appends a list predicates to the TorrentClientMutation builder.
 func (m *TorrentClientMutation) Where(ps ...predicate.TorrentClient) {
 	m.predicates = append(m.predicates, ps...)
@@ -89170,7 +89220,7 @@ func (m *TorrentClientMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TorrentClientMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.url != nil {
 		fields = append(fields, torrentclient.FieldURL)
 	}
@@ -89207,6 +89257,9 @@ func (m *TorrentClientMutation) Fields() []string {
 	if m.seed_poll_seconds != nil {
 		fields = append(fields, torrentclient.FieldSeedPollSeconds)
 	}
+	if m.blackhole != nil {
+		fields = append(fields, torrentclient.FieldBlackhole)
+	}
 	return fields
 }
 
@@ -89239,6 +89292,8 @@ func (m *TorrentClientMutation) Field(name string) (ent.Value, bool) {
 		return m.StallPrivateSeconds()
 	case torrentclient.FieldSeedPollSeconds:
 		return m.SeedPollSeconds()
+	case torrentclient.FieldBlackhole:
+		return m.Blackhole()
 	}
 	return nil, false
 }
@@ -89272,6 +89327,8 @@ func (m *TorrentClientMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldStallPrivateSeconds(ctx)
 	case torrentclient.FieldSeedPollSeconds:
 		return m.OldSeedPollSeconds(ctx)
+	case torrentclient.FieldBlackhole:
+		return m.OldBlackhole(ctx)
 	}
 	return nil, fmt.Errorf("unknown TorrentClient field %s", name)
 }
@@ -89365,6 +89422,13 @@ func (m *TorrentClientMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSeedPollSeconds(v)
 		return nil
+	case torrentclient.FieldBlackhole:
+		v, ok := value.(*model.BlackholeClient)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBlackhole(v)
+		return nil
 	}
 	return fmt.Errorf("unknown TorrentClient field %s", name)
 }
@@ -89457,7 +89521,11 @@ func (m *TorrentClientMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *TorrentClientMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(torrentclient.FieldBlackhole) {
+		fields = append(fields, torrentclient.FieldBlackhole)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -89470,6 +89538,11 @@ func (m *TorrentClientMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *TorrentClientMutation) ClearField(name string) error {
+	switch name {
+	case torrentclient.FieldBlackhole:
+		m.ClearBlackhole()
+		return nil
+	}
 	return fmt.Errorf("unknown TorrentClient nullable field %s", name)
 }
 
@@ -89512,6 +89585,9 @@ func (m *TorrentClientMutation) ResetField(name string) error {
 		return nil
 	case torrentclient.FieldSeedPollSeconds:
 		m.ResetSeedPollSeconds()
+		return nil
+	case torrentclient.FieldBlackhole:
+		m.ResetBlackhole()
 		return nil
 	}
 	return fmt.Errorf("unknown TorrentClient field %s", name)

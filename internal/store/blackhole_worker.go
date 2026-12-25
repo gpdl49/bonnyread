@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -19,7 +20,9 @@ import (
 )
 
 // Both IDs and both pins must be independently provisioned in one trusted
-// local filesystem namespace. No production configuration supplies them yet.
+// local filesystem namespace. BlackholeBinding is the production source:
+// the node and namespace come from the owning node's environment, and the
+// pins are captured on that node when the operator saves the client.
 type blackholeOwner struct{ node, namespace uuid.UUID }
 type blackholeRoot struct {
 	path string // canonical, absolute path
@@ -76,7 +79,7 @@ func closeBlackholeRoots(r blackhole.Roots) {
 	r.Completed.Close()
 }
 
-// This constructor has no production caller. A different node in the same
+// OpenBlackholeWorker is the production caller. A different node in the same
 // deployment cannot take over by reporting the same local dev/inode numbers.
 func newBlackholeWorker(ctx context.Context, b localBlackholeStore, local blackholeOwner, c blackholeConfig) (*blackholeWorker, error) {
 	if b.db == nil || local != c.owner || local.node == uuid.Nil || local.namespace == uuid.Nil {
@@ -235,4 +238,75 @@ func (w *blackholeWorker) revalidateHandoff(r blackhole.Record, entry string, no
 	}
 	closeBlackholeRoots(paths)
 	return nil
+}
+
+// PinBlackholeRoot returns the identity of a canonical, absolute directory.
+// The path must already be its own symlink-free form.
+func PinBlackholeRoot(path string) (blackhole.FileID, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return blackhole.FileID{}, err
+	}
+	if !filepath.IsAbs(path) || resolved != path {
+		return blackhole.FileID{}, errors.New("blackhole root must be a canonical absolute path")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return blackhole.FileID{}, err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !info.IsDir() || !ok {
+		return blackhole.FileID{}, errors.New("blackhole root must be a directory")
+	}
+	return blackhole.FileID{Device: uint64(st.Dev), Inode: uint64(st.Ino)}, nil
+}
+
+// BlackholeWorker runs one Download's blackhole submission and observation
+// under the caller's job fence.
+type BlackholeWorker struct{ w *blackholeWorker }
+
+// OpenBlackholeWorker binds one Download to the configured blackhole. local
+// is this node's provisioned owner identity; it must equal the binding's.
+func (store *Store) OpenBlackholeWorker(ctx context.Context, binding BlackholeBinding, local BlackholeOwner, downloadID uuid.UUID, fence Fence, attempt *rivertype.JobRow) (*BlackholeWorker, error) {
+	b := localBlackholeStore{db: store, id: downloadID, fence: fence, attempt: attempt}
+	config := blackholeConfig{
+		owner:     blackholeOwner{binding.Node, binding.Namespace},
+		watch:     blackholeRoot{binding.Watch, binding.WatchPin},
+		completed: blackholeRoot{binding.Completed, binding.CompletedPin},
+	}
+	w, err := newBlackholeWorker(ctx, b, blackholeOwner{local.Node, local.Namespace}, config)
+	if err != nil {
+		return nil, err
+	}
+	return &BlackholeWorker{w}, nil
+}
+
+// Started reports whether this Download's intent has been committed. After
+// that, only Poll may follow; a submission is never repeated.
+func (w *BlackholeWorker) Started(ctx context.Context) (bool, error) {
+	_, _, err := w.w.store.load(ctx)
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// Submit commits the intent and publishes the torrent into the watch folder.
+func (w *BlackholeWorker) Submit(ctx context.Context, torrent []byte, settle time.Duration) error {
+	return w.w.submit(ctx, torrent, settle)
+}
+
+// Poll reconciles or samples the completed folder. It returns the settled
+// entry, relative to the completed folder, only after the entry was
+// revalidated and that handoff committed under the fence.
+func (w *BlackholeWorker) Poll(ctx context.Context) (string, error) {
+	var handed string
+	err := w.w.poll(ctx, func(_ context.Context, _ *Tx, h blackholeHandoff) error {
+		handed = h.Entry
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return handed, nil
 }

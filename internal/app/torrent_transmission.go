@@ -23,6 +23,9 @@ func newTorrentDownloader(config qbittorrent.Config, root string) (torrentDownlo
 		return newDelugeDownloader(config)
 	case rtorrentMode:
 		return newRTorrentDownloader(config, root)
+	case blackholeMode:
+		// A blackhole is opened from its saved binding (torrentClient).
+		return nil, errBlackholeClient
 	}
 	if config.Mode != transmissionMode {
 		client, err := qbittorrent.New(config)

@@ -23,6 +23,31 @@ func (roots *Roots) TorrentFile(content, category, marker string) (string, error
 	if err != nil {
 		return "", err
 	}
+	return roots.videoUnder(relative)
+}
+
+// BlackholeEntry restricts a settled blackhole entry to the completed folder,
+// which must be inside the download root, and to the Download's own name:
+// the bare UUID (a file or folder) or a file whose stem is the UUID (DLD-030).
+func (roots *Roots) BlackholeEntry(completed, content, marker string) (string, error) {
+	if !component(marker) || !filepath.IsAbs(completed) || filepath.Clean(completed) != completed || !within(roots.downloadsPath, completed) {
+		return "", errors.New("blackhole completed folder is outside the download root")
+	}
+	name := filepath.Base(content)
+	if !filepath.IsAbs(content) || filepath.Clean(content) != content || filepath.Dir(content) != completed ||
+		(name != marker && strings.TrimSuffix(name, filepath.Ext(name)) != marker) {
+		return "", errors.New("blackhole entry is not this download's completed entry")
+	}
+	relative, err := filepath.Rel(roots.downloadsPath, content)
+	if err != nil {
+		return "", err
+	}
+	return roots.videoUnder(relative)
+}
+
+// videoUnder selects the single finished video at relative: the entry itself
+// or the only video below it.
+func (roots *Roots) videoUnder(relative string) (string, error) {
 	parent, err := openDirectory(roots.downloads, filepath.Dir(relative), false)
 	if err != nil {
 		return "", err

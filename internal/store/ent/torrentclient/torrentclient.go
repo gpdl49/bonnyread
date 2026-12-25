@@ -37,6 +37,8 @@ const (
 	FieldStallPrivateSeconds = "stall_private_seconds"
 	// FieldSeedPollSeconds holds the string denoting the seed_poll_seconds field in the database.
 	FieldSeedPollSeconds = "seed_poll_seconds"
+	// FieldBlackhole holds the string denoting the blackhole field in the database.
+	FieldBlackhole = "blackhole"
 	// Table holds the table name of the torrentclient in the database.
 	Table = "torrent_clients"
 )
@@ -56,6 +58,7 @@ var Columns = []string{
 	FieldStallPublicSeconds,
 	FieldStallPrivateSeconds,
 	FieldSeedPollSeconds,
+	FieldBlackhole,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -102,6 +105,7 @@ const (
 	ModeTransmission Mode = "transmission"
 	ModeDeluge       Mode = "deluge"
 	ModeRtorrent     Mode = "rtorrent"
+	ModeBlackhole    Mode = "blackhole"
 )
 
 func (m Mode) String() string {
@@ -111,7 +115,7 @@ func (m Mode) String() string {
 // ModeValidator is a validator for the "mode" field enum values. It is called by the builders before save.
 func ModeValidator(m Mode) error {
 	switch m {
-	case ModeCookie, ModeBearer, ModeQui, ModeTransmission, ModeDeluge, ModeRtorrent:
+	case ModeCookie, ModeBearer, ModeQui, ModeTransmission, ModeDeluge, ModeRtorrent, ModeBlackhole:
 		return nil
 	default:
 		return fmt.Errorf("torrentclient: invalid enum value for mode field: %q", m)

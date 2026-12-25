@@ -9,13 +9,13 @@
   const endpoint = '/api/v1/settings/download-client';
   const modeLabels: Record<Schema['TorrentClientMode'], string> = {
     cookie: 'qBittorrent WebUI login', bearer: 'qBittorrent API key', qui: 'Qui client proxy', transmission: 'Transmission RPC',
-    deluge: 'Deluge Web UI', rtorrent: 'rTorrent XML-RPC'
+    deluge: 'Deluge Web UI', rtorrent: 'rTorrent XML-RPC', blackhole: 'Torrent blackhole'
   };
   // Modes that sign in with a username. The others use only a key.
   const usernameLabels: Partial<Record<Schema['TorrentClientMode'], string>> = {
     cookie: 'WebUI username', transmission: 'RPC username', rtorrent: 'Gateway username'
   };
-  const secretLabels: Record<Schema['TorrentClientMode'], string> = {
+  const secretLabels: Partial<Record<Schema['TorrentClientMode'], string>> = {
     cookie: 'WebUI password', bearer: 'API key', qui: 'Client proxy key', transmission: 'RPC password',
     deluge: 'Web UI password', rtorrent: 'Gateway password'
   };
@@ -38,6 +38,9 @@
   let url = $state('');
   let username = $state('');
   let secret = $state('');
+  let watchDir = $state('');
+  let completedDir = $state('');
+  let settleSeconds = $state(60);
   let busy = $state(false);
   let error = $state('');
   let status = $state('');
@@ -60,8 +63,15 @@
     settings = await read(api.GET(endpoint));
     mode = settings.mode ?? 'cookie';
     url = settings.url ?? '';
+    showBlackhole(settings.blackhole);
     showSeeding(settings.seeding);
   }));
+
+  function showBlackhole(value: Schema['TorrentBlackholeSettings'] | undefined) {
+    watchDir = value?.watchDir ?? '';
+    completedDir = value?.completedDir ?? '';
+    settleSeconds = value?.settleSeconds ?? 60;
+  }
 
   async function run(work: () => Promise<void>) {
     if (busy) return;
@@ -81,8 +91,12 @@
     const credentials = optionalCredentials[mode] && !username && !secret
       ? {}
       : { secret, ...(usernameLabels[mode] ? { username } : {}) };
-    settings = await read(api.PUT(endpoint, { body: { url, mode, seeding: body, ...credentials } }));
+    const connection = mode === 'blackhole'
+      ? { blackhole: { watchDir, completedDir, settleSeconds } }
+      : { url, ...credentials };
+    settings = await read(api.PUT(endpoint, { body: { mode, seeding: body, ...connection } }));
     url = settings.url ?? '';
+    showBlackhole(settings.blackhole);
     showSeeding(settings.seeding);
     secret = '';
     username = '';
@@ -102,6 +116,7 @@
     url = '';
     username = '';
     secret = '';
+    showBlackhole(undefined);
     confirming = false;
     status = 'Download client removed.';
   }
@@ -126,9 +141,16 @@
             {/each}
           </select>
         </label>
+        {#if mode === 'blackhole'}
+          <p>Bonnyread writes each torrent into the watch folder as <code>&lt;download ID&gt;.torrent</code>. Your client must put the finished download into the completed folder named with that ID, as a folder or a file with an extension. The completed folder must be inside the download folder. Only this node can run the blackhole, and it needs a blackhole identity (<code>BONNYREAD_BLACKHOLE_NODE_ID</code>, <code>BONNYREAD_BLACKHOLE_NAMESPACE_ID</code>). Bonnyread never removes anything from either folder.</p>
+          <label>Watch folder <input bind:value={watchDir} required /></label>
+          <label>Completed folder <input bind:value={completedDir} required /></label>
+          <label>Settle time (seconds) <input type="number" min="1" max="86400" step="1" bind:value={settleSeconds} required /></label>
+        {:else}
         <label>{urlLabels[mode] ?? 'Base URL'}
           <input type="url" bind:value={url} required />
         </label>
+        {/if}
         {#if mode === 'qui'}
           <p>Enter the Qui base URL and paste the key from its Client proxy URL.</p>
         {/if}
@@ -144,10 +166,12 @@
         {#if usernameLabels[mode]}
           <label>{usernameLabels[mode]} <input bind:value={username} autocomplete="off" required={!optionalCredentials[mode]} /></label>
         {/if}
-        <label>{secretLabels[mode]}
-          <input type="password" bind:value={secret} autocomplete="new-password" required={!optionalCredentials[mode]} />
-        </label>
-        <fieldset>
+        {#if secretLabels[mode]}
+          <label>{secretLabels[mode]}
+            <input type="password" bind:value={secret} autocomplete="new-password" required={!optionalCredentials[mode]} />
+          </label>
+        {/if}
+        <fieldset hidden={mode === 'blackhole'}>
           <legend>Seeding and failures</legend>
           <p>The indexer's minimum ratio and seeding time apply when it sets them. These values apply otherwise.</p>
           <label>Seed obligation

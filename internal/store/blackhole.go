@@ -3,12 +3,14 @@ package store
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
@@ -26,9 +28,21 @@ type localBlackholeStore struct {
 	attempt   *rivertype.JobRow
 }
 
+// check requires the caller's fence on this Download, or on the movie that
+// owns it: the movie workflow serializes every job about a movie, so its
+// fence covers the Download too.
 func (b localBlackholeStore) check(ctx context.Context, tx *Tx) error {
-	if b.db == nil || b.namespace == uuid.Nil || b.id == uuid.Nil || b.attempt == nil || b.db.Queue == nil || b.fence.Subject != "download:"+b.id.String() {
+	if b.db == nil || b.namespace == uuid.Nil || b.id == uuid.Nil || b.attempt == nil || b.db.Queue == nil {
 		return ErrStaleClaim
+	}
+	if b.fence.Subject != "download:"+b.id.String() {
+		row, err := tx.Catalog.Download.Get(ctx, b.id.String())
+		if ent.IsNotFound(err) || (err == nil && b.fence.Subject != "movie:"+strconv.FormatInt(row.ItemID, 10)) {
+			return ErrStaleClaim
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return b.db.CheckFence(ctx, tx, b.fence, b.attempt)
 }
@@ -57,7 +71,9 @@ func (b localBlackholeStore) checkEligibleDownload(ctx context.Context, tx *Tx) 
 	eligible, err := tx.Catalog.Download.Query().Where(
 		download.ID(b.id.String()), download.PhaseEQ(download.PhaseSubmitting),
 		download.RetentionEQ(download.RetentionNone), download.AddIntent(false), download.DataDeleted(false),
-		download.ClientIDIsNil(), download.TorrentTargetIsNil(), download.RemovalIsNil(),
+		// A blackhole Download may carry the client target that routed it
+		// here; it never has a client hash or a removal.
+		download.Or(download.ClientIDIsNil(), download.ClientIDEQ("")), download.RemovalIsNil(),
 	).Exist(ctx)
 	if err != nil {
 		return err
