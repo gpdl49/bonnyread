@@ -23,10 +23,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
-	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 )
 
 func writeTree(t *testing.T, root string, files map[string]string) {
@@ -129,10 +129,7 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 		movies[m.title] = row.ID
-		if err := catalog.MediaFile.Create().SetMovieID(row.ID).SetRootID(root.ID).SetPath(m.path).SetSizeBytes(m.size).
-			SetSource(mediafile.SourceImport).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
+		addTestMovieFile(t, core.store, row.ID, root.ID, m.path, m.size, catalogfile.SourceImport)
 	}
 	scan := func(mode libraryscan.Mode, scope string) *ent.LibraryScan {
 		t.Helper()
@@ -145,13 +142,13 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 		}
 		return row
 	}
-	file := func(movieID int) *ent.MediaFile {
+	file := func(movieID int) *ent.CatalogFile {
 		t.Helper()
-		row, err := catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(movieID)).Only(ctx)
-		if err != nil {
-			t.Fatal(err)
+		files := testMovieFiles(t, core.store, movieID)
+		if len(files) != 1 {
+			t.Fatalf("movie %d files = %v", movieID, files)
 		}
-		return row
+		return files[0].CatalogFile
 	}
 	counts := func(row *ent.LibraryScan) libraryscan.Counts {
 		var counts libraryscan.Counts
@@ -172,12 +169,12 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 		t.Fatal("the scan changed the root")
 	}
 	alpha := file(movies["Alpha"])
-	if alpha.MtimeNs == 0 || alpha.FileKey == "" || alpha.State != mediafile.StatePresent {
+	if alpha.MtimeNs == 0 || alpha.FileKey == nil || alpha.State != catalogfile.StatePresent {
 		t.Fatalf("alpha after first scan = %+v", alpha)
 	}
-	extras, err := catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(alpha.ID)).Order(ent.Asc(extrafile.FieldPath)).All(ctx)
+	extras, err := catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(alpha.ID)).Order(ent.Asc(catalogfileextra.FieldPath)).All(ctx)
 	if err != nil || len(extras) != 2 || extras[0].Path != "Alpha (2001)/Alpha (2001).en.srt" || !extras[0].Managed ||
-		extras[0].Language != "en" || extras[1].Kind != extrafile.KindNfo || extras[1].Managed {
+		extras[0].Language != "en" || extras[1].Kind != catalogfileextra.KindNfo || extras[1].Managed {
 		t.Fatalf("extras = %+v %v", extras, err)
 	}
 	if types := eventTypes(scanEvents(t, core, mark)); !slices.Equal(types, []string{"library.scan_completed"}) {
@@ -208,10 +205,10 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 	}
 	row = scan(libraryscan.ModeLight, "")
 	alpha = file(movies["Alpha"])
-	if counts(row).Missing != 1 || alpha.State != mediafile.StateMissing || alpha.MissingSinceMs == nil {
+	if counts(row).Missing != 1 || alpha.State != catalogfile.StateMissing || alpha.MissingSince == nil {
 		t.Fatalf("missing = %+v %+v", counts(row), alpha)
 	}
-	if n, _ := catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(alpha.ID)).Count(ctx); n != 2 {
+	if n, _ := catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(alpha.ID)).Count(ctx); n != 2 {
 		t.Fatalf("extras of the missing file = %d", n)
 	}
 	owner := scanOwnerContext(t, core)
@@ -227,7 +224,7 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 
 	// After the grace period the row and its extras are removed from the
 	// catalog; the sidecars on disk stay.
-	if err := alpha.Update().SetMissingSinceMs(time.Now().Add(-8 * 24 * time.Hour).UnixMilli()).Exec(ctx); err != nil {
+	if err := alpha.Update().SetMissingSince(time.Now().Add(-8 * 24 * time.Hour).UTC()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	mark = lastEventID(t, core)
@@ -235,10 +232,10 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 	if counts(row).Deleted != 1 {
 		t.Fatalf("expiry counts = %+v", counts(row))
 	}
-	if n, _ := catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(movies["Alpha"])).Count(ctx); n != 0 {
+	if n := len(testMovieFiles(t, core.store, movies["Alpha"])); n != 0 {
 		t.Fatal("expired row kept")
 	}
-	if n, _ := catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(alpha.ID)).Count(ctx); n != 0 {
+	if n, _ := catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(alpha.ID)).Count(ctx); n != 0 {
 		t.Fatal("expired extras kept")
 	}
 	deleted := scanEvents(t, core, mark)
@@ -257,10 +254,10 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 		}
 	}
 	row = scan(libraryscan.ModeFull, "")
-	if row.Status != scanrow.StatusRootEmpty || file(movies["Beta"]).State != mediafile.StateMissing {
+	if row.Status != scanrow.StatusRootEmpty || file(movies["Beta"]).State != catalogfile.StateMissing {
 		t.Fatalf("empty root = %s, beta %s", row.Status, file(movies["Beta"]).State)
 	}
-	if err := file(movies["Beta"]).Update().SetMissingSinceMs(time.Now().Add(-30 * 24 * time.Hour).UnixMilli()).Exec(ctx); err != nil {
+	if err := file(movies["Beta"]).Update().SetMissingSince(time.Now().Add(-30 * 24 * time.Hour).UTC()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if row = scan(libraryscan.ModeLight, ""); row.Status != scanrow.StatusRootEmpty || counts(row).Deleted != 0 {
@@ -288,7 +285,7 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	row = scan(libraryscan.ModeFull, "")
-	if row.Status != scanrow.StatusRootUnavailable || row.Error != "marker_mismatch" || file(movies["Beta"]).State != mediafile.StatePresent {
+	if row.Status != scanrow.StatusRootUnavailable || row.Error != "marker_mismatch" || file(movies["Beta"]).State != catalogfile.StatePresent {
 		t.Fatalf("marker mismatch = %+v", row)
 	}
 }

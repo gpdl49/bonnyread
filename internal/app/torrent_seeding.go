@@ -18,9 +18,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -470,7 +470,7 @@ func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, err
 	if err != nil {
 		return false, err
 	}
-	recorded, err := app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID), mediafile.PathEQ(row.LibraryPath)).Exist(ctx)
+	recorded, err := app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID), catalogfile.PathEQ(row.LibraryPath)).Exist(ctx)
 	if err != nil {
 		return false, err
 	}

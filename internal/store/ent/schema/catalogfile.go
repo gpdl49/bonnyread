@@ -12,8 +12,8 @@ import (
 )
 
 // CatalogFile is a library file of any kind, stored by root and root-relative
-// path. Legacy movie MediaFile rows are projected here (media_files.catalog_file_id)
-// until the movie read paths move over (RDM-005).
+// path. Movie files live here too; legacy MediaFile rows are copied once
+// (media_files.catalog_file_id) and not written any more (RDM-005).
 type CatalogFile struct{ ent.Schema }
 
 func (CatalogFile) Fields() []ent.Field {
@@ -38,6 +38,21 @@ func (CatalogFile) Fields() []ent.Field {
 		field.Int("part").NonNegative().Optional().Nillable(),
 		field.Int("part_count").NonNegative().Optional().Nillable(),
 		field.Enum("quality_family").Values("video", "audio", "text", "archive").Optional().Nillable(),
+		// device:inode in hex from the last scan, for move detection
+		// (IMP-079). Null until a scan records it.
+		field.String("file_key").Optional().Nillable(),
+		// Modification time in Unix nanoseconds from the last scan; 0 until a
+		// scan has seen the file (IMP-007).
+		field.Int64("mtime_ns").Default(0),
+		// Quality id a rescan derived for a changed file (IMP-079 item 2).
+		// Empty until then: evaluation parses the release title or name.
+		field.String("quality").Default(""),
+		// How the file entered the library. Null for files recorded before
+		// the column existed.
+		field.Enum("source").Values("import", "reindex", "library_import", "rescan").Optional().Nillable().Immutable(),
+		// The adoption candidate a library import confirmed.
+		field.String("candidate_id").Optional().Nillable().Immutable(),
+		field.Enum("transfer").Values("in_place").Optional().Nillable().Immutable(),
 	)
 }
 
@@ -48,6 +63,7 @@ func (CatalogFile) Edges() []ent.Edge {
 		edge.To("title_slot", TitleSlot.Type).Field("title_slot_id").Unique().Immutable().
 			Annotations(entsql.OnDelete(entsql.SetNull)),
 		edge.From("links", CatalogFileLink.Type).Ref("file"),
+		edge.From("extras", CatalogFileExtra.Type).Ref("file"),
 	}
 }
 
@@ -55,6 +71,7 @@ func (CatalogFile) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("root_folder_id", "path").Unique(),
 		index.Fields("title_slot_id"),
+		index.Fields("file_key"),
 	}
 }
 
@@ -105,4 +122,37 @@ func (CatalogFileLink) Indexes() []ent.Index {
 		index.Fields("file_id", "item_slot_id").Unique(),
 		index.Fields("item_slot_id"),
 	}
+}
+
+// CatalogFileExtra is a sidecar of a catalog file that the library keeps
+// with it: an NFO, an image or a subtitle (IMP-072, IMP-077). It replaces
+// the legacy movie ExtraFile table. Subtitle sidecars are also indexed into
+// the shared subtitle table (RDM-006).
+type CatalogFileExtra struct{ ent.Schema }
+
+func (CatalogFileExtra) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int64("id"),
+		field.Int64("file_id").Immutable(),
+		// Relative to the file's root.
+		field.String("path").NotEmpty().Immutable(),
+		field.Enum("kind").Values("subtitle", "nfo", "image").Immutable(),
+		field.Bool("managed").Immutable(),
+		// Subtitle tags parsed from the file name; empty or false otherwise.
+		field.String("language").Default("").Immutable(),
+		field.Bool("forced").Default(false).Immutable(),
+		field.Bool("hearing_impaired").Default(false).Immutable(),
+		field.Time("created_at").Default(domainNow).Immutable(),
+	}
+}
+
+func (CatalogFileExtra) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("file", CatalogFile.Type).Field("file_id").Unique().Required().Immutable().
+			Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}
+
+func (CatalogFileExtra) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("file_id", "path").Unique()}
 }

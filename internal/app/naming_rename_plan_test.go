@@ -8,10 +8,12 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -28,8 +30,11 @@ func TestNamingRenamePlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := core.store.Catalog.MediaFile.Create().SetMovieID(adopted.ID).SetPath("Archive/External.mkv").
-		SetRootID("read-only-root").SetSource(mediafile.SourceLibraryImport).SetSizeBytes(1).Exec(ctx); err != nil {
+	core.store.Catalog.RootFolder.Create().SetID("read-only-root").SetPath(t.TempDir()).SetMediaKind(rootfolder.MediaKindMovie).
+		SetMarker(uuid.New()).SetReadOnly(true).ExecX(ctx)
+	addTestMovieFile(t, core.store, adopted.ID, "read-only-root", "Archive/External.mkv", 1, catalogfile.SourceLibraryImport)
+	library, err := defaultMovieRoot(ctx, core.store.Catalog)
+	if err != nil {
 		t.Fatal(err)
 	}
 	type expected struct {
@@ -53,10 +58,7 @@ func TestNamingRenamePlan(t *testing.T) {
 		if name == "Archive/External.mkv" {
 			continue
 		}
-		if err := core.store.Catalog.MediaFile.Create().SetMovieID(item.ID).SetPath(name).
-			SetSource(mediafile.SourceImport).SetSizeBytes(1).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
+		addTestMovieFile(t, core.store, item.ID, library.ID, name, 1, catalogfile.SourceImport)
 	}
 
 	dir := filepath.Join(config.LibraryDir, title)

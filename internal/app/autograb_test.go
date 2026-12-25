@@ -18,9 +18,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
@@ -140,7 +140,7 @@ func (h *autograbHarness) latest(title string) *ent.GrabDecision {
 func (h *autograbHarness) file(name string) {
 	h.t.Helper()
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		return writeFile(h.ctx, tx, h.movie, "Lantern Harbor (2024)/"+name+".mkv", 6<<30, mediafile.SourceImport)
+		return writeFile(h.ctx, tx, h.movie, "Lantern Harbor (2024)/"+name+".mkv", 6<<30, catalogfile.SourceImport)
 	}); err != nil {
 		h.t.Fatal(err)
 	}

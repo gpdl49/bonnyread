@@ -110,6 +110,26 @@ func PartCount(v int) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldPartCount, v))
 }
 
+// FileKey applies equality check predicate on the "file_key" field. It's identical to FileKeyEQ.
+func FileKey(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldFileKey, v))
+}
+
+// MtimeNs applies equality check predicate on the "mtime_ns" field. It's identical to MtimeNsEQ.
+func MtimeNs(v int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldMtimeNs, v))
+}
+
+// Quality applies equality check predicate on the "quality" field. It's identical to QualityEQ.
+func Quality(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldQuality, v))
+}
+
+// CandidateID applies equality check predicate on the "candidate_id" field. It's identical to CandidateIDEQ.
+func CandidateID(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldCandidateID, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldCreatedAt, v))
@@ -740,6 +760,321 @@ func QualityFamilyNotNil() predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldNotNull(FieldQualityFamily))
 }
 
+// FileKeyEQ applies the EQ predicate on the "file_key" field.
+func FileKeyEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldFileKey, v))
+}
+
+// FileKeyNEQ applies the NEQ predicate on the "file_key" field.
+func FileKeyNEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldFileKey, v))
+}
+
+// FileKeyIn applies the In predicate on the "file_key" field.
+func FileKeyIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldFileKey, vs...))
+}
+
+// FileKeyNotIn applies the NotIn predicate on the "file_key" field.
+func FileKeyNotIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldFileKey, vs...))
+}
+
+// FileKeyGT applies the GT predicate on the "file_key" field.
+func FileKeyGT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldFileKey, v))
+}
+
+// FileKeyGTE applies the GTE predicate on the "file_key" field.
+func FileKeyGTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldFileKey, v))
+}
+
+// FileKeyLT applies the LT predicate on the "file_key" field.
+func FileKeyLT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldFileKey, v))
+}
+
+// FileKeyLTE applies the LTE predicate on the "file_key" field.
+func FileKeyLTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldFileKey, v))
+}
+
+// FileKeyContains applies the Contains predicate on the "file_key" field.
+func FileKeyContains(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContains(FieldFileKey, v))
+}
+
+// FileKeyHasPrefix applies the HasPrefix predicate on the "file_key" field.
+func FileKeyHasPrefix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasPrefix(FieldFileKey, v))
+}
+
+// FileKeyHasSuffix applies the HasSuffix predicate on the "file_key" field.
+func FileKeyHasSuffix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasSuffix(FieldFileKey, v))
+}
+
+// FileKeyIsNil applies the IsNil predicate on the "file_key" field.
+func FileKeyIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldFileKey))
+}
+
+// FileKeyNotNil applies the NotNil predicate on the "file_key" field.
+func FileKeyNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldFileKey))
+}
+
+// FileKeyEqualFold applies the EqualFold predicate on the "file_key" field.
+func FileKeyEqualFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEqualFold(FieldFileKey, v))
+}
+
+// FileKeyContainsFold applies the ContainsFold predicate on the "file_key" field.
+func FileKeyContainsFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContainsFold(FieldFileKey, v))
+}
+
+// MtimeNsEQ applies the EQ predicate on the "mtime_ns" field.
+func MtimeNsEQ(v int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldMtimeNs, v))
+}
+
+// MtimeNsNEQ applies the NEQ predicate on the "mtime_ns" field.
+func MtimeNsNEQ(v int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldMtimeNs, v))
+}
+
+// MtimeNsIn applies the In predicate on the "mtime_ns" field.
+func MtimeNsIn(vs ...int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldMtimeNs, vs...))
+}
+
+// MtimeNsNotIn applies the NotIn predicate on the "mtime_ns" field.
+func MtimeNsNotIn(vs ...int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldMtimeNs, vs...))
+}
+
+// MtimeNsGT applies the GT predicate on the "mtime_ns" field.
+func MtimeNsGT(v int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldMtimeNs, v))
+}
+
+// MtimeNsGTE applies the GTE predicate on the "mtime_ns" field.
+func MtimeNsGTE(v int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldMtimeNs, v))
+}
+
+// MtimeNsLT applies the LT predicate on the "mtime_ns" field.
+func MtimeNsLT(v int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldMtimeNs, v))
+}
+
+// MtimeNsLTE applies the LTE predicate on the "mtime_ns" field.
+func MtimeNsLTE(v int64) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldMtimeNs, v))
+}
+
+// QualityEQ applies the EQ predicate on the "quality" field.
+func QualityEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldQuality, v))
+}
+
+// QualityNEQ applies the NEQ predicate on the "quality" field.
+func QualityNEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldQuality, v))
+}
+
+// QualityIn applies the In predicate on the "quality" field.
+func QualityIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldQuality, vs...))
+}
+
+// QualityNotIn applies the NotIn predicate on the "quality" field.
+func QualityNotIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldQuality, vs...))
+}
+
+// QualityGT applies the GT predicate on the "quality" field.
+func QualityGT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldQuality, v))
+}
+
+// QualityGTE applies the GTE predicate on the "quality" field.
+func QualityGTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldQuality, v))
+}
+
+// QualityLT applies the LT predicate on the "quality" field.
+func QualityLT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldQuality, v))
+}
+
+// QualityLTE applies the LTE predicate on the "quality" field.
+func QualityLTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldQuality, v))
+}
+
+// QualityContains applies the Contains predicate on the "quality" field.
+func QualityContains(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContains(FieldQuality, v))
+}
+
+// QualityHasPrefix applies the HasPrefix predicate on the "quality" field.
+func QualityHasPrefix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasPrefix(FieldQuality, v))
+}
+
+// QualityHasSuffix applies the HasSuffix predicate on the "quality" field.
+func QualityHasSuffix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasSuffix(FieldQuality, v))
+}
+
+// QualityEqualFold applies the EqualFold predicate on the "quality" field.
+func QualityEqualFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEqualFold(FieldQuality, v))
+}
+
+// QualityContainsFold applies the ContainsFold predicate on the "quality" field.
+func QualityContainsFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContainsFold(FieldQuality, v))
+}
+
+// SourceEQ applies the EQ predicate on the "source" field.
+func SourceEQ(v Source) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldSource, v))
+}
+
+// SourceNEQ applies the NEQ predicate on the "source" field.
+func SourceNEQ(v Source) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldSource, v))
+}
+
+// SourceIn applies the In predicate on the "source" field.
+func SourceIn(vs ...Source) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldSource, vs...))
+}
+
+// SourceNotIn applies the NotIn predicate on the "source" field.
+func SourceNotIn(vs ...Source) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldSource, vs...))
+}
+
+// SourceIsNil applies the IsNil predicate on the "source" field.
+func SourceIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldSource))
+}
+
+// SourceNotNil applies the NotNil predicate on the "source" field.
+func SourceNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldSource))
+}
+
+// CandidateIDEQ applies the EQ predicate on the "candidate_id" field.
+func CandidateIDEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldCandidateID, v))
+}
+
+// CandidateIDNEQ applies the NEQ predicate on the "candidate_id" field.
+func CandidateIDNEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldCandidateID, v))
+}
+
+// CandidateIDIn applies the In predicate on the "candidate_id" field.
+func CandidateIDIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldCandidateID, vs...))
+}
+
+// CandidateIDNotIn applies the NotIn predicate on the "candidate_id" field.
+func CandidateIDNotIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldCandidateID, vs...))
+}
+
+// CandidateIDGT applies the GT predicate on the "candidate_id" field.
+func CandidateIDGT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldCandidateID, v))
+}
+
+// CandidateIDGTE applies the GTE predicate on the "candidate_id" field.
+func CandidateIDGTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldCandidateID, v))
+}
+
+// CandidateIDLT applies the LT predicate on the "candidate_id" field.
+func CandidateIDLT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldCandidateID, v))
+}
+
+// CandidateIDLTE applies the LTE predicate on the "candidate_id" field.
+func CandidateIDLTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldCandidateID, v))
+}
+
+// CandidateIDContains applies the Contains predicate on the "candidate_id" field.
+func CandidateIDContains(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContains(FieldCandidateID, v))
+}
+
+// CandidateIDHasPrefix applies the HasPrefix predicate on the "candidate_id" field.
+func CandidateIDHasPrefix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasPrefix(FieldCandidateID, v))
+}
+
+// CandidateIDHasSuffix applies the HasSuffix predicate on the "candidate_id" field.
+func CandidateIDHasSuffix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasSuffix(FieldCandidateID, v))
+}
+
+// CandidateIDIsNil applies the IsNil predicate on the "candidate_id" field.
+func CandidateIDIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldCandidateID))
+}
+
+// CandidateIDNotNil applies the NotNil predicate on the "candidate_id" field.
+func CandidateIDNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldCandidateID))
+}
+
+// CandidateIDEqualFold applies the EqualFold predicate on the "candidate_id" field.
+func CandidateIDEqualFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEqualFold(FieldCandidateID, v))
+}
+
+// CandidateIDContainsFold applies the ContainsFold predicate on the "candidate_id" field.
+func CandidateIDContainsFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContainsFold(FieldCandidateID, v))
+}
+
+// TransferEQ applies the EQ predicate on the "transfer" field.
+func TransferEQ(v Transfer) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldTransfer, v))
+}
+
+// TransferNEQ applies the NEQ predicate on the "transfer" field.
+func TransferNEQ(v Transfer) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldTransfer, v))
+}
+
+// TransferIn applies the In predicate on the "transfer" field.
+func TransferIn(vs ...Transfer) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldTransfer, vs...))
+}
+
+// TransferNotIn applies the NotIn predicate on the "transfer" field.
+func TransferNotIn(vs ...Transfer) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldTransfer, vs...))
+}
+
+// TransferIsNil applies the IsNil predicate on the "transfer" field.
+func TransferIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldTransfer))
+}
+
+// TransferNotNil applies the NotNil predicate on the "transfer" field.
+func TransferNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldTransfer))
+}
+
 // HasRootFolder applies the HasEdge predicate on the "root_folder" edge.
 func HasRootFolder() predicate.CatalogFile {
 	return predicate.CatalogFile(func(s *sql.Selector) {
@@ -801,6 +1136,29 @@ func HasLinks() predicate.CatalogFile {
 func HasLinksWith(preds ...predicate.CatalogFileLink) predicate.CatalogFile {
 	return predicate.CatalogFile(func(s *sql.Selector) {
 		step := newLinksStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasExtras applies the HasEdge predicate on the "extras" edge.
+func HasExtras() predicate.CatalogFile {
+	return predicate.CatalogFile(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, true, ExtrasTable, ExtrasColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasExtrasWith applies the HasEdge predicate on the "extras" edge with a given conditions (other predicates).
+func HasExtrasWith(preds ...predicate.CatalogFileExtra) predicate.CatalogFile {
+	return predicate.CatalogFile(func(s *sql.Selector) {
+		step := newExtrasStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

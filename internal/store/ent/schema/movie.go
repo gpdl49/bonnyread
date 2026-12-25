@@ -30,5 +30,8 @@ func (Movie) Fields() []ent.Field {
 }
 
 func (Movie) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("kind").Unique().StorageKey("movie_fixture_kind").Annotations(entsql.IndexWhere("slot_path IS NULL"))}
+	return []ent.Index{
+		index.Fields("kind").Unique().StorageKey("movie_fixture_kind").Annotations(entsql.IndexWhere("slot_path IS NULL")),
+		index.Fields("item_id"),
+	}
 }

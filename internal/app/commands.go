@@ -22,9 +22,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -692,7 +692,7 @@ func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply
 	}
 	bodies := make([]map[string]any, 0, len(movies))
 	for _, movie := range movies {
-		files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(movie.ID)).Order(ent.Asc("path")).All(ctx)
+		files, err := store.MovieFilesOf(ctx, app.store.Catalog, movie.ID)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
@@ -705,10 +705,14 @@ func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply
 	return page(call, "items", bodies)
 }
 
-func itemBody(movie *ent.Movie, files []*ent.MediaFile) map[string]any {
+func itemBody(movie *ent.Movie, files []store.MovieFile) map[string]any {
 	paths := make([]map[string]any, 0, len(files))
 	for _, file := range files {
-		paths = append(paths, map[string]any{"path": file.Path, "source": file.Source, "sizeBytes": file.SizeBytes})
+		source := catalogfile.SourceImport
+		if file.Source != nil {
+			source = *file.Source
+		}
+		paths = append(paths, map[string]any{"path": file.Path, "source": source, "sizeBytes": file.SizeBytes})
 	}
 	return map[string]any{"id": strconv.Itoa(movie.ID), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.SlotPath == "", "files": paths}
 }

@@ -13,8 +13,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 )
 
 type renamePlanEntry = struct {
@@ -45,7 +45,7 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 			}
 		}
 		plan.SchemeId = scheme.Id
-		files, err := tx.Catalog.MediaFile.Query().Order(ent.Asc(mediafile.FieldPath, mediafile.FieldID)).All(ctx)
+		files, err := store.MovieFiles(ctx, tx.Catalog)
 		if err != nil || len(files) == 0 {
 			return err
 		}
@@ -74,10 +74,10 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 		}
 		invalidScheme := hasNamingErrors(namingIssues(scheme.Templates, scheme.Options))
 		for _, file := range files {
-			entry := renamePlanEntry{MediaFileId: file.ID, MovieId: file.MovieID, CurrentPath: filepath.ToSlash(file.Path)}
+			entry := renamePlanEntry{MediaFileId: int(file.ID), MovieId: file.MovieID, CurrentPath: filepath.ToSlash(file.Path)}
 			movie := movieByID[file.MovieID]
 			switch {
-			case file.Source == mediafile.SourceLibraryImport || movie != nil && movie.SlotPath != "":
+			case valueOf(file.Source) == catalogfile.SourceLibraryImport || movie != nil && movie.SlotPath != "":
 				blockRename(&entry, gen.AdoptedReadOnly)
 			case invalidScheme || movie == nil || library == nil:
 				blockRename(&entry, gen.InvalidScheme)

@@ -41,12 +41,26 @@ const (
 	FieldPartCount = "part_count"
 	// FieldQualityFamily holds the string denoting the quality_family field in the database.
 	FieldQualityFamily = "quality_family"
+	// FieldFileKey holds the string denoting the file_key field in the database.
+	FieldFileKey = "file_key"
+	// FieldMtimeNs holds the string denoting the mtime_ns field in the database.
+	FieldMtimeNs = "mtime_ns"
+	// FieldQuality holds the string denoting the quality field in the database.
+	FieldQuality = "quality"
+	// FieldSource holds the string denoting the source field in the database.
+	FieldSource = "source"
+	// FieldCandidateID holds the string denoting the candidate_id field in the database.
+	FieldCandidateID = "candidate_id"
+	// FieldTransfer holds the string denoting the transfer field in the database.
+	FieldTransfer = "transfer"
 	// EdgeRootFolder holds the string denoting the root_folder edge name in mutations.
 	EdgeRootFolder = "root_folder"
 	// EdgeTitleSlot holds the string denoting the title_slot edge name in mutations.
 	EdgeTitleSlot = "title_slot"
 	// EdgeLinks holds the string denoting the links edge name in mutations.
 	EdgeLinks = "links"
+	// EdgeExtras holds the string denoting the extras edge name in mutations.
+	EdgeExtras = "extras"
 	// Table holds the table name of the catalogfile in the database.
 	Table = "catalog_files"
 	// RootFolderTable is the table that holds the root_folder relation/edge.
@@ -70,6 +84,13 @@ const (
 	LinksInverseTable = "catalog_file_links"
 	// LinksColumn is the table column denoting the links relation/edge.
 	LinksColumn = "file_id"
+	// ExtrasTable is the table that holds the extras relation/edge.
+	ExtrasTable = "catalog_file_extras"
+	// ExtrasInverseTable is the table name for the CatalogFileExtra entity.
+	// It exists in this package in order to avoid circular dependency with the "catalogfileextra" package.
+	ExtrasInverseTable = "catalog_file_extras"
+	// ExtrasColumn is the table column denoting the extras relation/edge.
+	ExtrasColumn = "file_id"
 )
 
 // Columns holds all SQL columns for catalogfile fields.
@@ -88,6 +109,12 @@ var Columns = []string{
 	FieldPart,
 	FieldPartCount,
 	FieldQualityFamily,
+	FieldFileKey,
+	FieldMtimeNs,
+	FieldQuality,
+	FieldSource,
+	FieldCandidateID,
+	FieldTransfer,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -119,6 +146,10 @@ var (
 	PartValidator func(int) error
 	// PartCountValidator is a validator for the "part_count" field. It is called by the builders before save.
 	PartCountValidator func(int) error
+	// DefaultMtimeNs holds the default value on creation for the "mtime_ns" field.
+	DefaultMtimeNs int64
+	// DefaultQuality holds the default value on creation for the "quality" field.
+	DefaultQuality string
 )
 
 // State defines the type for the "state" enum field.
@@ -169,6 +200,53 @@ func QualityFamilyValidator(qf QualityFamily) error {
 		return nil
 	default:
 		return fmt.Errorf("catalogfile: invalid enum value for quality_family field: %q", qf)
+	}
+}
+
+// Source defines the type for the "source" enum field.
+type Source string
+
+// Source values.
+const (
+	SourceImport        Source = "import"
+	SourceReindex       Source = "reindex"
+	SourceLibraryImport Source = "library_import"
+	SourceRescan        Source = "rescan"
+)
+
+func (s Source) String() string {
+	return string(s)
+}
+
+// SourceValidator is a validator for the "source" field enum values. It is called by the builders before save.
+func SourceValidator(s Source) error {
+	switch s {
+	case SourceImport, SourceReindex, SourceLibraryImport, SourceRescan:
+		return nil
+	default:
+		return fmt.Errorf("catalogfile: invalid enum value for source field: %q", s)
+	}
+}
+
+// Transfer defines the type for the "transfer" enum field.
+type Transfer string
+
+// Transfer values.
+const (
+	TransferInPlace Transfer = "in_place"
+)
+
+func (t Transfer) String() string {
+	return string(t)
+}
+
+// TransferValidator is a validator for the "transfer" field enum values. It is called by the builders before save.
+func TransferValidator(t Transfer) error {
+	switch t {
+	case TransferInPlace:
+		return nil
+	default:
+		return fmt.Errorf("catalogfile: invalid enum value for transfer field: %q", t)
 	}
 }
 
@@ -245,6 +323,36 @@ func ByQualityFamily(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQualityFamily, opts...).ToFunc()
 }
 
+// ByFileKey orders the results by the file_key field.
+func ByFileKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFileKey, opts...).ToFunc()
+}
+
+// ByMtimeNs orders the results by the mtime_ns field.
+func ByMtimeNs(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMtimeNs, opts...).ToFunc()
+}
+
+// ByQuality orders the results by the quality field.
+func ByQuality(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuality, opts...).ToFunc()
+}
+
+// BySource orders the results by the source field.
+func BySource(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSource, opts...).ToFunc()
+}
+
+// ByCandidateID orders the results by the candidate_id field.
+func ByCandidateID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCandidateID, opts...).ToFunc()
+}
+
+// ByTransfer orders the results by the transfer field.
+func ByTransfer(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTransfer, opts...).ToFunc()
+}
+
 // ByRootFolderField orders the results by root_folder field.
 func ByRootFolderField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -272,6 +380,20 @@ func ByLinks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newLinksStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByExtrasCount orders the results by extras count.
+func ByExtrasCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newExtrasStep(), opts...)
+	}
+}
+
+// ByExtras orders the results by extras terms.
+func ByExtras(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newExtrasStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newRootFolderStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -291,5 +413,12 @@ func newLinksStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(LinksInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, true, LinksTable, LinksColumn),
+	)
+}
+func newExtrasStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ExtrasInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, true, ExtrasTable, ExtrasColumn),
 	)
 }

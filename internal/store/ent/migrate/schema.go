@@ -259,6 +259,12 @@ var (
 		{Name: "part", Type: field.TypeInt, Nullable: true},
 		{Name: "part_count", Type: field.TypeInt, Nullable: true},
 		{Name: "quality_family", Type: field.TypeEnum, Nullable: true, Enums: []string{"video", "audio", "text", "archive"}},
+		{Name: "file_key", Type: field.TypeString, Nullable: true},
+		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
+		{Name: "quality", Type: field.TypeString, Default: ""},
+		{Name: "source", Type: field.TypeEnum, Nullable: true, Enums: []string{"import", "reindex", "library_import", "rescan"}},
+		{Name: "candidate_id", Type: field.TypeString, Nullable: true},
+		{Name: "transfer", Type: field.TypeEnum, Nullable: true, Enums: []string{"in_place"}},
 		{Name: "root_folder_id", Type: field.TypeString},
 		{Name: "title_slot_id", Type: field.TypeInt64, Nullable: true},
 	}
@@ -270,13 +276,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "catalog_files_root_folders_root_folder",
-				Columns:    []*schema.Column{CatalogFilesColumns[12]},
+				Columns:    []*schema.Column{CatalogFilesColumns[18]},
 				RefColumns: []*schema.Column{RootFoldersColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "catalog_files_title_slots_title_slot",
-				Columns:    []*schema.Column{CatalogFilesColumns[13]},
+				Columns:    []*schema.Column{CatalogFilesColumns[19]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -285,12 +291,50 @@ var (
 			{
 				Name:    "catalogfile_root_folder_id_path",
 				Unique:  true,
-				Columns: []*schema.Column{CatalogFilesColumns[12], CatalogFilesColumns[3]},
+				Columns: []*schema.Column{CatalogFilesColumns[18], CatalogFilesColumns[3]},
 			},
 			{
 				Name:    "catalogfile_title_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{CatalogFilesColumns[13]},
+				Columns: []*schema.Column{CatalogFilesColumns[19]},
+			},
+			{
+				Name:    "catalogfile_file_key",
+				Unique:  false,
+				Columns: []*schema.Column{CatalogFilesColumns[12]},
+			},
+		},
+	}
+	// CatalogFileExtrasColumns holds the columns for the "catalog_file_extras" table.
+	CatalogFileExtrasColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "path", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"subtitle", "nfo", "image"}},
+		{Name: "managed", Type: field.TypeBool},
+		{Name: "language", Type: field.TypeString, Default: ""},
+		{Name: "forced", Type: field.TypeBool, Default: false},
+		{Name: "hearing_impaired", Type: field.TypeBool, Default: false},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "file_id", Type: field.TypeInt64},
+	}
+	// CatalogFileExtrasTable holds the schema information for the "catalog_file_extras" table.
+	CatalogFileExtrasTable = &schema.Table{
+		Name:       "catalog_file_extras",
+		Columns:    CatalogFileExtrasColumns,
+		PrimaryKey: []*schema.Column{CatalogFileExtrasColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "catalog_file_extras_catalog_files_file",
+				Columns:    []*schema.Column{CatalogFileExtrasColumns[8]},
+				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "catalogfileextra_file_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{CatalogFileExtrasColumns[8], CatalogFileExtrasColumns[1]},
 			},
 		},
 	}
@@ -1591,6 +1635,11 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "slot_path IS NULL",
 				},
+			},
+			{
+				Name:    "movie_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{MoviesColumns[9]},
 			},
 		},
 	}
@@ -3063,6 +3112,7 @@ var (
 		BlocklistsTable,
 		CatalogExtraFilesTable,
 		CatalogFilesTable,
+		CatalogFileExtrasTable,
 		CatalogFileLinksTable,
 		CredentialsTable,
 		CustomFormatsTable,
@@ -3170,6 +3220,7 @@ func init() {
 		"catalog_file_relative_path": "path <> '' AND substr(path, 1, 1) <> '/'",
 		"catalog_file_size":          "size_bytes >= 0",
 	}
+	CatalogFileExtrasTable.ForeignKeys[0].RefTable = CatalogFilesTable
 	CatalogFileLinksTable.ForeignKeys[0].RefTable = CatalogFilesTable
 	CatalogFileLinksTable.ForeignKeys[1].RefTable = ItemSlotsTable
 	CustomFormatConditionsTable.ForeignKeys[0].RefTable = CustomFormatsTable

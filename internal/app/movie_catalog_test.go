@@ -6,6 +6,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -57,4 +59,37 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 	if eval.profile == nil || eval.profile.ID != third.ID || eval.target.Monitored {
 		t.Fatalf("evaluation profile = %+v, monitored %v", eval.profile, eval.target.Monitored)
 	}
+}
+
+// addTestMovieFile records a movie file in the catalog as an import would.
+func addTestMovieFile(t testing.TB, s *store.Store, movieID int, rootID, path string, size int64, source catalogfile.Source) *ent.CatalogFile {
+	t.Helper()
+	ctx := t.Context()
+	var file *ent.CatalogFile
+	if err := s.Transact(ctx, func(tx *store.Tx) (err error) {
+		if file, err = store.AddMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source}); err != nil {
+			return err
+		}
+		_, err = store.MovieFilesChanged(ctx, tx, movieID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+// testMovieFiles lists a movie's catalog files, or every movie file for 0.
+func testMovieFiles(t testing.TB, s *store.Store, movieID int) []store.MovieFile {
+	t.Helper()
+	var files []store.MovieFile
+	var err error
+	if movieID == 0 {
+		files, err = store.MovieFiles(t.Context(), s.Catalog)
+	} else {
+		files, err = store.MovieFilesOf(t.Context(), s.Catalog, movieID)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
 }

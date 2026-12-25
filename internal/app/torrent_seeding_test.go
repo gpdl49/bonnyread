@@ -19,7 +19,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -294,7 +293,7 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		}
 		assertFile(t, payload, false)
 		assertFile(t, library, true)
-		if exists, err := s.app.store.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(row.MovieID)).Exist(s.ctx); err != nil || !exists {
+		if files, err := store.MovieFilesOf(s.ctx, s.app.store.Catalog, row.MovieID); err != nil || len(files) == 0 {
 			t.Fatalf("library record changed: %v", err)
 		}
 	})

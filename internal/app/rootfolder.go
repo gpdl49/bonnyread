@@ -16,11 +16,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 )
 
 var _ httpapi.RootFolderBackend = (*App)(nil)
@@ -256,12 +257,17 @@ func (app *App) DeleteRootFolder(ctx context.Context, id, tag string) error {
 }
 
 func rootReferenced(ctx context.Context, tx *store.Tx, row *ent.RootFolder) (bool, error) {
-	inUse, err := tx.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(row.ID)).Exist(ctx)
+	inUse, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(row.ID)).Exist(ctx)
+	if inUse || err != nil {
+		return inUse, err
+	}
+	// A library slot keeps its root even after its files are gone.
+	inUse, err = tx.Catalog.TitleSlot.Query().Where(titleslot.RootFolderIDEQ(row.ID)).Exist(ctx)
 	if inUse || err != nil || !row.DefaultImport {
 		return inUse, err
 	}
 	// The first-live monitored movie slot and its import journals all resolve
-	// through the one default import root. Adopted slots are bound by MediaFile.
+	// through the one default import root.
 	inUse, err = tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Exist(ctx)
 	if inUse || err != nil {
 		return inUse, err

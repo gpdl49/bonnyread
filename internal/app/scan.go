@@ -26,10 +26,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
@@ -439,28 +439,28 @@ func openScanRoot(root *ent.RootFolder) (*os.Root, string) {
 
 func (app *App) scanInput(ctx context.Context, root *ent.RootFolder, dir *os.Root, args scanArgs) (libraryscan.Input, error) {
 	input := libraryscan.Input{Mode: libraryscan.Mode(args.Mode), Scope: args.Scope, Grace: scanGrace}
-	files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID)).All(ctx)
+	files, err := store.MovieFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDEQ(root.ID))
 	if err != nil {
 		return input, err
 	}
-	ids := make([]int, 0, len(files))
+	ids := make([]int64, 0, len(files))
 	movieIDs := make([]int, 0, len(files))
 	for _, file := range files {
-		known := libraryscan.Known{ID: file.ID, MovieID: file.MovieID, Path: file.Path, Size: file.SizeBytes,
-			MtimeNs: file.MtimeNs, Key: file.FileKey, Missing: file.State == mediafile.StateMissing}
-		if file.MissingSinceMs != nil {
-			known.MissingSinceMs = *file.MissingSinceMs
+		known := libraryscan.Known{ID: int(file.ID), MovieID: file.MovieID, Path: file.Path, Size: file.SizeBytes,
+			MtimeNs: file.MtimeNs, Key: valueOf(file.FileKey), Missing: file.State == catalogfile.StateMissing}
+		if file.MissingSince != nil {
+			known.MissingSinceMs = file.MissingSince.UnixMilli()
 		}
 		input.Known = append(input.Known, known)
 		ids = append(ids, file.ID)
 		movieIDs = append(movieIDs, file.MovieID)
 	}
-	extras, err := app.store.Catalog.ExtraFile.Query().Where(extrafile.MediaFileIDIn(ids...)).All(ctx)
+	extras, err := app.store.Catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDIn(ids...)).All(ctx)
 	if err != nil {
 		return input, err
 	}
 	for _, extra := range extras {
-		input.Extras = append(input.Extras, libraryscan.KnownExtra{ID: extra.ID, MediaFileID: extra.MediaFileID, Path: extra.Path})
+		input.Extras = append(input.Extras, libraryscan.KnownExtra{ID: int(extra.ID), MediaFileID: int(extra.FileID), Path: extra.Path})
 	}
 	movies, err := app.store.Catalog.Movie.Query().Where(movie.IDIn(movieIDs...)).All(ctx)
 	if err != nil {
@@ -577,19 +577,19 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		if key == "" {
 			return "", nil
 		}
-		taken, err := client.MediaFile.Query().Where(mediafile.FileKeyEQ(key), mediafile.IDNEQ(id)).Exist(ctx)
+		taken, err := client.CatalogFile.Query().Where(catalogfile.FileKeyEQ(key), catalogfile.IDNEQ(int64(id))).Exist(ctx)
 		if taken || err != nil {
 			return "", err
 		}
 		return key, nil
 	}
-	setPresent := func(update libraryscan.Update, state mediafile.State) (bool, error) {
+	setPresent := func(update libraryscan.Update, state catalogfile.State) (bool, error) {
 		key, err := keyFor(update.ID, update.Key)
 		if err != nil {
 			return false, err
 		}
-		builder := client.MediaFile.Update().Where(mediafile.IDEQ(update.ID), mediafile.PathEQ(update.Path), mediafile.StateEQ(state)).
-			SetSizeBytes(update.Size).SetMtimeNs(update.MtimeNs).SetState(mediafile.StatePresent).ClearMissingSinceMs()
+		builder := client.CatalogFile.Update().Where(catalogfile.IDEQ(int64(update.ID)), catalogfile.PathEQ(update.Path), catalogfile.StateEQ(state)).
+			SetSizeBytes(update.Size).SetMtimeNs(update.MtimeNs).SetState(catalogfile.StatePresent).ClearMissingSince()
 		if key != "" {
 			builder.SetFileKey(key)
 		}
@@ -600,7 +600,7 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		return n == 1, err
 	}
 	for _, update := range result.Updates {
-		ok, err := setPresent(update, mediafile.StatePresent)
+		ok, err := setPresent(update, catalogfile.StatePresent)
 		if err != nil {
 			return counts, 0, err
 		}
@@ -610,7 +610,7 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		}
 	}
 	for _, update := range result.Reappeared {
-		ok, err := setPresent(update, mediafile.StateMissing)
+		ok, err := setPresent(update, catalogfile.StateMissing)
 		if err != nil {
 			return counts, 0, err
 		}
@@ -620,7 +620,7 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		}
 	}
 	for _, move := range result.Moves {
-		taken, err := client.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(move.To)).Exist(ctx)
+		taken, err := client.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(move.To)).Exist(ctx)
 		if err != nil {
 			return counts, 0, err
 		}
@@ -631,8 +631,8 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		if err != nil {
 			return counts, 0, err
 		}
-		builder := client.MediaFile.Update().Where(mediafile.IDEQ(move.ID), mediafile.PathEQ(move.From)).
-			SetPath(move.To).SetSizeBytes(move.Size).SetMtimeNs(move.MtimeNs).SetState(mediafile.StatePresent).ClearMissingSinceMs()
+		builder := client.CatalogFile.Update().Where(catalogfile.IDEQ(int64(move.ID)), catalogfile.PathEQ(move.From)).
+			SetPath(move.To).SetSizeBytes(move.Size).SetMtimeNs(move.MtimeNs).SetState(catalogfile.StatePresent).ClearMissingSince()
 		if key != "" {
 			builder.SetFileKey(key)
 		}
@@ -660,8 +660,8 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		if _, present, err := libraryscan.Stat(dir, missing.Path); err != nil || present {
 			continue
 		}
-		n, err := client.MediaFile.Update().Where(mediafile.IDEQ(missing.ID), mediafile.PathEQ(missing.Path), mediafile.StateEQ(mediafile.StatePresent)).
-			SetState(mediafile.StateMissing).SetMissingSinceMs(now).Save(ctx)
+		n, err := client.CatalogFile.Update().Where(catalogfile.IDEQ(int64(missing.ID)), catalogfile.PathEQ(missing.Path), catalogfile.StateEQ(catalogfile.StatePresent)).
+			SetState(catalogfile.StateMissing).SetMissingSince(time.UnixMilli(now).UTC()).Save(ctx)
 		if err != nil {
 			return counts, 0, err
 		}
@@ -672,23 +672,22 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 	}
 	for _, expired := range result.Expired {
 		cutoff := now - scanGrace.Milliseconds()
-		row, err := client.MediaFile.Query().Where(mediafile.IDEQ(expired.ID), mediafile.StateEQ(mediafile.StateMissing),
-			mediafile.MissingSinceMsLTE(cutoff)).Only(ctx)
+		row, err := client.CatalogFile.Query().Where(catalogfile.IDEQ(int64(expired.ID)), catalogfile.StateEQ(catalogfile.StateMissing),
+			catalogfile.MissingSinceLTE(time.UnixMilli(cutoff).UTC())).Only(ctx)
 		if ent.IsNotFound(err) {
 			continue
 		}
 		if err != nil {
 			return counts, 0, err
 		}
-		if _, err := client.ExtraFile.Delete().Where(extrafile.MediaFileIDEQ(row.ID)).Exec(ctx); err != nil {
-			return counts, 0, err
-		}
-		if err := client.MediaFile.DeleteOne(row).Exec(ctx); err != nil {
+		// Extras, links and subtitles cascade with the file.
+		if err := client.CatalogFile.DeleteOne(row).Exec(ctx); err != nil {
 			return counts, 0, err
 		}
 		counts.Deleted++
-		affected[row.MovieID] = true
-		id, item, reason := strconv.Itoa(row.ID), strconv.Itoa(row.MovieID), gen.LibraryFileDeletedMissing
+		movieID := byID[expired.ID].MovieID
+		affected[movieID] = true
+		id, item, reason := strconv.FormatInt(row.ID, 10), strconv.Itoa(movieID), gen.LibraryFileDeletedMissing
 		if err := tx.Publish(ctx, "library", string(gen.FileDeletedEvent), gen.LibraryEvent{
 			Type: gen.FileDeletedEvent, RootId: rootID, MediaFileId: &id, ItemId: &item, Path: &row.Path, Reason: &reason,
 		}); err != nil {
@@ -696,7 +695,7 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		}
 	}
 	for _, link := range result.Links {
-		taken, err := client.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(link.Path)).Exist(ctx)
+		taken, err := client.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(link.Path)).Exist(ctx)
 		if err != nil {
 			return counts, 0, err
 		}
@@ -707,16 +706,15 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		if err != nil {
 			return counts, 0, err
 		}
-		create := client.MediaFile.Create().SetMovieID(link.MovieID).SetRootID(rootID).SetPath(link.Path).
-			SetSizeBytes(link.Size).SetMtimeNs(link.MtimeNs).SetSource(mediafile.SourceRescan).SetTransfer(mediafile.TransferInPlace)
-		if key != "" {
-			create.SetFileKey(key)
+		file, err := store.AddMovieFile(ctx, tx, link.MovieID, store.MovieFileInput{RootID: rootID, Path: link.Path,
+			SizeBytes: link.Size, MtimeNs: link.MtimeNs, FileKey: key, Source: catalogfile.SourceRescan, Transfer: catalogfile.TransferInPlace})
+		if errors.Is(err, store.ErrMovieHasNoSlot) {
+			continue
 		}
-		file, err := create.Save(ctx)
 		if err != nil {
 			return counts, 0, err
 		}
-		if err := notifyScanImport(ctx, tx, file); err != nil {
+		if err := notifyScanImport(ctx, tx, link.MovieID, file); err != nil {
 			return counts, 0, err
 		}
 		counts.New++
@@ -748,7 +746,7 @@ func applyExtras(ctx context.Context, tx *store.Tx, rootID string, result librar
 	affected map[int]bool, byID map[int]libraryscan.Known) error {
 	client := tx.Catalog
 	for _, extra := range result.ExtrasRemove {
-		n, err := client.ExtraFile.Delete().Where(extrafile.IDEQ(extra.ID)).Exec(ctx)
+		n, err := client.CatalogFileExtra.Delete().Where(catalogfileextra.IDEQ(int64(extra.ID))).Exec(ctx)
 		if err != nil {
 			return err
 		}
@@ -757,29 +755,31 @@ func applyExtras(ctx context.Context, tx *store.Tx, rootID string, result librar
 			affected[byID[extra.MediaFileID].MovieID] = true
 		}
 	}
-	owners := map[string]*ent.MediaFile{}
+	owners := map[string]*store.MovieFile{}
 	for _, extra := range result.ExtrasAdd {
 		owner, ok := owners[extra.OwnerPath]
 		if !ok {
-			var err error
-			owner, err = client.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(extra.OwnerPath),
-				mediafile.StateEQ(mediafile.StatePresent)).Only(ctx)
-			if err != nil && !ent.IsNotFound(err) {
+			found, err := store.MovieFiles(ctx, client, catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(extra.OwnerPath),
+				catalogfile.StateEQ(catalogfile.StatePresent))
+			if err != nil {
 				return err
+			}
+			if len(found) > 0 {
+				owner = &found[0]
 			}
 			owners[extra.OwnerPath] = owner
 		}
 		if owner == nil {
 			continue
 		}
-		exists, err := client.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(owner.ID), extrafile.PathEQ(extra.Path)).Exist(ctx)
+		exists, err := client.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(owner.ID), catalogfileextra.PathEQ(extra.Path)).Exist(ctx)
 		if err != nil {
 			return err
 		}
 		if exists {
 			continue
 		}
-		create := client.ExtraFile.Create().SetMediaFileID(owner.ID).SetPath(extra.Path).SetKind(extrafile.Kind(extra.Kind)).
+		create := client.CatalogFileExtra.Create().SetFileID(owner.ID).SetPath(extra.Path).SetKind(catalogfileextra.Kind(extra.Kind)).
 			SetManaged(extra.Managed)
 		if extra.Kind == libraryscan.ExtraSubtitle {
 			create.SetLanguage(extra.Language).SetForced(extra.Forced).SetHearingImpaired(extra.HearingImpaired)
@@ -873,12 +873,11 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 	if err != nil || item.SlotPath != from {
 		return err // first-live movies have no slot path; others moved already
 	}
-	others, err := tx.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(item.ID), mediafile.RootIDEQ(root.ID),
-		mediafile.IDNEQ(move.ID)).Select(mediafile.FieldPath).Strings(ctx)
+	others, err := store.MovieFilesOf(ctx, tx.Catalog, item.ID, catalogfile.RootFolderIDEQ(root.ID), catalogfile.IDNEQ(int64(move.ID)))
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(others, func(p string) bool { return path.Dir(p) == fromFolder }) {
+	if slices.ContainsFunc(others, func(f store.MovieFile) bool { return path.Dir(f.Path) == fromFolder }) {
 		return nil
 	}
 	taken, err := tx.Catalog.Movie.Query().Where(movie.SlotPathEQ(to), movie.IDNEQ(item.ID)).Exist(ctx)
@@ -904,8 +903,8 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 
 // notifyScanImport sends file.imported for a file a scan linked in place
 // (IMP-079 item 3, IMP-095). It carries no download; fromScan marks it.
-func notifyScanImport(ctx context.Context, tx *store.Tx, file *ent.MediaFile) error {
-	item, err := tx.Catalog.Movie.Get(ctx, file.MovieID)
+func notifyScanImport(ctx context.Context, tx *store.Tx, movieID int, file *ent.CatalogFile) error {
+	item, err := tx.Catalog.Movie.Get(ctx, movieID)
 	if err != nil {
 		return err
 	}
@@ -913,12 +912,12 @@ func notifyScanImport(ctx context.Context, tx *store.Tx, file *ent.MediaFile) er
 	rel := filepath.ToSlash(file.Path)
 	data := map[string]any{
 		"targets": []map[string]string{{"itemId": id, "slot": item.Slot}},
-		"file":    map[string]any{"id": strconv.Itoa(file.ID), "rootId": file.RootID, "path": rel, "sizeBytes": file.SizeBytes},
-		"source":  string(mediafile.SourceRescan), "sourcePath": rel, "transferMethod": string(mediafile.TransferInPlace),
+		"file":    map[string]any{"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID, "path": rel, "sizeBytes": file.SizeBytes},
+		"source":  string(catalogfile.SourceRescan), "sourcePath": rel, "transferMethod": string(catalogfile.TransferInPlace),
 		"fromScan": true,
 	}
-	if file.FileKey != "" {
-		data["inode"] = file.FileKey
+	if file.FileKey != nil {
+		data["inode"] = *file.FileKey
 	}
 	payload, err := json.Marshal(data)
 	if err != nil {
@@ -946,7 +945,7 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 		if update.Quiet || ctx.Err() != nil {
 			continue
 		}
-		file, err := app.store.Catalog.MediaFile.Get(ctx, update.ID)
+		file, err := store.MovieFileByID(ctx, app.store.Catalog, int64(update.ID))
 		if err != nil {
 			continue
 		}

@@ -19,8 +19,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
@@ -60,10 +61,7 @@ func openScopeFixture(t *testing.T) *scopeFixture {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := catalog.MediaFile.Create().SetMovieID(m.ID).SetRootID(root).SetPath(title + "/movie.mkv").
-			SetSizeBytes(1).SetSource(mediafile.SourceLibraryImport).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
+		addTestMovieFile(t, h.core.store, m.ID, root, title+"/movie.mkv", 1, catalogfile.SourceLibraryImport)
 		f.movies[title] = strconv.Itoa(m.ID)
 	}
 	monitored, err := catalog.Movie.Create().SetMetadataID("fixture:lantern-harbor").SetTitle("Lantern Harbor").
@@ -509,7 +507,10 @@ func TestLibraryGroupCRUD(t *testing.T) {
 	if got := f.titles(cookie, 50); !slices.Equal(got, []string{"Bravo One", "Bravo Two"}) {
 		t.Fatalf("viewer of the narrowed group sees %v", got)
 	}
-	// Deleting a root folder removes its memberships (FK cascade).
+	// Deleting a root folder removes its memberships (FK cascade). Catalog
+	// files and title slots restrict the delete, so clear them first.
+	f.core.store.Catalog.CatalogFile.Delete().Where(catalogfile.RootFolderIDEQ("root-b")).ExecX(t.Context())
+	f.core.store.Catalog.TitleSlot.Delete().Where(titleslot.RootFolderIDEQ("root-b")).ExecX(t.Context())
 	if err := f.core.store.Catalog.RootFolder.DeleteOneID("root-b").Exec(t.Context()); err != nil {
 		t.Fatal(err)
 	}

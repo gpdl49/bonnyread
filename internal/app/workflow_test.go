@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/fixture"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 )
@@ -197,8 +198,8 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 	})
 	exec(httpapi.Call{Operation: "reindexLibrary", IdempotencyKey: "scan-1"}, 202)
 	waitUntil(t, ctx, func() bool {
-		count, err := app.store.Catalog.MediaFile.Query().Count(ctx)
-		return err == nil && count == 2
+		files, err := store.MovieFiles(ctx, app.store.Catalog)
+		return err == nil && len(files) == 2
 	})
 	imported, err := os.ReadFile(path("library/Lantern Harbor (2024)/" + fixture.MediaName))
 	expected, expectedErr := os.ReadFile("../fixture/lantern-harbor.mp4")

@@ -8,9 +8,10 @@ import (
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
@@ -109,9 +110,13 @@ func groupRootFolders(ctx context.Context, client *ent.Client, groups []string) 
 // movieRootFolders are the RootFolders a movie belongs to: those holding its
 // files and, for the monitored movie, the default import root it imports to.
 func movieRootFolders(ctx context.Context, client *ent.Client, m *ent.Movie) ([]string, error) {
-	roots, err := client.MediaFile.Query().Where(mediafile.MovieIDEQ(m.ID)).Select(mediafile.FieldRootID).Strings(ctx)
+	files, err := store.MovieFilesOf(ctx, client, m.ID)
 	if err != nil {
 		return nil, err
+	}
+	roots := make([]string, 0, len(files)+1)
+	for _, file := range files {
+		roots = append(roots, file.RootFolderID)
 	}
 	if m.SlotPath == "" {
 		root, err := defaultMovieRoot(ctx, client)
@@ -174,9 +179,13 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Sco
 	if len(roots) == 0 {
 		return nil, true, nil
 	}
-	ids, err := client.MediaFile.Query().Where(mediafile.RootIDIn(roots...)).Select(mediafile.FieldMovieID).Ints(ctx)
+	files, err := store.MovieFiles(ctx, client, catalogfile.RootFolderIDIn(roots...))
 	if err != nil {
 		return nil, false, err
+	}
+	ids := make([]int, 0, len(files))
+	for _, file := range files {
+		ids = append(ids, file.MovieID)
 	}
 	filters := []predicate.Movie{movie.IDIn(ids...)}
 	root, err := defaultMovieRoot(ctx, client)

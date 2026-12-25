@@ -9,9 +9,11 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -59,12 +61,29 @@ func (store *Store) ProjectMovies(ctx context.Context) error {
 	return nil
 }
 
-// ProjectMovie mirrors one legacy movie, its media files and its downloads
-// onto Item(kind=movie), Title, TitleSlot, ItemSlot, CatalogFile and
-// CatalogFileLink (D20, RDM-005). The legacy rows stay authoritative until
-// the read paths move; this keeps the unified rows in step with them. A
-// missing movie is not an error.
+// ProjectMovie projects one legacy movie and its downloads onto
+// Item(kind=movie), Title, TitleSlot and ItemSlot (D20, RDM-005), and
+// recomputes the slot's coverage from its catalog files. Catalog files are
+// the movie's file store: a legacy MediaFile row (and its extras) is copied
+// once, when it has no catalog_file_id, and never read again. A missing movie
+// is not an error.
 func ProjectMovie(ctx context.Context, tx *Tx, movieID int) (MovieProjection, error) {
+	return projectMovie(ctx, tx, movieID, false, nil)
+}
+
+// MovieFilesChanged re-projects a movie after its catalog files changed and
+// bumps its ItemSlot version, as DOM-047 requires for incumbent changes.
+func MovieFilesChanged(ctx context.Context, tx *Tx, movieID int) (MovieProjection, error) {
+	return projectMovie(ctx, tx, movieID, true, nil)
+}
+
+// movieFileAt is the root and root-relative path of a file being added.
+type movieFileAt struct{ root, path string }
+
+// projectMovie projects the movie. next, when set, is a file about to be
+// added: it places the TitleSlot of a movie that has no files and no default
+// location yet, such as an adopted movie's first file.
+func projectMovie(ctx context.Context, tx *Tx, movieID int, filesChanged bool, next *movieFileAt) (MovieProjection, error) {
 	var out MovieProjection
 	m, err := tx.Catalog.Movie.Get(ctx, movieID)
 	if ent.IsNotFound(err) {
@@ -73,7 +92,8 @@ func ProjectMovie(ctx context.Context, tx *Tx, movieID int) (MovieProjection, er
 	if err != nil {
 		return out, err
 	}
-	files, err := tx.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(m.ID)).Order(ent.Asc(mediafile.FieldID)).All(ctx)
+	legacy, err := tx.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(m.ID), mediafile.CatalogFileIDIsNil()).
+		Order(ent.Asc(mediafile.FieldID)).All(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -95,7 +115,12 @@ func ProjectMovie(ctx context.Context, tx *Tx, movieID int) (MovieProjection, er
 	if err != nil {
 		return out, err
 	}
-	rootID, folder, err := movieSlotLocation(ctx, tx, m, files)
+	files, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.HasLinksWith(catalogfilelink.HasItemSlotWith(itemslot.ItemIDEQ(row.ID)))).
+		Order(ent.Asc(catalogfile.FieldID)).All(ctx)
+	if err != nil {
+		return out, err
+	}
+	rootID, folder, err := movieSlotLocation(ctx, tx, m, files, legacy, next)
 	if err != nil || rootID == "" {
 		return out, err
 	}
@@ -131,7 +156,12 @@ func ProjectMovie(ctx context.Context, tx *Tx, movieID int) (MovieProjection, er
 		return out, err
 	}
 	out.ItemSlotID = slot.ID
-	changed, covered, err := projectMovieFiles(ctx, tx, ts.ID, slot.ID, files)
+	copied, err := copyLegacyMovieFiles(ctx, tx, ts.ID, slot.ID, legacy)
+	if err != nil {
+		return out, err
+	}
+	covered, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.StateEQ(catalogfile.StatePresent),
+		catalogfile.HasLinksWith(catalogfilelink.ItemSlotIDEQ(slot.ID))).Exist(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -139,7 +169,7 @@ func ProjectMovie(ctx context.Context, tx *Tx, movieID int) (MovieProjection, er
 	if covered {
 		coverage = itemslot.CoverageComplete
 	}
-	if changed || slot.Monitored != monitored || slot.Coverage != coverage {
+	if filesChanged || copied || slot.Monitored != monitored || slot.Coverage != coverage {
 		// DOM-047: incumbents and monitoring changes bump the version.
 		if err := slot.Update().SetMonitored(monitored).SetCoverage(coverage).AddVersion(1).Exec(ctx); err != nil {
 			return out, err
@@ -268,22 +298,30 @@ func ensureMovieSlotDefinition(ctx context.Context, tx *Tx, slot string) (string
 }
 
 // movieSlotLocation returns the root folder and root-relative folder of the
-// movie's slot. An adopted movie lives at its slot path in the root of its
-// files. The monitored movie lives in the folder of its imported file, or in
-// the default movie root until it has one. An empty root means none is known.
-func movieSlotLocation(ctx context.Context, tx *Tx, m *ent.Movie, files []*ent.MediaFile) (string, string, error) {
+// movie's slot: the folder of its first file. The monitored movie lives in
+// the default movie root until it has a file; an adopted movie always has one. An empty root means none is known.
+func movieSlotLocation(ctx context.Context, tx *Tx, m *ent.Movie, files []*ent.CatalogFile, legacy []*ent.MediaFile, next *movieFileAt) (string, string, error) {
+	var found []movieFileAt
 	for _, f := range files {
-		if f.RootID == "" {
-			continue
+		found = append(found, movieFileAt{f.RootFolderID, f.Path})
+	}
+	for _, f := range legacy {
+		if f.RootID != "" {
+			found = append(found, movieFileAt{f.RootID, f.Path})
 		}
-		if m.SlotPath != "" {
-			return f.RootID, m.SlotPath, nil
-		}
-		folder := path.Dir(f.Path)
+	}
+	if len(found) == 0 && next != nil && (m.SlotPath != "" || !hasDefaultMovieRoot(ctx, tx)) {
+		found = append(found, *next)
+	}
+	if len(found) > 0 {
+		// TitleSlot.path is relative to the root (DOM-043), also for an
+		// adopted movie whose legacy slot path is absolute.
+		f := found[0]
+		folder := path.Dir(f.path)
 		if folder == "." {
-			folder = strings.TrimSuffix(f.Path, path.Ext(f.Path))
+			folder = strings.TrimSuffix(f.path, path.Ext(f.path))
 		}
-		return f.RootID, folder, nil
+		return f.root, folder, nil
 	}
 	if m.SlotPath != "" {
 		return "", "", nil
@@ -298,6 +336,12 @@ func movieSlotLocation(ctx context.Context, tx *Tx, m *ent.Movie, files []*ent.M
 	}
 	folder := strings.NewReplacer("/", " ", "\\", " ").Replace(fmt.Sprintf("%s (%d)", m.Title, m.Year))
 	return root.ID, strings.TrimSpace(folder), nil
+}
+
+func hasDefaultMovieRoot(ctx context.Context, tx *Tx) bool {
+	ok, err := tx.Catalog.RootFolder.Query().Where(rootfolder.MediaKindEQ(rootfolder.MediaKindMovie),
+		rootfolder.DefaultImportEQ(true)).Exist(ctx)
+	return err == nil && ok
 }
 
 // movieSlotProfile returns the slot's linked quality profile (PRF-084), else
@@ -319,94 +363,73 @@ func movieSlotProfile(ctx context.Context, tx *Tx, slot string) (int64, error) {
 	return id, err
 }
 
-// projectMovieFiles mirrors the movie's media files into the title slot's
-// catalog files, links each to the item slot, and removes catalog files of
-// the slot that no media file maps to any more. It reports whether the
-// slot's incumbents changed and whether a present file covers the slot.
-func projectMovieFiles(ctx context.Context, tx *Tx, titleSlotID, itemSlotID int64, files []*ent.MediaFile) (bool, bool, error) {
-	changed, covered := false, false
-	keep := make([]int64, 0, len(files))
+// copyLegacyMovieFiles copies legacy MediaFile rows that have no catalog
+// file yet, with their extras, into the title slot's catalog files and links
+// them to the item slot. It reports whether it copied any.
+func copyLegacyMovieFiles(ctx context.Context, tx *Tx, titleSlotID, itemSlotID int64, files []*ent.MediaFile) (bool, error) {
+	copied := false
 	for _, f := range files {
 		if f.RootID == "" {
 			continue
 		}
-		var missingSince *time.Time
-		if f.State == mediafile.StateMissing {
-			since := time.UnixMilli(0).UTC()
-			if f.MissingSinceMs != nil {
-				since = time.UnixMilli(*f.MissingSinceMs).UTC()
-			}
-			missingSince = &since
-		} else {
-			covered = true
-		}
-		state := catalogfile.State(f.State.String())
-		var cf *ent.CatalogFile
-		if f.CatalogFileID != nil {
-			found, err := tx.Catalog.CatalogFile.Get(ctx, *f.CatalogFileID)
-			if err != nil && !ent.IsNotFound(err) {
-				return false, false, err
-			}
-			if found != nil && found.RootFolderID == f.RootID && found.TitleSlotID != nil && *found.TitleSlotID == titleSlotID {
-				cf = found
-			}
+		cf, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(f.RootID), catalogfile.PathEQ(f.Path)).Only(ctx)
+		switch {
+		case ent.IsNotFound(err):
+			cf = nil
+		case err != nil:
+			return false, err
+		case cf.TitleSlotID == nil || *cf.TitleSlotID != titleSlotID:
+			// Another title owns the path; leave the legacy row uncopied.
+			continue
 		}
 		if cf == nil {
-			found, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(f.RootID), catalogfile.PathEQ(f.Path)).Only(ctx)
-			switch {
-			case ent.IsNotFound(err):
-			case err != nil:
-				return false, false, err
-			case found.TitleSlotID != nil && *found.TitleSlotID == titleSlotID:
-				cf = found
-			case found.TitleSlotID != nil:
-				// Another title owns the path; leave the legacy row unprojected.
-				continue
-			default:
-				// title_slot_id is immutable: replace an unmapped row.
-				if err := tx.Catalog.CatalogFile.DeleteOne(found).Exec(ctx); err != nil {
-					return false, false, err
+			create := tx.Catalog.CatalogFile.Create().SetRootFolderID(f.RootID).SetPath(f.Path).SetTitleSlotID(titleSlotID).
+				SetSizeBytes(f.SizeBytes).SetState(catalogfile.State(f.State.String())).SetMtimeNs(f.MtimeNs).
+				SetQuality(f.Quality).SetSource(catalogfile.Source(f.Source.String()))
+			if f.State == mediafile.StateMissing {
+				since := time.UnixMilli(0).UTC()
+				if f.MissingSinceMs != nil {
+					since = time.UnixMilli(*f.MissingSinceMs).UTC()
+				}
+				create.SetMissingSince(since)
+			}
+			if f.FileKey != "" {
+				create.SetFileKey(f.FileKey)
+			}
+			if f.CandidateID != "" {
+				create.SetCandidateID(f.CandidateID)
+			}
+			if f.Transfer != "" {
+				create.SetTransfer(catalogfile.Transfer(f.Transfer.String()))
+			}
+			if cf, err = create.Save(ctx); err != nil {
+				return false, err
+			}
+			extras, err := tx.Catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(f.ID)).All(ctx)
+			if err != nil {
+				return false, err
+			}
+			for _, extra := range extras {
+				if err := tx.Catalog.CatalogFileExtra.Create().SetFileID(cf.ID).SetPath(extra.Path).
+					SetKind(catalogfileextra.Kind(extra.Kind.String())).SetManaged(extra.Managed).SetLanguage(extra.Language).
+					SetForced(extra.Forced).SetHearingImpaired(extra.HearingImpaired).Exec(ctx); err != nil {
+					return false, err
 				}
 			}
 		}
-		var err error
-		if cf == nil {
-			cf, err = tx.Catalog.CatalogFile.Create().SetRootFolderID(f.RootID).SetPath(f.Path).SetTitleSlotID(titleSlotID).
-				SetSizeBytes(f.SizeBytes).SetState(state).SetNillableMissingSince(missingSince).Save(ctx)
-			changed = true
-		} else if cf.Path != f.Path || cf.SizeBytes != f.SizeBytes || cf.State != state || (cf.MissingSince == nil) != (missingSince == nil) {
-			changed = changed || cf.State != state
-			update := cf.Update().SetPath(f.Path).SetSizeBytes(f.SizeBytes).SetState(state)
-			if missingSince == nil {
-				update.ClearMissingSince()
-			} else {
-				update.SetMissingSince(*missingSince)
-			}
-			cf, err = update.Save(ctx)
-		}
-		if err != nil {
-			return false, false, err
-		}
 		linked, err := tx.Catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(cf.ID), catalogfilelink.ItemSlotIDEQ(itemSlotID)).Exist(ctx)
 		if err != nil {
-			return false, false, err
+			return false, err
 		}
 		if !linked {
 			if err := tx.Catalog.CatalogFileLink.Create().SetFileID(cf.ID).SetItemSlotID(itemSlotID).Exec(ctx); err != nil {
-				return false, false, err
-			}
-			changed = true
-		}
-		if f.CatalogFileID == nil || *f.CatalogFileID != cf.ID {
-			if err := tx.Catalog.MediaFile.UpdateOne(f).SetCatalogFileID(cf.ID).Exec(ctx); err != nil {
-				return false, false, err
+				return false, err
 			}
 		}
-		keep = append(keep, cf.ID)
+		if err := tx.Catalog.MediaFile.UpdateOne(f).SetCatalogFileID(cf.ID).Exec(ctx); err != nil {
+			return false, err
+		}
+		copied = true
 	}
-	removed, err := tx.Catalog.CatalogFile.Delete().Where(catalogfile.TitleSlotIDEQ(titleSlotID), catalogfile.IDNotIn(keep...)).Exec(ctx)
-	if err != nil {
-		return false, false, err
-	}
-	return changed || removed > 0, covered, nil
+	return copied, nil
 }

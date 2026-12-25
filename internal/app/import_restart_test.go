@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/gpdl49/bonnyread/internal/fixture"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -20,7 +22,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/oapi-codegen/nullable"
 )
 
 type interruptedPlacement struct {
@@ -177,9 +178,8 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		t.Fatal(err)
 	}
 	defer restored.Close()
-	count, err := restored.store.Catalog.MediaFile.Query().Count(ctx)
-	if err != nil || count != 0 {
-		t.Fatalf("unexpected catalog commit before restart: %d %v", count, err)
+	if count := len(testMovieFiles(t, restored.store, 0)); count != 0 {
+		t.Fatalf("unexpected catalog commit before restart: %d", count)
 	}
 	// The fixture schema keeps metadata immutable through the app. Change it
 	// directly to simulate a catalog refresh before the rescued attempt.
@@ -228,9 +228,9 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	if err != nil || len(entries) != 1 || entries[0].Name() != filepath.Dir(effect.Destination) {
 		t.Fatalf("unexpected library directories after recovery: %v, %v", entries, err)
 	}
-	files, err := restored.store.Catalog.MediaFile.Query().All(ctx)
-	if err != nil || len(files) != 1 || files[0].Path != effect.Destination {
-		t.Fatalf("recovery file catalog: %v %v", files, err)
+	files := testMovieFiles(t, restored.store, 0)
+	if len(files) != 1 || files[0].Path != effect.Destination {
+		t.Fatalf("recovery file catalog: %v", files)
 	}
 }
 

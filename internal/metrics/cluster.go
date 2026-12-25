@@ -144,7 +144,7 @@ func LoadSnapshot(ctx context.Context, catalog *ent.Client, db *sql.DB, now time
 	if s.Movies, err = catalog.Movie.Query().Count(ctx); err != nil {
 		return s, err
 	}
-	if s.MediaFiles, err = catalog.MediaFile.Query().Count(ctx); err != nil {
+	if s.MediaFiles, err = catalog.CatalogFile.Query().Count(ctx); err != nil {
 		return s, err
 	}
 	var phases []struct {

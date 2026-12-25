@@ -24,7 +24,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -460,7 +459,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		if err := writeRootFile(ctx, tx, root.ID, row.MovieID, row.LibraryPath, row.SizeBytes, mediafile.SourceImport); err != nil {
+		if err := writeRootFile(ctx, tx, root.ID, row.MovieID, row.LibraryPath, row.SizeBytes, catalogfile.SourceImport); err != nil {
 			return err
 		}
 		if err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
@@ -491,15 +490,10 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adopt
 	if err := adoption.CheckWrite(ctx, filepath.Join(root.Path, effect.Destination)); err != nil {
 		return placement.ErrConflict
 	}
-	paths, err := work.app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID)).Select(mediafile.FieldPath).Strings(ctx)
+	paths, err := work.app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).Select(catalogfile.FieldPath).Strings(ctx)
 	if err != nil {
 		return err
 	}
-	shared, err := work.app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).Select(catalogfile.FieldPath).Strings(ctx)
-	if err != nil {
-		return err
-	}
-	paths = append(paths, shared...)
 	key := placement.LibraryPathKey(effect.Destination)
 	for _, path := range paths {
 		other := placement.LibraryPathKey(path)
@@ -551,7 +545,7 @@ func (work attempt) reindex(ctx context.Context) error {
 	sort.Strings(paths)
 	return work.complete(ctx, func(tx *store.Tx) error {
 		for _, path := range paths {
-			if err := writeRootFile(ctx, tx, root.ID, movie.ID, path, files[path], mediafile.SourceReindex); err != nil {
+			if err := writeRootFile(ctx, tx, root.ID, movie.ID, path, files[path], catalogfile.SourceReindex); err != nil {
 				return err
 			}
 		}
@@ -559,7 +553,7 @@ func (work attempt) reindex(ctx context.Context) error {
 	})
 }
 
-func writeFile(ctx context.Context, tx *store.Tx, movieID int, path string, size int64, source mediafile.Source) error {
+func writeFile(ctx context.Context, tx *store.Tx, movieID int, path string, size int64, source catalogfile.Source) error {
 	root, err := defaultMovieRoot(ctx, tx.Catalog)
 	if err != nil {
 		return err
@@ -567,33 +561,40 @@ func writeFile(ctx context.Context, tx *store.Tx, movieID int, path string, size
 	return writeRootFile(ctx, tx, root.ID, movieID, path, size, source)
 }
 
-func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int, path string, size int64, source mediafile.Source) error {
-	existing, err := tx.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(path)).Only(ctx)
+// writeRootFile records a movie file in the catalog (RDM-005).
+func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int, path string, size int64, source catalogfile.Source) error {
+	existing, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(path)).Only(ctx)
 	switch {
 	case ent.IsNotFound(err):
-		return tx.Catalog.MediaFile.Create().SetMovieID(movieID).SetRootID(rootID).SetPath(path).SetSizeBytes(size).SetSource(source).Exec(ctx)
+		_, err := store.AddMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
+		return err
 	case err != nil:
 		return err
-	case existing.MovieID != movieID:
+	}
+	owner, err := store.MovieFileByID(ctx, tx.Catalog, existing.ID)
+	if ent.IsNotFound(err) || err == nil && owner.MovieID != movieID {
 		return errors.New("catalog path belongs to another movie")
-	case existing.SizeBytes != size:
-		// A new file at a known path: drop the quality a rescan derived for
-		// the old one, so evaluation parses the new name again.
-		return existing.Update().SetSizeBytes(size).SetQuality("").Exec(ctx)
-	default:
-		return nil
 	}
-}
-
-func publishFiles(ctx context.Context, tx *store.Tx, id int) error {
-	if _, err := store.ProjectMovie(ctx, tx, id); err != nil {
-		return err
-	}
-	count, err := tx.Catalog.MediaFile.Query().Where(mediafile.MovieIDEQ(id)).Count(ctx)
 	if err != nil {
 		return err
 	}
-	return publishChange(ctx, tx, "items", "item", strconv.Itoa(id), "updated", int64(count)+1)
+	if existing.SizeBytes != size {
+		// A new file at a known path: drop the quality a rescan derived for
+		// the old one, so evaluation parses the new name again.
+		return existing.Update().SetSizeBytes(size).SetQuality("").Exec(ctx)
+	}
+	return nil
+}
+
+func publishFiles(ctx context.Context, tx *store.Tx, id int) error {
+	if _, err := store.MovieFilesChanged(ctx, tx, id); err != nil {
+		return err
+	}
+	files, err := store.MovieFilesOf(ctx, tx.Catalog, id)
+	if err != nil {
+		return err
+	}
+	return publishChange(ctx, tx, "items", "item", strconv.Itoa(id), "updated", int64(len(files))+1)
 }
 
 func movieBaseName(movie *ent.Movie) string {

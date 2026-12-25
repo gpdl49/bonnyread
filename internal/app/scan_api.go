@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -16,8 +17,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
@@ -124,8 +125,8 @@ func (app *App) ListLibraryScans(ctx context.Context) (gen.LibraryScanList, erro
 				}
 			}
 		}
-		if body.MissingFiles, err = app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(root.ID),
-			mediafile.StateEQ(mediafile.StateMissing)).Count(ctx); err != nil {
+		if body.MissingFiles, err = app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID),
+			catalogfile.StateEQ(catalogfile.StateMissing), store.IsMovieFile()).Count(ctx); err != nil {
 			return result, err
 		}
 		if body.UnmappedFiles, err = app.store.Catalog.UnmappedFile.Query().Where(unmappedfile.RootIDEQ(root.ID)).Count(ctx); err != nil {
@@ -168,11 +169,16 @@ func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.Missin
 	if err != nil || len(roots) == 0 {
 		return result, err
 	}
-	files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDIn(roots...), mediafile.StateEQ(mediafile.StateMissing)).
-		Order(ent.Asc(mediafile.FieldMissingSinceMs), ent.Asc(mediafile.FieldID)).All(ctx)
+	files, err := store.MovieFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDIn(roots...), catalogfile.StateEQ(catalogfile.StateMissing))
 	if err != nil {
 		return result, err
 	}
+	slices.SortFunc(files, func(a, b store.MovieFile) int {
+		if c := a.MissingSince.Compare(*b.MissingSince); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
 	ids := make([]int, 0, len(files))
 	for _, file := range files {
 		ids = append(ids, file.MovieID)
@@ -186,11 +192,8 @@ func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.Missin
 		byID[m.ID] = m
 	}
 	for _, file := range files {
-		since := time.UnixMilli(0).UTC()
-		if file.MissingSinceMs != nil {
-			since = time.UnixMilli(*file.MissingSinceMs).UTC()
-		}
-		item := gen.MissingFile{Id: strconv.Itoa(file.ID), RootId: file.RootID, Path: file.Path, ItemId: strconv.Itoa(file.MovieID),
+		since := file.MissingSince.UTC()
+		item := gen.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path, ItemId: strconv.Itoa(file.MovieID),
 			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace)}
 		if m := byID[file.MovieID]; m != nil {
 			item.Title, item.Year = m.Title, m.Year
@@ -218,7 +221,7 @@ func (app *App) ListUnmappedFiles(ctx context.Context, rootID string) (gen.Unmap
 		return result, err
 	}
 	for _, row := range rows {
-		known, err := app.store.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(row.RootID), mediafile.PathEQ(row.Path)).Exist(ctx)
+		known, err := app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(row.RootID), catalogfile.PathEQ(row.Path)).Exist(ctx)
 		if err != nil {
 			return result, err
 		}

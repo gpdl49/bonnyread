@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
@@ -29,6 +30,7 @@ type CatalogFileQuery struct {
 	withRootFolder *RootFolderQuery
 	withTitleSlot  *TitleSlotQuery
 	withLinks      *CatalogFileLinkQuery
+	withExtras     *CatalogFileExtraQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -124,6 +126,28 @@ func (_q *CatalogFileQuery) QueryLinks() *CatalogFileLinkQuery {
 			sqlgraph.From(catalogfile.Table, catalogfile.FieldID, selector),
 			sqlgraph.To(catalogfilelink.Table, catalogfilelink.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, true, catalogfile.LinksTable, catalogfile.LinksColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryExtras chains the current query on the "extras" edge.
+func (_q *CatalogFileQuery) QueryExtras() *CatalogFileExtraQuery {
+	query := (&CatalogFileExtraClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(catalogfile.Table, catalogfile.FieldID, selector),
+			sqlgraph.To(catalogfileextra.Table, catalogfileextra.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, true, catalogfile.ExtrasTable, catalogfile.ExtrasColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -326,6 +350,7 @@ func (_q *CatalogFileQuery) Clone() *CatalogFileQuery {
 		withRootFolder: _q.withRootFolder.Clone(),
 		withTitleSlot:  _q.withTitleSlot.Clone(),
 		withLinks:      _q.withLinks.Clone(),
+		withExtras:     _q.withExtras.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -362,6 +387,17 @@ func (_q *CatalogFileQuery) WithLinks(opts ...func(*CatalogFileLinkQuery)) *Cata
 		opt(query)
 	}
 	_q.withLinks = query
+	return _q
+}
+
+// WithExtras tells the query-builder to eager-load the nodes that are connected to
+// the "extras" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CatalogFileQuery) WithExtras(opts ...func(*CatalogFileExtraQuery)) *CatalogFileQuery {
+	query := (&CatalogFileExtraClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withExtras = query
 	return _q
 }
 
@@ -443,10 +479,11 @@ func (_q *CatalogFileQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 	var (
 		nodes       = []*CatalogFile{}
 		_spec       = _q.querySpec()
-		loadedTypes = [3]bool{
+		loadedTypes = [4]bool{
 			_q.withRootFolder != nil,
 			_q.withTitleSlot != nil,
 			_q.withLinks != nil,
+			_q.withExtras != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -483,6 +520,13 @@ func (_q *CatalogFileQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 		if err := _q.loadLinks(ctx, query, nodes,
 			func(n *CatalogFile) { n.Edges.Links = []*CatalogFileLink{} },
 			func(n *CatalogFile, e *CatalogFileLink) { n.Edges.Links = append(n.Edges.Links, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withExtras; query != nil {
+		if err := _q.loadExtras(ctx, query, nodes,
+			func(n *CatalogFile) { n.Edges.Extras = []*CatalogFileExtra{} },
+			func(n *CatalogFile, e *CatalogFileExtra) { n.Edges.Extras = append(n.Edges.Extras, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -565,6 +609,36 @@ func (_q *CatalogFileQuery) loadLinks(ctx context.Context, query *CatalogFileLin
 	}
 	query.Where(predicate.CatalogFileLink(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(catalogfile.LinksColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.FileID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "file_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *CatalogFileQuery) loadExtras(ctx context.Context, query *CatalogFileExtraQuery, nodes []*CatalogFile, init func(*CatalogFile), assign func(*CatalogFile, *CatalogFileExtra)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int64]*CatalogFile)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(catalogfileextra.FieldFileID)
+	}
+	query.Where(predicate.CatalogFileExtra(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(catalogfile.ExtrasColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

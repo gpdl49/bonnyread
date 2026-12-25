@@ -15,7 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 )
 
 func (app *App) setupNotifications(config Config) {
@@ -85,7 +85,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	return httpapi.Authorize(principal, kind.Permission, &target) == nil, nil
 }
 
-func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, owner, reason string, file *ent.MediaFile) error {
+func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, owner, reason string, file *ent.CatalogFile) error {
 	item := strconv.Itoa(row.MovieID)
 	data := map[string]any{
 		"downloadId": row.ID, "releaseTitle": row.ReleaseTitle,
@@ -102,7 +102,7 @@ func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Dow
 		data["actions"] = []string{}
 	}
 	if file != nil {
-		data["file"] = map[string]any{"id": strconv.Itoa(file.ID), "rootId": file.RootID, "path": filepath.ToSlash(file.Path), "sizeBytes": file.SizeBytes}
+		data["file"] = map[string]any{"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID, "path": filepath.ToSlash(file.Path), "sizeBytes": file.SizeBytes}
 		data["source"], data["sourcePath"], data["transferMethod"] = "download", filepath.ToSlash(row.SourcePath), "copy"
 	}
 	payload, err := json.Marshal(data)
@@ -134,7 +134,7 @@ func notifyObservation(ctx context.Context, tx *store.Tx, row *ent.Download, own
 }
 
 func notifyImport(ctx context.Context, tx *store.Tx, row *ent.Download, owner, rootID string) error {
-	file, err := tx.Catalog.MediaFile.Query().Where(mediafile.RootIDEQ(rootID), mediafile.PathEQ(row.LibraryPath)).Only(ctx)
+	file, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(row.LibraryPath)).Only(ctx)
 	if err != nil {
 		return err
 	}
