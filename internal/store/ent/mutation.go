@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
@@ -120,6 +121,7 @@ const (
 	TypeAPIKey                   = "APIKey"
 	TypeAltTitle                 = "AltTitle"
 	TypeAuditEvent               = "AuditEvent"
+	TypeBackupSettings           = "BackupSettings"
 	TypeBlackholeState           = "BlackholeState"
 	TypeBlocklist                = "Blocklist"
 	TypeCatalogExtraFile         = "CatalogExtraFile"
@@ -3562,6 +3564,523 @@ func (m *AuditEventMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *AuditEventMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown AuditEvent edge %s", name)
+}
+
+// BackupSettingsMutation represents an operation that mutates the BackupSettings nodes in the graph.
+type BackupSettingsMutation struct {
+	config
+	op                              Op
+	typ                             string
+	id                              *string
+	external_backup_acknowledged_at *time.Time
+	external_backup_acknowledged_by *string
+	version                         *int
+	addversion                      *int
+	clearedFields                   map[string]struct{}
+	done                            bool
+	oldValue                        func(context.Context) (*BackupSettings, error)
+	predicates                      []predicate.BackupSettings
+}
+
+var _ ent.Mutation = (*BackupSettingsMutation)(nil)
+
+// backupsettingsOption allows management of the mutation configuration using functional options.
+type backupsettingsOption func(*BackupSettingsMutation)
+
+// newBackupSettingsMutation creates new mutation for the BackupSettings entity.
+func newBackupSettingsMutation(c config, op Op, opts ...backupsettingsOption) *BackupSettingsMutation {
+	m := &BackupSettingsMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBackupSettings,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBackupSettingsID sets the ID field of the mutation.
+func withBackupSettingsID(id string) backupsettingsOption {
+	return func(m *BackupSettingsMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BackupSettings
+		)
+		m.oldValue = func(ctx context.Context) (*BackupSettings, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BackupSettings.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBackupSettings sets the old BackupSettings of the mutation.
+func withBackupSettings(node *BackupSettings) backupsettingsOption {
+	return func(m *BackupSettingsMutation) {
+		m.oldValue = func(context.Context) (*BackupSettings, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BackupSettingsMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BackupSettingsMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BackupSettings entities.
+func (m *BackupSettingsMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BackupSettingsMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BackupSettingsMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BackupSettings.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetExternalBackupAcknowledgedAt sets the "external_backup_acknowledged_at" field.
+func (m *BackupSettingsMutation) SetExternalBackupAcknowledgedAt(t time.Time) {
+	m.external_backup_acknowledged_at = &t
+}
+
+// ExternalBackupAcknowledgedAt returns the value of the "external_backup_acknowledged_at" field in the mutation.
+func (m *BackupSettingsMutation) ExternalBackupAcknowledgedAt() (r time.Time, exists bool) {
+	v := m.external_backup_acknowledged_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalBackupAcknowledgedAt returns the old "external_backup_acknowledged_at" field's value of the BackupSettings entity.
+// If the BackupSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BackupSettingsMutation) OldExternalBackupAcknowledgedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalBackupAcknowledgedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalBackupAcknowledgedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalBackupAcknowledgedAt: %w", err)
+	}
+	return oldValue.ExternalBackupAcknowledgedAt, nil
+}
+
+// ClearExternalBackupAcknowledgedAt clears the value of the "external_backup_acknowledged_at" field.
+func (m *BackupSettingsMutation) ClearExternalBackupAcknowledgedAt() {
+	m.external_backup_acknowledged_at = nil
+	m.clearedFields[backupsettings.FieldExternalBackupAcknowledgedAt] = struct{}{}
+}
+
+// ExternalBackupAcknowledgedAtCleared returns if the "external_backup_acknowledged_at" field was cleared in this mutation.
+func (m *BackupSettingsMutation) ExternalBackupAcknowledgedAtCleared() bool {
+	_, ok := m.clearedFields[backupsettings.FieldExternalBackupAcknowledgedAt]
+	return ok
+}
+
+// ResetExternalBackupAcknowledgedAt resets all changes to the "external_backup_acknowledged_at" field.
+func (m *BackupSettingsMutation) ResetExternalBackupAcknowledgedAt() {
+	m.external_backup_acknowledged_at = nil
+	delete(m.clearedFields, backupsettings.FieldExternalBackupAcknowledgedAt)
+}
+
+// SetExternalBackupAcknowledgedBy sets the "external_backup_acknowledged_by" field.
+func (m *BackupSettingsMutation) SetExternalBackupAcknowledgedBy(s string) {
+	m.external_backup_acknowledged_by = &s
+}
+
+// ExternalBackupAcknowledgedBy returns the value of the "external_backup_acknowledged_by" field in the mutation.
+func (m *BackupSettingsMutation) ExternalBackupAcknowledgedBy() (r string, exists bool) {
+	v := m.external_backup_acknowledged_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalBackupAcknowledgedBy returns the old "external_backup_acknowledged_by" field's value of the BackupSettings entity.
+// If the BackupSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BackupSettingsMutation) OldExternalBackupAcknowledgedBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalBackupAcknowledgedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalBackupAcknowledgedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalBackupAcknowledgedBy: %w", err)
+	}
+	return oldValue.ExternalBackupAcknowledgedBy, nil
+}
+
+// ClearExternalBackupAcknowledgedBy clears the value of the "external_backup_acknowledged_by" field.
+func (m *BackupSettingsMutation) ClearExternalBackupAcknowledgedBy() {
+	m.external_backup_acknowledged_by = nil
+	m.clearedFields[backupsettings.FieldExternalBackupAcknowledgedBy] = struct{}{}
+}
+
+// ExternalBackupAcknowledgedByCleared returns if the "external_backup_acknowledged_by" field was cleared in this mutation.
+func (m *BackupSettingsMutation) ExternalBackupAcknowledgedByCleared() bool {
+	_, ok := m.clearedFields[backupsettings.FieldExternalBackupAcknowledgedBy]
+	return ok
+}
+
+// ResetExternalBackupAcknowledgedBy resets all changes to the "external_backup_acknowledged_by" field.
+func (m *BackupSettingsMutation) ResetExternalBackupAcknowledgedBy() {
+	m.external_backup_acknowledged_by = nil
+	delete(m.clearedFields, backupsettings.FieldExternalBackupAcknowledgedBy)
+}
+
+// SetVersion sets the "version" field.
+func (m *BackupSettingsMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *BackupSettingsMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the BackupSettings entity.
+// If the BackupSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BackupSettingsMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *BackupSettingsMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *BackupSettingsMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *BackupSettingsMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the BackupSettingsMutation builder.
+func (m *BackupSettingsMutation) Where(ps ...predicate.BackupSettings) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BackupSettingsMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BackupSettingsMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BackupSettings, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BackupSettingsMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BackupSettingsMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BackupSettings).
+func (m *BackupSettingsMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BackupSettingsMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.external_backup_acknowledged_at != nil {
+		fields = append(fields, backupsettings.FieldExternalBackupAcknowledgedAt)
+	}
+	if m.external_backup_acknowledged_by != nil {
+		fields = append(fields, backupsettings.FieldExternalBackupAcknowledgedBy)
+	}
+	if m.version != nil {
+		fields = append(fields, backupsettings.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BackupSettingsMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case backupsettings.FieldExternalBackupAcknowledgedAt:
+		return m.ExternalBackupAcknowledgedAt()
+	case backupsettings.FieldExternalBackupAcknowledgedBy:
+		return m.ExternalBackupAcknowledgedBy()
+	case backupsettings.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BackupSettingsMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case backupsettings.FieldExternalBackupAcknowledgedAt:
+		return m.OldExternalBackupAcknowledgedAt(ctx)
+	case backupsettings.FieldExternalBackupAcknowledgedBy:
+		return m.OldExternalBackupAcknowledgedBy(ctx)
+	case backupsettings.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown BackupSettings field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BackupSettingsMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case backupsettings.FieldExternalBackupAcknowledgedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalBackupAcknowledgedAt(v)
+		return nil
+	case backupsettings.FieldExternalBackupAcknowledgedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalBackupAcknowledgedBy(v)
+		return nil
+	case backupsettings.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BackupSettings field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BackupSettingsMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, backupsettings.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BackupSettingsMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case backupsettings.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BackupSettingsMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case backupsettings.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BackupSettings numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BackupSettingsMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(backupsettings.FieldExternalBackupAcknowledgedAt) {
+		fields = append(fields, backupsettings.FieldExternalBackupAcknowledgedAt)
+	}
+	if m.FieldCleared(backupsettings.FieldExternalBackupAcknowledgedBy) {
+		fields = append(fields, backupsettings.FieldExternalBackupAcknowledgedBy)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BackupSettingsMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BackupSettingsMutation) ClearField(name string) error {
+	switch name {
+	case backupsettings.FieldExternalBackupAcknowledgedAt:
+		m.ClearExternalBackupAcknowledgedAt()
+		return nil
+	case backupsettings.FieldExternalBackupAcknowledgedBy:
+		m.ClearExternalBackupAcknowledgedBy()
+		return nil
+	}
+	return fmt.Errorf("unknown BackupSettings nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BackupSettingsMutation) ResetField(name string) error {
+	switch name {
+	case backupsettings.FieldExternalBackupAcknowledgedAt:
+		m.ResetExternalBackupAcknowledgedAt()
+		return nil
+	case backupsettings.FieldExternalBackupAcknowledgedBy:
+		m.ResetExternalBackupAcknowledgedBy()
+		return nil
+	case backupsettings.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown BackupSettings field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BackupSettingsMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BackupSettingsMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BackupSettingsMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BackupSettingsMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BackupSettingsMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BackupSettingsMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BackupSettingsMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown BackupSettings unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BackupSettingsMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown BackupSettings edge %s", name)
 }
 
 // BlackholeStateMutation represents an operation that mutates the BlackholeState nodes in the graph.

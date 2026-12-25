@@ -1267,6 +1267,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get backup settings */
+        get: operations["getBackupSettings"];
+        /**
+         * Replace backup settings
+         * @description Records or withdraws the confirmation that external tooling backs up PostgreSQL. Until it is confirmed, a PostgreSQL deployment reports the `platform.no_external_backup` health issue. The change is audited as `backup_settings.updated`.
+         */
+        put: operations["replaceBackupSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/proxies": {
         parameters: {
             query?: never;
@@ -4105,6 +4126,22 @@ export interface components {
         QualitySizes: {
             items: components["schemas"]["QualitySize"][];
         };
+        BackupSettingsInput: {
+            /** @description External tooling (point-in-time recovery, `pg_dump` or an operator) backs up the PostgreSQL database. */
+            externalBackupAcknowledged: boolean;
+        };
+        BackupSettings: {
+            /** @description Whether external backups have been confirmed. */
+            externalBackupAcknowledged: boolean;
+            /**
+             * Format: date-time
+             * @description When external backups were confirmed.
+             */
+            readonly externalBackupAcknowledgedAt?: string;
+            /** @description Whether this deployment depends on external backups (PostgreSQL). */
+            readonly externalBackupRequired: boolean;
+            readonly version: number;
+        };
         IdentitySettingsInput: {
             /** @description Also check new and changed passwords with the Have I Been Pwned range API (k-anonymity: only the first five hexadecimal characters of the password's SHA-1 are sent) through the default egress. If the request fails, only the bundled list applies. Off by default. */
             breachedPasswordOnlineCheck: boolean;
@@ -6744,6 +6781,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdentitySettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBackupSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective backup settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceBackupSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved backup settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSettings"];
                 };
             };
             default: components["responses"]["Problem"];

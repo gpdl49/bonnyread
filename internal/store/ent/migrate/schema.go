@@ -130,6 +130,19 @@ var (
 			},
 		},
 	}
+	// BackupSettingsColumns holds the columns for the "backup_settings" table.
+	BackupSettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "external_backup_acknowledged_at", Type: field.TypeTime, Nullable: true},
+		{Name: "external_backup_acknowledged_by", Type: field.TypeString, Nullable: true},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// BackupSettingsTable holds the schema information for the "backup_settings" table.
+	BackupSettingsTable = &schema.Table{
+		Name:       "backup_settings",
+		Columns:    BackupSettingsColumns,
+		PrimaryKey: []*schema.Column{BackupSettingsColumns[0]},
+	}
 	// BlackholeStatesColumns holds the columns for the "blackhole_states" table.
 	BlackholeStatesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2910,6 +2923,7 @@ var (
 		APIKeysTable,
 		AltTitlesTable,
 		AuditEventsTable,
+		BackupSettingsTable,
 		BlackholeStatesTable,
 		BlocklistsTable,
 		CatalogExtraFilesTable,

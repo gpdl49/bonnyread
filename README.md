@@ -118,6 +118,11 @@ from an archive for platform-shaped restores, or stage the archive with the rest
 Pending catalog migrations take a DEP-093 pre-migration snapshot automatically
 at startup: `PRAGMA quick_check`, then `state/backups/pre-<migration>-<timestamp>.db`.
 
+A health warning reports a failed last scheduled backup. After a shutdown that
+did not complete, shown by `.unclean-shutdown` in the state directory, startup
+runs `PRAGMA quick_check` and reports a failure as a health error. The file then
+stays until a later start passes the check.
+
 Run `./scripts/check` for Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
 
@@ -246,6 +251,12 @@ startup. Each node needs a distinct `BONNYREAD_NODE_ID` and its own state
 directory. The nodes must see the same media and download paths. Use PostgreSQL
 backup tooling such as `pg_dump` for recovery and `bonnyread db export` for a
 logical catalog archive.
+
+PostgreSQL deployments report a health warning until an administrator confirms
+that external backups are configured, in the Backups panel or with
+`PUT /api/v1/settings/backup` and `{"externalBackupAcknowledged": true}`.
+Health checks also report a node clock more than 2 seconds from the database
+clock and a node whose notification listener is not subscribed.
 
 Watchers use PostgreSQL sessions for root and lease-release notifications.
 Use a direct or session-pooled DSN. Each node refreshes its watcher list

@@ -8,6 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
@@ -179,6 +180,18 @@ func init() {
 	auditeventDescID := auditeventFields[0].Descriptor()
 	// auditevent.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	auditevent.IDValidator = auditeventDescID.Validators[0].(func(string) error)
+	backupsettingsFields := schema.BackupSettings{}.Fields()
+	_ = backupsettingsFields
+	// backupsettingsDescVersion is the schema descriptor for version field.
+	backupsettingsDescVersion := backupsettingsFields[3].Descriptor()
+	// backupsettings.DefaultVersion holds the default value on creation for the version field.
+	backupsettings.DefaultVersion = backupsettingsDescVersion.Default.(int)
+	// backupsettings.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	backupsettings.VersionValidator = backupsettingsDescVersion.Validators[0].(func(int) error)
+	// backupsettingsDescID is the schema descriptor for id field.
+	backupsettingsDescID := backupsettingsFields[0].Descriptor()
+	// backupsettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	backupsettings.IDValidator = backupsettingsDescID.Validators[0].(func(string) error)
 	blackholestateFields := schema.BlackholeState{}.Fields()
 	_ = blackholestateFields
 	// blackholestateDescSettleNs is the schema descriptor for settle_ns field.

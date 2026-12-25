@@ -29,6 +29,11 @@ func (store *Store) ListenWatchers(ctx context.Context, wake func(channel string
 	}
 }
 
+// ListenerSubscribed reports whether the PostgreSQL LISTEN connection is
+// subscribed. It is false until ListenWatchers has subscribed, while it
+// reconnects, and on SQLite.
+func (store *Store) ListenerSubscribed() bool { return store.listening.Load() }
+
 func (store *Store) listenWatchers(ctx context.Context, wake func(channel string)) error {
 	conn, err := store.postgres.Acquire(ctx)
 	if err != nil {
@@ -47,6 +52,8 @@ func (store *Store) listenWatchers(ctx context.Context, wake func(channel string
 	if _, err := conn.Exec(ctx, "LISTEN "+WatchRootsChannel+"; LISTEN "+WatchLeaseChannel); err != nil {
 		return err
 	}
+	store.listening.Store(true)
+	defer store.listening.Store(false)
 	wake(WatchRootsChannel)
 	wake(WatchLeaseChannel)
 	for {

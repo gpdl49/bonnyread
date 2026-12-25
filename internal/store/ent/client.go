@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
@@ -120,6 +121,8 @@ type Client struct {
 	AltTitle *AltTitleClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// BackupSettings is the client for interacting with the BackupSettings builders.
+	BackupSettings *BackupSettingsClient
 	// BlackholeState is the client for interacting with the BlackholeState builders.
 	BlackholeState *BlackholeStateClient
 	// Blocklist is the client for interacting with the Blocklist builders.
@@ -306,6 +309,7 @@ func (c *Client) init() {
 	c.APIKey = NewAPIKeyClient(c.config)
 	c.AltTitle = NewAltTitleClient(c.config)
 	c.AuditEvent = NewAuditEventClient(c.config)
+	c.BackupSettings = NewBackupSettingsClient(c.config)
 	c.BlackholeState = NewBlackholeStateClient(c.config)
 	c.Blocklist = NewBlocklistClient(c.config)
 	c.CatalogExtraFile = NewCatalogExtraFileClient(c.config)
@@ -487,6 +491,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		APIKey:                   NewAPIKeyClient(cfg),
 		AltTitle:                 NewAltTitleClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
+		BackupSettings:           NewBackupSettingsClient(cfg),
 		BlackholeState:           NewBlackholeStateClient(cfg),
 		Blocklist:                NewBlocklistClient(cfg),
 		CatalogExtraFile:         NewCatalogExtraFileClient(cfg),
@@ -595,6 +600,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		APIKey:                   NewAPIKeyClient(cfg),
 		AltTitle:                 NewAltTitleClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
+		BackupSettings:           NewBackupSettingsClient(cfg),
 		BlackholeState:           NewBlackholeStateClient(cfg),
 		Blocklist:                NewBlocklistClient(cfg),
 		CatalogExtraFile:         NewCatalogExtraFileClient(cfg),
@@ -710,25 +716,26 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIKey, c.AltTitle, c.AuditEvent, c.BlackholeState, c.Blocklist,
-		c.CatalogExtraFile, c.CatalogFile, c.CatalogFileLink, c.Credential,
-		c.CustomFormat, c.CustomFormatCondition, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
-		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
-		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.Operation, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.ReleaseDecision,
-		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
-		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.APIKey, c.AltTitle, c.AuditEvent, c.BackupSettings, c.BlackholeState,
+		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileLink,
+		c.Credential, c.CustomFormat, c.CustomFormatCondition, c.DelayProfile,
+		c.DelaySlot, c.DeviceCredential, c.Download, c.Edition, c.EgressProxy,
+		c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID,
+		c.ExtraFile, c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue,
+		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
+		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
+		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.Operation, c.PcdDatabase, c.PcdEntity, c.PcdPatch,
+		c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -738,25 +745,26 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIKey, c.AltTitle, c.AuditEvent, c.BlackholeState, c.Blocklist,
-		c.CatalogExtraFile, c.CatalogFile, c.CatalogFileLink, c.Credential,
-		c.CustomFormat, c.CustomFormatCondition, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
-		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
-		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.Operation, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.ReleaseDecision,
-		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
-		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.APIKey, c.AltTitle, c.AuditEvent, c.BackupSettings, c.BlackholeState,
+		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileLink,
+		c.Credential, c.CustomFormat, c.CustomFormatCondition, c.DelayProfile,
+		c.DelaySlot, c.DeviceCredential, c.Download, c.Edition, c.EgressProxy,
+		c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID,
+		c.ExtraFile, c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue,
+		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
+		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
+		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.Operation, c.PcdDatabase, c.PcdEntity, c.PcdPatch,
+		c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -771,6 +779,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AltTitle.mutate(ctx, m)
 	case *AuditEventMutation:
 		return c.AuditEvent.mutate(ctx, m)
+	case *BackupSettingsMutation:
+		return c.BackupSettings.mutate(ctx, m)
 	case *BlackholeStateMutation:
 		return c.BlackholeState.mutate(ctx, m)
 	case *BlocklistMutation:
@@ -1376,6 +1386,139 @@ func (c *AuditEventClient) mutate(ctx context.Context, m *AuditEventMutation) (V
 		return (&AuditEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AuditEvent mutation op: %q", m.Op())
+	}
+}
+
+// BackupSettingsClient is a client for the BackupSettings schema.
+type BackupSettingsClient struct {
+	config
+}
+
+// NewBackupSettingsClient returns a client for the BackupSettings from the given config.
+func NewBackupSettingsClient(c config) *BackupSettingsClient {
+	return &BackupSettingsClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `backupsettings.Hooks(f(g(h())))`.
+func (c *BackupSettingsClient) Use(hooks ...Hook) {
+	c.hooks.BackupSettings = append(c.hooks.BackupSettings, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `backupsettings.Intercept(f(g(h())))`.
+func (c *BackupSettingsClient) Intercept(interceptors ...Interceptor) {
+	c.inters.BackupSettings = append(c.inters.BackupSettings, interceptors...)
+}
+
+// Create returns a builder for creating a BackupSettings entity.
+func (c *BackupSettingsClient) Create() *BackupSettingsCreate {
+	mutation := newBackupSettingsMutation(c.config, OpCreate)
+	return &BackupSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of BackupSettings entities.
+func (c *BackupSettingsClient) CreateBulk(builders ...*BackupSettingsCreate) *BackupSettingsCreateBulk {
+	return &BackupSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BackupSettingsClient) MapCreateBulk(slice any, setFunc func(*BackupSettingsCreate, int)) *BackupSettingsCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BackupSettingsCreateBulk{err: fmt.Errorf("calling to BackupSettingsClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BackupSettingsCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BackupSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for BackupSettings.
+func (c *BackupSettingsClient) Update() *BackupSettingsUpdate {
+	mutation := newBackupSettingsMutation(c.config, OpUpdate)
+	return &BackupSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BackupSettingsClient) UpdateOne(_m *BackupSettings) *BackupSettingsUpdateOne {
+	mutation := newBackupSettingsMutation(c.config, OpUpdateOne, withBackupSettings(_m))
+	return &BackupSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BackupSettingsClient) UpdateOneID(id string) *BackupSettingsUpdateOne {
+	mutation := newBackupSettingsMutation(c.config, OpUpdateOne, withBackupSettingsID(id))
+	return &BackupSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for BackupSettings.
+func (c *BackupSettingsClient) Delete() *BackupSettingsDelete {
+	mutation := newBackupSettingsMutation(c.config, OpDelete)
+	return &BackupSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BackupSettingsClient) DeleteOne(_m *BackupSettings) *BackupSettingsDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BackupSettingsClient) DeleteOneID(id string) *BackupSettingsDeleteOne {
+	builder := c.Delete().Where(backupsettings.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BackupSettingsDeleteOne{builder}
+}
+
+// Query returns a query builder for BackupSettings.
+func (c *BackupSettingsClient) Query() *BackupSettingsQuery {
+	return &BackupSettingsQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBackupSettings},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a BackupSettings entity by its id.
+func (c *BackupSettingsClient) Get(ctx context.Context, id string) (*BackupSettings, error) {
+	return c.Query().Where(backupsettings.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BackupSettingsClient) GetX(ctx context.Context, id string) *BackupSettings {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *BackupSettingsClient) Hooks() []Hook {
+	return c.hooks.BackupSettings
+}
+
+// Interceptors returns the client interceptors.
+func (c *BackupSettingsClient) Interceptors() []Interceptor {
+	return c.inters.BackupSettings
+}
+
+func (c *BackupSettingsClient) mutate(ctx context.Context, m *BackupSettingsMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BackupSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BackupSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BackupSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BackupSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown BackupSettings mutation op: %q", m.Op())
 	}
 }
 
@@ -14116,42 +14259,42 @@ func (c *WatcherNodeClient) mutate(ctx context.Context, m *WatcherNodeMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIKey, AltTitle, AuditEvent, BlackholeState, Blocklist, CatalogExtraFile,
-		CatalogFile, CatalogFileLink, Credential, CustomFormat, CustomFormatCondition,
-		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
-		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
-		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
-		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
-		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PcdDatabase,
-		PcdEntity, PcdPatch, PendingGrab, ProfileScore, QualityProfile, QualitySize,
-		ReleaseDecision, RequestChild, RequestQuota, RoleAssignment, RootFolder,
-		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
-		SlotProfile, Solver, SolverClearance, Subject, Subtitle, TVDownload,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		UserRequest, WatcherNode []ent.Hook
+		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
+		CatalogExtraFile, CatalogFile, CatalogFileLink, Credential, CustomFormat,
+		CustomFormatCondition, DelayProfile, DelaySlot, DeviceCredential, Download,
+		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
+		ExternalID, ExtraFile, Follow, GrabDecision, GrabSlot, HealthIssue,
+		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
+		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		Operation, PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore,
+		QualityProfile, QualitySize, ReleaseDecision, RequestChild, RequestQuota,
+		RoleAssignment, RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server,
+		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
+		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
+		UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
-		APIKey, AltTitle, AuditEvent, BlackholeState, Blocklist, CatalogExtraFile,
-		CatalogFile, CatalogFileLink, Credential, CustomFormat, CustomFormatCondition,
-		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
-		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
-		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
-		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
-		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingScheme, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PcdDatabase,
-		PcdEntity, PcdPatch, PendingGrab, ProfileScore, QualityProfile, QualitySize,
-		ReleaseDecision, RequestChild, RequestQuota, RoleAssignment, RootFolder,
-		RootFolderBootstrap, Search, SeriesInfo, Server, Session, SlotDefinition,
-		SlotProfile, Solver, SolverClearance, Subject, Subtitle, TVDownload,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		UserRequest, WatcherNode []ent.Interceptor
+		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
+		CatalogExtraFile, CatalogFile, CatalogFileLink, Credential, CustomFormat,
+		CustomFormatCondition, DelayProfile, DelaySlot, DeviceCredential, Download,
+		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
+		ExternalID, ExtraFile, Follow, GrabDecision, GrabSlot, HealthIssue,
+		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
+		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		Operation, PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore,
+		QualityProfile, QualitySize, ReleaseDecision, RequestChild, RequestQuota,
+		RoleAssignment, RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server,
+		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
+		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
+		UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 
