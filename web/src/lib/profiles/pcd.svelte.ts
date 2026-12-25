@@ -1,5 +1,5 @@
 import { APIError, createAPI, describe, type Schema } from '$lib/api';
-import { draftFrom, evaluate, problemsByPath, rebase, type Change, type DraftRow } from './entity-edit';
+import { draftFrom, entityRaw, evaluate, parseRaw, problemsByPath, rebase, shownRaw, type Change, type DraftRow, type EntityRaw } from './entity-edit';
 
 type Database = Schema['ProfileDatabase'];
 type Summary = Schema['ProfileEntitySummary'];
@@ -27,8 +27,8 @@ export type PendingResolution = {
  * PRF-037). `revision` is the one the user reviewed and is sent as `If-Match`.
  */
 export type PendingWrite =
-  | { action: 'save'; entityId: number; entityName: string; revision: number; doc: Record<string, unknown>; changes: Change[] }
-  | { action: 'reset'; entityId: number; entityName: string; revision: number; paths: string[] | undefined; label: string; values: Record<string, unknown> };
+  | { action: 'save'; entityId: number; entityName: string; revision: number; body: string; changes: Change[] }
+  | { action: 'reset'; entityId: number; entityName: string; revision: number; paths: string[] | undefined; label: string; raw: EntityRaw };
 
 /** An open local-layer editor: the draft rows and the problems found in them. */
 export type Editor = {
@@ -37,7 +37,7 @@ export type Editor = {
   revision: number;
   rows: DraftRow[];
   /** Problems by entity path, from the draft check or the server's 422. */
-  problems: Record<string, string[]>;
+  problems: Map<string, string[]>;
   /** Problems the server reported for no listed path. */
   general: string[];
 };
@@ -56,15 +56,34 @@ function quoted(paths: string[]) {
   return paths.length === 1 ? `“${paths[0]}”` : `${paths.length} paths`;
 }
 
+/** The layer a path's value now comes from once no local patch is left on it. */
+function source(raw: EntityRaw, path: string) {
+  const entry = raw.paths.get(path);
+  return entry?.draft ? `the draft layer${entry.draft.state === 'pending' ? ' (pending)' : ''}` : 'upstream';
+}
+
 /** The notice after a committed edit or reset, including paths a higher layer still decides. */
-function written(pending: PendingWrite, result: Schema['ProfileEntityWrite']) {
+function written(pending: PendingWrite, result: Schema['ProfileEntityWrite'], raw: EntityRaw) {
   const name = `“${pending.entityName}”`;
   let text: string;
   if (!result.changed) text = `Nothing stored changed for ${name}; it stays at revision ${result.entity.revision}.`;
   else if (pending.action === 'save') text = `Saved ${pending.changes.length === 1 ? '1 change' : `${pending.changes.length} changes`} to ${name} in your local layer (revision ${result.entity.revision}).`;
-  else text = `Reset ${pending.paths ? quoted(pending.paths) : 'every local override'} of ${name} to upstream (revision ${result.entity.revision}).`;
+  else if (pending.paths?.length === 1) {
+    const [path = ''] = pending.paths;
+    text = `Reset “${path}” of ${name} (revision ${result.entity.revision}); it is now ${shownRaw(raw.paths.get(path)?.effective)} from ${source(raw, path)}.`;
+  } else {
+    const drafts = [...raw.paths].filter(([path, entry]) => entry.draft && (!pending.paths || pending.paths.includes(path))).map(([path]) => path);
+    text = `Reset ${pending.paths ? quoted(pending.paths) : 'every local override'} of ${name} (revision ${result.entity.revision}).`;
+    if (drafts.length) text += ` The draft layer now decides ${drafts.map((path) => `“${path}”`).join(', ')}.`;
+  }
   if (result.shadowed.length) text += ` Still not in effect: ${result.shadowed.join(', ')}.`;
   return text;
+}
+
+/** Parses a write response as parsed data plus the exact values of its entity. */
+function writeResult(text: string) {
+  const data = JSON.parse(text) as Schema['ProfileEntityWrite'];
+  return { data, raw: entityRaw(parseRaw(text).members?.get('entity')) };
 }
 
 function unavailable(error: unknown) {
@@ -113,6 +132,8 @@ export class ProfileDatabases {
   confirming = $state<PendingResolution>();
   editor = $state<Editor>();
   writing = $state<PendingWrite>();
+  /** Exact JSON text of the open entity's values; the parsed `entity` may have rounded numbers. */
+  entityRaw = $state.raw<EntityRaw>();
 
   private readonly api;
 
@@ -182,7 +203,7 @@ export class ProfileDatabases {
 
   async select(databaseId: number) {
     this.selectedId = databaseId;
-    this.entity = undefined;
+    this.setEntity(undefined, undefined);
     this.entityError = '';
     this.confirming = undefined;
     this.editor = undefined;
@@ -223,7 +244,7 @@ export class ProfileDatabases {
   }
 
   closeEntity() {
-    this.entity = undefined;
+    this.setEntity(undefined, undefined);
     this.entityError = '';
     this.confirming = undefined;
     this.editor = undefined;
@@ -246,7 +267,12 @@ export class ProfileDatabases {
     this.error = '';
     this.confirming = undefined;
     this.writing = undefined;
-    this.editor = { entityId: entity.id, revision: entity.revision, rows: draftFrom(entity), problems: {}, general: [] };
+    const raw = this.entityRaw;
+    if (!raw) {
+      this.error = 'The exact values of this entity could not be read, so it cannot be edited. Reload it and try again.';
+      return;
+    }
+    this.editor = { entityId: entity.id, revision: entity.revision, rows: draftFrom(raw.effective), problems: new Map(), general: [] };
   }
 
   cancelEdit() {
@@ -262,11 +288,9 @@ export class ProfileDatabases {
     const editor = this.editor;
     const entity = this.entity;
     if (!editor || !entity || entity.id !== editor.entityId) return;
-    const { doc, changes, errors, valid } = evaluate(editor.rows);
-    const problems: Record<string, string[]> = {};
-    for (const [path, message] of Object.entries(errors)) if (path) problems[path] = [message];
-    editor.problems = problems;
-    editor.general = errors[''] ? [errors['']] : [];
+    const { body, changes, errors, general, valid } = evaluate(editor.rows);
+    editor.problems = new Map([...errors].map(([path, message]) => [path, [message]]));
+    editor.general = general;
     this.notice = '';
     this.error = '';
     if (!valid) {
@@ -277,19 +301,18 @@ export class ProfileDatabases {
       this.notice = 'Nothing has changed yet.';
       return;
     }
-    this.writing = { action: 'save', entityId: entity.id, entityName: entity.name, revision: editor.revision, doc, changes };
+    this.writing = { action: 'save', entityId: entity.id, entityName: entity.name, revision: editor.revision, body, changes };
   }
 
   /** Starts the reset confirmation for some paths, or every local override when `paths` is undefined. */
   confirmReset(paths: string[] | undefined, label: string) {
     const entity = this.entity;
-    if (!entity || !this.canEdit) return;
+    const raw = this.entityRaw;
+    if (!entity || !raw || !this.canEdit) return;
     this.notice = '';
     this.error = '';
     this.confirming = undefined;
-    const values: Record<string, unknown> = {};
-    for (const path of entity.paths) values[path.path] = path.upstream;
-    this.writing = { action: 'reset', entityId: entity.id, entityName: entity.name, revision: entity.revision, paths, label, values };
+    this.writing = { action: 'reset', entityId: entity.id, entityName: entity.name, revision: entity.revision, paths, label, raw };
   }
 
   cancelWrite() {
@@ -305,14 +328,16 @@ export class ProfileDatabases {
     this.error = '';
     const params = { path: { entityId: pending.entityId }, header: { 'If-Match': `"${pending.revision}"` } };
     try {
-      const { data } = await this.call(pending.action === 'save'
-        ? this.api.PUT('/api/v1/profile-entities/{entityId}', { params, body: { doc: pending.doc } })
-        : this.api.POST('/api/v1/profile-entities/{entityId}/reset', { params, body: pending.paths ? { paths: pending.paths } : {} }));
+      // The edit body is sent as the exact text built from the draft, never re-encoded from parsed values.
+      const { data: text } = await this.call(pending.action === 'save'
+        ? this.api.PUT('/api/v1/profile-entities/{entityId}', { params, body: { doc: {} }, bodySerializer: () => pending.body, parseAs: 'text' })
+        : this.api.POST('/api/v1/profile-entities/{entityId}/reset', { params, body: pending.paths ? { paths: pending.paths } : {}, parseAs: 'text' }));
+      const { data, raw } = writeResult(text);
       this.writing = undefined;
       this.stale = undefined;
       if (pending.action === 'save') this.editor = undefined;
-      this.notice = written(pending, data);
-      if (this.entity?.id === pending.entityId) this.entity = data.entity;
+      this.notice = written(pending, data, raw);
+      if (this.entity?.id === pending.entityId) this.setEntity(data.entity, raw);
       await this.reloadAfterWrite(pending.entityId, false);
     } catch (error) {
       this.writing = undefined;
@@ -329,7 +354,7 @@ export class ProfileDatabases {
           this.editor.general = other;
           this.error = 'The server did not accept these values. Fix the problems shown and review again.';
         } else {
-          const listed = Object.entries(byPath).map(([path, messages]) => `${path}: ${messages.join(' ')}`);
+          const listed = [...byPath].map(([path, messages]) => `${path}: ${messages.join(' ')}`);
           this.error = ['Resetting would leave the entity invalid, so nothing was reset.', ...listed, ...other].join(' ');
         }
       } else {
@@ -344,8 +369,9 @@ export class ProfileDatabases {
   private rebaseEditor() {
     const editor = this.editor;
     const entity = this.entity;
-    if (!editor || !entity || entity.id !== editor.entityId) return;
-    this.editor = { entityId: entity.id, revision: entity.revision, rows: rebase(editor.rows, entity), problems: {}, general: [] };
+    const raw = this.entityRaw;
+    if (!editor || !entity || !raw || entity.id !== editor.entityId) return;
+    this.editor = { entityId: entity.id, revision: entity.revision, rows: rebase(editor.rows, raw.effective), problems: new Map(), general: [] };
   }
 
   cancelConfirm() {
@@ -362,17 +388,19 @@ export class ProfileDatabases {
     this.notice = '';
     this.error = '';
     try {
-      const { data } = await this.call(this.api.POST('/api/v1/profile-entities/{entityId}/conflicts/resolve', {
+      const { data: text } = await this.call(this.api.POST('/api/v1/profile-entities/{entityId}/conflicts/resolve', {
         params: { path: { entityId: pending.entityId }, header: { 'If-Match': `"${pending.revision}"` } },
-        body: { resolutions: pending.paths.map((path) => ({ path, resolution: pending.resolution })) }
+        body: { resolutions: pending.paths.map((path) => ({ path, resolution: pending.resolution })) },
+        parseAs: 'text'
       }));
+      const { data, raw } = writeResult(text);
       this.confirming = undefined;
       this.stale = undefined;
       const count = pending.paths.length === 1 ? `“${pending.paths[0]}”` : `${pending.paths.length} paths`;
       this.notice = pending.resolution === 'keep'
         ? `Kept your value for ${count} of “${pending.entityName}”.`
         : `Took the upstream value for ${count} of “${pending.entityName}”.`;
-      if (this.entity?.id === pending.entityId) this.entity = data.entity;
+      if (this.entity?.id === pending.entityId) this.setEntity(data.entity, raw);
       await this.reloadAfterWrite(pending.entityId, false);
     } catch (error) {
       this.confirming = undefined;
@@ -445,17 +473,22 @@ export class ProfileDatabases {
   private async loadEntity(entityId: number, keepStale = false) {
     this.entityError = '';
     try {
-      const { data } = await this.call(this.api.GET('/api/v1/profile-entities/{entityId}', { params: { path: { entityId } } }));
-      this.entity = data;
+      const { data: text } = await this.call(this.api.GET('/api/v1/profile-entities/{entityId}', { params: { path: { entityId } }, parseAs: 'text' }));
+      this.setEntity(JSON.parse(text) as Entity, entityRaw(parseRaw(text)));
       if (!keepStale && this.stale?.entityId === entityId) this.stale = undefined;
     } catch (error) {
       if (error instanceof APIError && error.problem?.code === 'profile_entity_unsupported') {
-        this.entity = undefined;
+        this.setEntity(undefined, undefined);
         this.entityError = 'Local, detached and upstream-removed entities cannot be reviewed here yet.';
         return;
       }
       throw error;
     }
+  }
+
+  private setEntity(entity: Entity | undefined, raw: EntityRaw | undefined) {
+    this.entity = entity;
+    this.entityRaw = raw;
   }
 
   private async run(action: string, work: () => Promise<void>) {

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { aggregateLabel, aggregates, ProfileDatabases, shown, type PendingResolution, type PendingWrite, type Resolution } from './pcd.svelte';
   import ProfileEntityEditor from './ProfileEntityEditor.svelte';
+  import { shownRaw } from './entity-edit';
 
   type Scope = PendingResolution['scope'];
 
@@ -55,13 +56,27 @@
   }
 
   function resetConsequence(pending: Extract<PendingWrite, { action: 'reset' }>) {
-    if (!pending.paths) {
-      return `Every local override of “${pending.entityName}” is deleted and the upstream (or draft) values take effect again.`;
+    const drafted = (path: string) => pending.raw.paths.get(path)?.draft;
+    if (!pending.paths || pending.paths.length > 1) {
+      const scope = pending.paths ?? [...pending.raw.paths].filter(([, entry]) => entry.draft).map(([path]) => path);
+      const drafts = scope.filter((path) => drafted(path));
+      const what = pending.paths ? `Your local values for ${pending.paths.length} paths are` : `Every local override of “${pending.entityName}” is`;
+      return drafts.length
+        ? `${what} deleted. ${drafts.map((path) => `“${path}”`).join(', ')} then take${drafts.length === 1 ? 's' : ''} the draft layer's value, not upstream; the other paths take the upstream value.`
+        : `${what} deleted and the upstream values take effect again.`;
     }
-    const [path] = pending.paths;
-    return pending.paths.length === 1 && path !== undefined
-      ? `Your local value for “${path}” is deleted and the upstream value ${shown(pending.values[path])} takes effect.`
-      : `Your local values for ${pending.paths.length} paths are deleted and the upstream values take effect.`;
+    const [path = ''] = pending.paths;
+    const draft = drafted(path);
+    if (draft) {
+      return `Your local value for “${path}” is deleted. This path has a${draft.state === 'pending' ? ' pending' : ''} draft patch, so the draft value ${shownRaw(draft.value)} takes effect, not the upstream value ${shownRaw(pending.raw.paths.get(path)?.upstream)}.`;
+    }
+    return `Your local value for “${path}” is deleted and the upstream value ${shownRaw(pending.raw.paths.get(path)?.upstream)} takes effect.`;
+  }
+
+  /** Exact JSON text of a provenance value when the response carried it, so large numbers are not shown rounded. */
+  function exact(path: string, which: 'upstream' | 'effective', parsed: unknown) {
+    const entry = pcd.entityRaw?.paths.get(path);
+    return entry ? shownRaw(entry[which]) : shown(parsed);
   }
 </script>
 
@@ -252,8 +267,8 @@
                         <tr data-state={path.state}>
                           <th scope="row"><code>{path.path}</code></th>
                           <td><span class="pill" data-tone={path.state === 'pending' ? 'warn' : undefined}>{path.state}</span></td>
-                          <td><code>{shown(path.upstream)}</code></td>
-                          <td><code>{shown(path.effective)}</code></td>
+                          <td><code>{exact(path.path, 'upstream', path.upstream)}</code></td>
+                          <td><code>{exact(path.path, 'effective', path.effective)}</code></td>
                           <td>
                             {#if path.state === 'pending' && path.local}
                               <span>upstream now <code>{shown(path.local.pendingUpstream)}</code>, was <code>{shown(path.local.base)}</code></span>

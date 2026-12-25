@@ -10,7 +10,7 @@
   const saving = $derived(pcd.writing?.action === 'save' ? pcd.writing : undefined);
   const listed = $derived(new Set(editor?.rows.map((row) => row.path) ?? []));
   // Server problems for a path the draft does not list, such as an object a nested path belongs to.
-  const unlisted = $derived(editor ? Object.entries(editor.problems).filter(([path]) => !listed.has(path)) : []);
+  const unlisted = $derived(editor ? [...editor.problems].filter(([path]) => !listed.has(path)) : []);
 
   let newPath = $state('');
   let newValue = $state('');
@@ -54,7 +54,7 @@
     {/if}
     <ul class="pcd-edit-rows">
       {#each editor.rows as row, index (row.path)}
-        {@const problems = editor.problems[row.path]}
+        {@const problems = editor.problems.get(row.path)}
         {@const id = fieldId(index)}
         <li data-removed={row.removed ? 'true' : undefined} data-invalid={problems ? 'true' : undefined}>
           <label for={id}><code>{row.path}</code>{#if row.original === undefined} <span class="pill">new</span>{/if}</label>
