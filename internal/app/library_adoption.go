@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -218,14 +217,14 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 		if _, err := store.MovieFilesChanged(ctx, tx, item.ID); err != nil {
 			return err
 		}
-		if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(item.ID), "created", 1); err != nil {
-			return err
-		}
-		files, err := store.MovieFilesOf(ctx, tx.Catalog, item.ID)
+		view, err := store.MovieByID(ctx, tx.Catalog, item.ID)
 		if err != nil {
 			return err
 		}
-		view, err := store.MovieByID(ctx, tx.Catalog, item.ID)
+		if err := publishChange(ctx, tx, "items", "item", view.APIID(), "created", 1); err != nil {
+			return err
+		}
+		files, err := store.MovieFilesOf(ctx, tx.Catalog, item.ID)
 		if err != nil {
 			return err
 		}

@@ -266,7 +266,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 			return result, err
 		}
 	}
-	return result, publishChange(ctx, tx, "items", "grab_decisions", strconv.Itoa(movie.ID), "updated", version)
+	return result, publishChange(ctx, tx, "items", "grab_decisions", movie.APIID(), "updated", version)
 }
 
 // matched reports whether the release reached stage 3: early exits at
@@ -400,9 +400,9 @@ func recordDecision(ctx context.Context, tx *store.Tx, eval *movieEvaluation, mo
 // the arguments, so a hold due earlier than a scheduled resolve gets its own
 // job; a run that finds nothing due reschedules for the next due time.
 type pendingResolveArgs struct {
-	MovieID int    `json:"movieId"`
-	Slot    string `json:"slot"`
-	Due     int64  `json:"due"`
+	ItemID int64  `json:"itemId"`
+	Slot   string `json:"slot"`
+	Due    int64  `json:"due"`
 }
 
 func (pendingResolveArgs) Kind() string { return "pending_resolve" }
@@ -410,14 +410,18 @@ func (pendingResolveArgs) Kind() string { return "pending_resolve" }
 // scheduleResolve enqueues the resolve job at due, rounded up to the next
 // second so that it never runs before the hold is releasable.
 func (app *App) scheduleResolve(ctx context.Context, tx *store.Tx, movieID int, slot string, due time.Time) error {
-	args := pendingResolveArgs{MovieID: movieID, Slot: slot, Due: due.Unix() + 1}
-	var movie, dueSecond any = args.MovieID, args.Due
+	itemID, err := store.MovieItemID(ctx, tx, movieID)
+	if err != nil {
+		return err
+	}
+	args := pendingResolveArgs{ItemID: itemID, Slot: slot, Due: due.Unix() + 1}
+	var movie, dueSecond any = args.ItemID, args.Due
 	if tx.IsPostgres() {
-		movie, dueSecond = strconv.Itoa(args.MovieID), strconv.FormatInt(args.Due, 10)
+		movie, dueSecond = strconv.FormatInt(args.ItemID, 10), strconv.FormatInt(args.Due, 10)
 	}
 	match := river.NewJobListParams().Kinds(args.Kind()).First(1).States(
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
-	).Where(`args ->> 'movieId' = @movie AND args ->> 'slot' = @slot AND args ->> 'due' = @due`,
+	).Where(`args ->> 'itemId' = @movie AND args ->> 'slot' = @slot AND args ->> 'due' = @due`,
 		river.NamedArgs{"movie": movie, "slot": args.Slot, "due": dueSecond})
 	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match)
 	if err != nil || len(existing.Jobs) > 0 {
@@ -440,14 +444,21 @@ func (app *App) addAutograbWorkers(workers *river.Workers) {
 // winner (EVL-078, §5.3). Delay does not depend on RSS ticks or in-memory
 // timers: the job and the holds are durable (EVL-080).
 func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingResolveArgs]) error {
-	fence, err := w.app.store.Claim(ctx, "autograb:"+strconv.Itoa(job.Args.MovieID)+":"+job.Args.Slot, job.JobRow)
+	fence, err := w.app.store.Claim(ctx, "autograb:"+strconv.FormatInt(job.Args.ItemID, 10)+":"+job.Args.Slot, job.JobRow)
+	if err != nil {
+		return err
+	}
+	movie, err := store.MovieByItemID(ctx, w.app.store.Catalog, job.Args.ItemID)
+	if ent.IsNotFound(err) {
+		return river.JobCancel(err)
+	}
 	if err != nil {
 		return err
 	}
 	clientSpace := w.app.downloadSpace(ctx)
 	ctx = w.app.withTorrentSpace(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		_, err := w.app.autograb(ctx, tx, job.Args.MovieID, grabdecision.SourceResolve, nil, clientSpace, time.Now())
+		_, err := w.app.autograb(ctx, tx, movie.ID, grabdecision.SourceResolve, nil, clientSpace, time.Now())
 		return err
 	})
 }

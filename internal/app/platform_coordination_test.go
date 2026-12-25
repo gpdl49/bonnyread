@@ -69,7 +69,7 @@ func TestPlatformConcurrentWorkflowDedupe(t *testing.T) {
 		}
 		start := make(chan struct{})
 		results := make(chan enqueueResult, 2)
-		args := workArgs{Action: "observe", MovieID: 1, Target: "same download", Owner: "owner"}
+		args := workArgs{Action: "observe", ItemID: 1, Target: "same download", Owner: "owner"}
 		for _, node := range []*App{one, two} {
 			go func() {
 				<-start

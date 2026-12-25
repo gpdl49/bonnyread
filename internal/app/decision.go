@@ -87,11 +87,11 @@ func writeReleaseDecision(ctx context.Context, tx *store.Tx, movie *store.Movie,
 
 func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params gen.ListReleaseDecisionsParams) (gen.ReleaseDecisionPage, error) {
 	body := gen.ReleaseDecisionPage{Items: []gen.ReleaseDecision{}, NextCursor: nullable.NewNullNullable[string]()}
-	id, err := strconv.Atoi(itemID)
+	id, err := strconv.ParseInt(itemID, 10, 64)
 	if err != nil || id <= 0 {
 		return body, problem(http.StatusNotFound, "not_found", "Movie not found")
 	}
-	movie, err := store.MovieByID(ctx, app.store.Catalog, id)
+	movie, err := store.MovieByItemID(ctx, app.store.Catalog, id)
 	if err != nil {
 		return body, notFound(err, "Movie not found")
 	}
@@ -103,7 +103,7 @@ func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params 
 		limit = 50
 	}
 	query := app.store.Catalog.ReleaseDecision.Query().
-		Where(releasedecision.MovieIDEQ(id), releasedecision.CreatedAtGT(time.Now().UTC().Add(-decisionRetention))).
+		Where(releasedecision.MovieIDEQ(movie.ID), releasedecision.CreatedAtGT(time.Now().UTC().Add(-decisionRetention))).
 		Order(ent.Desc(releasedecision.FieldID)).Limit(limit + 1)
 	prefix := fmt.Sprintf("release-decisions:%d:", id)
 	if params.Cursor != nil {

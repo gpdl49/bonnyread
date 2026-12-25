@@ -646,7 +646,11 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		}
 		counts.Moved++
 		affected[move.MovieID] = true
-		id, item := strconv.Itoa(move.ID), strconv.Itoa(move.MovieID)
+		item, err := store.MovieAPIID(ctx, tx.Catalog, move.MovieID)
+		if err != nil {
+			return counts, 0, err
+		}
+		id := strconv.Itoa(move.ID)
 		if err := tx.Publish(ctx, "library", string(gen.FileMovedEvent), gen.LibraryEvent{
 			Type: gen.FileMovedEvent, RootId: rootID, MediaFileId: &id, ItemId: &item, From: &move.From, To: &move.To,
 		}); err != nil {
@@ -688,7 +692,11 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		counts.Deleted++
 		movieID := byID[expired.ID].MovieID
 		affected[movieID] = true
-		id, item, reason := strconv.FormatInt(row.ID, 10), strconv.Itoa(movieID), gen.LibraryFileDeletedMissing
+		item, err := store.MovieAPIID(ctx, tx.Catalog, movieID)
+		if err != nil {
+			return counts, 0, err
+		}
+		id, reason := strconv.FormatInt(row.ID, 10), gen.LibraryFileDeletedMissing
 		if err := tx.Publish(ctx, "library", string(gen.FileDeletedEvent), gen.LibraryEvent{
 			Type: gen.FileDeletedEvent, RootId: rootID, MediaFileId: &id, ItemId: &item, Path: &row.Path, Reason: &reason,
 		}); err != nil {
@@ -896,7 +904,7 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 	if err := tx.Catalog.Movie.UpdateOneID(item.ID).SetSlotPath(to).Exec(ctx); err != nil {
 		return err
 	}
-	id, fileID := strconv.Itoa(item.ID), strconv.Itoa(move.ID)
+	id, fileID := item.APIID(), strconv.Itoa(move.ID)
 	if err := audit.record(auditRecord{
 		action: "movie.slot_path_moved", system: "job:library_scan", outcome: auditevent.OutcomeOk,
 		targetType: "movie", targetID: id, targetName: item.Title,
@@ -916,7 +924,7 @@ func notifyScanImport(ctx context.Context, tx *store.Tx, movieID int, file *ent.
 	if err != nil {
 		return err
 	}
-	id := strconv.Itoa(item.ID)
+	id := item.APIID()
 	rel := filepath.ToSlash(file.Path)
 	data := map[string]any{
 		"targets": []map[string]string{{"itemId": id, "slot": item.Slot}},

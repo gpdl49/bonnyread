@@ -67,3 +67,28 @@ func projectMoviesUsingProfile(ctx context.Context, tx *store.Tx, profileID int6
 	}
 	return nil
 }
+
+// movieAPIIDs maps legacy movie ids to client-visible item ids (RDM-005),
+// caching lookups for one request or transaction.
+type movieAPIIDs struct {
+	ctx    context.Context
+	client *ent.Client
+	cache  map[int]string
+}
+
+func newMovieAPIIDs(ctx context.Context, client *ent.Client) *movieAPIIDs {
+	return &movieAPIIDs{ctx: ctx, client: client, cache: map[int]string{}}
+}
+
+// of returns the item id of the legacy movie, or "" when it is gone.
+func (m *movieAPIIDs) of(movieID int) (string, error) {
+	if id, ok := m.cache[movieID]; ok {
+		return id, nil
+	}
+	id, err := store.MovieAPIID(m.ctx, m.client, movieID)
+	if err != nil {
+		return "", err
+	}
+	m.cache[movieID] = id
+	return id, nil
+}

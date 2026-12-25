@@ -31,8 +31,11 @@ import (
 )
 
 type workArgs struct {
-	Action            string                `json:"action"`
-	MovieID           int                   `json:"movieId"`
+	Action string `json:"action"`
+	// MovieID is the legacy movie a caller enqueues for; enqueue stores
+	// the movie's ItemID instead, which workers resolve (RDM-005).
+	MovieID           int                   `json:"-"`
+	ItemID            int64                 `json:"itemId"`
 	Target            string                `json:"target"`
 	Owner             string                `json:"owner"`
 	Requester         string                `json:"requester,omitempty"`
@@ -289,22 +292,22 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	if _, err := store.ProjectMovie(ctx, tx, movie.ID); err != nil {
 		return httpapi.Reply{}, err
 	}
-	if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(movie.ID), "created", 1); err != nil {
-		return httpapi.Reply{}, err
-	}
 	view, err := store.MovieByID(ctx, tx.Catalog, movie.ID)
 	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if err := publishChange(ctx, tx, "items", "item", view.APIID(), "created", 1); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(201, itemBody(view, nil))
 }
 
 func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (httpapi.Reply, error) {
-	id, err := strconv.Atoi(itemID)
+	id, err := strconv.ParseInt(itemID, 10, 64)
 	if err != nil {
 		return httpapi.Reply{}, problem(404, "not_found", "Movie not found")
 	}
-	item, err := store.MovieByID(ctx, tx.Catalog, id)
+	item, err := store.MovieByItemID(ctx, tx.Catalog, id)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
 	}
@@ -318,10 +321,10 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetMovieID(id).Exec(ctx); err != nil {
+	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetMovieID(item.ID).Exec(ctx); err != nil {
 		return httpapi.Reply{}, err
 	}
-	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", MovieID: id, Target: searchID.String(), Owner: app.server.OwnerName, Requester: httpapi.RequestMetaFrom(ctx).Principal.UserID}, 0); err != nil {
+	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: item.ItemID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: httpapi.RequestMetaFrom(ctx).Principal.UserID}, 0); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(202, map[string]string{"searchId": searchID.String()})
@@ -475,7 +478,7 @@ func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error
 	if err := authorizeMovie(ctx, tx.Catalog, "library:execute:import", movie); err != nil {
 		return httpapi.Reply{}, err
 	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "reindex", MovieID: movie.ID, Target: strconv.Itoa(movie.ID), Owner: app.server.OwnerName}, 0)
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "reindex", ItemID: movie.ItemID, Target: movie.APIID(), Owner: app.server.OwnerName}, 0)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -536,12 +539,19 @@ func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay 
 	// The immediate write transaction serializes this lookup with both
 	// River claims and other enqueues. It also finds jobs inserted by older
 	// binaries that did not set a River uniqueness key.
-	var movie any = args.MovieID
+	if args.MovieID != 0 && args.ItemID == 0 {
+		id, err := store.MovieItemID(ctx, tx, args.MovieID)
+		if err != nil {
+			return nil, err
+		}
+		args.ItemID = id
+	}
+	var movie any = args.ItemID
 	if tx.IsPostgres() {
-		movie = strconv.Itoa(args.MovieID) // PostgreSQL's JSON ->> returns text.
+		movie = strconv.FormatInt(args.ItemID, 10) // PostgreSQL's JSON ->> returns text.
 	}
 	match := river.NewJobListParams().Kinds(args.Kind()).First(1).Where(
-		`args ->> 'action' = @action AND args ->> 'movieId' = @movie AND args ->> 'target' = @target AND args ->> 'owner' = @owner`,
+		`args ->> 'action' = @action AND args ->> 'itemId' = @movie AND args ->> 'target' = @target AND args ->> 'owner' = @owner`,
 		river.NamedArgs{"action": args.Action, "movie": movie, "target": args.Target, "owner": args.Owner},
 	)
 	if args.Action == tvSeasonSearchAction {
@@ -720,7 +730,7 @@ func itemBody(movie *store.Movie, files []store.MovieFile) map[string]any {
 		}
 		paths = append(paths, map[string]any{"path": file.Path, "source": source, "sizeBytes": file.SizeBytes})
 	}
-	return map[string]any{"id": strconv.Itoa(movie.ID), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.Monitored, "files": paths}
+	return map[string]any{"id": movie.APIID(), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.Monitored, "files": paths}
 }
 
 // listDownloads lists downloads when movies are in the caller's
@@ -739,8 +749,13 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 		return httpapi.Reply{}, err
 	}
 	bodies := make([]map[string]any, 0, len(rows))
+	movieIDs := newMovieAPIIDs(ctx, app.store.Catalog)
 	for _, row := range rows {
-		body := map[string]any{"id": row.ID, "itemId": strconv.Itoa(row.MovieID), "phase": row.Phase, "detail": row.Detail, "releaseTitle": row.ReleaseTitle, "version": row.Version}
+		itemID, err := movieIDs.of(row.MovieID)
+		if err != nil {
+			return httpapi.Reply{}, err
+		}
+		body := map[string]any{"id": row.ID, "itemId": itemID, "phase": row.Phase, "detail": row.Detail, "releaseTitle": row.ReleaseTitle, "version": row.Version}
 		if row.ClientID != "" {
 			body["clientId"] = row.ClientID
 		}

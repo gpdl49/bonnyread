@@ -87,7 +87,7 @@ func workSubject(args workArgs) string {
 	case tvSubmitAction, tvObserveAction, tvImportAction:
 		return tvDownloadSubject(args.Target)
 	default:
-		return "movie:" + strconv.Itoa(args.MovieID)
+		return "movie:" + strconv.FormatInt(args.ItemID, 10)
 	}
 }
 
@@ -128,7 +128,7 @@ func (work attempt) complete(ctx context.Context, fn func(*store.Tx) error) erro
 }
 
 func (work attempt) search(ctx context.Context) error {
-	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.MovieID)
+	movie, err := store.MovieByItemID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
 	if err != nil {
 		return err
 	}
@@ -510,7 +510,7 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adopt
 func (work attempt) reindex(ctx context.Context) error {
 	work.app.rootMu.RLock()
 	defer work.app.rootMu.RUnlock()
-	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.MovieID)
+	movie, err := store.MovieByItemID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
 	if err != nil {
 		return err
 	}
@@ -594,7 +594,11 @@ func publishFiles(ctx context.Context, tx *store.Tx, id int) error {
 	if err != nil {
 		return err
 	}
-	return publishChange(ctx, tx, "items", "item", strconv.Itoa(id), "updated", int64(len(files))+1)
+	item, err := store.MovieAPIID(ctx, tx.Catalog, id)
+	if err != nil {
+		return err
+	}
+	return publishChange(ctx, tx, "items", "item", item, "updated", int64(len(files))+1)
 }
 
 func movieBaseName(movie *store.Movie) string {

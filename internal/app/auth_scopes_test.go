@@ -62,14 +62,14 @@ func openScopeFixture(t *testing.T) *scopeFixture {
 			t.Fatal(err)
 		}
 		addTestMovieFile(t, h.core.store, m.ID, root, title+"/movie.mkv", 1, catalogfile.SourceLibraryImport)
-		f.movies[title] = strconv.Itoa(m.ID)
+		f.movies[title] = apiID(t, h.core.store, m)
 	}
 	monitored, err := catalog.Movie.Create().SetMetadataID("fixture:lantern-harbor").SetTitle("Lantern Harbor").
 		SetYear(2010).SetSlot(Slot).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.movies["Lantern Harbor"] = strconv.Itoa(monitored.ID)
+	f.movies["Lantern Harbor"] = apiID(t, h.core.store, monitored)
 	library, err := defaultMovieRoot(ctx, catalog)
 	if err != nil {
 		t.Fatal(err)

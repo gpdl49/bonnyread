@@ -252,9 +252,10 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return blocklistDownload(ctx, tx, row, "add_rejected") }); err != nil {
 		t.Fatal(err)
 	}
+	wantItem := apiID(t, core.store, movie)
 	page, err := core.ListBlocklist(ctx, gen.ListBlocklistParams{})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ReleaseKey != "bluray" || *page.Items[0].IndexerId != IndexerID ||
-		page.Items[0].Reason != "add_rejected" || *page.Items[0].ItemId != fmt.Sprint(movie.ID) {
+		page.Items[0].Reason != "add_rejected" || page.Items[0].ItemId == nil || *page.Items[0].ItemId != wantItem {
 		t.Fatalf("blocklist %+v %v", page, err)
 	}
 	if err := core.store.Catalog.Download.DeleteOneID(row.ID).Exec(ctx); err != nil {

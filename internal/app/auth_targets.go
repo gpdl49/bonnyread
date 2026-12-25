@@ -251,11 +251,11 @@ func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, e
 		if all, _ := scope.LibraryGroups(httpapi.KindMovie); all {
 			return true, nil
 		}
-		id, err := strconv.Atoi(change.ID)
+		id, err := strconv.ParseInt(change.ID, 10, 64)
 		if err != nil {
 			return false, nil
 		}
-		m, err := store.MovieByID(ctx, app.store.Catalog, id)
+		m, err := store.MovieByItemID(ctx, app.store.Catalog, id)
 		if ent.IsNotFound(err) {
 			return false, nil
 		}

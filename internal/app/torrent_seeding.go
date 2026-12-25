@@ -253,8 +253,12 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 		return err
 	}
 	if recent >= redownloadLimit {
+		item, err := store.MovieAPIID(ctx, tx.Catalog, movieID)
+		if err != nil {
+			return err
+		}
 		return tx.Publish(ctx, "activity", "search.intent_dropped", map[string]any{
-			"type": "search.intent_dropped", "reason": "recurrence", "itemId": movieID,
+			"type": "search.intent_dropped", "reason": "recurrence", "itemId": item,
 		})
 	}
 	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)

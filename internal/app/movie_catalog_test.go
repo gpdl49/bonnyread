@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"strconv"
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
@@ -102,4 +103,18 @@ func viewOf(t testing.TB, client *ent.Client, row *ent.Movie) *store.Movie {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// apiID is the client-visible id of a legacy movie row: its item id,
+// projecting the movie first when a test created the row directly.
+func apiID(t testing.TB, s *store.Store, row *ent.Movie) string {
+	t.Helper()
+	var id int64
+	if err := s.Transact(t.Context(), func(tx *store.Tx) (err error) {
+		id, err = store.MovieItemID(t.Context(), tx, row.ID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return strconv.FormatInt(id, 10)
 }

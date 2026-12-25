@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -15,7 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/model"
-	"github.com/oapi-codegen/nullable"
 )
 
 // Blocklist (EVL-058, 07-profiles §3.8.1). A failed grab blocklists the
@@ -145,6 +146,7 @@ func (app *App) ListBlocklist(ctx context.Context, params gen.ListBlocklistParam
 		body.NextCursor = nullable.NewNullableWithValue(base64.RawURLEncoding.EncodeToString(
 			[]byte("blocklist:" + strconv.FormatInt(rows[len(rows)-1].ID, 10))))
 	}
+	movieIDs := newMovieAPIIDs(ctx, app.store.Catalog)
 	for _, row := range rows {
 		entry := gen.BlocklistEntry{Id: row.ID, Protocol: gen.BlocklistEntryProtocol(row.Protocol), ReleaseKey: row.ReleaseKey,
 			Title: row.Title, Reason: row.Reason, SizeBytes: row.SizeBytes, DownloadId: row.DownloadID,
@@ -153,8 +155,13 @@ func (app *App) ListBlocklist(ctx context.Context, params gen.ListBlocklistParam
 			entry.IndexerId = &row.IndexerID
 		}
 		if row.MovieID != nil {
-			item := strconv.Itoa(*row.MovieID)
-			entry.ItemId = &item
+			item, err := movieIDs.of(*row.MovieID)
+			if err != nil {
+				return body, err
+			}
+			if item != "" {
+				entry.ItemId = &item
+			}
 		}
 		body.Items = append(body.Items, entry)
 	}

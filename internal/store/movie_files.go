@@ -21,6 +21,7 @@ var ErrMovieHasNoSlot = errors.New("the movie has no library slot: configure a m
 type MovieFile struct {
 	*ent.CatalogFile
 	MovieID    int
+	ItemID     int64
 	ItemSlotID int64
 }
 
@@ -56,7 +57,7 @@ func MovieFiles(ctx context.Context, client *ent.Client, preds ...predicate.Cata
 	for _, row := range rows {
 		for _, link := range row.Edges.Links {
 			if id, ok := byItem[link.Edges.ItemSlot.ItemID]; ok {
-				out = append(out, MovieFile{CatalogFile: row, MovieID: id, ItemSlotID: link.ItemSlotID})
+				out = append(out, MovieFile{CatalogFile: row, MovieID: id, ItemID: link.Edges.ItemSlot.ItemID, ItemSlotID: link.ItemSlotID})
 				break
 			}
 		}

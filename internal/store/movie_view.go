@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
@@ -224,4 +225,69 @@ func MonitoredMovies(ctx context.Context, client *ent.Client) ([]*Movie, error) 
 		return nil, err
 	}
 	return []*Movie{m}, nil
+}
+
+// MovieByItemID returns the movie projected onto the item, or a
+// NotFoundError. Clients and jobs address movies by item id (RDM-005).
+func MovieByItemID(ctx context.Context, client *ent.Client, itemID int64) (*Movie, error) {
+	movies, err := Movies(ctx, client, movie.ItemIDEQ(itemID))
+	if err != nil {
+		return nil, err
+	}
+	if len(movies) == 0 {
+		return nil, &ent.NotFoundError{}
+	}
+	return movies[0], nil
+}
+
+// APIID is the movie's client-visible id: its item id.
+func (m *Movie) APIID() string { return strconv.FormatInt(m.ItemID, 10) }
+
+// MovieItemIDs maps legacy movie ids to their item ids. Unprojected movies
+// are left out.
+func MovieItemIDs(ctx context.Context, client *ent.Client, movieIDs ...int) (map[int]int64, error) {
+	rows, err := client.Movie.Query().Where(movie.IDIn(movieIDs...), movie.ItemIDNotNil()).
+		Select(movie.FieldID, movie.FieldItemID).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int]int64, len(rows))
+	for _, row := range rows {
+		out[row.ID] = *row.ItemID
+	}
+	return out, nil
+}
+
+// MovieAPIID is the client-visible id of a legacy movie id, or "" when the
+// movie is gone or not projected.
+func MovieAPIID(ctx context.Context, client *ent.Client, movieID int) (string, error) {
+	ids, err := MovieItemIDs(ctx, client, movieID)
+	if err != nil {
+		return "", err
+	}
+	id, ok := ids[movieID]
+	if !ok {
+		return "", nil
+	}
+	return strconv.FormatInt(id, 10), nil
+}
+
+// MovieItemID returns the item id of the legacy movie, projecting the
+// movie first if it has none yet. It errors for a movie that does not exist.
+func MovieItemID(ctx context.Context, tx *Tx, movieID int) (int64, error) {
+	ids, err := MovieItemIDs(ctx, tx.Catalog, movieID)
+	if err != nil {
+		return 0, err
+	}
+	if id, ok := ids[movieID]; ok {
+		return id, nil
+	}
+	projection, err := ProjectMovie(ctx, tx, movieID)
+	if err != nil {
+		return 0, err
+	}
+	if projection.ItemID == 0 {
+		return 0, &ent.NotFoundError{}
+	}
+	return projection.ItemID, nil
 }

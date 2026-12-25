@@ -193,7 +193,7 @@ func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.Missin
 	}
 	for _, file := range files {
 		since := file.MissingSince.UTC()
-		item := gen.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path, ItemId: strconv.Itoa(file.MovieID),
+		item := gen.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path, ItemId: strconv.FormatInt(file.ItemID, 10),
 			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace)}
 		if m := byID[file.MovieID]; m != nil {
 			item.Title, item.Year = m.Title, m.Year
@@ -231,8 +231,13 @@ func (app *App) ListUnmappedFiles(ctx context.Context, rootID string) (gen.Unmap
 		item := gen.UnmappedFile{RootId: row.RootID, Path: row.Path, Folder: row.Folder, Reason: gen.UnmappedFileReason(row.Reason),
 			SizeBytes: row.SizeBytes, FirstSeen: time.UnixMilli(row.FirstSeenMs).UTC()}
 		if row.MovieID != nil {
-			id := strconv.Itoa(*row.MovieID)
-			item.ItemId = &id
+			id, err := store.MovieAPIID(ctx, app.store.Catalog, *row.MovieID)
+			if err != nil {
+				return result, err
+			}
+			if id != "" {
+				item.ItemId = &id
+			}
 		}
 		result.Files = append(result.Files, item)
 	}
