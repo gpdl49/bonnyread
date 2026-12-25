@@ -105,7 +105,9 @@ func runAsService() error {
 			if err := os.MkdirAll(logs, 0o750); err == nil {
 				if file, err := os.OpenFile(filepath.Join(logs, "bonnyread.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640); err == nil {
 					defer file.Close()
-					slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, file), nil)))
+					// Only the file: a service has no valid stderr, and
+					// io.MultiWriter stops at the first failing writer.
+					slog.SetDefault(slog.New(slog.NewTextHandler(file, nil)))
 				}
 			}
 		}
