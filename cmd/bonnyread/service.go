@@ -1,0 +1,117 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/service"
+)
+
+const serviceUsage = `usage: bonnyread service install [--scope system|user] [--data DIR] [--user ACCOUNT] [--grant-pairing USER]... [--env KEY=VALUE]...
+       bonnyread service uninstall|start|stop|status [--scope system|user]`
+
+type listFlag []string
+
+func (l *listFlag) String() string { return strings.Join(*l, ",") }
+
+func (l *listFlag) Set(value string) error {
+	*l = append(*l, value)
+	return nil
+}
+
+// runServiceCommand implements `bonnyread service` (DEP-032).
+func runServiceCommand(ctx context.Context, args []string, stdout io.Writer) error {
+	if len(args) == 0 {
+		return errors.New(serviceUsage)
+	}
+	action, args := args[0], args[1:]
+	if action == "run" {
+		if len(args) != 0 {
+			return errors.New("usage: bonnyread service run")
+		}
+		return runAsService()
+	}
+	flags := flag.NewFlagSet("service "+action, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	scope := flags.String("scope", "", "system or user (default: user on macOS, system elsewhere)")
+	var options service.Options
+	var grants, env listFlag
+	if action == "install" {
+		flags.StringVar(&options.DataDir, "data", "", "data directory")
+		flags.StringVar(&options.Account, "user", "", "account a system service runs as")
+		flags.Var(&grants, "grant-pairing", "OS user allowed to pair over the local endpoint (repeatable)")
+		flags.Var(&env, "env", "extra bootstrap configuration KEY=VALUE (repeatable)")
+	}
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+		return errors.New(serviceUsage)
+	}
+	platform := service.CurrentPlatform()
+	switch action {
+	case "install":
+		executable, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		if executable, err = filepath.EvalSymlinks(executable); err != nil {
+			return err
+		}
+		options.Executable = executable
+		options.Scope = service.Scope(*scope)
+		for _, grant := range grants {
+			options.GrantPairing = append(options.GrantPairing, strings.Split(grant, ",")...)
+		}
+		options.Env = env
+		plan, err := service.NewPlan(platform, options)
+		if err != nil {
+			return err
+		}
+		if err := service.Install(plan); err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "Installed the %s service %q (data %s)\n", plan.Scope, service.Name, plan.DataDir)
+		return nil
+	case "uninstall", "start", "stop", "status":
+		config, err := service.ControlConfig(platform, service.Scope(*scope))
+		if err != nil {
+			return err
+		}
+		if action == "status" {
+			status, err := service.Status(config)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(stdout, status)
+			return nil
+		}
+		return service.Control(config, action)
+	}
+	return errors.New(serviceUsage)
+}
+
+// runAsService is the command line the service manager starts. On Windows,
+// where the service has no console, logs also go to <data>/logs.
+func runAsService() error {
+	if runtime.GOOS == "windows" {
+		if data := os.Getenv("BONNYREAD_DATA_DIR"); data != "" {
+			logs := filepath.Join(data, "logs")
+			if err := os.MkdirAll(logs, 0o750); err == nil {
+				if file, err := os.OpenFile(filepath.Join(logs, "bonnyread.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640); err == nil {
+					defer file.Close()
+					slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, file), nil)))
+				}
+			}
+		}
+	}
+	return service.Run(func(ctx context.Context) error { return run(ctx, nil) }, func(err error) {
+		slog.Error("Bonnyread stopped", "error", err)
+		os.Exit(1)
+	})
+}

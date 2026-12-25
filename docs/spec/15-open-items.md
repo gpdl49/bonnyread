@@ -293,6 +293,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Phase: P1.
 - Source: design/identity-api-deployment.md §3.13, §6 open questions.
 - Used by: 01-architecture.md, 13-deployment.md, 14-roadmap.md.
+- Status (2026-12-25): implemented in `bonnyread service` (`internal/service`, kardianos/service v1.3.0). macOS defaults to `--scope user`, a LaunchAgent with data in `~/Library/Application Support/bonnyread`. `--scope system` writes a LaunchDaemon running as `_bonnyread` with data in `/Library/Application Support/bonnyread`. The `Service` workflow tests the LaunchAgent lifecycle on macOS, a hardened systemd system unit on Linux and an SCM service under `NT SERVICE\bonnyread` on Windows. Still open: registration through `SMAppService.agent` from the app, the signed and notarised `.pkg`, the installers (NSIS hooks, nfpm, goreleaser; DEP-033..038), start/stop rights for the installing user (DEP-031), and a local endpoint for user services, which the core cannot open without a `bonnyread` group.
 
 **OPN-024** (MUST NOT) OIDC back-channel logout. v1 **MUST NOT** implement OIDC back-channel logout.
 - Question: is back-channel logout needed in v1?

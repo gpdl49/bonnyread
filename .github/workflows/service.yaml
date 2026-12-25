@@ -1,0 +1,76 @@
+name: Service
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/service.yaml
+      - cmd/bonnyread/**
+      - internal/service/**
+      - internal/localpeer/**
+      - go.mod
+      - go.sum
+  pull_request:
+    paths:
+      - .github/workflows/service.yaml
+      - cmd/bonnyread/**
+      - internal/service/**
+      - internal/localpeer/**
+      - go.mod
+      - go.sum
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  # `bonnyread service install|start|status|stop|uninstall` against the real
+  # service manager on each OS (DEP-030..DEP-037, E1.8 groundwork).
+  service:
+    name: Service lifecycle (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Unit tests
+        run: go test -count=1 ./internal/service
+      - name: Build the core and the lifecycle test
+        shell: bash
+        run: |
+          set -eu
+          ext=
+          if [ "$RUNNER_OS" = Windows ]; then ext=.exe; fi
+          go build -o "$RUNNER_TEMP/bonnyread$ext" ./cmd/bonnyread
+          go test -c -o "$RUNNER_TEMP/service-test$ext" ./cmd/bonnyread
+          echo "EXT=$ext" >> "$GITHUB_ENV"
+      # Linux: a systemd system unit running as the bonnyread system user, as
+      # the packages create it (DEP-035, DEP-037).
+      - name: Service lifecycle (systemd system unit)
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin bonnyread
+          sudo BONNYREAD_SERVICE_BINARY="$RUNNER_TEMP/bonnyread" SUDO_USER="$USER" \
+            "$RUNNER_TEMP/service-test" -test.run '^TestServiceLifecycle$' -test.v -test.timeout 10m
+      # macOS: the default per-user LaunchAgent (DEP-034, OPN-023).
+      - name: Service lifecycle (LaunchAgent)
+        if: runner.os == 'macOS'
+        run: |
+          BONNYREAD_SERVICE_BINARY="$RUNNER_TEMP/bonnyread" \
+            "$RUNNER_TEMP/service-test" -test.run '^TestServiceLifecycle$' -test.v -test.timeout 10m
+      # Windows: an SCM service under NT SERVICE\bonnyread (DEP-033).
+      - name: Service lifecycle (Windows service)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          BONNYREAD_SERVICE_BINARY="$RUNNER_TEMP/bonnyread$EXT" \
+            "$RUNNER_TEMP/service-test$EXT" -test.run '^TestServiceLifecycle$' -test.v -test.timeout 10m
