@@ -22,7 +22,7 @@ function fakeTelegram() {
 
 test('configure a Telegram connection and send a test', async ({ page, stack, network }) => {
   const token = '123456:synthetic-browser-telegram-token';
-  const chat = '-1001234567890';
+  const chat = '-1005550001234'; // Differs from the form placeholder, which ships in the bundle.
   const { server, requests } = fakeTelegram();
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
