@@ -38,13 +38,13 @@ search:
       selector: a
       attribute: href
       filters:
-        - name: trim
+        - name: jsonjoinarray
           args: private-fixture-value
     details:
       selector: a
       filters:
-        - name: re_replace
-          args: ['a', '{{ .Config.private }}']
+        - name: dateparse
+          args: '{{ .Config.private }}'
     size:
       selector: td
       unknown: 1
@@ -78,10 +78,10 @@ search:
       response:
         type: json
   rows:
-    selector: 'data[0]'
+    selector: 'data[*]'
   fields:
     title:
-      selector: 'items[0].name'
+      selector: 'items[*].name'
     download:
       selector: link
       filters:
@@ -130,8 +130,8 @@ func TestBlockerInventory(t *testing.T) {
 		{19, 5, "unsupported-field-modifier", "append"},
 		{21, 5, "unsupported-fields", "magnet"},
 		{23, 5, "unsupported-fields", "comments"},
-		{29, 11, "unsupported-filter", "trim"},
-		{34, 11, "unsupported-filter", "re_replace-templated"},
+		{29, 11, "unsupported-filter", "jsonjoinarray"},
+		{34, 11, "unsupported-filter", "dateparse-templated"},
 		{38, 7, "unsupported-field", "other"},
 		{40, 13, "template-compile", "unsupported"},
 	}
@@ -152,7 +152,7 @@ func TestBlockerInventory(t *testing.T) {
 	s := r.Blockers
 	if s.Definitions != 3 || s.Ready != 1 || s.Rejected != 1 ||
 		s.DefinitionsByKind["unsupported-filter"] != 2 || s.DefinitionsByKind["unsupported-field"] != 2 ||
-		s.DefinitionsByDetail["unsupported-filter:querystring"] != 1 || s.DefinitionsByDetail["unsupported-filter:trim"] != 1 ||
+		s.DefinitionsByDetail["unsupported-filter:querystring"] != 1 || s.DefinitionsByDetail["unsupported-filter:jsonjoinarray"] != 1 ||
 		len(s.SoleKind) != 0 || len(s.SoleDetail) != 0 {
 		t.Fatalf("summary %s", data)
 	}
@@ -166,17 +166,57 @@ func TestBlockerInventory(t *testing.T) {
 func TestBlockerSoleKinds(t *testing.T) {
 	const prefix = "id: x\nname: x\nsearch:\n  paths:\n    - path: list\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n"
 	r, data := runBlockerInventory(t, map[string]string{
-		"a.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: trim\n          args: x\n",
-		"b.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: trim\n          args: y\n    magnet:\n      selector: b\n",
+		"a.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: jsonjoinarray\n          args: x\n",
+		"b.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: jsonjoinarray\n          args: y\n    magnet:\n      selector: b\n",
 		"c.yml": prefix + "    download:\n      selector: a\n    magnet:\n      selector: b\n    comments:\n      selector: c\n",
 		"d.yml": prefix + "    download:\n      selector: 'a:eq(1)'\n",
 	})
 	s := r.Blockers
 	want := map[string]int{"unsupported-filter": 1, "unsupported-fields": 1, "unsupported-selector": 1}
-	wantDetail := map[string]int{"unsupported-filter:trim": 1, "unsupported-selector::eq": 1}
+	wantDetail := map[string]int{"unsupported-filter:jsonjoinarray": 1, "unsupported-selector::eq": 1}
 	if s.Ready != 0 || !reflect.DeepEqual(s.SoleKind, want) || !reflect.DeepEqual(s.SoleDetail, wantDetail) ||
 		s.DefinitionsByKind["unsupported-fields"] != 2 || s.DefinitionsByDetail["unsupported-fields:magnet"] != 2 {
 		t.Fatalf("summary %s", data)
+	}
+}
+
+func TestSupportedConstructsAreReady(t *testing.T) {
+	const definition = `id: x
+name: x
+search:
+  paths:
+    - path: api
+      response:
+        type: json
+  rows:
+    selector: 'data{{ if .Config.free }}:not(d:contains(1)){{ else }}{{ end }}'
+    count:
+      selector: $[0].total
+  fields:
+    title:
+      selector: files[0].name
+      filters:
+        - name: prepend
+          args: '{{ .Result.x }} '
+        - name: re_replace
+          args: [a, '{{ .Config.b }}']
+        - name: split
+          args: [/, 0]
+        - name: trim
+        - name: validate
+          args: drama
+        - name: tolower
+        - name: toupper
+        - name: urlencode
+        - name: urldecode
+        - name: htmldecode
+        - name: diacritics
+          args: replace
+    download:
+      selector: link:has(:contains(http))
+`
+	if r, data := runBlockerInventory(t, map[string]string{"a.yml": definition}); r.Blockers.Ready != 1 {
+		t.Fatalf("report %s", data)
 	}
 }
 
@@ -184,7 +224,7 @@ func TestBlockerDetailCap(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("id: x\nname: x\nsearch:\n  paths:\n    - path: list\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n    download:\n      selector: a\n")
 	for i := range maxBlockerDetails + 8 {
-		b.WriteString("    _f" + strings.Repeat("x", i) + ":\n      selector: a\n      filters:\n        - name: trim\n")
+		b.WriteString("    _f" + strings.Repeat("x", i) + ":\n      selector: a\n      filters:\n        - name: jsonjoinarray\n")
 	}
 	r, data := runBlockerInventory(t, map[string]string{"a.yml": b.String()})
 	if f := r.Files[0].Blockers; f.Count != maxBlockerDetails+8 || len(f.Blockers) != maxBlockerDetails {

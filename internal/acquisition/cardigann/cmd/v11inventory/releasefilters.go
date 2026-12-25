@@ -26,6 +26,9 @@ type releaseFilter struct {
 	date        string // "timeago" or "fuzzytime"
 	query       *string
 	str         *stringFilter
+	// A templated re_replace replacement is rendered for each value.
+	pattern     string
+	replaceTmpl *cardigann.Template
 }
 
 // maxQueryParamBytes bounds a querystring parameter name.
@@ -49,7 +52,8 @@ func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, str
 		}
 		switch name {
 		case "regexp", "re_replace":
-		case "append", "replace":
+		case "append", "prepend", "replace", "split", "trim", "tolower", "toupper",
+			"urlencode", "urldecode", "htmldecode", "diacritics", "validate":
 			compiled, kind := compileStringFilter(name, field(filter, "args"))
 			if kind != "" {
 				return nil, kind
@@ -97,10 +101,15 @@ func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, str
 		}
 		var compiled releaseFilter
 		var err error
-		if name == "re_replace" {
-			if strings.Contains(args[1].Value, "{{") {
-				return nil, "unsupported-filter"
+		if replacement := args[len(args)-1].Value; name == "re_replace" && strings.Contains(replacement, "{{") && strings.TrimSpace(replacement) != "" {
+			// Prowlarr renders only the replacement, not the pattern.
+			tmpl, compileErr := cardigann.Compile(replacement)
+			if compileErr != nil {
+				return nil, "field-" + templateError(compileErr)
 			}
+			compiled.pattern, compiled.replaceTmpl = args[0].Value, &tmpl
+			_, err = dotnetregex.CompileCaseSensitive(compiled.pattern)
+		} else if name == "re_replace" {
 			compiled.replacement, err = dotnetregex.CompileReplacement(args[0].Value, args[1].Value)
 		} else {
 			compiled.capture, err = compileCapture(args[0].Value)
@@ -133,13 +142,22 @@ func applyReleaseFilters(filters []releaseFilter, value string, deadline time.Ti
 }
 
 // applyFieldFilters applies filters in order. values are the row's
-// template values, read by templated append and replace arguments.
+// template values, read by templated filter arguments.
 func applyFieldFilters(filters []releaseFilter, value string, values cardigann.SearchValues, deadline time.Time, now clock) (string, error) {
 	for _, filter := range filters {
 		if len(value) > maxFilterValueBytes || !time.Now().Before(deadline) {
 			return "", dotnetregex.ErrReplaceLimit
 		}
 		var err error
+		if filter.replaceTmpl != nil {
+			var rendered string
+			if rendered, err = filter.replaceTmpl.Render(values); err != nil {
+				return "", &filterTemplateError{err}
+			}
+			if filter.replacement, err = dotnetregex.CompileReplacement(filter.pattern, rendered); err != nil {
+				return "", err
+			}
+		}
 		if filter.str != nil {
 			value, err = filter.str.apply(value, values)
 		} else {

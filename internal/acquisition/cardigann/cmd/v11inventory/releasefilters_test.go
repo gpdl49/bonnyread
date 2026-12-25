@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"gopkg.in/yaml.v3"
 )
@@ -15,13 +16,14 @@ func TestReleaseFilterErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name, filter, kind string
 	}{
-		{"unsupported", "{name: validate, args: example}", "unsupported-filter"},
+		{"unsupported", "{name: jsonjoinarray, args: [a, b]}", "unsupported-filter"},
 		{"unknown key", "{name: regexp, args: x, extra: y}", "unsupported-filter"},
 		{"invalid regexp", "{name: regexp, args: '['}", "filter-regex-invalid"},
 		{"unknown block", "{name: regexp, args: '\\p{IsSyntheticMissing}'}", "regex_unknown_block"},
 		{"bad scalar type", "{name: regexp, args: 12}", "filter-regex-args"},
 		{"bad arity", "{name: re_replace, args: ['x']}", "filter-regex-args"},
-		{"dynamic replacement", "{name: re_replace, args: ['x', '{{.Keywords}}']}", "unsupported-filter"},
+		{"malformed replacement template", "{name: re_replace, args: ['x', '{{.Keywords']}", "field-syntax"},
+		{"templated replacement, invalid pattern", "{name: re_replace, args: ['[', '{{.Keywords}}']}", "filter-regex-invalid"},
 		{"long argument", "{name: regexp, args: '" + strings.Repeat("a", maxFilterRegexArgBytes+1) + "'}", "filter-regex-limit"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -127,4 +129,23 @@ func fixtureSearch(t *testing.T, filters string) *yaml.Node {
 		t.Fatal(err)
 	}
 	return field(root.Content[0], "search")
+}
+
+func TestTemplatedReplacement(t *testing.T) {
+	const prefix = "search:\n  rows: {selector: r}\n  fields:\n    _y: {selector: y, optional: true}\n    download: {selector: d}\n    title: {selector: t, filters: [{name: re_replace, args: "
+	body := `{"r":[{"t":"a MULTI b","y":"2026","d":"/1"},{"t":"c MULTI","d":"/2"}]}`
+	for _, tc := range []struct{ name, args, want, kind string }{
+		{"config value", "[MULTI, '{{ .Config.lang }}']", "a FR b [] 0 map[]|c FR [] 0 map[]", ""},
+		{"rendered per row with groups", "['^(.*)$', '$1{{ if .Result._y }} {{ .Result._y }}{{ else }}{{ end }}']", "a MULTI b 2026 [] 0 map[]|c MULTI [] 0 map[]", ""},
+		{"rendered value is a substitution", "[MULTI, '{{ .Config.group }}']", "a MULTI b [] 0 map[]|c MULTI [] 0 map[]", ""},
+		{"pattern is not rendered", "['{{ .Config.lang }}', '{{ .Config.lang }}']", "a MULTI b [] 0 map[]|c MULTI [] 0 map[]", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			values := cardigann.SearchValues{Config: map[string]string{"lang": "FR", "group": "$0"}}
+			got, kind := summarize(t, prefix+tc.args+"}]}\n", body, "json", values)
+			if got != tc.want || kind != tc.kind {
+				t.Fatalf("releases %q, failure %q", got, kind)
+			}
+		})
+	}
 }

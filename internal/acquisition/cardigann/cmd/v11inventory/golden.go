@@ -40,6 +40,8 @@ type goldenCase struct {
 	WantPath     *string
 	WantInputs   map[string]string
 	WantReleases []acquisition.Release
+	// encoding is the definition's site encoding, set by checkCase.
+	encoding string
 }
 
 type fixtureResult struct {
@@ -125,6 +127,7 @@ func checkCase(root *yaml.Node, c goldenCase) string {
 	if !maps.Equal(inputs, c.WantInputs) {
 		return "inputs-mismatch"
 	}
+	c.encoding = stringValue(field(root, "encoding"))
 	releases, kind := extractReleases(search, c, format)
 	if kind != "" {
 		return kind
@@ -221,6 +224,14 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 	selectors, kind := compileFields(fields, isHTML, maxReleaseFilters-rows.filters)
 	if kind != "" {
 		return nil, kind
+	}
+	if c.encoding != "" && !strings.EqualFold(c.encoding, "UTF-8") {
+		for _, f := range selectors {
+			markLegacyEncoding(f.filters)
+		}
+		if rows.count != nil {
+			markLegacyEncoding(rows.count.filters)
+		}
 	}
 	base, err := url.Parse(c.ResponseURL)
 	if err != nil || !isHTTP(base) {
@@ -343,6 +354,8 @@ func dateError(f releaseField, err error) (string, bool, fieldFate, string) {
 		return "", false, fieldKept, "unsupported-number"
 	case errors.Is(err, errPosterUnsupported):
 		return "", false, fieldKept, "unsupported-poster"
+	case errors.Is(err, errEncodingUnsupported):
+		return "", false, fieldKept, "unsupported-encoding"
 	case errors.Is(err, errQueryUnsupported):
 		return "", false, fieldKept, "unsupported-querystring"
 	case errors.Is(err, errDateUnsupported):
@@ -459,9 +472,9 @@ func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.Search
 	if dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF {
 		return nil, "response-json"
 	}
-	selector, ok := compileSelector(rows.selector)
-	if !ok {
-		return nil, "unsupported-rows"
+	selector, pseudos, kind := compileRowsSelector(rows.selector, values)
+	if kind != "" {
+		return nil, kind
 	}
 	if rows.count != nil && countBelowOne(doc, *rows.count, values, deadline, now) {
 		return jsonRows{}, ""
@@ -483,11 +496,17 @@ func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.Search
 		if !ok {
 			return nil, "invalid-row"
 		}
+		match, kind := matchJSONPseudos(element, pseudos)
+		if kind != "" {
+			return nil, kind
+		}
+		if !match {
+			continue
+		}
 		if rows.attribute == nil && !rows.multiple {
 			result = append(result, jsonRow{element, element})
 			continue
 		}
-		var kind string
 		if result, kind = appendJSONRows(result, element, rows); kind != "" {
 			return nil, kind
 		}
@@ -565,6 +584,15 @@ func jsonField(node any, f releaseField, values cardigann.SearchValues) (string,
 	present := false
 	if f.path != nil {
 		selected := selectJSON(node, f.path)
+		if selected != nil {
+			match, kind := matchJSONPseudos(selected, f.pseudos)
+			if kind != "" {
+				return "", false, kind
+			}
+			if !match {
+				selected = nil
+			}
+		}
 		if selected == nil {
 			if !f.optional {
 				return "", false, "invalid-field"
@@ -724,8 +752,9 @@ func (r htmlRows) value(row int, f releaseField, values cardigann.SearchValues) 
 }
 
 type releaseField struct {
-	name string
-	path []string // JSON selector
+	name    string
+	path    []string // JSON selector
+	pseudos []jsonPseudo
 	// parent marks a JSON selector starting with .., which reads the rows
 	// array element instead of the rows.attribute selection.
 	parent  bool
@@ -813,7 +842,7 @@ func compileField(name string, value *yaml.Node, isHTML bool, remainingFilters i
 		}
 	} else if selector != nil {
 		var ok bool
-		f.path, f.parent, ok = compileFieldSelector(stringValue(selector))
+		f.path, f.pseudos, f.parent, ok = compileFieldSelector(stringValue(selector))
 		if !ok {
 			return releaseField{}, 0, "unsupported-field"
 		}
@@ -930,51 +959,6 @@ func onlyKeys(node *yaml.Node, names ...string) bool {
 		delete(allowed, key.Value)
 	}
 	return true
-}
-
-func compileSelector(selector string) ([]string, bool) {
-	if selector == "" {
-		return nil, true // Top-level array for rows.
-	}
-	if strings.ContainsAny(selector, "[]():*{} \t\r\n") {
-		return nil, false
-	}
-	path := strings.Split(selector, ".")
-	for _, key := range path {
-		if key == "" {
-			return nil, false
-		}
-	}
-	return path, true
-}
-
-// compileFieldSelector compiles a JSON field selector. Cardigann trims its
-// leading dots, and a selector starting with .. reads the rows array element.
-func compileFieldSelector(selector string) (path []string, parent bool, ok bool) {
-	trimmed := strings.TrimLeft(selector, ".")
-	path, ok = compileSelector(trimmed)
-	return path, strings.HasPrefix(selector, ".."), ok && len(path) > 0
-}
-
-func selectJSON(node any, path []string) any {
-	node, _ = lookupJSON(node, path)
-	return node
-}
-
-// lookupJSON follows a dotted path through JSON objects. found is false for a
-// missing key or a path through a non-object, where Newtonsoft's SelectToken
-// returns null; a JSON null value is found.
-func lookupJSON(node any, path []string) (any, bool) {
-	for _, key := range path {
-		object, ok := node.(map[string]any)
-		if !ok {
-			return nil, false
-		}
-		if node, ok = object[key]; !ok {
-			return nil, false
-		}
-	}
-	return node, true
 }
 
 const maxJSONArrayItems = 256

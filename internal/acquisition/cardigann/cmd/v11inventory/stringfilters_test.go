@@ -239,3 +239,73 @@ func TestStringFilterLimits(t *testing.T) {
 		t.Fatalf("render failure %v %q", err, kind)
 	}
 }
+
+func TestMoreStringFilters(t *testing.T) {
+	values := cardigann.SearchValues{Keywords: "kw", Result: map[string]string{"x": "X"}}
+	for _, tc := range []struct {
+		filter, in, want string
+		err              error
+	}{
+		{"{name: prepend, args: 'p-'}", "v", "p-v", nil},
+		{"{name: prepend, args: '{{ .Result.x }} {{ .Keywords }} '}", "v", "X kw v", nil},
+		{"{name: split, args: ['|', 1]}", "a|b|c", "b", nil},
+		{"{name: split, args: [/, -1]}", "a/b/", "", nil},
+		{"{name: split, args: [ab, ' +1 ']}", "xaybz", "ybz", nil},
+		{"{name: split, args: ['|', 3]}", "a|b|c", "", errConversionThrows},
+		{"{name: split, args: ['|', -4]}", "a|b|c", "", errConversionThrows},
+		{"{name: split, args: ['', 0]}", "a", "", errConversionThrows},
+		{"{name: trim}", " \u00a0\ta b\r\n", "a b", nil},
+		{"{name: trim, args: ~}", " a ", "a", nil},
+		{"{name: trim, args: xy}", "xxaxyxx", "axy", nil},
+		{"{name: trim, args: ''}", "a", "", errConversionThrows},
+		{"{name: tolower}", "AbÀİ", "abàİ", nil},
+		{"{name: toupper, args: ignored}", "abàıß", "ABÀıß", nil},
+		{"{name: urlencode}", "a b+c&d=é-_.!*()'~", "a+b%2Bc%26d%3D%C3%A9-_.!*()%27%7E", nil},
+		{"{name: urldecode}", "a+b%2Bc%C3%A9%zz%4", "a b+cé%zz%4", nil},
+		{"{name: urldecode}", "%E9", "", errEncodingUnsupported},
+		{"{name: htmldecode}", "&lt;&amp;amp;&eacute;&apos;&#65;&#x42;&hellip;", "<&amp;é'AB…", nil},
+		{"{name: htmldecode}", "&amp &colon; &#xD800; &#1114112; &nope;", "&amp &colon; &#xD800; &#1114112; &nope;", nil},
+		{"{name: diacritics, args: replace}", "ŠĐĆŽ - šđčćž é", "SĐCZ - sđccz e", nil},
+		{"{name: validate, args: 'Drama, Sci-Fi, War, Drama'}", "war / DRAMA (drama); Other", "drama, war", nil},
+		{"{name: validate, args: '(.*)'}", "anything", "", nil},
+		{"{name: validate, args: ''}", "x", "", nil},
+	} {
+		got, err := compileOneStringFilter(t, tc.filter).apply(tc.in, values)
+		if got != tc.want || !errors.Is(err, tc.err) {
+			t.Errorf("%s %q: got %q, %v", tc.filter, tc.in, got, err)
+		}
+	}
+	for _, filter := range []string{
+		"{name: prepend}", "{name: prepend, args: [a]}", "{name: split, args: '|'}", "{name: split, args: ['|']}",
+		"{name: split, args: ['|', x]}", "{name: split, args: ['|', 1, 2]}", "{name: split, args: ['😀', 0]}",
+		"{name: trim, args: [a]}", "{name: tolower, args: {a: b}}", "{name: diacritics, args: strip}", "{name: validate, args: [a]}",
+	} {
+		var node yaml.Node
+		if err := yaml.Unmarshal([]byte("["+filter+"]"), &node); err != nil {
+			t.Fatal(err)
+		}
+		if _, kind := compileReleaseFilters(node.Content[0], maxReleaseFilters); kind != "unsupported-filter" {
+			t.Errorf("%s: kind %q", filter, kind)
+		}
+	}
+	// Expanding filters stop at the value limit.
+	for _, filter := range []string{"{name: prepend, args: x}", "{name: urlencode}"} {
+		if _, err := compileOneStringFilter(t, filter).apply(strings.Repeat("&", maxFilterValueBytes), values); !errors.Is(err, dotnetregex.ErrReplaceLimit) {
+			t.Errorf("%s: %v", filter, err)
+		}
+	}
+}
+
+func TestURLFiltersOutsideUTF8(t *testing.T) {
+	const search = "search:\n  rows: {selector: r}\n  fields:\n    title: {selector: t, filters: [{name: urlencode}]}\n    download: {selector: d}\n"
+	for _, tc := range []struct{ encoding, title, kind string }{
+		{"windows-1251", "a b", ""},
+		{"windows-1251", "ж", "unsupported-encoding"},
+		{"UTF-8", "ж", ""},
+	} {
+		c := goldenCase{ResponseURL: "https://fixture.invalid", Body: json.RawMessage(`{"r":[{"t":"` + tc.title + `","d":"/1"}]}`), encoding: tc.encoding}
+		if _, kind := extractReleases(htmlSearch(t, search), c, "json"); kind != tc.kind {
+			t.Errorf("%s %q: %q", tc.encoding, tc.title, kind)
+		}
+	}
+}

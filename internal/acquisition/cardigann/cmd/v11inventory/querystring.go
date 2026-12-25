@@ -23,6 +23,8 @@ var (
 	// errQueryUnsupported marks percent escapes that decode to invalid
 	// UTF-8, which Uri.UnescapeDataString keeps partly escaped.
 	errQueryUnsupported = errors.New("unsupported query string")
+	// errEncodingUnsupported marks URL coding outside UTF-8.
+	errEncodingUnsupported = errors.New("unsupported encoding")
 )
 
 func queryArgument(value, name string) (string, error) {

@@ -182,7 +182,7 @@ func TestHTMLUnsupportedDefinitions(t *testing.T) {
 		{"empty field selector", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: ''}", "unsupported-selector"},
 		{"remove selector syntax", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, remove: 'b:hover'}", "unsupported-selector"},
 		{"templated attribute", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, attribute: '{{.Config.a}}'}", "unsupported-field"},
-		{"date filter", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, filters: [{name: urldecode}]}", "unsupported-filter"},
+		{"date filter", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, filters: [{name: jsonjoinarray}]}", "unsupported-filter"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, kind := extractReleases(htmlSearch(t, tc.search), goldenCase{ResponseURL: "https://fixture.invalid", Body: jsonString("")}, "html")

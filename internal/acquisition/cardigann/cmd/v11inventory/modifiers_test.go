@@ -237,7 +237,7 @@ func TestJSONUnsupportedRows(t *testing.T) {
 	const fields = "\n  fields:\n    title: {selector: t}\n    download: {selector: d}"
 	for _, tc := range []struct{ name, search, kind string }{
 		{"json after", "search:\n  rows: {selector: r, after: 1}" + fields, "unsupported-rows-after"},
-		{"rows attribute path", "search:\n  rows: {selector: r, attribute: 'x[0]'}" + fields, "unsupported-rows-attribute"},
+		{"rows attribute path", "search:\n  rows: {selector: r, attribute: 'x[*]'}" + fields, "unsupported-rows-attribute"},
 		{"rows attribute number", "search:\n  rows: {selector: r, attribute: 1}" + fields, "unsupported-rows-attribute"},
 		{"multiple string", "search:\n  rows: {selector: r, multiple: 'true'}" + fields, "unsupported-rows"},
 		{"rows case", "search:\n  rows: {selector: r, case: {a: b}}" + fields, "unsupported-rows-case"},

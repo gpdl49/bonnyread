@@ -156,7 +156,7 @@ func (b *blockerScan) searchPaths(search, paths *yaml.Node) {
 			if _, ok := compileCSS(compiled.selector); !ok {
 				b.add(selector, "unsupported-selector", selectorLabel(compiled.selector))
 			}
-		} else if _, ok := compileSelector(compiled.selector); !ok {
+		} else if !rowsSelectorSupported(compiled.selector) {
 			b.add(selector, "unsupported-rows", jsonSelectorLabel(compiled.selector))
 		}
 	}
@@ -292,7 +292,7 @@ func fieldDetail(value *yaml.Node, kind string, isHTML bool) (*yaml.Node, string
 		}
 		if !isHTML {
 			if s := field(value, "selector"); isString(s) {
-				if _, _, ok := compileFieldSelector(s.Value); !ok {
+				if _, _, _, ok := compileFieldSelector(s.Value); !ok {
 					return s, jsonSelectorLabel(s.Value)
 				}
 			}
