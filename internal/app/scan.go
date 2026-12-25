@@ -30,7 +30,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
@@ -456,7 +456,7 @@ func (app *App) scanInput(ctx context.Context, root *ent.RootFolder, dir *os.Roo
 	for _, extra := range extras {
 		input.Extras = append(input.Extras, libraryscan.KnownExtra{ID: int(extra.ID), MediaFileID: int(extra.FileID), Path: extra.Path})
 	}
-	movies, err := store.Movies(ctx, app.store.Catalog, movie.ItemIDIn(movieIDs...))
+	movies, err := store.Movies(ctx, app.store.Catalog, item.IDIn(movieIDs...))
 	if err != nil {
 		return input, err
 	}
@@ -876,8 +876,7 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 	if slices.ContainsFunc(others, func(f store.MovieFile) bool { return path.Dir(f.Path) == fromFolder }) {
 		return nil
 	}
-	// The TitleSlot is the placement of record (DOM-043); the legacy anchor
-	// keeps a copy of the absolute folder until it is removed.
+	// The TitleSlot is the placement of record (DOM-043).
 	taken, err := tx.Catalog.TitleSlot.Query().Where(titleslot.RootFolderIDEQ(root.ID), titleslot.PathEQ(toFolder),
 		titleslot.IDNEQ(item.TitleSlotID)).Exist(ctx)
 	if err != nil || taken {
@@ -886,9 +885,6 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 	n, err := tx.Catalog.TitleSlot.Update().Where(titleslot.IDEQ(item.TitleSlotID), titleslot.RootFolderIDEQ(root.ID),
 		titleslot.PathEQ(fromFolder)).SetPath(toFolder).Save(ctx)
 	if err != nil || n == 0 {
-		return err
-	}
-	if err := tx.Catalog.Movie.UpdateOneID(item.AnchorID).SetSlotPath(to).Exec(ctx); err != nil {
 		return err
 	}
 	id, fileID := item.APIID(), strconv.Itoa(move.ID)

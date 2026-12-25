@@ -193,15 +193,16 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 				return problem(409, "title_exists", "This movie already exists in the library")
 			}
 		}
-		anchor, err := tx.Catalog.Movie.Create().SetMetadataID(metadataID).SetTitle(title).SetYear(input.Year).
-			SetSlot(input.Slot).SetSlotPath(candidate.Folder).SetExternalIds(aliases).Save(ctx)
+		created, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: title, Year: input.Year, Slot: input.Slot,
+			ExternalIDs: append([]string{metadataID}, aliases...),
+			Placement:   &store.MoviePlacement{RootID: candidate.RootID, Folder: store.MovieFolderOf(candidate.Path)}})
+		if errors.Is(err, store.ErrMovieHasNoSlot) {
+			return problem(409, "conflict", "Configure a movie quality profile before adopting files")
+		}
 		if err != nil {
 			return err
 		}
-		itemID, err := store.MovieItemID(ctx, tx, anchor.ID)
-		if err != nil {
-			return err
-		}
+		itemID := created.ID
 		file, err := store.AddMovieFile(ctx, tx, itemID, store.MovieFileInput{RootID: candidate.RootID, Path: candidate.Path,
 			SizeBytes: candidate.Size, FileKey: candidate.FileKey, CandidateID: candidate.ID,
 			Source: catalogfile.SourceLibraryImport, Transfer: catalogfile.TransferInPlace})

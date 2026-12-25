@@ -49,10 +49,6 @@ var testHookLogicalTables func([]*schema.Table) []*schema.Table
 // state and are installed by the target's migration gate.
 func logicalTables() ([]*schema.Table, error) {
 	legacy := map[string][]*schema.Table{
-		"downloads":           {catalogschema.MoviesTable},
-		"media_files":         {catalogschema.MoviesTable},
-		"extra_files":         {catalogschema.MediaFilesTable},
-		"searches":            {catalogschema.MoviesTable},
 		"root_folders":        {catalogschema.SlotDefinitionsTable},
 		"users":               {catalogschema.ServersTable},
 		"device_credentials":  {catalogschema.UsersTable},

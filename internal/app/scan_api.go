@@ -19,7 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 )
@@ -183,7 +183,7 @@ func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.Missin
 	for _, file := range files {
 		ids = append(ids, file.ItemID)
 	}
-	movies, err := store.Movies(ctx, app.store.Catalog, movie.ItemIDIn(ids...))
+	movies, err := store.Movies(ctx, app.store.Catalog, item.IDIn(ids...))
 	if err != nil {
 		return result, err
 	}

@@ -3,13 +3,85 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
+
+	"ariga.io/atlas/sql/migrate"
 )
 
-// movieItemIDsVersion is the D25 migration that rewrites movie_id columns to
-// movie item ids (RDM-005).
-const movieItemIDsVersion = "20261227010000"
+const (
+	// movieItemIDsVersion is the D25 migration that rewrites movie_id
+	// columns to movie item ids (RDM-005).
+	movieItemIDsVersion = "20261227010000"
+	// dropLegacyMoviesVersion is the D25 migration that drops movies,
+	// media_files and extra_files.
+	dropLegacyMoviesVersion = "20261227010100"
+)
+
+// movieMigrationSteps runs the Go steps around the movie migrations inside
+// the migration transaction.
+type movieMigrationSteps struct {
+	tx       *sql.Tx
+	postgres bool
+	// recorded holds the versions applied before this run.
+	recorded map[string]bool
+	jobsDone bool
+}
+
+// beforeLegacyDrop applies the migrations before dropLegacyMoviesVersion
+// when that one is pending, rewrites queued jobs while movies still exists,
+// and refuses the drop while a movie or a movie file is not in the unified
+// catalog: only the start-up projection of an earlier build copies them.
+func (steps *movieMigrationSteps) beforeLegacyDrop(ctx context.Context, executor *migrate.Executor, files []migrate.File, target string) error {
+	if steps.recorded[dropLegacyMoviesVersion] || (target != "" && target < dropLegacyMoviesVersion) {
+		return nil
+	}
+	var previous string
+	for _, file := range files {
+		if file.Version() < dropLegacyMoviesVersion {
+			previous = file.Version()
+		}
+	}
+	if previous == "" {
+		return nil
+	}
+	if err := executor.ExecuteTo(ctx, previous); err != nil && !errors.Is(err, migrate.ErrNoPendingFiles) {
+		return err
+	}
+	if err := steps.afterMovieItemIDs(ctx); err != nil {
+		return err
+	}
+	var movies, legacyFiles int
+	if err := steps.tx.QueryRowContext(ctx, `SELECT count(*) FROM movies WHERE item_id IS NULL
+		OR NOT EXISTS (SELECT 1 FROM item_slots WHERE item_slots.item_id = movies.item_id)`).Scan(&movies); err != nil {
+		return err
+	}
+	if err := steps.tx.QueryRowContext(ctx, `SELECT count(*) FROM media_files WHERE catalog_file_id IS NULL AND root_id <> ''`).Scan(&legacyFiles); err != nil {
+		return err
+	}
+	if movies > 0 || legacyFiles > 0 {
+		return fmt.Errorf("%d movies and %d movie files are not in the unified catalog yet, and the next migration drops the legacy movie tables: "+
+			"start a build that includes migration %s but not %s once, with a movie root folder and quality profile configured, then upgrade",
+			movies, legacyFiles, movieItemIDsVersion, dropLegacyMoviesVersion)
+	}
+	return nil
+}
+
+// afterMovieItemIDs rewrites queued jobs once, if this run applied
+// movieItemIDsVersion.
+func (steps *movieMigrationSteps) afterMovieItemIDs(ctx context.Context) error {
+	if steps.jobsDone || steps.recorded[movieItemIDsVersion] {
+		return nil
+	}
+	var applied int
+	query := Bind(steps.postgres, "SELECT count(*) FROM bonnyread_atlas_revisions WHERE version = ?")
+	if err := steps.tx.QueryRowContext(ctx, query, movieItemIDsVersion).Scan(&applied); err != nil || applied == 0 {
+		return err
+	}
+	steps.jobsDone = true
+	return rewriteMovieJobArgs(ctx, steps.tx, steps.postgres)
+}
 
 // rewriteMovieJobArgs gives queued River jobs the movie item ids that the
 // movieItemIDsVersion migration gave the catalog, in the same transaction.

@@ -18,7 +18,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -268,9 +267,8 @@ func rootReferenced(ctx context.Context, tx *store.Tx, row *ent.RootFolder) (boo
 	}
 	// The first-live monitored movie slot and its import journals all resolve
 	// through the one default import root.
-	inUse, err = tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Exist(ctx)
-	if inUse || err != nil {
-		return inUse, err
+	if _, err := store.MonitoredMovie(ctx, tx.Catalog); err == nil || !ent.IsNotFound(err) {
+		return err == nil, err
 	}
 	return tx.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImporting), download.LibraryPathNEQ("")).Exist(ctx)
 }
