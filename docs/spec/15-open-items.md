@@ -34,7 +34,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-024 | OIDC back-channel logout | Not in v1 |
 | OPN-025 | API key default expiry | 1 year; "never" allowed for service accounts |
 | OPN-026 | SSE event replay window | 10 minutes or 50,000 events, whichever retains more |
-| OPN-027 | OpenAPI server generator choice | oapi-codegen strict server, confirmed by a spike first |
+| OPN-027 | OpenAPI server generator choice | Closed 2026-12-25: oapi-codegen v2.9.0 strict server, with kin-openapi request validation, documented SSE and a generated TypeScript client |
 | OPN-028 | Calibre integration role | Downstream target only |
 | OPN-029 | Book identification match threshold | 0.30 distance, with the ambiguity margin; validate on fixtures |
 | OPN-030 | Auto-add unknown artists/authors on scan | Per-root option, off by default |
@@ -60,7 +60,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-050 | Subtitles on media upgrade | Drop and re-search downloaded; re-sync uploaded and manual |
 | OPN-051 | Default subtitle sync tool | alass |
 | OPN-052 | subzero OCR dictionary licence | Check provenance before porting OCR fixes |
-| OPN-053 | Metadata change-feed spikes | Run spikes; non-blocking, age-based refresh fallback |
+| OPN-053 | Metadata change-feed spikes | P1 part closed 2026-12-25: TVDB `/updates` and TMDb `/changes` usable within their windows (fixture contract tests); age-based fallback stays; P2/P3 feeds open |
 | OPN-054 | Hardcover OAuth client registration | Project registers one (device grant) |
 | OPN-055 | Plug-in ABI payload encoding | JSON in ABI v1 |
 | OPN-056 | Upstream deletion of an in-use profile | Detach to a local copy |
@@ -311,8 +311,9 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/identity-api-deployment.md §3.7, §6 open questions; design/runtime.md §3.6.
 - Used by: 11-api-and-clients.md, 12-platform.md, 14-roadmap.md.
 
-**OPN-027** (MUST) OpenAPI server generator choice. The API is spec-first, generated with oapi-codegen (strict server), subject to a 3-endpoint spike (spec-first, validation, SSE documentation, TypeScript client) that runs before committing; Huma and ogen are the fallbacks.
+**OPN-027** (MUST) OpenAPI server generator choice. The API is spec-first, generated with oapi-codegen (strict server), subject to a 3-endpoint spike (spec-first, validation, SSE documentation, TypeScript client) that runs before committing; Huma and ogen are the fallbacks. **Closed 2026-12-25:** oapi-codegen v2.9.0 strict server is in use; the default is unchanged and Huma and ogen are not needed.
 - Question: oapi-codegen, Huma or ogen?
+- Status (2026-12-25, closed): the RDM-014 criteria are met by the shipped API rather than a throwaway spike (the earlier 3-handler spike is in `docs/audit/framework-runtime-2026.md`). Spec-first: `api/openapi/first-live.yaml` (OpenAPI 3.1) generates `internal/httpapi/gen` and the request documents generate `internal/httpapi/stagedcontract`, both with oapi-codegen v2.9.0 (`std-http-server`, `strict-server`; `go:generate` pins the version) and runtime v1.10.0; `internal/httpapi` and `internal/requestapi` implement `StrictServerInterface` through `NewStrictHandlerWithOptions`, and the published `api/openapi.yaml` (187 operations) is checked by `scripts/check-api` and oasdiff in CI. Request validation: the strict handlers sit behind kin-openapi `openapi3filter` validation with problem responses (`TestRequestValidation`, `TestTVMonitoringContractValidation`). SSE documentation: the event stream is documented as `text/event-stream` with `Last-Event-ID`, `Cache-Control: no-cache` and `X-Accel-Buffering: no`, and replays from the event store (`TestEventStream`, `TestEventStreamDeliversHealthEvents` resuming from `Last-Event-ID`). TypeScript client: `web/` generates `schema.d.ts` with openapi-typescript 7.13.0 and calls the API through openapi-fetch 0.17.0; `npm run check` fails on drift and the `web-e2e` job drives the browser client against a live server, including the event stream. Not measured here: SSE flushing through a deployment ingress other than the header contract.
 - Phase: P1 (pre-implementation).
 - Source: design/identity-api-deployment.md §3.6, §6 open questions.
 - Used by: 11-api-and-clients.md, 14-roadmap.md.
@@ -473,8 +474,9 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/metadata-and-subtitles.md §3.B7, §6.2 Q7.
 - Used by: 09-subtitles.md, 14-roadmap.md.
 
-**OPN-053** (MUST) Metadata change-feed spikes. Spikes verify change-feed semantics for TVDB `/updates`, TMDb `/changes` (14-day window), MusicBrainz merged-MBID redirects, StashDB `updated_at`, ComicVine `date_last_updated` and Hardcover `updated_at`. They are non-blocking: where a feed is missing or unusable, the refresh engine uses age-based refresh policies.
+**OPN-053** (MUST) Metadata change-feed spikes. Spikes verify change-feed semantics for TVDB `/updates`, TMDb `/changes` (14-day window), MusicBrainz merged-MBID redirects, StashDB `updated_at`, ComicVine `date_last_updated` and Hardcover `updated_at`. They are non-blocking: where a feed is missing or unusable, the refresh engine uses age-based refresh policies. **P1 part closed 2026-12-25:** TVDB and TMDb feeds are usable within their documented windows; the default is unchanged. The P2 and P3 feeds stay open.
 - Question: which change feeds are usable?
+- Status (2026-12-25, P1 part closed): evidence is `docs/verification/p1-metadata-change-feeds.md` (PR #156): official provider documentation plus Go contract tests against loopback servers (`internal/metadata/tvdb` `TestPaginatedChanges`, `TestUpdateCursorBoundaries`, `TestUpdatesDiscardPartialBatch`; `internal/metadata/tmdb` `TestChangesWindowsAndPagination`, `TestChangeCursorBoundaries`, `TestChangesFollowPageLimit`, `TestChangesDiscardPartialBatch`, `TestChangesOverPageLimitRequireFallback`). TVDB v4 `/updates` takes an inclusive Unix-second `since` strictly within 90 days, paged by `links.next`; TMDb `/movie/changes` and `/tv/changes` take UTC date windows up to 14 days and at most 500 pages and carry no per-ID timestamps. Both clients return a complete batch or an error with an empty batch, and `ErrChangeWindow` signals the local window rejection and TMDb page overflow, so the planner falls back to MET-071/MET-072 age-based refresh. Fixture-only: provider behaviour at the exact retention and date edges, time-zone interpretation and cross-page consistency under concurrent updates are unmeasured against the live services, which needs provider accounts (TVDB licensing is E1.10).
 - Phase: P1 (TVDB, TMDb); P2/P3 for the others.
 - Source: design/metadata-and-subtitles.md §3.A8, §6.2 Q8.
 - Used by: 08-metadata.md, 14-roadmap.md.
