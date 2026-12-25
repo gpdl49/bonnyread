@@ -2011,6 +2011,64 @@ paths:
           description: Settings deleted.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/indexer-definitions:
+    get:
+      operationId: getIndexerDefinitionFeed
+      summary: Read the Cardigann definition feed, its pin and retained sets
+      description: The primary feed is Prowlarr/Indexers `definitions/v11`, pinned by commit and verified against the Git tree of that path (03-acquisition ACQ-041–ACQ-052, OPN-001). Definitions are downloaded by this installation and stored in its database.
+      x-permission: settings:read
+      responses:
+        '200':
+          description: The feed and its retained definition sets, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexerDefinitionFeed'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/indexer-definitions/pin:
+    put:
+      operationId: updateIndexerDefinitionPin
+      summary: Pin the definition feed to a commit and queue its update
+      description: Stores the pin and queues the update job, which downloads the commit tarball, verifies the feed path against the tree ID, validates each file, stages the set and activates it. Sending the current pin queues a fresh check.
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: The feed version, as a quoted integer.
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IndexerDefinitionPin'}
+      responses:
+        '202':
+          description: Pin stored and update queued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexerDefinitionFeed'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/indexer-definitions/sets/{commit}/activate:
+    parameters:
+      - name: commit
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[0-9a-f]{40}$'}
+    post:
+      operationId: activateIndexerDefinitionSet
+      summary: Activate a retained definition set
+      description: Re-activates a retained set atomically, for example to revert to the previous set (ACQ-052). A set that is no longer retained returns 404.
+      x-permission: settings:manage
+      responses:
+        '200':
+          description: The feed with the set active.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexerDefinitionFeed'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/metadata/movies/search:
     get:
       operationId: searchMovieMetadata
@@ -4999,6 +5057,79 @@ components:
         timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
         id: {type: string, format: uuid}
         version: {type: integer, minimum: 1}
+    IndexerDefinitionPin:
+      type: object
+      additionalProperties: false
+      required: [commit, tree]
+      properties:
+        commit: {type: string, pattern: '^[0-9a-f]{40}$', description: Full commit ID.}
+        tree: {type: string, pattern: '^[0-9a-f]{40}$', description: 'Git tree ID of the feed path at that commit, obtained independently from the trusted commit.'}
+    IndexerDefinitionFeed:
+      type: object
+      additionalProperties: false
+      required: [name, repository, path, schemaVersion, pin, enabled, lastCheckedAt, lastError, version, sets]
+      properties:
+        name: {type: string}
+        repository: {type: string}
+        path: {type: string}
+        schemaVersion: {type: integer, minimum: 1}
+        pin: {$ref: '#/components/schemas/IndexerDefinitionPin'}
+        enabled: {type: boolean}
+        lastCheckedAt: {type: [string, 'null'], format: date-time}
+        lastError:
+          type: string
+          maxLength: 64
+          description: 'Fixed failure code of the last update attempt, or empty after success: `not_found`, `tree_mismatch`, `commit_mismatch`, `archive_invalid`, `transient` or `no_valid_definitions`.'
+        version: {type: integer, minimum: 1}
+        sets:
+          type: array
+          maxItems: 16
+          items: {$ref: '#/components/schemas/IndexerDefinitionSet'}
+    IndexerDefinitionSet:
+      type: object
+      additionalProperties: false
+      required: [commit, tree, status, fetchedAt, activatedAt, report]
+      properties:
+        commit: {type: string}
+        tree: {type: string}
+        status: {type: string, enum: [staged, active, retired]}
+        fetchedAt: {type: string, format: date-time}
+        activatedAt: {type: [string, 'null'], format: date-time}
+        report: {$ref: '#/components/schemas/IndexerDefinitionSetReport'}
+    IndexerDefinitionSetReport:
+      type: object
+      additionalProperties: false
+      required: [definitions, valid, invalid, carried, added, changed, removed, failures]
+      description: Validation and diff summary. Invalid files never replace a valid body; `carried` counts invalid files that keep the previous valid body (ACQ-048).
+      properties:
+        definitions: {type: integer, minimum: 0}
+        valid: {type: integer, minimum: 0}
+        invalid: {type: integer, minimum: 0}
+        carried: {type: integer, minimum: 0}
+        added: {type: array, items: {type: string}}
+        changed: {type: array, items: {type: string}}
+        removed: {type: array, items: {type: string}}
+        failures:
+          type: array
+          items: {$ref: '#/components/schemas/IndexerDefinitionFailure'}
+    IndexerDefinitionFailure:
+      type: object
+      additionalProperties: false
+      required: [id, errors, issues]
+      properties:
+        id: {type: string}
+        errors: {type: integer, minimum: 1}
+        issues:
+          type: array
+          maxItems: 16
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, line, column]
+            properties:
+              code: {type: string, maxLength: 64, description: 'Fixed code: `yaml`, `template-compile`, `regex-compile` or `schema-version`.'}
+              line: {type: integer, minimum: 0}
+              column: {type: integer, minimum: 0}
     IndexerFields:
       type: object
       properties:

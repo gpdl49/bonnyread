@@ -16,6 +16,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionbody"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
@@ -321,6 +325,90 @@ func init() {
 	customformatconditionDescRequired := customformatconditionFields[7].Descriptor()
 	// customformatcondition.DefaultRequired holds the default value on creation for the required field.
 	customformatcondition.DefaultRequired = customformatconditionDescRequired.Default.(bool)
+	definitionFields := schema.Definition{}.Fields()
+	_ = definitionFields
+	// definitionDescDefID is the schema descriptor for def_id field.
+	definitionDescDefID := definitionFields[2].Descriptor()
+	// definition.DefIDValidator is a validator for the "def_id" field. It is called by the builders before save.
+	definition.DefIDValidator = definitionDescDefID.Validators[0].(func(string) error)
+	// definitionDescSha256 is the schema descriptor for sha256 field.
+	definitionDescSha256 := definitionFields[3].Descriptor()
+	// definition.Sha256Validator is a validator for the "sha256" field. It is called by the builders before save.
+	definition.Sha256Validator = definitionDescSha256.Validators[0].(func(string) error)
+	definitionbodyFields := schema.DefinitionBody{}.Fields()
+	_ = definitionbodyFields
+	// definitionbodyDescID is the schema descriptor for id field.
+	definitionbodyDescID := definitionbodyFields[0].Descriptor()
+	// definitionbody.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	definitionbody.IDValidator = definitionbodyDescID.Validators[0].(func(string) error)
+	definitionfeedFields := schema.DefinitionFeed{}.Fields()
+	_ = definitionfeedFields
+	// definitionfeedDescCreatedAt is the schema descriptor for created_at field.
+	definitionfeedDescCreatedAt := definitionfeedFields[0].Descriptor()
+	// definitionfeed.DefaultCreatedAt holds the default value on creation for the created_at field.
+	definitionfeed.DefaultCreatedAt = definitionfeedDescCreatedAt.Default.(func() time.Time)
+	// definitionfeedDescUpdatedAt is the schema descriptor for updated_at field.
+	definitionfeedDescUpdatedAt := definitionfeedFields[1].Descriptor()
+	// definitionfeed.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	definitionfeed.DefaultUpdatedAt = definitionfeedDescUpdatedAt.Default.(func() time.Time)
+	// definitionfeed.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	definitionfeed.UpdateDefaultUpdatedAt = definitionfeedDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// definitionfeedDescName is the schema descriptor for name field.
+	definitionfeedDescName := definitionfeedFields[3].Descriptor()
+	// definitionfeed.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	definitionfeed.NameValidator = definitionfeedDescName.Validators[0].(func(string) error)
+	// definitionfeedDescRepository is the schema descriptor for repository field.
+	definitionfeedDescRepository := definitionfeedFields[5].Descriptor()
+	// definitionfeed.RepositoryValidator is a validator for the "repository" field. It is called by the builders before save.
+	definitionfeed.RepositoryValidator = definitionfeedDescRepository.Validators[0].(func(string) error)
+	// definitionfeedDescPath is the schema descriptor for path field.
+	definitionfeedDescPath := definitionfeedFields[6].Descriptor()
+	// definitionfeed.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	definitionfeed.PathValidator = definitionfeedDescPath.Validators[0].(func(string) error)
+	// definitionfeedDescSchemaVersion is the schema descriptor for schema_version field.
+	definitionfeedDescSchemaVersion := definitionfeedFields[7].Descriptor()
+	// definitionfeed.SchemaVersionValidator is a validator for the "schema_version" field. It is called by the builders before save.
+	definitionfeed.SchemaVersionValidator = definitionfeedDescSchemaVersion.Validators[0].(func(int) error)
+	// definitionfeedDescPinnedCommit is the schema descriptor for pinned_commit field.
+	definitionfeedDescPinnedCommit := definitionfeedFields[8].Descriptor()
+	// definitionfeed.PinnedCommitValidator is a validator for the "pinned_commit" field. It is called by the builders before save.
+	definitionfeed.PinnedCommitValidator = definitionfeedDescPinnedCommit.Validators[0].(func(string) error)
+	// definitionfeedDescPinnedTree is the schema descriptor for pinned_tree field.
+	definitionfeedDescPinnedTree := definitionfeedFields[9].Descriptor()
+	// definitionfeed.PinnedTreeValidator is a validator for the "pinned_tree" field. It is called by the builders before save.
+	definitionfeed.PinnedTreeValidator = definitionfeedDescPinnedTree.Validators[0].(func(string) error)
+	// definitionfeedDescEnabled is the schema descriptor for enabled field.
+	definitionfeedDescEnabled := definitionfeedFields[10].Descriptor()
+	// definitionfeed.DefaultEnabled holds the default value on creation for the enabled field.
+	definitionfeed.DefaultEnabled = definitionfeedDescEnabled.Default.(bool)
+	// definitionfeedDescPrecedence is the schema descriptor for precedence field.
+	definitionfeedDescPrecedence := definitionfeedFields[11].Descriptor()
+	// definitionfeed.DefaultPrecedence holds the default value on creation for the precedence field.
+	definitionfeed.DefaultPrecedence = definitionfeedDescPrecedence.Default.(int)
+	// definitionfeedDescLastError is the schema descriptor for last_error field.
+	definitionfeedDescLastError := definitionfeedFields[14].Descriptor()
+	// definitionfeed.DefaultLastError holds the default value on creation for the last_error field.
+	definitionfeed.DefaultLastError = definitionfeedDescLastError.Default.(string)
+	// definitionfeedDescVersion is the schema descriptor for version field.
+	definitionfeedDescVersion := definitionfeedFields[15].Descriptor()
+	// definitionfeed.DefaultVersion holds the default value on creation for the version field.
+	definitionfeed.DefaultVersion = definitionfeedDescVersion.Default.(int)
+	// definitionfeed.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	definitionfeed.VersionValidator = definitionfeedDescVersion.Validators[0].(func(int) error)
+	definitionsetFields := schema.DefinitionSet{}.Fields()
+	_ = definitionsetFields
+	// definitionsetDescCommit is the schema descriptor for commit field.
+	definitionsetDescCommit := definitionsetFields[2].Descriptor()
+	// definitionset.CommitValidator is a validator for the "commit" field. It is called by the builders before save.
+	definitionset.CommitValidator = definitionsetDescCommit.Validators[0].(func(string) error)
+	// definitionsetDescTree is the schema descriptor for tree field.
+	definitionsetDescTree := definitionsetFields[3].Descriptor()
+	// definitionset.TreeValidator is a validator for the "tree" field. It is called by the builders before save.
+	definitionset.TreeValidator = definitionsetDescTree.Validators[0].(func(string) error)
+	// definitionsetDescFetchedAt is the schema descriptor for fetched_at field.
+	definitionsetDescFetchedAt := definitionsetFields[4].Descriptor()
+	// definitionset.DefaultFetchedAt holds the default value on creation for the fetched_at field.
+	definitionset.DefaultFetchedAt = definitionsetDescFetchedAt.Default.(func() time.Time)
 	delayprofileFields := schema.DelayProfile{}.Fields()
 	_ = delayprofileFields
 	// delayprofileDescCreatedAt is the schema descriptor for created_at field.

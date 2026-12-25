@@ -141,6 +141,54 @@ func (f CustomFormatConditionFunc) Mutate(ctx context.Context, m ent.Mutation) (
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CustomFormatConditionMutation", m)
 }
 
+// The DefinitionFunc type is an adapter to allow the use of ordinary
+// function as Definition mutator.
+type DefinitionFunc func(context.Context, *ent.DefinitionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DefinitionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DefinitionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DefinitionMutation", m)
+}
+
+// The DefinitionBodyFunc type is an adapter to allow the use of ordinary
+// function as DefinitionBody mutator.
+type DefinitionBodyFunc func(context.Context, *ent.DefinitionBodyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DefinitionBodyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DefinitionBodyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DefinitionBodyMutation", m)
+}
+
+// The DefinitionFeedFunc type is an adapter to allow the use of ordinary
+// function as DefinitionFeed mutator.
+type DefinitionFeedFunc func(context.Context, *ent.DefinitionFeedMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DefinitionFeedFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DefinitionFeedMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DefinitionFeedMutation", m)
+}
+
+// The DefinitionSetFunc type is an adapter to allow the use of ordinary
+// function as DefinitionSet mutator.
+type DefinitionSetFunc func(context.Context, *ent.DefinitionSetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DefinitionSetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DefinitionSetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DefinitionSetMutation", m)
+}
+
 // The DelayProfileFunc type is an adapter to allow the use of ordinary
 // function as DelayProfile mutator.
 type DelayProfileFunc func(context.Context, *ent.DelayProfileMutation) (ent.Value, error)

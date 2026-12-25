@@ -39,6 +39,18 @@ type CustomFormat func(*sql.Selector)
 // CustomFormatCondition is the predicate function for customformatcondition builders.
 type CustomFormatCondition func(*sql.Selector)
 
+// Definition is the predicate function for definition builders.
+type Definition func(*sql.Selector)
+
+// DefinitionBody is the predicate function for definitionbody builders.
+type DefinitionBody func(*sql.Selector)
+
+// DefinitionFeed is the predicate function for definitionfeed builders.
+type DefinitionFeed func(*sql.Selector)
+
+// DefinitionSet is the predicate function for definitionset builders.
+type DefinitionSet func(*sql.Selector)
+
 // DelayProfile is the predicate function for delayprofile builders.
 type DelayProfile func(*sql.Selector)
 

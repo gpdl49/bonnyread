@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
@@ -27,6 +28,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionbody"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
@@ -126,6 +131,10 @@ const (
 	TypeCredential               = "Credential"
 	TypeCustomFormat             = "CustomFormat"
 	TypeCustomFormatCondition    = "CustomFormatCondition"
+	TypeDefinition               = "Definition"
+	TypeDefinitionBody           = "DefinitionBody"
+	TypeDefinitionFeed           = "DefinitionFeed"
+	TypeDefinitionSet            = "DefinitionSet"
 	TypeDelayProfile             = "DelayProfile"
 	TypeDelaySlot                = "DelaySlot"
 	TypeDeviceCredential         = "DeviceCredential"
@@ -9748,6 +9757,3109 @@ func (m *CustomFormatConditionMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown CustomFormatCondition edge %s", name)
+}
+
+// DefinitionMutation represents an operation that mutates the Definition nodes in the graph.
+type DefinitionMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int64
+	def_id        *string
+	sha256        *string
+	meta          *feed.Meta
+	carried_from  *string
+	clearedFields map[string]struct{}
+	set           *int64
+	clearedset    bool
+	done          bool
+	oldValue      func(context.Context) (*Definition, error)
+	predicates    []predicate.Definition
+}
+
+var _ ent.Mutation = (*DefinitionMutation)(nil)
+
+// definitionOption allows management of the mutation configuration using functional options.
+type definitionOption func(*DefinitionMutation)
+
+// newDefinitionMutation creates new mutation for the Definition entity.
+func newDefinitionMutation(c config, op Op, opts ...definitionOption) *DefinitionMutation {
+	m := &DefinitionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDefinition,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDefinitionID sets the ID field of the mutation.
+func withDefinitionID(id int64) definitionOption {
+	return func(m *DefinitionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Definition
+		)
+		m.oldValue = func(ctx context.Context) (*Definition, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Definition.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDefinition sets the old Definition of the mutation.
+func withDefinition(node *Definition) definitionOption {
+	return func(m *DefinitionMutation) {
+		m.oldValue = func(context.Context) (*Definition, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DefinitionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DefinitionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Definition entities.
+func (m *DefinitionMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DefinitionMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DefinitionMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Definition.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSetID sets the "set_id" field.
+func (m *DefinitionMutation) SetSetID(i int64) {
+	m.set = &i
+}
+
+// GetSetID returns the value of the "set_id" field in the mutation.
+func (m *DefinitionMutation) GetSetID() (r int64, exists bool) {
+	v := m.set
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSetID returns the old "set_id" field's value of the Definition entity.
+// If the Definition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionMutation) OldSetID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSetID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSetID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSetID: %w", err)
+	}
+	return oldValue.SetID, nil
+}
+
+// ResetSetID resets all changes to the "set_id" field.
+func (m *DefinitionMutation) ResetSetID() {
+	m.set = nil
+}
+
+// SetDefID sets the "def_id" field.
+func (m *DefinitionMutation) SetDefID(s string) {
+	m.def_id = &s
+}
+
+// DefID returns the value of the "def_id" field in the mutation.
+func (m *DefinitionMutation) DefID() (r string, exists bool) {
+	v := m.def_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefID returns the old "def_id" field's value of the Definition entity.
+// If the Definition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionMutation) OldDefID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefID: %w", err)
+	}
+	return oldValue.DefID, nil
+}
+
+// ResetDefID resets all changes to the "def_id" field.
+func (m *DefinitionMutation) ResetDefID() {
+	m.def_id = nil
+}
+
+// SetSha256 sets the "sha256" field.
+func (m *DefinitionMutation) SetSha256(s string) {
+	m.sha256 = &s
+}
+
+// Sha256 returns the value of the "sha256" field in the mutation.
+func (m *DefinitionMutation) Sha256() (r string, exists bool) {
+	v := m.sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSha256 returns the old "sha256" field's value of the Definition entity.
+// If the Definition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionMutation) OldSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSha256: %w", err)
+	}
+	return oldValue.Sha256, nil
+}
+
+// ResetSha256 resets all changes to the "sha256" field.
+func (m *DefinitionMutation) ResetSha256() {
+	m.sha256 = nil
+}
+
+// SetMeta sets the "meta" field.
+func (m *DefinitionMutation) SetMeta(f feed.Meta) {
+	m.meta = &f
+}
+
+// Meta returns the value of the "meta" field in the mutation.
+func (m *DefinitionMutation) Meta() (r feed.Meta, exists bool) {
+	v := m.meta
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMeta returns the old "meta" field's value of the Definition entity.
+// If the Definition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionMutation) OldMeta(ctx context.Context) (v feed.Meta, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMeta is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMeta requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMeta: %w", err)
+	}
+	return oldValue.Meta, nil
+}
+
+// ResetMeta resets all changes to the "meta" field.
+func (m *DefinitionMutation) ResetMeta() {
+	m.meta = nil
+}
+
+// SetCarriedFrom sets the "carried_from" field.
+func (m *DefinitionMutation) SetCarriedFrom(s string) {
+	m.carried_from = &s
+}
+
+// CarriedFrom returns the value of the "carried_from" field in the mutation.
+func (m *DefinitionMutation) CarriedFrom() (r string, exists bool) {
+	v := m.carried_from
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCarriedFrom returns the old "carried_from" field's value of the Definition entity.
+// If the Definition object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionMutation) OldCarriedFrom(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCarriedFrom is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCarriedFrom requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCarriedFrom: %w", err)
+	}
+	return oldValue.CarriedFrom, nil
+}
+
+// ClearCarriedFrom clears the value of the "carried_from" field.
+func (m *DefinitionMutation) ClearCarriedFrom() {
+	m.carried_from = nil
+	m.clearedFields[definition.FieldCarriedFrom] = struct{}{}
+}
+
+// CarriedFromCleared returns if the "carried_from" field was cleared in this mutation.
+func (m *DefinitionMutation) CarriedFromCleared() bool {
+	_, ok := m.clearedFields[definition.FieldCarriedFrom]
+	return ok
+}
+
+// ResetCarriedFrom resets all changes to the "carried_from" field.
+func (m *DefinitionMutation) ResetCarriedFrom() {
+	m.carried_from = nil
+	delete(m.clearedFields, definition.FieldCarriedFrom)
+}
+
+// ClearSet clears the "set" edge to the DefinitionSet entity.
+func (m *DefinitionMutation) ClearSet() {
+	m.clearedset = true
+	m.clearedFields[definition.FieldSetID] = struct{}{}
+}
+
+// SetCleared reports if the "set" edge to the DefinitionSet entity was cleared.
+func (m *DefinitionMutation) SetCleared() bool {
+	return m.clearedset
+}
+
+// SetIDs returns the "set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SetID instead. It exists only for internal usage by the builders.
+func (m *DefinitionMutation) SetIDs() (ids []int64) {
+	if id := m.set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSet resets all changes to the "set" edge.
+func (m *DefinitionMutation) ResetSet() {
+	m.set = nil
+	m.clearedset = false
+}
+
+// Where appends a list predicates to the DefinitionMutation builder.
+func (m *DefinitionMutation) Where(ps ...predicate.Definition) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DefinitionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DefinitionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Definition, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DefinitionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DefinitionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Definition).
+func (m *DefinitionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DefinitionMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.set != nil {
+		fields = append(fields, definition.FieldSetID)
+	}
+	if m.def_id != nil {
+		fields = append(fields, definition.FieldDefID)
+	}
+	if m.sha256 != nil {
+		fields = append(fields, definition.FieldSha256)
+	}
+	if m.meta != nil {
+		fields = append(fields, definition.FieldMeta)
+	}
+	if m.carried_from != nil {
+		fields = append(fields, definition.FieldCarriedFrom)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DefinitionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case definition.FieldSetID:
+		return m.GetSetID()
+	case definition.FieldDefID:
+		return m.DefID()
+	case definition.FieldSha256:
+		return m.Sha256()
+	case definition.FieldMeta:
+		return m.Meta()
+	case definition.FieldCarriedFrom:
+		return m.CarriedFrom()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DefinitionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case definition.FieldSetID:
+		return m.OldSetID(ctx)
+	case definition.FieldDefID:
+		return m.OldDefID(ctx)
+	case definition.FieldSha256:
+		return m.OldSha256(ctx)
+	case definition.FieldMeta:
+		return m.OldMeta(ctx)
+	case definition.FieldCarriedFrom:
+		return m.OldCarriedFrom(ctx)
+	}
+	return nil, fmt.Errorf("unknown Definition field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DefinitionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case definition.FieldSetID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSetID(v)
+		return nil
+	case definition.FieldDefID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefID(v)
+		return nil
+	case definition.FieldSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSha256(v)
+		return nil
+	case definition.FieldMeta:
+		v, ok := value.(feed.Meta)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMeta(v)
+		return nil
+	case definition.FieldCarriedFrom:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCarriedFrom(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Definition field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DefinitionMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DefinitionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DefinitionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown Definition numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DefinitionMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(definition.FieldCarriedFrom) {
+		fields = append(fields, definition.FieldCarriedFrom)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DefinitionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DefinitionMutation) ClearField(name string) error {
+	switch name {
+	case definition.FieldCarriedFrom:
+		m.ClearCarriedFrom()
+		return nil
+	}
+	return fmt.Errorf("unknown Definition nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DefinitionMutation) ResetField(name string) error {
+	switch name {
+	case definition.FieldSetID:
+		m.ResetSetID()
+		return nil
+	case definition.FieldDefID:
+		m.ResetDefID()
+		return nil
+	case definition.FieldSha256:
+		m.ResetSha256()
+		return nil
+	case definition.FieldMeta:
+		m.ResetMeta()
+		return nil
+	case definition.FieldCarriedFrom:
+		m.ResetCarriedFrom()
+		return nil
+	}
+	return fmt.Errorf("unknown Definition field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DefinitionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.set != nil {
+		edges = append(edges, definition.EdgeSet)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DefinitionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case definition.EdgeSet:
+		if id := m.set; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DefinitionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DefinitionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DefinitionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedset {
+		edges = append(edges, definition.EdgeSet)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DefinitionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case definition.EdgeSet:
+		return m.clearedset
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DefinitionMutation) ClearEdge(name string) error {
+	switch name {
+	case definition.EdgeSet:
+		m.ClearSet()
+		return nil
+	}
+	return fmt.Errorf("unknown Definition unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DefinitionMutation) ResetEdge(name string) error {
+	switch name {
+	case definition.EdgeSet:
+		m.ResetSet()
+		return nil
+	}
+	return fmt.Errorf("unknown Definition edge %s", name)
+}
+
+// DefinitionBodyMutation represents an operation that mutates the DefinitionBody nodes in the graph.
+type DefinitionBodyMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	body          *string
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*DefinitionBody, error)
+	predicates    []predicate.DefinitionBody
+}
+
+var _ ent.Mutation = (*DefinitionBodyMutation)(nil)
+
+// definitionbodyOption allows management of the mutation configuration using functional options.
+type definitionbodyOption func(*DefinitionBodyMutation)
+
+// newDefinitionBodyMutation creates new mutation for the DefinitionBody entity.
+func newDefinitionBodyMutation(c config, op Op, opts ...definitionbodyOption) *DefinitionBodyMutation {
+	m := &DefinitionBodyMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDefinitionBody,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDefinitionBodyID sets the ID field of the mutation.
+func withDefinitionBodyID(id string) definitionbodyOption {
+	return func(m *DefinitionBodyMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DefinitionBody
+		)
+		m.oldValue = func(ctx context.Context) (*DefinitionBody, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DefinitionBody.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDefinitionBody sets the old DefinitionBody of the mutation.
+func withDefinitionBody(node *DefinitionBody) definitionbodyOption {
+	return func(m *DefinitionBodyMutation) {
+		m.oldValue = func(context.Context) (*DefinitionBody, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DefinitionBodyMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DefinitionBodyMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DefinitionBody entities.
+func (m *DefinitionBodyMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DefinitionBodyMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DefinitionBodyMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DefinitionBody.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetBody sets the "body" field.
+func (m *DefinitionBodyMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *DefinitionBodyMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the DefinitionBody entity.
+// If the DefinitionBody object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionBodyMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *DefinitionBodyMutation) ResetBody() {
+	m.body = nil
+}
+
+// Where appends a list predicates to the DefinitionBodyMutation builder.
+func (m *DefinitionBodyMutation) Where(ps ...predicate.DefinitionBody) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DefinitionBodyMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DefinitionBodyMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DefinitionBody, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DefinitionBodyMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DefinitionBodyMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DefinitionBody).
+func (m *DefinitionBodyMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DefinitionBodyMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.body != nil {
+		fields = append(fields, definitionbody.FieldBody)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DefinitionBodyMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case definitionbody.FieldBody:
+		return m.Body()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DefinitionBodyMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case definitionbody.FieldBody:
+		return m.OldBody(ctx)
+	}
+	return nil, fmt.Errorf("unknown DefinitionBody field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DefinitionBodyMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case definitionbody.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionBody field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DefinitionBodyMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DefinitionBodyMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DefinitionBodyMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown DefinitionBody numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DefinitionBodyMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DefinitionBodyMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DefinitionBodyMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown DefinitionBody nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DefinitionBodyMutation) ResetField(name string) error {
+	switch name {
+	case definitionbody.FieldBody:
+		m.ResetBody()
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionBody field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DefinitionBodyMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DefinitionBodyMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DefinitionBodyMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DefinitionBodyMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DefinitionBodyMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DefinitionBodyMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DefinitionBodyMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DefinitionBody unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DefinitionBodyMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DefinitionBody edge %s", name)
+}
+
+// DefinitionFeedMutation represents an operation that mutates the DefinitionFeed nodes in the graph.
+type DefinitionFeedMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int64
+	created_at        *time.Time
+	updated_at        *time.Time
+	name              *string
+	kind              *definitionfeed.Kind
+	repository        *string
+	_path             *string
+	schema_version    *int
+	addschema_version *int
+	pinned_commit     *string
+	pinned_tree       *string
+	enabled           *bool
+	precedence        *int
+	addprecedence     *int
+	proxy_id          *string
+	last_checked_at   *time.Time
+	last_error        *string
+	version           *int
+	addversion        *int
+	clearedFields     map[string]struct{}
+	sets              map[int64]struct{}
+	removedsets       map[int64]struct{}
+	clearedsets       bool
+	done              bool
+	oldValue          func(context.Context) (*DefinitionFeed, error)
+	predicates        []predicate.DefinitionFeed
+}
+
+var _ ent.Mutation = (*DefinitionFeedMutation)(nil)
+
+// definitionfeedOption allows management of the mutation configuration using functional options.
+type definitionfeedOption func(*DefinitionFeedMutation)
+
+// newDefinitionFeedMutation creates new mutation for the DefinitionFeed entity.
+func newDefinitionFeedMutation(c config, op Op, opts ...definitionfeedOption) *DefinitionFeedMutation {
+	m := &DefinitionFeedMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDefinitionFeed,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDefinitionFeedID sets the ID field of the mutation.
+func withDefinitionFeedID(id int64) definitionfeedOption {
+	return func(m *DefinitionFeedMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DefinitionFeed
+		)
+		m.oldValue = func(ctx context.Context) (*DefinitionFeed, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DefinitionFeed.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDefinitionFeed sets the old DefinitionFeed of the mutation.
+func withDefinitionFeed(node *DefinitionFeed) definitionfeedOption {
+	return func(m *DefinitionFeedMutation) {
+		m.oldValue = func(context.Context) (*DefinitionFeed, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DefinitionFeedMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DefinitionFeedMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DefinitionFeed entities.
+func (m *DefinitionFeedMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DefinitionFeedMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DefinitionFeedMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DefinitionFeed.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DefinitionFeedMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DefinitionFeedMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DefinitionFeedMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *DefinitionFeedMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *DefinitionFeedMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *DefinitionFeedMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetName sets the "name" field.
+func (m *DefinitionFeedMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *DefinitionFeedMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *DefinitionFeedMutation) ResetName() {
+	m.name = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *DefinitionFeedMutation) SetKind(d definitionfeed.Kind) {
+	m.kind = &d
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *DefinitionFeedMutation) Kind() (r definitionfeed.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldKind(ctx context.Context) (v definitionfeed.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *DefinitionFeedMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetRepository sets the "repository" field.
+func (m *DefinitionFeedMutation) SetRepository(s string) {
+	m.repository = &s
+}
+
+// Repository returns the value of the "repository" field in the mutation.
+func (m *DefinitionFeedMutation) Repository() (r string, exists bool) {
+	v := m.repository
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRepository returns the old "repository" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldRepository(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRepository is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRepository requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRepository: %w", err)
+	}
+	return oldValue.Repository, nil
+}
+
+// ResetRepository resets all changes to the "repository" field.
+func (m *DefinitionFeedMutation) ResetRepository() {
+	m.repository = nil
+}
+
+// SetPath sets the "path" field.
+func (m *DefinitionFeedMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *DefinitionFeedMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *DefinitionFeedMutation) ResetPath() {
+	m._path = nil
+}
+
+// SetSchemaVersion sets the "schema_version" field.
+func (m *DefinitionFeedMutation) SetSchemaVersion(i int) {
+	m.schema_version = &i
+	m.addschema_version = nil
+}
+
+// SchemaVersion returns the value of the "schema_version" field in the mutation.
+func (m *DefinitionFeedMutation) SchemaVersion() (r int, exists bool) {
+	v := m.schema_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSchemaVersion returns the old "schema_version" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldSchemaVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSchemaVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSchemaVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSchemaVersion: %w", err)
+	}
+	return oldValue.SchemaVersion, nil
+}
+
+// AddSchemaVersion adds i to the "schema_version" field.
+func (m *DefinitionFeedMutation) AddSchemaVersion(i int) {
+	if m.addschema_version != nil {
+		*m.addschema_version += i
+	} else {
+		m.addschema_version = &i
+	}
+}
+
+// AddedSchemaVersion returns the value that was added to the "schema_version" field in this mutation.
+func (m *DefinitionFeedMutation) AddedSchemaVersion() (r int, exists bool) {
+	v := m.addschema_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSchemaVersion resets all changes to the "schema_version" field.
+func (m *DefinitionFeedMutation) ResetSchemaVersion() {
+	m.schema_version = nil
+	m.addschema_version = nil
+}
+
+// SetPinnedCommit sets the "pinned_commit" field.
+func (m *DefinitionFeedMutation) SetPinnedCommit(s string) {
+	m.pinned_commit = &s
+}
+
+// PinnedCommit returns the value of the "pinned_commit" field in the mutation.
+func (m *DefinitionFeedMutation) PinnedCommit() (r string, exists bool) {
+	v := m.pinned_commit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPinnedCommit returns the old "pinned_commit" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldPinnedCommit(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPinnedCommit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPinnedCommit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPinnedCommit: %w", err)
+	}
+	return oldValue.PinnedCommit, nil
+}
+
+// ResetPinnedCommit resets all changes to the "pinned_commit" field.
+func (m *DefinitionFeedMutation) ResetPinnedCommit() {
+	m.pinned_commit = nil
+}
+
+// SetPinnedTree sets the "pinned_tree" field.
+func (m *DefinitionFeedMutation) SetPinnedTree(s string) {
+	m.pinned_tree = &s
+}
+
+// PinnedTree returns the value of the "pinned_tree" field in the mutation.
+func (m *DefinitionFeedMutation) PinnedTree() (r string, exists bool) {
+	v := m.pinned_tree
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPinnedTree returns the old "pinned_tree" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldPinnedTree(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPinnedTree is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPinnedTree requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPinnedTree: %w", err)
+	}
+	return oldValue.PinnedTree, nil
+}
+
+// ResetPinnedTree resets all changes to the "pinned_tree" field.
+func (m *DefinitionFeedMutation) ResetPinnedTree() {
+	m.pinned_tree = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *DefinitionFeedMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *DefinitionFeedMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *DefinitionFeedMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetPrecedence sets the "precedence" field.
+func (m *DefinitionFeedMutation) SetPrecedence(i int) {
+	m.precedence = &i
+	m.addprecedence = nil
+}
+
+// Precedence returns the value of the "precedence" field in the mutation.
+func (m *DefinitionFeedMutation) Precedence() (r int, exists bool) {
+	v := m.precedence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrecedence returns the old "precedence" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldPrecedence(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrecedence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrecedence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrecedence: %w", err)
+	}
+	return oldValue.Precedence, nil
+}
+
+// AddPrecedence adds i to the "precedence" field.
+func (m *DefinitionFeedMutation) AddPrecedence(i int) {
+	if m.addprecedence != nil {
+		*m.addprecedence += i
+	} else {
+		m.addprecedence = &i
+	}
+}
+
+// AddedPrecedence returns the value that was added to the "precedence" field in this mutation.
+func (m *DefinitionFeedMutation) AddedPrecedence() (r int, exists bool) {
+	v := m.addprecedence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPrecedence resets all changes to the "precedence" field.
+func (m *DefinitionFeedMutation) ResetPrecedence() {
+	m.precedence = nil
+	m.addprecedence = nil
+}
+
+// SetProxyID sets the "proxy_id" field.
+func (m *DefinitionFeedMutation) SetProxyID(s string) {
+	m.proxy_id = &s
+}
+
+// ProxyID returns the value of the "proxy_id" field in the mutation.
+func (m *DefinitionFeedMutation) ProxyID() (r string, exists bool) {
+	v := m.proxy_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProxyID returns the old "proxy_id" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldProxyID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProxyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProxyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProxyID: %w", err)
+	}
+	return oldValue.ProxyID, nil
+}
+
+// ClearProxyID clears the value of the "proxy_id" field.
+func (m *DefinitionFeedMutation) ClearProxyID() {
+	m.proxy_id = nil
+	m.clearedFields[definitionfeed.FieldProxyID] = struct{}{}
+}
+
+// ProxyIDCleared returns if the "proxy_id" field was cleared in this mutation.
+func (m *DefinitionFeedMutation) ProxyIDCleared() bool {
+	_, ok := m.clearedFields[definitionfeed.FieldProxyID]
+	return ok
+}
+
+// ResetProxyID resets all changes to the "proxy_id" field.
+func (m *DefinitionFeedMutation) ResetProxyID() {
+	m.proxy_id = nil
+	delete(m.clearedFields, definitionfeed.FieldProxyID)
+}
+
+// SetLastCheckedAt sets the "last_checked_at" field.
+func (m *DefinitionFeedMutation) SetLastCheckedAt(t time.Time) {
+	m.last_checked_at = &t
+}
+
+// LastCheckedAt returns the value of the "last_checked_at" field in the mutation.
+func (m *DefinitionFeedMutation) LastCheckedAt() (r time.Time, exists bool) {
+	v := m.last_checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastCheckedAt returns the old "last_checked_at" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldLastCheckedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastCheckedAt: %w", err)
+	}
+	return oldValue.LastCheckedAt, nil
+}
+
+// ClearLastCheckedAt clears the value of the "last_checked_at" field.
+func (m *DefinitionFeedMutation) ClearLastCheckedAt() {
+	m.last_checked_at = nil
+	m.clearedFields[definitionfeed.FieldLastCheckedAt] = struct{}{}
+}
+
+// LastCheckedAtCleared returns if the "last_checked_at" field was cleared in this mutation.
+func (m *DefinitionFeedMutation) LastCheckedAtCleared() bool {
+	_, ok := m.clearedFields[definitionfeed.FieldLastCheckedAt]
+	return ok
+}
+
+// ResetLastCheckedAt resets all changes to the "last_checked_at" field.
+func (m *DefinitionFeedMutation) ResetLastCheckedAt() {
+	m.last_checked_at = nil
+	delete(m.clearedFields, definitionfeed.FieldLastCheckedAt)
+}
+
+// SetLastError sets the "last_error" field.
+func (m *DefinitionFeedMutation) SetLastError(s string) {
+	m.last_error = &s
+}
+
+// LastError returns the value of the "last_error" field in the mutation.
+func (m *DefinitionFeedMutation) LastError() (r string, exists bool) {
+	v := m.last_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastError returns the old "last_error" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldLastError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastError: %w", err)
+	}
+	return oldValue.LastError, nil
+}
+
+// ResetLastError resets all changes to the "last_error" field.
+func (m *DefinitionFeedMutation) ResetLastError() {
+	m.last_error = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *DefinitionFeedMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *DefinitionFeedMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the DefinitionFeed entity.
+// If the DefinitionFeed object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionFeedMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *DefinitionFeedMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *DefinitionFeedMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *DefinitionFeedMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// AddSetIDs adds the "sets" edge to the DefinitionSet entity by ids.
+func (m *DefinitionFeedMutation) AddSetIDs(ids ...int64) {
+	if m.sets == nil {
+		m.sets = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.sets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSets clears the "sets" edge to the DefinitionSet entity.
+func (m *DefinitionFeedMutation) ClearSets() {
+	m.clearedsets = true
+}
+
+// SetsCleared reports if the "sets" edge to the DefinitionSet entity was cleared.
+func (m *DefinitionFeedMutation) SetsCleared() bool {
+	return m.clearedsets
+}
+
+// RemoveSetIDs removes the "sets" edge to the DefinitionSet entity by IDs.
+func (m *DefinitionFeedMutation) RemoveSetIDs(ids ...int64) {
+	if m.removedsets == nil {
+		m.removedsets = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.sets, ids[i])
+		m.removedsets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSets returns the removed IDs of the "sets" edge to the DefinitionSet entity.
+func (m *DefinitionFeedMutation) RemovedSetsIDs() (ids []int64) {
+	for id := range m.removedsets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SetsIDs returns the "sets" edge IDs in the mutation.
+func (m *DefinitionFeedMutation) SetsIDs() (ids []int64) {
+	for id := range m.sets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSets resets all changes to the "sets" edge.
+func (m *DefinitionFeedMutation) ResetSets() {
+	m.sets = nil
+	m.clearedsets = false
+	m.removedsets = nil
+}
+
+// Where appends a list predicates to the DefinitionFeedMutation builder.
+func (m *DefinitionFeedMutation) Where(ps ...predicate.DefinitionFeed) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DefinitionFeedMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DefinitionFeedMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DefinitionFeed, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DefinitionFeedMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DefinitionFeedMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DefinitionFeed).
+func (m *DefinitionFeedMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DefinitionFeedMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.created_at != nil {
+		fields = append(fields, definitionfeed.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, definitionfeed.FieldUpdatedAt)
+	}
+	if m.name != nil {
+		fields = append(fields, definitionfeed.FieldName)
+	}
+	if m.kind != nil {
+		fields = append(fields, definitionfeed.FieldKind)
+	}
+	if m.repository != nil {
+		fields = append(fields, definitionfeed.FieldRepository)
+	}
+	if m._path != nil {
+		fields = append(fields, definitionfeed.FieldPath)
+	}
+	if m.schema_version != nil {
+		fields = append(fields, definitionfeed.FieldSchemaVersion)
+	}
+	if m.pinned_commit != nil {
+		fields = append(fields, definitionfeed.FieldPinnedCommit)
+	}
+	if m.pinned_tree != nil {
+		fields = append(fields, definitionfeed.FieldPinnedTree)
+	}
+	if m.enabled != nil {
+		fields = append(fields, definitionfeed.FieldEnabled)
+	}
+	if m.precedence != nil {
+		fields = append(fields, definitionfeed.FieldPrecedence)
+	}
+	if m.proxy_id != nil {
+		fields = append(fields, definitionfeed.FieldProxyID)
+	}
+	if m.last_checked_at != nil {
+		fields = append(fields, definitionfeed.FieldLastCheckedAt)
+	}
+	if m.last_error != nil {
+		fields = append(fields, definitionfeed.FieldLastError)
+	}
+	if m.version != nil {
+		fields = append(fields, definitionfeed.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DefinitionFeedMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case definitionfeed.FieldCreatedAt:
+		return m.CreatedAt()
+	case definitionfeed.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case definitionfeed.FieldName:
+		return m.Name()
+	case definitionfeed.FieldKind:
+		return m.Kind()
+	case definitionfeed.FieldRepository:
+		return m.Repository()
+	case definitionfeed.FieldPath:
+		return m.Path()
+	case definitionfeed.FieldSchemaVersion:
+		return m.SchemaVersion()
+	case definitionfeed.FieldPinnedCommit:
+		return m.PinnedCommit()
+	case definitionfeed.FieldPinnedTree:
+		return m.PinnedTree()
+	case definitionfeed.FieldEnabled:
+		return m.Enabled()
+	case definitionfeed.FieldPrecedence:
+		return m.Precedence()
+	case definitionfeed.FieldProxyID:
+		return m.ProxyID()
+	case definitionfeed.FieldLastCheckedAt:
+		return m.LastCheckedAt()
+	case definitionfeed.FieldLastError:
+		return m.LastError()
+	case definitionfeed.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DefinitionFeedMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case definitionfeed.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case definitionfeed.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case definitionfeed.FieldName:
+		return m.OldName(ctx)
+	case definitionfeed.FieldKind:
+		return m.OldKind(ctx)
+	case definitionfeed.FieldRepository:
+		return m.OldRepository(ctx)
+	case definitionfeed.FieldPath:
+		return m.OldPath(ctx)
+	case definitionfeed.FieldSchemaVersion:
+		return m.OldSchemaVersion(ctx)
+	case definitionfeed.FieldPinnedCommit:
+		return m.OldPinnedCommit(ctx)
+	case definitionfeed.FieldPinnedTree:
+		return m.OldPinnedTree(ctx)
+	case definitionfeed.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case definitionfeed.FieldPrecedence:
+		return m.OldPrecedence(ctx)
+	case definitionfeed.FieldProxyID:
+		return m.OldProxyID(ctx)
+	case definitionfeed.FieldLastCheckedAt:
+		return m.OldLastCheckedAt(ctx)
+	case definitionfeed.FieldLastError:
+		return m.OldLastError(ctx)
+	case definitionfeed.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown DefinitionFeed field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DefinitionFeedMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case definitionfeed.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case definitionfeed.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case definitionfeed.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case definitionfeed.FieldKind:
+		v, ok := value.(definitionfeed.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case definitionfeed.FieldRepository:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRepository(v)
+		return nil
+	case definitionfeed.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
+		return nil
+	case definitionfeed.FieldSchemaVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSchemaVersion(v)
+		return nil
+	case definitionfeed.FieldPinnedCommit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPinnedCommit(v)
+		return nil
+	case definitionfeed.FieldPinnedTree:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPinnedTree(v)
+		return nil
+	case definitionfeed.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case definitionfeed.FieldPrecedence:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrecedence(v)
+		return nil
+	case definitionfeed.FieldProxyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProxyID(v)
+		return nil
+	case definitionfeed.FieldLastCheckedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastCheckedAt(v)
+		return nil
+	case definitionfeed.FieldLastError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastError(v)
+		return nil
+	case definitionfeed.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionFeed field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DefinitionFeedMutation) AddedFields() []string {
+	var fields []string
+	if m.addschema_version != nil {
+		fields = append(fields, definitionfeed.FieldSchemaVersion)
+	}
+	if m.addprecedence != nil {
+		fields = append(fields, definitionfeed.FieldPrecedence)
+	}
+	if m.addversion != nil {
+		fields = append(fields, definitionfeed.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DefinitionFeedMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case definitionfeed.FieldSchemaVersion:
+		return m.AddedSchemaVersion()
+	case definitionfeed.FieldPrecedence:
+		return m.AddedPrecedence()
+	case definitionfeed.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DefinitionFeedMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case definitionfeed.FieldSchemaVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSchemaVersion(v)
+		return nil
+	case definitionfeed.FieldPrecedence:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPrecedence(v)
+		return nil
+	case definitionfeed.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionFeed numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DefinitionFeedMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(definitionfeed.FieldProxyID) {
+		fields = append(fields, definitionfeed.FieldProxyID)
+	}
+	if m.FieldCleared(definitionfeed.FieldLastCheckedAt) {
+		fields = append(fields, definitionfeed.FieldLastCheckedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DefinitionFeedMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DefinitionFeedMutation) ClearField(name string) error {
+	switch name {
+	case definitionfeed.FieldProxyID:
+		m.ClearProxyID()
+		return nil
+	case definitionfeed.FieldLastCheckedAt:
+		m.ClearLastCheckedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionFeed nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DefinitionFeedMutation) ResetField(name string) error {
+	switch name {
+	case definitionfeed.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case definitionfeed.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case definitionfeed.FieldName:
+		m.ResetName()
+		return nil
+	case definitionfeed.FieldKind:
+		m.ResetKind()
+		return nil
+	case definitionfeed.FieldRepository:
+		m.ResetRepository()
+		return nil
+	case definitionfeed.FieldPath:
+		m.ResetPath()
+		return nil
+	case definitionfeed.FieldSchemaVersion:
+		m.ResetSchemaVersion()
+		return nil
+	case definitionfeed.FieldPinnedCommit:
+		m.ResetPinnedCommit()
+		return nil
+	case definitionfeed.FieldPinnedTree:
+		m.ResetPinnedTree()
+		return nil
+	case definitionfeed.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case definitionfeed.FieldPrecedence:
+		m.ResetPrecedence()
+		return nil
+	case definitionfeed.FieldProxyID:
+		m.ResetProxyID()
+		return nil
+	case definitionfeed.FieldLastCheckedAt:
+		m.ResetLastCheckedAt()
+		return nil
+	case definitionfeed.FieldLastError:
+		m.ResetLastError()
+		return nil
+	case definitionfeed.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionFeed field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DefinitionFeedMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.sets != nil {
+		edges = append(edges, definitionfeed.EdgeSets)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DefinitionFeedMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case definitionfeed.EdgeSets:
+		ids := make([]ent.Value, 0, len(m.sets))
+		for id := range m.sets {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DefinitionFeedMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedsets != nil {
+		edges = append(edges, definitionfeed.EdgeSets)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DefinitionFeedMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case definitionfeed.EdgeSets:
+		ids := make([]ent.Value, 0, len(m.removedsets))
+		for id := range m.removedsets {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DefinitionFeedMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedsets {
+		edges = append(edges, definitionfeed.EdgeSets)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DefinitionFeedMutation) EdgeCleared(name string) bool {
+	switch name {
+	case definitionfeed.EdgeSets:
+		return m.clearedsets
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DefinitionFeedMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown DefinitionFeed unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DefinitionFeedMutation) ResetEdge(name string) error {
+	switch name {
+	case definitionfeed.EdgeSets:
+		m.ResetSets()
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionFeed edge %s", name)
+}
+
+// DefinitionSetMutation represents an operation that mutates the DefinitionSet nodes in the graph.
+type DefinitionSetMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *int64
+	commit             *string
+	tree               *string
+	fetched_at         *time.Time
+	activated_at       *time.Time
+	status             *definitionset.Status
+	report             *feed.Report
+	clearedFields      map[string]struct{}
+	feed               *int64
+	clearedfeed        bool
+	definitions        map[int64]struct{}
+	removeddefinitions map[int64]struct{}
+	cleareddefinitions bool
+	done               bool
+	oldValue           func(context.Context) (*DefinitionSet, error)
+	predicates         []predicate.DefinitionSet
+}
+
+var _ ent.Mutation = (*DefinitionSetMutation)(nil)
+
+// definitionsetOption allows management of the mutation configuration using functional options.
+type definitionsetOption func(*DefinitionSetMutation)
+
+// newDefinitionSetMutation creates new mutation for the DefinitionSet entity.
+func newDefinitionSetMutation(c config, op Op, opts ...definitionsetOption) *DefinitionSetMutation {
+	m := &DefinitionSetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDefinitionSet,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDefinitionSetID sets the ID field of the mutation.
+func withDefinitionSetID(id int64) definitionsetOption {
+	return func(m *DefinitionSetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DefinitionSet
+		)
+		m.oldValue = func(ctx context.Context) (*DefinitionSet, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DefinitionSet.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDefinitionSet sets the old DefinitionSet of the mutation.
+func withDefinitionSet(node *DefinitionSet) definitionsetOption {
+	return func(m *DefinitionSetMutation) {
+		m.oldValue = func(context.Context) (*DefinitionSet, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DefinitionSetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DefinitionSetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DefinitionSet entities.
+func (m *DefinitionSetMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DefinitionSetMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DefinitionSetMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DefinitionSet.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetFeedID sets the "feed_id" field.
+func (m *DefinitionSetMutation) SetFeedID(i int64) {
+	m.feed = &i
+}
+
+// FeedID returns the value of the "feed_id" field in the mutation.
+func (m *DefinitionSetMutation) FeedID() (r int64, exists bool) {
+	v := m.feed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFeedID returns the old "feed_id" field's value of the DefinitionSet entity.
+// If the DefinitionSet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionSetMutation) OldFeedID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFeedID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFeedID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFeedID: %w", err)
+	}
+	return oldValue.FeedID, nil
+}
+
+// ResetFeedID resets all changes to the "feed_id" field.
+func (m *DefinitionSetMutation) ResetFeedID() {
+	m.feed = nil
+}
+
+// SetCommit sets the "commit" field.
+func (m *DefinitionSetMutation) SetCommit(s string) {
+	m.commit = &s
+}
+
+// Commit returns the value of the "commit" field in the mutation.
+func (m *DefinitionSetMutation) Commit() (r string, exists bool) {
+	v := m.commit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCommit returns the old "commit" field's value of the DefinitionSet entity.
+// If the DefinitionSet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionSetMutation) OldCommit(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCommit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCommit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCommit: %w", err)
+	}
+	return oldValue.Commit, nil
+}
+
+// ResetCommit resets all changes to the "commit" field.
+func (m *DefinitionSetMutation) ResetCommit() {
+	m.commit = nil
+}
+
+// SetTree sets the "tree" field.
+func (m *DefinitionSetMutation) SetTree(s string) {
+	m.tree = &s
+}
+
+// Tree returns the value of the "tree" field in the mutation.
+func (m *DefinitionSetMutation) Tree() (r string, exists bool) {
+	v := m.tree
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTree returns the old "tree" field's value of the DefinitionSet entity.
+// If the DefinitionSet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionSetMutation) OldTree(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTree is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTree requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTree: %w", err)
+	}
+	return oldValue.Tree, nil
+}
+
+// ResetTree resets all changes to the "tree" field.
+func (m *DefinitionSetMutation) ResetTree() {
+	m.tree = nil
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (m *DefinitionSetMutation) SetFetchedAt(t time.Time) {
+	m.fetched_at = &t
+}
+
+// FetchedAt returns the value of the "fetched_at" field in the mutation.
+func (m *DefinitionSetMutation) FetchedAt() (r time.Time, exists bool) {
+	v := m.fetched_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFetchedAt returns the old "fetched_at" field's value of the DefinitionSet entity.
+// If the DefinitionSet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionSetMutation) OldFetchedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFetchedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFetchedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFetchedAt: %w", err)
+	}
+	return oldValue.FetchedAt, nil
+}
+
+// ResetFetchedAt resets all changes to the "fetched_at" field.
+func (m *DefinitionSetMutation) ResetFetchedAt() {
+	m.fetched_at = nil
+}
+
+// SetActivatedAt sets the "activated_at" field.
+func (m *DefinitionSetMutation) SetActivatedAt(t time.Time) {
+	m.activated_at = &t
+}
+
+// ActivatedAt returns the value of the "activated_at" field in the mutation.
+func (m *DefinitionSetMutation) ActivatedAt() (r time.Time, exists bool) {
+	v := m.activated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActivatedAt returns the old "activated_at" field's value of the DefinitionSet entity.
+// If the DefinitionSet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionSetMutation) OldActivatedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActivatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActivatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActivatedAt: %w", err)
+	}
+	return oldValue.ActivatedAt, nil
+}
+
+// ClearActivatedAt clears the value of the "activated_at" field.
+func (m *DefinitionSetMutation) ClearActivatedAt() {
+	m.activated_at = nil
+	m.clearedFields[definitionset.FieldActivatedAt] = struct{}{}
+}
+
+// ActivatedAtCleared returns if the "activated_at" field was cleared in this mutation.
+func (m *DefinitionSetMutation) ActivatedAtCleared() bool {
+	_, ok := m.clearedFields[definitionset.FieldActivatedAt]
+	return ok
+}
+
+// ResetActivatedAt resets all changes to the "activated_at" field.
+func (m *DefinitionSetMutation) ResetActivatedAt() {
+	m.activated_at = nil
+	delete(m.clearedFields, definitionset.FieldActivatedAt)
+}
+
+// SetStatus sets the "status" field.
+func (m *DefinitionSetMutation) SetStatus(d definitionset.Status) {
+	m.status = &d
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *DefinitionSetMutation) Status() (r definitionset.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the DefinitionSet entity.
+// If the DefinitionSet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionSetMutation) OldStatus(ctx context.Context) (v definitionset.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *DefinitionSetMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetReport sets the "report" field.
+func (m *DefinitionSetMutation) SetReport(f feed.Report) {
+	m.report = &f
+}
+
+// Report returns the value of the "report" field in the mutation.
+func (m *DefinitionSetMutation) Report() (r feed.Report, exists bool) {
+	v := m.report
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReport returns the old "report" field's value of the DefinitionSet entity.
+// If the DefinitionSet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DefinitionSetMutation) OldReport(ctx context.Context) (v feed.Report, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReport is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReport requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReport: %w", err)
+	}
+	return oldValue.Report, nil
+}
+
+// ResetReport resets all changes to the "report" field.
+func (m *DefinitionSetMutation) ResetReport() {
+	m.report = nil
+}
+
+// ClearFeed clears the "feed" edge to the DefinitionFeed entity.
+func (m *DefinitionSetMutation) ClearFeed() {
+	m.clearedfeed = true
+	m.clearedFields[definitionset.FieldFeedID] = struct{}{}
+}
+
+// FeedCleared reports if the "feed" edge to the DefinitionFeed entity was cleared.
+func (m *DefinitionSetMutation) FeedCleared() bool {
+	return m.clearedfeed
+}
+
+// FeedIDs returns the "feed" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// FeedID instead. It exists only for internal usage by the builders.
+func (m *DefinitionSetMutation) FeedIDs() (ids []int64) {
+	if id := m.feed; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetFeed resets all changes to the "feed" edge.
+func (m *DefinitionSetMutation) ResetFeed() {
+	m.feed = nil
+	m.clearedfeed = false
+}
+
+// AddDefinitionIDs adds the "definitions" edge to the Definition entity by ids.
+func (m *DefinitionSetMutation) AddDefinitionIDs(ids ...int64) {
+	if m.definitions == nil {
+		m.definitions = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.definitions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDefinitions clears the "definitions" edge to the Definition entity.
+func (m *DefinitionSetMutation) ClearDefinitions() {
+	m.cleareddefinitions = true
+}
+
+// DefinitionsCleared reports if the "definitions" edge to the Definition entity was cleared.
+func (m *DefinitionSetMutation) DefinitionsCleared() bool {
+	return m.cleareddefinitions
+}
+
+// RemoveDefinitionIDs removes the "definitions" edge to the Definition entity by IDs.
+func (m *DefinitionSetMutation) RemoveDefinitionIDs(ids ...int64) {
+	if m.removeddefinitions == nil {
+		m.removeddefinitions = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.definitions, ids[i])
+		m.removeddefinitions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDefinitions returns the removed IDs of the "definitions" edge to the Definition entity.
+func (m *DefinitionSetMutation) RemovedDefinitionsIDs() (ids []int64) {
+	for id := range m.removeddefinitions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DefinitionsIDs returns the "definitions" edge IDs in the mutation.
+func (m *DefinitionSetMutation) DefinitionsIDs() (ids []int64) {
+	for id := range m.definitions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDefinitions resets all changes to the "definitions" edge.
+func (m *DefinitionSetMutation) ResetDefinitions() {
+	m.definitions = nil
+	m.cleareddefinitions = false
+	m.removeddefinitions = nil
+}
+
+// Where appends a list predicates to the DefinitionSetMutation builder.
+func (m *DefinitionSetMutation) Where(ps ...predicate.DefinitionSet) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DefinitionSetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DefinitionSetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DefinitionSet, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DefinitionSetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DefinitionSetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DefinitionSet).
+func (m *DefinitionSetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DefinitionSetMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.feed != nil {
+		fields = append(fields, definitionset.FieldFeedID)
+	}
+	if m.commit != nil {
+		fields = append(fields, definitionset.FieldCommit)
+	}
+	if m.tree != nil {
+		fields = append(fields, definitionset.FieldTree)
+	}
+	if m.fetched_at != nil {
+		fields = append(fields, definitionset.FieldFetchedAt)
+	}
+	if m.activated_at != nil {
+		fields = append(fields, definitionset.FieldActivatedAt)
+	}
+	if m.status != nil {
+		fields = append(fields, definitionset.FieldStatus)
+	}
+	if m.report != nil {
+		fields = append(fields, definitionset.FieldReport)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DefinitionSetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case definitionset.FieldFeedID:
+		return m.FeedID()
+	case definitionset.FieldCommit:
+		return m.Commit()
+	case definitionset.FieldTree:
+		return m.Tree()
+	case definitionset.FieldFetchedAt:
+		return m.FetchedAt()
+	case definitionset.FieldActivatedAt:
+		return m.ActivatedAt()
+	case definitionset.FieldStatus:
+		return m.Status()
+	case definitionset.FieldReport:
+		return m.Report()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DefinitionSetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case definitionset.FieldFeedID:
+		return m.OldFeedID(ctx)
+	case definitionset.FieldCommit:
+		return m.OldCommit(ctx)
+	case definitionset.FieldTree:
+		return m.OldTree(ctx)
+	case definitionset.FieldFetchedAt:
+		return m.OldFetchedAt(ctx)
+	case definitionset.FieldActivatedAt:
+		return m.OldActivatedAt(ctx)
+	case definitionset.FieldStatus:
+		return m.OldStatus(ctx)
+	case definitionset.FieldReport:
+		return m.OldReport(ctx)
+	}
+	return nil, fmt.Errorf("unknown DefinitionSet field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DefinitionSetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case definitionset.FieldFeedID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFeedID(v)
+		return nil
+	case definitionset.FieldCommit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCommit(v)
+		return nil
+	case definitionset.FieldTree:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTree(v)
+		return nil
+	case definitionset.FieldFetchedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFetchedAt(v)
+		return nil
+	case definitionset.FieldActivatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActivatedAt(v)
+		return nil
+	case definitionset.FieldStatus:
+		v, ok := value.(definitionset.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case definitionset.FieldReport:
+		v, ok := value.(feed.Report)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReport(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionSet field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DefinitionSetMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DefinitionSetMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DefinitionSetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown DefinitionSet numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DefinitionSetMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(definitionset.FieldActivatedAt) {
+		fields = append(fields, definitionset.FieldActivatedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DefinitionSetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DefinitionSetMutation) ClearField(name string) error {
+	switch name {
+	case definitionset.FieldActivatedAt:
+		m.ClearActivatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionSet nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DefinitionSetMutation) ResetField(name string) error {
+	switch name {
+	case definitionset.FieldFeedID:
+		m.ResetFeedID()
+		return nil
+	case definitionset.FieldCommit:
+		m.ResetCommit()
+		return nil
+	case definitionset.FieldTree:
+		m.ResetTree()
+		return nil
+	case definitionset.FieldFetchedAt:
+		m.ResetFetchedAt()
+		return nil
+	case definitionset.FieldActivatedAt:
+		m.ResetActivatedAt()
+		return nil
+	case definitionset.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case definitionset.FieldReport:
+		m.ResetReport()
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionSet field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DefinitionSetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.feed != nil {
+		edges = append(edges, definitionset.EdgeFeed)
+	}
+	if m.definitions != nil {
+		edges = append(edges, definitionset.EdgeDefinitions)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DefinitionSetMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case definitionset.EdgeFeed:
+		if id := m.feed; id != nil {
+			return []ent.Value{*id}
+		}
+	case definitionset.EdgeDefinitions:
+		ids := make([]ent.Value, 0, len(m.definitions))
+		for id := range m.definitions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DefinitionSetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.removeddefinitions != nil {
+		edges = append(edges, definitionset.EdgeDefinitions)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DefinitionSetMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case definitionset.EdgeDefinitions:
+		ids := make([]ent.Value, 0, len(m.removeddefinitions))
+		for id := range m.removeddefinitions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DefinitionSetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedfeed {
+		edges = append(edges, definitionset.EdgeFeed)
+	}
+	if m.cleareddefinitions {
+		edges = append(edges, definitionset.EdgeDefinitions)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DefinitionSetMutation) EdgeCleared(name string) bool {
+	switch name {
+	case definitionset.EdgeFeed:
+		return m.clearedfeed
+	case definitionset.EdgeDefinitions:
+		return m.cleareddefinitions
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DefinitionSetMutation) ClearEdge(name string) error {
+	switch name {
+	case definitionset.EdgeFeed:
+		m.ClearFeed()
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionSet unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DefinitionSetMutation) ResetEdge(name string) error {
+	switch name {
+	case definitionset.EdgeFeed:
+		m.ResetFeed()
+		return nil
+	case definitionset.EdgeDefinitions:
+		m.ResetDefinitions()
+		return nil
+	}
+	return fmt.Errorf("unknown DefinitionSet edge %s", name)
 }
 
 // DelayProfileMutation represents an operation that mutates the DelayProfile nodes in the graph.

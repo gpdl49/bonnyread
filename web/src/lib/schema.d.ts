@@ -1383,6 +1383,68 @@ export interface paths {
         patch: operations["updateOutboundSolver"];
         trace?: never;
     };
+    "/api/v1/settings/indexer-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Cardigann definition feed, its pin and retained sets
+         * @description The primary feed is Prowlarr/Indexers `definitions/v11`, pinned by commit and verified against the Git tree of that path (03-acquisition ACQ-041–ACQ-052, OPN-001). Definitions are downloaded by this installation and stored in its database.
+         */
+        get: operations["getIndexerDefinitionFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/indexer-definitions/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pin the definition feed to a commit and queue its update
+         * @description Stores the pin and queues the update job, which downloads the commit tarball, verifies the feed path against the tree ID, validates each file, stages the set and activates it. Sending the current pin queues a fresh check.
+         */
+        put: operations["updateIndexerDefinitionPin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/indexer-definitions/sets/{commit}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commit: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate a retained definition set
+         * @description Re-activates a retained set atomically, for example to revert to the previous set (ACQ-052). A set that is no longer retained returns 404.
+         */
+        post: operations["activateIndexerDefinitionSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/metadata/movies/search": {
         parameters: {
             query?: never;
@@ -3420,6 +3482,58 @@ export interface components {
             /** Format: uuid */
             id: string;
             version: number;
+        };
+        IndexerDefinitionPin: {
+            /** @description Full commit ID. */
+            commit: string;
+            /** @description Git tree ID of the feed path at that commit, obtained independently from the trusted commit. */
+            tree: string;
+        };
+        IndexerDefinitionFeed: {
+            name: string;
+            repository: string;
+            path: string;
+            schemaVersion: number;
+            pin: components["schemas"]["IndexerDefinitionPin"];
+            enabled: boolean;
+            /** Format: date-time */
+            lastCheckedAt: string | null;
+            /** @description Fixed failure code of the last update attempt, or empty after success: `not_found`, `tree_mismatch`, `commit_mismatch`, `archive_invalid`, `transient` or `no_valid_definitions`. */
+            lastError: string;
+            version: number;
+            sets: components["schemas"]["IndexerDefinitionSet"][];
+        };
+        IndexerDefinitionSet: {
+            commit: string;
+            tree: string;
+            /** @enum {string} */
+            status: "staged" | "active" | "retired";
+            /** Format: date-time */
+            fetchedAt: string;
+            /** Format: date-time */
+            activatedAt: string | null;
+            report: components["schemas"]["IndexerDefinitionSetReport"];
+        };
+        /** @description Validation and diff summary. Invalid files never replace a valid body; `carried` counts invalid files that keep the previous valid body (ACQ-048). */
+        IndexerDefinitionSetReport: {
+            definitions: number;
+            valid: number;
+            invalid: number;
+            carried: number;
+            added: string[];
+            changed: string[];
+            removed: string[];
+            failures: components["schemas"]["IndexerDefinitionFailure"][];
+        };
+        IndexerDefinitionFailure: {
+            id: string;
+            errors: number;
+            issues: {
+                /** @description Fixed code: `yaml`, `template-compile`, `regex-compile` or `schema-version`. */
+                code: string;
+                line: number;
+                column: number;
+            }[];
         };
         IndexerFields: {
             name?: string;
@@ -7023,6 +7137,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutboundSolver"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIndexerDefinitionFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The feed and its retained definition sets, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerDefinitionFeed"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateIndexerDefinitionPin: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The feed version, as a quoted integer. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndexerDefinitionPin"];
+            };
+        };
+        responses: {
+            /** @description Pin stored and update queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerDefinitionFeed"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    activateIndexerDefinitionSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commit: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The feed with the set active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerDefinitionFeed"];
                 };
             };
             default: components["responses"]["Problem"];

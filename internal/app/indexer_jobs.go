@@ -63,6 +63,7 @@ func (app *App) addIndexerWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &indexerCapsWorker{app: app})
 	river.AddWorker(workers, &indexerEvaluateWorker{app: app})
 	river.AddWorker(workers, &indexerAutomaticWorker{app: app})
+	river.AddWorker(workers, &definitionsUpdateWorker{app: app})
 	app.addAutograbWorkers(workers)
 }
 
@@ -74,6 +75,8 @@ func (app *App) scheduleIndexerJobs() {
 		river.NewPeriodicJob(river.PeriodicInterval(15*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
 			return indexerAutomaticArgs{}, &river.InsertOpts{UniqueOpts: indexerPendingUnique()}
 		}, nil),
+		// Daily feed check (ACQ-044); it downloads only when the pin moved.
+		river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), definitionsUpdateJob, nil),
 	})
 }
 

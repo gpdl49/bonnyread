@@ -112,6 +112,9 @@ type App struct {
 	tmdb               *tmdb.Client
 	tvAssembler        *tvassemble.Assembler
 	metadataValidators map[projectkeys.Source]metadataValidator
+	// definitionArchiveBase replaces codeload.github.com for definition
+	// feed tarballs; tests replace it (indexer_definitions.go).
+	definitionArchiveBase string
 }
 
 type downloader interface {
