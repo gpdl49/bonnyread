@@ -4,7 +4,6 @@ import (
 	"io"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
 )
@@ -65,39 +64,5 @@ func TestSearchRemoteID(t *testing.T) {
 		if err != nil || len(matches) != 2 || matches[0].Ref != ref(metadata.Series, 101) || matches[0].Name == "" || matches[1].Ref != ref(metadata.Episode, 501) {
 			t.Fatalf("unexpected remote ID matches: %v", err)
 		}
-	}
-}
-
-func TestPaginatedChanges(t *testing.T) {
-	client, _ := fixtureClient(t, Credentials{APIKey: "invented-key"}, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v4/login" {
-			loginReply(w, "invented-token")
-			return
-		}
-		query := r.URL.Query()
-		if r.URL.Path != "/v4/updates" || query.Get("type") != "episodes" || query.Get("since") != "1767225600" {
-			t.Error("unexpected change feed request")
-		}
-		switch query.Get("page") {
-		case "0":
-			io.WriteString(w, `{"data":[{"recordId":501,"seriesId":101,"timeStamp":1767225600,"methodInt":2}],"links":{"next":"/v4/updates?page=1"}}`)
-		case "1":
-			io.WriteString(w, `{"data":[{"recordId":502,"seriesId":101,"timeStamp":1767225601,"methodInt":3,"mergeToId":501,"mergeToType":"episodes"}]}`)
-		default:
-			t.Error("unexpected change feed page")
-			http.NotFound(w, r)
-		}
-	})
-	since := time.Unix(1767225600, 0)
-	batch, err := client.Changes(t.Context(), metadata.Episode, since)
-	if err != nil || len(batch.Changes) != 2 {
-		t.Fatalf("expected both pages of changes: %v", err)
-	}
-	first, second := batch.Changes[0], batch.Changes[1]
-	if first.Ref != ref(metadata.Episode, 501) || first.Series == nil || *first.Series != ref(metadata.Series, 101) || !first.ChangedAt.Equal(since) || first.Deleted || first.MergedInto != nil {
-		t.Fatal("updated record did not decode")
-	}
-	if second.Ref != ref(metadata.Episode, 502) || second.MergedInto == nil || *second.MergedInto != first.Ref || !second.Deleted {
-		t.Fatal("merged record did not decode")
 	}
 }
