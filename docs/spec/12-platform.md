@@ -501,7 +501,7 @@ Every call **MUST** be checked against the manifest and grants. _Source: design/
 
 **PLT-152** (MUST) Enabling, upgrading or disabling a plug-in **MUST** publish `plugin.changed`. Every node **MUST** then compile the new version, route new calls to it, drain old instances as their calls return and close the old module; disable closes the pools. Nodes follow `plugin.changed` by tailing the event log, with a full reconcile every minute; compilation on first use runs outside the caller's deadline so a short area deadline does not fail every first call. _Source: design/runtime.md §3.12._
 
-**PLT-153** (MUST) Each first-party plug-in **MUST** ship a conformance kit (recorded HTTP fixtures and expected outputs) that runs in CI. _Source: design/metadata-and-subtitles.md §B10._
+**PLT-153** (MUST) Each first-party plug-in **MUST** ship a conformance kit (recorded HTTP fixtures and expected outputs) that runs in CI. A kit is `conformance/kit.json` in the plug-in's module under `plugins/`. It holds the settings to configure with and ordered cases (export, input, the exact HTTP exchanges with recorded responses, and the expected output or guest error). `internal/plugins/conformance` builds each module for wasip1, loads it in the real host with its manifest's grants, checks that `bonny_describe` returns `manifest.json`, and fails on an unexpected, missing or mismatched request or a differing output. `plugins/example-subtitles` is the reference kit. _Source: design/metadata-and-subtitles.md §B10._
 
 ## Data model
 

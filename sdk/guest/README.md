@@ -129,3 +129,12 @@ The unit tests run natively. They follow the host's call order
 `bonny_free`) and use synthetic addresses in place of linear-memory
 pointers. The `go` job in `.github/workflows/check.yaml` runs these checks;
 root `./scripts/check` does not cover this nested module.
+
+## Conformance kits
+
+First-party plug-ins live under `plugins/`, one Go module each, and must
+ship a conformance kit (PLT-153). `plugins/example-subtitles` is the
+reference: it uses `http_do`, host-side HTML and regex, and kv. See its
+README for the kit format. `go test ./internal/plugins/conformance` builds
+every plug-in that has `conformance/kit.json` and replays it in the real
+host. The root `go test ./...` in CI includes this test.
