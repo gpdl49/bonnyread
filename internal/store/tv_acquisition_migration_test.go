@@ -149,7 +149,7 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 	}
 	defer upgraded.Close()
 	for _, table := range tables {
-		if after := dumpTestTable(t, upgraded.State.DB, table); !slices.Equal(after, before[table]) {
+		if after := dumpTestColumns(t, upgraded.State.DB, table, before[table][0]); !slices.Equal(after, before[table]) {
 			t.Errorf("%s changed:\n%v\nwant\n%v", table, after, before[table])
 		}
 	}
@@ -178,7 +178,23 @@ func migrateTestRiver(ctx context.Context, db *sql.DB, postgres bool) error {
 // dumpTestTable returns the column names followed by every row.
 func dumpTestTable(t *testing.T, db *sql.DB, table string) []string {
 	t.Helper()
-	rows, err := db.QueryContext(t.Context(), "SELECT * FROM "+table+" ORDER BY id")
+	return dumpTestSelect(t, db, "SELECT * FROM "+table+" ORDER BY id")
+}
+
+// dumpTestColumns dumps only the columns of an earlier dump's header, so a
+// later expand-only migration that adds a column does not count as a change.
+func dumpTestColumns(t *testing.T, db *sql.DB, table, header string) []string {
+	t.Helper()
+	columns := strings.Split(header, ",")
+	for i, column := range columns {
+		columns[i] = `"` + column + `"`
+	}
+	return dumpTestSelect(t, db, "SELECT "+strings.Join(columns, ", ")+" FROM "+table+" ORDER BY id")
+}
+
+func dumpTestSelect(t *testing.T, db *sql.DB, query string) []string {
+	t.Helper()
+	rows, err := db.QueryContext(t.Context(), query)
 	if err != nil {
 		t.Fatal(err)
 	}

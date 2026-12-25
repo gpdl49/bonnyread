@@ -33,6 +33,10 @@ func (MediaFile) Fields() []ent.Field {
 		// probe (IMP-079 item 2, IMP-028). Empty until then: evaluation
 		// parses the imported release title or file name instead.
 		field.String("quality").Default(""),
+		// catalog_file_id is the CatalogFile this legacy row is projected onto
+		// (D20, RDM-005). Null until the projection runs or when the row has
+		// no root.
+		field.Int64("catalog_file_id").Optional().Nillable(),
 	}
 }
 

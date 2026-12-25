@@ -257,6 +257,9 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 			if err != nil {
 				return httpapi.Reply{}, err
 			}
+			if _, err := store.ProjectMovie(ctx, tx, prior.ID); err != nil {
+				return httpapi.Reply{}, err
+			}
 		}
 		return response(201, itemBody(prior, nil))
 	}
@@ -279,6 +282,9 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	movie, err := tx.Catalog.Movie.Create().SetMetadataID(input.ID).SetTitle(input.Title).SetYear(input.Year).
 		SetSlot(Slot).SetNillableRuntimeMinutes(input.RuntimeMinutes).SetExternalIds(input.ExternalIDs).Save(ctx)
 	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if _, err := store.ProjectMovie(ctx, tx, movie.ID); err != nil {
 		return httpapi.Reply{}, err
 	}
 	if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(movie.ID), "created", 1); err != nil {
@@ -436,6 +442,11 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 	row, err := create.Save(ctx)
 	if err != nil {
 		return nil, nil, err
+	}
+	if projection, err := store.ProjectMovie(ctx, tx, movieID); err != nil {
+		return nil, nil, err
+	} else if projection.ItemSlotID != 0 {
+		row.ItemSlotID = &projection.ItemSlotID
 	}
 	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
 		return nil, nil, err

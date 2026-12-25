@@ -91,6 +91,20 @@ func (_c *MovieCreate) SetExternalIds(v []string) *MovieCreate {
 	return _c
 }
 
+// SetItemID sets the "item_id" field.
+func (_c *MovieCreate) SetItemID(v int64) *MovieCreate {
+	_c.mutation.SetItemID(v)
+	return _c
+}
+
+// SetNillableItemID sets the "item_id" field if the given value is not nil.
+func (_c *MovieCreate) SetNillableItemID(v *int64) *MovieCreate {
+	if v != nil {
+		_c.SetItemID(*v)
+	}
+	return _c
+}
+
 // Mutation returns the MovieMutation object of the builder.
 func (_c *MovieCreate) Mutation() *MovieMutation {
 	return _c.mutation
@@ -241,6 +255,10 @@ func (_c *MovieCreate) createSpec() (*Movie, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ExternalIds(); ok {
 		_spec.SetField(movie.FieldExternalIds, field.TypeJSON, value)
 		_node.ExternalIds = value
+	}
+	if value, ok := _c.mutation.ItemID(); ok {
+		_spec.SetField(movie.FieldItemID, field.TypeInt64, value)
+		_node.ItemID = &value
 	}
 	return _node, _spec
 }

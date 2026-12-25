@@ -39,8 +39,10 @@ type MediaFile struct {
 	// MtimeNs holds the value of the "mtime_ns" field.
 	MtimeNs int64 `json:"mtime_ns,omitempty"`
 	// Quality holds the value of the "quality" field.
-	Quality      string `json:"quality,omitempty"`
-	selectValues sql.SelectValues
+	Quality string `json:"quality,omitempty"`
+	// CatalogFileID holds the value of the "catalog_file_id" field.
+	CatalogFileID *int64 `json:"catalog_file_id,omitempty"`
+	selectValues  sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -48,7 +50,7 @@ func (*MediaFile) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case mediafile.FieldID, mediafile.FieldMovieID, mediafile.FieldSizeBytes, mediafile.FieldMissingSinceMs, mediafile.FieldMtimeNs:
+		case mediafile.FieldID, mediafile.FieldMovieID, mediafile.FieldSizeBytes, mediafile.FieldMissingSinceMs, mediafile.FieldMtimeNs, mediafile.FieldCatalogFileID:
 			values[i] = new(sql.NullInt64)
 		case mediafile.FieldPath, mediafile.FieldRootID, mediafile.FieldCandidateID, mediafile.FieldFileKey, mediafile.FieldTransfer, mediafile.FieldSource, mediafile.FieldState, mediafile.FieldQuality:
 			values[i] = new(sql.NullString)
@@ -146,6 +148,13 @@ func (_m *MediaFile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Quality = value.String
 			}
+		case mediafile.FieldCatalogFileID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field catalog_file_id", values[i])
+			} else if value.Valid {
+				_m.CatalogFileID = new(int64)
+				*_m.CatalogFileID = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -219,6 +228,11 @@ func (_m *MediaFile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("quality=")
 	builder.WriteString(_m.Quality)
+	builder.WriteString(", ")
+	if v := _m.CatalogFileID; v != nil {
+		builder.WriteString("catalog_file_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

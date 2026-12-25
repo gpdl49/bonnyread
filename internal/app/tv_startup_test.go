@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
@@ -112,7 +113,7 @@ func TestTVRootStartsDegraded(t *testing.T) {
 				if test.name != "replaced by a symlink" && (string(marker) != string(test.marker) || (err == nil) != (test.marker != nil)) {
 					t.Errorf("marker after a degraded start = %q, %v", marker, err)
 				}
-				if count := catalog.CatalogFile.Query().CountX(ctx); count != 0 {
+				if count := catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(tvMonitoringRootID)).CountX(ctx); count != 0 {
 					t.Errorf("a degraded start recorded %d TV files", count)
 				}
 

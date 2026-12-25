@@ -104,8 +104,18 @@ func (app *App) catalogScanFiles(ctx context.Context, root *ent.RootFolder, dir 
 	if err != nil {
 		return nil, err
 	}
+	// A projected movie file mirrors a legacy MediaFile at the same path
+	// (RDM-005). The legacy reconciler still owns it, so only reserve paths
+	// that the legacy catalog does not know.
+	legacy := make(map[string]bool, len(input.Known))
+	for _, known := range input.Known {
+		legacy[known.Path] = true
+	}
 	input.ReservedVideoPaths = make(map[string]bool, len(files))
 	for _, file := range files {
+		if legacy[file.Path] {
+			continue
+		}
 		input.ReservedVideoPaths[file.Path] = true
 		if input.Mode == libraryscan.ModeLight {
 			entry, present, err := libraryscan.Stat(dir, file.Path)

@@ -82,6 +82,11 @@ func SlotPath(v string) predicate.Movie {
 	return predicate.Movie(sql.FieldEQ(FieldSlotPath, v))
 }
 
+// ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
+func ItemID(v int64) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldItemID, v))
+}
+
 // KindEQ applies the EQ predicate on the "kind" field.
 func KindEQ(v Kind) predicate.Movie {
 	return predicate.Movie(sql.FieldEQ(FieldKind, v))
@@ -470,6 +475,56 @@ func ExternalIdsIsNil() predicate.Movie {
 // ExternalIdsNotNil applies the NotNil predicate on the "external_ids" field.
 func ExternalIdsNotNil() predicate.Movie {
 	return predicate.Movie(sql.FieldNotNull(FieldExternalIds))
+}
+
+// ItemIDEQ applies the EQ predicate on the "item_id" field.
+func ItemIDEQ(v int64) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldItemID, v))
+}
+
+// ItemIDNEQ applies the NEQ predicate on the "item_id" field.
+func ItemIDNEQ(v int64) predicate.Movie {
+	return predicate.Movie(sql.FieldNEQ(FieldItemID, v))
+}
+
+// ItemIDIn applies the In predicate on the "item_id" field.
+func ItemIDIn(vs ...int64) predicate.Movie {
+	return predicate.Movie(sql.FieldIn(FieldItemID, vs...))
+}
+
+// ItemIDNotIn applies the NotIn predicate on the "item_id" field.
+func ItemIDNotIn(vs ...int64) predicate.Movie {
+	return predicate.Movie(sql.FieldNotIn(FieldItemID, vs...))
+}
+
+// ItemIDGT applies the GT predicate on the "item_id" field.
+func ItemIDGT(v int64) predicate.Movie {
+	return predicate.Movie(sql.FieldGT(FieldItemID, v))
+}
+
+// ItemIDGTE applies the GTE predicate on the "item_id" field.
+func ItemIDGTE(v int64) predicate.Movie {
+	return predicate.Movie(sql.FieldGTE(FieldItemID, v))
+}
+
+// ItemIDLT applies the LT predicate on the "item_id" field.
+func ItemIDLT(v int64) predicate.Movie {
+	return predicate.Movie(sql.FieldLT(FieldItemID, v))
+}
+
+// ItemIDLTE applies the LTE predicate on the "item_id" field.
+func ItemIDLTE(v int64) predicate.Movie {
+	return predicate.Movie(sql.FieldLTE(FieldItemID, v))
+}
+
+// ItemIDIsNil applies the IsNil predicate on the "item_id" field.
+func ItemIDIsNil() predicate.Movie {
+	return predicate.Movie(sql.FieldIsNull(FieldItemID))
+}
+
+// ItemIDNotNil applies the NotNil predicate on the "item_id" field.
+func ItemIDNotNil() predicate.Movie {
+	return predicate.Movie(sql.FieldNotNull(FieldItemID))
 }
 
 // And groups predicates with the AND operator between them.

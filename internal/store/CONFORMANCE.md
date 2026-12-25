@@ -87,3 +87,16 @@ The rolling-upgrade checks use a synthetic newer migration directory, because
 there is no previous P1 release binary or tag to run beside this build. The
 oasdiff half of E1.5 is `scripts/check-api-compatibility` in the
 `api-compatibility` job.
+
+## Movies on the unified catalog (RDM-005, D20)
+
+Movies move from the first-live `movies`/`media_files` tables onto
+`items(kind=movie)`, `titles`, `title_slots`, `item_slots`, `catalog_files`
+and `catalog_file_links` in stacked, expand/contract steps (ARC-049, E1.5).
+
+| Step | State | Evidence |
+| --- | --- | --- |
+| Expand and project | Done | `movie_catalog_projection` adds nullable `movies.item_id`, `media_files.catalog_file_id` and `downloads.item_slot_id` on both engines without a D25 exception (`TestMovieCatalogMigrationIsExpandOnly`). `ProjectMovies` runs at every start, so it also projects rows an N-1 binary wrote; every movie write path (monitor, adoption, import, rescan, grab) projects in the same transaction. `TestProjectMovies` covers SQLite and PostgreSQL: request-created items are reused by TMDb id, the slot string maps to `SlotDefinition` `movie-<slot>`, files keep their catalog id across renames, missing state and coverage follow the legacy rows, and `ItemSlot.version` moves with incumbents (DOM-047). Movie catalog files take part in the shared subtitle scan, so sidecars and embedded stream dispositions are indexed into `subtitles` (RDM-006 items 1–2). |
+| Repoint reads | Open | Autograb, delay, profile evaluation, scan, adoption, naming, metadata and the movie workflow still read the legacy rows. |
+| Repoint writes | Open | Writes still go to the legacy rows first. |
+| Remove legacy | Open | `movies`, `media_files`, `extra_files` and `movie_id` columns stay until no N-1 binary reads them. |
