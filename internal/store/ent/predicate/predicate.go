@@ -213,6 +213,12 @@ type QualityProfile func(*sql.Selector)
 // QualitySize is the predicate function for qualitysize builders.
 type QualitySize func(*sql.Selector)
 
+// RateLimitKey is the predicate function for ratelimitkey builders.
+type RateLimitKey func(*sql.Selector)
+
+// RateLimitUsage is the predicate function for ratelimitusage builders.
+type RateLimitUsage func(*sql.Selector)
+
 // ReleaseDecision is the predicate function for releasedecision builders.
 type ReleaseDecision func(*sql.Selector)
 

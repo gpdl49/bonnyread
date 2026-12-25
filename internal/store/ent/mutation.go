@@ -87,6 +87,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
@@ -199,6 +201,8 @@ const (
 	TypeProfileScore             = "ProfileScore"
 	TypeQualityProfile           = "QualityProfile"
 	TypeQualitySize              = "QualitySize"
+	TypeRateLimitKey             = "RateLimitKey"
+	TypeRateLimitUsage           = "RateLimitUsage"
 	TypeReleaseDecision          = "ReleaseDecision"
 	TypeRequestChild             = "RequestChild"
 	TypeRequestQuota             = "RequestQuota"
@@ -62201,6 +62205,1542 @@ func (m *QualitySizeMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *QualitySizeMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown QualitySize edge %s", name)
+}
+
+// RateLimitKeyMutation represents an operation that mutates the RateLimitKey nodes in the graph.
+type RateLimitKeyMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *string
+	scope           *ratelimitkey.Scope
+	interval_ms     *int64
+	addinterval_ms  *int64
+	next_slot_at    *time.Time
+	cooldown_until  *time.Time
+	cooldown_reason *string
+	quotas          *jsontext.Value
+	appendquotas    jsontext.Value
+	lanes           *jsontext.Value
+	appendlanes     jsontext.Value
+	clearedFields   map[string]struct{}
+	usage           map[int]struct{}
+	removedusage    map[int]struct{}
+	clearedusage    bool
+	done            bool
+	oldValue        func(context.Context) (*RateLimitKey, error)
+	predicates      []predicate.RateLimitKey
+}
+
+var _ ent.Mutation = (*RateLimitKeyMutation)(nil)
+
+// ratelimitkeyOption allows management of the mutation configuration using functional options.
+type ratelimitkeyOption func(*RateLimitKeyMutation)
+
+// newRateLimitKeyMutation creates new mutation for the RateLimitKey entity.
+func newRateLimitKeyMutation(c config, op Op, opts ...ratelimitkeyOption) *RateLimitKeyMutation {
+	m := &RateLimitKeyMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRateLimitKey,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRateLimitKeyID sets the ID field of the mutation.
+func withRateLimitKeyID(id string) ratelimitkeyOption {
+	return func(m *RateLimitKeyMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RateLimitKey
+		)
+		m.oldValue = func(ctx context.Context) (*RateLimitKey, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RateLimitKey.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRateLimitKey sets the old RateLimitKey of the mutation.
+func withRateLimitKey(node *RateLimitKey) ratelimitkeyOption {
+	return func(m *RateLimitKeyMutation) {
+		m.oldValue = func(context.Context) (*RateLimitKey, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RateLimitKeyMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RateLimitKeyMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of RateLimitKey entities.
+func (m *RateLimitKeyMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RateLimitKeyMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RateLimitKeyMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RateLimitKey.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetScope sets the "scope" field.
+func (m *RateLimitKeyMutation) SetScope(r ratelimitkey.Scope) {
+	m.scope = &r
+}
+
+// Scope returns the value of the "scope" field in the mutation.
+func (m *RateLimitKeyMutation) Scope() (r ratelimitkey.Scope, exists bool) {
+	v := m.scope
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScope returns the old "scope" field's value of the RateLimitKey entity.
+// If the RateLimitKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitKeyMutation) OldScope(ctx context.Context) (v ratelimitkey.Scope, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScope is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScope requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScope: %w", err)
+	}
+	return oldValue.Scope, nil
+}
+
+// ResetScope resets all changes to the "scope" field.
+func (m *RateLimitKeyMutation) ResetScope() {
+	m.scope = nil
+}
+
+// SetIntervalMs sets the "interval_ms" field.
+func (m *RateLimitKeyMutation) SetIntervalMs(i int64) {
+	m.interval_ms = &i
+	m.addinterval_ms = nil
+}
+
+// IntervalMs returns the value of the "interval_ms" field in the mutation.
+func (m *RateLimitKeyMutation) IntervalMs() (r int64, exists bool) {
+	v := m.interval_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIntervalMs returns the old "interval_ms" field's value of the RateLimitKey entity.
+// If the RateLimitKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitKeyMutation) OldIntervalMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIntervalMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIntervalMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIntervalMs: %w", err)
+	}
+	return oldValue.IntervalMs, nil
+}
+
+// AddIntervalMs adds i to the "interval_ms" field.
+func (m *RateLimitKeyMutation) AddIntervalMs(i int64) {
+	if m.addinterval_ms != nil {
+		*m.addinterval_ms += i
+	} else {
+		m.addinterval_ms = &i
+	}
+}
+
+// AddedIntervalMs returns the value that was added to the "interval_ms" field in this mutation.
+func (m *RateLimitKeyMutation) AddedIntervalMs() (r int64, exists bool) {
+	v := m.addinterval_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetIntervalMs resets all changes to the "interval_ms" field.
+func (m *RateLimitKeyMutation) ResetIntervalMs() {
+	m.interval_ms = nil
+	m.addinterval_ms = nil
+}
+
+// SetNextSlotAt sets the "next_slot_at" field.
+func (m *RateLimitKeyMutation) SetNextSlotAt(t time.Time) {
+	m.next_slot_at = &t
+}
+
+// NextSlotAt returns the value of the "next_slot_at" field in the mutation.
+func (m *RateLimitKeyMutation) NextSlotAt() (r time.Time, exists bool) {
+	v := m.next_slot_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNextSlotAt returns the old "next_slot_at" field's value of the RateLimitKey entity.
+// If the RateLimitKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitKeyMutation) OldNextSlotAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNextSlotAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNextSlotAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNextSlotAt: %w", err)
+	}
+	return oldValue.NextSlotAt, nil
+}
+
+// ResetNextSlotAt resets all changes to the "next_slot_at" field.
+func (m *RateLimitKeyMutation) ResetNextSlotAt() {
+	m.next_slot_at = nil
+}
+
+// SetCooldownUntil sets the "cooldown_until" field.
+func (m *RateLimitKeyMutation) SetCooldownUntil(t time.Time) {
+	m.cooldown_until = &t
+}
+
+// CooldownUntil returns the value of the "cooldown_until" field in the mutation.
+func (m *RateLimitKeyMutation) CooldownUntil() (r time.Time, exists bool) {
+	v := m.cooldown_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCooldownUntil returns the old "cooldown_until" field's value of the RateLimitKey entity.
+// If the RateLimitKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitKeyMutation) OldCooldownUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCooldownUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCooldownUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCooldownUntil: %w", err)
+	}
+	return oldValue.CooldownUntil, nil
+}
+
+// ClearCooldownUntil clears the value of the "cooldown_until" field.
+func (m *RateLimitKeyMutation) ClearCooldownUntil() {
+	m.cooldown_until = nil
+	m.clearedFields[ratelimitkey.FieldCooldownUntil] = struct{}{}
+}
+
+// CooldownUntilCleared returns if the "cooldown_until" field was cleared in this mutation.
+func (m *RateLimitKeyMutation) CooldownUntilCleared() bool {
+	_, ok := m.clearedFields[ratelimitkey.FieldCooldownUntil]
+	return ok
+}
+
+// ResetCooldownUntil resets all changes to the "cooldown_until" field.
+func (m *RateLimitKeyMutation) ResetCooldownUntil() {
+	m.cooldown_until = nil
+	delete(m.clearedFields, ratelimitkey.FieldCooldownUntil)
+}
+
+// SetCooldownReason sets the "cooldown_reason" field.
+func (m *RateLimitKeyMutation) SetCooldownReason(s string) {
+	m.cooldown_reason = &s
+}
+
+// CooldownReason returns the value of the "cooldown_reason" field in the mutation.
+func (m *RateLimitKeyMutation) CooldownReason() (r string, exists bool) {
+	v := m.cooldown_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCooldownReason returns the old "cooldown_reason" field's value of the RateLimitKey entity.
+// If the RateLimitKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitKeyMutation) OldCooldownReason(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCooldownReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCooldownReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCooldownReason: %w", err)
+	}
+	return oldValue.CooldownReason, nil
+}
+
+// ClearCooldownReason clears the value of the "cooldown_reason" field.
+func (m *RateLimitKeyMutation) ClearCooldownReason() {
+	m.cooldown_reason = nil
+	m.clearedFields[ratelimitkey.FieldCooldownReason] = struct{}{}
+}
+
+// CooldownReasonCleared returns if the "cooldown_reason" field was cleared in this mutation.
+func (m *RateLimitKeyMutation) CooldownReasonCleared() bool {
+	_, ok := m.clearedFields[ratelimitkey.FieldCooldownReason]
+	return ok
+}
+
+// ResetCooldownReason resets all changes to the "cooldown_reason" field.
+func (m *RateLimitKeyMutation) ResetCooldownReason() {
+	m.cooldown_reason = nil
+	delete(m.clearedFields, ratelimitkey.FieldCooldownReason)
+}
+
+// SetQuotas sets the "quotas" field.
+func (m *RateLimitKeyMutation) SetQuotas(j jsontext.Value) {
+	m.quotas = &j
+	m.appendquotas = nil
+}
+
+// Quotas returns the value of the "quotas" field in the mutation.
+func (m *RateLimitKeyMutation) Quotas() (r jsontext.Value, exists bool) {
+	v := m.quotas
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuotas returns the old "quotas" field's value of the RateLimitKey entity.
+// If the RateLimitKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitKeyMutation) OldQuotas(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuotas is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuotas requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuotas: %w", err)
+	}
+	return oldValue.Quotas, nil
+}
+
+// AppendQuotas adds j to the "quotas" field.
+func (m *RateLimitKeyMutation) AppendQuotas(j jsontext.Value) {
+	m.appendquotas = append(m.appendquotas, j...)
+}
+
+// AppendedQuotas returns the list of values that were appended to the "quotas" field in this mutation.
+func (m *RateLimitKeyMutation) AppendedQuotas() (jsontext.Value, bool) {
+	if len(m.appendquotas) == 0 {
+		return nil, false
+	}
+	return m.appendquotas, true
+}
+
+// ResetQuotas resets all changes to the "quotas" field.
+func (m *RateLimitKeyMutation) ResetQuotas() {
+	m.quotas = nil
+	m.appendquotas = nil
+}
+
+// SetLanes sets the "lanes" field.
+func (m *RateLimitKeyMutation) SetLanes(j jsontext.Value) {
+	m.lanes = &j
+	m.appendlanes = nil
+}
+
+// Lanes returns the value of the "lanes" field in the mutation.
+func (m *RateLimitKeyMutation) Lanes() (r jsontext.Value, exists bool) {
+	v := m.lanes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLanes returns the old "lanes" field's value of the RateLimitKey entity.
+// If the RateLimitKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitKeyMutation) OldLanes(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLanes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLanes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLanes: %w", err)
+	}
+	return oldValue.Lanes, nil
+}
+
+// AppendLanes adds j to the "lanes" field.
+func (m *RateLimitKeyMutation) AppendLanes(j jsontext.Value) {
+	m.appendlanes = append(m.appendlanes, j...)
+}
+
+// AppendedLanes returns the list of values that were appended to the "lanes" field in this mutation.
+func (m *RateLimitKeyMutation) AppendedLanes() (jsontext.Value, bool) {
+	if len(m.appendlanes) == 0 {
+		return nil, false
+	}
+	return m.appendlanes, true
+}
+
+// ResetLanes resets all changes to the "lanes" field.
+func (m *RateLimitKeyMutation) ResetLanes() {
+	m.lanes = nil
+	m.appendlanes = nil
+}
+
+// AddUsageIDs adds the "usage" edge to the RateLimitUsage entity by ids.
+func (m *RateLimitKeyMutation) AddUsageIDs(ids ...int) {
+	if m.usage == nil {
+		m.usage = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.usage[ids[i]] = struct{}{}
+	}
+}
+
+// ClearUsage clears the "usage" edge to the RateLimitUsage entity.
+func (m *RateLimitKeyMutation) ClearUsage() {
+	m.clearedusage = true
+}
+
+// UsageCleared reports if the "usage" edge to the RateLimitUsage entity was cleared.
+func (m *RateLimitKeyMutation) UsageCleared() bool {
+	return m.clearedusage
+}
+
+// RemoveUsageIDs removes the "usage" edge to the RateLimitUsage entity by IDs.
+func (m *RateLimitKeyMutation) RemoveUsageIDs(ids ...int) {
+	if m.removedusage == nil {
+		m.removedusage = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.usage, ids[i])
+		m.removedusage[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedUsage returns the removed IDs of the "usage" edge to the RateLimitUsage entity.
+func (m *RateLimitKeyMutation) RemovedUsageIDs() (ids []int) {
+	for id := range m.removedusage {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// UsageIDs returns the "usage" edge IDs in the mutation.
+func (m *RateLimitKeyMutation) UsageIDs() (ids []int) {
+	for id := range m.usage {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetUsage resets all changes to the "usage" edge.
+func (m *RateLimitKeyMutation) ResetUsage() {
+	m.usage = nil
+	m.clearedusage = false
+	m.removedusage = nil
+}
+
+// Where appends a list predicates to the RateLimitKeyMutation builder.
+func (m *RateLimitKeyMutation) Where(ps ...predicate.RateLimitKey) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RateLimitKeyMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RateLimitKeyMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RateLimitKey, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RateLimitKeyMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RateLimitKeyMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RateLimitKey).
+func (m *RateLimitKeyMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RateLimitKeyMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.scope != nil {
+		fields = append(fields, ratelimitkey.FieldScope)
+	}
+	if m.interval_ms != nil {
+		fields = append(fields, ratelimitkey.FieldIntervalMs)
+	}
+	if m.next_slot_at != nil {
+		fields = append(fields, ratelimitkey.FieldNextSlotAt)
+	}
+	if m.cooldown_until != nil {
+		fields = append(fields, ratelimitkey.FieldCooldownUntil)
+	}
+	if m.cooldown_reason != nil {
+		fields = append(fields, ratelimitkey.FieldCooldownReason)
+	}
+	if m.quotas != nil {
+		fields = append(fields, ratelimitkey.FieldQuotas)
+	}
+	if m.lanes != nil {
+		fields = append(fields, ratelimitkey.FieldLanes)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RateLimitKeyMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case ratelimitkey.FieldScope:
+		return m.Scope()
+	case ratelimitkey.FieldIntervalMs:
+		return m.IntervalMs()
+	case ratelimitkey.FieldNextSlotAt:
+		return m.NextSlotAt()
+	case ratelimitkey.FieldCooldownUntil:
+		return m.CooldownUntil()
+	case ratelimitkey.FieldCooldownReason:
+		return m.CooldownReason()
+	case ratelimitkey.FieldQuotas:
+		return m.Quotas()
+	case ratelimitkey.FieldLanes:
+		return m.Lanes()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RateLimitKeyMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case ratelimitkey.FieldScope:
+		return m.OldScope(ctx)
+	case ratelimitkey.FieldIntervalMs:
+		return m.OldIntervalMs(ctx)
+	case ratelimitkey.FieldNextSlotAt:
+		return m.OldNextSlotAt(ctx)
+	case ratelimitkey.FieldCooldownUntil:
+		return m.OldCooldownUntil(ctx)
+	case ratelimitkey.FieldCooldownReason:
+		return m.OldCooldownReason(ctx)
+	case ratelimitkey.FieldQuotas:
+		return m.OldQuotas(ctx)
+	case ratelimitkey.FieldLanes:
+		return m.OldLanes(ctx)
+	}
+	return nil, fmt.Errorf("unknown RateLimitKey field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RateLimitKeyMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case ratelimitkey.FieldScope:
+		v, ok := value.(ratelimitkey.Scope)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScope(v)
+		return nil
+	case ratelimitkey.FieldIntervalMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIntervalMs(v)
+		return nil
+	case ratelimitkey.FieldNextSlotAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNextSlotAt(v)
+		return nil
+	case ratelimitkey.FieldCooldownUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCooldownUntil(v)
+		return nil
+	case ratelimitkey.FieldCooldownReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCooldownReason(v)
+		return nil
+	case ratelimitkey.FieldQuotas:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuotas(v)
+		return nil
+	case ratelimitkey.FieldLanes:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLanes(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitKey field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RateLimitKeyMutation) AddedFields() []string {
+	var fields []string
+	if m.addinterval_ms != nil {
+		fields = append(fields, ratelimitkey.FieldIntervalMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RateLimitKeyMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case ratelimitkey.FieldIntervalMs:
+		return m.AddedIntervalMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RateLimitKeyMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case ratelimitkey.FieldIntervalMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddIntervalMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitKey numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RateLimitKeyMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(ratelimitkey.FieldCooldownUntil) {
+		fields = append(fields, ratelimitkey.FieldCooldownUntil)
+	}
+	if m.FieldCleared(ratelimitkey.FieldCooldownReason) {
+		fields = append(fields, ratelimitkey.FieldCooldownReason)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RateLimitKeyMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RateLimitKeyMutation) ClearField(name string) error {
+	switch name {
+	case ratelimitkey.FieldCooldownUntil:
+		m.ClearCooldownUntil()
+		return nil
+	case ratelimitkey.FieldCooldownReason:
+		m.ClearCooldownReason()
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitKey nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RateLimitKeyMutation) ResetField(name string) error {
+	switch name {
+	case ratelimitkey.FieldScope:
+		m.ResetScope()
+		return nil
+	case ratelimitkey.FieldIntervalMs:
+		m.ResetIntervalMs()
+		return nil
+	case ratelimitkey.FieldNextSlotAt:
+		m.ResetNextSlotAt()
+		return nil
+	case ratelimitkey.FieldCooldownUntil:
+		m.ResetCooldownUntil()
+		return nil
+	case ratelimitkey.FieldCooldownReason:
+		m.ResetCooldownReason()
+		return nil
+	case ratelimitkey.FieldQuotas:
+		m.ResetQuotas()
+		return nil
+	case ratelimitkey.FieldLanes:
+		m.ResetLanes()
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitKey field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RateLimitKeyMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.usage != nil {
+		edges = append(edges, ratelimitkey.EdgeUsage)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RateLimitKeyMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case ratelimitkey.EdgeUsage:
+		ids := make([]ent.Value, 0, len(m.usage))
+		for id := range m.usage {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RateLimitKeyMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedusage != nil {
+		edges = append(edges, ratelimitkey.EdgeUsage)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RateLimitKeyMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case ratelimitkey.EdgeUsage:
+		ids := make([]ent.Value, 0, len(m.removedusage))
+		for id := range m.removedusage {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RateLimitKeyMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedusage {
+		edges = append(edges, ratelimitkey.EdgeUsage)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RateLimitKeyMutation) EdgeCleared(name string) bool {
+	switch name {
+	case ratelimitkey.EdgeUsage:
+		return m.clearedusage
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RateLimitKeyMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown RateLimitKey unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RateLimitKeyMutation) ResetEdge(name string) error {
+	switch name {
+	case ratelimitkey.EdgeUsage:
+		m.ResetUsage()
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitKey edge %s", name)
+}
+
+// RateLimitUsageMutation represents an operation that mutates the RateLimitUsage nodes in the graph.
+type RateLimitUsageMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int
+	quota           *string
+	bucket_start    *int64
+	addbucket_start *int64
+	lane            *string
+	used            *int
+	addused         *int
+	clearedFields   map[string]struct{}
+	key             *string
+	clearedkey      bool
+	done            bool
+	oldValue        func(context.Context) (*RateLimitUsage, error)
+	predicates      []predicate.RateLimitUsage
+}
+
+var _ ent.Mutation = (*RateLimitUsageMutation)(nil)
+
+// ratelimitusageOption allows management of the mutation configuration using functional options.
+type ratelimitusageOption func(*RateLimitUsageMutation)
+
+// newRateLimitUsageMutation creates new mutation for the RateLimitUsage entity.
+func newRateLimitUsageMutation(c config, op Op, opts ...ratelimitusageOption) *RateLimitUsageMutation {
+	m := &RateLimitUsageMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRateLimitUsage,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRateLimitUsageID sets the ID field of the mutation.
+func withRateLimitUsageID(id int) ratelimitusageOption {
+	return func(m *RateLimitUsageMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RateLimitUsage
+		)
+		m.oldValue = func(ctx context.Context) (*RateLimitUsage, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RateLimitUsage.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRateLimitUsage sets the old RateLimitUsage of the mutation.
+func withRateLimitUsage(node *RateLimitUsage) ratelimitusageOption {
+	return func(m *RateLimitUsageMutation) {
+		m.oldValue = func(context.Context) (*RateLimitUsage, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RateLimitUsageMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RateLimitUsageMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RateLimitUsageMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RateLimitUsageMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RateLimitUsage.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetRateKey sets the "rate_key" field.
+func (m *RateLimitUsageMutation) SetRateKey(s string) {
+	m.key = &s
+}
+
+// RateKey returns the value of the "rate_key" field in the mutation.
+func (m *RateLimitUsageMutation) RateKey() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRateKey returns the old "rate_key" field's value of the RateLimitUsage entity.
+// If the RateLimitUsage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitUsageMutation) OldRateKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRateKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRateKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRateKey: %w", err)
+	}
+	return oldValue.RateKey, nil
+}
+
+// ResetRateKey resets all changes to the "rate_key" field.
+func (m *RateLimitUsageMutation) ResetRateKey() {
+	m.key = nil
+}
+
+// SetQuota sets the "quota" field.
+func (m *RateLimitUsageMutation) SetQuota(s string) {
+	m.quota = &s
+}
+
+// Quota returns the value of the "quota" field in the mutation.
+func (m *RateLimitUsageMutation) Quota() (r string, exists bool) {
+	v := m.quota
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuota returns the old "quota" field's value of the RateLimitUsage entity.
+// If the RateLimitUsage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitUsageMutation) OldQuota(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuota is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuota requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuota: %w", err)
+	}
+	return oldValue.Quota, nil
+}
+
+// ResetQuota resets all changes to the "quota" field.
+func (m *RateLimitUsageMutation) ResetQuota() {
+	m.quota = nil
+}
+
+// SetBucketStart sets the "bucket_start" field.
+func (m *RateLimitUsageMutation) SetBucketStart(i int64) {
+	m.bucket_start = &i
+	m.addbucket_start = nil
+}
+
+// BucketStart returns the value of the "bucket_start" field in the mutation.
+func (m *RateLimitUsageMutation) BucketStart() (r int64, exists bool) {
+	v := m.bucket_start
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBucketStart returns the old "bucket_start" field's value of the RateLimitUsage entity.
+// If the RateLimitUsage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitUsageMutation) OldBucketStart(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBucketStart is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBucketStart requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBucketStart: %w", err)
+	}
+	return oldValue.BucketStart, nil
+}
+
+// AddBucketStart adds i to the "bucket_start" field.
+func (m *RateLimitUsageMutation) AddBucketStart(i int64) {
+	if m.addbucket_start != nil {
+		*m.addbucket_start += i
+	} else {
+		m.addbucket_start = &i
+	}
+}
+
+// AddedBucketStart returns the value that was added to the "bucket_start" field in this mutation.
+func (m *RateLimitUsageMutation) AddedBucketStart() (r int64, exists bool) {
+	v := m.addbucket_start
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBucketStart resets all changes to the "bucket_start" field.
+func (m *RateLimitUsageMutation) ResetBucketStart() {
+	m.bucket_start = nil
+	m.addbucket_start = nil
+}
+
+// SetLane sets the "lane" field.
+func (m *RateLimitUsageMutation) SetLane(s string) {
+	m.lane = &s
+}
+
+// Lane returns the value of the "lane" field in the mutation.
+func (m *RateLimitUsageMutation) Lane() (r string, exists bool) {
+	v := m.lane
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLane returns the old "lane" field's value of the RateLimitUsage entity.
+// If the RateLimitUsage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitUsageMutation) OldLane(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLane is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLane requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLane: %w", err)
+	}
+	return oldValue.Lane, nil
+}
+
+// ResetLane resets all changes to the "lane" field.
+func (m *RateLimitUsageMutation) ResetLane() {
+	m.lane = nil
+}
+
+// SetUsed sets the "used" field.
+func (m *RateLimitUsageMutation) SetUsed(i int) {
+	m.used = &i
+	m.addused = nil
+}
+
+// Used returns the value of the "used" field in the mutation.
+func (m *RateLimitUsageMutation) Used() (r int, exists bool) {
+	v := m.used
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUsed returns the old "used" field's value of the RateLimitUsage entity.
+// If the RateLimitUsage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RateLimitUsageMutation) OldUsed(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUsed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUsed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUsed: %w", err)
+	}
+	return oldValue.Used, nil
+}
+
+// AddUsed adds i to the "used" field.
+func (m *RateLimitUsageMutation) AddUsed(i int) {
+	if m.addused != nil {
+		*m.addused += i
+	} else {
+		m.addused = &i
+	}
+}
+
+// AddedUsed returns the value that was added to the "used" field in this mutation.
+func (m *RateLimitUsageMutation) AddedUsed() (r int, exists bool) {
+	v := m.addused
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUsed resets all changes to the "used" field.
+func (m *RateLimitUsageMutation) ResetUsed() {
+	m.used = nil
+	m.addused = nil
+}
+
+// SetKeyID sets the "key" edge to the RateLimitKey entity by id.
+func (m *RateLimitUsageMutation) SetKeyID(id string) {
+	m.key = &id
+}
+
+// ClearKey clears the "key" edge to the RateLimitKey entity.
+func (m *RateLimitUsageMutation) ClearKey() {
+	m.clearedkey = true
+	m.clearedFields[ratelimitusage.FieldRateKey] = struct{}{}
+}
+
+// KeyCleared reports if the "key" edge to the RateLimitKey entity was cleared.
+func (m *RateLimitUsageMutation) KeyCleared() bool {
+	return m.clearedkey
+}
+
+// KeyID returns the "key" edge ID in the mutation.
+func (m *RateLimitUsageMutation) KeyID() (id string, exists bool) {
+	if m.key != nil {
+		return *m.key, true
+	}
+	return
+}
+
+// KeyIDs returns the "key" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// KeyID instead. It exists only for internal usage by the builders.
+func (m *RateLimitUsageMutation) KeyIDs() (ids []string) {
+	if id := m.key; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetKey resets all changes to the "key" edge.
+func (m *RateLimitUsageMutation) ResetKey() {
+	m.key = nil
+	m.clearedkey = false
+}
+
+// Where appends a list predicates to the RateLimitUsageMutation builder.
+func (m *RateLimitUsageMutation) Where(ps ...predicate.RateLimitUsage) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RateLimitUsageMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RateLimitUsageMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RateLimitUsage, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RateLimitUsageMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RateLimitUsageMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RateLimitUsage).
+func (m *RateLimitUsageMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RateLimitUsageMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.key != nil {
+		fields = append(fields, ratelimitusage.FieldRateKey)
+	}
+	if m.quota != nil {
+		fields = append(fields, ratelimitusage.FieldQuota)
+	}
+	if m.bucket_start != nil {
+		fields = append(fields, ratelimitusage.FieldBucketStart)
+	}
+	if m.lane != nil {
+		fields = append(fields, ratelimitusage.FieldLane)
+	}
+	if m.used != nil {
+		fields = append(fields, ratelimitusage.FieldUsed)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RateLimitUsageMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case ratelimitusage.FieldRateKey:
+		return m.RateKey()
+	case ratelimitusage.FieldQuota:
+		return m.Quota()
+	case ratelimitusage.FieldBucketStart:
+		return m.BucketStart()
+	case ratelimitusage.FieldLane:
+		return m.Lane()
+	case ratelimitusage.FieldUsed:
+		return m.Used()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RateLimitUsageMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case ratelimitusage.FieldRateKey:
+		return m.OldRateKey(ctx)
+	case ratelimitusage.FieldQuota:
+		return m.OldQuota(ctx)
+	case ratelimitusage.FieldBucketStart:
+		return m.OldBucketStart(ctx)
+	case ratelimitusage.FieldLane:
+		return m.OldLane(ctx)
+	case ratelimitusage.FieldUsed:
+		return m.OldUsed(ctx)
+	}
+	return nil, fmt.Errorf("unknown RateLimitUsage field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RateLimitUsageMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case ratelimitusage.FieldRateKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRateKey(v)
+		return nil
+	case ratelimitusage.FieldQuota:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuota(v)
+		return nil
+	case ratelimitusage.FieldBucketStart:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBucketStart(v)
+		return nil
+	case ratelimitusage.FieldLane:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLane(v)
+		return nil
+	case ratelimitusage.FieldUsed:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUsed(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitUsage field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RateLimitUsageMutation) AddedFields() []string {
+	var fields []string
+	if m.addbucket_start != nil {
+		fields = append(fields, ratelimitusage.FieldBucketStart)
+	}
+	if m.addused != nil {
+		fields = append(fields, ratelimitusage.FieldUsed)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RateLimitUsageMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case ratelimitusage.FieldBucketStart:
+		return m.AddedBucketStart()
+	case ratelimitusage.FieldUsed:
+		return m.AddedUsed()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RateLimitUsageMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case ratelimitusage.FieldBucketStart:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBucketStart(v)
+		return nil
+	case ratelimitusage.FieldUsed:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUsed(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitUsage numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RateLimitUsageMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RateLimitUsageMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RateLimitUsageMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown RateLimitUsage nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RateLimitUsageMutation) ResetField(name string) error {
+	switch name {
+	case ratelimitusage.FieldRateKey:
+		m.ResetRateKey()
+		return nil
+	case ratelimitusage.FieldQuota:
+		m.ResetQuota()
+		return nil
+	case ratelimitusage.FieldBucketStart:
+		m.ResetBucketStart()
+		return nil
+	case ratelimitusage.FieldLane:
+		m.ResetLane()
+		return nil
+	case ratelimitusage.FieldUsed:
+		m.ResetUsed()
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitUsage field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RateLimitUsageMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.key != nil {
+		edges = append(edges, ratelimitusage.EdgeKey)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RateLimitUsageMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case ratelimitusage.EdgeKey:
+		if id := m.key; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RateLimitUsageMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RateLimitUsageMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RateLimitUsageMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedkey {
+		edges = append(edges, ratelimitusage.EdgeKey)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RateLimitUsageMutation) EdgeCleared(name string) bool {
+	switch name {
+	case ratelimitusage.EdgeKey:
+		return m.clearedkey
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RateLimitUsageMutation) ClearEdge(name string) error {
+	switch name {
+	case ratelimitusage.EdgeKey:
+		m.ClearKey()
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitUsage unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RateLimitUsageMutation) ResetEdge(name string) error {
+	switch name {
+	case ratelimitusage.EdgeKey:
+		m.ResetKey()
+		return nil
+	}
+	return fmt.Errorf("unknown RateLimitUsage edge %s", name)
 }
 
 // ReleaseDecisionMutation represents an operation that mutates the ReleaseDecision nodes in the graph.

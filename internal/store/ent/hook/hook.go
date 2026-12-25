@@ -837,6 +837,30 @@ func (f QualitySizeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QualitySizeMutation", m)
 }
 
+// The RateLimitKeyFunc type is an adapter to allow the use of ordinary
+// function as RateLimitKey mutator.
+type RateLimitKeyFunc func(context.Context, *ent.RateLimitKeyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RateLimitKeyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RateLimitKeyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RateLimitKeyMutation", m)
+}
+
+// The RateLimitUsageFunc type is an adapter to allow the use of ordinary
+// function as RateLimitUsage mutator.
+type RateLimitUsageFunc func(context.Context, *ent.RateLimitUsageMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RateLimitUsageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RateLimitUsageMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RateLimitUsageMutation", m)
+}
+
 // The ReleaseDecisionFunc type is an adapter to allow the use of ordinary
 // function as ReleaseDecision mutator.
 type ReleaseDecisionFunc func(context.Context, *ent.ReleaseDecisionMutation) (ent.Value, error)
