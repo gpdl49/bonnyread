@@ -91,6 +91,8 @@ mkdir -p "$work/secrets"
 printf 'smoke-indexer-key\n' >"$work/secrets/indexer"
 printf 'smoke-nzbfast-key\n' >"$work/secrets/nzbfast"
 printf 'smoke-owner-passphrase-%s\n' "$$" >"$work/secrets/owner"
+mkdir -p "$work/media/downloads" "$work/media/library"
+chmod 0777 "$work/media/downloads" "$work/media/library"
 chmod 0755 "$work/secrets"
 chmod 0644 "$work/secrets"/*
 docker volume create "$name" >/dev/null
@@ -99,7 +101,7 @@ docker run -d --name "$name" --platform "$platform" --read-only --tmpfs /tmp \
 	-v "$name:/data" -v "$work/secrets:/run/secrets:ro" \
 	-e BONNYREAD_INDEXER_URL=http://127.0.0.1:9 -e BONNYREAD_INDEXER_KEY_FILE=/run/secrets/indexer \
 	-e BONNYREAD_NZBFAST_URL=http://127.0.0.1:9 -e BONNYREAD_NZBFAST_KEY_FILE=/run/secrets/nzbfast \
-	-e BONNYREAD_DOWNLOAD_DIR=/data -e BONNYREAD_LIBRARY_DIR=/data \
+	-v "$work/media:/media" -e BONNYREAD_DOWNLOAD_DIR=/media/downloads -e BONNYREAD_LIBRARY_DIR=/media/library \
 	-e BOOTSTRAP_OWNER_USERNAME=owner -e BOOTSTRAP_OWNER_PASSWORD_FILE=/run/secrets/owner \
 	"$image" >/dev/null
 status=starting
