@@ -41,12 +41,40 @@ func TestExpandOnlyMigration(t *testing.T) {
 			}
 		})
 	}
-	exception := []byte("-- bonnyread: D25 removed obsolete assignments\nDROP TABLE assignments;")
-	if err := LintCatalogMigration("test.sql", exception, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := LintCatalogMigration("test.sql", exception, false); err == nil {
-		t.Fatal("accepted D25 exception after the first release")
+	for _, tt := range []struct {
+		name string
+		sql  string
+		pass bool
+	}{
+		{"drop a named table", "-- bonnyread: D25 tables=assignments: removed obsolete assignments\nDROP TABLE assignments;", true},
+		{"old free-form header", "-- bonnyread: D25 removed obsolete assignments\nDROP TABLE assignments;", false},
+		{"header without a reason", "-- bonnyread: D25 tables=assignments:\nDROP TABLE assignments;", false},
+		{"drop an unnamed table", "-- bonnyread: D25 tables=assignments: cleanup\nDROP TABLE movies;", false},
+		{"sqlite rebuild of a named table", "-- bonnyread: D25 tables=downloads: movie_id becomes item_id\n" +
+			"PRAGMA foreign_keys = off;\n" +
+			"CREATE TABLE `new_downloads` (`id` text NOT NULL, `item_id` integer NOT NULL, PRIMARY KEY (`id`));\n" +
+			"INSERT INTO `new_downloads` (`id`, `item_id`) SELECT `id`, `movie_id` FROM `downloads`;\n" +
+			"DROP TABLE `downloads`;\n" +
+			"ALTER TABLE `new_downloads` RENAME TO `downloads`;\n" +
+			"CREATE UNIQUE INDEX `download_item_id` ON `downloads` (`item_id`);\n" +
+			"PRAGMA foreign_keys = on;", true},
+		{"postgres column rewrite", "-- bonnyread: D25 tables=downloads,movies: movie_id becomes item_id\n" +
+			"ALTER TABLE \"downloads\" ADD COLUMN \"item_id\" bigint NULL;\n" +
+			"UPDATE \"downloads\" SET \"item_id\" = (SELECT \"item_id\" FROM \"movies\" WHERE \"movies\".\"id\" = \"downloads\".\"movie_id\");\n" +
+			"ALTER TABLE \"downloads\" DROP COLUMN \"movie_id\";\n" +
+			"DROP INDEX \"download_movie_id_release_id\";\n" +
+			"DROP TABLE \"movies\";", true},
+		{"backfill of an unnamed table", "-- bonnyread: D25 tables=downloads: rewrite\nUPDATE searches SET movie_id = 1;", false},
+		{"expand statements on other tables", "-- bonnyread: D25 tables=downloads: rewrite\nCREATE TABLE things (id integer);\nDROP TABLE downloads;", true},
+	} {
+		t.Run("D25/"+tt.name, func(t *testing.T) {
+			if err := LintCatalogMigration("test.sql", []byte(tt.sql), true); (err == nil) != tt.pass {
+				t.Fatalf("allowed = %v, want %v (%v)", err == nil, tt.pass, err)
+			}
+			if err := LintCatalogMigration("test.sql", []byte(tt.sql), false); err == nil {
+				t.Fatal("accepted a D25 exception after the first release")
+			}
+		})
 	}
 }
 

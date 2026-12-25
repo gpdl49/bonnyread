@@ -30,7 +30,7 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D20 | Design-review outcomes (amends D3, D4, D9, D12, D13, D14, D16) | **Decided** |
 | D21 | Usenet download client: NZBFast only | **Scope decided** (integration details under review) |
 | D22 | Go, static client with Vite 8/Rolldown, and River | **Decided** |
-| D25 | Pre-release schema drops | **Decided** |
+| D25 | Pre-release schema drops, rebuilds and column drops | **Decided**, amended 2026-12-26 |
 | D27 | Plug-in ABI: custom on wazero, Go guests in P1 | **Decided** |
 
 ---
@@ -629,13 +629,15 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 **Legal review:** `14-roadmap.md` RDM-020 items 8–12. If the review approves committing Arr fixtures, this decision may be relaxed; committed fixtures then ship with `LICENSE.arr` and `NOTICE.arr.md`.
 
-## D25. Pre-release schema drops
+## D25. Pre-release schema drops, rebuilds and column drops
 
 **Status:** **Decided** (2026-12-16) by the user.
 
 - Before the first release, a table that nothing reads or writes any more may be dropped directly with one generated migration (`go run ./internal/store/migrationgen -drop-table <table>`), without an expand/contract sequence. No released installation holds data in it.
 - From the first release onward, `14-roadmap.md` RDM-001 applies: schema changes are additive or expand/contract, and data created by an earlier release is not rewritten.
 - First use: `naming_assignments` (the stand-in from `design/naming-schemes-increment.md`), replaced by `root_folders.default_naming_scheme_id` in #26–#31. Pre-release catalogs that still had a row there fall back to the built-in movie scheme.
+- **Amendment (2026-12-26, by the user):** before the first public release, a migration may also **rebuild tables, drop or rename columns, and rewrite their data in place**, for example to replace a column whose meaning changes. Such a migration carries the explicit header `-- bonnyread: D25 tables=<table>[,<table>...]: <reason>`. It may run contract statements (DROP TABLE, ALTER TABLE including DROP or RENAME COLUMN, SQLite `new_<table>` rebuilds with INSERT … SELECT, UPDATE and DELETE backfills, index changes, `PRAGMA foreign_keys`) only on the tables it names; every other statement must still pass the expand-only allowlist. `scripts/check-migrations` runs the lint with `-pre-release` only while `scripts/p1-release-tag` finds no stable release tag, rejects a malformed header or a contract statement on an unnamed table, and prints every exception it accepts. A file with a D25 header is never marked N-1 compatible. Both dialects need an upgrade test from a populated database taken before the change.
+- The post-release rule above is unchanged: from the first release onward a D25 header fails the lint and RDM-001 applies.
 
 ## D26. Notification templates: logic-less Mustache; email first
 
