@@ -12,6 +12,7 @@
   import Indexers from '$lib/indexers/Indexers.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
+  import Plugins from '$lib/plugins/Plugins.svelte';
   import HealthPanel from '$lib/health/HealthPanel.svelte';
   import LibraryScans from '$lib/library/LibraryScans.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
@@ -185,6 +186,7 @@
         {#if can(security.principal, 'media_management:read')}<a href="#library-groups">Library groups</a>{/if}
         {#if can(security.principal, 'audit:read')}<a href="#audit">Audit log</a>{/if}
         {#if can(security.principal, 'system:manage')}<a href="#backups">Backups</a>{/if}
+        {#if can(security.principal, 'system:manage')}<a href="#plugins">Plug-ins</a>{/if}
         <a href="#naming" aria-current={view === 'naming' ? 'page' : undefined}>Naming</a>
         {#if can(security.principal, 'profile:read')}
           <a href="#profiles" aria-current={view === 'profiles' ? 'page' : undefined}>Profiles</a>
@@ -674,6 +676,7 @@
       <LibraryGroupsPanel {security} />
       <AuditPanel {security} />
       {#if can(security.principal, 'system:manage')}<Backups />{/if}
+      {#if can(security.principal, 'system:manage')}<Plugins />{/if}
       {/if}
     </main>
   </div>

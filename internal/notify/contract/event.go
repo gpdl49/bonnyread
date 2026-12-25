@@ -21,6 +21,7 @@ const (
 	HealthFailed      = "health.failed"
 	HealthRestored    = "health.restored"
 	JobFailed         = "job.failed"
+	PluginDisabled    = "plugin.disabled"
 	Test              = "notification.test"
 
 	RequestFulfilmentFailed = "request.fulfilment_failed"
@@ -43,6 +44,7 @@ var Types = []EventType{
 	{HealthFailed, "A health issue opened or changed severity.", "NotificationHealthData", "system:read:health", true},
 	{HealthRestored, "A health issue resolved.", "NotificationHealthData", "system:read:health", true},
 	{JobFailed, "A workflow job exhausted its attempts.", "NotificationJobData", "system:read:jobs", true},
+	{PluginDisabled, "A plug-in was disabled after repeated failures.", "NotificationPluginData", "system:read:health", true},
 }
 
 // staged types belong to the request contract. The server lists them with

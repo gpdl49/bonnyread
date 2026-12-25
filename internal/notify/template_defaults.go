@@ -70,6 +70,11 @@ var defaultTemplates = map[string]contract.Template{
 		Text:    "A workflow job exhausted its attempts.\n\nJob: {{data.jobId}}\nAction: {{data.action}}\nAttempts: {{data.attempts}}\n" + textFooter,
 		HTML:    htmlPage("Job failed", `<p>Job {{data.jobId}} ({{data.action}}) failed after {{data.attempts}} attempts.</p>`),
 	},
+	contract.PluginDisabled: {
+		Subject: "Plug-in disabled: {{data.pluginId}} {{data.version}}",
+		Text:    "A plug-in was disabled after repeated failures. It receives no calls until an administrator re-enables it.\n\nPlug-in: {{data.pluginId}}\nVersion: {{data.version}}\n" + textFooter,
+		HTML:    htmlPage("Plug-in disabled", `<p>Plug-in {{data.pluginId}} {{data.version}} was disabled after repeated failures. It receives no calls until an administrator re-enables it.</p>`),
+	},
 	contract.RequestFulfilmentFailed: {
 		Subject: "Request {{subject.id}} cannot be fulfilled",
 		Text:    "An approved request cannot be fulfilled until someone acts. Open Bonnyread for details.\n\nRequest: {{data.requestId}}\nSlot: {{subject.slot}}\nState: {{data.state}}\nReason: {{data.reason}}\n" + textFooter,
@@ -118,6 +123,10 @@ func SyntheticEvent(eventType string, instance contract.Instance, now time.Time)
 	case contract.JobFailed:
 		source.Subject = contract.Subject{Kind: "job", ID: "17"}
 		data = map[string]any{"jobId": "17", "action": "import", "attempts": 5}
+	case contract.PluginDisabled:
+		source.Actor = contract.Actor{Type: "system", ID: "plugins"}
+		source.Subject = contract.Subject{Kind: "plugin", ID: "01939d2e-7c1a-7000-8000-000000000002"}
+		data = map[string]any{"id": "01939d2e-7c1a-7000-8000-000000000002", "pluginId": "example.subtitles", "version": "1.3.0", "reason": "auto"}
 	case contract.RequestFulfilmentFailed:
 		source.Actor = contract.Actor{Type: "system", ID: "request_fulfil"}
 		source.Subject = contract.Subject{Kind: "request", ID: "5", Slot: "tv-hd"}

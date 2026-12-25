@@ -3606,6 +3606,170 @@ paths:
                 $ref: '#/components/schemas/GrabDecisions'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/plugins:
+    get:
+      operationId: listPlugins
+      summary: List installed plug-in versions and the install policy
+      x-permission: system:manage
+      responses:
+        '200':
+          description: Installed plug-in versions, grouped by plug-in id.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PluginList'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: installPlugin
+      summary: Upload a .bnyplug package
+      description: >-
+        Verifies the package against the trust keys and PLUGINS_ALLOW. A first
+        install and an upgrade that requests new capabilities, hosts or larger
+        limits are held for approval while the running version continues. An
+        upgrade within the approved grant replaces the running version.
+      x-permission: system:manage
+      x-stream-request-body: true
+      parameters:
+        - in: query
+          name: allowUnsigned
+          schema: {type: boolean}
+          description: Accept an unsigned or untrusted package. Only honoured with PLUGINS_ALLOW=any.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '201':
+          description: Package stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PluginInstallResult'}
+        '413':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/plugins/{pluginVersionId}:
+    parameters:
+      - $ref: '#/components/parameters/PluginVersionId'
+    get:
+      operationId: getPlugin
+      summary: Read one installed plug-in version
+      x-permission: system:manage
+      responses:
+        '200':
+          description: The plug-in version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PluginVersion'}
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deletePlugin
+      summary: Delete an installed plug-in version
+      x-permission: system:manage
+      responses:
+        '204':
+          description: Version deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/plugins/{pluginVersionId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/PluginVersionId'
+    post:
+      operationId: approvePlugin
+      summary: Approve a held version's requested grants and enable it
+      x-permission: system:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PluginApproval'}
+      responses:
+        '200':
+          description: The approved, enabled version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PluginVersion'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/plugins/{pluginVersionId}/enable:
+    parameters:
+      - $ref: '#/components/parameters/PluginVersionId'
+    post:
+      operationId: enablePlugin
+      summary: Enable an approved version
+      x-permission: system:manage
+      responses:
+        '200':
+          description: The enabled version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PluginVersion'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/plugins/{pluginVersionId}/disable:
+    parameters:
+      - $ref: '#/components/parameters/PluginVersionId'
+    post:
+      operationId: disablePlugin
+      summary: Disable a version
+      x-permission: system:manage
+      responses:
+        '200':
+          description: The disabled version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PluginVersion'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/plugin-trust-keys:
+    get:
+      operationId: listPluginTrustKeys
+      summary: List plug-in signing trust keys
+      x-permission: system:manage
+      responses:
+        '200':
+          description: Trust keys by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PluginTrustKey'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: addPluginTrustKey
+      summary: Add a minisign public key
+      x-permission: system:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PluginTrustKeyCreate'}
+      responses:
+        '201':
+          description: Key added.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PluginTrustKey'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/plugin-trust-keys/{trustKeyId}:
+    parameters:
+      - name: trustKeyId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    delete:
+      operationId: deletePluginTrustKey
+      summary: Remove a trust key; installed versions keep running
+      x-permission: system:manage
+      responses:
+        '204':
+          description: Key removed.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/backups:
     get:
       operationId: listBackups
@@ -4021,6 +4185,11 @@ components:
       schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,63}$'}
     OidcProviderId:
       name: providerId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    PluginVersionId:
+      name: pluginVersionId
       in: path
       required: true
       schema: {type: string, format: uuid}
@@ -5479,6 +5648,109 @@ components:
         isDefault: {type: boolean}
         username: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
         password: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
+    PluginList:
+      type: object
+      additionalProperties: false
+      required: [policy, plugins]
+      properties:
+        policy:
+          type: string
+          enum: [none, signed, any]
+          description: PLUGINS_ALLOW for third-party plug-ins.
+        plugins:
+          type: array
+          items: {$ref: '#/components/schemas/PluginVersion'}
+    PluginKind:
+      type: string
+      enum: [subtitle_provider, indexer, ddl_host, notification_target, announce_parser]
+    PluginVersion:
+      type: object
+      additionalProperties: false
+      required: [id, pluginId, version, kind, source, sha256, signed, enabled, approved, unverified, installedAt, installedBy, revision, license, hosts, capabilities, memoryMiB, credentials, privateNetworks]
+      properties:
+        id: {type: string, format: uuid}
+        pluginId: {type: string}
+        version: {type: string}
+        kind: {$ref: '#/components/schemas/PluginKind'}
+        source: {type: string, enum: [builtin, installed]}
+        sha256: {type: string}
+        signed: {type: boolean}
+        signerKeyId: {type: string, description: Id of the trust key that verified the signature.}
+        enabled: {type: boolean}
+        disabledReason: {type: string, description: '"auto" after repeated failures (PLT-151).'}
+        disabledAt: {type: string, format: date-time}
+        approved: {type: boolean}
+        approvedBy: {type: string}
+        approvedAt: {type: string, format: date-time}
+        unverified: {type: boolean, description: Accepted without a trusted signature.}
+        pending: {$ref: '#/components/schemas/PluginPendingGrants'}
+        installedAt: {type: string, format: date-time}
+        installedBy: {type: string}
+        revision: {type: integer, minimum: 1}
+        license: {type: string}
+        hosts:
+          type: array
+          items: {type: string}
+        capabilities:
+          type: array
+          description: Requested capability names, for example kv, archives, cloudflare.
+          items: {type: string}
+        privateNetworks: {type: boolean, description: The version requests private network access; shown as a distinct warning.}
+        memoryMiB: {type: integer, minimum: 0, maximum: 256}
+        credentials:
+          type: array
+          items: {type: string}
+    PluginPendingGrants:
+      type: object
+      additionalProperties: false
+      required: [changes, privateNetworksWarning]
+      properties:
+        changes:
+          type: array
+          items: {$ref: '#/components/schemas/PluginGrantChange'}
+        privateNetworksWarning: {type: boolean}
+    PluginGrantChange:
+      type: object
+      additionalProperties: false
+      required: [reason, field]
+      properties:
+        reason: {type: string, description: 'For example initial_approval, host_added, capability_added, limit_increased.'}
+        field: {type: string}
+        name: {type: string}
+    PluginInstallResult:
+      type: object
+      additionalProperties: false
+      required: [plugin, held]
+      properties:
+        plugin: {$ref: '#/components/schemas/PluginVersion'}
+        held: {type: boolean, description: The version waits for approval.}
+        replaced: {type: string, description: The version an in-grant upgrade replaced.}
+    PluginApproval:
+      type: object
+      additionalProperties: false
+      properties:
+        quotaSettings:
+          type: object
+          description: Values for quotas declared with limit_from_setting.
+          additionalProperties: {type: integer, minimum: 1}
+    PluginTrustKey:
+      type: object
+      additionalProperties: false
+      required: [id, name, keyId, publicKey, addedAt, addedBy]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        keyId: {type: string}
+        publicKey: {type: string}
+        addedAt: {type: string, format: date-time}
+        addedBy: {type: string}
+    PluginTrustKeyCreate:
+      type: object
+      additionalProperties: false
+      required: [name, publicKey]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        publicKey: {type: string, minLength: 1, maxLength: 1024, description: A minisign public key file or its base64 line.}
     OutboundProxy:
       type: object
       additionalProperties: false
@@ -7359,8 +7631,8 @@ components:
       properties:
         id:
           type: string
-          enum: [download.grabbed, download.failed, download.manual_interaction_required, file.imported, download.imported, health.failed, health.restored, job.failed]
-          x-enum-varnames: [NotificationEventGrabbed, NotificationEventDownloadFailed, NotificationEventManualInteraction, NotificationEventFileImported, NotificationEventDownloadImported, NotificationEventHealthFailed, NotificationEventHealthRestored, NotificationEventJobFailed]
+          enum: [download.grabbed, download.failed, download.manual_interaction_required, file.imported, download.imported, health.failed, health.restored, job.failed, plugin.disabled]
+          x-enum-varnames: [NotificationEventGrabbed, NotificationEventDownloadFailed, NotificationEventManualInteraction, NotificationEventFileImported, NotificationEventDownloadImported, NotificationEventHealthFailed, NotificationEventHealthRestored, NotificationEventJobFailed, NotificationEventPluginDisabled]
         version: {type: string, const: bonnyread.event/1}
         description: {type: string}
         dataSchema: {type: string, description: A JSON Pointer fragment in this OpenAPI document.}
@@ -7398,6 +7670,7 @@ components:
             - $ref: '#/components/schemas/NotificationImportData'
             - $ref: '#/components/schemas/NotificationHealthData'
             - $ref: '#/components/schemas/NotificationJobData'
+            - $ref: '#/components/schemas/NotificationPluginData'
             - $ref: '#/components/schemas/NotificationTestData'
     NotificationDownloadData:
       type: object
@@ -7471,6 +7744,14 @@ components:
         jobId: {type: string}
         action: {type: string}
         attempts: {type: integer}
+    NotificationPluginData:
+      type: object
+      required: [id, pluginId, version, reason]
+      properties:
+        id: {type: string, format: uuid}
+        pluginId: {type: string}
+        version: {type: string}
+        reason: {type: string, description: Why the plug-in was disabled. auto marks PLT-151 auto-disable.}
     NotificationTestData:
       type: object
       maxProperties: 0

@@ -40,7 +40,13 @@ func events(t *testing.T, s *store.Store) []string {
 	err := s.Transact(t.Context(), func(tx *store.Tx) error {
 		rows, err := tx.Catalog.Event.Query().All(t.Context())
 		for _, row := range rows {
-			if row.Topic == EventTopic {
+			if row.Type == EventDisabled {
+				var source struct {
+					Data struct{ Reason, Version string }
+				}
+				_ = json.Unmarshal(row.Data, &source)
+				out = append(out, row.Type+":"+source.Data.Reason+":"+source.Data.Version)
+			} else if row.Topic == EventTopic {
 				var e ChangedEvent
 				_ = json.Unmarshal(row.Data, &e)
 				out = append(out, row.Type+":"+e.Action+":"+e.Version)
@@ -133,7 +139,7 @@ func TestInstallApproveUpgrade(t *testing.T) {
 		want := []string{
 			"plugin.changed:installed:1.0.0", "plugin.changed:enabled:1.0.0", "plugin.changed:upgraded:1.1.0",
 			"plugin.changed:installed:1.2.0", "plugin.changed:upgraded:1.2.0", "plugin.changed:disabled:1.2.0",
-			"plugin.disabled:disabled:1.2.0", "plugin.changed:enabled:1.2.0",
+			"plugin.disabled:auto:1.2.0", "plugin.changed:enabled:1.2.0",
 		}
 		if got := events(t, s); len(got) != len(want) {
 			t.Fatalf("events\n got %v\nwant %v", got, want)

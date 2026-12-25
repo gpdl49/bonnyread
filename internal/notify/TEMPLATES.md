@@ -265,6 +265,36 @@ A workflow job exhausted its attempts.
 
 Default subject: `Job failed: {{data.action}}`
 
+## `plugin.disabled`
+
+A plug-in was disabled after repeated failures.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Plug-in data. |
+| `data.id` | string | Plug-in version ID. |
+| `data.pluginId` | string | Plug-in ID. |
+| `data.version` | string | Plug-in version. |
+| `data.reason` | string | Why it was disabled: auto. |
+
+Default subject: `Plug-in disabled: {{data.pluginId}} {{data.version}}`
+
 ## `notification.test`
 
 A test notification.
