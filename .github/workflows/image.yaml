@@ -10,7 +10,9 @@ permissions:
   contents: read
 env:
   IMAGE: ghcr.io/gpdl49/bonnyread
-  PLATFORMS: linux/amd64,linux/arm64,linux/arm/v7
+  # linux/arm/v7 (DEP-044 SHOULD) is left out: river's riversqlite driver
+  # v0.51.2 does not compile for 32-bit targets (math.MaxInt64 overflows int).
+  PLATFORMS: linux/amd64,linux/arm64
 jobs:
   # RDM-024: every Go module the image ships must carry a licence cleared for
   # AGPL-3.0 distribution. The image build repeats this check together with
@@ -43,7 +45,7 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
         with:
-          platforms: arm64,arm
+          platforms: arm64
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       # Each platform is built, loaded and smoke-tested on its own (DEP-041..DEP-044).
       - name: Build linux/amd64
@@ -66,16 +68,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - run: ./scripts/smoke-image bonnyread:smoke-arm64 linux/arm64
-      - name: Build linux/arm/v7
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          platforms: linux/arm/v7
-          load: true
-          tags: bonnyread:smoke-armv7
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - run: ./scripts/smoke-image bonnyread:smoke-armv7 linux/arm/v7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: image-licenses
@@ -101,8 +93,8 @@ jobs:
           images=$(jq '[.manifests[] | select(.platform.os == "linux")] | length' "$RUNNER_TEMP/index.json")
           attestations=$(jq '[.manifests[] | select(.annotations["vnd.docker.reference.type"] == "attestation-manifest")] | length' "$RUNNER_TEMP/index.json")
           echo "images=$images attestations=$attestations"
-          test "$images" -eq 3
-          test "$attestations" -eq 3
+          test "$images" -eq 2
+          test "$attestations" -eq 2
   # Publishing builds from scratch without the Actions cache, so no cache entry
   # can reach the pushed image.
   publish:
@@ -121,7 +113,7 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
         with:
-          platforms: arm64,arm
+          platforms: arm64
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
