@@ -31,11 +31,13 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches":   {"POST"},
 	"/api/v1/tv/searches/{searchId}/results":                       {"GET"},
 	"/api/v1/tv/searches/{searchId}/results/{resultId}/grab":       {"POST"},
+	"/api/v1/tv/pack-reservations":                                 {"GET"},
 	"/api/v1/tv/downloads":                                         {"GET"},
 	"/api/v1/tv/downloads/{downloadId}/retry-import":               {"POST"},
 }
 
 var tvCatalogOpenAPIFields = map[string]string{
+	"#/components/schemas/TVPackHeldClaim":   "episode",
 	"#/components/schemas/TVSeasonCandidate": "episodes",
 	"#/components/schemas/TVSeriesDetails":   "series",
 	"#/components/schemas/TVSeason":          "episodes",

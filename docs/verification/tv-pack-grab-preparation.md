@@ -124,9 +124,17 @@ retain their claims. Claims have no time-based expiry.
 
 ### Remaining integration
 
-Public enablement still needs an explicit handoff, operator-visible status
-and events, cancellation, and compatibility checks for
-every writer during rolling upgrades. General startup recovery and operator
+`GET /api/v1/tv/pack-reservations` lists reservations and their currently
+held episode claims, including non-gaining episodes. The caller needs TV
+activity read access and TV library read access to the reservation's original
+root. Scope is reapplied on every page. The response includes catalog IDs,
+phase, and an allowlisted recovery reason when applicable. Import reasons
+describe journal progress. The response excludes release and indexer
+identifiers, credentials, requester and search provenance, downloader IDs,
+paths, fingerprints and raw worker details. The read uses the catalog only.
+
+Public enablement still needs an explicit handoff, events, cancellation,
+and compatibility checks for every writer during rolling upgrades. General startup recovery and operator
 reconciliation remain open. In particular, a process killed during transfer
 may leave an attempt temporary file, and a permanently stale or conflicted
 journal needs operator reconciliation. Retire operations and upgrades,

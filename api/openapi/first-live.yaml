@@ -1003,6 +1003,28 @@ paths:
               schema: {$ref: '#/components/schemas/Problem'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/pack-reservations:
+    get:
+      operationId: listTVPackReservations
+      tags: [TV acquisition]
+      summary: List private TV pack reservation status
+      description: |
+        Requires TV activity read access and TV library read access to the original reservation root.
+        Lists reservations and currently held episode claims, including non-gaining episodes.
+        Recovery reasons describe persisted state without consulting download clients or the filesystem.
+      x-permission: activity:read
+      x-scope: {kind: tv}
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of scoped TV pack reservations.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TVPackReservationPage'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/tv/downloads:
     get:
       operationId: listTVDownloads
@@ -4450,6 +4472,84 @@ components:
         heldClientId: {type: string}
         torrent:
           $ref: '#/components/schemas/DownloadTorrent'
+    TVPackReservationPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/TVPackReservation'}
+        nextCursor: {type: [string, 'null']}
+    TVPackReservation:
+      type: object
+      required: [id, createdAt, titleSlotId, seasonId, rootFolderId, fullSeason, phase, version, heldClaims]
+      properties:
+        id: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        titleSlotId: {$ref: '#/components/schemas/TVCatalogID'}
+        seasonId: {$ref: '#/components/schemas/TVCatalogID'}
+        rootFolderId: {type: string}
+        fullSeason: {type: boolean}
+        phase:
+          type: string
+          enum: [prepared, submitting, submission_unknown, downloading, duplicate_held, payload_blocked, payload_ready, imported, failed]
+        version: {type: integer, format: int64, minimum: 1}
+        heldClaims:
+          type: array
+          description: The current claim rows, ordered by episode. An empty array means no claims are held.
+          items: {$ref: '#/components/schemas/TVPackHeldClaim'}
+        recoveryReason:
+          $ref: '#/components/schemas/TVPackRecoveryReason'
+    TVPackHeldClaim:
+      type: object
+      required: [itemSlotId, episode, gain]
+      properties:
+        itemSlotId: {$ref: '#/components/schemas/TVCatalogID'}
+        episode: {type: integer, minimum: 1}
+        gain: {type: boolean}
+    TVPackRecoveryReason:
+      type: string
+      description: |
+        A safe reason code inferred from persisted reservation and placement state.
+        Omitted when ordinary progress needs no recovery context. Pending import codes
+        describe journal progress and can also occur while the private worker is active.
+        A generic phase-specific code is used when a stored detail is unrecognized.
+      enum:
+        - awaiting_submission
+        - release_url_unavailable
+        - offer_snapshot_unavailable
+        - placement_changed
+        - add_intent_persisted
+        - add_response_unknown
+        - marker_absent
+        - client_identity_changed
+        - conflicting_history
+        - ambiguous_marker
+        - unexpected_client_observation
+        - client_observation_unavailable
+        - submission_unconfirmed
+        - duplicate_acknowledged
+        - external_or_unresolved_original
+        - duplicate_unresolved
+        - password_required
+        - unpack_blocked
+        - move_failed
+        - incomplete_history
+        - payload_requires_review
+        - payload_identity_unavailable
+        - awaiting_import
+        - import_placement_pending
+        - import_cleanup_pending
+        - import_completion_pending
+        - add_rejected
+        - native_failed
+        - submission_revalidation_refused
+        - submission_failed
+        - downloader_settings_unverified
+        - indexer_settings_changed
+        - indexer_budget_denied
+        - nzb_fetch_unavailable
+        - download_space_insufficient
     TVDownloads:
       type: object
       required: [items, nextCursor]
