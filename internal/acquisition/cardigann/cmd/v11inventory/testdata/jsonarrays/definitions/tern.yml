@@ -1,0 +1,37 @@
+id: tern-fixture
+name: Tern Fixture
+search:
+  paths:
+    - path: 'search/{{ .Keywords }}'
+      response:
+        type: json
+  rows:
+    selector: results
+    attribute: torrent
+    count:
+      selector: ..meta.total
+  fields:
+    _title:
+      selector: ..title
+    _labels:
+      selector: ..labels
+      optional: true
+    title:
+      text: '{{ .Result._title }}{{ if .Result._labels }} [{{ .Result._labels }}]{{ end }}'
+    download:
+      selector: .link
+    category:
+      selector: ..cats
+      case:
+        '2000,2040': 2040
+        '5000': 5000
+        '*': 8000
+    seeders:
+      selector: peers.seed
+      filters:
+        - name: regexp
+          args: '^(\d+)'
+    leechers:
+      selector: peers.leech
+    size:
+      selector: bytes

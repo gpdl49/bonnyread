@@ -405,7 +405,15 @@ type responseRows interface {
 
 const maxResponseRows = 1024
 
-type jsonRows []map[string]any
+// jsonRow is one JSON row. sel is the object that field selectors read,
+// which differs from the rows array element only under rows.attribute; a
+// field selector starting with .. reads the element itself, as Cardigann's
+// parent selector does.
+type jsonRow struct {
+	element, sel map[string]any
+}
+
+type jsonRows []jsonRow
 
 func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.SearchValues, deadline time.Time, now clock) (responseRows, string) {
 	dec := json.NewDecoder(bytes.NewReader(body))
@@ -432,19 +440,83 @@ func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.Search
 	if len(list) > maxResponseRows {
 		return nil, "response-limit"
 	}
-	result := make(jsonRows, len(list))
-	for i, row := range list {
-		if result[i], ok = row.(map[string]any); !ok {
+	result := make(jsonRows, 0, len(list))
+	for _, item := range list {
+		element, ok := item.(map[string]any)
+		if !ok {
 			return nil, "invalid-row"
+		}
+		if rows.attribute == nil && !rows.multiple {
+			result = append(result, jsonRow{element, element})
+			continue
+		}
+		var kind string
+		if result, kind = appendJSONRows(result, element, rows); kind != "" {
+			return nil, kind
 		}
 	}
 	return result, ""
 }
 
+// appendJSONRows expands one rows array element as Prowlarr's CardigannParser
+// does for rows.attribute and rows.multiple. A missing attribute skips the
+// element under missingAttributeEqualsNoResults and otherwise fails the
+// response; a JSON null attribute is present and is not skipped. Without
+// multiple the selection must be an object. With multiple it must be an array
+// of objects or an empty object, as JContainer.Values<JObject>() converts each
+// child. A null array item becomes a null row in Prowlarr, which this subset
+// does not model.
+func appendJSONRows(result jsonRows, element map[string]any, rows rowsBlock) (jsonRows, string) {
+	sel := any(element)
+	if rows.attribute != nil {
+		var found bool
+		if sel, found = lookupJSON(element, rows.attribute); !found {
+			if rows.missingNoResults {
+				return result, ""
+			}
+			return nil, "rows-attribute"
+		}
+	}
+	if !rows.multiple {
+		switch v := sel.(type) {
+		case map[string]any:
+			return append(result, jsonRow{element, v}), ""
+		case nil:
+			return nil, "unsupported-json-row"
+		}
+		return nil, "invalid-row"
+	}
+	switch v := sel.(type) {
+	case map[string]any:
+		if len(v) == 0 {
+			return result, ""
+		}
+	case []any:
+		for _, item := range v {
+			switch object := item.(type) {
+			case map[string]any:
+				if len(result) == maxResponseRows {
+					return nil, "response-limit"
+				}
+				result = append(result, jsonRow{element, object})
+			case nil:
+				return nil, "unsupported-json-row"
+			default:
+				return nil, "invalid-row"
+			}
+		}
+		return result, ""
+	}
+	return nil, "invalid-row"
+}
+
 func (r jsonRows) count() int { return len(r) }
 
 func (r jsonRows) value(row int, f releaseField, values cardigann.SearchValues) (string, bool, string) {
-	return jsonField(r[row], f, values)
+	if f.parent {
+		return jsonField(r[row].element, f, values)
+	}
+	return jsonField(r[row].sel, f, values)
 }
 
 // jsonField selects a JSON field value. A missing or null value is unset for
@@ -461,9 +533,16 @@ func jsonField(node any, f releaseField, values cardigann.SearchValues) (string,
 				return "", false, "invalid-field"
 			}
 		} else {
-			var ok bool
-			if result, ok = scalarText(selected); !ok {
-				return "", false, "invalid-field"
+			var kind string
+			if list, ok := selected.([]any); ok {
+				result, kind = joinJSONArray(list)
+			} else if text, ok := scalarText(selected); ok {
+				result = text
+			} else {
+				kind = "invalid-field"
+			}
+			if kind != "" {
+				return "", false, kind
 			}
 			present = true
 		}
@@ -608,8 +687,11 @@ func (r htmlRows) value(row int, f releaseField, values cardigann.SearchValues) 
 }
 
 type releaseField struct {
-	name    string
-	path    []string // JSON selector
+	name string
+	path []string // JSON selector
+	// parent marks a JSON selector starting with .., which reads the rows
+	// array element instead of the rows.attribute selection.
+	parent  bool
 	text    *cardigann.Template
 	filters []releaseFilter
 	// Selector modifiers. fallback is the default template, used only when
@@ -699,8 +781,8 @@ func compileField(name string, value *yaml.Node, isHTML bool, remainingFilters i
 		}
 	} else if selector != nil {
 		var ok bool
-		f.path, ok = compileSelector(stringValue(selector))
-		if !ok || len(f.path) == 0 {
+		f.path, f.parent, ok = compileFieldSelector(stringValue(selector))
+		if !ok {
 			return releaseField{}, 0, "unsupported-field"
 		}
 	}
@@ -834,15 +916,85 @@ func compileSelector(selector string) ([]string, bool) {
 	return path, true
 }
 
+// compileFieldSelector compiles a JSON field selector. Cardigann trims its
+// leading dots, and a selector starting with .. reads the rows array element.
+func compileFieldSelector(selector string) (path []string, parent bool, ok bool) {
+	trimmed := strings.TrimLeft(selector, ".")
+	path, ok = compileSelector(trimmed)
+	return path, strings.HasPrefix(selector, ".."), ok && len(path) > 0
+}
+
 func selectJSON(node any, path []string) any {
+	node, _ = lookupJSON(node, path)
+	return node
+}
+
+// lookupJSON follows a dotted path through JSON objects. found is false for a
+// missing key or a path through a non-object, where Newtonsoft's SelectToken
+// returns null; a JSON null value is found.
+func lookupJSON(node any, path []string) (any, bool) {
 	for _, key := range path {
 		object, ok := node.(map[string]any)
 		if !ok {
-			return nil
+			return nil, false
 		}
-		node = object[key]
+		if node, ok = object[key]; !ok {
+			return nil, false
+		}
 	}
-	return node
+	return node, true
+}
+
+const maxJSONArrayItems = 256
+
+// joinJSONArray joins a selected JSON array with commas, as Cardigann's
+// string.Join(",", JArray) does through JValue.ToString(). The subset holds
+// strings, integers within 64 bits, booleans and nulls, which convert the
+// same in every culture. Nested arrays and objects (indented JSON), other
+// numbers (culture-formatted doubles) and strings that Newtonsoft's default
+// DateParseHandling reads as dates fail with unsupported-json-array.
+func joinJSONArray(list []any) (string, string) {
+	if len(list) > maxJSONArrayItems {
+		return "", "response-limit"
+	}
+	parts := make([]string, len(list))
+	size := 0
+	for i, item := range list {
+		switch v := item.(type) {
+		case nil:
+			// JValue.ToString() of a null value is empty.
+		case string:
+			if jsonDateLike(v) {
+				return "", "unsupported-json-array"
+			}
+			parts[i] = v
+		case bool:
+			parts[i], _ = scalarText(v)
+		case json.Number:
+			n, err := strconv.ParseInt(v.String(), 10, 64)
+			if err != nil {
+				return "", "unsupported-json-array"
+			}
+			parts[i] = strconv.FormatInt(n, 10)
+		default:
+			return "", "unsupported-json-array"
+		}
+		if size += len(parts[i]) + 1; size > maxFilterValueBytes+1 {
+			return "", "response-limit"
+		}
+	}
+	return strings.Join(parts, ","), ""
+}
+
+// jsonDateLike reports strings that Newtonsoft's JsonTextReader may parse as
+// dates under the default DateParseHandling: ISO 8601 candidates of 19 to 40
+// characters with a leading digit and T at index 10, and Microsoft /Date(
+// values.
+func jsonDateLike(s string) bool {
+	if strings.HasPrefix(s, "/Date(") {
+		return true
+	}
+	return len(s) >= 19 && len(s) <= 40 && s[0] >= '0' && s[0] <= '9' && s[10] == 'T'
 }
 
 func scalarText(value any) (string, bool) {

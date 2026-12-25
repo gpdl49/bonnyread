@@ -1,0 +1,284 @@
+{
+  "Tree": "39182a4c2ae6576c0385c907d2a615cd78862b04",
+  "Definitions": {
+    "sedge.yml": [
+      {
+        "Values": {
+          "Keywords": "sedge"
+        },
+        "ResponseURL": "https://sedge.invalid/api/list?query_term=sedge",
+        "Body": {
+          "data": {
+            "items": [
+              {
+                "name": "Sedge Alpha",
+                "year": 2026,
+                "kind": "movie",
+                "tags": [
+                  "HDR",
+                  null,
+                  "x265",
+                  true,
+                  12
+                ],
+                "added": "2026-12-01 08:00:00",
+                "files": [
+                  {
+                    "quality": "2160p",
+                    "url": "/f/1.torrent",
+                    "size": "4 GB",
+                    "seeds": 9
+                  },
+                  {
+                    "quality": "1080p",
+                    "url": "https://cdn.sedge.invalid/f/2.torrent",
+                    "size": "1.5 GB",
+                    "seeds": " 3 "
+                  }
+                ]
+              },
+              {
+                "name": "Sedge Missing",
+                "year": 2025,
+                "kind": "movie",
+                "added": "2026-12-02 08:00:00"
+              },
+              {
+                "name": "Sedge Empty",
+                "year": 2024,
+                "kind": "show",
+                "added": "2026-01-02 03:04:05",
+                "files": []
+              },
+              {
+                "name": "Sedge Hollow",
+                "year": 2023,
+                "kind": "show",
+                "added": "2026-01-02 03:04:05",
+                "files": {}
+              },
+              {
+                "name": "Sedge Beta",
+                "year": 2025,
+                "kind": "show",
+                "added": "1767225600",
+                "files": [
+                  {
+                    "quality": "720p",
+                    "url": "/f/3.torrent",
+                    "size": "700 MB",
+                    "seeds": 0
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "WantPath": "api/list",
+        "WantInputs": {
+          "query_term": "sedge"
+        },
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://sedge.invalid/f/1.torrent",
+            "key": "2c5600586b2c1c42a6546cb8248e18a6e186b407b1ddcc216e7290e4107459b2",
+            "title": "Sedge Alpha 2026 2160p HDR x265 True 12",
+            "size": 4294967296,
+            "publishedAt": "2026-12-01T08:00:00Z",
+            "categories": [
+              2000
+            ],
+            "attributes": {
+              "seeders": "9"
+            },
+            "priority": 0,
+            "download": "https://sedge.invalid/f/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://cdn.sedge.invalid/f/2.torrent",
+            "key": "09788aca479b0ed0aa205130e9cb428377092e05aad5d822f3fc2ec19aebcc35",
+            "title": "Sedge Alpha 2026 1080p HDR x265 True 12",
+            "size": 1610612736,
+            "publishedAt": "2026-12-01T08:00:00Z",
+            "categories": [
+              2000
+            ],
+            "attributes": {
+              "seeders": "3"
+            },
+            "priority": 0,
+            "download": "https://cdn.sedge.invalid/f/2.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://sedge.invalid/f/3.torrent",
+            "key": "2789e451fa8a347f52e32cdfd8314146307f9f312b0f5e0257bbdb88f9a58a06",
+            "title": "Sedge Beta 2025 720p",
+            "size": 734003200,
+            "publishedAt": "2026-01-01T00:00:00Z",
+            "categories": [
+              8000
+            ],
+            "attributes": {
+              "seeders": "0"
+            },
+            "priority": 0,
+            "download": "https://sedge.invalid/f/3.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": ""
+        },
+        "ResponseURL": "https://sedge.invalid/api/list",
+        "Body": {
+          "data": {
+            "items": []
+          }
+        },
+        "WantPath": "api/list",
+        "WantInputs": {
+          "query_term": ""
+        },
+        "WantReleases": []
+      }
+    ],
+    "tern.yml": [
+      {
+        "Values": {
+          "Keywords": "tern"
+        },
+        "ResponseURL": "https://tern.invalid/search/tern",
+        "Body": {
+          "meta": {
+            "total": 3
+          },
+          "results": [
+            {
+              "title": "Tern Alpha",
+              "labels": [
+                "internal",
+                "freeleech"
+              ],
+              "cats": [
+                2000,
+                2040
+              ],
+              "torrent": {
+                "link": "/t/1.torrent",
+                "peers": {
+                  "seed": [
+                    12,
+                    3
+                  ],
+                  "leech": "4"
+                },
+                "bytes": 2048
+              }
+            },
+            {
+              "title": "Tern Beta",
+              "labels": [],
+              "cats": [
+                5000
+              ],
+              "torrent": {
+                "link": "t/2.torrent",
+                "peers": {
+                  "seed": "5",
+                  "leech": 0
+                },
+                "bytes": "1 KB"
+              }
+            },
+            {
+              "title": "Tern Gamma",
+              "cats": [
+                "7000"
+              ],
+              "torrent": {
+                "link": "https://cdn.tern.invalid/3",
+                "peers": {
+                  "seed": [
+                    " 1 "
+                  ],
+                  "leech": 1
+                },
+                "bytes": 0
+              }
+            }
+          ]
+        },
+        "WantPath": "search/tern",
+        "WantInputs": {},
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://tern.invalid/t/1.torrent",
+            "key": "df487bb7f3ccc84d2f532564d9b0723f87b3d262ba2e814ad527c606dcf3c6f3",
+            "title": "Tern Alpha [internal,freeleech]",
+            "size": 2048,
+            "categories": [
+              2040
+            ],
+            "attributes": {
+              "leechers": "4",
+              "seeders": "12"
+            },
+            "priority": 0,
+            "download": "https://tern.invalid/t/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://tern.invalid/search/t/2.torrent",
+            "key": "41105f73bfbe59eabcf6399799a9aaf417a42b57b602ccd36a0461331008f85b",
+            "title": "Tern Beta",
+            "size": 1024,
+            "categories": [
+              5000
+            ],
+            "attributes": {
+              "leechers": "0",
+              "seeders": "5"
+            },
+            "priority": 0,
+            "download": "https://tern.invalid/search/t/2.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://cdn.tern.invalid/3",
+            "key": "fd851270cb729386b8f5c1cbe76752ee90d900a25096ca8f77dc4bd78c4fa2bd",
+            "title": "Tern Gamma",
+            "categories": [
+              8000
+            ],
+            "attributes": {
+              "leechers": "1",
+              "seeders": "1"
+            },
+            "priority": 0,
+            "download": "https://cdn.tern.invalid/3"
+          }
+        ]
+      },
+      {
+        "Values": {
+          "Keywords": "none"
+        },
+        "ResponseURL": "https://tern.invalid/search/none",
+        "Body": {
+          "meta": {
+            "total": 0
+          },
+          "results": "none"
+        },
+        "WantPath": "search/none",
+        "WantInputs": {},
+        "WantReleases": []
+      }
+    ]
+  }
+}

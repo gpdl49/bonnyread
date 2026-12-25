@@ -1,0 +1,42 @@
+id: sedge-fixture
+name: Sedge Fixture
+search:
+  inputs:
+    query_term: '{{ .Keywords }}'
+  paths:
+    - path: api/list
+      response:
+        type: json
+  rows:
+    selector: data.items
+    attribute: files
+    multiple: true
+    missingAttributeEqualsNoResults: true
+  fields:
+    _name:
+      selector: ..name
+    _year:
+      selector: ...year
+    _quality:
+      selector: quality
+    _tags:
+      selector: ..tags
+      optional: true
+      filters:
+        - name: re_replace
+          args: [',+', ' ']
+    title:
+      text: '{{ .Result._name }} {{ .Result._year }} {{ .Result._quality }} {{ .Result._tags }}'
+    download:
+      selector: url
+    category:
+      selector: ..kind
+      case:
+        movie: 2000
+        '*': 8000
+    size:
+      selector: size
+    seeders:
+      selector: .seeds
+    date:
+      selector: ..added
