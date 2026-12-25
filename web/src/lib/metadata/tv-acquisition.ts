@@ -3,16 +3,21 @@ import { APIError } from '$lib/api';
 export const tvGrabPath = '/api/v1/tv/searches/{searchId}/results/{resultId}/grab';
 export const tvRetryImportPath = '/api/v1/tv/downloads/{downloadId}/retry-import';
 
-export async function supportsTVCommand(base: string, path: string, operationId: string, signal: AbortSignal,
+export function supportsTVCommand(base: string, path: string, operationId: string, signal: AbortSignal,
   unauthenticated: () => void) {
+  return supportsTVOperation(base, path, 'post', operationId, signal, unauthenticated);
+}
+
+export async function supportsTVOperation(base: string, path: string, method: 'get' | 'post', operationId: string,
+  signal: AbortSignal, unauthenticated: () => void) {
   try {
     const response = await fetch(`${base}/api/v1/openapi.json`, { cache: 'no-store', signal });
     if (response.status === 401) unauthenticated();
     if (!response.ok) return false;
-    const spec: { paths?: Record<string, { post?: { operationId?: string; responses?: Record<string, unknown> } }> } =
-      await response.json();
-    const operation = spec.paths?.[path]?.post;
-    return operation?.operationId === operationId && Boolean(operation.responses?.['202']);
+    type Operation = { operationId?: string; responses?: Record<string, unknown> };
+    const spec: { paths?: Record<string, Partial<Record<typeof method, Operation>>> } = await response.json();
+    const operation = spec.paths?.[path]?.[method];
+    return operation?.operationId === operationId && Boolean(operation.responses?.[method === 'get' ? '200' : '202']);
   } catch {
     return false;
   }
