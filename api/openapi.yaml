@@ -7255,11 +7255,19 @@ components:
           type: integer
           minimum: 10
           maximum: 1440
+        definitionId:
+          type:
+            - string
+            - 'null'
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$
+          description: Cardigann definition id (the feed filename without `.yml`). Required for the `cardigann` driver and absent for the others.
     IndexerDriver:
       type: string
+      description: '`cardigann` runs a definition from the active Prowlarr v11 set (03-acquisition §3); `baseUrl` is the site link and `definitionId` names the definition.'
       enum:
         - newznab
         - torznab
+        - cardigann
     IndexerSearchParameters:
       type: object
       description: Per-mode parameter overrides. An empty object uses the advertised capabilities.
@@ -7332,6 +7340,14 @@ components:
               writeOnly: true
               minLength: 1
               maxLength: 512
+            definitionSettings:
+              type: object
+              writeOnly: true
+              maxProperties: 64
+              additionalProperties:
+                type: string
+                maxLength: 4096
+              description: Values for the definition's settings (for example username, password, cookie or apikey), keyed by setting name. Stored as secrets and never returned. On update, the object replaces the stored values; omit it to keep them.
     IndexerUpdate:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'
@@ -7345,6 +7361,14 @@ components:
               minLength: 1
               maxLength: 512
               description: Omit to keep the stored key or send null to clear it.
+            definitionSettings:
+              type: object
+              writeOnly: true
+              maxProperties: 64
+              additionalProperties:
+                type: string
+                maxLength: 4096
+              description: Values for the definition's settings (for example username, password, cookie or apikey), keyed by setting name. Stored as secrets and never returned. On update, the object replaces the stored values; omit it to keep them.
     Indexer:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'
@@ -7374,6 +7398,12 @@ components:
               minimum: 1
             apiKeySet:
               type: boolean
+            definitionSettingsSet:
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+              description: Names of the stored definition settings. Values are never returned.
             protocol:
               type: string
               enum:

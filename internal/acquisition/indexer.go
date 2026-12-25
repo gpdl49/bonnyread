@@ -437,7 +437,7 @@ func (c *IndexerClient) FetchNZB(ctx context.Context, raw string) ([]byte, error
 }
 
 func IndexerProtocol(driver string) model.ReleaseProtocol {
-	if driver == Torznab {
+	if driver == Torznab || driver == Cardigann {
 		return model.ProtocolTorrent
 	}
 	return model.ProtocolUsenet
@@ -467,4 +467,19 @@ func (c *IndexerClient) FetchTorrent(ctx context.Context, raw string) ([]byte, e
 		return nil, &RequestError{Class: "definition"}
 	}
 	return data, nil
+}
+
+// Cardigann is the driver that runs a definition from the active feed set.
+const Cardigann = "cardigann"
+
+// SessionCookie is one persisted tracker session cookie (ACQ-120). Values
+// are secrets.
+type SessionCookie struct {
+	Name     string    `json:"name"`
+	Value    string    `json:"value"`
+	Domain   string    `json:"domain,omitempty"`
+	Path     string    `json:"path,omitempty"`
+	Expires  time.Time `json:"expires,omitzero"`
+	Secure   bool      `json:"secure,omitempty"`
+	HTTPOnly bool      `json:"httpOnly,omitempty"`
 }

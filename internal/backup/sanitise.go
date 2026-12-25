@@ -11,7 +11,7 @@ var sanitisedColumns = map[string]map[string]any{
 	"entities":             {"attrs": nil},
 	"events":               {"data": "{}"},
 	"health_issues":        {"args": nil},
-	"indexers":             {"api_key": "", "base_url": "", "enable_interactive_search": false, "enable_rss": false, "enable_auto_search": false, "search_parameters": "{}"},
+	"indexers":             {"api_key": "", "definition_settings": nil, "base_url": "", "enable_interactive_search": false, "enable_rss": false, "enable_auto_search": false, "search_parameters": "{}"},
 	"indexer_states":       {"caps": nil, "facets": nil},
 	"notification_targets": {"urls": "[]", "signing_secret": "", "script_args": "[]", "smtp_username": "", "smtp_password": "", "last_error": "", "enabled": false},
 	"searches":             {"releases": nil},
@@ -25,7 +25,7 @@ var sanitisedColumns = map[string]map[string]any{
 func omitSanitisedTable(name string) bool {
 	switch name {
 	case "api_keys", "device_credentials", "local_os_identities", "credentials", "indexer_discovered_releases", "indexer_searches", "notification_deliveries",
-		"login_challenges", "login_throttles", "operations", "pending_grabs", "sessions",
+		"login_challenges", "login_throttles", "operations", "pending_grabs", "sessions", "indexer_sessions",
 		"totp_recovery_codes", "totp_secrets", "solver_clearances":
 		return true
 	default:

@@ -23,10 +23,14 @@ import (
 
 var _ httpapi.OutboundSettingsBackend = (*App)(nil)
 
-func (app *App) outboundIndexer(ctx context.Context, row *ent.Indexer, purpose string) (*acquisition.IndexerClient, error) {
+func (app *App) outboundIndexer(ctx context.Context, row *ent.Indexer, purpose string) (indexerDriver, error) {
 	proxy, egress, err := settings.Proxy(ctx, app.store.Catalog, row.ProxyID)
 	if err != nil {
 		return nil, err
+	}
+	if string(row.Driver) == acquisition.Cardigann {
+		// The Cardigann runtime does not use the challenge solver yet.
+		return app.outboundCardigann(ctx, row, proxy, purpose)
 	}
 	var challengeSolver *httpx.Solver
 	if row.SolverID != nil {

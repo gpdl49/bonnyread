@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 )
@@ -193,6 +194,26 @@ func (_c *IndexerCreate) SetNillableVersion(v *int) *IndexerCreate {
 	return _c
 }
 
+// SetDefinitionID sets the "definition_id" field.
+func (_c *IndexerCreate) SetDefinitionID(v string) *IndexerCreate {
+	_c.mutation.SetDefinitionID(v)
+	return _c
+}
+
+// SetNillableDefinitionID sets the "definition_id" field if the given value is not nil.
+func (_c *IndexerCreate) SetNillableDefinitionID(v *string) *IndexerCreate {
+	if v != nil {
+		_c.SetDefinitionID(*v)
+	}
+	return _c
+}
+
+// SetDefinitionSettings sets the "definition_settings" field.
+func (_c *IndexerCreate) SetDefinitionSettings(v map[string]string) *IndexerCreate {
+	_c.mutation.SetDefinitionSettings(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *IndexerCreate) SetID(v string) *IndexerCreate {
 	_c.mutation.SetID(v)
@@ -280,6 +301,25 @@ func (_c *IndexerCreate) AddSearches(v ...*IndexerSearch) *IndexerCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddSearchIDs(ids...)
+}
+
+// SetSessionID sets the "session" edge to the IndexerSession entity by ID.
+func (_c *IndexerCreate) SetSessionID(id int) *IndexerCreate {
+	_c.mutation.SetSessionID(id)
+	return _c
+}
+
+// SetNillableSessionID sets the "session" edge to the IndexerSession entity by ID if the given value is not nil.
+func (_c *IndexerCreate) SetNillableSessionID(id *int) *IndexerCreate {
+	if id != nil {
+		_c = _c.SetSessionID(*id)
+	}
+	return _c
+}
+
+// SetSession sets the "session" edge to the IndexerSession entity.
+func (_c *IndexerCreate) SetSession(v *IndexerSession) *IndexerCreate {
+	return _c.SetSessionID(v.ID)
 }
 
 // Mutation returns the IndexerMutation object of the builder.
@@ -525,6 +565,14 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 		_spec.SetField(indexer.FieldVersion, field.TypeInt, value)
 		_node.Version = value
 	}
+	if value, ok := _c.mutation.DefinitionID(); ok {
+		_spec.SetField(indexer.FieldDefinitionID, field.TypeString, value)
+		_node.DefinitionID = &value
+	}
+	if value, ok := _c.mutation.DefinitionSettings(); ok {
+		_spec.SetField(indexer.FieldDefinitionSettings, field.TypeJSON, value)
+		_node.DefinitionSettings = value
+	}
 	if nodes := _c.mutation.StateIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -598,6 +646,22 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexersearch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   indexer.SessionTable,
+			Columns: []string{indexer.SessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(indexersession.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

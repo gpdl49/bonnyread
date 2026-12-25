@@ -46,6 +46,10 @@ const (
 	FieldRssIntervalMinutes = "rss_interval_minutes"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldDefinitionID holds the string denoting the definition_id field in the database.
+	FieldDefinitionID = "definition_id"
+	// FieldDefinitionSettings holds the string denoting the definition_settings field in the database.
+	FieldDefinitionSettings = "definition_settings"
 	// EdgeState holds the string denoting the state edge name in mutations.
 	EdgeState = "state"
 	// EdgeSchedule holds the string denoting the schedule edge name in mutations.
@@ -56,6 +60,8 @@ const (
 	EdgeReleases = "releases"
 	// EdgeSearches holds the string denoting the searches edge name in mutations.
 	EdgeSearches = "searches"
+	// EdgeSession holds the string denoting the session edge name in mutations.
+	EdgeSession = "session"
 	// Table holds the table name of the indexer in the database.
 	Table = "indexers"
 	// StateTable is the table that holds the state relation/edge.
@@ -93,6 +99,13 @@ const (
 	SearchesInverseTable = "indexer_searches"
 	// SearchesColumn is the table column denoting the searches relation/edge.
 	SearchesColumn = "indexer_id"
+	// SessionTable is the table that holds the session relation/edge.
+	SessionTable = "indexer_sessions"
+	// SessionInverseTable is the table name for the IndexerSession entity.
+	// It exists in this package in order to avoid circular dependency with the "indexersession" package.
+	SessionInverseTable = "indexer_sessions"
+	// SessionColumn is the table column denoting the session relation/edge.
+	SessionColumn = "indexer_id"
 )
 
 // Columns holds all SQL columns for indexer fields.
@@ -114,6 +127,8 @@ var Columns = []string{
 	FieldLimits,
 	FieldRssIntervalMinutes,
 	FieldVersion,
+	FieldDefinitionID,
+	FieldDefinitionSettings,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -160,8 +175,9 @@ type Driver string
 
 // Driver values.
 const (
-	DriverNewznab Driver = "newznab"
-	DriverTorznab Driver = "torznab"
+	DriverNewznab   Driver = "newznab"
+	DriverTorznab   Driver = "torznab"
+	DriverCardigann Driver = "cardigann"
 )
 
 func (_driver Driver) String() string {
@@ -171,7 +187,7 @@ func (_driver Driver) String() string {
 // DriverValidator is a validator for the "driver" field enum values. It is called by the builders before save.
 func DriverValidator(_driver Driver) error {
 	switch _driver {
-	case DriverNewznab, DriverTorznab:
+	case DriverNewznab, DriverTorznab, DriverCardigann:
 		return nil
 	default:
 		return fmt.Errorf("indexer: invalid enum value for driver field: %q", _driver)
@@ -246,6 +262,11 @@ func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
 }
 
+// ByDefinitionID orders the results by the definition_id field.
+func ByDefinitionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDefinitionID, opts...).ToFunc()
+}
+
 // ByStateField orders the results by state field.
 func ByStateField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -301,6 +322,13 @@ func BySearches(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newSearchesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// BySessionField orders the results by session field.
+func BySessionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSessionStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newStateStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -334,5 +362,12 @@ func newSearchesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SearchesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, SearchesTable, SearchesColumn),
+	)
+}
+func newSessionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SessionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, SessionTable, SessionColumn),
 	)
 }

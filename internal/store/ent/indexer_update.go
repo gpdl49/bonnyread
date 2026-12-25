@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
@@ -279,6 +280,38 @@ func (_u *IndexerUpdate) AddVersion(v int) *IndexerUpdate {
 	return _u
 }
 
+// SetDefinitionID sets the "definition_id" field.
+func (_u *IndexerUpdate) SetDefinitionID(v string) *IndexerUpdate {
+	_u.mutation.SetDefinitionID(v)
+	return _u
+}
+
+// SetNillableDefinitionID sets the "definition_id" field if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableDefinitionID(v *string) *IndexerUpdate {
+	if v != nil {
+		_u.SetDefinitionID(*v)
+	}
+	return _u
+}
+
+// ClearDefinitionID clears the value of the "definition_id" field.
+func (_u *IndexerUpdate) ClearDefinitionID() *IndexerUpdate {
+	_u.mutation.ClearDefinitionID()
+	return _u
+}
+
+// SetDefinitionSettings sets the "definition_settings" field.
+func (_u *IndexerUpdate) SetDefinitionSettings(v map[string]string) *IndexerUpdate {
+	_u.mutation.SetDefinitionSettings(v)
+	return _u
+}
+
+// ClearDefinitionSettings clears the value of the "definition_settings" field.
+func (_u *IndexerUpdate) ClearDefinitionSettings() *IndexerUpdate {
+	_u.mutation.ClearDefinitionSettings()
+	return _u
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by ID.
 func (_u *IndexerUpdate) SetStateID(id int) *IndexerUpdate {
 	_u.mutation.SetStateID(id)
@@ -362,6 +395,25 @@ func (_u *IndexerUpdate) AddSearches(v ...*IndexerSearch) *IndexerUpdate {
 	return _u.AddSearchIDs(ids...)
 }
 
+// SetSessionID sets the "session" edge to the IndexerSession entity by ID.
+func (_u *IndexerUpdate) SetSessionID(id int) *IndexerUpdate {
+	_u.mutation.SetSessionID(id)
+	return _u
+}
+
+// SetNillableSessionID sets the "session" edge to the IndexerSession entity by ID if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableSessionID(id *int) *IndexerUpdate {
+	if id != nil {
+		_u = _u.SetSessionID(*id)
+	}
+	return _u
+}
+
+// SetSession sets the "session" edge to the IndexerSession entity.
+func (_u *IndexerUpdate) SetSession(v *IndexerSession) *IndexerUpdate {
+	return _u.SetSessionID(v.ID)
+}
+
 // Mutation returns the IndexerMutation object of the builder.
 func (_u *IndexerUpdate) Mutation() *IndexerMutation {
 	return _u.mutation
@@ -440,6 +492,12 @@ func (_u *IndexerUpdate) RemoveSearches(v ...*IndexerSearch) *IndexerUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSearchIDs(ids...)
+}
+
+// ClearSession clears the "session" edge to the IndexerSession entity.
+func (_u *IndexerUpdate) ClearSession() *IndexerUpdate {
+	_u.mutation.ClearSession()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -588,6 +646,18 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(indexer.FieldVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.DefinitionID(); ok {
+		_spec.SetField(indexer.FieldDefinitionID, field.TypeString, value)
+	}
+	if _u.mutation.DefinitionIDCleared() {
+		_spec.ClearField(indexer.FieldDefinitionID, field.TypeString)
+	}
+	if value, ok := _u.mutation.DefinitionSettings(); ok {
+		_spec.SetField(indexer.FieldDefinitionSettings, field.TypeJSON, value)
+	}
+	if _u.mutation.DefinitionSettingsCleared() {
+		_spec.ClearField(indexer.FieldDefinitionSettings, field.TypeJSON)
 	}
 	if _u.mutation.StateCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -775,6 +845,35 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexersearch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SessionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   indexer.SessionTable,
+			Columns: []string{indexer.SessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(indexersession.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   indexer.SessionTable,
+			Columns: []string{indexer.SessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(indexersession.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1047,6 +1146,38 @@ func (_u *IndexerUpdateOne) AddVersion(v int) *IndexerUpdateOne {
 	return _u
 }
 
+// SetDefinitionID sets the "definition_id" field.
+func (_u *IndexerUpdateOne) SetDefinitionID(v string) *IndexerUpdateOne {
+	_u.mutation.SetDefinitionID(v)
+	return _u
+}
+
+// SetNillableDefinitionID sets the "definition_id" field if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableDefinitionID(v *string) *IndexerUpdateOne {
+	if v != nil {
+		_u.SetDefinitionID(*v)
+	}
+	return _u
+}
+
+// ClearDefinitionID clears the value of the "definition_id" field.
+func (_u *IndexerUpdateOne) ClearDefinitionID() *IndexerUpdateOne {
+	_u.mutation.ClearDefinitionID()
+	return _u
+}
+
+// SetDefinitionSettings sets the "definition_settings" field.
+func (_u *IndexerUpdateOne) SetDefinitionSettings(v map[string]string) *IndexerUpdateOne {
+	_u.mutation.SetDefinitionSettings(v)
+	return _u
+}
+
+// ClearDefinitionSettings clears the value of the "definition_settings" field.
+func (_u *IndexerUpdateOne) ClearDefinitionSettings() *IndexerUpdateOne {
+	_u.mutation.ClearDefinitionSettings()
+	return _u
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by ID.
 func (_u *IndexerUpdateOne) SetStateID(id int) *IndexerUpdateOne {
 	_u.mutation.SetStateID(id)
@@ -1130,6 +1261,25 @@ func (_u *IndexerUpdateOne) AddSearches(v ...*IndexerSearch) *IndexerUpdateOne {
 	return _u.AddSearchIDs(ids...)
 }
 
+// SetSessionID sets the "session" edge to the IndexerSession entity by ID.
+func (_u *IndexerUpdateOne) SetSessionID(id int) *IndexerUpdateOne {
+	_u.mutation.SetSessionID(id)
+	return _u
+}
+
+// SetNillableSessionID sets the "session" edge to the IndexerSession entity by ID if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableSessionID(id *int) *IndexerUpdateOne {
+	if id != nil {
+		_u = _u.SetSessionID(*id)
+	}
+	return _u
+}
+
+// SetSession sets the "session" edge to the IndexerSession entity.
+func (_u *IndexerUpdateOne) SetSession(v *IndexerSession) *IndexerUpdateOne {
+	return _u.SetSessionID(v.ID)
+}
+
 // Mutation returns the IndexerMutation object of the builder.
 func (_u *IndexerUpdateOne) Mutation() *IndexerMutation {
 	return _u.mutation
@@ -1208,6 +1358,12 @@ func (_u *IndexerUpdateOne) RemoveSearches(v ...*IndexerSearch) *IndexerUpdateOn
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSearchIDs(ids...)
+}
+
+// ClearSession clears the "session" edge to the IndexerSession entity.
+func (_u *IndexerUpdateOne) ClearSession() *IndexerUpdateOne {
+	_u.mutation.ClearSession()
+	return _u
 }
 
 // Where appends a list predicates to the IndexerUpdate builder.
@@ -1386,6 +1542,18 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(indexer.FieldVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.DefinitionID(); ok {
+		_spec.SetField(indexer.FieldDefinitionID, field.TypeString, value)
+	}
+	if _u.mutation.DefinitionIDCleared() {
+		_spec.ClearField(indexer.FieldDefinitionID, field.TypeString)
+	}
+	if value, ok := _u.mutation.DefinitionSettings(); ok {
+		_spec.SetField(indexer.FieldDefinitionSettings, field.TypeJSON, value)
+	}
+	if _u.mutation.DefinitionSettingsCleared() {
+		_spec.ClearField(indexer.FieldDefinitionSettings, field.TypeJSON)
 	}
 	if _u.mutation.StateCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1573,6 +1741,35 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexersearch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SessionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   indexer.SessionTable,
+			Columns: []string{indexer.SessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(indexersession.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   indexer.SessionTable,
+			Columns: []string{indexer.SessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(indexersession.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

@@ -3549,9 +3549,14 @@ export interface components {
             searchParameters?: components["schemas"]["IndexerSearchParameters"];
             limits?: components["schemas"]["IndexerLimits"];
             rssIntervalMinutes?: number;
+            /** @description Cardigann definition id (the feed filename without `.yml`). Required for the `cardigann` driver and absent for the others. */
+            definitionId?: string | null;
         };
-        /** @enum {string} */
-        IndexerDriver: "newznab" | "torznab";
+        /**
+         * @description `cardigann` runs a definition from the active Prowlarr v11 set (03-acquisition §3); `baseUrl` is the site link and `definitionId` names the definition.
+         * @enum {string}
+         */
+        IndexerDriver: "newznab" | "torznab" | "cardigann";
         /** @description Per-mode parameter overrides. An empty object uses the advertised capabilities. */
         IndexerSearchParameters: {
             movie?: ("q" | "year" | "imdbid" | "tmdbid")[];
@@ -3570,16 +3575,26 @@ export interface components {
         };
         IndexerCreate: components["schemas"]["IndexerFields"] & {
             apiKey?: string | null;
+            /** @description Values for the definition's settings (for example username, password, cookie or apikey), keyed by setting name. Stored as secrets and never returned. On update, the object replaces the stored values; omit it to keep them. */
+            definitionSettings?: {
+                [key: string]: string;
+            };
         };
         IndexerUpdate: components["schemas"]["IndexerFields"] & {
             /** @description Omit to keep the stored key or send null to clear it. */
             apiKey?: string | null;
+            /** @description Values for the definition's settings (for example username, password, cookie or apikey), keyed by setting name. Stored as secrets and never returned. On update, the object replaces the stored values; omit it to keep them. */
+            definitionSettings?: {
+                [key: string]: string;
+            };
         };
         Indexer: components["schemas"]["IndexerFields"] & {
             /** Format: uuid */
             id: string;
             version: number;
             apiKeySet: boolean;
+            /** @description Names of the stored definition settings. Values are never returned. */
+            definitionSettingsSet?: string[];
             /** @enum {string} */
             protocol: "usenet" | "torrent";
             capabilities?: components["schemas"]["IndexerCapabilities"];

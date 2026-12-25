@@ -52,6 +52,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
@@ -155,6 +156,7 @@ const (
 	TypeIndexerDiscoveredRelease = "IndexerDiscoveredRelease"
 	TypeIndexerSchedule          = "IndexerSchedule"
 	TypeIndexerSearch            = "IndexerSearch"
+	TypeIndexerSession           = "IndexerSession"
 	TypeIndexerState             = "IndexerState"
 	TypeIndexerUsage             = "IndexerUsage"
 	TypeItem                     = "Item"
@@ -27808,6 +27810,8 @@ type IndexerMutation struct {
 	addrss_interval_minutes   *int
 	version                   *int
 	addversion                *int
+	definition_id             *string
+	definition_settings       *map[string]string
 	clearedFields             map[string]struct{}
 	state                     *int
 	clearedstate              bool
@@ -27822,6 +27826,8 @@ type IndexerMutation struct {
 	searches                  map[int]struct{}
 	removedsearches           map[int]struct{}
 	clearedsearches           bool
+	session                   *int
+	clearedsession            bool
 	done                      bool
 	oldValue                  func(context.Context) (*Indexer, error)
 	predicates                []predicate.Indexer
@@ -28623,6 +28629,104 @@ func (m *IndexerMutation) ResetVersion() {
 	m.addversion = nil
 }
 
+// SetDefinitionID sets the "definition_id" field.
+func (m *IndexerMutation) SetDefinitionID(s string) {
+	m.definition_id = &s
+}
+
+// DefinitionID returns the value of the "definition_id" field in the mutation.
+func (m *IndexerMutation) DefinitionID() (r string, exists bool) {
+	v := m.definition_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefinitionID returns the old "definition_id" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldDefinitionID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefinitionID: %w", err)
+	}
+	return oldValue.DefinitionID, nil
+}
+
+// ClearDefinitionID clears the value of the "definition_id" field.
+func (m *IndexerMutation) ClearDefinitionID() {
+	m.definition_id = nil
+	m.clearedFields[indexer.FieldDefinitionID] = struct{}{}
+}
+
+// DefinitionIDCleared returns if the "definition_id" field was cleared in this mutation.
+func (m *IndexerMutation) DefinitionIDCleared() bool {
+	_, ok := m.clearedFields[indexer.FieldDefinitionID]
+	return ok
+}
+
+// ResetDefinitionID resets all changes to the "definition_id" field.
+func (m *IndexerMutation) ResetDefinitionID() {
+	m.definition_id = nil
+	delete(m.clearedFields, indexer.FieldDefinitionID)
+}
+
+// SetDefinitionSettings sets the "definition_settings" field.
+func (m *IndexerMutation) SetDefinitionSettings(value map[string]string) {
+	m.definition_settings = &value
+}
+
+// DefinitionSettings returns the value of the "definition_settings" field in the mutation.
+func (m *IndexerMutation) DefinitionSettings() (r map[string]string, exists bool) {
+	v := m.definition_settings
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefinitionSettings returns the old "definition_settings" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldDefinitionSettings(ctx context.Context) (v map[string]string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefinitionSettings is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefinitionSettings requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefinitionSettings: %w", err)
+	}
+	return oldValue.DefinitionSettings, nil
+}
+
+// ClearDefinitionSettings clears the value of the "definition_settings" field.
+func (m *IndexerMutation) ClearDefinitionSettings() {
+	m.definition_settings = nil
+	m.clearedFields[indexer.FieldDefinitionSettings] = struct{}{}
+}
+
+// DefinitionSettingsCleared returns if the "definition_settings" field was cleared in this mutation.
+func (m *IndexerMutation) DefinitionSettingsCleared() bool {
+	_, ok := m.clearedFields[indexer.FieldDefinitionSettings]
+	return ok
+}
+
+// ResetDefinitionSettings resets all changes to the "definition_settings" field.
+func (m *IndexerMutation) ResetDefinitionSettings() {
+	m.definition_settings = nil
+	delete(m.clearedFields, indexer.FieldDefinitionSettings)
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by id.
 func (m *IndexerMutation) SetStateID(id int) {
 	m.state = &id
@@ -28863,6 +28967,45 @@ func (m *IndexerMutation) ResetSearches() {
 	m.removedsearches = nil
 }
 
+// SetSessionID sets the "session" edge to the IndexerSession entity by id.
+func (m *IndexerMutation) SetSessionID(id int) {
+	m.session = &id
+}
+
+// ClearSession clears the "session" edge to the IndexerSession entity.
+func (m *IndexerMutation) ClearSession() {
+	m.clearedsession = true
+}
+
+// SessionCleared reports if the "session" edge to the IndexerSession entity was cleared.
+func (m *IndexerMutation) SessionCleared() bool {
+	return m.clearedsession
+}
+
+// SessionID returns the "session" edge ID in the mutation.
+func (m *IndexerMutation) SessionID() (id int, exists bool) {
+	if m.session != nil {
+		return *m.session, true
+	}
+	return
+}
+
+// SessionIDs returns the "session" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SessionID instead. It exists only for internal usage by the builders.
+func (m *IndexerMutation) SessionIDs() (ids []int) {
+	if id := m.session; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSession resets all changes to the "session" edge.
+func (m *IndexerMutation) ResetSession() {
+	m.session = nil
+	m.clearedsession = false
+}
+
 // Where appends a list predicates to the IndexerMutation builder.
 func (m *IndexerMutation) Where(ps ...predicate.Indexer) {
 	m.predicates = append(m.predicates, ps...)
@@ -28897,7 +29040,7 @@ func (m *IndexerMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IndexerMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 18)
 	if m.name != nil {
 		fields = append(fields, indexer.FieldName)
 	}
@@ -28946,6 +29089,12 @@ func (m *IndexerMutation) Fields() []string {
 	if m.version != nil {
 		fields = append(fields, indexer.FieldVersion)
 	}
+	if m.definition_id != nil {
+		fields = append(fields, indexer.FieldDefinitionID)
+	}
+	if m.definition_settings != nil {
+		fields = append(fields, indexer.FieldDefinitionSettings)
+	}
 	return fields
 }
 
@@ -28986,6 +29135,10 @@ func (m *IndexerMutation) Field(name string) (ent.Value, bool) {
 		return m.RssIntervalMinutes()
 	case indexer.FieldVersion:
 		return m.Version()
+	case indexer.FieldDefinitionID:
+		return m.DefinitionID()
+	case indexer.FieldDefinitionSettings:
+		return m.DefinitionSettings()
 	}
 	return nil, false
 }
@@ -29027,6 +29180,10 @@ func (m *IndexerMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldRssIntervalMinutes(ctx)
 	case indexer.FieldVersion:
 		return m.OldVersion(ctx)
+	case indexer.FieldDefinitionID:
+		return m.OldDefinitionID(ctx)
+	case indexer.FieldDefinitionSettings:
+		return m.OldDefinitionSettings(ctx)
 	}
 	return nil, fmt.Errorf("unknown Indexer field %s", name)
 }
@@ -29148,6 +29305,20 @@ func (m *IndexerMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVersion(v)
 		return nil
+	case indexer.FieldDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefinitionID(v)
+		return nil
+	case indexer.FieldDefinitionSettings:
+		v, ok := value.(map[string]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefinitionSettings(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Indexer field %s", name)
 }
@@ -29223,6 +29394,12 @@ func (m *IndexerMutation) ClearedFields() []string {
 	if m.FieldCleared(indexer.FieldSolverID) {
 		fields = append(fields, indexer.FieldSolverID)
 	}
+	if m.FieldCleared(indexer.FieldDefinitionID) {
+		fields = append(fields, indexer.FieldDefinitionID)
+	}
+	if m.FieldCleared(indexer.FieldDefinitionSettings) {
+		fields = append(fields, indexer.FieldDefinitionSettings)
+	}
 	return fields
 }
 
@@ -29242,6 +29419,12 @@ func (m *IndexerMutation) ClearField(name string) error {
 		return nil
 	case indexer.FieldSolverID:
 		m.ClearSolverID()
+		return nil
+	case indexer.FieldDefinitionID:
+		m.ClearDefinitionID()
+		return nil
+	case indexer.FieldDefinitionSettings:
+		m.ClearDefinitionSettings()
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer nullable field %s", name)
@@ -29299,13 +29482,19 @@ func (m *IndexerMutation) ResetField(name string) error {
 	case indexer.FieldVersion:
 		m.ResetVersion()
 		return nil
+	case indexer.FieldDefinitionID:
+		m.ResetDefinitionID()
+		return nil
+	case indexer.FieldDefinitionSettings:
+		m.ResetDefinitionSettings()
+		return nil
 	}
 	return fmt.Errorf("unknown Indexer field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *IndexerMutation) AddedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.state != nil {
 		edges = append(edges, indexer.EdgeState)
 	}
@@ -29320,6 +29509,9 @@ func (m *IndexerMutation) AddedEdges() []string {
 	}
 	if m.searches != nil {
 		edges = append(edges, indexer.EdgeSearches)
+	}
+	if m.session != nil {
+		edges = append(edges, indexer.EdgeSession)
 	}
 	return edges
 }
@@ -29354,13 +29546,17 @@ func (m *IndexerMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case indexer.EdgeSession:
+		if id := m.session; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *IndexerMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.removedusage != nil {
 		edges = append(edges, indexer.EdgeUsage)
 	}
@@ -29401,7 +29597,7 @@ func (m *IndexerMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *IndexerMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.clearedstate {
 		edges = append(edges, indexer.EdgeState)
 	}
@@ -29416,6 +29612,9 @@ func (m *IndexerMutation) ClearedEdges() []string {
 	}
 	if m.clearedsearches {
 		edges = append(edges, indexer.EdgeSearches)
+	}
+	if m.clearedsession {
+		edges = append(edges, indexer.EdgeSession)
 	}
 	return edges
 }
@@ -29434,6 +29633,8 @@ func (m *IndexerMutation) EdgeCleared(name string) bool {
 		return m.clearedreleases
 	case indexer.EdgeSearches:
 		return m.clearedsearches
+	case indexer.EdgeSession:
+		return m.clearedsession
 	}
 	return false
 }
@@ -29447,6 +29648,9 @@ func (m *IndexerMutation) ClearEdge(name string) error {
 		return nil
 	case indexer.EdgeSchedule:
 		m.ClearSchedule()
+		return nil
+	case indexer.EdgeSession:
+		m.ClearSession()
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer unique edge %s", name)
@@ -29470,6 +29674,9 @@ func (m *IndexerMutation) ResetEdge(name string) error {
 		return nil
 	case indexer.EdgeSearches:
 		m.ResetSearches()
+		return nil
+	case indexer.EdgeSession:
+		m.ResetSession()
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer edge %s", name)
@@ -31137,6 +31344,510 @@ func (m *IndexerSearchMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown IndexerSearch edge %s", name)
+}
+
+// IndexerSessionMutation represents an operation that mutates the IndexerSession nodes in the graph.
+type IndexerSessionMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int
+	cookies        *[]acquisition.SessionCookie
+	appendcookies  []acquisition.SessionCookie
+	obtained_at    *time.Time
+	clearedFields  map[string]struct{}
+	indexer        *string
+	clearedindexer bool
+	done           bool
+	oldValue       func(context.Context) (*IndexerSession, error)
+	predicates     []predicate.IndexerSession
+}
+
+var _ ent.Mutation = (*IndexerSessionMutation)(nil)
+
+// indexersessionOption allows management of the mutation configuration using functional options.
+type indexersessionOption func(*IndexerSessionMutation)
+
+// newIndexerSessionMutation creates new mutation for the IndexerSession entity.
+func newIndexerSessionMutation(c config, op Op, opts ...indexersessionOption) *IndexerSessionMutation {
+	m := &IndexerSessionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeIndexerSession,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withIndexerSessionID sets the ID field of the mutation.
+func withIndexerSessionID(id int) indexersessionOption {
+	return func(m *IndexerSessionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *IndexerSession
+		)
+		m.oldValue = func(ctx context.Context) (*IndexerSession, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().IndexerSession.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withIndexerSession sets the old IndexerSession of the mutation.
+func withIndexerSession(node *IndexerSession) indexersessionOption {
+	return func(m *IndexerSessionMutation) {
+		m.oldValue = func(context.Context) (*IndexerSession, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m IndexerSessionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m IndexerSessionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *IndexerSessionMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *IndexerSessionMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().IndexerSession.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetIndexerID sets the "indexer_id" field.
+func (m *IndexerSessionMutation) SetIndexerID(s string) {
+	m.indexer = &s
+}
+
+// IndexerID returns the value of the "indexer_id" field in the mutation.
+func (m *IndexerSessionMutation) IndexerID() (r string, exists bool) {
+	v := m.indexer
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIndexerID returns the old "indexer_id" field's value of the IndexerSession entity.
+// If the IndexerSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerSessionMutation) OldIndexerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIndexerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIndexerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIndexerID: %w", err)
+	}
+	return oldValue.IndexerID, nil
+}
+
+// ResetIndexerID resets all changes to the "indexer_id" field.
+func (m *IndexerSessionMutation) ResetIndexerID() {
+	m.indexer = nil
+}
+
+// SetCookies sets the "cookies" field.
+func (m *IndexerSessionMutation) SetCookies(ac []acquisition.SessionCookie) {
+	m.cookies = &ac
+	m.appendcookies = nil
+}
+
+// Cookies returns the value of the "cookies" field in the mutation.
+func (m *IndexerSessionMutation) Cookies() (r []acquisition.SessionCookie, exists bool) {
+	v := m.cookies
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCookies returns the old "cookies" field's value of the IndexerSession entity.
+// If the IndexerSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerSessionMutation) OldCookies(ctx context.Context) (v []acquisition.SessionCookie, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCookies is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCookies requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCookies: %w", err)
+	}
+	return oldValue.Cookies, nil
+}
+
+// AppendCookies adds ac to the "cookies" field.
+func (m *IndexerSessionMutation) AppendCookies(ac []acquisition.SessionCookie) {
+	m.appendcookies = append(m.appendcookies, ac...)
+}
+
+// AppendedCookies returns the list of values that were appended to the "cookies" field in this mutation.
+func (m *IndexerSessionMutation) AppendedCookies() ([]acquisition.SessionCookie, bool) {
+	if len(m.appendcookies) == 0 {
+		return nil, false
+	}
+	return m.appendcookies, true
+}
+
+// ResetCookies resets all changes to the "cookies" field.
+func (m *IndexerSessionMutation) ResetCookies() {
+	m.cookies = nil
+	m.appendcookies = nil
+}
+
+// SetObtainedAt sets the "obtained_at" field.
+func (m *IndexerSessionMutation) SetObtainedAt(t time.Time) {
+	m.obtained_at = &t
+}
+
+// ObtainedAt returns the value of the "obtained_at" field in the mutation.
+func (m *IndexerSessionMutation) ObtainedAt() (r time.Time, exists bool) {
+	v := m.obtained_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldObtainedAt returns the old "obtained_at" field's value of the IndexerSession entity.
+// If the IndexerSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerSessionMutation) OldObtainedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldObtainedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldObtainedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldObtainedAt: %w", err)
+	}
+	return oldValue.ObtainedAt, nil
+}
+
+// ResetObtainedAt resets all changes to the "obtained_at" field.
+func (m *IndexerSessionMutation) ResetObtainedAt() {
+	m.obtained_at = nil
+}
+
+// ClearIndexer clears the "indexer" edge to the Indexer entity.
+func (m *IndexerSessionMutation) ClearIndexer() {
+	m.clearedindexer = true
+	m.clearedFields[indexersession.FieldIndexerID] = struct{}{}
+}
+
+// IndexerCleared reports if the "indexer" edge to the Indexer entity was cleared.
+func (m *IndexerSessionMutation) IndexerCleared() bool {
+	return m.clearedindexer
+}
+
+// IndexerIDs returns the "indexer" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// IndexerID instead. It exists only for internal usage by the builders.
+func (m *IndexerSessionMutation) IndexerIDs() (ids []string) {
+	if id := m.indexer; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetIndexer resets all changes to the "indexer" edge.
+func (m *IndexerSessionMutation) ResetIndexer() {
+	m.indexer = nil
+	m.clearedindexer = false
+}
+
+// Where appends a list predicates to the IndexerSessionMutation builder.
+func (m *IndexerSessionMutation) Where(ps ...predicate.IndexerSession) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the IndexerSessionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *IndexerSessionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.IndexerSession, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *IndexerSessionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *IndexerSessionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (IndexerSession).
+func (m *IndexerSessionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *IndexerSessionMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.indexer != nil {
+		fields = append(fields, indexersession.FieldIndexerID)
+	}
+	if m.cookies != nil {
+		fields = append(fields, indexersession.FieldCookies)
+	}
+	if m.obtained_at != nil {
+		fields = append(fields, indexersession.FieldObtainedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *IndexerSessionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case indexersession.FieldIndexerID:
+		return m.IndexerID()
+	case indexersession.FieldCookies:
+		return m.Cookies()
+	case indexersession.FieldObtainedAt:
+		return m.ObtainedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *IndexerSessionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case indexersession.FieldIndexerID:
+		return m.OldIndexerID(ctx)
+	case indexersession.FieldCookies:
+		return m.OldCookies(ctx)
+	case indexersession.FieldObtainedAt:
+		return m.OldObtainedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown IndexerSession field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IndexerSessionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case indexersession.FieldIndexerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIndexerID(v)
+		return nil
+	case indexersession.FieldCookies:
+		v, ok := value.([]acquisition.SessionCookie)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCookies(v)
+		return nil
+	case indexersession.FieldObtainedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetObtainedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown IndexerSession field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *IndexerSessionMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *IndexerSessionMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IndexerSessionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown IndexerSession numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *IndexerSessionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *IndexerSessionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *IndexerSessionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown IndexerSession nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *IndexerSessionMutation) ResetField(name string) error {
+	switch name {
+	case indexersession.FieldIndexerID:
+		m.ResetIndexerID()
+		return nil
+	case indexersession.FieldCookies:
+		m.ResetCookies()
+		return nil
+	case indexersession.FieldObtainedAt:
+		m.ResetObtainedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown IndexerSession field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *IndexerSessionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.indexer != nil {
+		edges = append(edges, indexersession.EdgeIndexer)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *IndexerSessionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case indexersession.EdgeIndexer:
+		if id := m.indexer; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *IndexerSessionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *IndexerSessionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *IndexerSessionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedindexer {
+		edges = append(edges, indexersession.EdgeIndexer)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *IndexerSessionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case indexersession.EdgeIndexer:
+		return m.clearedindexer
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *IndexerSessionMutation) ClearEdge(name string) error {
+	switch name {
+	case indexersession.EdgeIndexer:
+		m.ClearIndexer()
+		return nil
+	}
+	return fmt.Errorf("unknown IndexerSession unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *IndexerSessionMutation) ResetEdge(name string) error {
+	switch name {
+	case indexersession.EdgeIndexer:
+		m.ResetIndexer()
+		return nil
+	}
+	return fmt.Errorf("unknown IndexerSession edge %s", name)
 }
 
 // IndexerStateMutation represents an operation that mutates the IndexerState nodes in the graph.

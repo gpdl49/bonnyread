@@ -21,7 +21,7 @@ func (Indexer) Fields() []ent.Field {
 		field.String("name").NotEmpty(),
 		field.String("proxy_id").Optional().Nillable(),
 		field.String("solver_id").Optional().Nillable(),
-		field.Enum("driver").Values("newznab", "torznab"),
+		field.Enum("driver").Values("newznab", "torznab", "cardigann"),
 		field.String("base_url").NotEmpty(),
 		field.String("api_key").Sensitive().Default(""),
 		field.Bool("enable_interactive_search").Default(true),
@@ -34,6 +34,10 @@ func (Indexer) Fields() []ent.Field {
 		field.JSON("limits", acquisition.Limits{}),
 		field.Int("rss_interval_minutes").Min(10).Default(15),
 		field.Int("version").Positive().Default(1),
+		// Cardigann driver: the definition id in the active feed set and the
+		// values of its settings (secret, never returned).
+		field.String("definition_id").Optional().Nillable(),
+		field.JSON("definition_settings", map[string]string{}).Optional().Sensitive(),
 	}
 }
 
@@ -45,7 +49,24 @@ func (Indexer) Edges() []ent.Edge {
 		edge.To("usage", IndexerUsage.Type).Annotations(cascade),
 		edge.To("releases", IndexerDiscoveredRelease.Type).Annotations(cascade),
 		edge.To("searches", IndexerSearch.Type).Annotations(cascade),
+		edge.To("session", IndexerSession.Type).Unique().Annotations(cascade),
 	}
+}
+
+// IndexerSession holds a tracker login session (03-acquisition §18
+// IndexerSession, ACQ-120): the cookies from the last login, secret.
+type IndexerSession struct{ ent.Schema }
+
+func (IndexerSession) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("indexer_id").Immutable(),
+		field.JSON("cookies", []acquisition.SessionCookie{}).Sensitive(),
+		field.Time("obtained_at"),
+	}
+}
+
+func (IndexerSession) Edges() []ent.Edge {
+	return []ent.Edge{edge.From("indexer", Indexer.Type).Ref("session").Field("indexer_id").Unique().Required().Immutable()}
 }
 
 type IndexerState struct{ ent.Schema }

@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 )
 
 var _ httpapi.IndexerBackend = (*App)(nil)
@@ -87,6 +88,10 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 		Limits: indexerLimits(input.Limits, acquisition.Limits{QueryWindow: "day", GrabWindow: "day", MinIntervalSeconds: 1}),
 	}
 	row.APIKey, _ = input.ApiKey.Get()
+	if id, err := input.DefinitionId.Get(); err == nil {
+		row.DefinitionID = &id
+	}
+	row.DefinitionSettings = valueOr(input.DefinitionSettings, map[string]string{})
 	if err := validateIndexer(row); err != nil {
 		return indexerResponse(nil, err)
 	}
@@ -95,10 +100,13 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 			SetAPIKey(row.APIKey).SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).
 			SetEnableAutoSearch(row.EnableAutoSearch).SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).
 			SetTags(row.Tags).SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).
-			SetLimits(row.Limits).Exec(ctx); err != nil {
+			SetLimits(row.Limits).SetNillableDefinitionID(row.DefinitionID).SetDefinitionSettings(row.DefinitionSettings).Exec(ctx); err != nil {
 			return err
 		}
 		if err := tx.Catalog.IndexerState.Create().SetIndexerID(row.ID).Exec(ctx); err != nil {
+			return err
+		}
+		if err := app.ensureCardigannDefinitions(ctx, tx, row); err != nil {
 			return err
 		}
 		if err := syncIndexerSchedule(ctx, tx, row); err != nil {
@@ -121,6 +129,7 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 		if err := checkIndexerTag(row, tag); err != nil {
 			return err
 		}
+		originalBase := row.BaseURL
 		row.Name = valueOr(input.Name, row.Name)
 		row.BaseURL = valueOr(input.BaseUrl, row.BaseURL)
 		row.Driver = indexer.Driver(valueOr(input.Driver, gen.IndexerDriver(row.Driver)))
@@ -138,10 +147,37 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 		if input.ApiKey.IsSpecified() {
 			row.APIKey, _ = input.ApiKey.Get()
 		}
+		session := row.BaseURL != originalBase
+		if input.DefinitionId.IsSpecified() {
+			previous := row.DefinitionID
+			row.DefinitionID = nil
+			if id, err := input.DefinitionId.Get(); err == nil {
+				row.DefinitionID = &id
+			}
+			session = session || (previous == nil) != (row.DefinitionID == nil) || (previous != nil && *previous != *row.DefinitionID)
+		}
+		if input.DefinitionSettings != nil {
+			row.DefinitionSettings, session = *input.DefinitionSettings, true
+		}
 		if err := validateIndexer(row); err != nil {
 			return err
 		}
-		if err := row.Update().SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).SetAPIKey(row.APIKey).
+		update := row.Update().SetDefinitionSettings(row.DefinitionSettings)
+		if row.DefinitionID == nil {
+			update.ClearDefinitionID()
+		} else {
+			update.SetDefinitionID(*row.DefinitionID)
+		}
+		if session {
+			// New credentials or another site invalidate the stored login.
+			if _, err := tx.Catalog.IndexerSession.Delete().Where(indexersession.IndexerIDEQ(id)).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if err := app.ensureCardigannDefinitions(ctx, tx, row); err != nil {
+			return err
+		}
+		if err := update.SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).SetAPIKey(row.APIKey).
 			SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).SetEnableAutoSearch(row.EnableAutoSearch).
 			SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).SetTags(row.Tags).
 			SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).SetLimits(row.Limits).
@@ -215,10 +251,7 @@ func indexerResponse(row *ent.Indexer, err error) (gen.Indexer, string, error) {
 }
 
 func indexerResource(row *ent.Indexer) gen.Indexer {
-	protocol := gen.IndexerProtocol("usenet")
-	if row.Driver == indexer.DriverTorznab {
-		protocol = "torrent"
-	}
+	protocol := gen.IndexerProtocol(acquisition.IndexerProtocol(string(row.Driver)))
 	result := gen.Indexer{
 		Id: uuid.MustParse(row.ID), Name: row.Name, Driver: gen.IndexerDriver(row.Driver), Protocol: protocol,
 		BaseUrl: row.BaseURL, ApiKeySet: row.APIKey != "", EnableInteractiveSearch: row.EnableInteractiveSearch,
@@ -227,6 +260,15 @@ func indexerResource(row *ent.Indexer) gen.Indexer {
 		Limits: gen.IndexerLimits{QueryLimit: row.Limits.QueryLimit, QueryWindow: gen.IndexerLimitsQueryWindow(row.Limits.QueryWindow),
 			GrabLimit: row.Limits.GrabLimit, GrabWindow: gen.IndexerLimitsGrabWindow(row.Limits.GrabWindow),
 			MinIntervalSeconds: row.Limits.MinIntervalSeconds},
+	}
+	if row.DefinitionID != nil {
+		result.DefinitionId.Set(*row.DefinitionID)
+		names := make([]string, 0, len(row.DefinitionSettings))
+		for name := range row.DefinitionSettings {
+			names = append(names, name)
+		}
+		slices.Sort(names)
+		result.DefinitionSettingsSet = &names
 	}
 	if len(row.SearchParameters) > 0 {
 		params := gen.IndexerSearchParameters{}
@@ -294,7 +336,24 @@ func validateIndexer(row *ent.Indexer) error {
 		return problem(400, "validation_failed", "Enter an indexer name.")
 	}
 	if !gen.IndexerDriver(row.Driver).Valid() {
-		return problem(400, "validation_failed", "Choose Newznab or Torznab.")
+		return problem(400, "validation_failed", "Choose Newznab, Torznab or Cardigann.")
+	}
+	cardigann := string(row.Driver) == acquisition.Cardigann
+	if cardigann != (row.DefinitionID != nil) {
+		return problem(400, "validation_failed", "Choose a definition for a Cardigann indexer, and only for one.")
+	}
+	if !cardigann && len(row.DefinitionSettings) > 0 {
+		return problem(400, "validation_failed", "Definition settings apply only to Cardigann indexers.")
+	}
+	for _, secret := range row.DefinitionSettings {
+		if len(secret) < 8 {
+			continue
+		}
+		for _, value := range slices.Concat([]string{row.Name, row.BaseURL}, row.Tags) {
+			if strings.Contains(value, secret) {
+				return problem(400, "validation_failed", "Enter credentials only in the definition settings.")
+			}
+		}
 	}
 	if _, err := acquisition.NewIndexer(row.BaseURL, row.APIKey); err != nil {
 		return problem(400, "validation_failed", "Enter an HTTP or HTTPS base URL without credentials, query or fragment.")

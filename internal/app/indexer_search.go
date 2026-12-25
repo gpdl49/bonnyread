@@ -266,7 +266,7 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 	return result
 }
 
-func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client *acquisition.IndexerClient, purpose string,
+func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client indexerDriver, purpose string,
 	caps acquisition.Caps, query url.Values, categories []int, stop func(acquisition.Release) bool) ([]acquisition.Release, bool, error) {
 	var releases []acquisition.Release
 	seen := map[string]bool{}
@@ -397,7 +397,7 @@ func (app *App) fetchManagedPayload(ctx context.Context, download *ent.Download,
 }
 
 func (app *App) fetchIndexerPayload(ctx context.Context, row *ent.Indexer, rawURL string, torrent bool) ([]byte, error) {
-	if (torrent && row.Driver != indexer.DriverTorznab) || (!torrent && row.Driver != indexer.DriverNewznab) {
+	if (torrent && row.Driver != indexer.DriverTorznab && row.Driver != indexer.DriverCardigann) || (!torrent && row.Driver != indexer.DriverNewznab) {
 		return nil, errTorrentClientUnavailable
 	}
 	facet := row.Edges.State.Facets["grab"]

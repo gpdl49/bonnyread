@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
@@ -33,6 +34,7 @@ type IndexerQuery struct {
 	withUsage    *IndexerUsageQuery
 	withReleases *IndexerDiscoveredReleaseQuery
 	withSearches *IndexerSearchQuery
+	withSession  *IndexerSessionQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -172,6 +174,28 @@ func (_q *IndexerQuery) QuerySearches() *IndexerSearchQuery {
 			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
 			sqlgraph.To(indexersearch.Table, indexersearch.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, indexer.SearchesTable, indexer.SearchesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySession chains the current query on the "session" edge.
+func (_q *IndexerQuery) QuerySession() *IndexerSessionQuery {
+	query := (&IndexerSessionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
+			sqlgraph.To(indexersession.Table, indexersession.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, indexer.SessionTable, indexer.SessionColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -376,6 +400,7 @@ func (_q *IndexerQuery) Clone() *IndexerQuery {
 		withUsage:    _q.withUsage.Clone(),
 		withReleases: _q.withReleases.Clone(),
 		withSearches: _q.withSearches.Clone(),
+		withSession:  _q.withSession.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -434,6 +459,17 @@ func (_q *IndexerQuery) WithSearches(opts ...func(*IndexerSearchQuery)) *Indexer
 		opt(query)
 	}
 	_q.withSearches = query
+	return _q
+}
+
+// WithSession tells the query-builder to eager-load the nodes that are connected to
+// the "session" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *IndexerQuery) WithSession(opts ...func(*IndexerSessionQuery)) *IndexerQuery {
+	query := (&IndexerSessionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSession = query
 	return _q
 }
 
@@ -515,12 +551,13 @@ func (_q *IndexerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inde
 	var (
 		nodes       = []*Indexer{}
 		_spec       = _q.querySpec()
-		loadedTypes = [5]bool{
+		loadedTypes = [6]bool{
 			_q.withState != nil,
 			_q.withSchedule != nil,
 			_q.withUsage != nil,
 			_q.withReleases != nil,
 			_q.withSearches != nil,
+			_q.withSession != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -571,6 +608,12 @@ func (_q *IndexerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inde
 		if err := _q.loadSearches(ctx, query, nodes,
 			func(n *Indexer) { n.Edges.Searches = []*IndexerSearch{} },
 			func(n *Indexer, e *IndexerSearch) { n.Edges.Searches = append(n.Edges.Searches, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSession; query != nil {
+		if err := _q.loadSession(ctx, query, nodes, nil,
+			func(n *Indexer, e *IndexerSession) { n.Edges.Session = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -706,6 +749,33 @@ func (_q *IndexerQuery) loadSearches(ctx context.Context, query *IndexerSearchQu
 	}
 	query.Where(predicate.IndexerSearch(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(indexer.SearchesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.IndexerID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "indexer_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *IndexerQuery) loadSession(ctx context.Context, query *IndexerSessionQuery, nodes []*Indexer, init func(*Indexer), assign func(*Indexer, *IndexerSession)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Indexer)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(indexersession.FieldIndexerID)
+	}
+	query.Where(predicate.IndexerSession(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(indexer.SessionColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

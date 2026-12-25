@@ -9,6 +9,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -231,4 +232,16 @@ func (app *App) definitionFeedResource(ctx context.Context, row *ent.DefinitionF
 		out.Sets = append(out.Sets, resource)
 	}
 	return out, nil
+}
+
+// ensureCardigannDefinitions queues a feed update in tx when a Cardigann
+// indexer is saved, so an installation fetches definitions on first use.
+// The job does nothing when the pinned set is already active.
+func (app *App) ensureCardigannDefinitions(ctx context.Context, tx *store.Tx, row *ent.Indexer) error {
+	if string(row.Driver) != acquisition.Cardigann {
+		return nil
+	}
+	args, opts := definitionsUpdateJob()
+	_, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, opts)
+	return err
 }

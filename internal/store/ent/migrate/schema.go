@@ -1060,7 +1060,7 @@ var (
 		{Name: "name", Type: field.TypeString},
 		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
 		{Name: "solver_id", Type: field.TypeString, Nullable: true},
-		{Name: "driver", Type: field.TypeEnum, Enums: []string{"newznab", "torznab"}},
+		{Name: "driver", Type: field.TypeEnum, Enums: []string{"newznab", "torznab", "cardigann"}},
 		{Name: "base_url", Type: field.TypeString},
 		{Name: "api_key", Type: field.TypeString, Default: ""},
 		{Name: "enable_interactive_search", Type: field.TypeBool, Default: true},
@@ -1073,6 +1073,8 @@ var (
 		{Name: "limits", Type: field.TypeJSON},
 		{Name: "rss_interval_minutes", Type: field.TypeInt, Default: 15},
 		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "definition_id", Type: field.TypeString, Nullable: true},
+		{Name: "definition_settings", Type: field.TypeJSON, Nullable: true},
 	}
 	// IndexersTable holds the schema information for the "indexers" table.
 	IndexersTable = &schema.Table{
@@ -1174,6 +1176,27 @@ var (
 				Name:    "indexersearch_expires_at",
 				Unique:  false,
 				Columns: []*schema.Column{IndexerSearchesColumns[4]},
+			},
+		},
+	}
+	// IndexerSessionsColumns holds the columns for the "indexer_sessions" table.
+	IndexerSessionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "cookies", Type: field.TypeJSON},
+		{Name: "obtained_at", Type: field.TypeTime},
+		{Name: "indexer_id", Type: field.TypeString, Unique: true},
+	}
+	// IndexerSessionsTable holds the schema information for the "indexer_sessions" table.
+	IndexerSessionsTable = &schema.Table{
+		Name:       "indexer_sessions",
+		Columns:    IndexerSessionsColumns,
+		PrimaryKey: []*schema.Column{IndexerSessionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexer_sessions_indexers_session",
+				Columns:    []*schema.Column{IndexerSessionsColumns[3]},
+				RefColumns: []*schema.Column{IndexersColumns[0]},
+				OnDelete:   schema.Cascade,
 			},
 		},
 	}
@@ -2958,6 +2981,7 @@ var (
 		IndexerDiscoveredReleasesTable,
 		IndexerSchedulesTable,
 		IndexerSearchesTable,
+		IndexerSessionsTable,
 		IndexerStatesTable,
 		IndexerUsagesTable,
 		ItemsTable,
@@ -3073,6 +3097,7 @@ func init() {
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSchedulesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
+	IndexerSessionsTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerStatesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerUsagesTable.ForeignKeys[0].RefTable = IndexersTable
 	ItemsTable.ForeignKeys[0].RefTable = EntitiesTable
