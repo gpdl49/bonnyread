@@ -75,7 +75,7 @@ _Source: open-issues A17; design/metadata-and-subtitles.md §6.1 item 7; D11; D1
 | E1.9 | Every P1-scoped spike (RDM-018) is closed in `15-open-items.md` |
 | E1.10 | The TVDB licensing outcome is known and, if refused, the fallback of RDM-027 is shipped |
 
-_Status (2026-12-25), E1.1:_ every discovered row of the pinned Sonarr and Radarr `ParserTests` is projected or a reviewed exception. The runtime passes all 1,447 Sonarr and 831 Radarr cases; the 253 and 270 skipped rows and every unprojected assertion are listed with upstream path and line in `testdata/release-parser/arr-exceptions.json`, which the `parser-floor` CI job checks against each pinned export. None is a behavioural deviation, so none carries an upstream bug reference.
+_Status (2026-12-25), E1.1:_ every discovered row of the pinned Sonarr and Radarr `ParserTests` is projected or a reviewed exception. The runtime passes all 1,447 Sonarr and 831 Radarr cases; the 253 and 270 skipped rows and every unprojected assertion are listed with upstream path and line in `testdata/release-parser/arr-exceptions.json`, which the `parser-floor` CI job checks against each pinned export. None is a behavioural deviation, so none carries an upstream bug reference. _E1.9:_ the P1 spikes of RDM-018 are closed in `15-open-items.md`: OPN-019, OPN-027, OPN-053 (TVDB, TMDb part), OPN-058, OPN-065 and OPN-070.
 
 ### 3. Phase 2: subtitles and music
 
@@ -142,9 +142,13 @@ _Status (2026-12-25):_ done. OPN-019 is closed with per-kind attribute agreement
 
 **RDM-014** (MUST) The API generator spike **MUST** implement three endpoints spec-first with oapi-codegen strict server, covering request validation, SSE documentation and a generated TypeScript client, before API work is committed; Huma and ogen are the fallbacks [OPN-027]. _Source: design/identity-api-deployment.md §6._
 
+_Status (2026-12-25):_ done. OPN-027 is closed: the shipped API uses oapi-codegen v2.9.0 strict server with kin-openapi request validation, a documented and tested SSE stream, and an openapi-typescript client checked in CI.
+
 **RDM-015** (MUST) The plug-in spike **MUST** compare the Extism Go SDK with a custom wazero ABI on per-call timeouts, memory caps and instance pooling [OPN-065], and measure the cost of `WithCloseOnContextDone` on a hot path such as subtitle scoring [OPN-070]. It runs before the plug-in host is built in P1. _Source: design/runtime.md §6 open questions 1, 6._
 
 **RDM-016** (SHOULD) Metadata change-feed spikes **SHOULD** verify TVDB `/updates` and TMDb `/changes` (14-day window) in P1, MusicBrainz merged-MBID redirects in P2, and StashDB `updated_at`, ComicVine `date_last_updated` and Hardcover `updated_at` in P3. They are non-blocking: the refresh engine falls back to age-based policies [OPN-053]. _Source: design/metadata-and-subtitles.md §6.2 Q8._
+
+_Status (2026-12-25):_ P1 part done. TVDB `/updates` and TMDb `/changes` are verified against provider documentation and fixture contract tests (`docs/verification/p1-metadata-change-feeds.md`); live-edge behaviour is unmeasured. The P2 and P3 feeds remain open under OPN-053.
 
 **RDM-017** (MUST) The go-git spike **MUST** verify pushing from a depth-1 clone before publishing is built; the fallback is deepening the fetch on publish only; the git CLI never becomes a runtime requirement (`07-profiles.md` PRF-064) [OPN-058]. _Source: design/profiles.md §6.2 Q3._
 
