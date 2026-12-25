@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 	"golang.org/x/net/html"
 	"gopkg.in/yaml.v3"
@@ -206,19 +207,7 @@ func responseFormat(path *yaml.Node) string {
 }
 
 func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisition.Release, string) {
-	if field(search, "preprocessingfilters") != nil {
-		return nil, "unsupported-preprocessing"
-	}
-	isHTML := format == "html"
-	rows, kind := compileRows(field(search, "rows"), isHTML)
-	if kind != "" {
-		return nil, kind
-	}
-	fields := field(search, "fields")
-	if fields == nil || fields.Kind != yaml.MappingNode {
-		return nil, "unsupported-fields"
-	}
-	selectors, kind := compileFields(fields, isHTML, maxReleaseFilters-rows.filters)
+	compiled, kind := compileSearch(search, format)
 	if kind != "" {
 		return nil, kind
 	}
@@ -226,31 +215,78 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 	if err != nil || !isHTTP(base) {
 		return nil, "response-url"
 	}
-	const maxBodyBytes = 1 << 20
 	if len(c.Body) > maxBodyBytes {
 		return nil, "response-limit"
 	}
+	return compiled.extract(c.Body, responsePage{base: base, values: c.Values, now: newClock(c.Now)})
+}
+
+const maxBodyBytes = 1 << 20
+
+// searchExtractor is the compiled rows and fields of a search block for one
+// response format. Its filters cache state, so it is not safe for concurrent
+// use.
+type searchExtractor struct {
+	html   bool
+	rows   rowsBlock
+	fields []releaseField
+}
+
+func compileSearch(search *yaml.Node, format string) (searchExtractor, string) {
+	var s searchExtractor
+	if field(search, "preprocessingfilters") != nil {
+		return s, "unsupported-preprocessing"
+	}
+	s.html = format == "html"
+	rows, kind := compileRows(field(search, "rows"), s.html)
+	if kind != "" {
+		return s, kind
+	}
+	fields := field(search, "fields")
+	if fields == nil || fields.Kind != yaml.MappingNode {
+		return s, "unsupported-fields"
+	}
+	s.rows = rows
+	s.fields, kind = compileFields(fields, s.html, maxReleaseFilters-rows.filters)
+	return s, kind
+}
+
+// responsePage is the context of one response. categories and magnets are
+// set only by the runtime: categories maps the category field's tracker key,
+// and magnets accepts a magnet URI as a download.
+type responsePage struct {
+	base       *url.URL
+	values     cardigann.SearchValues
+	now        clock
+	categories func(string) []int
+	magnets    bool
+}
+
+// extract returns the Releases of one response body. An HTML body is passed as
+// a JSON string and a JSON body raw.
+func (s searchExtractor) extract(body json.RawMessage, p responsePage) ([]acquisition.Release, string) {
 	filterDeadline := time.Now().Add(releaseFilterBudget)
-	now := newClock(c.Now)
+	now := p.now
 	var source responseRows
-	if isHTML {
-		source, kind = parseHTMLRows(c.Body, rows)
+	var kind string
+	if s.html {
+		source, kind = parseHTMLRows(body, s.rows)
 	} else {
-		source, kind = parseJSONRows(c.Body, rows, c.Values, filterDeadline, now)
+		source, kind = parseJSONRows(body, s.rows, p.values, filterDeadline, now)
 	}
 	if kind != "" {
 		return nil, kind
 	}
-	terms, andmatch := andmatchTerms(rows.andmatch, c.Values)
+	terms, andmatch := andmatchTerms(s.rows.andmatch, p.values)
 	releases := make([]acquisition.Release, 0, source.count())
 rowsLoop:
 	for row := range source.count() {
-		values := c.Values
-		values.Result = make(map[string]string, len(selectors)+len(c.Values.Result))
-		maps.Copy(values.Result, c.Values.Result)
+		values := p.values
+		values.Result = make(map[string]string, len(s.fields)+len(p.values.Result))
+		maps.Copy(values.Result, p.values.Result)
 		extracted := map[string]string{}
-		typed := typedFields{base: base}
-		for _, f := range selectors {
+		typed := typedFields{base: p.base}
+		for _, f := range s.fields {
 			result, present, kind := rawField(source, row, f, values)
 			if kind != "" {
 				return nil, kind
@@ -263,7 +299,7 @@ rowsLoop:
 				return nil, kind
 			}
 			switch {
-			case fate == fieldDropsRow, fate == fieldThrows && isHTML:
+			case fate == fieldDropsRow, fate == fieldThrows && s.html:
 				// Cardigann skips an HTML row whose required field throws.
 				continue rowsLoop
 			case fate == fieldThrows:
@@ -277,11 +313,19 @@ rowsLoop:
 			}
 			extracted[f.name], values.Result[f.name] = result, result
 		}
-		if isHTML && (strings.TrimSpace(extracted["title"]) == "" || strings.TrimSpace(extracted["download"]) == "") {
+		if s.html && (strings.TrimSpace(extracted["title"]) == "" || strings.TrimSpace(extracted["download"]) == "") {
 			// HTML rows without a title or download value are not Releases.
 			continue
 		}
-		release, ok := toRelease(base, extracted, typed)
+		category, hasCategory := extracted["category"]
+		if p.categories != nil {
+			// The runtime maps the tracker's own category key itself.
+			delete(extracted, "category")
+		}
+		release, ok := toRelease(p.base, extracted, typed, p.magnets)
+		if ok && p.categories != nil && hasCategory {
+			release.Categories = p.categories(category)
+		}
 		if !ok {
 			return nil, "invalid-release"
 		}
@@ -1059,10 +1103,11 @@ func isHTTP(u *url.URL) bool {
 	return (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil
 }
 
-func toRelease(base *url.URL, fields map[string]string, typed typedFields) (acquisition.Release, bool) {
+func toRelease(base *url.URL, fields map[string]string, typed typedFields, magnets bool) (acquisition.Release, bool) {
 	download, err := base.Parse(fields["download"])
 	title := strings.TrimSpace(fields["title"])
-	if title == "" || strings.TrimSpace(fields["download"]) == "" || err != nil || !isHTTP(download) {
+	if title == "" || strings.TrimSpace(fields["download"]) == "" || err != nil ||
+		!isHTTP(download) && !(magnets && qbittorrent.Magnet(download.String())) {
 		return acquisition.Release{}, false
 	}
 	guid := download.String()
