@@ -1,0 +1,31 @@
+id: pipit-fixture
+name: Pipit Fixture
+search:
+  inputs:
+    term: '{{ .Keywords }}'
+  paths:
+    - path: api/torrents
+      response:
+        type: json
+  rows:
+    selector: results
+  fields:
+    title:
+      selector: name
+    download:
+      selector: link
+    category:
+      selector: link
+      filters:
+        - name: querystring
+          args: 'category[0]'
+    _hash:
+      selector: magnet
+      optional: true
+      filters:
+        - name: querystring
+          args: xt
+        - name: re_replace
+          args: ['^urn:btih:', '']
+    details:
+      text: '/t?h={{ .Result._hash }}&n={{ .Result.category }}'

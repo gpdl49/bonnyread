@@ -317,8 +317,10 @@ func failField(f releaseField, fate fieldFate) (string, bool, fieldFate, string)
 // failure.
 func dateError(f releaseField, err error) (string, bool, fieldFate, string) {
 	switch {
-	case errors.Is(err, errDateInvalid), errors.Is(err, errSizeInvalid):
+	case errors.Is(err, errDateInvalid), errors.Is(err, errSizeInvalid), errors.Is(err, errFilterThrows):
 		return failField(f, fieldThrows)
+	case errors.Is(err, errQueryUnsupported):
+		return "", false, fieldKept, "unsupported-querystring"
 	case errors.Is(err, errDateUnsupported):
 		return "", false, fieldKept, "unsupported-date"
 	case errors.Is(err, errSizeUnsupported):

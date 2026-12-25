@@ -1,0 +1,37 @@
+id: ouzel-fixture
+name: Ouzel Fixture
+search:
+  paths:
+    - path: browse.php
+      inputs:
+        q: '{{ .Keywords }}'
+  rows:
+    selector: 'table.list tr.row'
+  fields:
+    category:
+      selector: a.cat
+      attribute: href
+      filters:
+        - name: querystring
+          args: cat
+    _id:
+      selector: a.name
+      attribute: href
+      filters:
+        - name: querystring
+          args: ID
+    title:
+      selector: a.name
+    details:
+      text: '/details.php?id={{ .Result._id }}'
+    download:
+      selector: a.dl
+      attribute: href
+    seeders:
+      selector: a.dl
+      attribute: href
+      optional: true
+      default: 0
+      filters:
+        - name: querystring
+          args: seeds

@@ -37,6 +37,7 @@ type fileResult struct {
 	Fixtures    *fixtureResult     `json:",omitempty"`
 	Validation  *validationResult  `json:",omitempty"`
 	FilterRegex *filterRegexCounts `json:",omitempty"`
+	Blockers    *blockerResult     `json:",omitempty"`
 }
 
 type inputCounts struct {
@@ -50,6 +51,7 @@ type report struct {
 	SchemaVersion        int                `json:",omitempty"`
 	FilterRegex          *filterRegexCounts `json:",omitempty"`
 	Recorded             *recordedSummary   `json:",omitempty"`
+	Blockers             *blockerSummary    `json:",omitempty"`
 	Tree                 string
 	Files                []fileResult
 	Candidates, Compiled int
@@ -72,6 +74,7 @@ func main() {
 	fixtures := flag.String("fixtures", "", "local golden manifest for a verified tree (implies -render)")
 	recorded := flag.String("recorded", "", "local directory of per-definition recorded response fixtures (implies -render)")
 	recordedTree := flag.String("recorded-tree", "", "expected 40-hex Git tree ID of the -recorded directory")
+	blockers := flag.Bool("blockers", false, "inventory static blockers for recorded extraction in each definition")
 	flag.Parse()
 	if *dir == "" || flag.NArg() != 0 || (*fixtures != "" && *recorded != "") || (*recorded == "") != (*recordedTree == "") {
 		flag.Usage()
@@ -79,6 +82,7 @@ func main() {
 	}
 	var options scanOptions
 	options.validate = *validate
+	options.blockers = *blockers
 	options.render = *render || *fixtures != "" || *recorded != ""
 	if *recorded != "" {
 		var err error
@@ -96,7 +100,7 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	r, err := inventoryWithOptions(*dir, *tree, *partial || options.render || options.validate, options)
+	r, err := inventoryWithOptions(*dir, *tree, *partial || options.render || options.validate || options.blockers, options)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -134,6 +138,7 @@ type scanOptions struct {
 	render   bool
 	fixtures *goldenManifest
 	recorded *recordedSet
+	blockers bool
 }
 
 type treeFile struct {
@@ -226,6 +231,9 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 		return report{}, errors.New("verified tree contains no YAML files")
 	}
 	r := report{Tree: hex.EncodeToString(id), FilesByMarker: map[string]int{}}
+	if options.blockers {
+		r.Blockers = newBlockerSummary()
+	}
 	if options.validate {
 		options.schema, err = compileDefinitionSchema(schemaData)
 		if err != nil {
@@ -269,6 +277,9 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 			return report{}, err
 		}
 		r.Files = append(r.Files, result)
+		if r.Blockers != nil {
+			r.Blockers.add(result.Blockers)
+		}
 		if r.FilterRegex != nil {
 			r.FilterRegex.Regexp += result.FilterRegex.Regexp
 			r.FilterRegex.ReReplace += result.FilterRegex.ReReplace
@@ -285,6 +296,9 @@ func inventoryWithOptions(dir, expected string, reportInvalid bool, options scan
 	}
 	if options.recorded != nil {
 		summarizeRecorded(&r, options.recorded, len(fixtures))
+	}
+	if r.Blockers != nil {
+		r.Blockers.Rejected = len(r.RejectedYAML)
 	}
 	return r, nil
 }
@@ -321,6 +335,7 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 	}
 	var recordedCases []goldenCase
 	var templates []recordedTemplate
+	var compileFailures []templateFailure
 	if options.recorded != nil {
 		r.Fixtures, recordedCases = runRecorded(root, name, data, options.recorded)
 	}
@@ -357,6 +372,7 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 			return r, fmt.Errorf("%q: unexpected compiler error", name)
 		}
 		r.Failures[kind]++
+		compileFailures = append(compileFailures, templateFailure{node.Line, node.Column, "compile", kind})
 		if options.render {
 			r.Render.Failures = append(r.Render.Failures, templateFailure{node.Line, node.Column, "compile", kind})
 		}
@@ -366,6 +382,9 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 	}
 	if recordedCases != nil {
 		r.Fixtures.Render = renderRecorded(templates, recordedCases)
+	}
+	if options.blockers {
+		r.Blockers = definitionBlockers(root, compileFailures)
 	}
 	return r, nil
 }

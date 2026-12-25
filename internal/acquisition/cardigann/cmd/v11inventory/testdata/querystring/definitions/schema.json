@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "search"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "search": {
+      "$ref": "#/$defs/search"
+    }
+  },
+  "$defs": {
+    "search": {
+      "type": "object",
+      "required": [
+        "paths",
+        "rows",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "inputs": {
+                "$ref": "#/$defs/inputs"
+              },
+              "response": {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "json"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        },
+        "rows": {
+          "type": "object",
+          "required": [
+            "selector"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "selector": {
+              "type": "string"
+            },
+            "after": {
+              "type": "integer"
+            },
+            "count": {
+              "$ref": "#/$defs/selectorBlock"
+            },
+            "missingAttributeEqualsNoResults": {
+              "type": "boolean"
+            },
+            "filters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "enum": [
+                      "andmatch",
+                      "strdump"
+                    ]
+                  },
+                  "args": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fields": {
+          "type": "object",
+          "required": [
+            "title",
+            "download"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/selectorBlock"
+          }
+        }
+      }
+    },
+    "selectorBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selector": {
+          "type": "string"
+        },
+        "attribute": {
+          "type": "string"
+        },
+        "remove": {
+          "type": "string"
+        },
+        "text": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "default": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "case": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number"
+            ]
+          }
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "enum": [
+                  "regexp",
+                  "re_replace",
+                  "dateparse",
+                  "timeparse",
+                  "timeago",
+                  "reltime",
+                  "fuzzytime",
+                  "querystring"
+                ]
+              },
+              "args": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "dependentRequired": {
+        "default": [
+          "optional"
+        ]
+      },
+      "if": {
+        "required": [
+          "default"
+        ]
+      },
+      "then": {
+        "properties": {
+          "optional": {
+            "const": true
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  }
+}
