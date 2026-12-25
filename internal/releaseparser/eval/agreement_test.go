@@ -85,13 +85,15 @@ func TestAttributeAgreementArr(t *testing.T) {
 	if export == "" {
 		t.Skip("set BONNYREAD_SONARR_EXPORT or BONNYREAD_RADARR_EXPORT to a private local Arr export directory")
 	}
+	// Failures print fixed text only: an error from a private export could
+	// quote upstream values, and CI shows these lines (D24).
 	arr, err := arrInputs(agreementFixtures, export, agreementManifest)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal("pinned Arr export manifest could not be read")
 	}
 	var output bytes.Buffer
 	if err := runAgreement(append(syntheticInputs(agreementFixtures), arr...), &output); err != nil {
-		t.Fatal(err)
+		t.Fatal("pinned Arr export failed digest or validation checks")
 	}
 	raw, _ := recordedAgreement(t)
 	if !bytes.Equal(output.Bytes(), raw) {
@@ -99,7 +101,7 @@ func TestAttributeAgreementArr(t *testing.T) {
 	}
 	var measured agreementReport
 	if err := json.Unmarshal(output.Bytes(), &measured); err != nil {
-		t.Fatal(err)
+		t.Fatal("measured agreement could not be decoded")
 	}
 	for _, corpus := range measured.Corpora[2:] {
 		checkAgreementInvariants(t, corpus)

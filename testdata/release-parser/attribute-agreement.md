@@ -12,9 +12,8 @@ HDR property, so their tests can never assert them. Those two axes are
 measured only against Bonnyread's synthetic examples, which are not an
 upstream reference.
 
-This report measures OPN-019 but does not change it. The open-item text in
-`docs/spec/15-open-items.md` is owned elsewhere. A proposed status is
-[below](#proposed-opn-019-status).
+The OPN-019 status in `docs/spec/15-open-items.md` records this result and
+its gaps. E1.1 stays open.
 
 ## Inputs
 
@@ -158,35 +157,23 @@ These are stated explicitly, and none is closed by this measurement:
 The runtime floors are unchanged: [floors.json](floors.json) and
 [sonarr-floors.json](sonarr-floors.json) still require every assertion.
 
-## Proposed OPN-019 status
-
-For the owner of `docs/spec/15-open-items.md`:
-
-> Status (2026-12-25): measured on both kinds at the current pins
-> (`testdata/release-parser/attribute-agreement.md`). On every measured
-> axis the runtime agrees with every projected Arr assertion. Stock rls
-> agrees as follows. Radarr: source 156/312, resolution 219/300, modifier
-> 23/74, language 4/11, language_contains 4/139. Sonarr: source 160/352,
-> resolution 231/352, modifier 311/348, language 6/18, language_contains
-> 38/148. Codec and HDR have no upstream reference by construction: the
-> pinned Arr parse models lack both properties. They are measured only on
-> synthetic cases (rls and runtime both 32/32 and 4/4 movie, 30/30 and 2/2
-> TV). The cascade decision stands. Remaining gaps: unprojected Arr rows
-> (E1.1), CF agreement for rls.
-
 ## Reproduce
 
 From the Bonnyread root in fish. The Arr part needs network access to fetch
 the pinned sources. Keep the export in the disposable directory.
 
 ```fish
-set export_dir (./scripts/fetch-parser-corpora)
-cd internal/releaseparser/eval
-GOMAXPROCS=1 go run . -agreement -arr-export $export_dir > $export_dir/../agreement.json
-diff ../../../testdata/release-parser/attribute-agreement.json $export_dir/../agreement.json
-BONNYREAD_SONARR_EXPORT=$export_dir go test -count=1 -run '^TestAttributeAgreement' -v .
-cd ../../..
-rm -rf -- (path dirname $export_dir)
+if set export_dir (./scripts/fetch-parser-corpora); and string match -q '/tmp/bonnyread-parser-corpora-*/export' -- $export_dir
+    set run_dir (path dirname $export_dir)
+    pushd internal/releaseparser/eval
+    GOMAXPROCS=1 go run . -agreement -arr-export $export_dir > $run_dir/agreement.json
+    and diff ../../../testdata/release-parser/attribute-agreement.json $run_dir/agreement.json
+    BONNYREAD_SONARR_EXPORT=$export_dir go test -count=1 -run 'Agreement' -v .
+    popd
+    rm -rf -- $run_dir
+else
+    echo 'fetch-parser-corpora failed; nothing was written or removed' >&2
+end
 ```
 
 `TestAttributeAgreementRecord` always runs. It checks that the record's
@@ -194,7 +181,9 @@ synthetic rows reproduce, that every assertion is accounted for once, that
 every required axis is present, that the runtime agrees fully, and that
 go.mod still pins the rls version the record names.
 `TestAttributeAgreementArr` uses the private export and needs the whole
-record to reproduce byte for byte. It logs only counts. To record a new
+record to reproduce byte for byte. It logs only counts. The fetch is checked before
+anything is redirected or removed, and only the script's own temporary
+directory is deleted. To record a new
 measurement after a deliberate parser or pin change, write the `go run`
 output over `attribute-agreement.json`, then update this report.
 

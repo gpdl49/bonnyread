@@ -162,9 +162,12 @@ jobs:
           set +e
           output=$(cd internal/releaseparser/eval && \
             BONNYREAD_RADARR_EXPORT="$export_dir" BONNYREAD_SONARR_EXPORT="$export_dir" GOMAXPROCS=1 \
-            go test -count=1 -run '^(TestRadarrRuntimeFloor|TestSonarrRuntimeFloor|TestAttributeAgreementArr)$' -v . 2>&1)
+            go test -count=1 -run '^(TestRadarrRuntimeFloor|TestSonarrRuntimeFloor|TestAttributeAgreementArr|TestAttributeAgreementRecord|TestAgreementRejectsUnpinnedExport|TestAgreementUnsupportedReasons)$' -v . 2>&1)
           status=$?
           printf '%s\n' "$output" | grep -E '(floor|agreement)_test\.go:[0-9]+: ' || true
+          if [ "$status" -ne 0 ]; then
+            echo 'Parser floor or attribute agreement check failed; rerun locally with a private export (see testdata/release-parser/attribute-agreement.md).'
+          fi
           exit "$status"
   postgres:
     runs-on: ubuntu-latest
