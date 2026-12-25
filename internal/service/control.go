@@ -106,15 +106,28 @@ func Run(serve func(context.Context) error, exit func(error)) error {
 	if err != nil {
 		return err
 	}
+	// The Windows event log or syslog, which also sees failures that happen
+	// before the core's own logging is set up.
+	if logger, err := svc.SystemLogger(nil); err == nil {
+		program.logger = logger
+	}
 	if err := svc.Run(); err != nil {
+		program.logError(err)
 		return err
 	}
 	return program.result
 }
 
+func (h *hosted) logError(err error) {
+	if h.logger != nil {
+		_ = h.logger.Error("Bonnyread stopped: " + err.Error())
+	}
+}
+
 type hosted struct {
 	serve  func(context.Context) error
 	exit   func(error)
+	logger kservice.Logger
 	cancel context.CancelFunc
 	done   chan error
 	result error
@@ -129,6 +142,7 @@ func (h *hosted) Start(kservice.Service) error {
 			if err == nil {
 				err = errors.New("the core stopped unexpectedly")
 			}
+			h.logError(err)
 			h.exit(err)
 		}
 		h.done <- err

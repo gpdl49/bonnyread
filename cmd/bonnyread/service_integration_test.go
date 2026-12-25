@@ -223,8 +223,20 @@ func serviceLogs(data string) string {
 			fmt.Fprintf(&logs, "== %s\n%s\n", name, content)
 		}
 	case "windows":
-		content, _ := os.ReadFile(filepath.Join(data, "logs", "bonnyread.log"))
-		logs.Write(content)
+		content, err := os.ReadFile(filepath.Join(data, "logs", "bonnyread.log"))
+		fmt.Fprintf(&logs, "== bonnyread.log (%v)\n%s\n", err, content)
+		for _, command := range [][]string{
+			{"sc.exe", "queryex", "bonnyread"},
+			{"sc.exe", "qc", "bonnyread"},
+			{"reg.exe", "query", `HKLM\SYSTEM\CurrentControlSet\Services\bonnyread`, "/v", "Environment"},
+			{"icacls.exe", data},
+			{"cmd.exe", "/c", "dir", "/s", data},
+			{"wevtutil.exe", "qe", "System", "/q:*[System[Provider[@Name='Service Control Manager']]]", "/c:8", "/rd:true", "/f:text"},
+			{"wevtutil.exe", "qe", "Application", "/q:*[System[Provider[@Name='bonnyread']]]", "/c:8", "/rd:true", "/f:text"},
+		} {
+			out, err := exec.Command(command[0], command[1:]...).CombinedOutput()
+			fmt.Fprintf(&logs, "== %s (%v)\n%s\n", strings.Join(command, " "), err, out)
+		}
 	}
 	return logs.String()
 }
