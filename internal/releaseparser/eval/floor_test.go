@@ -49,6 +49,7 @@ func TestRadarrRuntimeFloor(t *testing.T) {
 	if corpus.Kind != "movie" || corpus.ID != floor.CorpusID {
 		t.Fatal("unexpected Radarr corpus identity")
 	}
+	checkReviewedExceptions(t, export, "radarr", floor.CorpusSHA256)
 
 	report := releaseparser.Evaluate(corpus, releaseparser.MovieFacts)
 	counts := map[string]releaseparser.Counts{"structure": report.Structure, "combined": report.Combined}

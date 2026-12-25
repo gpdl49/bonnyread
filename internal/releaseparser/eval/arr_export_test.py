@@ -88,9 +88,9 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(result.exception.code, 2)
         self.assertIn("--out must be outside the Bonnyread checkout", stderr.getvalue())
 
-    def repo(self, app, tests):
+    def repo(self, app, tests, support=None):
         root = Path(self.tmp.name) / app
-        files = {**(SONARR_SUPPORT if app == "sonarr" else RADARR_SUPPORT),
+        files = {**(SONARR_SUPPORT if app == "sonarr" else RADARR_SUPPORT), **(support or {}),
                  **{TESTS + name: text for name, text in tests.items()}}
         for path, text in files.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -101,8 +101,8 @@ class ExtractorTest(unittest.TestCase):
         ax.APPS[app]["revision"] = git(root, "rev-parse", "HEAD")
         return root
 
-    def run_app(self, app, tests):
-        evidence, consulted, reports, cases = ax.extract_app(app, self.repo(app, tests))
+    def run_app(self, app, tests, support=None):
+        evidence, consulted, reports, cases = ax.extract_app(app, self.repo(app, tests, support))
         return {c["id"]: c for c in cases}, reports[0], consulted
 
     def test_direct_tv_numbering_and_exact_list_rules(self):
@@ -338,6 +338,100 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(report["unprojected"]["implied-not-null-check"], 2)
         self.assertNotIn("rejected", report["axes"])
 
+    def test_replace_unicode_rewrite_needs_the_audited_cleaner(self):
+        body = fixture("""
+        [TestCase("Quiet Fen \\u0001- 07\\uD83D\\uDE00", "Quiet Fen", 7)]
+        public void rewritten(string postTitle, string title, int absolute)
+        {
+            postTitle = XmlCleaner.ReplaceUnicode(postTitle);
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.SeriesTitle.Should().Be(title);
+            result.AbsoluteEpisodeNumbers.Single().Should().Be(absolute);
+        }
+
+        [TestCase("Quiet Fen - 08", "Quiet Fen")]
+        public void rewritten_after_parse(string postTitle, string title)
+        {
+            var result = Parser.Parser.ParseTitle(postTitle);
+            postTitle = XmlCleaner.ReplaceUnicode(postTitle);
+            result.SeriesTitle.Should().Be(title);
+        }
+        """)
+        cleaner = {ax.XML_CLEANER: "static class XmlCleaner { /* original stand-in */ }\n"}
+        saved = ax.XML_CLEANER_SHA256
+        self.addCleanup(setattr, ax, "XML_CLEANER_SHA256", saved)
+        for audited in (False, True):
+            with self.subTest(audited=audited):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                ax.XML_CLEANER_SHA256 = (__import__("hashlib").sha256(cleaner[ax.XML_CLEANER].encode()).hexdigest()
+                                         if audited else saved)
+                cases, report, consulted = self.run_app("sonarr", {"R.cs": body}, cleaner)
+                self.assertIn(ax.XML_CLEANER, [c["path"] for c in consulted])
+                if not audited:
+                    self.assertEqual(cases, {})
+                    self.assertEqual(report["skipped"], {"unsupported-statement": 2})
+                    continue
+                (case,) = cases.values()
+                self.assertEqual(case["title"], "Quiet Fen - 07")  # control and astral characters dropped
+                self.assertEqual(case["structure"], {"title": "Quiet Fen", "absolute_numbers": [7]})
+                self.assertEqual(report["skipped"], {"unsupported-statement": 1})
+
+    def test_replace_unicode_model(self):
+        self.assertEqual(ax.xml_cleaner_replace_unicode("a\tb\nc\rd\x00\x1f e\ufffe\uffff\U0001F600\ue000"),
+                         "a\tb\nc\rd e\ue000")
+
+    def test_property_path_locals_on_context_parses(self):
+        cases, report, _ = self.run_app("sonarr", {"P.cs": fixture("""
+        [TestCase("Fern Gully 2011 S01E01", "Fern Gully", 2011)]
+        public void title_info(string postTitle, string titleWithoutYear, int year)
+        {
+            var info = Parser.Parser.ParseTitle(postTitle).SeriesTitleInfo;
+            info.TitleWithoutYear.Should().Be(titleWithoutYear);
+            info.Year.Should().Be(year);
+        }
+
+        [TestCase("Fern Gully S01E02", 0)]
+        public void no_year(string postTitle, int year)
+        {
+            var info = Parser.Parser.ParseTitle(postTitle).SeriesTitleInfo;
+            info.Year.Should().Be(year);
+        }
+
+        [TestCase("Fern Gully S01E03")]
+        public void call_tail(string postTitle)
+        {
+            var info = Parser.Parser.ParseTitle(postTitle).SeriesTitleInfo.Clean();
+            info.Should().Be("x");
+        }
+
+        [TestCase("Fern.Gully.S01E04.AZERBAIJANI")]
+        public void azerbaijani(string postTitle)
+        {
+            LanguageParser.ParseLanguages(postTitle).Should().BeEquivalentTo(new[] { Language.Azerbaijani });
+        }
+        """)})
+        by_title = {c["title"]: c for c in cases.values()}
+        self.assertEqual(by_title["Fern Gully 2011 S01E01"]["structure"], {"year": 2011})
+        self.assertEqual(by_title["Fern Gully S01E02"]["structure"], {"year": None})
+        self.assertEqual(by_title["Fern.Gully.S01E04.AZERBAIJANI"]["attributes"], {"language": ["az"]})
+        self.assertEqual(report["skipped"], {"unsupported-local": 1})
+        self.assertEqual(report["unprojected"]["no-corpus-axis:episode.SeriesTitleInfo.TitleWithoutYear"], 1)
+        self.assertEqual(report["normalized"]["year-0-to-null"], 1)
+
+    def test_skipped_rows_are_listed_by_id(self):
+        _, report, _ = self.run_app("radarr", {"S.cs": fixture("""
+        [TestCase("Slate Harbor 2001")]
+        [TestCase("Slate Harbor 2002", Ignore = "upstream")]
+        public void unsupported(string postTitle)
+        {
+            Parser.Parser.Slugify(postTitle).Should().Be("slate-harbor");
+        }
+        """)})
+        self.assertEqual([(e["method"], e["reason"]) for e in report["skipped_ids"]],
+                         [("unsupported", "unsupported-subject"), ("unsupported", "ignored-row")])
+        self.assertTrue(all(e["id"].startswith("radarr-s-l") for e in report["skipped_ids"]))
+
     def test_unsupported_statement_invalidates_whole_row(self):
         cases, report, _ = self.run_app("sonarr", {"U.cs": fixture("""
         [TestCase("Quiet Fen 07", "Quiet Fen")]
@@ -441,6 +535,13 @@ class ExtractorTest(unittest.TestCase):
             result.SpecialNumbers.Should().BeEquivalentTo(new[] { (decimal)special });
         }
 
+        [TestCase("Moss Hollow - 16 [720p]", 16)]
+        public void cast_element_on_an_axis(string postTitle, double absolute)
+        {
+            var result = Parser.Parser.ParseTitle(postTitle);
+            result.AbsoluteEpisodeNumbers.Should().BeEquivalentTo(new[] { (decimal)absolute });
+        }
+
         [TestCase("Moss.Hollow.S01E03.FRENCH")]
         public void contain_array(string postTitle)
         {
@@ -464,8 +565,10 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(by_title["Moss.Hollow.S01E01.VOSTFR.GERMAN"]["attributes"], {"language": ["de", "fr"]})
         self.assertEqual(by_title["Moss Hollow - 14 [720p]"]["structure"], {"absolute_numbers": [14]})
         self.assertEqual(len(cases), 2)
-        self.assertEqual(report["skipped"], {"block-statement": 1, "no-projectable-assertion": 1,
+        # A cast is unreadable: harmless on a property with no corpus axis, fatal on an axis.
+        self.assertEqual(report["skipped"], {"block-statement": 1, "no-projectable-assertion": 2,
                                              "unsupported-argument": 2, "unsupported-subject": 1})
+        self.assertEqual(report["unprojected"]["no-corpus-axis:episode.SpecialNumbers"], 1)
         self.assertEqual(report["unprojected"]["language-without-iso639-1:Flemish"], 1)
         self.assertEqual(report["unprojected"]["no-corpus-axis:episode.Extras"], 1)
 

@@ -75,6 +75,8 @@ _Source: open-issues A17; design/metadata-and-subtitles.md §6.1 item 7; D11; D1
 | E1.9 | Every P1-scoped spike (RDM-018) is closed in `15-open-items.md` |
 | E1.10 | The TVDB licensing outcome is known and, if refused, the fallback of RDM-027 is shipped |
 
+_Status (2026-12-25), E1.1:_ every discovered row of the pinned Sonarr and Radarr `ParserTests` is projected or a reviewed exception. The runtime passes all 1,447 Sonarr and 831 Radarr cases; the 253 and 270 skipped rows and every unprojected assertion are listed with upstream path and line in `testdata/release-parser/arr-exceptions.json`, which the `parser-floor` CI job checks against each pinned export. None is a behavioural deviation, so none carries an upstream bug reference.
+
 ### 3. Phase 2: subtitles and music
 
 **RDM-008** (MUST) P2 **MUST** deliver:
@@ -135,6 +137,8 @@ _Status (2026-12-15), E1.3:_ the `dictionarry` CI lane (`scripts/fetch-dictionar
 **RDM-013** (MUST) The D8 parser spike **MUST** run after the Sonarr and Radarr corpora are ported and before parser implementation. It measures `rls` (autobrr fork) as tokeniser and attribute layer against the corpora and reports: structure pass rate per corpus; per-kind attribute agreement (source, resolution, modifier, codec, HDR, language) with the ported `QualityParser`/`LanguageParser` tests [OPN-019]; and latency. The result chooses between ported cascades on regexp2 and the hybrid (rls for tokens and attributes, cascades for numbering). _Source: D8; D20; design/evaluation.md §6 Q8._
 
 _Status (2026-12-14):_ a measured partial run on the pinned corpora keeps ported cascades on regexp2; 24 of the 40 representative cascade patterns compile under RE2 unchanged and 16 need lookaround. Coverage gaps and the per-axis results are in `testdata/release-parser/evaluation.md` and OPN-019.
+
+_Status (2026-12-25):_ done. OPN-019 is closed with per-kind attribute agreement on both kinds and every unprojected Arr row recorded as a reviewed exception (`testdata/release-parser/attribute-agreement.md`, `arr-exceptions.json`).
 
 **RDM-014** (MUST) The API generator spike **MUST** implement three endpoints spec-first with oapi-codegen strict server, covering request validation, SSE documentation and a generated TypeScript client, before API work is committed; Huma and ogen are the fallbacks [OPN-027]. _Source: design/identity-api-deployment.md §6._
 

@@ -54,6 +54,7 @@ func TestSonarrRuntimeFloor(t *testing.T) {
 	if corpus.Kind != "tv" || corpus.ID != floor.CorpusID {
 		t.Fatal("unexpected Sonarr corpus identity")
 	}
+	checkReviewedExceptions(t, export, "sonarr", floor.CorpusSHA256)
 
 	report := releaseparser.Evaluate(corpus, releaseparser.TVFacts)
 	counts := map[string]releaseparser.Counts{"structure": report.Structure, "combined": report.Combined}

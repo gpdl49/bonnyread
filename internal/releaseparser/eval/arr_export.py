@@ -92,6 +92,7 @@ PROPERTIES = {
     ("episode", "ReleaseGroup"): ("attributes", "group", "string"),
     ("episode", "ReleaseHash"): ("attributes", "hash", "string"),
     ("episode", "Languages"): ("attributes", "language", "languages"),
+    ("episode", "SeriesTitleInfo.Year"): ("structure", "year", "year"),  # 0 when the title has none
     ("movie", "PrimaryMovieTitle"): ("structure", "title", "string"),
     ("movie", "Year"): ("structure", "year", "year"),
     ("movie", "Edition"): ("structure", "editions", "wrap"),
@@ -131,6 +132,7 @@ LANGUAGES = {  # Arr language name -> ISO 639-1; "Unknown" is the agreed sentine
     "Tamil": "ta", "Indonesian": "id", "Telugu": "te", "Macedonian": "mk", "Slovenian": "sl",
     "Malayalam": "ml", "Kannada": "kn", "Albanian": "sq", "Afrikaans": "af", "Marathi": "mr",
     "Tagalog": "tl", "Urdu": "ur", "Romansh": "rm", "Mongolian": "mn", "Georgian": "ka",
+    "Azerbaijani": "az", "Uzbek": "uz",
 }
 # The one helper accepted, pinned by sha256 over its rendered declaration (see helper_fingerprint).
 # Any other body, overload or revision is "helper-call-not-expanded". Audited semantics:
@@ -143,6 +145,12 @@ HELPER_FINGERPRINTS = {
     "sonarr": "ba5b2c581cf1a8899432744bbdd3cc202e8eadcd897e896dfbb3ed13aed4e630",
     "radarr": "7cba186a4b3bb3f401e2971a59efa55989d8a8abc066fa1b6d78cb3ceeb69a80",
 }
+# Sonarr's RSS reader rewrites every feed with XmlCleaner.ReplaceUnicode before parsing, and its
+# Unicode parser tests apply the same rewrite to their input. The statement
+# `x = XmlCleaner.ReplaceUnicode(x)` is modelled (xml_cleaner_replace_unicode) only when the pinned
+# XmlCleaner.cs has exactly the audited raw bytes (sha256 below); otherwise it stays unsupported.
+XML_CLEANER = "src/NzbDrone.Core/Indexers/XmlCleaner.cs"
+XML_CLEANER_SHA256 = "17d0e98c3d58ca74471a908585e103cc0a2c47d792c37dad42b7f35f2e8bf283"
 SKIP_ROW_ARGS = {"Ignore", "IgnoreReason", "Explicit", "ExpectedResult"}
 # Apps whose revision assertions are projected as partial revision objects. Each asserted
 # field (real, version, is_repack) is compared alone; unasserted fields are never filled
@@ -458,16 +466,16 @@ def statements(body):
     return [s for s in text.split(";") if s], lits
 
 
-def run_method(app, body, env, helper_ok=False):
+def run_method(app, body, env, helper_ok=False, rewrite_ok=False):
     """Return a list of (input, kind, property, accessor, verb, value) facts, or raise."""
     stmts, lits = statements(body)
-    return run_statements(app, stmts, lits, env, helper_ok)
+    return run_statements(app, stmts, lits, env, helper_ok, rewrite_ok=rewrite_ok)
 
 
 LOOP = re.compile(r"foreach\(var (\w+) in new char\[\]\{(#\d+(?:,#\d+)*)\}\)\{([^{}]*)\}")
 
 
-def run_generated(app, body, env, helper_ok, ref):
+def run_generated(app, body, env, helper_ok, ref, rewrite_ok=False):
     """Facts per expanded title of one generator row: [(iteration or None, facts)], or raise.
 
     The body is either a plain statement list or exactly one `foreach` over a literal char
@@ -479,19 +487,30 @@ def run_generated(app, body, env, helper_ok, ref):
         if not all(isinstance(c, str) and len(c) == 1 for c in chars):
             raise Unsupported("unsupported-loop")
         stmts = [s for s in loop[3].split(";") if s]
-        return [(n + 1, run_statements(app, stmts, lits, {**env, loop[1]: c}, helper_ok, ref))
+        return [(n + 1, run_statements(app, stmts, lits, {**env, loop[1]: c}, helper_ok, ref, rewrite_ok))
                 for n, c in enumerate(chars)]
     if text.startswith("foreach("):
         raise Unsupported("unsupported-loop")
     stmts, lits = statements(body)
-    return [(None, run_statements(app, stmts, lits, dict(env), helper_ok, ref))]
+    return [(None, run_statements(app, stmts, lits, dict(env), helper_ok, ref, rewrite_ok))]
 
 
-def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
+def xml_cleaner_replace_unicode(text):
+    """Model of Sonarr's pinned XmlCleaner.ReplaceUnicode (Indexers/XmlCleaner.cs).
+
+    It drops every UTF-16 code unit outside the XML 1.0 character ranges: tab, LF, CR,
+    U+0020..U+D7FF and U+E000..U+FFFD. Surrogate halves are outside those ranges, so a
+    character beyond the Basic Multilingual Plane is dropped whole.
+    """
+    keep = lambda o: o in (0x09, 0x0A, 0x0D) or 0x20 <= o <= 0xD7FF or 0xE000 <= o <= 0xFFFD
+    return "".join(c for c in text if keep(ord(c)))
+
+
+def run_statements(app, stmts, lits, env, helper_ok=False, ref=None, rewrite_ok=False):
     """Facts for one statement list. A ref marks a generator row and enables its shapes."""
     entries = {**APPS[app]["entries"], **SHARED_ENTRIES}
     generated = ref is not None
-    bound, facts = {}, []
+    bound, facts, prefixes = {}, [], {}
 
     def formatted(fmt, arg):  # generator rows only: string.Format(literal, one argument)
         if not isinstance(fmt, str) or fmt.count("{0}") != 1 or fmt.replace("{0}", "").count("{") \
@@ -549,6 +568,10 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
     for s in stmts:
         if NEUTRAL.fullmatch(s):
             continue
+        if (m := re.fullmatch(r"(\w+)=XmlCleaner\.ReplaceUnicode\(\1\)", s)) and isinstance(env.get(m[1]), str) \
+                and rewrite_ok and not bound and not facts:
+            env[m[1]] = xml_cleaner_replace_unicode(env[m[1]])  # the rewrite Sonarr's RSS reader applies
+            continue
         if m := re.fullmatch(r"var (\w+)=(.+)", s):
             if generated and (f := re.fullmatch(r"string\.Format\(#(\d+),(.+)\)", m[2])):
                 env[m[1]] = formatted(lits[int(f[1])], f[2])
@@ -582,9 +605,12 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
                 bound[m[1]] = ("date", f"{y:04d}-{mo:02d}-{da:02d}")
             else:
                 bound_entry, tail = entry(m[2])
-                if tail:  # a local bound to a property of the result is not modelled
+                # A local may name a plain property path of a context parse (no call, index or
+                # accessor); its assertions read that path. Anything else is not modelled.
+                if tail and not (bound_entry[0] in CONTEXT_ENTRIES and re.fullmatch(r"(\.[A-Za-z]\w*)+", tail)):
                     raise Unsupported("unsupported-local")
                 bound[m[1]] = bound_entry
+                prefixes[m[1]] = tail
             continue
         if (m := re.fullmatch(HELPER + r"\((\w+),(.+)\)", s)) and helper_ok and isinstance(env.get(m[1]), str):
             facts.extend(helper_facts(app, env[m[1]], [value(a) for a in m[2].split(",")]))
@@ -597,7 +623,7 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
         subject = m["subject"]
         head, _, rest = subject.partition(".")
         if head in bound and isinstance(bound[head][0], str):
-            (kind, text), tail = bound[head], ("." + rest if rest else "")
+            (kind, text), tail = bound[head], prefixes.get(head, "") + ("." + rest if rest else "")
         else:
             (kind, text), tail = entry(subject)
         a = ACCESSOR.fullmatch(tail)
@@ -614,12 +640,29 @@ def run_statements(app, stmts, lits, env, helper_ok=False, ref=None):
         if generated and kind in CONTEXT_ENTRIES and prop == "Quality.Quality" and not acc:
             prop = f"@{app}-quality"  # the parse result's QualityModel.Quality, likewise
         arg = m["arg"]
-        if arg.startswith("@array(") and (m["verb"] not in EXACT_LIST_VERBS or acc):
+        if arg.startswith("@array(") and (m["verb"] not in EXACT_LIST_VERBS or acc) and not unaxed(kind, prop):
             raise Unsupported("unsupported-argument")
         if m["verb"] == "@InOrder" and not (kind == "movie" and prop == "MovieTitles" and not acc):
             raise Unsupported("unsupported-statement")
-        facts.append((text, kind, prop, acc, m["verb"], value(arg) if arg else None))
+        try:
+            val = value(arg) if arg else None
+        except Unsupported:
+            # An argument the exporter cannot read (a cast, an unknown enum) is harmless on a
+            # property with no corpus axis: projection counts it as no-corpus-axis unread.
+            if not unaxed(kind, prop):
+                raise
+            val = UNREAD
+        facts.append((text, kind, prop, acc, m["verb"], val))
     return facts
+
+
+UNREAD = object()  # the value of an assertion on a property that has no corpus axis
+
+
+def unaxed(kind, prop):
+    """Whether no corpus axis reads this (entry kind, property path)."""
+    return bool(prop) and not prop.startswith("@") and (kind, prop) not in PROPERTIES \
+        and not (kind == "movie" and prop == "MovieTitles")
 
 
 # ------------------------------------------------------------ projection
@@ -975,13 +1018,14 @@ def extract_file(app, path, raw, blob, ref):
                   discovered_rows=0, emitted_rows=0, generator_declarations=0,
                   generator_rows=0, generator_emitted_rows=0, generator_cases=0,
                   commented_rows=len(re.findall(r"^\s*//\s*\[TestCase\(", text, re.M)),
-                  skipped=Counter(), generator_skipped=Counter(), unprojected=Counter(), normalized=Counter(),
+                  skipped=Counter(), generator_skipped=Counter(), skipped_ids=[], unprojected=Counter(), normalized=Counter(),
                   axes=Counter())
     source_id, cases = f"{app}-{slug(Path(path).stem)}", []
     try:
         tokens = lex(text)
         found = list(methods_of(tokens))
         helper_ok = helper_fingerprint(tokens) == HELPER_FINGERPRINTS[app]
+        rewrite_ok = ref.get("replace_unicode", False)
     except Unsupported as e:
         n = len(re.findall(r"^\s*\[TestCase\(", text, re.M))
         report["discovered_rows"] = n
@@ -1009,7 +1053,7 @@ def extract_file(app, path, raw, blob, ref):
                     try:
                         if isinstance(args, Unsupported):
                             raise args
-                        iterations = run_generated(app, body, bind(params, args), helper_ok, ref)
+                        iterations = run_generated(app, body, bind(params, args), helper_ok, ref, rewrite_ok)
                     except Unsupported as e:
                         report["generator_skipped"][str(e)] += 1
                         continue
@@ -1036,8 +1080,10 @@ def extract_file(app, path, raw, blob, ref):
             if attr_name != "TestCase":
                 continue
             report["discovered_rows"] += 1
+            row_id = f"{source_id}-l{line}"
             if method_skip:
                 report["skipped"][method_skip] += 1
+                report["skipped_ids"].append(dict(id=row_id, method=name, reason=method_skip))
                 continue
             try:
                 parts = split(attr[2:close_of(attr, 1)]) if len(attr) > 2 else []
@@ -1045,15 +1091,17 @@ def extract_file(app, path, raw, blob, ref):
                 if named & SKIP_ROW_ARGS:
                     raise Unsupported("ignored-row")
                 args = [literal(p) for p in parts if not (len(p) > 1 and p[1][1] == "=")]
-                facts = run_method(app, body, bind(params, args), helper_ok)
+                facts = run_method(app, body, bind(params, args), helper_ok, rewrite_ok)
             except Unsupported as e:
                 report["skipped"][str(e)] += 1
+                report["skipped_ids"].append(dict(id=row_id, method=name, reason=str(e)))
                 continue
             case, reason, unprojected, normalized = build_case(app, kind, facts, ref, source_id, f"{source_id}-l{line}",
                                                                f"{path}:{line} {name}")
             report["unprojected"].update(unprojected)
             if reason:
                 report["skipped"][reason] += 1
+                report["skipped_ids"].append(dict(id=row_id, method=name, reason=reason))
                 continue
             report["normalized"].update(normalized)
             report["axes"].update(list(case.get("structure", {})) + list(case.get("attributes", {})))
@@ -1115,6 +1163,13 @@ def read_reference(app, pinned):
         m = re.search(r"AIR_DATE_FORMAT=#(\d+)", episode)
         if not m or lits[int(m[1])] != "yyyy-MM-dd":
             raise SystemExit("sonarr: Episode.AIR_DATE_FORMAT has an unexpected shape")
+        try:
+            pinned.blob(XML_CLEANER)
+        except subprocess.CalledProcessError:  # absent at the pin: the rewrite stays unsupported
+            pass
+        else:
+            pinned.record(XML_CLEANER)
+            ref["replace_unicode"] = pinned.consulted[XML_CLEANER]["raw_sha256"] == XML_CLEANER_SHA256
     else:
         rendered, lits = render(lex(pinned.record("src/NzbDrone.Core/Parser/QualityParser.cs")))
         m = re.search(r"enum Resolution\{([^}]*)\}", rendered)
@@ -1199,6 +1254,7 @@ def manifest(results, corpora, extractor_sha):
         files = [{**{k: r[k] for k in ("path", "blob", "raw_sha256") + TOTALS},
                   "skipped_rows": sum(r["skipped"].values()),
                   "generator_skipped_rows": sum(r["generator_skipped"].values()),
+                  "skipped_row_ids": sorted(r["skipped_ids"], key=lambda e: int(e["id"].rsplit("-l", 1)[1])),
                   **{k: dict(sorted(r[k].items())) for k in COUNTERS if k != "axes"}} for r in reports]
         apps[app] = dict(repository=c["repository"], revision=c["revision"], license=c["license"],
                          license_basis=c["basis"], license_evidence=evidence, declarations_consulted=consulted,
