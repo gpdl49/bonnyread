@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v4"
+	"golang.org/x/text/encoding/htmlindex"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
@@ -66,6 +67,7 @@ type Definition struct {
 	siteCategories                map[string][]int // site id -> Newznab ids
 	newznabCategories             map[int][]string // Newznab id -> site ids
 	keywordFilters                []releaseFilter
+	defaultCategories             []string // site ids marked default
 }
 
 // Parse decodes and checks a definition body. It applies the same file
@@ -172,6 +174,9 @@ func (d *Definition) parseCaps(caps *yaml.Node) error {
 			d.siteCategories[site] = append(d.siteCategories[site], id)
 			d.newznabCategories[id] = append(d.newznabCategories[id], site)
 			addCategory(id, name)
+			if strings.EqualFold(scalarString(field(m, "default")), "true") {
+				d.defaultCategories = append(d.defaultCategories, site)
+			}
 		}
 	}
 	if categories := field(caps, "categories"); categories != nil && categories.Kind == yaml.MappingNode {
@@ -305,6 +310,9 @@ func (d *Definition) values(q Query, config map[string]string, now time.Time) (c
 		}
 	}
 	values.Categories = d.mapCategories(newznab)
+	if len(values.Categories) == 0 {
+		values.Categories = slices.Clone(d.defaultCategories)
+	}
 	query["Categories"] = strings.Join(values.Categories, ",")
 	if len(d.keywordFilters) > 0 {
 		filtered, err := applyFieldFilters(d.keywordFilters, values.Keywords, values, time.Now().Add(releaseFilterBudget), newClock(&now))
@@ -377,11 +385,17 @@ func (d *Definition) SearchRequests(base *url.URL, q Query, config map[string]st
 	var out []SearchRequest
 	for i, path := range paths.Content {
 		if cats := field(path, "categories"); cats != nil && cats.Kind == yaml.SequenceNode && len(values.Categories) > 0 {
+			// A leading "!" negates the list.
+			list := cats.Content
+			negate := len(list) > 0 && list[0].Value == "!"
+			if negate {
+				list = list[1:]
+			}
 			match := false
-			for _, c := range cats.Content {
+			for _, c := range list {
 				match = match || slices.Contains(values.Categories, c.Value)
 			}
-			if !match {
+			if match == negate {
 				continue
 			}
 		}
@@ -419,12 +433,16 @@ func (d *Definition) SearchRequests(base *url.URL, q Query, config map[string]st
 		req.follow = follow == nil || strings.EqualFold(scalarString(follow), "true")
 		form := url.Values{}
 		rawQuery := ""
+		allowEmpty := strings.EqualFold(scalarString(field(d.search, "allowEmptyInputs")), "true")
 		for _, key := range slices.Sorted(maps.Keys(inputs)) {
 			if key == "$raw" {
-				rawQuery = inputs[key]
+				rawQuery = d.encodeRaw(inputs[key])
 				continue
 			}
-			form.Set(key, inputs[key])
+			if !allowEmpty && strings.TrimSpace(inputs[key]) == "" {
+				continue
+			}
+			form.Set(key, d.encode(inputs[key]))
 		}
 		if req.Method == "POST" {
 			req.Form = form
@@ -465,8 +483,42 @@ func renderHeaders(node *yaml.Node, values cardigann.SearchValues) (map[string]s
 	return out, nil
 }
 
+// encodeRaw escapes each key=value pair of a rendered $raw input.
+func (d *Definition) encodeRaw(raw string) string {
+	var out []string
+	for part := range strings.SplitSeq(raw, "&") {
+		key, value, _ := strings.Cut(part, "=")
+		if key != "" {
+			out = append(out, url.QueryEscape(d.encode(key))+"="+url.QueryEscape(d.encode(value)))
+		}
+	}
+	return strings.Join(out, "&")
+}
+
+// encode converts request text to the site encoding. Text the encoding cannot
+// represent is sent as UTF-8.
+func (d *Definition) encode(s string) string {
+	if e, err := htmlindex.Get(d.encoding); err == nil {
+		if out, err := e.NewEncoder().String(s); err == nil {
+			return out
+		}
+	}
+	return s
+}
+
+// decode converts a page in the site encoding to UTF-8.
+func (d *Definition) decode(body []byte) []byte {
+	if e, err := htmlindex.Get(d.encoding); err == nil {
+		if out, err := e.NewDecoder().Bytes(body); err == nil {
+			return out
+		}
+	}
+	return body
+}
+
 // Releases extracts the releases of one search response.
 func (d *Definition) Releases(req SearchRequest, responseURL string, body []byte, now time.Time) ([]acquisition.Release, error) {
+	body = d.decode(body)
 	var raw json.RawMessage
 	if req.format == "html" {
 		text, err := json.Marshal(string(body))

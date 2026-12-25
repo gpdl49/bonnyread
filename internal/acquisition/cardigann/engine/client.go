@@ -8,6 +8,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -72,9 +73,26 @@ type response struct {
 	Body   []byte
 }
 
+// sameHost reports whether two URLs name the same host and port; default
+// ports are equal, so an http to https upgrade stays on the site.
+func sameHost(a, b *url.URL) bool {
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" && !(u.Scheme == "http" && p == "80") && !(u.Scheme == "https" && p == "443") {
+			return p
+		}
+		return ""
+	}
+	return strings.EqualFold(a.Hostname(), b.Hostname()) && port(a) == port(b)
+}
+
 // do sends a request with the session cookies and follows same-host
-// redirects itself, so cookies set on every hop are kept.
+// redirects itself, so cookies set on every hop are kept. Like Torznab
+// downloads, every request stays on the configured site's host: links in a
+// page never send the session, or the egress, to another host.
 func (c *Client) do(ctx context.Context, method string, target *url.URL, form url.Values, headers map[string]string, follow bool) (*response, error) {
+	if !isHTTP(target) || !sameHost(target, c.Base) {
+		return nil, definitionError("off-site-url")
+	}
 	for hop := 0; ; hop++ {
 		var body *strings.Reader
 		if form != nil {
@@ -116,7 +134,7 @@ func (c *Client) do(ctx context.Context, method string, target *url.URL, form ur
 		}
 		if follow && resp.StatusCode >= 300 && resp.StatusCode < 400 && resp.Header.Get("Location") != "" {
 			next, err := target.Parse(resp.Header.Get("Location"))
-			if err != nil || !isHTTP(next) || !strings.EqualFold(next.Hostname(), target.Hostname()) || hop >= maxRedirects {
+			if err != nil || !isHTTP(next) || !sameHost(next, target) || hop >= maxRedirects {
 				return &response{URL: target, Status: resp.StatusCode, Header: resp.Header, Body: data}, nil
 			}
 			if resp.StatusCode != http.StatusTemporaryRedirect && resp.StatusCode != http.StatusPermanentRedirect {
@@ -127,12 +145,24 @@ func (c *Client) do(ctx context.Context, method string, target *url.URL, form ur
 		}
 		switch {
 		case resp.StatusCode == http.StatusTooManyRequests:
-			return nil, &acquisition.RequestError{Class: "rate_limited", RetryAt: c.now().Add(time.Hour)}
+			return nil, &acquisition.RequestError{Class: "rate_limited", RetryAt: retryAt(resp.Header, c.now())}
 		case resp.StatusCode >= 500:
 			return nil, &acquisition.RequestError{Class: "transient"}
 		}
 		return &response{URL: target, Status: resp.StatusCode, Header: resp.Header, Body: data}, nil
 	}
+}
+
+// retryAt reads Retry-After (seconds or an HTTP date), defaulting to an hour.
+func retryAt(header http.Header, now time.Time) time.Time {
+	value := header.Get("Retry-After")
+	if seconds, err := strconv.Atoi(value); err == nil && seconds > 0 {
+		return now.Add(time.Duration(min(seconds, 86400)) * time.Second)
+	}
+	if date, err := http.ParseTime(value); err == nil && date.After(now) {
+		return date.UTC()
+	}
+	return now.Add(time.Hour)
 }
 
 func (c *Client) templateValues() cardigann.SearchValues {
@@ -204,6 +234,12 @@ func (c *Client) login(ctx context.Context) error {
 	if kind := renderInputs(inputs, field(login, "inputs"), values); kind != "" {
 		return definitionError("login-" + kind)
 	}
+	// login.cookies are preset before the login request.
+	if preset := field(login, "cookies"); preset != nil && preset.Kind == yaml.SequenceNode {
+		for _, cookie := range preset.Content {
+			c.jar.SetCookies(c.Base, parseCookieHeader(cookie.Value))
+		}
+	}
 	var resp *response
 	switch method {
 	case "cookie":
@@ -262,6 +298,10 @@ func formValues(inputs map[string]string) url.Values {
 }
 
 func parseCookieHeader(header string) []*http.Cookie {
+	// Users often paste the whole "Cookie: ..." request header line.
+	if prefix := "cookie:"; len(header) >= len(prefix) && strings.EqualFold(header[:len(prefix)], prefix) {
+		header = strings.TrimSpace(header[len(prefix):])
+	}
 	cookies, err := http.ParseCookie(header)
 	if err != nil {
 		// Be lenient with stray separators in pasted cookies.
@@ -283,7 +323,7 @@ func (c *Client) loginForm(ctx context.Context, login *yaml.Node, loginURL *url.
 	if err != nil {
 		return nil, err
 	}
-	doc, ok := parseHTMLBounded(string(page.Body))
+	doc, ok := parseHTMLBounded(string(c.Def.decode(page.Body)))
 	if !ok {
 		return nil, definitionError("login-page")
 	}
@@ -326,7 +366,13 @@ func (c *Client) loginForm(ctx context.Context, login *yaml.Node, loginURL *url.
 		if kind == "submit" || kind == "image" || kind == "button" {
 			continue
 		}
-		value, _ := attribute(n, "value")
+		value, hasValue := attribute(n, "value")
+		switch {
+		case n.Data == "select":
+			value = selectedOption(n)
+		case !hasValue && (kind == "checkbox" || kind == "radio"):
+			value = "on"
+		}
 		submit[name] = value
 	}
 	for _, block := range []string{"selectorinputs", "getselectorinputs"} {
@@ -346,7 +392,23 @@ func (c *Client) loginForm(ctx context.Context, login *yaml.Node, loginURL *url.
 			}
 		}
 	}
-	maps.Copy(submit, inputs)
+	// With selectors, input keys are CSS selectors naming the form fields.
+	if flag := field(login, "selectors"); flag != nil && strings.EqualFold(flag.Value, "true") {
+		for key, value := range inputs {
+			sel, ok := compileCSS(key)
+			if !ok {
+				return nil, definitionError("login-input-selector")
+			}
+			n, err := m.queryFirst(doc, sel)
+			if err != nil || n == nil {
+				return nil, definitionError("login-input-selector")
+			}
+			name, _ := attribute(n, "name")
+			submit[name] = value
+		}
+	} else {
+		maps.Copy(submit, inputs)
+	}
 	action, _ := attribute(form, "action")
 	if sp := stringValue(field(login, "submitpath")); sp != "" {
 		action = sp
@@ -374,6 +436,35 @@ func (c *Client) loginForm(ctx context.Context, login *yaml.Node, loginURL *url.
 	return c.do(ctx, http.MethodPost, target, formValues(submit), headers, true)
 }
 
+// selectedOption returns the value a browser submits for a select element.
+func selectedOption(n *html.Node) string {
+	var first, selected *html.Node
+	for d := range n.Descendants() {
+		if d.Type != html.ElementNode || d.Data != "option" {
+			continue
+		}
+		if first == nil {
+			first = d
+		}
+		if selected == nil && hasAttribute(d, "selected") {
+			selected = d
+		}
+	}
+	if selected == nil {
+		selected = first
+	}
+	if selected == nil {
+		return ""
+	}
+	if value, ok := attribute(selected, "value"); ok {
+		return value
+	}
+	if selected.FirstChild != nil {
+		return strings.TrimSpace(selected.FirstChild.Data)
+	}
+	return ""
+}
+
 func hasAttribute(n *html.Node, name string) bool {
 	for _, a := range n.Attr {
 		if strings.EqualFold(a.Key, name) {
@@ -392,6 +483,10 @@ func selectValue(m *cssMatcher, doc *html.Node, block *yaml.Node, values cardiga
 			return renderText(text.Value, values)
 		}
 		return "", definitionError("selector-block")
+	}
+	selector, err := renderText(selector, values)
+	if err != nil {
+		return "", definitionError("selector-" + templateError(err))
 	}
 	compiled, ok := compileCSS(selector)
 	if !ok {
@@ -430,7 +525,7 @@ func (c *Client) checkLoginErrors(resp *response, values cardigann.SearchValues)
 	if errs == nil || errs.Kind != yaml.SequenceNode {
 		return nil
 	}
-	doc, ok := parseHTMLBounded(string(resp.Body))
+	doc, ok := parseHTMLBounded(string(c.Def.decode(resp.Body)))
 	if !ok {
 		return nil
 	}
@@ -473,7 +568,7 @@ func (c *Client) testLogin(ctx context.Context) (bool, error) {
 	if selector == "" {
 		return resp.Status == http.StatusOK, nil
 	}
-	doc, ok := parseHTMLBounded(string(resp.Body))
+	doc, ok := parseHTMLBounded(string(c.Def.decode(resp.Body)))
 	if !ok {
 		return false, nil
 	}
@@ -632,7 +727,7 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 		if err != nil {
 			return Payload{}, err
 		}
-		doc, _ := parseHTMLBounded(string(page.Body))
+		doc, _ := parseHTMLBounded(string(c.Def.decode(page.Body)))
 		m := &cssMatcher{}
 		hash, err := selectValue(m, doc, field(infohash, "hash"), values, c.now())
 		if err != nil {
@@ -659,7 +754,7 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 			if err != nil {
 				return Payload{}, err
 			}
-			doc, ok := parseHTMLBounded(string(page.Body))
+			doc, ok := parseHTMLBounded(string(c.Def.decode(page.Body)))
 			if !ok {
 				continue
 			}
